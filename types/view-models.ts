@@ -1,0 +1,120 @@
+export type SourceCheckView = {
+  id: string;
+  source: "PNCP" | "CEIS_CNEP" | "TCU" | "SICAF";
+  status: "CLEAR" | "ALERT" | "RESTRICTED" | "NOT_FOUND" | "MANUAL_REVIEW";
+  summary: string;
+  findings: string[];
+  checkedAt: string;
+};
+
+export type CompanyCheckView = {
+  cnpj: string;
+  companyName: string;
+  tradeName: string | null;
+  legalNature: string | null;
+  primaryActivity: string | null;
+  registrationStatus: string | null;
+  address: string | null;
+  riskSummary: string | null;
+  redFlags: string[];
+  checkedAt: string;
+};
+
+export type UploadedDocumentView = {
+  id: string;
+  originalName: string;
+  storagePath: string;
+  mimeType: string;
+  bucket: "EDITAL" | "TERMO_REFERENCIA" | "QUALIFICACAO" | "PROPOSTA_CATALOGO";
+  category:
+    | "CARTAO_CNPJ"
+    | "CERTIDAO_FEDERAL"
+    | "CERTIDAO_ESTADUAL"
+    | "CERTIDAO_MUNICIPAL"
+    | "FGTS"
+    | "CNDT"
+    | "FALENCIA_CONCORDATA"
+    | "ATESTADO_CAPACIDADE_TECNICA"
+    | "DECLARACAO"
+    | "CONTRATO_SOCIAL"
+    | "BALANCO_PATRIMONIAL"
+    | "EDITAL"
+    | "TERMO_REFERENCIA"
+    | "PROPOSTA_CATALOGO"
+    | "UNKNOWN";
+  extractionStatus: "PENDING" | "EXTRACTED" | "FAILED" | "MANUAL_REVIEW";
+  classificationConfidence: number;
+  parsedIssueDate: string | null;
+  parsedExpiryDate: string | null;
+  unreadable: boolean;
+  fileSizeBytes: number;
+  notes: string | null;
+  uploadedAt: string;
+};
+
+export type RequirementMatchView = {
+  status: "COMPLIANT" | "PARTIALLY_COMPLIANT" | "NON_COMPLIANT" | "MANUAL_REVIEW";
+  matchedDocumentIds: string[];
+  explanation: string;
+  confidenceScore: number;
+  warnings: string[];
+};
+
+export type ExtractedRequirementView = {
+  id: string;
+  category:
+    | "HABILITACAO_JURIDICA"
+    | "REGULARIDADE_FISCAL_TRABALHISTA"
+    | "QUALIFICACAO_ECONOMICO_FINANCEIRA"
+    | "QUALIFICACAO_TECNICA"
+    | "DECLARACOES"
+    | "OUTROS";
+  title: string;
+  description: string;
+  sourceSection: string | null;
+  sourceExcerpt: string | null;
+  isRequired: boolean;
+  confidence: number;
+  manualEdited: boolean;
+  requirementMatch: RequirementMatchView | null;
+};
+
+export type GeneratedReportView = {
+  id: string;
+  title: string;
+  summary: string | null;
+  generatedAt: string | null;
+  storagePath: string | null;
+  aiInsight: {
+    provider: "ollama";
+    model: string;
+    generatedAt: string;
+    executiveHeadline?: string;
+    executiveSummary: string;
+    riskOutlook?: string;
+    recommendedAction?: string;
+    evidenceHighlights?: string[];
+    criticalFindings: string[];
+    manualReviewFocus: string[];
+    appealSupportPoints: string[];
+    nextSteps: string[];
+    cautionNote: string;
+  } | null;
+};
+
+export type AnalysisDetailView = {
+  id: string;
+  caseName: string;
+  agency: string;
+  editalNumber: string;
+  sessionDate: string;
+  competitorCnpj: string;
+  notes: string | null;
+  status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
+  overallRisk: "LOW" | "MEDIUM" | "HIGH";
+  companyCheck: CompanyCheckView | null;
+  publicSourceChecks: SourceCheckView[];
+  uploadedDocuments: UploadedDocumentView[];
+  extractedRequirements: ExtractedRequirementView[];
+  generatedReports: GeneratedReportView[];
+};

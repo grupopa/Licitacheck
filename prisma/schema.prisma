@@ -1,0 +1,325 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnalysisStatus {
+  OPEN
+  PENDING_REVIEW
+  COMPLETED
+}
+
+enum OverallRisk {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum SourceType {
+  PNCP
+  CEIS_CNEP
+  TCU
+  SICAF
+}
+
+enum SourceStatus {
+  CLEAR
+  ALERT
+  RESTRICTED
+  NOT_FOUND
+  MANUAL_REVIEW
+}
+
+enum DocumentBucket {
+  EDITAL
+  TERMO_REFERENCIA
+  QUALIFICACAO
+  PROPOSTA_CATALOGO
+}
+
+enum DocumentCategory {
+  CARTAO_CNPJ
+  CERTIDAO_FEDERAL
+  CERTIDAO_ESTADUAL
+  CERTIDAO_MUNICIPAL
+  FGTS
+  CNDT
+  FALENCIA_CONCORDATA
+  ATESTADO_CAPACIDADE_TECNICA
+  DECLARACAO
+  CONTRATO_SOCIAL
+  BALANCO_PATRIMONIAL
+  EDITAL
+  TERMO_REFERENCIA
+  PROPOSTA_CATALOGO
+  UNKNOWN
+}
+
+enum ExtractionStatus {
+  PENDING
+  EXTRACTED
+  FAILED
+  MANUAL_REVIEW
+}
+
+enum RequirementCategory {
+  HABILITACAO_JURIDICA
+  REGULARIDADE_FISCAL_TRABALHISTA
+  QUALIFICACAO_ECONOMICO_FINANCEIRA
+  QUALIFICACAO_TECNICA
+  DECLARACOES
+  OUTROS
+}
+
+enum RequirementStatus {
+  DETECTED
+  REVIEWED
+  ARCHIVED
+}
+
+enum ComplianceStatus {
+  COMPLIANT
+  PARTIALLY_COMPLIANT
+  NON_COMPLIANT
+  MANUAL_REVIEW
+}
+
+enum ReportStatus {
+  DRAFT
+  READY
+}
+
+enum PlanKey {
+  STARTER
+  PRO
+  ENTERPRISE
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+}
+
+enum UserRole {
+  ADMIN
+  CUSTOMER
+}
+
+model User {
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  passwordHash    String?
+  role            UserRole           @default(CUSTOMER)
+  emailVerifiedAt DateTime?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  analyses        Analysis[]
+  sessions        UserSession[]
+  subscriptions   UserSubscription[]
+}
+
+model UserSession {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  userAgent  String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Plan {
+  id                String             @id @default(cuid())
+  key               PlanKey            @unique
+  name              String
+  description       String?
+  priceMonthlyCents Int
+  analysesPerMonth  Int
+  aiEnabled         Boolean            @default(false)
+  exportEnabled     Boolean            @default(true)
+  prioritySupport   Boolean            @default(false)
+  teamSeats         Int                @default(1)
+  displayOrder      Int                @default(0)
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  subscriptions     UserSubscription[]
+}
+
+model UserSubscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([userId, currentPeriodEnd])
+}
+
+model Analysis {
+  id                    String                @id @default(cuid())
+  userId                String
+  caseName              String
+  agency                String
+  editalNumber          String
+  sessionDate           DateTime
+  competitorCnpj        String
+  notes                 String?
+  status                AnalysisStatus        @default(OPEN)
+  overallRisk           OverallRisk           @default(MEDIUM)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyCheck          CompanyCheck?
+  publicSourceChecks    PublicSourceCheck[]
+  uploadedDocuments     UploadedDocument[]
+  extractedRequirements ExtractedRequirement[]
+  requirementMatches    RequirementMatch[]
+  generatedReports      GeneratedReport[]
+
+  @@index([userId, createdAt])
+  @@index([competitorCnpj])
+}
+
+model CompanyCheck {
+  id                 String              @id @default(cuid())
+  analysisId         String              @unique
+  cnpj               String
+  companyName        String
+  tradeName          String?
+  legalNature        String?
+  primaryActivity    String?
+  registrationStatus String?
+  address            String?
+  riskSummary        String?
+  redFlags           Json?
+  companyData        Json?
+  checkedAt          DateTime
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  analysis           Analysis            @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  publicSourceChecks PublicSourceCheck[]
+}
+
+model PublicSourceCheck {
+  id             String        @id @default(cuid())
+  analysisId     String
+  companyCheckId String?
+  source         SourceType
+  status         SourceStatus
+  summary        String
+  details        Json?
+  findings       Json?
+  checkedAt      DateTime
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  analysis       Analysis      @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  companyCheck   CompanyCheck? @relation(fields: [companyCheckId], references: [id], onDelete: SetNull)
+
+  @@index([analysisId, source])
+}
+
+model UploadedDocument {
+  id                       String           @id @default(cuid())
+  analysisId               String
+  originalName             String
+  storagePath              String
+  mimeType                 String
+  bucket                   DocumentBucket
+  category                 DocumentCategory @default(UNKNOWN)
+  extractionStatus         ExtractionStatus @default(PENDING)
+  classificationConfidence Float            @default(0)
+  extractedText            String?
+  parsedIssueDate          DateTime?
+  parsedExpiryDate         DateTime?
+  unreadable               Boolean          @default(false)
+  fileSizeBytes            Int
+  notes                    String?
+  uploadedAt               DateTime         @default(now())
+  updatedAt                DateTime         @updatedAt
+  analysis                 Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, bucket])
+  @@index([analysisId, category])
+}
+
+model ExtractedRequirement {
+  id               String              @id @default(cuid())
+  analysisId       String
+  category         RequirementCategory
+  title            String
+  description      String
+  sourceSection    String?
+  sourceExcerpt    String?
+  isRequired       Boolean             @default(true)
+  confidence       Float               @default(0)
+  manualEdited     Boolean             @default(false)
+  status           RequirementStatus   @default(DETECTED)
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  analysis         Analysis            @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  requirementMatch RequirementMatch?
+
+  @@index([analysisId, category])
+}
+
+model RequirementMatch {
+  id                 String               @id @default(cuid())
+  analysisId         String
+  requirementId      String               @unique
+  status             ComplianceStatus
+  matchedDocumentIds Json?
+  explanation        String
+  confidenceScore    Float
+  warnings           Json?
+  lastEvaluatedAt    DateTime
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  analysis           Analysis             @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  requirement        ExtractedRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, status])
+}
+
+model GeneratedReport {
+  id              String       @id @default(cuid())
+  analysisId      String
+  title           String
+  status          ReportStatus @default(DRAFT)
+  summary         String?
+  storagePath     String?
+  contentSnapshot Json?
+  generatedAt     DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  analysis        Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, createdAt])
+  @@unique([analysisId, title])
+}
+
+model SiteSetting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

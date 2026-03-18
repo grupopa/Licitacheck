@@ -1,0 +1,130 @@
+import { config as loadEnv } from "dotenv";
+import { z } from "zod";
+
+loadEnv();
+
+if (!process.env.DATABASE_URL) {
+  loadEnv({ path: ".env.example" });
+}
+
+const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
+const defaultLocalStorageDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/uploads`
+  : "./storage/uploads";
+const defaultOcrCacheDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/ocr-cache`
+  : "./storage/ocr-cache";
+
+const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
+  RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
+  LOCAL_STORAGE_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default(defaultLocalStorageDir)
+    .refine(
+      (value) => !value.includes(".."),
+      "LOCAL_STORAGE_DIR must not include parent directory traversal."
+    ),
+  STORAGE_DRIVER: z.enum(["local"]).default("local"),
+  LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
+  MAX_UPLOAD_FILE_SIZE_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+  MAX_UPLOAD_FILES_PER_REQUEST: z.coerce.number().int().min(1).max(10).default(5),
+  ALLOWED_UPLOAD_EXTENSIONS: z
+    .string()
+    .default(".pdf,.txt")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  ALLOWED_UPLOAD_MIME_TYPES: z
+    .string()
+    .default("application/pdf,text/plain")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean)
+    ),
+  REAL_PNCP_PROVIDER_ENABLED: z.coerce.boolean().default(true),
+  REAL_TCU_PROVIDER_ENABLED: z.coerce.boolean().default(true),
+  REAL_TRANSPARENCIA_PROVIDER_ENABLED: z.coerce.boolean().default(false),
+  TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
+  PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
+  AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
+  AI_ANALYSIS_ENABLED: z.coerce.boolean().default(false),
+  OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
+  OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:7b"),
+  OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
+  OLLAMA_KEEP_ALIVE: z.string().trim().min(1).default("10m"),
+  OCR_ENABLED: z.coerce.boolean().default(true),
+  OCR_LANGUAGES: z.string().trim().min(1).default("por"),
+  OCR_LANG_PATH: z.string().trim().optional(),
+  OCR_CACHE_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default(defaultOcrCacheDir)
+    .refine(
+      (value) => !value.includes(".."),
+      "OCR_CACHE_DIR must not include parent directory traversal."
+    ),
+  OCR_MAX_PAGES_PER_DOCUMENT: z.coerce.number().int().min(0).max(200).default(0),
+  OCR_RENDER_SCALE: z.coerce.number().min(1).max(4).default(1.2),
+  OCR_TRIGGER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(1000).default(40)
+});
+
+const parsed = serverEnvSchema.safeParse({
+  NODE_ENV: process.env.NODE_ENV,
+  DATABASE_URL: process.env.DATABASE_URL,
+  RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
+  LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
+  STORAGE_DRIVER: process.env.STORAGE_DRIVER,
+  LOG_LEVEL: process.env.LOG_LEVEL,
+  MAX_UPLOAD_FILE_SIZE_BYTES: process.env.MAX_UPLOAD_FILE_SIZE_BYTES,
+  MAX_UPLOAD_FILES_PER_REQUEST: process.env.MAX_UPLOAD_FILES_PER_REQUEST,
+  ALLOWED_UPLOAD_EXTENSIONS: process.env.ALLOWED_UPLOAD_EXTENSIONS,
+  ALLOWED_UPLOAD_MIME_TYPES: process.env.ALLOWED_UPLOAD_MIME_TYPES,
+  REAL_PNCP_PROVIDER_ENABLED: process.env.REAL_PNCP_PROVIDER_ENABLED,
+  REAL_TCU_PROVIDER_ENABLED: process.env.REAL_TCU_PROVIDER_ENABLED,
+  REAL_TRANSPARENCIA_PROVIDER_ENABLED: process.env.REAL_TRANSPARENCIA_PROVIDER_ENABLED,
+  TRANSPARENCIA_API_TOKEN: process.env.TRANSPARENCIA_API_TOKEN,
+  PROCUREMENT_HTTP_TIMEOUT_MS: process.env.PROCUREMENT_HTTP_TIMEOUT_MS,
+  AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS,
+  AI_ANALYSIS_ENABLED: process.env.AI_ANALYSIS_ENABLED,
+  OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
+  OLLAMA_MODEL: process.env.OLLAMA_MODEL,
+  OLLAMA_TIMEOUT_MS: process.env.OLLAMA_TIMEOUT_MS,
+  OLLAMA_KEEP_ALIVE: process.env.OLLAMA_KEEP_ALIVE,
+  OCR_ENABLED: process.env.OCR_ENABLED,
+  OCR_LANGUAGES: process.env.OCR_LANGUAGES,
+  OCR_LANG_PATH: process.env.OCR_LANG_PATH,
+  OCR_CACHE_DIR: process.env.OCR_CACHE_DIR,
+  OCR_MAX_PAGES_PER_DOCUMENT: process.env.OCR_MAX_PAGES_PER_DOCUMENT,
+  OCR_RENDER_SCALE: process.env.OCR_RENDER_SCALE,
+  OCR_TRIGGER_MIN_CHARACTERS: process.env.OCR_TRIGGER_MIN_CHARACTERS
+});
+
+if (!parsed.success) {
+  throw new Error(
+    `Invalid server environment configuration: ${parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ")}`
+  );
+}
+
+export const serverEnv = {
+  ...parsed.data,
+  localStorageRoot: parsed.data.LOCAL_STORAGE_DIR.replace(/^[.][/\\]?/, ""),
+  ocrCacheRoot: parsed.data.OCR_CACHE_DIR.replace(/^[.][/\\]?/, ""),
+  transparenciaApiToken: parsed.data.TRANSPARENCIA_API_TOKEN || undefined,
+  ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
+  allowedUploadExtensions: new Set(parsed.data.ALLOWED_UPLOAD_EXTENSIONS),
+  allowedUploadMimeTypes: new Set(parsed.data.ALLOWED_UPLOAD_MIME_TYPES)
+};
+
+export type ServerEnv = typeof serverEnv;

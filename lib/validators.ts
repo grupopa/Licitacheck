@@ -1,0 +1,133 @@
+import { z } from "zod";
+
+import { isValidCnpj } from "@/lib/cnpj";
+
+export const newAnalysisSchema = z.object({
+  caseName: z
+    .string()
+    .trim()
+    .min(3, "Informe um nome para o caso.")
+    .max(160, "Use até 160 caracteres no nome do caso."),
+  agency: z
+    .string()
+    .trim()
+    .min(3, "Informe o órgão.")
+    .max(160, "Use até 160 caracteres no nome do órgão."),
+  editalNumber: z
+    .string()
+    .trim()
+    .min(2, "Informe o número do edital.")
+    .max(60, "Use até 60 caracteres no número do edital."),
+  sessionDate: z
+    .string()
+    .trim()
+    .min(1, "Informe a data da sessão.")
+    .refine(
+      (value) => !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de sessão válida."
+    ),
+  competitorCnpj: z
+    .string()
+    .trim()
+    .refine((value) => isValidCnpj(value), "Informe um CNPJ válido."),
+  notes: z
+    .string()
+    .trim()
+    .max(4000, "Use até 4.000 caracteres nas observações.")
+    .optional()
+    .or(z.literal(""))
+});
+
+export const loginSchema = z.object({
+  email: z.string().trim().email("Informe um e-mail válido."),
+  password: z.string().min(8, "A senha deve ter ao menos 8 caracteres.")
+});
+
+export const registerSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(3, "Informe seu nome.")
+    .max(120, "Use até 120 caracteres no nome."),
+  email: z.string().trim().email("Informe um e-mail válido."),
+  password: z
+    .string()
+    .min(8, "A senha deve ter ao menos 8 caracteres.")
+    .max(120, "Use até 120 caracteres na senha.")
+});
+
+export const updatePlanSchema = z.object({
+  planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
+});
+
+export const adminUpdatePlanSchema = z.object({
+  id: z.string().trim().min(1),
+  name: z.string().trim().min(2).max(120),
+  description: z.string().trim().min(3).max(400),
+  priceMonthlyCents: z.coerce.number().int().min(0).max(10000000),
+  analysesPerMonth: z.coerce.number().int().min(1).max(100000),
+  aiEnabled: z.boolean(),
+  exportEnabled: z.boolean(),
+  prioritySupport: z.boolean(),
+  teamSeats: z.coerce.number().int().min(1).max(1000),
+  displayOrder: z.coerce.number().int().min(0).max(100),
+  isActive: z.boolean()
+});
+
+export const adminUpdateSiteSettingsSchema = z.object({
+  marketingHeroTitle: z.string().trim().min(3).max(160),
+  marketingHeroSubtitle: z.string().trim().min(10).max(600),
+  pricingFootnote: z.string().trim().min(10).max(400),
+  marketingHighlights: z.array(z.string().trim().min(3).max(180)).min(3).max(8)
+});
+
+export const adminUpdateUserSchema = z.object({
+  role: z.enum(["ADMIN", "CUSTOMER"]),
+  planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
+});
+
+export const uploadDocumentSchema = z.object({
+  bucket: z.enum(["EDITAL", "TERMO_REFERENCIA", "QUALIFICACAO", "PROPOSTA_CATALOGO"])
+});
+
+export const updateDocumentSchema = z.object({
+  category: z.enum([
+    "CARTAO_CNPJ",
+    "CERTIDAO_FEDERAL",
+    "CERTIDAO_ESTADUAL",
+    "CERTIDAO_MUNICIPAL",
+    "FGTS",
+    "CNDT",
+    "FALENCIA_CONCORDATA",
+    "ATESTADO_CAPACIDADE_TECNICA",
+    "DECLARACAO",
+    "CONTRATO_SOCIAL",
+    "BALANCO_PATRIMONIAL",
+    "EDITAL",
+    "TERMO_REFERENCIA",
+    "PROPOSTA_CATALOGO",
+    "UNKNOWN"
+  ])
+});
+
+export const updateRequirementSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Informe um título para o requisito.")
+    .max(220, "Use até 220 caracteres no título."),
+  description: z
+    .string()
+    .trim()
+    .min(3, "Informe uma descrição para o requisito.")
+    .max(4000, "Use até 4.000 caracteres na descrição."),
+  category: z.enum([
+    "HABILITACAO_JURIDICA",
+    "REGULARIDADE_FISCAL_TRABALHISTA",
+    "QUALIFICACAO_ECONOMICO_FINANCEIRA",
+    "QUALIFICACAO_TECNICA",
+    "DECLARACOES",
+    "OUTROS"
+  ]),
+  isRequired: z.boolean().default(true)
+});

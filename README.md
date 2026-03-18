@@ -1,0 +1,355 @@
+# LicitaCheck
+
+LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It combines competitor verification by CNPJ, edital requirement extraction, qualification-document auditing, deterministic compliance checks, print-friendly reports, optional local AI support through Ollama, and a basic commercial/admin layer for plans, pricing content, and user access.
+
+## What is included
+
+- Public marketing landing page with product positioning and pricing
+- Public pricing page backed by database-managed plan records
+- User registration, login, logout, and cookie-based sessions
+- Admin console for:
+  - plan and price management
+  - marketing copy management
+  - user role and plan management
+- Authenticated dashboard at `/dashboard`
+- Multi-step analysis intake flow
+- Analysis workspace with:
+  - overview
+  - CNPJ consultation
+  - documents
+  - requirements
+  - compliance
+  - report
+- Real PNCP integration
+- Real TCU integration
+- Optional official CEIS/CNEP integration with API token
+- SICAF assisted/manual workflow with official links and evidence upload
+- Deterministic requirement extraction in Portuguese
+- Deterministic document classification
+- Deterministic compliance engine with safe wording
+- Optional local AI assistance for executive synthesis through Ollama
+- OCR fallback for scanned PDFs
+- Print-friendly report page
+- Seed data with demo users, plans, and analyses
+
+## Stack
+
+- Next.js App Router
+- TypeScript
+- Tailwind CSS
+- Prisma
+- PostgreSQL
+- Zod
+- React Hook Form
+- Local development storage
+- Vitest
+
+## Project structure
+
+```text
+app/
+components/
+lib/
+prisma/
+server/
+storage/
+tests/
+types/
+```
+
+## Environment variables
+
+Create `.env` from `.env.example`.
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Yes | `postgresql://postgres:postgres@localhost:5432/licitacheck?schema=public` | PostgreSQL connection string |
+| `NEXT_PUBLIC_APP_NAME` | No | `LicitaCheck` | Public application name |
+| `LOCAL_STORAGE_DIR` | No | `./storage/uploads` | Local upload root |
+| `STORAGE_DRIVER` | No | `local` | Storage driver selector |
+| `LOG_LEVEL` | No | `info` | Structured log level |
+| `MAX_UPLOAD_FILE_SIZE_BYTES` | No | `10485760` | Max upload size per file |
+| `MAX_UPLOAD_FILES_PER_REQUEST` | No | `5` | Max files per upload request |
+| `ALLOWED_UPLOAD_EXTENSIONS` | No | `.pdf,.txt` | Allowed upload extensions |
+| `ALLOWED_UPLOAD_MIME_TYPES` | No | `application/pdf,text/plain` | Allowed upload MIME types |
+| `REAL_PNCP_PROVIDER_ENABLED` | No | `true` | Enables official PNCP lookup |
+| `REAL_TCU_PROVIDER_ENABLED` | No | `true` | Enables official TCU lookup |
+| `REAL_TRANSPARENCIA_PROVIDER_ENABLED` | No | `false` | Enables official CEIS/CNEP lookup |
+| `TRANSPARENCIA_API_TOKEN` | No | empty | Portal da Transparência API token |
+| `PROCUREMENT_HTTP_TIMEOUT_MS` | No | `15000` | External provider timeout |
+| `AUTH_SESSION_TTL_DAYS` | No | `30` | Session cookie lifetime |
+| `RAILWAY_VOLUME_MOUNT_PATH` | No | empty | Automatically set by Railway when a persistent volume is attached |
+| `AI_ANALYSIS_ENABLED` | No | `false` | Enables optional Ollama support |
+| `OLLAMA_BASE_URL` | No | `http://127.0.0.1:11434/api` | Ollama base URL |
+| `OLLAMA_MODEL` | No | `qwen2.5:7b` | Ollama model |
+| `OLLAMA_TIMEOUT_MS` | No | `45000` | Ollama request timeout |
+| `OLLAMA_KEEP_ALIVE` | No | `10m` | Ollama keep alive hint |
+| `OCR_ENABLED` | No | `true` | Enables OCR fallback |
+| `OCR_LANGUAGES` | No | `por` | Tesseract language pack(s) |
+| `OCR_LANG_PATH` | No | empty | Optional Tesseract language-data path |
+| `OCR_CACHE_DIR` | No | `./storage/ocr-cache` | OCR cache directory |
+| `OCR_MAX_PAGES_PER_DOCUMENT` | No | `0` | Max pages to OCR, `0` means all |
+| `OCR_RENDER_SCALE` | No | `1.2` | PDF render scale before OCR |
+| `OCR_TRIGGER_MIN_CHARACTERS` | No | `40` | Minimum native text length before OCR is skipped |
+
+## Local setup
+
+### 1. Install dependencies
+
+```bash
+npm install
+```
+
+### 2. Create `.env`
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Bash:
+
+```bash
+cp .env.example .env
+```
+
+### 3. Start PostgreSQL
+
+Option A, Docker:
+
+```bash
+npm run db:start
+```
+
+Option B, local PostgreSQL:
+
+- install PostgreSQL locally
+- create a database named `licitacheck`
+- keep `DATABASE_URL` aligned with your local credentials
+
+### 4. Apply the schema
+
+```bash
+npm run prisma:push
+```
+
+### 5. Seed demo data
+
+```bash
+npm run prisma:seed
+```
+
+This seed creates:
+
+- one admin account
+- two customer accounts
+- three plans
+- marketing site settings
+- three demo analyses
+
+### 6. Start the app
+
+```bash
+npm run dev
+```
+
+Open:
+
+- public site: `http://localhost:3000`
+- dashboard after login: `http://localhost:3000/dashboard`
+- admin console: `http://localhost:3000/admin`
+
+## Fast beta deploy on Railway
+
+If your goal is to put the MVP on the internet quickly for a small group of testers, the simplest path is:
+
+- deploy to Railway
+- keep `AI_ANALYSIS_ENABLED=false`
+- attach one persistent volume
+- use Railway PostgreSQL
+
+This repository already includes:
+
+- `Dockerfile`
+- `railway.json`
+- `/api/health`
+- startup script with `prisma db push` retry logic
+
+### Recommended Railway setup for a small beta
+
+1. Create a new Railway project.
+2. Add a PostgreSQL service.
+3. Add a volume to the app service.
+4. Deploy this repository as the app service.
+5. Set the environment variables below.
+
+### Minimum Railway environment variables
+
+```env
+NODE_ENV=production
+DATABASE_URL=<Railway PostgreSQL URL>
+NEXT_PUBLIC_APP_NAME=LicitaCheck
+STORAGE_DRIVER=local
+LOCAL_STORAGE_DIR=/data/uploads
+OCR_CACHE_DIR=/data/ocr-cache
+LOG_LEVEL=info
+REAL_PNCP_PROVIDER_ENABLED=true
+REAL_TCU_PROVIDER_ENABLED=true
+REAL_TRANSPARENCIA_PROVIDER_ENABLED=false
+AI_ANALYSIS_ENABLED=false
+RUN_DB_PUSH_ON_START=true
+ADMIN_BOOTSTRAP_EMAIL=seu-email-admin@empresa.com
+ADMIN_BOOTSTRAP_PASSWORD=uma-senha-forte
+ADMIN_BOOTSTRAP_NAME=Seu Nome
+```
+
+Optional:
+
+```env
+TRANSPARENCIA_API_TOKEN=<official token>
+```
+
+### Why AI should stay off in the first beta
+
+- the product already works without it
+- free / low-cost beta environments are not a good fit for local Ollama inference
+- you avoid overspending before validating user interest
+- you can turn it on later in a stronger environment
+
+### Volume mount on Railway
+
+Use the attached Railway volume for:
+
+- uploads
+- OCR cache
+
+Recommended mount path:
+
+```text
+/data
+```
+
+Then keep:
+
+```env
+LOCAL_STORAGE_DIR=/data/uploads
+OCR_CACHE_DIR=/data/ocr-cache
+```
+
+### Create the first admin safely
+
+Do not run `npm run prisma:seed` in a shared beta environment, because the seed resets data.
+
+Instead, after the first deploy, open the Railway shell for the app service and run:
+
+```bash
+npm run bootstrap:admin
+```
+
+This command:
+
+- keeps existing data
+- ensures plans and site settings exist
+- creates or updates the admin user from:
+  - `ADMIN_BOOTSTRAP_EMAIL`
+  - `ADMIN_BOOTSTRAP_PASSWORD`
+  - `ADMIN_BOOTSTRAP_NAME`
+
+## Demo credentials
+
+The seed creates the following accounts:
+
+- Admin
+  - email: `admin@licitacheck.local`
+  - password: `admin12345`
+- Demo customer
+  - email: `demo@licitacheck.local`
+  - password: `demo12345`
+- Secondary customer
+  - email: `cliente@licitacheck.local`
+  - password: `cliente12345`
+
+Change these credentials before using the project outside local development.
+
+## Optional local AI with Ollama
+
+If Ollama is already running locally, enable it in `.env`:
+
+```env
+AI_ANALYSIS_ENABLED="true"
+OLLAMA_BASE_URL="http://127.0.0.1:11434/api"
+OLLAMA_MODEL="qwen2.5:7b"
+```
+
+Then restart the app and reprocess an analysis.
+
+The deterministic engine remains the source of compliance status. AI is assistive only.
+
+## Real vs mocked
+
+### Real
+
+- app pages and route handlers
+- authentication and session cookies
+- plan, pricing, user, and site-setting persistence
+- local storage and upload metadata persistence
+- deterministic extraction, classification, and compliance logic
+- OCR fallback for scanned PDFs
+- report snapshot generation
+- official PNCP lookup
+- official TCU lookup
+- optional local AI support through Ollama
+
+### Mocked or assisted
+
+- CEIS/CNEP when no official token is configured
+- SICAF automation
+- advanced legal interpretation
+- billing and payment processing
+
+## Validation
+
+```bash
+npm run prisma:validate
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
+
+Or run the combined check:
+
+```bash
+npm run validate
+```
+
+## Development notes
+
+- Uploaded files are stored under `storage/uploads/<analysisId>/`
+- OCR cache is stored under `storage/ocr-cache/`
+- The root route `/` is public marketing
+- The authenticated product dashboard lives at `/dashboard`
+- The admin console lives at `/admin` and requires an admin account
+- Public pricing and marketing copy are editable from the admin console
+- Report export is currently browser print / save-as-PDF
+
+## Current limitations
+
+- SICAF remains an assisted/manual workflow
+- CEIS/CNEP live lookup still depends on the official API token
+- No payment gateway or subscription billing automation exists yet
+- No email verification or password-reset flow exists yet
+- No tenant/team isolation beyond per-user ownership exists yet
+- Background jobs are not implemented
+- Very poor scans can still require manual review after OCR
+- Local Ollama is not part of the recommended first public beta deployment
+
+## Next production steps
+
+1. Add payment processing and subscription lifecycle automation.
+2. Add password reset, email verification, and stronger account security.
+3. Add organization/team tenancy and invitation flows.
+4. Move uploads and OCR cache to production-grade object storage.
+5. Add background jobs for OCR, extraction, and report generation.
+6. Expand assisted public-source workflows into richer evidence collection and audit trails.

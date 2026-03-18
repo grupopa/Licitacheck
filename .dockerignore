@@ -1,0 +1,15 @@
+.git
+.github
+.next
+node_modules
+storage/uploads
+storage/ocr-cache
+npm-debug.log
+Dockerfile*
+docker-compose.yml
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+README.md
