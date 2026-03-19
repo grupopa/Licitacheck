@@ -123,6 +123,12 @@ enum OpportunityCompetitionLevel {
   MANUAL_REVIEW
 }
 
+enum OpportunityExecutiveStatus {
+  PRIORIZAR
+  ENTRAR_COM_CAUTELA
+  NAO_PRIORIZAR
+}
+
 enum SecurityThrottleScope {
   LOGIN_EMAIL
   LOGIN_IP
@@ -233,6 +239,7 @@ model OpportunityAssessment {
   procurementContext         String?
   competitionLevel           OpportunityCompetitionLevel @default(MANUAL_REVIEW)
   competitionSummary         String?
+  executiveStatus            OpportunityExecutiveStatus?
   commercialScore            Int?
   commercialRecommendation   String?
   pricingPositioningSummary  String?

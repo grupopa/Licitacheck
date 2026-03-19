@@ -25,7 +25,7 @@ function readOpportunityItems(value: unknown): OpportunityItemView[] {
       const record = item as Record<string, unknown>;
 
       return {
-        itemLabel: typeof record.itemLabel === "string" ? record.itemLabel : "Item não estruturado",
+        itemLabel: typeof record.itemLabel === "string" ? record.itemLabel : "Item nao estruturado",
         quantity: typeof record.quantity === "number" ? record.quantity : null,
         unit: typeof record.unit === "string" ? record.unit : null,
         confidence: typeof record.confidence === "number" ? record.confidence : 0,
@@ -50,7 +50,9 @@ function readPricingInsights(value: unknown): PricingInsightView[] {
         familyLabel:
           typeof record.familyLabel === "string"
             ? record.familyLabel
-            : "Referência manual necessária",
+            : "Referencia manual necessaria",
+        familyAliases: readStringArray(record.familyAliases),
+        familyConfidence: typeof record.familyConfidence === "number" ? record.familyConfidence : 0,
         competitionLevel:
           record.competitionLevel === "LOW" ||
           record.competitionLevel === "MEDIUM" ||
@@ -75,6 +77,16 @@ function readPricingInsights(value: unknown): PricingInsightView[] {
             ? record.estimatedTotalPriceCents
             : null,
         referenceCount: typeof record.referenceCount === "number" ? record.referenceCount : 0,
+        homologatedReferenceCount:
+          typeof record.homologatedReferenceCount === "number"
+            ? record.homologatedReferenceCount
+            : 0,
+        ataReferenceCount:
+          typeof record.ataReferenceCount === "number" ? record.ataReferenceCount : 0,
+        contractReferenceCount:
+          typeof record.contractReferenceCount === "number"
+            ? record.contractReferenceCount
+            : 0,
         matchedItemLabel:
           typeof record.matchedItemLabel === "string" ? record.matchedItemLabel : null,
         lastReferenceDate:
@@ -100,9 +112,9 @@ function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
       const record = item as Record<string, unknown>;
 
       return {
-        title: typeof record.title === "string" ? record.title : "Ponto não estruturado",
+        title: typeof record.title === "string" ? record.title : "Ponto nao estruturado",
         description:
-          typeof record.description === "string" ? record.description : "Sem descrição adicional.",
+          typeof record.description === "string" ? record.description : "Sem descricao adicional.",
         severity:
           record.severity === "attention" || record.severity === "critical"
             ? record.severity
@@ -110,11 +122,11 @@ function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
         suggestedAction:
           typeof record.suggestedAction === "string"
             ? record.suggestedAction
-            : "Requer revisão manual.",
+            : "Requer revisao manual.",
         legalBasis:
           typeof record.legalBasis === "string"
             ? record.legalBasis
-            : "Analisar a redação completa do edital antes de concluir."
+            : "Analisar a redacao completa do edital antes de concluir."
       };
     });
 }
@@ -131,6 +143,7 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     procurementContext: assessment.procurementContext,
     competitionLevel: assessment.competitionLevel,
     competitionSummary: assessment.competitionSummary,
+    executiveStatus: assessment.executiveStatus,
     commercialScore:
       typeof assessment.commercialScore === "number" ? assessment.commercialScore : null,
     commercialRecommendation: assessment.commercialRecommendation,
@@ -142,9 +155,7 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     clarificationPoints: readOpportunityFindings(assessment.clarificationPoints),
     impugnationPoints: readOpportunityFindings(assessment.impugnationPoints),
     strategyActions: readStringArray(assessment.strategyActions),
-    requiredDocumentHighlights: readStringArray(
-      assessment.requiredDocumentHighlights
-    ),
+    requiredDocumentHighlights: readStringArray(assessment.requiredDocumentHighlights),
     technicalQualificationNote: assessment.technicalQualificationNote
   };
 }
@@ -215,9 +226,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
       requirementMatch: requirement.requirementMatch
         ? {
             status: requirement.requirementMatch.status,
-            matchedDocumentIds: Array.isArray(
-              requirement.requirementMatch.matchedDocumentIds
-            )
+            matchedDocumentIds: Array.isArray(requirement.requirementMatch.matchedDocumentIds)
               ? (requirement.requirementMatch.matchedDocumentIds as string[])
               : [],
             explanation: requirement.requirementMatch.explanation,

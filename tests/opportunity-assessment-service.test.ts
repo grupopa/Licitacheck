@@ -9,8 +9,10 @@ function createService(overrides?: Partial<OpportunityProviderRegistry>) {
       async lookupMarketData({ items }) {
         return items.map((item) => ({
           itemTitle: item.title,
-          familyKey: "pncp_notebooks",
-          familyLabel: "Historico real PNCP",
+          familyKey: "notebooks_e_computadores",
+          familyLabel: "Notebooks e computadores corporativos",
+          familyAliases: ["hardware de escritorio"],
+          familyConfidence: 0.9,
           competitionLevel: "HIGH",
           averagePublishedSuppliers: 4.5,
           averageUnitPriceCents: 325000,
@@ -18,6 +20,9 @@ function createService(overrides?: Partial<OpportunityProviderRegistry>) {
           priceRangeMaxCents: 348000,
           estimatedTotalPriceCents: item.quantity ? item.quantity * 325000 : null,
           referenceCount: 4,
+          homologatedReferenceCount: 3,
+          ataReferenceCount: 1,
+          contractReferenceCount: 3,
           matchedItemLabel: "Notebook corporativo tipo II",
           lastReferenceDate: "18/03/2026",
           officialSourceUrl: "https://pncp.gov.br/app/editais/123/2026/1",
@@ -79,6 +84,7 @@ describe("OpportunityAssessmentService", () => {
     expect(result.items[1]?.unit).toContain("licen");
     expect(result.clarificationPoints.length).toBeGreaterThan(0);
     expect(result.impugnationPoints.length).toBeGreaterThan(0);
+    expect(result.executiveStatus).toMatch(/PRIORIZAR|ENTRAR_COM_CAUTELA|NAO_PRIORIZAR/);
     expect(result.commercialScore).toBeGreaterThanOrEqual(18);
     expect(result.commercialRecommendation.length).toBeGreaterThan(20);
     expect(result.pricingPositioningSummary).toContain("ancora");
@@ -105,5 +111,6 @@ describe("OpportunityAssessmentService", () => {
     expect(result.strategyActions.some((item) => item.includes("PNCP"))).toBe(true);
     expect(result.commercialScore).toBeGreaterThan(55);
     expect(result.marketSourceSummary).toContain("referencias reais");
+    expect(result.executiveStatus).toBe("PRIORIZAR");
   });
 });

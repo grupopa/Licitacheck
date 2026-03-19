@@ -55,6 +55,7 @@ export default async function OpportunityReportPage({ params }: Params) {
   const opportunity = analysis.opportunityAssessment;
   const pricingInsights = opportunity?.pricingInsights ?? [];
   const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
+  const executiveStatusLabel = mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null);
   const commercialRecommendation =
     opportunity?.commercialRecommendation ?? buildCommercialRecommendation(opportunity);
   const pricingPositioning =
@@ -128,6 +129,7 @@ export default async function OpportunityReportPage({ params }: Params) {
                       : "Sem base"
                   }
                 />
+                <KeyValue label="Status executivo" value={executiveStatusLabel} />
                 <KeyValue
                   label="Valor estimado"
                   value={
@@ -146,6 +148,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             <div className="grid gap-3 sm:grid-cols-2">
               <MetricTile label="Status da leitura" valueNode={<StatusBadge status={analysis.status} />} />
               <MetricTile label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
+              <MetricTile label="Status executivo" value={executiveStatusLabel} />
               <MetricTile
                 label="Score comercial"
                 value={
@@ -170,6 +173,10 @@ export default async function OpportunityReportPage({ params }: Params) {
             </p>
             <p className="mt-4 text-sm leading-7 text-slate-600">{marketSourceSummary}</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
+              <InfoCallout
+                label="Status executivo"
+                value={buildExecutiveStatusDescription(opportunity?.executiveStatus ?? null)}
+              />
               <InfoCallout
                 label="Parecer comercial"
                 value={commercialRecommendation}
@@ -276,6 +283,10 @@ export default async function OpportunityReportPage({ params }: Params) {
                         }
                       />
                       <KeyValue label="Amostras" value={String(insight.referenceCount)} />
+                      <KeyValue
+                        label="Homologacoes"
+                        value={String(insight.homologatedReferenceCount)}
+                      />
                     </div>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <KeyValue
@@ -289,6 +300,10 @@ export default async function OpportunityReportPage({ params }: Params) {
                             ? "PNCP oficial"
                             : "Base comparativa local"
                         }
+                      />
+                      <KeyValue
+                        label="Comparacao"
+                        value={`${insight.contractReferenceCount} contrat. / ${insight.ataReferenceCount} atas`}
                       />
                     </div>
                     {insight.matchedItemLabel ? (
@@ -424,6 +439,42 @@ function buildCommercialRecommendation(
   }
 
   return "Decisão pendente. Ainda falta base histórica suficiente para afirmar atratividade comercial com segurança.";
+}
+
+function mapExecutiveStatusLabel(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "Priorizar";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "Entrar com cautela";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "Não priorizar";
+  }
+
+  return "Aguardando leitura";
+}
+
+function buildExecutiveStatusDescription(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "A oportunidade já parece boa candidata para mobilização comercial imediata, com base de mercado suficiente para sustentar a decisão de entrada.";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "A entrada segue viável, mas precisa ser condicionada ao fechamento rápido de preço, habilitação e pontos sensíveis do edital.";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "A leitura atual recomenda preservar energia comercial até que os riscos do edital e a aderência real da empresa fiquem mais claras.";
+  }
+
+  return "O status executivo aparecerá quando a leitura de mercado e de habilitação estiver consolidada.";
 }
 
 function buildPricingPositioning(opportunity: AnalysisDetailView["opportunityAssessment"]) {

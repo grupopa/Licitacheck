@@ -68,6 +68,7 @@ export default async function OpportunitiesPage() {
                     <TableHead>Caso</TableHead>
                     <TableHead>Objeto / mercado</TableHead>
                     <TableHead>Leitura comercial</TableHead>
+                    <TableHead>Status executivo</TableHead>
                     <TableHead>Sessao</TableHead>
                     <TableHead>Risco</TableHead>
                     <TableHead>Status</TableHead>
@@ -108,6 +109,19 @@ export default async function OpportunitiesPage() {
                           <p className="text-xs text-muted-foreground">
                             {analysis.opportunityAssessment?.commercialRecommendation ??
                               "A recomendacao aparecera quando o edital e o termo forem processados."}
+                          </p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <p className="font-medium text-slate-900">
+                            {mapExecutiveStatusLabel(
+                              analysis.opportunityAssessment?.executiveStatus ?? null
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {analysis.opportunityAssessment?.marketSourceSummary ??
+                              "A origem da leitura comercial aparecera quando a base de mercado for consolidada."}
                           </p>
                         </div>
                       </TableCell>
@@ -157,4 +171,22 @@ export default async function OpportunitiesPage() {
       </Card>
     </div>
   );
+}
+
+function mapExecutiveStatusLabel(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "Priorizar";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "Entrar com cautela";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "Nao priorizar";
+  }
+
+  return "Aguardando leitura";
 }

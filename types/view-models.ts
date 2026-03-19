@@ -110,6 +110,11 @@ export type OpportunityCompetitionLevelView =
   | "HIGH"
   | "MANUAL_REVIEW";
 
+export type OpportunityExecutiveStatusView =
+  | "PRIORIZAR"
+  | "ENTRAR_COM_CAUTELA"
+  | "NAO_PRIORIZAR";
+
 export type OpportunityItemView = {
   itemLabel: string;
   quantity: number | null;
@@ -122,6 +127,8 @@ export type PricingInsightView = {
   itemTitle: string;
   familyKey: string;
   familyLabel: string;
+  familyAliases: string[];
+  familyConfidence: number;
   competitionLevel: OpportunityCompetitionLevelView;
   averagePublishedSuppliers: number | null;
   averageUnitPriceCents: number | null;
@@ -129,6 +136,9 @@ export type PricingInsightView = {
   priceRangeMaxCents: number | null;
   estimatedTotalPriceCents: number | null;
   referenceCount: number;
+  homologatedReferenceCount: number;
+  ataReferenceCount: number;
+  contractReferenceCount: number;
   matchedItemLabel: string | null;
   lastReferenceDate: string | null;
   officialSourceUrl: string | null;
@@ -151,6 +161,7 @@ export type OpportunityAssessmentView = {
   procurementContext: string | null;
   competitionLevel: OpportunityCompetitionLevelView;
   competitionSummary: string | null;
+  executiveStatus: OpportunityExecutiveStatusView | null;
   commercialScore: number | null;
   commercialRecommendation: string | null;
   pricingPositioningSummary: string | null;

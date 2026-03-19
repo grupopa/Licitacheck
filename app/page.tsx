@@ -1,5 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, BadgeCheck, Building2, FileCheck2, SearchCheck, ShieldAlert } from "lucide-react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  BriefcaseBusiness,
+  Building2,
+  FileCheck2,
+  Gavel,
+  Layers3,
+  LineChart,
+  SearchCheck,
+  ShieldAlert
+} from "lucide-react";
 
 import { PricingGrid } from "@/components/public/pricing-grid";
 import { SiteFooter } from "@/components/public/site-footer";
@@ -53,21 +64,21 @@ export default async function LandingPage() {
     <div className="min-h-screen">
       <SiteHeader isAuthenticated={Boolean(currentUser)} />
 
-      <main className="pb-12">
-        <section className="mx-auto grid max-w-[1240px] gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:pb-16 lg:pt-10">
+      <main className="pb-14">
+        <section className="mx-auto grid max-w-[1240px] gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-8 lg:pb-16 lg:pt-10">
           <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/85 px-4 py-2 text-sm text-slate-700 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.42)]">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/88 px-4 py-2 text-sm text-slate-700 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.42)]">
               <BadgeCheck className="h-4 w-4 text-success" />
-              SaaS para diligência de competidores e auditoria documental
+              Plataforma para diligencia de competidor e leitura de entrada em edital
             </div>
+
             <div className="space-y-5">
               <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[1.02] tracking-tight text-slate-950 sm:text-6xl">
                 {heroTitle}
               </h1>
-              <p className="max-w-3xl text-lg leading-8 text-slate-600">
-                {heroSubtitle}
-              </p>
+              <p className="max-w-3xl text-lg leading-8 text-slate-600">{heroSubtitle}</p>
             </div>
+
             <div className="flex flex-wrap gap-3">
               <Button asChild size="lg" className="gap-2">
                 <Link href={currentUser ? "/dashboard" : "/register"}>
@@ -76,14 +87,15 @@ export default async function LandingPage() {
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
-                <Link href="/pricing">Ver preços</Link>
+                <Link href="/pricing">Ver precos</Link>
               </Button>
             </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               {marketingHighlights.map((highlight) => (
                 <div
                   key={highlight}
-                  className="rounded-[24px] border border-border/80 bg-white/85 px-4 py-4 text-sm leading-6 text-slate-700 shadow-[0_18px_50px_-40px_rgba(15,23,42,0.35)]"
+                  className="rounded-[24px] border border-border/80 bg-white/88 px-4 py-4 text-sm leading-6 text-slate-700 shadow-[0_18px_50px_-40px_rgba(15,23,42,0.35)]"
                 >
                   {highlight}
                 </div>
@@ -95,34 +107,36 @@ export default async function LandingPage() {
             <Card className="overflow-hidden bg-slate-950 text-white shadow-[0_32px_90px_-50px_rgba(15,23,42,0.85)]">
               <CardHeader>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">
-                  O que a plataforma entrega
+                  Dois motores em uma operacao
                 </p>
-                <CardTitle className="mt-2 text-white">Leitura operacional em um único fluxo</CardTitle>
+                <CardTitle className="mt-2 text-white">
+                  Decidir se vale entrar e revisar quem venceu
+                </CardTitle>
               </CardHeader>
               <CardContent className="grid gap-3">
                 <FeatureTile
                   icon={SearchCheck}
-                  title="Consulta por CNPJ"
-                  description="PNCP, CEIS/CNEP, TCU e fluxo assistido para diligências complementares."
+                  title="Diligencia do competidor"
+                  description="PNCP, CEIS/CNEP, TCU, checklist documental e matriz de conformidade."
                 />
                 <FeatureTile
-                  icon={FileCheck2}
-                  title="Checklist do edital"
-                  description="Extração heurística em português, revisão humana e matriz de conformidade."
+                  icon={BriefcaseBusiness}
+                  title="Leitura de oportunidade"
+                  description="Objeto, itens, lotes, habilitacao, sinais de esclarecimento e impugnacao."
                 />
                 <FeatureTile
-                  icon={ShieldAlert}
-                  title="Sinais de risco"
-                  description="Possível inconsistência, documento ausente, validade suspeita e revisão manual."
+                  icon={LineChart}
+                  title="Mercado real por PNCP"
+                  description="Comparacao por familia equivalente, atas, homologacoes e leitura de concorrencia."
                 />
               </CardContent>
             </Card>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <MiniMetric value="CNPJ" label="Verificação de competidores" />
-              <MiniMetric value="PDF" label="Uploads, OCR e relatório" />
-              <MiniMetric value="Edital" label="Extração determinística" />
-              <MiniMetric value="Recurso" label="Apoio à revisão administrativa" />
+              <MiniMetric value="PNCP" label="Historico oficial, atas e homologacoes" />
+              <MiniMetric value="CNPJ" label="Diligencia do concorrente e fontes publicas" />
+              <MiniMetric value="Edital" label="Checklist, habilitacao e impugnacao assistida" />
+              <MiniMetric value="PDF" label="Relatorio executivo para decisao interna" />
             </div>
           </div>
         </section>
@@ -131,24 +145,68 @@ export default async function LandingPage() {
           <div className="mb-6 max-w-3xl">
             <p className="panel-label">Produto</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Feito para empresas que disputam licitações e precisam reagir rápido
+              Uma plataforma para duas decisoes criticas da operacao de licitacoes
+            </h2>
+            <p className="mt-3 text-sm leading-7 text-slate-600">
+              O LicitaCheck organiza o que a equipe comercial, documental e juridica precisa ver
+              cedo: se vale entrar no certame e se ha fragilidade relevante no vencedor.
+            </p>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2">
+            <TrackCard
+              eyebrow="Trilha 01"
+              icon={Building2}
+              title="Analise do competidor vencedor"
+              description="Consulte o CNPJ, leia restricoes publicas, classifique documentos, compare habilitacao e gere um relatorio prudente para revisao interna ou recurso."
+              bullets={[
+                "Consulta por CNPJ com fontes oficiais e assistidas",
+                "Checklist do edital e conformidade documental",
+                "Red flags, vencimentos e pontos de revisao manual"
+              ]}
+            />
+            <TrackCard
+              eyebrow="Trilha 02"
+              icon={Layers3}
+              title="Analise da oportunidade para participar"
+              description="Suba edital e termo de referencia para estruturar objeto, itens, historico de mercado, sinais de esclarecimento e status executivo de entrada."
+              bullets={[
+                "Itens e lotes com leitura comercial",
+                "Comparacao por familias equivalentes no PNCP",
+                "Status executivo: priorizar, entrar com cautela ou nao priorizar"
+              ]}
+            />
+          </div>
+        </section>
+
+        <section id="modulos" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+          <div className="mb-6 max-w-3xl">
+            <p className="panel-label">Modulo de oportunidade</p>
+            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
+              O que a leitura de edital entrega para o time comercial
             </h2>
           </div>
-          <div className="grid gap-5 xl:grid-cols-3">
-            <ValueCard
-              icon={Building2}
-              title="Verificação de competidor"
-              description="Consolide perfil cadastral, restrições públicas e sinais que merecem diligência complementar."
-            />
+
+          <div className="grid gap-5 xl:grid-cols-4">
             <ValueCard
               icon={FileCheck2}
-              title="Auditoria de habilitação"
-              description="Compare o que o edital exigiu com o que a empresa apresentou, usando regras claras e linguagem prudente."
+              title="Objeto, itens e lotes"
+              description="Extracao de escopo, quantitativos e unidades para acelerar composicao de proposta e leitura do termo."
+            />
+            <ValueCard
+              icon={LineChart}
+              title="Preco e concorrencia"
+              description="Historico real por familias equivalentes no PNCP, com atas e homologacoes para ancorar faixa comercial."
+            />
+            <ValueCard
+              icon={Gavel}
+              title="Esclarecimento e impugnacao"
+              description="Sinais que merecem pergunta formal, revisao juridica ou questionamento antes de investir energia na disputa."
             />
             <ValueCard
               icon={ShieldAlert}
-              title="Relatório executivo"
-              description="Organize achados críticos, pendências documentais e itens que podem sustentar revisão interna ou recurso."
+              title="Habilitacao e risco"
+              description="Documentos exigidos, atestado tecnico, gargalos documentais e status executivo para decidir entrada no certame."
             />
           </div>
         </section>
@@ -157,27 +215,43 @@ export default async function LandingPage() {
           <div className="mb-6 max-w-2xl">
             <p className="panel-label">Como funciona</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Do edital ao relatório em quatro etapas
+              Do edital ao relatorio em quatro etapas
             </h2>
           </div>
           <div className="grid gap-5 lg:grid-cols-4">
-            <StepCard step="01" title="Abra o caso" description="Cadastre órgão, edital, sessão e CNPJ do competidor." />
-            <StepCard step="02" title="Envie os arquivos" description="Suba edital, termo de referência, certidões, atestados e evidências." />
-            <StepCard step="03" title="Revise a leitura" description="Ajuste o checklist extraído e confirme classificações documentais." />
-            <StepCard step="04" title="Exporte o relatório" description="Compartilhe uma síntese limpa, com matriz de conformidade e pendências." />
+            <StepCard
+              step="01"
+              title="Abra o caso"
+              description="Cadastre orgao, edital, sessao e escolha entre diligencia do concorrente ou leitura de oportunidade."
+            />
+            <StepCard
+              step="02"
+              title="Envie os arquivos"
+              description="Suba edital, termo de referencia, certidoes, atestados e evidencias para o motor estruturar a leitura."
+            />
+            <StepCard
+              step="03"
+              title="Revise a leitura"
+              description="Ajuste checklist, valide familias de item, confira base de mercado e trate pontos de esclarecimento."
+            />
+            <StepCard
+              step="04"
+              title="Decida e compartilhe"
+              description="Use o status executivo e o relatorio para decidir entrada, revisar vencedor ou orientar o proximo passo interno."
+            />
           </div>
         </section>
 
         <section id="precos" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
-              <p className="panel-label">Preços</p>
+              <p className="panel-label">Precos</p>
               <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-                Planos preparados para operação enxuta ou escala comercial
+                Planos para operacao enxuta, celula comercial ou time completo
               </h2>
             </div>
             <Button asChild variant="outline">
-              <Link href="/pricing">Ver página completa de preços</Link>
+              <Link href="/pricing">Ver pagina completa de precos</Link>
             </Button>
           </div>
           <PricingGrid
@@ -201,20 +275,20 @@ export default async function LandingPage() {
         <section id="faq" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
           <div className="grid gap-5 lg:grid-cols-2">
             <FaqCard
-              question="O sistema faz afirmação jurídica definitiva?"
-              answer="Não. A linguagem foi desenhada para ser prudente: o foco é apontar possível inconsistência, aparente não conformidade e itens que requerem revisão manual."
+              question="O sistema faz afirmacao juridica definitiva?"
+              answer="Nao. A linguagem foi desenhada para ser prudente: o foco e apontar possivel inconsistencia, aparente nao conformidade e itens que requerem revisao manual."
             />
             <FaqCard
-              question="Quais consultas já estão integradas?"
-              answer="O MVP combina integrações oficiais e consultas assistidas, com arquitetura pronta para ampliar provedores e trilhas de evidência."
+              question="A leitura de oportunidade usa dado real?"
+              answer="Sim. Quando ha aderencia suficiente, a plataforma consolida referencias reais recentes do PNCP, incluindo atas e homologacoes, e cai para base local apenas como fallback."
             />
             <FaqCard
-              question="O relatório serve para PDF?"
-              answer="Sim. A plataforma possui página de relatório estruturada para impressão e exportação em PDF com layout mais limpo."
+              question="O relatorio serve para PDF?"
+              answer="Sim. A plataforma possui pagina de relatorio estruturada para impressao e exportacao em PDF com layout mais limpo."
             />
             <FaqCard
-              question="A IA substitui a análise técnica?"
-              answer="Não. A IA local atua como camada assistiva de síntese e priorização, sem decidir o status jurídico ou administrativo do caso."
+              question="A IA substitui a analise tecnica?"
+              answer="Nao. A IA local atua como camada assistiva de sintese e priorizacao, sem decidir o status juridico ou administrativo do caso."
             />
           </div>
         </section>
@@ -272,6 +346,45 @@ function ValueCard({
         <div>
           <p className="text-xl font-semibold tracking-tight text-slate-950">{title}</p>
           <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function TrackCard({
+  eyebrow,
+  icon: Icon,
+  title,
+  description,
+  bullets
+}: {
+  eyebrow: string;
+  icon: typeof Building2;
+  title: string;
+  description: string;
+  bullets: string[];
+}) {
+  return (
+    <Card className="surface-strong">
+      <CardHeader>
+        <p className="panel-label">{eyebrow}</p>
+        <div className="mt-3 inline-flex h-12 w-12 items-center justify-center rounded-[20px] bg-secondary/70 text-primary">
+          <Icon className="h-5 w-5" />
+        </div>
+        <CardTitle className="mt-4">{title}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <p className="text-sm leading-7 text-slate-600">{description}</p>
+        <div className="space-y-2">
+          {bullets.map((item) => (
+            <div
+              key={item}
+              className="rounded-[18px] border border-border/70 bg-white/85 px-4 py-3 text-sm text-slate-700"
+            >
+              {item}
+            </div>
+          ))}
         </div>
       </CardContent>
     </Card>

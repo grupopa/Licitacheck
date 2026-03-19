@@ -51,7 +51,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
               {analysis.agency} • Edital {analysis.editalNumber} • Sessao em{" "}
               {formatDateTime(analysis.sessionDate)}
             </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               <QuickFact
                 label="Objeto"
                 value={
@@ -68,6 +68,10 @@ export default async function OpportunityDetailPage({ params }: Params) {
                     ? `${opportunity.commercialScore}/100`
                     : "Sem score"
                 }
+              />
+              <QuickFact
+                label="Status executivo"
+                value={mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null)}
               />
               <QuickFact
                 label="Valor estimado"
@@ -119,6 +123,13 @@ export default async function OpportunityDetailPage({ params }: Params) {
                       : "Ainda nao gerado"
                   }
                 />
+              </div>
+
+              <div className="workspace-note">
+                <p className="panel-label">Status executivo</p>
+                <p className="mt-2">
+                  {mapExecutiveStatusDescription(opportunity?.executiveStatus ?? null)}
+                </p>
               </div>
 
               <div className="workspace-note">
@@ -186,6 +197,42 @@ function mapCompetitionLabel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW")
     HIGH: "Alta",
     MANUAL_REVIEW: "Revisao manual"
   }[level];
+}
+
+function mapExecutiveStatusLabel(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "Priorizar";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "Entrar com cautela";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "Nao priorizar";
+  }
+
+  return "Aguardando leitura";
+}
+
+function mapExecutiveStatusDescription(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "A oportunidade parece boa candidata para mobilizacao comercial imediata, com base suficiente para precificar e organizar habilitacao.";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "A oportunidade pode valer a entrada, mas exige fechamento antecipado de preco, cronograma e pontos sensiveis do edital.";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "O edital ainda concentra risco ou incerteza acima do desejado. Vale segurar investimento pesado ate fechar melhor a leitura.";
+  }
+
+  return "O status executivo aparecera quando a leitura comercial e documental estiver consolidada.";
 }
 
 function truncate(value: string, length: number) {

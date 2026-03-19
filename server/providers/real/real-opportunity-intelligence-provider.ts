@@ -1,6 +1,6 @@
 import type { OpportunityCompetitionLevel } from "@prisma/client";
 
-import { extractMeaningfulTokens, normalizeSearchText } from "@/lib/text";
+import { normalizeSearchText } from "@/lib/text";
 import type {
   OpportunityIntelligenceProvider,
   OpportunityItemInput,
@@ -8,6 +8,12 @@ import type {
 } from "@/server/providers/interfaces/opportunity-providers";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
+import {
+  type OpportunityMarketFamilyResolution,
+  buildOpportunityMarketTokens,
+  resolveOpportunityMarketFamily,
+  shareOpportunityFamily
+} from "@/server/services/opportunity/opportunity-market-normalizer";
 
 type PncpContractRecord = {
   numeroControlePNCP: string;
@@ -91,6 +97,11 @@ type MatchedReference = {
   resultsDate: string | null;
 };
 
+type PreparedInputItem = OpportunityItemInput & {
+  family: OpportunityMarketFamilyResolution;
+  expandedKeywords: string[];
+};
+
 const providerLogger = logger.child({
   scope: "real-opportunity-intelligence-provider"
 });
@@ -102,50 +113,6 @@ const MAX_PAGES_PER_MODALITY = 3;
 const MAX_ATA_PAGES = 2;
 const MAX_CONTRACTS_TO_INSPECT = 10;
 const MAX_MATCHES_PER_ITEM = 6;
-
-const ITEM_STOPWORDS = new Set([
-  "para",
-  "com",
-  "sem",
-  "item",
-  "lote",
-  "grupo",
-  "objeto",
-  "contratacao",
-  "aquisicao",
-  "prestacao",
-  "servico",
-  "servicos",
-  "fornecimento",
-  "empresa",
-  "licitante",
-  "material",
-  "materiais",
-  "solucao",
-  "solucoes",
-  "equipamento",
-  "equipamentos",
-  "demanda",
-  "atender",
-  "atendimento",
-  "conforme",
-  "termo",
-  "referencia",
-  "edital"
-]);
-
-const TOKEN_EQUIVALENCE_GROUPS = [
-  ["notebook", "laptop", "ultrabook", "portatil"],
-  ["desktop", "computador", "estacao", "workstation"],
-  ["licenca", "assinatura", "subscricao", "licenciamento"],
-  ["antivirus", "endpoint", "seguranca", "protecao", "edr"],
-  ["impressora", "multifuncional", "scanner"],
-  ["internet", "conectividade", "link", "fibra", "banda"],
-  ["cadeira", "mobiliario", "mesa", "armario", "gaveteiro"],
-  ["switch", "roteador", "router", "rede", "networking"],
-  ["servidor", "storage", "armazenamento"],
-  ["camera", "cftv", "videomonitoramento", "monitoramento"]
-].map((group) => group.map((token) => normalizeSearchText(token)));
 
 function formatPncpDate(date: Date) {
   const year = date.getFullYear();
@@ -184,64 +151,6 @@ function calculateRange(values: number[]) {
     max: sorted.at(-1) ?? null,
     average: Math.round(sum / values.length)
   };
-}
-
-function singularizeToken(token: string) {
-  if (token.length <= 4) {
-    return token;
-  }
-
-  if (token.endsWith("oes")) {
-    return `${token.slice(0, -3)}ao`;
-  }
-
-  if (token.endsWith("ais")) {
-    return `${token.slice(0, -3)}al`;
-  }
-
-  if (token.endsWith("eis")) {
-    return `${token.slice(0, -3)}el`;
-  }
-
-  if (token.endsWith("ns")) {
-    return `${token.slice(0, -2)}m`;
-  }
-
-  if (token.endsWith("s") && !token.endsWith("us")) {
-    return token.slice(0, -1);
-  }
-
-  return token;
-}
-
-function expandTokens(tokens: string[]) {
-  const expanded = new Set<string>();
-
-  for (const rawToken of tokens) {
-    const token = normalizeSearchText(rawToken);
-
-    if (!token) {
-      continue;
-    }
-
-    const singular = singularizeToken(token);
-
-    expanded.add(token);
-    expanded.add(singular);
-
-    for (const group of TOKEN_EQUIVALENCE_GROUPS) {
-      if (!group.includes(token) && !group.includes(singular)) {
-        continue;
-      }
-
-      for (const synonym of group) {
-        expanded.add(synonym);
-        expanded.add(singularizeToken(synonym));
-      }
-    }
-  }
-
-  return [...expanded].filter(Boolean);
 }
 
 function buildFallbackContractUrl(contract: CandidateContract) {
@@ -316,36 +225,45 @@ function countTokenOverlap(left: string[], right: string[]) {
   return left.filter((token) => rightSet.has(token)).length;
 }
 
-function buildItemTokens(value: string) {
-  const baseTokens = extractMeaningfulTokens(value, ITEM_STOPWORDS, 3).slice(0, 18);
-
-  return expandTokens(baseTokens);
-}
-
 function scoreContractAgainstItems(
   contract: CandidateContract,
   procurementObject: string,
-  items: OpportunityItemInput[]
+  items: PreparedInputItem[]
 ) {
   const contractObject = normalizeSearchText(contract.objetoCompra);
-  const procurementTokens = buildItemTokens(procurementObject);
-  const contractTokens = buildItemTokens(contractObject);
+  const procurementTokens = buildOpportunityMarketTokens(procurementObject);
+  const contractTokens = buildOpportunityMarketTokens(contractObject);
+  const contractFamily = resolveOpportunityMarketFamily({
+    title: contract.objetoCompra,
+    context: procurementObject
+  });
   const objectHits = countTokenOverlap(contractTokens, procurementTokens);
   const itemHits = items.reduce((best, item) => {
-    const overlap = countTokenOverlap(contractTokens, expandTokens(item.keywords));
+    const overlap = countTokenOverlap(contractTokens, item.expandedKeywords);
     return Math.max(best, overlap);
   }, 0);
+  const familyBonus = items.some((item) => shareOpportunityFamily(item.family, contractFamily))
+    ? 5
+    : 0;
   const sourceBonus = contract.sourceKind === "ata" ? 1 : 0;
 
-  return itemHits * 4 + objectHits * 2 + sourceBonus;
+  return itemHits * 4 + objectHits * 2 + sourceBonus + familyBonus;
 }
 
-function scoreContractItem(itemInput: OpportunityItemInput, contractItem: PncpContractItem) {
+function scoreContractItem(
+  itemInput: PreparedInputItem,
+  contract: CandidateContract,
+  contractItem: PncpContractItem
+) {
   const label = normalizeSearchText(
     [contractItem.descricao, contractItem.informacaoComplementar].filter(Boolean).join(" ")
   );
-  const labelTokens = buildItemTokens(label);
-  const overlap = countTokenOverlap(labelTokens, expandTokens(itemInput.keywords));
+  const labelTokens = buildOpportunityMarketTokens(label);
+  const labelFamily = resolveOpportunityMarketFamily({
+    title: label,
+    context: contract.objetoCompra
+  });
+  const overlap = countTokenOverlap(labelTokens, itemInput.expandedKeywords);
   const unitBonus =
     normalizeUnit(contractItem.unidadeMedida) &&
     normalizeUnit(contractItem.unidadeMedida) === normalizeUnit(itemInput.unit)
@@ -355,8 +273,10 @@ function scoreContractItem(itemInput: OpportunityItemInput, contractItem: PncpCo
     itemInput.quantity && contractItem.quantidade && itemInput.quantity === contractItem.quantidade
       ? 1
       : 0;
+  const familyBonus = shareOpportunityFamily(itemInput.family, labelFamily) ? 4 : 0;
+  const homologationBonus = contractItem.temResultado ? 1 : 0;
 
-  return overlap * 3 + unitBonus + quantityBonus;
+  return overlap * 3 + unitBonus + quantityBonus + familyBonus + homologationBonus;
 }
 
 async function fetchRecentContracts(modalityId: number) {
@@ -523,6 +443,14 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
     procurementObject: string;
     items: OpportunityItemInput[];
   }): Promise<PricingInsightResult[]> {
+    const preparedItems: PreparedInputItem[] = input.items.map((item) => ({
+      ...item,
+      family: resolveOpportunityMarketFamily({
+        title: item.title,
+        context: input.procurementObject
+      }),
+      expandedKeywords: buildOpportunityMarketTokens([item.title, ...item.keywords].join(" "))
+    }));
     const resultCache = new Map<string, Promise<PncpContractItemResult[]>>();
     const recentContracts = (
       await Promise.all(MODALITIES_TO_SCAN.map((modalityId) => fetchRecentContracts(modalityId)))
@@ -552,7 +480,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
     const candidateContracts = [...candidateUniverse.values()]
       .map((contract) => ({
         ...contract,
-        score: scoreContractAgainstItems(contract, input.procurementObject, input.items)
+        score: scoreContractAgainstItems(contract, input.procurementObject, preparedItems)
       }))
       .filter((contract) => contract.score >= 2)
       .sort((left, right) => right.score - left.score)
@@ -571,13 +499,13 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
 
     const insights: PricingInsightResult[] = [];
 
-    for (const item of input.items) {
+    for (const item of preparedItems) {
       const matchedCandidates = contractItems
         .flatMap(({ contract, items }) =>
           items.map((contractItem) => ({
             contract,
             item: contractItem,
-            score: scoreContractItem(item, contractItem)
+            score: scoreContractItem(item, contract, contractItem)
           }))
         )
         .filter((entry) => entry.score >= 2)
@@ -594,8 +522,10 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         insights.push(
           fallback[0] ?? {
             itemTitle: item.title,
-            familyKey: "manual_review",
-            familyLabel: "Sem amostra real suficiente",
+            familyKey: item.family.familyKey,
+            familyLabel: item.family.familyLabel,
+            familyAliases: item.family.familyAliases,
+            familyConfidence: item.family.confidence,
             competitionLevel: "MANUAL_REVIEW",
             averagePublishedSuppliers: null,
             averageUnitPriceCents: null,
@@ -603,6 +533,9 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
             priceRangeMaxCents: null,
             estimatedTotalPriceCents: null,
             referenceCount: 0,
+            homologatedReferenceCount: 0,
+            ataReferenceCount: 0,
+            contractReferenceCount: 0,
             matchedItemLabel: null,
             lastReferenceDate: null,
             officialSourceUrl: null,
@@ -610,8 +543,8 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
               "A busca recente no PNCP nao encontrou item comparavel com confianca suficiente."
             ],
             summary:
-              "Ainda nao houve base real suficiente no PNCP para estimar historico de preco e intensidade concorrencial deste item com seguranca.",
-            confidence: 0.34,
+              `Ainda nao houve base real suficiente no PNCP para estimar historico de preco e intensidade concorrencial deste item com seguranca. A familia equivalente atual e ${item.family.familyLabel.toLowerCase()}.`,
+            confidence: Math.max(0.34, item.family.confidence),
             source: "pncp_api"
           }
         );
@@ -681,6 +614,9 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         (reference) => reference.contract.sourceKind === "ata"
       ).length;
       const contractReferenceCount = references.length - ataReferenceCount;
+      const homologatedReferenceCount = references.filter(
+        (reference) => reference.publishedSuppliersCount != null
+      ).length;
       const estimatedTotalPriceCents =
         range.average && item.quantity ? Math.round(range.average * item.quantity) : null;
       const recentReferences = references.slice(0, 4).map((reference) => {
@@ -689,6 +625,10 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
           : "sem data";
         const sourceLabel =
           reference.contract.sourceKind === "ata" ? "Ata recente" : "Compra recente";
+        const homologationLabel =
+          reference.publishedSuppliersCount != null
+            ? "com homologacao publicada"
+            : "sem homologacao detalhada";
         const priceLabel = reference.unitPriceCents
           ? `preco unitario ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
@@ -696,13 +636,15 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
             }).format(reference.unitPriceCents / 100)}`
           : "preco unitario nao publicado";
 
-        return `${publishedDate} • ${sourceLabel} • ${truncate(reference.contract.orgaoEntidade.razaoSocial, 48)} • ${truncate(reference.item.descricao, 72)} • ${priceLabel}`;
+        return `${publishedDate} - ${sourceLabel} - ${homologationLabel} - ${truncate(reference.contract.orgaoEntidade.razaoSocial, 48)} - ${truncate(reference.item.descricao, 72)} - ${priceLabel}`;
       });
 
       const confidence = Math.min(
         0.46 +
           Math.min(0.24, references.length * 0.06) +
-          Math.min(0.18, (topReference?.score ?? 0) * 0.03),
+          Math.min(0.14, homologatedReferenceCount * 0.04) +
+          Math.min(0.1, item.family.confidence * 0.1) +
+          Math.min(0.12, (topReference?.score ?? 0) * 0.02),
         0.93
       );
       const supplierLabel =
@@ -717,8 +659,13 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
           : ataReferenceCount > 0
             ? `${ataReferenceCount} ata(s) recente(s) do PNCP`
             : `${contractReferenceCount} contratacao(oes) recente(s) do PNCP`;
+      const homologationLabel =
+        homologatedReferenceCount > 0
+          ? `${homologatedReferenceCount} referencia(s) com homologacao ou resultado publicado`
+          : "sem massa suficiente de homologacoes detalhadas";
       const summary = [
         `Leitura real do PNCP baseada em ${references.length} referencia(s) aderentes ao item, considerando ${sourceComposition}.`,
+        `Comparacao aprofundada por familia equivalente: ${item.family.familyLabel.toLowerCase()}, com ${homologationLabel}.`,
         range.average && minObservedPrice && maxObservedPrice
           ? `Faixa unitaria observada entre ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
@@ -733,8 +680,10 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
 
       insights.push({
         itemTitle: item.title,
-        familyKey: `pncp_${item.normalizedTitle.slice(0, 36).replace(/\s+/g, "_")}`,
-        familyLabel: "Historico real PNCP",
+        familyKey: item.family.familyKey,
+        familyLabel: item.family.familyLabel,
+        familyAliases: item.family.familyAliases,
+        familyConfidence: item.family.confidence,
         competitionLevel,
         averagePublishedSuppliers,
         averageUnitPriceCents: range.average,
@@ -742,6 +691,9 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         priceRangeMaxCents: range.max,
         estimatedTotalPriceCents,
         referenceCount: references.length,
+        homologatedReferenceCount,
+        ataReferenceCount,
+        contractReferenceCount,
         matchedItemLabel: topReference?.item.descricao ?? null,
         lastReferenceDate:
           references

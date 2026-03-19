@@ -1,13 +1,13 @@
 export const DEFAULT_SITE_SETTINGS = {
-  marketingHeroTitle: "Auditoria inteligente para licitações públicas",
+  marketingHeroTitle: "Decida melhor onde entrar e como reagir em licitacoes publicas",
   marketingHeroSubtitle:
-    "Verifique competidores por CNPJ, audite documentos de habilitação e organize possíveis fundamentos para recurso administrativo em um único fluxo.",
+    "Combine diligencia do concorrente, leitura de edital para participacao, historico real do PNCP e relatorios executivos em um unico fluxo operacional.",
   marketingHighlights: [
-    "Consulta de bases públicas com PNCP, CEIS/CNEP e TCU",
-    "Checklist automático do edital com revisão humana",
-    "Classificação documental, conformidade e relatório executivo",
-    "Camada opcional de IA local com Ollama para síntese assistida"
+    "Consulta oficial por CNPJ com PNCP, CEIS/CNEP e TCU",
+    "Leitura de oportunidade com itens, lotes, habilitacao e sinais de impugnacao",
+    "Historico real do PNCP com comparacao por familias equivalentes, atas e homologacoes",
+    "Relatorio executivo para decisao comercial, proposta e revisao administrativa"
   ],
   pricingFootnote:
-    "Os valores abaixo representam a configuração comercial atual do produto. No MVP, a contratação é assistida e o upgrade é simulado internamente."
+    "Os valores abaixo representam a configuracao comercial atual do produto. No MVP, a contratacao e assistida e o upgrade e simulado internamente."
 } as const;

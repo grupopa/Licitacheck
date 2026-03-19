@@ -125,6 +125,9 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           opportunity.procurementObject
             ? `Objeto em leitura comercial: ${opportunity.procurementObject}.`
             : "Objeto da contratacao ainda nao estruturado com confianca suficiente.",
+          opportunity.executiveStatus
+            ? `Status executivo ${opportunity.executiveStatus === "PRIORIZAR" ? "priorizar" : opportunity.executiveStatus === "ENTRAR_COM_CAUTELA" ? "entrar com cautela" : "nao priorizar"}.`
+            : "Status executivo ainda nao consolidado.",
           typeof opportunity.commercialScore === "number"
             ? `Score comercial preliminar ${opportunity.commercialScore}/100.`
             : "Score comercial preliminar ainda nao consolidado.",
@@ -161,6 +164,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             competitionSummary:
               opportunity.competitionSummary ??
               "A competitividade ainda depende de leitura complementar do mercado.",
+            executiveStatus: opportunity.executiveStatus ?? null,
             commercialScore:
               typeof opportunity.commercialScore === "number" ? opportunity.commercialScore : null,
             commercialRecommendation: opportunity.commercialRecommendation ?? null,
@@ -178,6 +182,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             competitionLevel: "MANUAL_REVIEW",
             competitionSummary:
               "A competitividade sera estimada apos a leitura do edital e do termo de referencia.",
+            executiveStatus: null,
             commercialScore: null,
             commercialRecommendation: null,
             pricingPositioningSummary: null,

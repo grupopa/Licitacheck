@@ -12,6 +12,8 @@ export type PricingInsightResult = {
   itemTitle: string;
   familyKey: string;
   familyLabel: string;
+  familyAliases: string[];
+  familyConfidence: number;
   competitionLevel: OpportunityCompetitionLevel;
   averagePublishedSuppliers: number | null;
   averageUnitPriceCents: number | null;
@@ -19,6 +21,9 @@ export type PricingInsightResult = {
   priceRangeMaxCents: number | null;
   estimatedTotalPriceCents: number | null;
   referenceCount: number;
+  homologatedReferenceCount: number;
+  ataReferenceCount: number;
+  contractReferenceCount: number;
   matchedItemLabel: string | null;
   lastReferenceDate: string | null;
   officialSourceUrl: string | null;

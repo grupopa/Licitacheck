@@ -17,9 +17,9 @@ import type { AnalysisDetailView, OpportunityFindingView } from "@/types/view-mo
 
 const COMPETITION_LABELS = {
   LOW: "Baixa",
-  MEDIUM: "Média",
+  MEDIUM: "Media",
   HIGH: "Alta",
-  MANUAL_REVIEW: "Revisão manual"
+  MANUAL_REVIEW: "Revisao manual"
 } as const;
 
 export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
@@ -51,63 +51,68 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   return (
     <Tabs defaultValue="overview" className="space-y-5">
       <TabsList className="sticky top-[104px] z-10">
-        <TabsTrigger value="overview">Visão geral</TabsTrigger>
+        <TabsTrigger value="overview">Visao geral</TabsTrigger>
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
-        <TabsTrigger value="qualification">Habilitação</TabsTrigger>
-        <TabsTrigger value="strategy">Estratégia</TabsTrigger>
-        <TabsTrigger value="report">Relatório</TabsTrigger>
+        <TabsTrigger value="qualification">Habilitacao</TabsTrigger>
+        <TabsTrigger value="strategy">Estrategia</TabsTrigger>
+        <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 
       <TabsContent value="overview" className="space-y-5">
         <SectionIntro
           eyebrow="Leitura do certame"
           title="Objeto, mercado e viabilidade operacional"
-          description="Concentre aqui a primeira leitura da oportunidade, os itens detectados e a referência histórica local de preço e concorrência."
+          description="Concentre aqui a primeira leitura da oportunidade, os itens detectados, o status executivo e a referencia historica de preco e concorrencia."
         />
 
-        <div className="grid gap-4 xl:grid-cols-4">
+        <div className="grid gap-4 xl:grid-cols-5">
+          <MetricCard
+            title="Status executivo"
+            value={mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null)}
+            description="Sinal de priorizacao comercial da oportunidade."
+          />
           <MetricCard
             title="Itens detectados"
             value={String(items.length)}
-            description="Itens ou lotes extraídos do edital e do termo."
+            description="Itens ou lotes extraidos do edital e do termo."
           />
           <MetricCard
             title="Esclarecimentos"
             value={String(clarificationPoints.length)}
-            description="Pontos que merecem pergunta formal ao órgão."
+            description="Pontos que merecem pergunta formal ao orgao."
           />
           <MetricCard
-            title="Impugnação"
+            title="Impugnacao"
             value={String(impugnationPoints.length)}
             description="Pontos com potencial de questionamento mais forte."
           />
           <MetricCard
             title="Documentos-chave"
             value={String(opportunity?.requiredDocumentHighlights.length ?? 0)}
-            description="Destaques da habilitação e qualificação."
+            description="Destaques da habilitacao e qualificacao."
           />
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
           <Card className="surface-strong">
             <CardHeader>
-              <p className="panel-label">Síntese do objeto</p>
+              <p className="panel-label">Sintese do objeto</p>
               <CardTitle className="mt-2">Oportunidade em leitura</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <InfoBlock
-                label="Objeto da contratação"
+                label="Objeto da contratacao"
                 value={
                   opportunity?.procurementObject ??
-                  "Envie edital e termo de referência para estruturar o objeto."
+                  "Envie edital e termo de referencia para estruturar o objeto."
                 }
               />
               <InfoBlock
                 label="Contexto operacional"
                 value={
                   opportunity?.procurementContext ??
-                  "Cronograma, execução e entrega ainda dependem de leitura estruturada."
+                  "Cronograma, execucao e entrega ainda dependem de leitura estruturada."
                 }
               />
               <div className="grid gap-4 md:grid-cols-2">
@@ -115,7 +120,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   label="Competitividade estimada"
                   value={
                     opportunity
-                      ? `${COMPETITION_LABELS[opportunity.competitionLevel]} — ${opportunity.competitionSummary ?? "Sem síntese consolidada."}`
+                      ? `${COMPETITION_LABELS[opportunity.competitionLevel]} - ${opportunity.competitionSummary ?? "Sem sintese consolidada."}`
                       : "Ainda sem base suficiente."
                   }
                 />
@@ -124,7 +129,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   value={
                     opportunity?.estimatedTotalValueCents
                       ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
-                      : "Sem total estimado confiável."
+                      : "Sem total estimado confiavel."
                   }
                 />
               </div>
@@ -138,22 +143,35 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="workspace-note">
-                <p className="panel-label">Concorrência</p>
+                <p className="panel-label">Status executivo</p>
                 <p className="mt-2">
-                  {opportunity?.competitionSummary ??
-                    "A concorrência passa a ser estimada após a leitura do edital e do termo."}
+                  {mapExecutiveStatusDescription(opportunity?.executiveStatus ?? null)}
                 </p>
               </div>
               <div className="workspace-note">
-                <p className="panel-label">Qualificação técnica</p>
+                <p className="panel-label">Recomendacao comercial</p>
+                <p className="mt-2">
+                  {opportunity?.commercialRecommendation ??
+                    "A recomendacao comercial aparecera quando a leitura de mercado e da habilitacao estiver consolidada."}
+                </p>
+              </div>
+              <div className="workspace-note">
+                <p className="panel-label">Origem da leitura comercial</p>
+                <p className="mt-2">
+                  {opportunity?.marketSourceSummary ??
+                    "A origem da leitura comercial aparecera quando a base de mercado estiver consolidada."}
+                </p>
+              </div>
+              <div className="workspace-note">
+                <p className="panel-label">Qualificacao tecnica</p>
                 <p className="mt-2">
                   {opportunity?.technicalQualificationNote ??
-                    "A nota técnica será gerada quando a habilitação for estruturada."}
+                    "A nota tecnica sera gerada quando a habilitacao for estruturada."}
                 </p>
               </div>
               <Button asChild variant="outline">
                 <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
-                  Abrir relatório imprimível
+                  Abrir relatorio imprimivel
                   <FileText className="h-4 w-4" />
                 </Link>
               </Button>
@@ -181,7 +199,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                           <p className="mt-2 text-sm leading-6 text-muted-foreground">
                             {item.quantity
                               ? `${item.quantity} ${item.unit ?? "unidade(s)"}`
-                              : "Quantidade não estruturada com segurança."}
+                              : "Quantidade nao estruturada com seguranca."}
                           </p>
                         </div>
                         <div className="min-w-[180px]">
@@ -204,7 +222,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   ))}
                 </div>
               ) : (
-                <EmptyOpportunityMessage message="Envie edital e termo de referência para extrair itens, quantitativos e unidade de medida." />
+                <EmptyOpportunityMessage message="Envie edital e termo de referencia para extrair itens, quantitativos e unidade de medida." />
               )}
             </CardContent>
           </Card>
@@ -213,8 +231,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="panel-label">Preço e concorrência</p>
-                  <CardTitle className="mt-2">Histórico local de referência</CardTitle>
+                  <p className="panel-label">Preco e concorrencia</p>
+                  <CardTitle className="mt-2">Historico por familia equivalente</CardTitle>
                 </div>
                 <LineChart className="h-5 w-5 text-primary" />
               </div>
@@ -237,7 +255,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                     </div>
                     <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <MiniInfo
-                        label="Média unitária"
+                        label="Media unitaria"
                         value={
                           insight.averageUnitPriceCents
                             ? formatCurrencyBRL(insight.averageUnitPriceCents)
@@ -252,12 +270,13 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                             : "Sem base"
                         }
                       />
+                      <MiniInfo label="Amostras" value={String(insight.referenceCount)} />
                       <MiniInfo
-                        label="Amostras"
-                        value={String(insight.referenceCount)}
+                        label="Homologacoes"
+                        value={String(insight.homologatedReferenceCount)}
                       />
                       <MiniInfo
-                        label="Faixa histórica"
+                        label="Faixa historica"
                         value={
                           insight.priceRangeMinCents && insight.priceRangeMaxCents
                             ? `${formatCurrencyBRL(insight.priceRangeMinCents)} a ${formatCurrencyBRL(insight.priceRangeMaxCents)}`
@@ -265,37 +284,40 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                         }
                       />
                       <MiniInfo
-                        label="Confiança"
-                        value={formatPercent(insight.confidence)}
+                        label="Comparacao"
+                        value={`${insight.contractReferenceCount} contrat. / ${insight.ataReferenceCount} atas`}
                       />
-                    </div>
-                    <p className="mt-3 text-sm leading-6 text-slate-700">{insight.summary}</p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
                       <MiniInfo
-                        label="Última referência"
-                        value={insight.lastReferenceDate ?? "Sem data consolidada"}
+                        label="Confianca"
+                        value={formatPercent(insight.confidence)}
                       />
                       <MiniInfo
                         label="Fonte"
                         value={insight.source === "pncp_api" ? "PNCP oficial" : "Base comparativa local"}
                       />
                     </div>
-                    {insight.matchedItemLabel ? (
+                    <p className="mt-3 text-sm leading-6 text-slate-700">{insight.summary}</p>
+                    {insight.familyAliases.length > 0 ? (
                       <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                        Item de referência: {insight.matchedItemLabel}
+                        Aliases operacionais da familia: {insight.familyAliases.slice(0, 2).join(", ")}.
+                      </p>
+                    ) : null}
+                    {insight.matchedItemLabel ? (
+                      <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                        Item de referencia: {insight.matchedItemLabel}
                       </p>
                     ) : null}
                     {insight.officialSourceUrl ? (
                       <Button asChild variant="ghost" className="mt-2 h-auto px-0 py-0 text-sm">
                         <a href={insight.officialSourceUrl} target="_blank" rel="noreferrer">
-                          Abrir referência oficial no PNCP
+                          Abrir referencia oficial no PNCP
                         </a>
                       </Button>
                     ) : null}
                   </div>
                 ))
               ) : (
-                <EmptyOpportunityMessage message="As referências históricas locais aparecerão aqui após a leitura do objeto e dos itens." />
+                <EmptyOpportunityMessage message="As referencias historicas aparecerao aqui apos a leitura do objeto e dos itens." />
               )}
             </CardContent>
           </Card>
@@ -305,8 +327,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
       <TabsContent value="documents" className="space-y-5">
         <SectionIntro
           eyebrow="Carga documental"
-          title="Edital, termo e anexos de participação"
-          description="Suba o edital, o termo de referência e os documentos que vão sustentar a decisão de entrar ou não na disputa."
+          title="Edital, termo e anexos de participacao"
+          description="Suba o edital, o termo de referencia e os documentos que vao sustentar a decisao de entrar ou nao na disputa."
         />
         <DocumentsPanel analysis={analysis} />
       </TabsContent>
@@ -314,39 +336,39 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
       <TabsContent value="requirements" className="space-y-5">
         <SectionIntro
           eyebrow="Checklist do edital"
-          title="Exigências estruturadas"
-          description="Revise a extração das cláusulas de habilitação, qualificação e declarações antes de montar a estratégia de participação."
+          title="Exigencias estruturadas"
+          description="Revise a extracao das clausulas de habilitacao, qualificacao e declaracoes antes de montar a estrategia de participacao."
         />
         <RequirementsPanel analysis={analysis} />
       </TabsContent>
 
       <TabsContent value="qualification" className="space-y-5">
         <SectionIntro
-          eyebrow="Habilitação"
-          title="Matriz documental da participação"
-          description="Compare as exigências detectadas com os documentos já enviados para identificar lacunas, prioridades e pontos frágeis."
+          eyebrow="Habilitacao"
+          title="Matriz documental da participacao"
+          description="Compare as exigencias detectadas com os documentos ja enviados para identificar lacunas, prioridades e pontos frageis."
         />
 
         <div className="grid gap-4 xl:grid-cols-4">
           <MetricCard
             title="Conformes"
             value={String(complianceCounts.COMPLIANT)}
-            description="Itens da habilitação com aderência preliminar."
+            description="Itens da habilitacao com aderencia preliminar."
           />
           <MetricCard
             title="Parciais"
             value={String(complianceCounts.PARTIALLY_COMPLIANT)}
-            description="Há documento, mas ainda com ressalva relevante."
+            description="Ha documento, mas ainda com ressalva relevante."
           />
           <MetricCard
-            title="Não conformes"
+            title="Nao conformes"
             value={String(complianceCounts.NON_COMPLIANT)}
-            description="Pontos que podem impedir ou enfraquecer a participação."
+            description="Pontos que podem impedir ou enfraquecer a participacao."
           />
           <MetricCard
-            title="Revisão manual"
+            title="Revisao manual"
             value={String(complianceCounts.MANUAL_REVIEW)}
-            description="Itens que precisam de leitura humana antes da decisão."
+            description="Itens que precisam de leitura humana antes da decisao."
           />
         </div>
 
@@ -355,9 +377,9 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
 
       <TabsContent value="strategy" className="space-y-5">
         <SectionIntro
-          eyebrow="Clareza e reação"
-          title="Esclarecimentos, impugnação e plano de ação"
-          description="Veja os pontos que merecem pergunta formal, os sinais com potencial de impugnação e uma trilha objetiva para preparar a entrada no certame."
+          eyebrow="Clareza e reacao"
+          title="Esclarecimentos, impugnacao e plano de acao"
+          description="Veja os pontos que merecem pergunta formal, os sinais com potencial de impugnacao e uma trilha objetiva para preparar a entrada no certame."
         />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
@@ -381,8 +403,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             <CardHeader>
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="panel-label">Impugnação</p>
-                  <CardTitle className="mt-2">Sinais que merecem análise mais dura</CardTitle>
+                  <p className="panel-label">Impugnacao</p>
+                  <CardTitle className="mt-2">Sinais que merecem analise mais dura</CardTitle>
                 </div>
                 <ShieldAlert className="h-5 w-5 text-warning" />
               </div>
@@ -393,7 +415,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   <FindingCard key={finding.title} finding={finding} />
                 ))
               ) : (
-                <EmptyOpportunityMessage message="Nenhum ponto crítico de impugnação automática apareceu no texto atual. A revisão jurídica continua recomendável." />
+                <EmptyOpportunityMessage message="Nenhum ponto critico de impugnacao automatica apareceu no texto atual. A revisao juridica continua recomendavel." />
               )}
             </CardContent>
           </Card>
@@ -402,7 +424,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
           <Card className="surface-strong">
             <CardHeader>
-              <p className="panel-label">Plano de ação</p>
+              <p className="panel-label">Plano de acao</p>
               <CardTitle className="mt-2">Como entrar melhor preparado</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -416,14 +438,14 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   </div>
                 ))
               ) : (
-                <EmptyOpportunityMessage message="As ações sugeridas aparecerão aqui após a leitura do edital e do termo." />
+                <EmptyOpportunityMessage message="As acoes sugeridas aparecerao aqui apos a leitura do edital e do termo." />
               )}
             </CardContent>
           </Card>
 
           <Card className="surface-strong">
             <CardHeader>
-              <p className="panel-label">Documentos críticos</p>
+              <p className="panel-label">Documentos criticos</p>
               <CardTitle className="mt-2">O que separar primeiro</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -437,7 +459,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   </div>
                 ))
               ) : (
-                <EmptyOpportunityMessage message="Os destaques documentais aparecerão quando a habilitação for estruturada." />
+                <EmptyOpportunityMessage message="Os destaques documentais aparecerao quando a habilitacao for estruturada." />
               )}
             </CardContent>
           </Card>
@@ -448,11 +470,11 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
         <SectionIntro
           eyebrow="Leitura executiva"
           title="Resumo da oportunidade"
-          description="Abra a versão estruturada para impressão ou PDF quando precisar compartilhar internamente a leitura do certame."
+          description="Abra a versao estruturada para impressao ou PDF quando precisar compartilhar internamente a leitura do certame."
           action={
             <Button asChild variant="outline">
               <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
-                Abrir versão imprimível
+                Abrir versao imprimivel
                 <FileText className="h-4 w-4" />
               </Link>
             </Button>
@@ -463,12 +485,12 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           <Card className="surface-strong">
             <CardHeader>
               <p className="panel-label">Resumo consolidado</p>
-              <CardTitle className="mt-2">Leitura do relatório</CardTitle>
+              <CardTitle className="mt-2">Leitura do relatorio</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm leading-7 text-slate-700">
                 {latestReport?.summary ??
-                  "O relatório será consolidado assim que edital, termo e habilitação forem processados."}
+                  "O relatorio sera consolidado assim que edital, termo e habilitacao forem processados."}
               </p>
 
               {latestAiInsight ? (
@@ -501,7 +523,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   )
                 )
               ) : (
-                <EmptyOpportunityMessage message="Nenhuma prioridade automática adicional foi destacada. Use a revisão humana para decidir a entrada na disputa." />
+                <EmptyOpportunityMessage message="Nenhuma prioridade automatica adicional foi destacada. Use a revisao humana para decidir a entrada na disputa." />
               )}
             </CardContent>
           </Card>
@@ -576,11 +598,7 @@ function MiniInfo({ label, value }: { label: string; value: string }) {
   );
 }
 
-function FindingCard({
-  finding
-}: {
-  finding: OpportunityFindingView;
-}) {
+function FindingCard({ finding }: { finding: OpportunityFindingView }) {
   return (
     <div className="rounded-[22px] border border-border/70 bg-white/85 px-4 py-4">
       <div className="flex items-center justify-between gap-3">
@@ -589,7 +607,7 @@ function FindingCard({
       </div>
       <p className="mt-3 text-sm leading-6 text-slate-700">{finding.description}</p>
       <div className="mt-3 grid gap-3">
-        <InfoBlock label="Ação sugerida" value={finding.suggestedAction} />
+        <InfoBlock label="Acao sugerida" value={finding.suggestedAction} />
         <InfoBlock label="Leitura normativa" value={finding.legalBasis} />
       </div>
     </div>
@@ -597,11 +615,7 @@ function FindingCard({
 }
 
 function EmptyOpportunityMessage({ message }: { message: string }) {
-  return (
-    <div className="workspace-note">
-      {message}
-    </div>
-  );
+  return <div className="workspace-note">{message}</div>;
 }
 
 function mapCompetitionRisk(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") {
@@ -613,4 +627,40 @@ function mapCompetitionRisk(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") 
     default:
       return "MEDIUM" as const;
   }
+}
+
+function mapExecutiveStatusLabel(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "Priorizar";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "Entrar com cautela";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "Nao priorizar";
+  }
+
+  return "Aguardando leitura";
+}
+
+function mapExecutiveStatusDescription(
+  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
+) {
+  if (status === "PRIORIZAR") {
+    return "A leitura atual indica bom encaixe comercial para este certame, com base de mercado suficiente para precificar e organizar habilitacao agora.";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "A oportunidade permanece viavel, mas exige disciplina em preco, cronograma e documentacao critica antes de mobilizar a proposta completa.";
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return "A leitura atual sugere segurar investimento comercial pesado ate resolver os pontos criticos do edital ou buscar certames com melhor relacao esforco-retorno.";
+  }
+
+  return "O status executivo aparecera quando a leitura de mercado e de habilitacao estiver consolidada.";
 }

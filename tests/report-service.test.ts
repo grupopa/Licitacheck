@@ -84,6 +84,7 @@ describe("buildReportSnapshot", () => {
         procurementContext: "Entrega em ate 15 dias.",
         competitionLevel: "HIGH",
         competitionSummary: "Historico local sugere disputa forte.",
+        executiveStatus: "ENTRAR_COM_CAUTELA",
         commercialScore: 61,
         commercialRecommendation:
           "Entrada viavel com disciplina comercial, desde que a documentacao critica seja fechada cedo.",
@@ -104,8 +105,10 @@ describe("buildReportSnapshot", () => {
         pricingInsights: [
           {
             itemTitle: "Notebook corporativo",
-            familyKey: "notebooks_corporativos",
-            familyLabel: "Notebooks corporativos",
+            familyKey: "notebooks_e_computadores",
+            familyLabel: "Notebooks e computadores corporativos",
+            familyAliases: ["hardware de escritorio"],
+            familyConfidence: 0.84,
             competitionLevel: "HIGH",
             averagePublishedSuppliers: 8,
             averageUnitPriceCents: 390000,
@@ -113,6 +116,9 @@ describe("buildReportSnapshot", () => {
             priceRangeMaxCents: 420000,
             estimatedTotalPriceCents: 1560000,
             referenceCount: 3,
+            homologatedReferenceCount: 2,
+            ataReferenceCount: 1,
+            contractReferenceCount: 2,
             matchedItemLabel: "Notebook corporativo",
             lastReferenceDate: "2026-03-18",
             officialSourceUrl: "https://pncp.gov.br/app/editais/123/2026/1",
@@ -154,6 +160,7 @@ describe("buildReportSnapshot", () => {
 
     expect(snapshot.reportKind).toBe("OPPORTUNITY_SCOUT");
     expect(snapshot.opportunity?.procurementObject).toContain("notebooks");
+    expect(snapshot.opportunity?.executiveStatus).toBe("ENTRAR_COM_CAUTELA");
     expect(snapshot.opportunity?.commercialScore).toBe(61);
     expect(snapshot.opportunity?.commercialRecommendation).toContain("Entrada viavel");
     expect(snapshot.opportunity?.marketSourceSummary).toContain("PNCP");

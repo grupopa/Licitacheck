@@ -38,6 +38,10 @@ export const reportSnapshotSchema = z.object({
       procurementContext: z.string().nullable(),
       competitionLevel: z.enum(["LOW", "MEDIUM", "HIGH", "MANUAL_REVIEW"]),
       competitionSummary: z.string().min(1),
+      executiveStatus: z
+        .enum(["PRIORIZAR", "ENTRAR_COM_CAUTELA", "NAO_PRIORIZAR"])
+        .nullable()
+        .optional(),
       commercialScore: z.number().int().nullable().optional(),
       commercialRecommendation: z.string().nullable().optional(),
       pricingPositioningSummary: z.string().nullable().optional(),

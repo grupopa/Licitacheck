@@ -6,6 +6,10 @@ import type {
   OpportunityItemInput,
   PricingInsightResult
 } from "@/server/providers/interfaces/opportunity-providers";
+import {
+  resolveOpportunityMarketFamily,
+  summarizeOpportunityFamilyLabel
+} from "@/server/services/opportunity/opportunity-market-normalizer";
 
 type MarketFamilyCatalog = {
   key: string;
@@ -21,8 +25,8 @@ type MarketFamilyCatalog = {
 
 const MARKET_FAMILIES: MarketFamilyCatalog[] = [
   {
-    key: "notebooks_corporativos",
-    label: "Notebooks corporativos",
+    key: "notebooks_e_computadores",
+    label: "Notebooks e computadores corporativos",
     keywords: ["notebook", "ultrabook", "laptop", "i5", "i7", "memoria ram", "ssd"],
     competitionLevel: "HIGH",
     averagePublishedSuppliers: 8,
@@ -35,8 +39,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "antivirus_licencas",
-    label: "Licencas de antivirus e seguranca",
+    key: "licenciamento_e_seguranca",
+    label: "Licenciamento de software e seguranca",
     keywords: ["antivirus", "endpoint", "kaspersky", "eset", "seguranca", "licenca", "licencas"],
     competitionLevel: "MEDIUM",
     averagePublishedSuppliers: 5,
@@ -49,8 +53,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "impressoras_e_multifuncionais",
-    label: "Impressoras e multifuncionais",
+    key: "impressao_e_suprimentos",
+    label: "Impressao, multifuncionais e suprimentos",
     keywords: ["impressora", "multifuncional", "scanner", "laser", "toner"],
     competitionLevel: "HIGH",
     averagePublishedSuppliers: 7,
@@ -63,7 +67,7 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "mobiliario_escritorio",
+    key: "mobiliario_corporativo",
     label: "Mobiliario corporativo",
     keywords: ["cadeira", "mesa", "armario", "mobiliario", "gaveteiro", "longarina"],
     competitionLevel: "HIGH",
@@ -77,8 +81,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "limpeza_conservacao",
-    label: "Servicos de limpeza e conservacao",
+    key: "limpeza_e_asseio",
+    label: "Limpeza, conservacao e higienizacao",
     keywords: ["limpeza", "conservacao", "servico de limpeza", "postos"],
     competitionLevel: "HIGH",
     averagePublishedSuppliers: 10,
@@ -91,8 +95,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "vigilancia_patrimonial",
-    label: "Servicos de vigilancia",
+    key: "vigilancia_e_controle_de_acesso",
+    label: "Vigilancia e controle de acesso",
     keywords: ["vigilancia", "vigia", "seguranca patrimonial", "postos"],
     competitionLevel: "MEDIUM",
     averagePublishedSuppliers: 4,
@@ -105,8 +109,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "internet_link_dedicado",
-    label: "Links de internet e conectividade",
+    key: "conectividade_e_rede",
+    label: "Conectividade, rede e telecom",
     keywords: ["internet", "link dedicado", "banda larga", "fibra", "mbps", "conectividade"],
     competitionLevel: "MEDIUM",
     averagePublishedSuppliers: 4,
@@ -133,8 +137,8 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     ]
   },
   {
-    key: "medicamentos_materiais_hospitalares",
-    label: "Medicamentos e materiais hospitalares",
+    key: "saude_hospitalar",
+    label: "Saude, medicamentos e material hospitalar",
     keywords: ["medicamento", "insumo", "hospitalar", "luva", "seringa", "equipamento medico"],
     competitionLevel: "MEDIUM",
     averagePublishedSuppliers: 5,
@@ -168,6 +172,10 @@ function resolveItemKeywords(item: OpportunityItemInput) {
 function matchCatalogFamily(procurementObject: string, item: OpportunityItemInput) {
   const normalizedObject = normalizeSearchText(procurementObject);
   const keywords = resolveItemKeywords(item);
+  const resolvedFamily = resolveOpportunityMarketFamily({
+    title: item.title,
+    context: procurementObject
+  });
 
   return MARKET_FAMILIES.map((family) => {
     const titleHits = countSignalHits(item.normalizedTitle, family.keywords);
@@ -175,11 +183,14 @@ function matchCatalogFamily(procurementObject: string, item: OpportunityItemInpu
     const tokenHits = family.keywords.filter((keyword) =>
       keywords.has(normalizeSearchText(keyword))
     ).length;
-    const score = titleHits * 3 + objectHits + tokenHits * 2;
+    const familyBonus =
+      !resolvedFamily.isFallback && family.key === resolvedFamily.familyKey ? 5 : 0;
+    const score = titleHits * 3 + objectHits + tokenHits * 2 + familyBonus;
 
     return {
       family,
-      score
+      score,
+      resolvedFamily
     };
   })
     .filter((entry) => entry.score > 0)
@@ -197,10 +208,17 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
       const match = matchCatalogFamily(input.procurementObject, item);
 
       if (!match) {
+        const resolvedFamily = resolveOpportunityMarketFamily({
+          title: item.title,
+          context: input.procurementObject
+        });
+
         insights.push({
           itemTitle: item.title,
-          familyKey: "manual_review",
-          familyLabel: "Referencia manual necessaria",
+          familyKey: resolvedFamily.familyKey,
+          familyLabel: resolvedFamily.familyLabel,
+          familyAliases: resolvedFamily.familyAliases,
+          familyConfidence: resolvedFamily.confidence,
           competitionLevel: "MANUAL_REVIEW",
           averagePublishedSuppliers: null,
           averageUnitPriceCents: null,
@@ -208,6 +226,9 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
           priceRangeMaxCents: null,
           estimatedTotalPriceCents: null,
           referenceCount: 0,
+          homologatedReferenceCount: 0,
+          ataReferenceCount: 0,
+          contractReferenceCount: 0,
           matchedItemLabel: null,
           lastReferenceDate: null,
           officialSourceUrl: null,
@@ -215,8 +236,8 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
             "Base historica local nao encontrou familia comparavel com confianca suficiente."
           ],
           summary:
-            "A leitura atual nao localizou amostra historica consistente para este item. Recomenda-se buscar atas, contratacoes similares e cotacoes de mercado antes da proposta.",
-          confidence: 0.38,
+            `A leitura atual nao localizou amostra historica consistente para este item. ${summarizeOpportunityFamilyLabel(resolvedFamily)} Recomenda-se buscar atas, homologacoes e cotacoes de mercado antes da proposta.`,
+          confidence: Math.max(0.38, resolvedFamily.confidence),
           source: "mock_catalog"
         });
         continue;
@@ -228,6 +249,8 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
         itemTitle: item.title,
         familyKey: match.family.key,
         familyLabel: match.family.label,
+        familyAliases: match.resolvedFamily.familyAliases,
+        familyConfidence: match.resolvedFamily.confidence,
         competitionLevel: match.family.competitionLevel,
         averagePublishedSuppliers: match.family.averagePublishedSuppliers,
         averageUnitPriceCents: match.family.averageUnitPriceCents,
@@ -238,14 +261,17 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
           match.family.averageUnitPriceCents
         ),
         referenceCount: match.family.recentReferences.length,
+        homologatedReferenceCount: Math.max(1, match.family.recentReferences.length - 1),
+        ataReferenceCount: 1,
+        contractReferenceCount: Math.max(1, match.family.recentReferences.length - 1),
         matchedItemLabel: item.title,
         lastReferenceDate: null,
         officialSourceUrl: null,
         recentReferences: match.family.recentReferences,
         summary:
           match.family.competitionLevel === "HIGH"
-            ? "Historico local sugere disputa forte e sensibilidade elevada a preco, prazo e conformidade documental."
-            : "Historico local sugere concorrencia moderada, com vantagem para proposta tecnicamente bem alinhada e documentacao antecipada.",
+            ? `Comparacao local por familia de item sugere disputa forte, com referencias aderentes em ${match.family.label.toLowerCase()} e sensibilidade elevada a preco, prazo e conformidade documental.`
+            : `Comparacao local por familia de item sugere concorrencia moderada em ${match.family.label.toLowerCase()}, com vantagem para proposta tecnicamente bem alinhada e documentacao antecipada.`,
         confidence,
         source: "mock_catalog"
       });
