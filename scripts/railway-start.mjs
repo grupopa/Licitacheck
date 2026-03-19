@@ -4,6 +4,9 @@ const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
 const port = process.env.PORT || "3000";
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldBootstrapAdmin =
+  Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
+  Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -51,10 +54,23 @@ async function pushSchemaWithRetry() {
   }
 }
 
+async function bootstrapAdminIfConfigured() {
+  if (!shouldBootstrapAdmin) {
+    console.log("[railway-start] Admin bootstrap skipped because credentials were not provided.");
+    return;
+  }
+
+  console.log("[railway-start] Bootstrapping admin user from environment variables.");
+  await run(npxCommand, ["tsx", "scripts/bootstrap-admin.ts"]);
+  console.log("[railway-start] Admin bootstrap completed.");
+}
+
 async function main() {
   if (shouldPushSchema) {
     await pushSchemaWithRetry();
   }
+
+  await bootstrapAdminIfConfigured();
 
   console.log(`[railway-start] Starting Next.js on 0.0.0.0:${port}.`);
 

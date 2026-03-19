@@ -241,20 +241,23 @@ OCR_CACHE_DIR=/data/ocr-cache
 
 Do not run `npm run prisma:seed` in a shared beta environment, because the seed resets data.
 
-Instead, after the first deploy, open the Railway shell for the app service and run:
+In Railway, the startup script now creates or updates the admin automatically whenever these variables are present:
+
+- `ADMIN_BOOTSTRAP_EMAIL`
+- `ADMIN_BOOTSTRAP_PASSWORD`
+- `ADMIN_BOOTSTRAP_NAME`
+
+The automatic bootstrap:
+
+- keeps existing data
+- ensures plans and site settings exist
+- creates or updates the admin user idempotently on deploy
+
+If you want to run the same logic manually in another environment, use:
 
 ```bash
 npm run bootstrap:admin
 ```
-
-This command:
-
-- keeps existing data
-- ensures plans and site settings exist
-- creates or updates the admin user from:
-  - `ADMIN_BOOTSTRAP_EMAIL`
-  - `ADMIN_BOOTSTRAP_PASSWORD`
-  - `ADMIN_BOOTSTRAP_NAME`
 
 ## Demo credentials
 
