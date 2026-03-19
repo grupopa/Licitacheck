@@ -19,7 +19,21 @@ describe("http security helpers", () => {
       hasTrustedRequestOrigin({
         requestOrigin: "https://licitacheck.app",
         requestReferer: null,
-        allowedOrigin: "https://licitacheck.app",
+        allowedOrigins: ["https://licitacheck.app"],
+        secFetchSite: "same-origin"
+      })
+    ).toBe(true);
+  });
+
+  it("accepts forwarded same-host requests even when protocol differs", () => {
+    expect(
+      hasTrustedRequestOrigin({
+        requestOrigin: "https://licitacheck-production.up.railway.app",
+        requestReferer: null,
+        allowedOrigins: [
+          "http://licitacheck-production.up.railway.app",
+          "https://licitacheck-production.up.railway.app"
+        ],
         secFetchSite: "same-origin"
       })
     ).toBe(true);
@@ -30,7 +44,7 @@ describe("http security helpers", () => {
       hasTrustedRequestOrigin({
         requestOrigin: "https://evil.example",
         requestReferer: null,
-        allowedOrigin: "https://licitacheck.app",
+        allowedOrigins: ["https://licitacheck.app"],
         secFetchSite: "cross-site"
       })
     ).toBe(false);

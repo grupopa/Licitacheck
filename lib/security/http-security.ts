@@ -12,6 +12,20 @@ function safeOriginFromUrl(value: string | null) {
   }
 }
 
+function normalizeOrigin(value: string) {
+  try {
+    const origin = new URL(value).origin;
+    const { hostname, port, protocol } = new URL(origin);
+    return {
+      origin,
+      protocol,
+      hostKey: `${hostname}:${port || (protocol === "https:" ? "443" : "80")}`
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function isMutationMethod(method: string) {
   return MUTATION_METHODS.has(method.toUpperCase());
 }
@@ -19,19 +33,43 @@ export function isMutationMethod(method: string) {
 export function hasTrustedRequestOrigin(input: {
   requestOrigin: string | null;
   requestReferer: string | null;
-  allowedOrigin: string;
+  allowedOrigins: string[];
   secFetchSite?: string | null;
 }) {
+  const allowedOrigins = input.allowedOrigins
+    .map((value) => normalizeOrigin(value))
+    .filter((value): value is NonNullable<ReturnType<typeof normalizeOrigin>> => Boolean(value));
+
   const requestOrigin = safeOriginFromUrl(input.requestOrigin);
 
   if (requestOrigin) {
-    return requestOrigin === input.allowedOrigin;
+    const normalizedRequestOrigin = normalizeOrigin(requestOrigin);
+
+    if (!normalizedRequestOrigin) {
+      return false;
+    }
+
+    return allowedOrigins.some(
+      (allowed) =>
+        allowed.origin === normalizedRequestOrigin.origin ||
+        allowed.hostKey === normalizedRequestOrigin.hostKey
+    );
   }
 
   const requestRefererOrigin = safeOriginFromUrl(input.requestReferer);
 
   if (requestRefererOrigin) {
-    return requestRefererOrigin === input.allowedOrigin;
+    const normalizedRequestRefererOrigin = normalizeOrigin(requestRefererOrigin);
+
+    if (!normalizedRequestRefererOrigin) {
+      return false;
+    }
+
+    return allowedOrigins.some(
+      (allowed) =>
+        allowed.origin === normalizedRequestRefererOrigin.origin ||
+        allowed.hostKey === normalizedRequestRefererOrigin.hostKey
+    );
   }
 
   const secFetchSite = input.secFetchSite?.toLowerCase();

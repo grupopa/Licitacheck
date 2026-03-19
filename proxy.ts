@@ -17,6 +17,34 @@ function applySecurityHeaders(response: NextResponse) {
   return response;
 }
 
+function collectAllowedOrigins(request: NextRequest) {
+  const origins = new Set<string>();
+
+  origins.add(request.nextUrl.origin);
+
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
+
+  if (forwardedHost) {
+    const normalizedHost = forwardedHost.split(",")[0]?.trim();
+
+    if (normalizedHost) {
+      origins.add(`${forwardedProto}://${normalizedHost}`);
+      origins.add(`https://${normalizedHost}`);
+      origins.add(`http://${normalizedHost}`);
+    }
+  }
+
+  const host = request.headers.get("host");
+
+  if (host) {
+    origins.add(`https://${host}`);
+    origins.add(`http://${host}`);
+  }
+
+  return [...origins];
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -24,7 +52,7 @@ export function proxy(request: NextRequest) {
     const isTrusted = hasTrustedRequestOrigin({
       requestOrigin: request.headers.get("origin"),
       requestReferer: request.headers.get("referer"),
-      allowedOrigin: request.nextUrl.origin,
+      allowedOrigins: collectAllowedOrigins(request),
       secFetchSite: request.headers.get("sec-fetch-site")
     });
 
