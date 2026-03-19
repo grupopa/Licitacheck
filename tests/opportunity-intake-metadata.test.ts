@@ -37,4 +37,20 @@ describe("deriveOpportunityIntakeMetadata", () => {
     expect(metadata.editalNumber).toBe("PE 77/2026");
     expect(metadata.sessionDate).toBe("2026-05-10T14:00");
   });
+
+  it("ignores table-of-contents object entries and prefers the actual object clause", () => {
+    const metadata = deriveOpportunityIntakeMetadata({
+      editalText: `
+        Sumario
+        1. DO OBJETO ........................................................................ 3
+        2. DA PARTICIPACAO ................................................................. 5
+
+        1. DO OBJETO
+        1.1. O objeto da presente licitacao e a contratacao de empresa especializada na prestacao de servicos de instalacao e manutencao de ar condicionado, com fornecimento de materiais necessarios ao funcionamento dos equipamentos.
+      `
+    });
+
+    expect(metadata.inferredObject?.toLowerCase()).toContain("manutencao de ar condicionado");
+    expect(metadata.inferredObject).not.toContain("...");
+  });
 });

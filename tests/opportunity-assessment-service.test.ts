@@ -175,6 +175,51 @@ describe("OpportunityAssessmentService", () => {
     );
   });
 
+  it("extracts structured items from tabular annex sections before falling back to loose text heuristics", async () => {
+    const service = createService();
+    const result = await service.assess({
+      editalText: `
+        1.1. O objeto da presente licitacao e a contratacao de empresa especializada na prestacao de servicos de instalacao e manutencao de ar condicionado, com fornecimento de materiais necessarios ao funcionamento dos equipamentos.
+      `,
+      termText: `
+        ANEXO III
+        PLANILHAS DESCRITIVA DOS OBJETOS
+        ITEM DESCRICAO QUANT UNID MEDIA DE
+        PRECOS PRECO TOTAL
+        01
+        INSTALACAO DE AR CONDICIONADO DE 9 A 12
+        BTUS: com todos os materiais necessarios
+        inclusos (Tubo de Cobre de no minimo 3mts).
+        Garantia minima do servico de 6 (seis) meses.
+        20 Servico R$ 676,67 R$ 13.533,40
+        02
+        INSTALACAO DE AR CONDICIONADO DE 18 A 24 BTUS:
+        com todos os materiais necessarios inclusos.
+        20 Servico R$ 976,67 R$ 19.533,40
+        03 HIGIENIZACAO DE AR CONDICIONADO DE 9 A 12 BTUS 58 Servico R$ 233,33 R$ 13.533,14
+        04 HIGIENIZACAO DE AR CONDICIONADO DE 18 A 24 BTUS 51 Servico R$ 256,67 R$ 13.090,17
+        05 HIGIENIZACAO DE AR CONDICIONADO DE GAVETA / ACJ 23 Servico R$ 285,00 R$ 6.555,00
+        06 RECARGA DE FLUIDO REFRIGERANTE 130 Servico R$ 333,33 R$ 43.332,90
+        07 TROCA DE CAPACITORES 130 Servico R$ 246,67 R$ 32.067,10
+        08 TROCA DE ISOLAMENTO 130 Servico R$ 180,00 R$ 23.400,00
+        VALOR TOTAL GLOBAL R$ 165.045,11
+      `,
+      requirements: []
+    });
+
+    expect(result.procurementObject.toLowerCase()).toContain("manutencao de ar condicionado");
+    expect(result.items).toHaveLength(8);
+    expect(result.items[0]?.itemCode).toBe("01");
+    expect(result.items[0]?.itemDescription.toLowerCase()).toContain(
+      "instalacao de ar condicionado de 9 a 12"
+    );
+    expect(result.items[0]?.quantity).toBe(20);
+    expect(result.items[0]?.unit).toBe("servico");
+    expect(result.items[5]?.itemDescription.toLowerCase()).toContain("fluido refrigerante");
+    expect(result.items[5]?.quantity).toBe(130);
+    expect(result.items.every((item) => item.source === "DOCUMENT_TEXT")).toBe(true);
+  });
+
   it("prioritizes structured PNCP items when the control number is available", async () => {
     const service = createService({
       opportunityStructuredItemsProvider: {

@@ -98,6 +98,24 @@ const ITEM_HEADER_PATTERN =
 const SECTION_BREAK_PATTERN =
   /^(?:anexo|apendice|observacao|justificativa|criterio|classificacao|habilitacao|sancoes)\b/i;
 
+const TABLE_HEADER_PATTERN =
+  /^item\s+descri(?:c|ç)(?:a|ã)o\s+quant(?:idade)?\s+unid/i;
+
+const TABLE_SECTION_TERMINATOR_PATTERN =
+  /^(?:valor total global|anexo\b|processo administrativo\b|preg[aã]o eletr[oô]nico\b|registro de pre[cç]o\b|planilha or[cç]amentaria\b|planilhas?\s+descritiva)/i;
+
+const TABLE_ITEM_CODE_PATTERN = /^(?<code>\d{1,3})$/;
+
+const TABLE_ITEM_PREFIX_PATTERN = /^(?<code>\d{1,3})\s+(?<description>.+)$/;
+
+const TABLE_INLINE_ITEM_PATTERN =
+  /^(?<code>\d{1,3})\s+(?<description>.+?)\s+(?<quantity>\d{1,9}(?:[.,]\d{1,2})?)\s+(?<unit>[a-zA-ZÀ-ÿ/]+(?:\s+[a-zA-ZÀ-ÿ/]+){0,2})\s+r\$\s*\d/i;
+
+const TABLE_QUANTITY_LINE_PATTERN =
+  /^(?<quantity>\d{1,9}(?:[.,]\d{1,2})?)\s+(?<unit>[a-zA-ZÀ-ÿ/]+(?:\s+[a-zA-ZÀ-ÿ/]+){0,2})\s+r\$\s*\d/i;
+
+const TABLE_OF_CONTENTS_PATTERN = /\.{4,}\s*\d+\s*$/;
+
 const QUANTITY_PATTERNS: RegExp[] = [
   /(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zcaeiou/.-]{1,24})?/i,
   /(?:total|consumo)\s*(?:estimado)?\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zcaeiou/.-]{1,24})?/i,
@@ -192,6 +210,32 @@ function looksLikeSectionBreak(line: string) {
 
 function cleanObjectText(value: string) {
   return compactSpaces(value).slice(0, 360);
+}
+
+function buildCanonicalItemKey(item: {
+  itemKind: OpportunityItemKind;
+  itemCode: string | null;
+  itemDescription: string;
+}) {
+  const normalizedDescription = normalizeSearchText(item.itemDescription).replace(/[^a-z0-9]+/g, "");
+
+  if (item.itemCode) {
+    return `${item.itemKind}:${item.itemCode}:${normalizedDescription}`;
+  }
+
+  return `${item.itemKind}:na:${normalizedDescription}`;
+}
+
+function splitMeaningfulLines(text: string) {
+  return text
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+function looksLikeTableOfContentsEntry(line: string) {
+  return TABLE_OF_CONTENTS_PATTERN.test(compactSpaces(line));
 }
 
 function extractQuantityData(text: string): QuantityData | null {
@@ -315,6 +359,42 @@ function looksLikeTabularPriceLine(line: string) {
   return (currencyChunks > 0 && numericChunks >= 4 && alphaChunks <= 2) || /^\d+\s+[a-z]{0,4}\s+\d+/i.test(normalized);
 }
 
+function looksLikeTabularHeader(line: string) {
+  return TABLE_HEADER_PATTERN.test(normalizeSearchText(line));
+}
+
+function looksLikeTabularSectionTerminator(line: string) {
+  const normalized = normalizeSearchText(line);
+
+  if (!normalized) {
+    return false;
+  }
+
+  if (/^--\s*\d+\s+of\s+\d+\s*--$/i.test(normalized)) {
+    return true;
+  }
+
+  return TABLE_SECTION_TERMINATOR_PATTERN.test(normalized);
+}
+
+function normalizeDocumentUnit(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = normalizeSearchText(value);
+
+  if (normalized.startsWith("serv")) {
+    return "servico";
+  }
+
+  if (normalized.startsWith("un")) {
+    return "unidade";
+  }
+
+  return normalized || null;
+}
+
 function isOperationalTimeClause(line: string) {
   const normalized = normalizeSearchText(line);
 
@@ -392,12 +472,195 @@ function isMeaningfulStandaloneLine(line: string) {
   return (hasItemSignal || normalized.split(" ").length >= 4) && hasDescriptiveItemContent(line);
 }
 
+function buildTabularItem(
+  itemCode: string,
+  rawDescription: string,
+  quantity: number | null,
+  unit: string | null,
+  note: string
+): OpportunityItemSnapshot | null {
+  const itemDescription = truncate(
+    compactSpaces(rawDescription.replace(/\s*[:;,-]\s*$/g, "")),
+    220
+  );
+
+  if (normalizeSearchText(itemDescription).length < 12) {
+    return null;
+  }
+
+  if (!hasDescriptiveItemContent(itemDescription)) {
+    return null;
+  }
+
+  return {
+    itemLabel: buildItemDisplayLabel("ITEM", itemCode, itemDescription),
+    itemKind: "ITEM",
+    itemCode,
+    itemDescription,
+    source: "DOCUMENT_TEXT",
+    sourceReference: null,
+    quantity,
+    unit: normalizeDocumentUnit(unit),
+    confidence: quantity ? 0.96 : 0.86,
+    notes: [note]
+  };
+}
+
+function parseInlineTabularItem(line: string): OpportunityItemSnapshot | null {
+  const match = compactSpaces(line).match(TABLE_INLINE_ITEM_PATTERN);
+
+  if (!match?.groups?.code || !match.groups.description || !match.groups.quantity) {
+    return null;
+  }
+
+  const quantity = toNumber(match.groups.quantity);
+
+  if (!Number.isFinite(quantity) || quantity <= 0) {
+    return null;
+  }
+
+  return buildTabularItem(
+    compactSpaces(match.groups.code),
+    match.groups.description,
+    quantity,
+    match.groups.unit ?? null,
+    "Item extraido de planilha tabular do edital ou termo de referencia."
+  );
+}
+
+function buildItemsFromTabularSections(text: string) {
+  const lines = splitMeaningfulLines(text);
+  const items: OpportunityItemSnapshot[] = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+
+    if (!looksLikeTabularHeader(line)) {
+      continue;
+    }
+
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const currentLine = lines[cursor] ?? "";
+
+      if (!currentLine) {
+        continue;
+      }
+
+      if (looksLikeTabularHeader(currentLine) || looksLikeTabularSectionTerminator(currentLine)) {
+        break;
+      }
+
+      const inlineItem = parseInlineTabularItem(currentLine);
+
+      if (inlineItem) {
+        items.push(inlineItem);
+        continue;
+      }
+
+      const prefixMatch = compactSpaces(currentLine).match(TABLE_ITEM_PREFIX_PATTERN);
+
+      if (
+        prefixMatch?.groups?.code &&
+        prefixMatch.groups.description &&
+        cursor + 1 < lines.length
+      ) {
+        const combinedCandidate = compactSpaces(
+          `${currentLine} ${lines[cursor + 1] ?? ""}`
+        );
+        const combinedItem = parseInlineTabularItem(combinedCandidate);
+
+        if (combinedItem) {
+          items.push(combinedItem);
+          cursor += 1;
+          continue;
+        }
+      }
+
+      const codeMatch = currentLine.match(TABLE_ITEM_CODE_PATTERN);
+
+      if (!codeMatch?.groups?.code) {
+        continue;
+      }
+
+      const itemCode = compactSpaces(codeMatch.groups.code);
+      const descriptionLines: string[] = [];
+      let quantity: number | null = null;
+      let unit: string | null = null;
+      let consumedUntil = cursor;
+
+      for (let lookahead = cursor + 1; lookahead < lines.length; lookahead += 1) {
+        const nextLine = lines[lookahead] ?? "";
+
+        if (!nextLine) {
+          consumedUntil = lookahead;
+          continue;
+        }
+
+        if (looksLikeTabularHeader(nextLine) || looksLikeTabularSectionTerminator(nextLine)) {
+          break;
+        }
+
+        if (parseInlineTabularItem(nextLine)) {
+          break;
+        }
+
+        const quantityMatch = compactSpaces(nextLine).match(TABLE_QUANTITY_LINE_PATTERN);
+
+        if (quantityMatch?.groups?.quantity) {
+          const parsedQuantity = toNumber(quantityMatch.groups.quantity);
+
+          if (Number.isFinite(parsedQuantity) && parsedQuantity > 0) {
+            quantity = parsedQuantity;
+            unit = quantityMatch.groups.unit ?? null;
+          }
+
+          consumedUntil = lookahead;
+          break;
+        }
+
+        if (TABLE_ITEM_CODE_PATTERN.test(nextLine) && descriptionLines.length === 0) {
+          break;
+        }
+
+        if (!looksLikeTableOfContentsEntry(nextLine)) {
+          descriptionLines.push(nextLine);
+        }
+        consumedUntil = lookahead;
+      }
+
+      const item = buildTabularItem(
+        itemCode,
+        descriptionLines.join(" "),
+        quantity,
+        unit,
+        quantity
+          ? "Item extraido de planilha tabular com quantitativo e unidade estruturados."
+          : "Item extraido de planilha tabular; quantitativo ainda depende de revisao manual."
+      );
+
+      if (item) {
+        items.push(item);
+      }
+
+      cursor = Math.max(cursor, consumedUntil);
+    }
+  }
+
+  const uniqueItems = new Map<string, OpportunityItemSnapshot>();
+
+  for (const item of items) {
+    const key = buildCanonicalItemKey(item);
+
+    if (!uniqueItems.has(key)) {
+      uniqueItems.set(key, item);
+    }
+  }
+
+  return [...uniqueItems.values()].slice(0, 24);
+}
+
 function collectItemBlocks(text: string) {
-  const lines = text
-    .replace(/\r/g, "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const lines = splitMeaningfulLines(text);
 
   const blocks: ItemBlock[] = [];
 
@@ -465,6 +728,12 @@ function collectItemBlocks(text: string) {
 }
 
 function buildItemsFromText(text: string) {
+  const tabularItems = buildItemsFromTabularSections(text);
+
+  if (tabularItems.length > 0) {
+    return tabularItems;
+  }
+
   const blocks = collectItemBlocks(text);
   const items: OpportunityItemSnapshot[] = [];
 
@@ -523,7 +792,7 @@ function buildItemsFromText(text: string) {
   const uniqueItems = new Map<string, OpportunityItemSnapshot>();
 
   for (const item of items) {
-    const key = `${item.itemKind}:${item.itemCode ?? "na"}:${normalizeSearchText(item.itemDescription)}`;
+    const key = buildCanonicalItemKey(item);
 
     if (!uniqueItems.has(key)) {
       uniqueItems.set(key, item);
@@ -557,18 +826,63 @@ function mapStructuredItemsToSnapshots(items: OpportunityStructuredItem[]): Oppo
 
 function extractProcurementObject(text: string) {
   const normalized = text.replace(/\r/g, "");
+  const lines = splitMeaningfulLines(normalized);
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+
+    if (!/^1\.1\.\s+o objeto/i.test(normalizeSearchText(line))) {
+      continue;
+    }
+
+    const collected = [line.replace(/^1\.1\.\s*/i, "")];
+
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const nextLine = lines[cursor] ?? "";
+
+      if (
+        /^\d+(?:\.\d+){1,3}\s+/.test(nextLine) ||
+        looksLikeTableOfContentsEntry(nextLine) ||
+        looksLikeTabularHeader(nextLine)
+      ) {
+        break;
+      }
+
+      collected.push(nextLine);
+
+      if (nextLine.endsWith(".") || collected.length >= 5) {
+        break;
+      }
+    }
+
+    const candidate = cleanObjectText(collected.join(" "));
+
+    if (!looksLikeTableOfContentsEntry(candidate) && !looksLikeTabularPriceLine(candidate)) {
+      return candidate;
+    }
+  }
+
   const objectMatch = normalized.match(
     /(?:objeto|objeto da licitacao|objeto da contratacao)[:\s-]+([\s\S]{40,360}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.|7\.|8\.|9\.|10\.)/i
   );
 
   if (objectMatch?.[1]) {
-    return cleanObjectText(objectMatch[1]);
+    const candidate = cleanObjectText(objectMatch[1]);
+
+    if (!looksLikeTableOfContentsEntry(candidate) && !looksLikeTabularPriceLine(candidate)) {
+      return candidate;
+    }
   }
 
   const firstMeaningfulLine = normalized
     .split(/\n+/)
     .map((line) => line.trim())
-    .find((line) => normalizeSearchText(line).length >= 30);
+    .find(
+      (line) =>
+        normalizeSearchText(line).length >= 30 &&
+        !looksLikeTableOfContentsEntry(line) &&
+        !looksLikeTabularPriceLine(line)
+    );
 
   return firstMeaningfulLine
     ? cleanObjectText(firstMeaningfulLine)

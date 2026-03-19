@@ -228,6 +228,26 @@ const MARKET_FAMILY_DEFINITIONS: OpportunityMarketFamilyDefinition[] = [
     ]
   },
   {
+    key: "climatizacao_e_ar_condicionado",
+    label: "Climatizacao, refrigeracao e ar-condicionado",
+    aliases: ["manutencao de climatizacao", "instalacao de ar-condicionado"],
+    keywords: [
+      "ar-condicionado",
+      "climatizacao",
+      "refrigeracao",
+      "hvac",
+      "btu",
+      "condensadora",
+      "evaporadora",
+      "fluido refrigerante",
+      "capacitor",
+      "isolamento",
+      "instalacao",
+      "manutencao",
+      "higienizacao"
+    ]
+  },
+  {
     key: "vigilancia_e_controle_de_acesso",
     label: "Vigilancia e controle de acesso",
     aliases: ["seguranca patrimonial", "postos de vigilancia"],

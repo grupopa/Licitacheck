@@ -60,6 +60,8 @@ const OBJECT_PATTERNS = [
   /aquisicao de ([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.)/i
 ] as const;
 
+const TABLE_OF_CONTENTS_PATTERN = /\.{4,}\s*\d+\s*$/;
+
 function unique(values: string[]) {
   return [...new Set(values)];
 }
@@ -71,6 +73,10 @@ function cleanInlineText(value: string) {
     .replace(/\s+/g, " ")
     .replace(/[;:,.-]\s*$/g, "")
     .trim();
+}
+
+function looksLikeTableOfContentsEntry(value: string) {
+  return TABLE_OF_CONTENTS_PATTERN.test(cleanInlineText(value));
 }
 
 function titleCaseAgency(value: string) {
@@ -139,6 +145,41 @@ function extractSessionDate(text: string) {
 
 function extractObject(text: string) {
   const normalized = text.replace(/\r/g, "");
+  const lines = normalized
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+
+    if (!/^1\.1\.\s+o objeto/i.test(normalizeSearchText(line))) {
+      continue;
+    }
+
+    const collected = [line.replace(/^1\.1\.\s*/i, "")];
+
+    for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+      const nextLine = lines[cursor] ?? "";
+
+      if (/^\d+(?:\.\d+){1,3}\s+/.test(nextLine) || looksLikeTableOfContentsEntry(nextLine)) {
+        break;
+      }
+
+      collected.push(nextLine);
+
+      if (nextLine.endsWith(".") || collected.length >= 5) {
+        break;
+      }
+    }
+
+    const candidate = cleanInlineText(collected.join(" "));
+
+    if (candidate.length >= 20 && !looksLikeTableOfContentsEntry(candidate)) {
+      return candidate.slice(0, 220);
+    }
+  }
+
   const lineMatch = normalized.match(
     /(?:^|\n)\s*(?:objeto|objeto da licitacao|objeto da contratacao)\s*[:\-]\s*([^\n]{12,220})/i
   );
@@ -146,7 +187,7 @@ function extractObject(text: string) {
   if (lineMatch?.[1]) {
     const candidate = cleanInlineText(lineMatch[1]);
 
-    if (candidate.length >= 12) {
+    if (candidate.length >= 12 && !looksLikeTableOfContentsEntry(candidate)) {
       return candidate.slice(0, 220);
     }
   }
@@ -157,7 +198,7 @@ function extractObject(text: string) {
     if (match?.[1]) {
       const candidate = cleanInlineText(match[1]);
 
-      if (candidate.length >= 20) {
+      if (candidate.length >= 20 && !looksLikeTableOfContentsEntry(candidate)) {
         return candidate.slice(0, 220);
       }
     }
