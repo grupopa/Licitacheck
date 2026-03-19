@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { deriveOpportunityIntakeMetadata } from "@/server/services/opportunity/opportunity-intake-metadata";
+import {
+  deriveOpportunityIntakeMetadata,
+  mergeOpportunityMetadataWithExisting
+} from "@/server/services/opportunity/opportunity-intake-metadata";
 
 describe("deriveOpportunityIntakeMetadata", () => {
   it("extracts agency, edital and session date from procurement text", () => {
@@ -52,5 +55,51 @@ describe("deriveOpportunityIntakeMetadata", () => {
 
     expect(metadata.inferredObject?.toLowerCase()).toContain("manutencao de ar condicionado");
     expect(metadata.inferredObject).not.toContain("...");
+  });
+
+  it("refreshes weak derived metadata during rerun when the source text is stronger", () => {
+    const merged = mergeOpportunityMetadataWithExisting({
+      caseName: "Participacao - .................................. 3",
+      agency: "Orgao em identificacao",
+      editalNumber: "Em identificacao",
+      sessionDate: new Date("2026-03-20T19:18:00"),
+      editalText: `
+        PREFEITURA MUNICIPAL DE SANTOS
+        PREGAO ELETRONICO N 009/2026
+        1. DO OBJETO
+        1.1. O objeto da presente licitacao e a contratacao de empresa especializada na prestacao de servicos de instalacao e manutencao de ar condicionado.
+        Sessao publica: 28/03/2026 as 09:00
+      `,
+      fileNames: ["EDITAL PE 009-2026.pdf"]
+    });
+
+    expect(merged.caseName.toLowerCase()).toContain("manutencao de ar condicionado");
+    expect(merged.agency).toBe("Prefeitura Municipal de Santos");
+    expect(merged.editalNumber).toBe("009/2026");
+    expect(merged.sessionDate.getFullYear()).toBe(2026);
+    expect(merged.sessionDate.getMonth()).toBe(2);
+    expect(merged.sessionDate.getDate()).toBe(28);
+    expect(merged.sessionDate.getHours()).toBe(9);
+    expect(merged.sessionDate.getMinutes()).toBe(0);
+  });
+
+  it("preserves manual-looking metadata when it is already specific", () => {
+    const merged = mergeOpportunityMetadataWithExisting({
+      caseName: "Participacao Santos - climatizacao escolas",
+      agency: "Prefeitura Municipal de Santos",
+      editalNumber: "PE 009/2026",
+      sessionDate: new Date("2026-03-28T09:00:00"),
+      editalText: `
+        PREFEITURA MUNICIPAL DE SANTOS
+        PREGAO ELETRONICO N 009/2026
+        1. DO OBJETO
+        1.1. O objeto da presente licitacao e a contratacao de empresa especializada na prestacao de servicos de instalacao e manutencao de ar condicionado.
+      `,
+      fileNames: ["EDITAL PE 009-2026.pdf"]
+    });
+
+    expect(merged.caseName).toBe("Participacao Santos - climatizacao escolas");
+    expect(merged.agency).toBe("Prefeitura Municipal de Santos");
+    expect(merged.editalNumber).toBe("PE 009/2026");
   });
 });

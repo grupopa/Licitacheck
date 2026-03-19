@@ -26,6 +26,9 @@ export type OpportunityIntakeMetadata = {
 const DEFAULT_CASE_NAME = "Leitura automatica de oportunidade";
 const DEFAULT_AGENCY = "Orgao em identificacao";
 const DEFAULT_EDITAL_NUMBER = "Em identificacao";
+const DERIVED_CASE_PREFIX_PATTERN = /^(participacao|leitura|oportunidade)\b/i;
+const WEAK_CASE_SUFFIX_PATTERN =
+  /(?:\.{4,}|_{4,}|-{4,}|item\s+\d+\s*-\s*\d+|sumario|em identificacao)/i;
 
 const AGENCY_PATTERNS = [
   /prefeitura municipal de [^\n.;]{4,120}/i,
@@ -245,6 +248,57 @@ function shouldReplaceExisting(value: string | undefined, placeholders: string[]
   return placeholders.some((placeholder) => normalized === normalizeSearchText(placeholder));
 }
 
+function countMeaningfulTokens(value: string) {
+  return cleanInlineText(value)
+    .split(/\s+/)
+    .filter((part) => /[a-z0-9]/i.test(part))
+    .length;
+}
+
+function extractDerivedCaseSuffix(value: string) {
+  return cleanInlineText(value).replace(/^(participacao|leitura|oportunidade)\s*[-:]\s*/i, "");
+}
+
+function shouldRefreshCaseName(value: string) {
+  if (shouldReplaceExisting(value, [DEFAULT_CASE_NAME])) {
+    return true;
+  }
+
+  const cleaned = cleanInlineText(value);
+
+  if (!DERIVED_CASE_PREFIX_PATTERN.test(cleaned)) {
+    return false;
+  }
+
+  const suffix = extractDerivedCaseSuffix(cleaned);
+
+  if (!suffix) {
+    return true;
+  }
+
+  if (suffix === cleaned) {
+    return false;
+  }
+
+  if (WEAK_CASE_SUFFIX_PATTERN.test(suffix) || looksLikeTableOfContentsEntry(suffix)) {
+    return true;
+  }
+
+  if (countMeaningfulTokens(suffix) <= 3 || suffix.length < 28) {
+    return true;
+  }
+
+  return false;
+}
+
+function shouldRefreshAgency(value: string) {
+  return shouldReplaceExisting(value, [DEFAULT_AGENCY]) || /em identificacao/i.test(value);
+}
+
+function shouldRefreshEditalNumber(value: string) {
+  return shouldReplaceExisting(value, [DEFAULT_EDITAL_NUMBER]) || /em identificacao/i.test(value);
+}
+
 export function deriveOpportunityIntakeMetadata(
   input: OpportunityIntakeMetadataInput
 ): OpportunityIntakeMetadata {
@@ -301,25 +355,23 @@ export function mergeOpportunityMetadataWithExisting(input: {
   fileNames?: string[];
 }) {
   const inferred = deriveOpportunityIntakeMetadata({
-    caseName: input.caseName,
-    agency: input.agency,
-    editalNumber: input.editalNumber,
-    sessionDate: input.sessionDate.toISOString().slice(0, 16),
     notes: input.notes ?? undefined,
     editalText: input.editalText,
     termText: input.termText,
     fileNames: input.fileNames
   });
 
+  const refreshCaseName = shouldRefreshCaseName(input.caseName);
+  const refreshAgency = shouldRefreshAgency(input.agency);
+  const refreshEditalNumber = shouldRefreshEditalNumber(input.editalNumber);
+  const refreshSessionDate =
+    Boolean(inferred.inferredSessionDate) && (refreshAgency || refreshEditalNumber || refreshCaseName);
+
   return {
-    caseName: shouldReplaceExisting(input.caseName, [DEFAULT_CASE_NAME]) ? inferred.caseName : input.caseName,
-    agency: shouldReplaceExisting(input.agency, [DEFAULT_AGENCY]) ? inferred.agency : input.agency,
-    editalNumber: shouldReplaceExisting(input.editalNumber, [DEFAULT_EDITAL_NUMBER]) ? inferred.editalNumber : input.editalNumber,
-    sessionDate:
-      shouldReplaceExisting(input.sessionDate.toISOString().slice(0, 16), [
-        new Date(input.sessionDate).toISOString().slice(0, 16)
-      ]) && inferred.inferredSessionDate
-        ? new Date(inferred.sessionDate)
-        : input.sessionDate
+    caseName: refreshCaseName ? inferred.caseName : input.caseName,
+    agency: refreshAgency && inferred.inferredAgency ? inferred.agency : input.agency,
+    editalNumber:
+      refreshEditalNumber && inferred.inferredEditalNumber ? inferred.editalNumber : input.editalNumber,
+    sessionDate: refreshSessionDate ? new Date(inferred.sessionDate) : input.sessionDate
   };
 }

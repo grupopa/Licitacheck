@@ -24,7 +24,10 @@ import {
   extractTextFromFile,
   hasMeaningfulExtractedText
 } from "@/server/services/extraction/pdf-text-extractor";
-import { deriveOpportunityIntakeMetadata } from "@/server/services/opportunity/opportunity-intake-metadata";
+import {
+  deriveOpportunityIntakeMetadata,
+  mergeOpportunityMetadataWithExisting
+} from "@/server/services/opportunity/opportunity-intake-metadata";
 import { opportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
 import { fileStorage } from "@/server/services/storage/file-storage";
@@ -678,7 +681,7 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
 
   await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
 
-  const analysis = await prisma.analysis.findFirstOrThrow({
+  let analysis = await prisma.analysis.findFirstOrThrow({
     where: {
       id: analysisId,
       userId
@@ -701,6 +704,68 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     .filter((text): text is string => Boolean(text))
     .join("\n");
   const referenceText = [editalText, termText].filter(Boolean).join("\n");
+
+  if (analysis.kind === "OPPORTUNITY_SCOUT" && referenceText) {
+    const mergedMetadata = mergeOpportunityMetadataWithExisting({
+      caseName: analysis.caseName,
+      agency: analysis.agency,
+      editalNumber: analysis.editalNumber,
+      sessionDate: analysis.sessionDate,
+      notes: analysis.notes,
+      editalText,
+      termText,
+      fileNames: analysis.uploadedDocuments.map((document) => document.originalName)
+    });
+
+    const metadataUpdate: Prisma.AnalysisUpdateInput = {};
+
+    if (mergedMetadata.caseName !== analysis.caseName) {
+      metadataUpdate.caseName = mergedMetadata.caseName;
+    }
+
+    if (mergedMetadata.agency !== analysis.agency) {
+      metadataUpdate.agency = mergedMetadata.agency;
+    }
+
+    if (mergedMetadata.editalNumber !== analysis.editalNumber) {
+      metadataUpdate.editalNumber = mergedMetadata.editalNumber;
+    }
+
+    if (mergedMetadata.sessionDate.getTime() !== analysis.sessionDate.getTime()) {
+      metadataUpdate.sessionDate = mergedMetadata.sessionDate;
+    }
+
+    if (Object.keys(metadataUpdate).length > 0) {
+      analysisLogger.info("Refreshing opportunity metadata during rerun.", {
+        analysisId,
+        previousCaseName: analysis.caseName,
+        nextCaseName: mergedMetadata.caseName,
+        previousAgency: analysis.agency,
+        nextAgency: mergedMetadata.agency,
+        previousEditalNumber: analysis.editalNumber,
+        nextEditalNumber: mergedMetadata.editalNumber
+      });
+
+      await prisma.analysis.update({
+        where: {
+          id: analysisId
+        },
+        data: metadataUpdate
+      });
+
+      analysis = await prisma.analysis.findFirstOrThrow({
+        where: {
+          id: analysisId,
+          userId
+        },
+        include: {
+          uploadedDocuments: true,
+          extractedRequirements: true,
+          opportunityAssessment: true
+        }
+      });
+    }
+  }
 
   const manualRequirements = analysis.extractedRequirements.filter(
     (requirement) => requirement.manualEdited
