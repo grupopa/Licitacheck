@@ -1,7 +1,9 @@
 import { serverEnv } from "@/server/config/env";
 import type { OpportunityProviderRegistry } from "@/server/providers/interfaces/opportunity-providers";
 import { MockOpportunityIntelligenceProvider } from "@/server/providers/mock/mock-opportunity-intelligence-provider";
+import { MockOpportunityStructuredItemsProvider } from "@/server/providers/mock/mock-opportunity-structured-items-provider";
 import { RealOpportunityIntelligenceProvider } from "@/server/providers/real/real-opportunity-intelligence-provider";
+import { RealOpportunityStructuredItemsProvider } from "@/server/providers/real/real-opportunity-structured-items-provider";
 
 type OpportunityRegistryOverrides = Partial<OpportunityProviderRegistry>;
 
@@ -9,6 +11,7 @@ export function createOpportunityProviderRegistry(
   overrides: OpportunityRegistryOverrides = {}
 ): OpportunityProviderRegistry {
   const fallbackProvider = new MockOpportunityIntelligenceProvider();
+  const fallbackStructuredItemsProvider = new MockOpportunityStructuredItemsProvider();
 
   return {
     opportunityIntelligenceProvider:
@@ -17,7 +20,12 @@ export function createOpportunityProviderRegistry(
         ? new RealOpportunityIntelligenceProvider({
             fallbackProvider
           })
-        : fallbackProvider)
+        : fallbackProvider),
+    opportunityStructuredItemsProvider:
+      overrides.opportunityStructuredItemsProvider ??
+      (serverEnv.REAL_PNCP_PROVIDER_ENABLED
+        ? new RealOpportunityStructuredItemsProvider()
+        : fallbackStructuredItemsProvider)
   };
 }
 

@@ -233,6 +233,9 @@ export default async function OpportunityReportPage({ params }: Params) {
                           <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
                             {buildItemBadgeLabel(item)}
                           </span>
+                          <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                            {item.source === "PNCP_STRUCTURED" ? "PNCP estruturado" : "Leitura do documento"}
+                          </span>
                         </div>
                         <p className="mt-2 font-semibold text-slate-950">{item.itemDescription}</p>
                         <p className="mt-2 text-sm leading-6 text-slate-700">
@@ -255,6 +258,15 @@ export default async function OpportunityReportPage({ params }: Params) {
                             {note}
                           </span>
                         ))}
+                      </div>
+                    ) : null}
+                    {item.sourceReference ? (
+                      <div className="mt-3">
+                        <Button asChild variant="outline" size="sm">
+                          <a href={item.sourceReference} target="_blank" rel="noreferrer">
+                            Abrir contratacao oficial no PNCP
+                          </a>
+                        </Button>
                       </div>
                     ) : null}
                   </div>

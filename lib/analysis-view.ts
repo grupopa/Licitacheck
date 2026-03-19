@@ -40,6 +40,9 @@ function readOpportunityItems(value: unknown): OpportunityItemView[] {
             : typeof record.itemLabel === "string"
               ? record.itemLabel
               : "Item nao estruturado",
+        source: record.source === "PNCP_STRUCTURED" ? "PNCP_STRUCTURED" : "DOCUMENT_TEXT",
+        sourceReference:
+          typeof record.sourceReference === "string" ? record.sourceReference : null,
         quantity: typeof record.quantity === "number" ? record.quantity : null,
         unit: typeof record.unit === "string" ? record.unit : null,
         confidence: typeof record.confidence === "number" ? record.confidence : 0,

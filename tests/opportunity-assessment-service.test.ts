@@ -5,6 +5,11 @@ import { OpportunityAssessmentService } from "@/server/services/opportunity/oppo
 
 function createService(overrides?: Partial<OpportunityProviderRegistry>) {
   return new OpportunityAssessmentService({
+    opportunityStructuredItemsProvider: {
+      async lookupStructuredItems() {
+        return [];
+      }
+    },
     opportunityIntelligenceProvider: {
       async lookupMarketData({ items }) {
         return items.map((item) => ({
@@ -168,5 +173,61 @@ describe("OpportunityAssessmentService", () => {
     expect(result.pricingInsights.every((insight) => !insight.itemTitle.includes("penalidades"))).toBe(
       true
     );
+  });
+
+  it("prioritizes structured PNCP items when the control number is available", async () => {
+    const service = createService({
+      opportunityStructuredItemsProvider: {
+        async lookupStructuredItems() {
+          return [
+            {
+              itemKind: "ITEM",
+              itemCode: "1",
+              itemDescription: "Notebook - Processador Intel Core i5",
+              quantity: 1,
+              unit: "unidade",
+              confidence: 0.98,
+              notes: ["Item estruturado obtido diretamente da API oficial do PNCP."],
+              source: "PNCP_STRUCTURED",
+              sourceReference: "https://pncp.gov.br/app/editais/11111111000111/2026/42"
+            },
+            {
+              itemKind: "ITEM",
+              itemCode: "2",
+              itemDescription: "Computadores - Configuracao minima de Desktop",
+              quantity: 8,
+              unit: "unidade",
+              confidence: 0.98,
+              notes: ["Item estruturado obtido diretamente da API oficial do PNCP."],
+              source: "PNCP_STRUCTURED",
+              sourceReference: "https://pncp.gov.br/app/editais/11111111000111/2026/42"
+            }
+          ];
+        }
+      }
+    });
+
+    const result = await service.assess({
+      editalText: `
+        Id contratacao PNCP: 11111111000111-1-000042/2026
+        Objeto da contratacao: aquisicao de notebooks e desktops.
+      `,
+      termText: `
+        LOTE 01
+        1.1 Notebook - Processador Intel Core i5
+        Unid. 1
+        1.2 Computadores - Configuracao minima de Desktop
+        Unid. 8
+      `,
+      requirements: []
+    });
+
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0]?.source).toBe("PNCP_STRUCTURED");
+    expect(result.items[0]?.itemDescription).toContain("Notebook");
+    expect(result.items[0]?.quantity).toBe(1);
+    expect(result.items[1]?.quantity).toBe(8);
+    expect(result.summary).toContain("estrutura oficial do PNCP");
+    expect(result.pricingInsights).toHaveLength(2);
   });
 });

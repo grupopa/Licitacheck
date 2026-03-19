@@ -120,6 +120,8 @@ export type OpportunityItemView = {
   itemKind: "ITEM" | "LOTE" | "GRUPO" | "TRECHO";
   itemCode: string | null;
   itemDescription: string;
+  source: "DOCUMENT_TEXT" | "PNCP_STRUCTURED";
+  sourceReference: string | null;
   quantity: number | null;
   unit: string | null;
   confidence: number;

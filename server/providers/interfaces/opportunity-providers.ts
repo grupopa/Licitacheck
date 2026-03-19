@@ -8,6 +8,18 @@ export type OpportunityItemInput = {
   keywords: string[];
 };
 
+export type OpportunityStructuredItem = {
+  itemKind: "ITEM" | "LOTE" | "GRUPO" | "TRECHO";
+  itemCode: string | null;
+  itemDescription: string;
+  quantity: number | null;
+  unit: string | null;
+  confidence: number;
+  notes: string[];
+  source: "DOCUMENT_TEXT" | "PNCP_STRUCTURED";
+  sourceReference: string | null;
+};
+
 export type PricingInsightResult = {
   itemTitle: string;
   familyKey: string;
@@ -40,6 +52,15 @@ export interface OpportunityIntelligenceProvider {
   }): Promise<PricingInsightResult[]>;
 }
 
+export interface OpportunityStructuredItemsProvider {
+  lookupStructuredItems(input: {
+    editalText: string;
+    termText: string;
+    procurementObject: string;
+  }): Promise<OpportunityStructuredItem[]>;
+}
+
 export type OpportunityProviderRegistry = {
   opportunityIntelligenceProvider: OpportunityIntelligenceProvider;
+  opportunityStructuredItemsProvider: OpportunityStructuredItemsProvider;
 };

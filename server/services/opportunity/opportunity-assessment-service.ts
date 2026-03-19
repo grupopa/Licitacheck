@@ -9,6 +9,7 @@ import { createOpportunityProviderRegistry } from "@/server/providers/opportunit
 import type {
   OpportunityItemInput,
   OpportunityProviderRegistry,
+  OpportunityStructuredItem,
   PricingInsightResult
 } from "@/server/providers/interfaces/opportunity-providers";
 import {
@@ -31,6 +32,8 @@ type OpportunityItemSnapshot = {
   itemKind: OpportunityItemKind;
   itemCode: string | null;
   itemDescription: string;
+  source: "DOCUMENT_TEXT" | "PNCP_STRUCTURED";
+  sourceReference: string | null;
   quantity: number | null;
   unit: string | null;
   confidence: number;
@@ -508,6 +511,8 @@ function buildItemsFromText(text: string) {
       itemKind,
       itemCode,
       itemDescription,
+      source: "DOCUMENT_TEXT",
+      sourceReference: null,
       quantity: quantityData?.quantity ?? null,
       unit: quantityData?.unit ?? null,
       confidence: quantityData ? (block.header ? 0.9 : 0.74) : block.header ? 0.76 : 0.58,
@@ -526,6 +531,28 @@ function buildItemsFromText(text: string) {
   }
 
   return [...uniqueItems.values()].slice(0, 12);
+}
+
+function mapStructuredItemsToSnapshots(items: OpportunityStructuredItem[]): OpportunityItemSnapshot[] {
+  return items.map((item) => {
+    const label =
+      item.itemKind !== "TRECHO" && item.itemCode
+        ? buildItemDisplayLabel(item.itemKind, item.itemCode, item.itemDescription)
+        : item.itemDescription;
+
+    return {
+      itemLabel: label,
+      itemKind: item.itemKind,
+      itemCode: item.itemCode,
+      itemDescription: item.itemDescription,
+      source: item.source,
+      sourceReference: item.sourceReference,
+      quantity: item.quantity,
+      unit: item.unit,
+      confidence: item.confidence,
+      notes: item.notes
+    };
+  });
 }
 
 function extractProcurementObject(text: string) {
@@ -1126,7 +1153,16 @@ export class OpportunityAssessmentService {
     const combinedText = [input.editalText, input.termText].filter(Boolean).join("\n");
     const procurementObject = extractProcurementObject(combinedText);
     const procurementContext = extractProcurementContext(combinedText);
-    const items = buildItemsFromText([input.termText, input.editalText].filter(Boolean).join("\n"));
+    const pncpStructuredItems =
+      await this.providers.opportunityStructuredItemsProvider.lookupStructuredItems({
+        editalText: input.editalText,
+        termText: input.termText,
+        procurementObject
+      });
+    const items =
+      pncpStructuredItems.length > 0
+        ? mapStructuredItemsToSnapshots(pncpStructuredItems)
+        : buildItemsFromText([input.termText, input.editalText].filter(Boolean).join("\n"));
     const providerItems = mapItemsForProvider(
       items.length > 0
         ? items
@@ -1136,6 +1172,8 @@ export class OpportunityAssessmentService {
               itemKind: "TRECHO",
               itemCode: null,
               itemDescription: procurementObject,
+              source: "DOCUMENT_TEXT",
+              sourceReference: null,
               quantity: null,
               unit: null,
               confidence: 0.4,
@@ -1152,6 +1190,8 @@ export class OpportunityAssessmentService {
               itemKind: "TRECHO",
               itemCode: null,
               itemDescription: procurementObject,
+              source: "DOCUMENT_TEXT",
+              sourceReference: null,
               quantity: null,
               unit: null,
               confidence: 0.42,
@@ -1221,6 +1261,9 @@ export class OpportunityAssessmentService {
       hasRealPncpSignals
         ? "A leitura comercial ja usa amostras reais recentes do PNCP para preco e concorrencia."
         : "A leitura comercial ainda depende de complementar a base historica com mais amostras reais.",
+      pncpStructuredItems.length > 0
+        ? `Os itens e quantitativos foram priorizados a partir da estrutura oficial do PNCP em ${pncpStructuredItems.length} item(ns).`
+        : "Os itens e quantitativos atuais ainda dependem principalmente da leitura do edital e do termo enviados.",
       clarificationPoints.length > 0
         ? `${clarificationPoints.length} ponto(s) merecem pedido de esclarecimento.`
         : "Nao surgiram pontos fortes de esclarecimento alem da revisao operacional padrao.",

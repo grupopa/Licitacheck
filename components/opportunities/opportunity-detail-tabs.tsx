@@ -208,6 +208,9 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                             <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
                               {buildItemBadgeLabel(item)}
                             </span>
+                            <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                              {item.source === "PNCP_STRUCTURED" ? "PNCP estruturado" : "Leitura do documento"}
+                            </span>
                           </div>
                           <p className="font-semibold text-slate-900">{item.itemDescription}</p>
                           <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -231,6 +234,13 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                             </span>
                           ))}
                         </div>
+                      ) : null}
+                      {item.sourceReference ? (
+                        <Button asChild variant="ghost" className="mt-2 h-auto px-0 py-0 text-sm">
+                          <a href={item.sourceReference} target="_blank" rel="noreferrer">
+                            Abrir contratacao oficial no PNCP
+                          </a>
+                        </Button>
                       ) : null}
                     </div>
                   ))}
