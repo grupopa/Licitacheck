@@ -79,6 +79,10 @@ export function LoginForm() {
             </div>
           ) : null}
 
+          <p className="text-sm text-muted-foreground">
+            Por segurança, múltiplas tentativas inválidas seguidas podem bloquear o acesso por alguns minutos.
+          </p>
+
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? "Entrando..." : "Entrar"}
           </Button>

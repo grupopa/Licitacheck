@@ -1,6 +1,10 @@
 import { z } from "zod";
 
 import { isValidCnpj } from "@/lib/cnpj";
+import {
+  getPasswordPolicyIssues,
+  PASSWORD_POLICY_HINT
+} from "@/lib/security/password-policy";
 
 export const newAnalysisSchema = z.object({
   caseName: z
@@ -40,21 +44,36 @@ export const newAnalysisSchema = z.object({
 
 export const loginSchema = z.object({
   email: z.string().trim().email("Informe um e-mail válido."),
-  password: z.string().min(8, "A senha deve ter ao menos 8 caracteres.")
+  password: z.string().min(1, "Informe sua senha.")
 });
 
-export const registerSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(3, "Informe seu nome.")
-    .max(120, "Use até 120 caracteres no nome."),
-  email: z.string().trim().email("Informe um e-mail válido."),
-  password: z
-    .string()
-    .min(8, "A senha deve ter ao menos 8 caracteres.")
-    .max(120, "Use até 120 caracteres na senha.")
-});
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(3, "Informe seu nome.")
+      .max(120, "Use até 120 caracteres no nome."),
+    email: z.string().trim().email("Informe um e-mail válido."),
+    password: z
+      .string()
+      .min(12, PASSWORD_POLICY_HINT)
+      .max(120, "Use até 120 caracteres na senha.")
+  })
+  .superRefine((data, context) => {
+    const issues = getPasswordPolicyIssues(data.password, {
+      email: data.email,
+      name: data.name
+    });
+
+    for (const issue of issues) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        message: issue
+      });
+    }
+  });
 
 export const updatePlanSchema = z.object({
   planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])

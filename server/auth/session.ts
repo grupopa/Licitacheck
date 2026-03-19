@@ -14,6 +14,7 @@ const authLogger = logger.child({
 });
 
 export const AUTH_COOKIE_NAME = "licitacheck_session";
+const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 
 export type AuthenticatedUser = User & {
   subscription: Awaited<ReturnType<typeof ensureUserSubscription>>;
@@ -43,6 +44,40 @@ function getCookieValue(cookieHeader: string | null, key: string) {
   }
 
   return null;
+}
+
+async function pruneUserSessions(userId: string) {
+  await prisma.userSession.deleteMany({
+    where: {
+      userId,
+      expiresAt: {
+        lte: new Date()
+      }
+    }
+  });
+
+  const sessionsToDelete = await prisma.userSession.findMany({
+    where: {
+      userId
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    skip: MAX_ACTIVE_SESSIONS_PER_USER - 1,
+    select: {
+      id: true
+    }
+  });
+
+  if (sessionsToDelete.length > 0) {
+    await prisma.userSession.deleteMany({
+      where: {
+        id: {
+          in: sessionsToDelete.map((session) => session.id)
+        }
+      }
+    });
+  }
 }
 
 async function findUserFromToken(token: string | null) {
@@ -91,6 +126,8 @@ export async function createUserSession(input: {
   const rawToken = randomBytes(32).toString("hex");
   const expiresAt = buildExpiryDate();
 
+  await pruneUserSessions(input.userId);
+
   await prisma.userSession.create({
     data: {
       userId: input.userId,
@@ -112,10 +149,11 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
 
   cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "strict",
     secure: serverEnv.NODE_ENV === "production",
     expires: expiresAt,
-    path: "/"
+    path: "/",
+    priority: "high"
   });
 }
 
@@ -202,12 +240,14 @@ export async function destroySessionFromRequest(request: Request) {
 
 export async function getRequestMetadata() {
   const requestHeaders = await headers();
+  const forwardedFor = requestHeaders.get("x-forwarded-for");
+  const ipAddress =
+    forwardedFor?.split(",")[0]?.trim() ||
+    requestHeaders.get("x-real-ip") ||
+    null;
 
   return {
     userAgent: requestHeaders.get("user-agent"),
-    ipAddress:
-      requestHeaders.get("x-forwarded-for") ??
-      requestHeaders.get("x-real-ip") ??
-      null
+    ipAddress
   };
 }

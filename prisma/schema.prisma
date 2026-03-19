@@ -111,6 +111,12 @@ enum UserRole {
   CUSTOMER
 }
 
+enum SecurityThrottleScope {
+  LOGIN_EMAIL
+  LOGIN_IP
+  REGISTER_IP
+}
+
 model User {
   id              String             @id @default(cuid())
   name            String
@@ -322,4 +328,18 @@ model SiteSetting {
   value     Json
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model SecurityThrottle {
+  id           String                @id @default(cuid())
+  scope        SecurityThrottleScope
+  key          String
+  failures     Int                   @default(0)
+  blockedUntil DateTime?
+  lastAttemptAt DateTime?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@unique([scope, key])
+  @@index([scope, blockedUntil])
 }
