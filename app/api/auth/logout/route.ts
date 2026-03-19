@@ -11,7 +11,14 @@ export async function POST(request: Request) {
     await destroySessionFromRequest(request);
     await clearCurrentSessionCookie();
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json(
+      { ok: true },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
   } catch (error) {
     return handleApiRouteError({
       error,

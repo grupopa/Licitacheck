@@ -1,0 +1,84 @@
+const MUTATION_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
+function safeOriginFromUrl(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    return new URL(value).origin;
+  } catch {
+    return null;
+  }
+}
+
+export function isMutationMethod(method: string) {
+  return MUTATION_METHODS.has(method.toUpperCase());
+}
+
+export function hasTrustedRequestOrigin(input: {
+  requestOrigin: string | null;
+  requestReferer: string | null;
+  allowedOrigin: string;
+  secFetchSite?: string | null;
+}) {
+  const requestOrigin = safeOriginFromUrl(input.requestOrigin);
+
+  if (requestOrigin) {
+    return requestOrigin === input.allowedOrigin;
+  }
+
+  const requestRefererOrigin = safeOriginFromUrl(input.requestReferer);
+
+  if (requestRefererOrigin) {
+    return requestRefererOrigin === input.allowedOrigin;
+  }
+
+  const secFetchSite = input.secFetchSite?.toLowerCase();
+
+  if (!secFetchSite) {
+    return true;
+  }
+
+  return secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none";
+}
+
+export function buildContentSecurityPolicy(isProduction: boolean) {
+  const directives = [
+    "default-src 'self'",
+    "base-uri 'self'",
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' 'unsafe-inline'",
+    "connect-src 'self'",
+    "media-src 'self' blob:"
+  ];
+
+  if (isProduction) {
+    directives.push("upgrade-insecure-requests");
+  }
+
+  return directives.join("; ");
+}
+
+export function getSecurityHeaders(isProduction: boolean) {
+  const headers = new Headers();
+
+  headers.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction));
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+
+  if (isProduction) {
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  }
+
+  return headers;
+}

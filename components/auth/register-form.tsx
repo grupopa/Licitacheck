@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PASSWORD_POLICY_HINT } from "@/lib/security/password-policy";
 import { registerSchema } from "@/lib/validators";
 
 type FormValues = z.infer<typeof registerSchema>;
@@ -75,6 +76,7 @@ export function RegisterForm() {
           </Field>
           <Field label="Senha" error={form.formState.errors.password?.message}>
             <Input type="password" placeholder="Crie uma senha forte" {...form.register("password")} />
+            <p className="text-sm text-muted-foreground">{PASSWORD_POLICY_HINT}</p>
           </Field>
 
           {submissionError ? (

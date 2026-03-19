@@ -20,10 +20,17 @@ export async function POST(request: Request) {
 
     await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
 
-    return NextResponse.json({
-      ok: true,
-      redirectTo: "/dashboard"
-    });
+    return NextResponse.json(
+      {
+        ok: true,
+        redirectTo: "/dashboard"
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
   } catch (error) {
     return handleApiRouteError({
       error,

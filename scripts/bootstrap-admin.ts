@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { PrismaClient } from "@prisma/client";
 
+import { getPasswordPolicyIssues } from "../lib/security/password-policy";
 import { hashPassword } from "../server/auth/password";
 import { ensureBasePlansAndSettings } from "../server/billing/plan-service";
 
@@ -15,6 +16,17 @@ async function main() {
   if (!email || !password) {
     throw new Error(
       "ADMIN_BOOTSTRAP_EMAIL and ADMIN_BOOTSTRAP_PASSWORD are required to create or update the admin user."
+    );
+  }
+
+  const passwordIssues = getPasswordPolicyIssues(password, {
+    email,
+    name
+  });
+
+  if (passwordIssues.length > 0) {
+    console.warn(
+      `[bootstrap-admin] Weak admin password configured: ${passwordIssues.join(" ")}`
     );
   }
 
