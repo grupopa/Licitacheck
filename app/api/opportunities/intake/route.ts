@@ -7,6 +7,11 @@ import { handleApiRouteError } from "@/server/http/api-response";
 import { createOpportunityQuickIntakeAnalysis } from "@/server/services/analysis-service";
 import { assertUploadBatchAllowed } from "@/server/services/storage/upload-security";
 
+function readOptionalFormValue(formData: FormData, key: string) {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : undefined;
+}
+
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
@@ -28,11 +33,11 @@ export async function POST(request: Request) {
     }
 
     const payload = opportunityQuickIntakeSchema.parse({
-      caseName: formData.get("caseName"),
-      agency: formData.get("agency"),
-      editalNumber: formData.get("editalNumber"),
-      sessionDate: formData.get("sessionDate"),
-      notes: formData.get("notes")
+      caseName: readOptionalFormValue(formData, "caseName"),
+      agency: readOptionalFormValue(formData, "agency"),
+      editalNumber: readOptionalFormValue(formData, "editalNumber"),
+      sessionDate: readOptionalFormValue(formData, "sessionDate"),
+      notes: readOptionalFormValue(formData, "notes")
     });
 
     assertUploadBatchAllowed([...editalFiles, ...termFiles]);
