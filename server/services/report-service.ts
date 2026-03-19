@@ -124,18 +124,25 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       ? [
           opportunity.procurementObject
             ? `Objeto em leitura comercial: ${opportunity.procurementObject}.`
-            : "Objeto da contratação ainda não estruturado com confiança suficiente.",
+            : "Objeto da contratacao ainda nao estruturado com confianca suficiente.",
+          typeof opportunity.commercialScore === "number"
+            ? `Score comercial preliminar ${opportunity.commercialScore}/100.`
+            : "Score comercial preliminar ainda nao consolidado.",
+          opportunity.commercialRecommendation ??
+            "A recomendacao comercial ainda depende de leitura adicional de mercado e habilitacao.",
+          opportunity.marketSourceSummary ??
+            "A origem da leitura de mercado ainda depende de consolidacao adicional.",
           opportunity.competitionSummary ??
             "A competitividade ainda depende de leitura complementar do mercado.",
           clarificationTitles.length > 0
             ? `${clarificationTitles.length} ponto(s) merecem pedido de esclarecimento antes de fechar a proposta.`
-            : "Não surgiram pontos fortes de esclarecimento além da revisão operacional padrão.",
+            : "Nao surgiram pontos fortes de esclarecimento alem da revisao operacional padrao.",
           impugnationTitles.length > 0
-            ? `${impugnationTitles.length} ponto(s) podem merecer avaliação de impugnação com revisão jurídica complementar.`
-            : "Não surgiram pontos críticos claros de impugnação automática no texto atual.",
-          `${statusCounts.NON_COMPLIANT} item(ns) da habilitação apresentam possível inconsistência e ${statusCounts.MANUAL_REVIEW} dependem de revisão manual.`
+            ? `${impugnationTitles.length} ponto(s) podem merecer avaliacao de impugnacao com revisao juridica complementar.`
+            : "Nao surgiram pontos criticos claros de impugnacao automatica no texto atual.",
+          `${statusCounts.NON_COMPLIANT} item(ns) da habilitacao apresentam possivel inconsistencia e ${statusCounts.MANUAL_REVIEW} dependem de revisao manual.`
         ].join(" ")
-      : "Envie edital e termo de referência para estruturar objeto, itens, mercado, habilitação e leitura estratégica da oportunidade.";
+      : "Envie edital e termo de referencia para estruturar objeto, itens, mercado, habilitacao e leitura estrategica da oportunidade.";
 
     return {
       reportKind: "OPPORTUNITY_SCOUT",
@@ -148,27 +155,33 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       opportunity: opportunity
         ? {
             procurementObject:
-              opportunity.procurementObject ??
-              "Objeto não estruturado com confiança suficiente.",
+              opportunity.procurementObject ?? "Objeto nao estruturado com confianca suficiente.",
             procurementContext: opportunity.procurementContext ?? null,
             competitionLevel: opportunity.competitionLevel,
             competitionSummary:
               opportunity.competitionSummary ??
               "A competitividade ainda depende de leitura complementar do mercado.",
+            commercialScore:
+              typeof opportunity.commercialScore === "number" ? opportunity.commercialScore : null,
+            commercialRecommendation: opportunity.commercialRecommendation ?? null,
+            pricingPositioningSummary: opportunity.pricingPositioningSummary ?? null,
+            marketSourceSummary: opportunity.marketSourceSummary ?? null,
             pricingHighlights: readPricingHighlights(opportunity.pricingInsights),
             clarificationTitles,
             impugnationTitles,
             strategyActions: readStringList(opportunity.strategyActions),
-            requiredDocumentHighlights: readStringList(
-              opportunity.requiredDocumentHighlights
-            )
+            requiredDocumentHighlights: readStringList(opportunity.requiredDocumentHighlights)
           }
         : {
-            procurementObject: "Objeto ainda não estruturado",
+            procurementObject: "Objeto ainda nao estruturado",
             procurementContext: null,
             competitionLevel: "MANUAL_REVIEW",
             competitionSummary:
-              "A competitividade será estimada após a leitura do edital e do termo de referência.",
+              "A competitividade sera estimada apos a leitura do edital e do termo de referencia.",
+            commercialScore: null,
+            commercialRecommendation: null,
+            pricingPositioningSummary: null,
+            marketSourceSummary: null,
             pricingHighlights: [],
             clarificationTitles: [],
             impugnationTitles: [],
@@ -181,10 +194,10 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
 
   const criticalFindings = collectCriticalFindings(analysis.publicSourceChecks);
   const summary = [
-    `${statusCounts.NON_COMPLIANT} requisito(s) com possível inconsistência documental.`,
-    `${statusCounts.MANUAL_REVIEW} requisito(s) dependem de revisão manual.`,
-    `${criticalFindings.length} alerta(s) foram encontrados em fontes públicas consultadas.`,
-    `${expiredItems.length} item(ns) apresentam indício de validade expirada ou janela temporal incompatível com a sessão.`
+    `${statusCounts.NON_COMPLIANT} requisito(s) com possivel inconsistencia documental.`,
+    `${statusCounts.MANUAL_REVIEW} requisito(s) dependem de revisao manual.`,
+    `${criticalFindings.length} alerta(s) foram encontrados em fontes publicas consultadas.`,
+    `${expiredItems.length} item(ns) apresentam indicio de validade expirada ou janela temporal incompatível com a sessao.`
   ].join(" ");
 
   return {

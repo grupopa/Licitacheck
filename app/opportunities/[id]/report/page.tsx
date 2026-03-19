@@ -55,8 +55,12 @@ export default async function OpportunityReportPage({ params }: Params) {
   const opportunity = analysis.opportunityAssessment;
   const pricingInsights = opportunity?.pricingInsights ?? [];
   const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
-  const commercialRecommendation = buildCommercialRecommendation(opportunity);
-  const pricingPositioning = buildPricingPositioning(opportunity);
+  const commercialRecommendation =
+    opportunity?.commercialRecommendation ?? buildCommercialRecommendation(opportunity);
+  const pricingPositioning =
+    opportunity?.pricingPositioningSummary ?? buildPricingPositioning(opportunity);
+  const marketSourceSummary =
+    opportunity?.marketSourceSummary ?? buildMarketSourceSummary(opportunity);
   const documentMap = new Map(
     analysis.uploadedDocuments.map((document) => [document.id, document.originalName])
   );
@@ -142,6 +146,14 @@ export default async function OpportunityReportPage({ params }: Params) {
             <div className="grid gap-3 sm:grid-cols-2">
               <MetricTile label="Status da leitura" valueNode={<StatusBadge status={analysis.status} />} />
               <MetricTile label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
+              <MetricTile
+                label="Score comercial"
+                value={
+                  typeof opportunity?.commercialScore === "number"
+                    ? `${opportunity.commercialScore}/100`
+                    : "Sem score"
+                }
+              />
               <MetricTile label="Amostras PNCP" value={String(realPncpInsights.length)} />
               <MetricTile label="Esclarecimentos" value={String(opportunity?.clarificationPoints.length ?? 0)} />
               <MetricTile label="Impugnação" value={String(opportunity?.impugnationPoints.length ?? 0)} />
@@ -156,6 +168,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             <p className="text-sm leading-7 text-slate-700">
               {latestReport?.summary ?? snapshot.summary}
             </p>
+            <p className="mt-4 text-sm leading-7 text-slate-600">{marketSourceSummary}</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <InfoCallout
                 label="Parecer comercial"
@@ -433,6 +446,22 @@ function buildPricingPositioning(opportunity: AnalysisDetailView["opportunityAss
         : "faixa não consolidada";
 
   return `A melhor amostra atual aponta ${rangeLabel} para ${bestInsight.itemTitle.toLowerCase()}, com ${bestInsight.referenceCount} referência(s) ${bestInsight.source === "pncp_api" ? "reais no PNCP" : "comparativas locais"}.`;
+}
+
+function buildMarketSourceSummary(opportunity: AnalysisDetailView["opportunityAssessment"]) {
+  if (!opportunity?.pricingInsights.length) {
+    return "Ainda nao ha base de mercado suficiente para consolidar a origem das referencias.";
+  }
+
+  const realPncp = opportunity.pricingInsights.filter((insight) => insight.source === "pncp_api");
+
+  if (realPncp.length === 0) {
+    return "A leitura atual ainda depende de referencias comparativas locais, sem amostras oficiais suficientes do PNCP.";
+  }
+
+  const referenceCount = realPncp.reduce((total, insight) => total + insight.referenceCount, 0);
+
+  return `A leitura comercial usa ${referenceCount} referencia(s) oficiais consolidadas no PNCP em ${realPncp.length} item(ns), com complemento local apenas quando a base real ainda nao e suficiente.`;
 }
 
 function ReportSection({

@@ -151,6 +151,10 @@ export type OpportunityAssessmentView = {
   procurementContext: string | null;
   competitionLevel: OpportunityCompetitionLevelView;
   competitionSummary: string | null;
+  commercialScore: number | null;
+  commercialRecommendation: string | null;
+  pricingPositioningSummary: string | null;
+  marketSourceSummary: string | null;
   estimatedTotalValueCents: number | null;
   items: OpportunityItemView[];
   pricingInsights: PricingInsightView[];

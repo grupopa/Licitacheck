@@ -48,10 +48,10 @@ export default async function OpportunityDetailPage({ params }: Params) {
             <p className="panel-label">Oportunidade em leitura</p>
             <h2 className="mt-2 text-3xl font-semibold md:text-[38px]">{analysis.caseName}</h2>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">
-              {analysis.agency} • Edital {analysis.editalNumber} • Sessão em{" "}
+              {analysis.agency} • Edital {analysis.editalNumber} • Sessao em{" "}
               {formatDateTime(analysis.sessionDate)}
             </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               <QuickFact
                 label="Objeto"
                 value={
@@ -61,6 +61,14 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 }
               />
               <QuickFact label="Itens" value={String(opportunity?.items.length ?? 0)} />
+              <QuickFact
+                label="Score comercial"
+                value={
+                  typeof opportunity?.commercialScore === "number"
+                    ? `${opportunity.commercialScore}/100`
+                    : "Sem score"
+                }
+              />
               <QuickFact
                 label="Valor estimado"
                 value={
@@ -89,30 +97,44 @@ export default async function OpportunityDetailPage({ params }: Params) {
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <InlineMeta label="Status da leitura" valueNode={<StatusBadge status={analysis.status} />} />
-                <InlineMeta label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
+                <InlineMeta
+                  label="Status da leitura"
+                  valueNode={<StatusBadge status={analysis.status} />}
+                />
+                <InlineMeta
+                  label="Risco geral"
+                  valueNode={<StatusBadge status={analysis.overallRisk} />}
+                />
                 <InlineMeta
                   label="Competitividade"
                   value={
-                    opportunity
-                      ? mapCompetitionLabel(opportunity.competitionLevel)
-                      : "Sem base suficiente"
+                    opportunity ? mapCompetitionLabel(opportunity.competitionLevel) : "Sem base suficiente"
                   }
                 />
                 <InlineMeta
-                  label="Último relatório"
-                  value={latestReport?.generatedAt ? formatDateTime(latestReport.generatedAt) : "Ainda não gerado"}
+                  label="Ultimo relatorio"
+                  value={
+                    latestReport?.generatedAt
+                      ? formatDateTime(latestReport.generatedAt)
+                      : "Ainda nao gerado"
+                  }
                 />
               </div>
 
               <div className="workspace-note">
-                <p className="panel-label">Próximo movimento</p>
+                <p className="panel-label">Recomendacao comercial</p>
                 <p className="mt-2">
-                  Reprocesse a oportunidade quando enviar edital, termo ou documentos de
-                  habilitação. A leitura de mercado, os pontos de esclarecimento e a matriz serão
-                  atualizados juntos.
+                  {opportunity?.commercialRecommendation ??
+                    "Reprocesse a oportunidade quando enviar edital, termo ou documentos de habilitacao. A leitura de mercado, os pontos de esclarecimento e a matriz serao atualizados juntos."}
                 </p>
               </div>
+
+              {opportunity?.marketSourceSummary ? (
+                <div className="workspace-note">
+                  <p className="panel-label">Base de mercado</p>
+                  <p className="mt-2">{opportunity.marketSourceSummary}</p>
+                </div>
+              ) : null}
 
               <RerunAnalysisButton
                 analysisId={analysis.id}
@@ -160,12 +182,12 @@ function InlineMeta({
 function mapCompetitionLabel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") {
   return {
     LOW: "Baixa",
-    MEDIUM: "Média",
+    MEDIUM: "Media",
     HIGH: "Alta",
-    MANUAL_REVIEW: "Revisão manual"
+    MANUAL_REVIEW: "Revisao manual"
   }[level];
 }
 
 function truncate(value: string, length: number) {
-  return value.length > length ? `${value.slice(0, length - 1).trim()}…` : value;
+  return value.length > length ? `${value.slice(0, length - 1).trim()}...` : value;
 }

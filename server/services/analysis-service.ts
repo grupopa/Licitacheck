@@ -619,6 +619,10 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
         procurementContext: opportunityResult.procurementContext,
         competitionLevel: opportunityResult.competitionLevel,
         competitionSummary: opportunityResult.competitionSummary,
+        commercialScore: opportunityResult.commercialScore,
+        commercialRecommendation: opportunityResult.commercialRecommendation,
+        pricingPositioningSummary: opportunityResult.pricingPositioningSummary,
+        marketSourceSummary: opportunityResult.marketSourceSummary,
         estimatedTotalValueCents: opportunityResult.estimatedTotalValueCents,
         itemsSnapshot: toPrismaJsonValue(opportunityResult.items),
         pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
@@ -635,6 +639,10 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
         procurementContext: opportunityResult.procurementContext,
         competitionLevel: opportunityResult.competitionLevel,
         competitionSummary: opportunityResult.competitionSummary,
+        commercialScore: opportunityResult.commercialScore,
+        commercialRecommendation: opportunityResult.commercialRecommendation,
+        pricingPositioningSummary: opportunityResult.pricingPositioningSummary,
+        marketSourceSummary: opportunityResult.marketSourceSummary,
         estimatedTotalValueCents: opportunityResult.estimatedTotalValueCents,
         itemsSnapshot: toPrismaJsonValue(opportunityResult.items),
         pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
@@ -740,9 +748,15 @@ function resolveOpportunityOutcome(input: {
   const overallRisk =
     !hasSourceText && !hasRequirements
       ? input.overallRisk
-      : impugnationCount > 0 || nonCompliantCount >= 2 || manualReviewCount >= 3
+      : impugnationCount > 0 ||
+          nonCompliantCount >= 2 ||
+          manualReviewCount >= 3 ||
+          input.opportunityResult.commercialScore < 45
         ? "HIGH"
-        : clarificationCount > 0 || nonCompliantCount > 0 || manualReviewCount > 0
+        : clarificationCount > 0 ||
+            nonCompliantCount > 0 ||
+            manualReviewCount > 0 ||
+            input.opportunityResult.commercialScore < 60
           ? "MEDIUM"
           : "LOW";
 

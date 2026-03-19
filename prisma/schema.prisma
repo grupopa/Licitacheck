@@ -233,6 +233,10 @@ model OpportunityAssessment {
   procurementContext         String?
   competitionLevel           OpportunityCompetitionLevel @default(MANUAL_REVIEW)
   competitionSummary         String?
+  commercialScore            Int?
+  commercialRecommendation   String?
+  pricingPositioningSummary  String?
+  marketSourceSummary        String?
   estimatedTotalValueCents   Int?
   itemsSnapshot              Json?
   pricingInsights            Json?

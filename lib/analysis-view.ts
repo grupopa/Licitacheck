@@ -131,6 +131,11 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     procurementContext: assessment.procurementContext,
     competitionLevel: assessment.competitionLevel,
     competitionSummary: assessment.competitionSummary,
+    commercialScore:
+      typeof assessment.commercialScore === "number" ? assessment.commercialScore : null,
+    commercialRecommendation: assessment.commercialRecommendation,
+    pricingPositioningSummary: assessment.pricingPositioningSummary,
+    marketSourceSummary: assessment.marketSourceSummary,
     estimatedTotalValueCents: assessment.estimatedTotalValueCents,
     items: readOpportunityItems(assessment.itemsSnapshot),
     pricingInsights: readPricingInsights(assessment.pricingInsights),

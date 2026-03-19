@@ -4,9 +4,7 @@ import type {
 } from "@prisma/client";
 
 import { extractMeaningfulTokens, normalizeSearchText } from "@/lib/text";
-import {
-  createOpportunityProviderRegistry
-} from "@/server/providers/opportunity-provider-registry";
+import { createOpportunityProviderRegistry } from "@/server/providers/opportunity-provider-registry";
 import type {
   OpportunityItemInput,
   OpportunityProviderRegistry,
@@ -34,6 +32,10 @@ type OpportunityAssessmentResult = {
   procurementContext: string | null;
   competitionLevel: OpportunityCompetitionLevel;
   competitionSummary: string;
+  commercialScore: number;
+  commercialRecommendation: string;
+  pricingPositioningSummary: string;
+  marketSourceSummary: string;
   estimatedTotalValueCents: number | null;
   items: OpportunityItemSnapshot[];
   pricingInsights: PricingInsightResult[];
@@ -94,14 +96,10 @@ const ITEM_CONTEXT_SIGNALS = [
   "quantidade",
   "descricao",
   "objeto",
-  "aquisição",
   "aquisicao",
   "fornecimento",
   "licenca",
-  "licença",
   "servico",
-  "serviço",
-  "registro de preços",
   "registro de precos"
 ];
 
@@ -109,12 +107,12 @@ const ITEM_HEADER_PATTERN =
   /^(?<type>item|lote|grupo)\s*(?:n[.ºo]\s*)?(?<code>\d{1,4}[a-z]?)\s*[:.\-–)]?\s*(?<rest>.*)$/i;
 
 const SECTION_BREAK_PATTERN =
-  /^(?:anexo|apendice|apêndice|observacao|observação|justificativa|criterio|critério|classificacao|classificação|habilitacao|habilitação|sanções|sancoes)\b/i;
+  /^(?:anexo|apendice|observacao|justificativa|criterio|classificacao|habilitacao|sancoes)\b/i;
 
 const QUANTITY_PATTERNS: RegExp[] = [
-  /(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zçãéíóú/.-]{1,24})?/i,
-  /(?:total|consumo)\s*(?:estimado)?\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zçãéíóú/.-]{1,24})?/i,
-  /(\d{1,9}(?:[.,]\d{1,2})?)\s*(unidades?|un\.?|kits?|licencas?|licenças?|meses?|horas?|postos?|equipamentos?|itens?|servicos?|serviços?|caixas?|resmas?|toners?|usuarios?|usuários?|tablets?|notebooks?|impressoras?|metros?|metros quadrados|m2|m²|lotes?)/i
+  /(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zcaeiou/.-]{1,24})?/i,
+  /(?:total|consumo)\s*(?:estimado)?\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zcaeiou/.-]{1,24})?/i,
+  /(\d{1,9}(?:[.,]\d{1,2})?)\s*(unidades?|un\.?|kits?|licencas?|meses?|horas?|postos?|equipamentos?|itens?|servicos?|caixas?|resmas?|toners?|usuarios?|tablets?|notebooks?|impressoras?|metros?|metros quadrados|m2|m²|lotes?)/i
 ];
 
 const COMPETITION_WEIGHT: Record<OpportunityCompetitionLevel, number> = {
@@ -128,7 +126,7 @@ const COMPETITION_LABELS: Record<OpportunityCompetitionLevel, string> = {
   LOW: "competitividade historicamente mais controlada",
   MEDIUM: "competitividade historicamente moderada",
   HIGH: "competitividade historicamente intensa",
-  MANUAL_REVIEW: "base histórica insuficiente"
+  MANUAL_REVIEW: "base historica insuficiente"
 };
 
 function compactSpaces(value: string) {
@@ -150,7 +148,7 @@ function looksLikeSectionBreak(line: string) {
     return true;
   }
 
-  if (SECTION_BREAK_PATTERN.test(line)) {
+  if (SECTION_BREAK_PATTERN.test(normalized)) {
     return true;
   }
 
@@ -182,7 +180,7 @@ function extractQuantityData(text: string): QuantityData | null {
     const unit = compactSpaces(match[2] ?? "").toLowerCase() || null;
     const normalized = normalizeSearchText(match[0]);
     const note = normalized.includes("quantidade")
-      ? "Quantidade localizada em cláusula nominal do edital/termo."
+      ? "Quantidade localizada em clausula nominal do edital ou termo."
       : "Quantidade localizada em linha de item ou lote.";
 
     return {
@@ -201,7 +199,7 @@ function sanitizeItemLabel(text: string) {
       .replace(ITEM_HEADER_PATTERN, "$<rest>")
       .replace(/(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?.*$/i, "")
       .replace(/(?:total|consumo)\s*(?:estimado)?\s*[:=-]?.*$/i, "")
-      .replace(/\s*[-–]\s*\d{1,9}(?:[.,]\d{1,2})?\s*[a-zçãéíóú/.-]{1,24}$/i, "")
+      .replace(/\s*[-–]\s*\d{1,9}(?:[.,]\d{1,2})?\s*[a-zcaeiou/.-]{1,24}$/i, "")
   );
 }
 
@@ -241,7 +239,7 @@ function isMeaningfulStandaloneLine(line: string) {
     return false;
   }
 
-  if (/^(prazo|vigencia|vigência|execucao|execução|cronograma|entrega)\b/i.test(line)) {
+  if (/^(prazo|vigencia|execucao|cronograma|entrega)\b/i.test(normalized)) {
     return false;
   }
 
@@ -254,11 +252,7 @@ function isMeaningfulStandaloneLine(line: string) {
     return false;
   }
 
-  if (
-    /(atestado|certidao|certidão|cndt|fgts|balanco|balanço|habilitacao|habilitação|declaracao|declaração)/i.test(
-      line
-    )
-  ) {
+  if (/(atestado|certidao|cndt|fgts|balanco|habilitacao|declaracao)/i.test(normalized)) {
     return false;
   }
 
@@ -350,11 +344,12 @@ function buildItemsFromText(text: string) {
       continue;
     }
 
-    const label = normalizeHeaderLabel(
-      block.header,
-      truncate(titleSource, 150)
-    );
-    const notes = [block.header ? "Item/lote identificado por cabeçalho estruturado." : "Trecho de item identificado por linha operacional."];
+    const label = normalizeHeaderLabel(block.header, truncate(titleSource, 150));
+    const notes = [
+      block.header
+        ? "Item ou lote identificado por cabecalho estruturado."
+        : "Trecho de item identificado por linha operacional."
+    ];
 
     if (quantityData) {
       notes.push(quantityData.note);
@@ -387,7 +382,7 @@ function buildItemsFromText(text: string) {
 function extractProcurementObject(text: string) {
   const normalized = text.replace(/\r/g, "");
   const objectMatch = normalized.match(
-    /(?:objeto|objeto da licitação|objeto da contratacao|objeto da contratação)[:\s-]+([\s\S]{40,360}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.|7\.|8\.|9\.|10\.)/i
+    /(?:objeto|objeto da licitacao|objeto da contratacao)[:\s-]+([\s\S]{40,360}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.|7\.|8\.|9\.|10\.)/i
   );
 
   if (objectMatch?.[1]) {
@@ -401,13 +396,13 @@ function extractProcurementObject(text: string) {
 
   return firstMeaningfulLine
     ? cleanObjectText(firstMeaningfulLine)
-    : "Objeto não estruturado com confiança suficiente.";
+    : "Objeto nao estruturado com confianca suficiente.";
 }
 
 function extractProcurementContext(text: string) {
   const normalized = text.replace(/\r/g, "");
   const match = normalized.match(
-    /(?:execucao|execução|vigencia|vigência|prazo de entrega|local de entrega|cronograma|implantacao|implantação)[:\s-]+([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.)/i
+    /(?:execucao|vigencia|prazo de entrega|local de entrega|cronograma|implantacao)[:\s-]+([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.)/i
   );
 
   return match?.[1] ? cleanObjectText(match[1]) : null;
@@ -432,18 +427,18 @@ function buildClarificationPoints(
   const findings: OpportunityFinding[] = [];
 
   if (
-    /(marca|fabricante|modelo|part number|referencia)/i.test(text) &&
-    !/(equivalente|similar|ou superior)/i.test(text)
+    /(marca|fabricante|modelo|part number|referencia)/i.test(normalized) &&
+    !/(equivalente|similar|ou superior)/i.test(normalized)
   ) {
     findings.push({
-      title: "Especificação com possível fechamento de marca ou modelo",
+      title: "Especificacao com possivel fechamento de marca ou modelo",
       description:
-        "O texto menciona marca, fabricante, modelo ou referência sem sinal claro de equivalência técnica. Vale pedir esclarecimento sobre aceitação de solução equivalente.",
+        "O texto menciona marca, fabricante, modelo ou referencia sem sinal claro de equivalencia tecnica.",
       severity: "attention",
       suggestedAction:
-        "Protocolar pedido de esclarecimento antes do prazo limite, pedindo critério objetivo de equivalência.",
+        "Protocolar pedido de esclarecimento pedindo criterio objetivo de equivalencia.",
       legalBasis:
-        "Avaliar competitividade, isonomia e vedação de restrição indevida à disputa na Lei 14.133/2021."
+        "Avaliar competitividade, isonomia e vedacao de restricao indevida a disputa na Lei 14.133/2021."
     });
   }
 
@@ -451,55 +446,54 @@ function buildClarificationPoints(
     findings.push({
       title: "Quantitativo ou unidade incompletos em parte do escopo",
       description:
-        "Ao menos um item foi localizado sem quantidade ou unidade confiáveis. Isso pode afetar composição de preço, logística e decisão de participação.",
+        "Ao menos um item foi localizado sem quantidade ou unidade confiaveis, o que afeta composicao de preco e logistica.",
       severity: "attention",
       suggestedAction:
-        "Solicitar esclarecimento do quantitativo, unidade de medida e eventual memória de cálculo do consumo estimado.",
+        "Solicitar esclarecimento do quantitativo, da unidade de medida e da memoria de calculo do consumo estimado.",
       legalBasis:
-        "A clareza do objeto e do quantitativo é relevante para formulação de proposta objetiva e comparável."
+        "A clareza do objeto e do quantitativo e relevante para formulacao de proposta objetiva e comparavel."
     });
   }
 
   const deliveryDays = normalized.match(
-    /(?:entrega|implantacao|implantação|instalacao|instalação).{0,40}?ate (\d{1,2}) dias/
+    /(?:entrega|implantacao|instalacao).{0,40}?ate (\d{1,2}) dias/
   );
 
   if (deliveryDays && Number(deliveryDays[1]) <= 7) {
     findings.push({
       title: "Prazo operacional curto",
-      description:
-        `O edital sinaliza prazo de até ${deliveryDays[1]} dias em trecho operacional. A exequibilidade merece confirmação antes da proposta.`,
+      description: `O edital sinaliza prazo de ate ${deliveryDays[1]} dias em trecho operacional.`,
       severity: "attention",
       suggestedAction:
-        "Validar logística, disponibilidade de estoque e possibilidade de pedir esclarecimento sobre cronograma e aceite.",
+        "Validar logistica, disponibilidade de estoque e eventual pedido de esclarecimento sobre cronograma e aceite.",
       legalBasis:
-        "A exequibilidade do prazo impacta competitividade e risco de execução contratual."
+        "A exequibilidade do prazo impacta competitividade e risco de execucao contratual."
     });
   }
 
-  if (/(visita tecnica obrigatoria|vistoria obrigatoria|visita obrigatória)/i.test(text)) {
+  if (/(visita tecnica obrigatoria|vistoria obrigatoria|visita obrigatoria)/i.test(normalized)) {
     findings.push({
-      title: "Visita técnica obrigatória",
+      title: "Visita tecnica obrigatoria",
       description:
-        "Há indício de visita ou vistoria obrigatória. O requisito precisa ser bem entendido quanto à necessidade, forma de agendamento e efeitos competitivos.",
+        "Ha indicio de visita ou vistoria obrigatoria, exigencia que precisa ser lida com cuidado quanto a necessidade e operacionalizacao.",
       severity: "attention",
       suggestedAction:
-        "Solicitar esclarecimento sobre justificativa, agenda e possibilidade de declaração substitutiva quando cabível.",
+        "Solicitar esclarecimento sobre justificativa, agenda e possibilidade de declaracao substitutiva quando cabivel.",
       legalBasis:
-        "Requisitos presenciais devem ser proporcionais ao objeto e não podem restringir a disputa sem motivação técnica."
+        "Requisitos presenciais devem ser proporcionais ao objeto e nao podem restringir a disputa sem motivacao tecnica."
     });
   }
 
   if (requirements.some((item) => normalizeSearchText(item.title).includes("atestado"))) {
     findings.push({
-      title: "Qualificação técnica exige atenção antecipada",
+      title: "Qualificacao tecnica exige atencao antecipada",
       description:
-        "Foi identificado atestado de capacidade técnica ou exigência semelhante. Isso costuma ser ponto sensível na estratégia de participação.",
+        "Foi identificado atestado de capacidade tecnica ou exigencia semelhante, ponto que costuma ser sensivel na estrategia de participacao.",
       severity: "attention",
       suggestedAction:
-        "Conferir aderência de atestados, quantitativos, CATs e documentos complementares antes de decidir a entrada no certame.",
+        "Conferir aderencia de atestados, quantitativos, CATs e documentos complementares antes de decidir a entrada.",
       legalBasis:
-        "A compatibilidade técnica do acervo costuma definir habilitação e competitividade do participante."
+        "A compatibilidade tecnica do acervo costuma definir habilitacao e competitividade do participante."
     });
   }
 
@@ -511,31 +505,31 @@ function buildImpugnationPoints(text: string) {
   const findings: OpportunityFinding[] = [];
 
   if (
-    /(marca|fabricante|modelo|part number|referencia)/i.test(text) &&
-    !/(equivalente|similar|ou superior)/i.test(text)
+    /(marca|fabricante|modelo|part number|referencia)/i.test(normalized) &&
+    !/(equivalente|similar|ou superior)/i.test(normalized)
   ) {
     findings.push({
-      title: "Possível restrição indevida de competitividade por marca ou modelo",
+      title: "Possivel restricao indevida de competitividade por marca ou modelo",
       description:
-        "A redação aparenta direcionar para marca, modelo ou referência específica sem abertura clara para equivalência. Isso pode merecer análise para impugnação.",
+        "A redacao aparenta direcionar para marca, modelo ou referencia especifica sem abertura clara para equivalencia.",
       severity: "critical",
       suggestedAction:
-        "Comparar a redação completa e, se a restrição persistir sem motivação técnica suficiente, avaliar pedido de impugnação.",
+        "Comparar a redacao completa e, se a restricao persistir sem motivacao tecnica suficiente, avaliar pedido de impugnacao.",
       legalBasis:
-        "Lei 14.133/2021, com foco em competitividade, isonomia e especificação técnica sem direcionamento indevido."
+        "Lei 14.133/2021, com foco em competitividade, isonomia e especificacao tecnica sem direcionamento indevido."
     });
   }
 
-  if (/(visita tecnica obrigatoria|vistoria obrigatoria|visita obrigatória)/i.test(text)) {
+  if (/(visita tecnica obrigatoria|vistoria obrigatoria|visita obrigatoria)/i.test(normalized)) {
     findings.push({
-      title: "Obrigatoriedade de visita técnica com potencial restritivo",
+      title: "Obrigatoriedade de visita tecnica com potencial restritivo",
       description:
-        "Quando a visita é obrigatória sem justificativa técnica robusta, pode haver argumento para questionamento formal.",
+        "Quando a visita e obrigatoria sem justificativa tecnica robusta, pode haver argumento para questionamento formal.",
       severity: "critical",
       suggestedAction:
-        "Avaliar o contexto do objeto e a motivação do requisito antes de decidir por impugnação.",
+        "Avaliar o contexto do objeto e a motivacao do requisito antes de decidir por impugnacao.",
       legalBasis:
-        "Requisitos presenciais devem ser necessários, proporcionais e objetivamente motivados."
+        "Requisitos presenciais devem ser necessarios, proporcionais e objetivamente motivados."
     });
   }
 
@@ -543,27 +537,25 @@ function buildImpugnationPoints(text: string) {
 
   if (atestadoPercent && Number(atestadoPercent[1]) >= 50) {
     findings.push({
-      title: "Quantitativo mínimo elevado para atestado técnico",
-      description:
-        `O texto sugere exigência de aproximadamente ${atestadoPercent[1]}% do objeto em comprovação técnica. Isso pode merecer leitura mais crítica.`,
+      title: "Quantitativo minimo elevado para atestado tecnico",
+      description: `O texto sugere exigencia de aproximadamente ${atestadoPercent[1]}% do objeto em comprovacao tecnica.`,
       severity: "critical",
       suggestedAction:
-        "Comparar o quantitativo exigido com a materialidade do objeto e avaliar se cabe esclarecimento ou impugnação.",
+        "Comparar o quantitativo exigido com a materialidade do objeto e avaliar se cabe esclarecimento ou impugnacao.",
       legalBasis:
-        "Exigências técnicas devem permanecer proporcionais e ligadas à necessidade real da contratação."
+        "Exigencias tecnicas devem permanecer proporcionais e ligadas a necessidade real da contratacao."
     });
   }
 
-  if (/(amostra).{0,60}(habilitacao|habilitação|classificacao|classificação)/i.test(text)) {
+  if (/(amostra).{0,60}(habilitacao|classificacao)/i.test(normalized)) {
     findings.push({
-      title: "Amostra ligada a etapa sensível da disputa",
+      title: "Amostra ligada a etapa sensivel da disputa",
       description:
-        "A amostra apareceu associada a habilitação ou classificação. Isso pode merecer revisão da fase, critério e objetividade do julgamento.",
+        "A amostra apareceu associada a habilitacao ou classificacao, o que pode merecer revisao da fase e da objetividade do julgamento.",
       severity: "critical",
       suggestedAction:
-        "Pedir esclarecimento sobre momento da amostra, critérios de avaliação e possibilidade de subjetividade indevida.",
-      legalBasis:
-        "Critérios de julgamento e aceitação precisam ser objetivos e previamente definidos."
+        "Pedir esclarecimento sobre momento da amostra, criterios de avaliacao e possibilidade de subjetividade indevida.",
+      legalBasis: "Criterios de julgamento e aceitacao precisam ser objetivos e previamente definidos."
     });
   }
 
@@ -585,13 +577,170 @@ function buildTechnicalQualificationNote(requirements: ExtractedRequirement[]) {
   );
 
   if (technicalRequirements.length === 0) {
-    return "Não foram localizados sinais fortes de qualificação técnica além da habilitação padrão. Ainda assim, convém revisar o edital completo antes da decisão comercial.";
+    return "Nao foram localizados sinais fortes de qualificacao tecnica alem da habilitacao padrao. Ainda assim, convem revisar o edital completo antes da decisao comercial.";
   }
 
-  return `A qualificação técnica merece atenção: ${technicalRequirements
+  return `A qualificacao tecnica merece atencao: ${technicalRequirements
     .slice(0, 3)
     .map((requirement) => requirement.title)
     .join("; ")}.`;
+}
+
+function buildMarketSourceSummary(pricingInsights: PricingInsightResult[]) {
+  if (pricingInsights.length === 0) {
+    return "Ainda nao ha base de mercado suficiente para consolidar historico de preco ou concorrencia.";
+  }
+
+  const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
+  const fallbackInsights = pricingInsights.length - realPncpInsights.length;
+  const referenceCount = realPncpInsights.reduce(
+    (total, insight) => total + insight.referenceCount,
+    0
+  );
+
+  if (realPncpInsights.length === 0) {
+    return "A leitura comercial ainda depende majoritariamente de base comparativa local. Vale complementar com pesquisas reais no PNCP e referencias do mercado antes da decisao final.";
+  }
+
+  const sampleLabel =
+    referenceCount > 0
+      ? `${referenceCount} amostra(s) reais consolidadas`
+      : "amostras reais ainda pouco densas";
+  const complementLabel =
+    fallbackInsights > 0
+      ? ` ${fallbackInsights} item(ns) ainda dependem de fallback local.`
+      : "";
+
+  return `A leitura de mercado ja usa referencias reais recentes do PNCP, incluindo contratacoes e atas aderentes ao objeto, com ${sampleLabel} em ${realPncpInsights.length} item(ns).${complementLabel}`;
+}
+
+function buildPricingPositioningSummary(pricingInsights: PricingInsightResult[]) {
+  const preferredInsight =
+    pricingInsights
+      .filter((insight) => insight.source === "pncp_api")
+      .sort((left, right) => {
+        if (right.referenceCount !== left.referenceCount) {
+          return right.referenceCount - left.referenceCount;
+        }
+
+        return right.confidence - left.confidence;
+      })[0] ?? pricingInsights[0];
+
+  if (!preferredInsight) {
+    return "Ainda nao ha faixa comparavel suficiente para posicionar preco com seguranca.";
+  }
+
+  if (
+    preferredInsight.priceRangeMinCents == null &&
+    preferredInsight.priceRangeMaxCents == null &&
+    preferredInsight.averageUnitPriceCents == null
+  ) {
+    return `Ainda nao foi possivel consolidar faixa de preco confiavel para ${preferredInsight.itemTitle.toLowerCase()}.`;
+  }
+
+  const currencyLabel =
+    preferredInsight.priceRangeMinCents != null &&
+    preferredInsight.priceRangeMaxCents != null
+      ? `entre R$ ${(preferredInsight.priceRangeMinCents / 100).toFixed(2).replace(".", ",")} e R$ ${(preferredInsight.priceRangeMaxCents / 100).toFixed(2).replace(".", ",")}`
+      : `em torno de R$ ${((preferredInsight.averageUnitPriceCents ?? 0) / 100).toFixed(2).replace(".", ",")}`;
+  const supplierLabel =
+    preferredInsight.averagePublishedSuppliers != null
+      ? `${preferredInsight.averagePublishedSuppliers.toFixed(1)} fornecedor(es) publicados por amostra`
+      : "base ainda sem densidade de fornecedores publicada";
+
+  return `A melhor ancora atual para ${preferredInsight.itemTitle.toLowerCase()} indica faixa unitaria ${currencyLabel}, com ${preferredInsight.referenceCount} referencia(s) e ${supplierLabel}. Use essa base apenas como ponto de partida, recalibrando margem, frete, prazo e risco especifico deste certame.`;
+}
+
+function buildCommercialScore(input: {
+  competitionLevel: OpportunityCompetitionLevel;
+  clarificationPoints: OpportunityFinding[];
+  impugnationPoints: OpportunityFinding[];
+  requirements: ExtractedRequirement[];
+  pricingInsights: PricingInsightResult[];
+  items: OpportunityItemSnapshot[];
+}) {
+  let score = 72;
+
+  switch (input.competitionLevel) {
+    case "HIGH":
+      score -= 12;
+      break;
+    case "MEDIUM":
+      score -= 4;
+      break;
+    case "LOW":
+      score += 6;
+      break;
+    case "MANUAL_REVIEW":
+      score -= 6;
+      break;
+  }
+
+  score -= Math.min(28, input.impugnationPoints.length * 14);
+  score -= Math.min(18, input.clarificationPoints.length * 6);
+  score -= Math.min(12, input.items.filter((item) => item.quantity == null).length * 5);
+
+  const technicalRequirements = input.requirements.filter(
+    (requirement) =>
+      requirement.category === "QUALIFICACAO_TECNICA" ||
+      normalizeSearchText(requirement.title).includes("atestado")
+  );
+
+  if (technicalRequirements.length > 0) {
+    score -= Math.min(12, 4 + technicalRequirements.length * 2);
+  }
+
+  const realPncpInsights = input.pricingInsights.filter((insight) => insight.source === "pncp_api");
+
+  if (realPncpInsights.length > 0) {
+    score += 8;
+  } else {
+    score -= 6;
+  }
+
+  if (realPncpInsights.some((insight) => insight.referenceCount >= 3)) {
+    score += 4;
+  }
+
+  if (input.pricingInsights.some((insight) => insight.averageUnitPriceCents != null)) {
+    score += 2;
+  }
+
+  return Math.max(18, Math.min(96, Math.round(score)));
+}
+
+function buildCommercialRecommendation(input: {
+  commercialScore: number;
+  competitionLevel: OpportunityCompetitionLevel;
+  clarificationPoints: OpportunityFinding[];
+  impugnationPoints: OpportunityFinding[];
+}) {
+  const competitionCue =
+    input.competitionLevel === "HIGH"
+      ? "em ambiente competitivo pressionado"
+      : input.competitionLevel === "MEDIUM"
+        ? "com disputa moderada"
+        : input.competitionLevel === "LOW"
+          ? "com janela comercial relativamente mais controlada"
+          : "ainda com base de mercado incompleta";
+
+  if (input.commercialScore >= 78) {
+    return `Entrada recomendada ${competitionCue}. A oportunidade parece comercialmente aderente, desde que o time confirme a habilitacao e prepare a proposta com antecedencia.`;
+  }
+
+  if (input.commercialScore >= 60) {
+    return `Entrada viavel ${competitionCue}, mas exige disciplina de preco, cronograma e documentacao. Vale avancar se houver margem controlada e leitura tecnica ja encaminhada.`;
+  }
+
+  if (input.commercialScore >= 45) {
+    return `Entrada seletiva ${competitionCue}. So faz sentido mobilizar proposta completa se os pontos de esclarecimento e a documentacao critica forem fechados cedo.`;
+  }
+
+  if (input.impugnationPoints.length > 0 || input.clarificationPoints.length > 0) {
+    return "Entrada sob cautela elevada. O edital concentra pontos sensiveis de esclarecimento ou impugnacao e pode consumir energia comercial antes mesmo da proposta.";
+  }
+
+  return `Entrada sob cautela elevada ${competitionCue}. A oportunidade ainda carece de base de mercado ou apresenta risco operacional acima do desejavel para priorizacao imediata.`;
 }
 
 function summarizeCompetition(insights: PricingInsightResult[]) {
@@ -599,7 +748,7 @@ function summarizeCompetition(insights: PricingInsightResult[]) {
     return {
       competitionLevel: "MANUAL_REVIEW" as OpportunityCompetitionLevel,
       competitionSummary:
-        "A leitura de mercado ainda não encontrou amostras suficientes no PNCP ou na base local. Recomenda-se complementar com atas, contratações similares e cotações atuais."
+        "A leitura de mercado ainda nao encontrou amostras suficientes no PNCP ou na base local. Recomenda-se complementar com atas, contratacoes similares e cotacoes atuais."
     };
   }
 
@@ -641,20 +790,18 @@ function summarizeCompetition(insights: PricingInsightResult[]) {
     .slice(0, 2)
     .map((insight) => insight.familyLabel.toLowerCase());
   const sourceLabel =
-    weighted.realPncpItems > 0
-      ? "com amostras reais recentes do PNCP"
-      : "com base comparativa local";
+    weighted.realPncpItems > 0 ? "com amostras reais recentes do PNCP" : "com base comparativa local";
 
   return {
     competitionLevel,
     competitionSummary:
       competitionLevel === "HIGH"
-        ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. As amostras mais aderentes somam ${weighted.referenceCount} referência(s) e chegam a ${weighted.maxPublishedSuppliers.toFixed(1)} fornecedor(es) com resultado publicado em famílias como ${explainableFamilies.join(" e ")}.`
+        ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. As amostras mais aderentes somam ${weighted.referenceCount} referencia(s) e chegam a ${weighted.maxPublishedSuppliers.toFixed(1)} fornecedor(es) com resultado publicado em familias como ${explainableFamilies.join(" e ")}.`
         : competitionLevel === "MEDIUM"
-          ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. Há espaço para diferenciação técnica, mas o histórico ainda mostra disputa consistente e pressão de preço em amostras próximas.`
+          ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. Ha espaco para diferenciacao tecnica, mas o historico ainda mostra disputa consistente e pressao de preco em amostras proximas.`
           : competitionLevel === "LOW"
-            ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. O histórico sugere nicho mais especializado ou amostra menor de fornecedores com resultado publicado.`
-            : "Sem base histórica suficiente para estimar a intensidade concorrencial com segurança."
+            ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. O historico sugere nicho mais especializado ou amostra menor de fornecedores com resultado publicado.`
+            : "Sem base historica suficiente para estimar a intensidade concorrencial com seguranca."
   };
 }
 
@@ -669,40 +816,40 @@ function buildStrategyActions(input: {
   const hasRealPncp = input.pricingInsights.some((insight) => insight.source === "pncp_api");
 
   actions.add(
-    "Mapear cronograma da disputa, prazo de esclarecimento e data limite para preparar documentos e eventual questionamento com antecedência."
+    "Mapear cronograma da disputa, prazo de esclarecimento e data limite para preparar documentos e eventual questionamento com antecedencia."
   );
 
   if (input.competitionLevel === "HIGH") {
     actions.add(
-      "Travar faixa mínima de margem e estratégia de lance cedo, porque o histórico indica pressão concorrencial acima da média."
+      "Travar faixa minima de margem e estrategia de lance cedo, porque o historico indica pressao concorrencial acima da media."
     );
   } else {
     actions.add(
-      "Explorar diferenciação técnica e operacional na proposta, destacando aderência objetiva ao termo de referência."
+      "Explorar diferenciacao tecnica e operacional na proposta, destacando aderencia objetiva ao termo de referencia."
     );
   }
 
   if (hasRealPncp) {
     actions.add(
-      "Usar as referências reais do PNCP apenas como âncora inicial e recalibrar preço com logística, prazo e risco específicos deste edital."
+      "Usar as referencias reais do PNCP apenas como ancora inicial e recalibrar preco com logistica, prazo e risco especificos deste edital."
     );
   }
 
   if (input.requirements.some((requirement) => requirement.category === "QUALIFICACAO_TECNICA")) {
     actions.add(
-      "Separar atestados, CATs e comprovações técnicas desde já para confirmar elegibilidade antes de investir na proposta."
+      "Separar atestados, CATs e comprovacoes tecnicas desde ja para confirmar elegibilidade antes de investir na proposta."
     );
   }
 
   if (input.clarificationPoints.length > 0) {
     actions.add(
-      "Priorizar pedidos de esclarecimento sobre quantitativos, equivalência técnica, prazo e critérios subjetivos ainda nesta fase."
+      "Priorizar pedidos de esclarecimento sobre quantitativos, equivalencia tecnica, prazo e criterios subjetivos ainda nesta fase."
     );
   }
 
   if (input.impugnationPoints.length > 0) {
     actions.add(
-      "Avaliar internamente, com apoio jurídico ou comercial, se há conveniência em impugnar cláusulas potencialmente restritivas antes do prazo fatal."
+      "Avaliar internamente, com apoio juridico ou comercial, se ha conveniencia em impugnar clausulas potencialmente restritivas antes do prazo fatal."
     );
   }
 
@@ -712,9 +859,7 @@ function buildStrategyActions(input: {
 export class OpportunityAssessmentService {
   private providers: OpportunityProviderRegistry;
 
-  constructor(
-    providers: OpportunityProviderRegistry = createOpportunityProviderRegistry()
-  ) {
+  constructor(providers: OpportunityProviderRegistry = createOpportunityProviderRegistry()) {
     this.providers = providers;
   }
 
@@ -764,22 +909,42 @@ export class OpportunityAssessmentService {
       pricingInsights
     });
     const hasRealPncpSignals = pricingInsights.some((insight) => insight.source === "pncp_api");
+    const commercialScore = buildCommercialScore({
+      competitionLevel: competition.competitionLevel,
+      clarificationPoints,
+      impugnationPoints,
+      requirements: input.requirements,
+      pricingInsights,
+      items
+    });
+    const commercialRecommendation = buildCommercialRecommendation({
+      commercialScore,
+      competitionLevel: competition.competitionLevel,
+      clarificationPoints,
+      impugnationPoints
+    });
+    const pricingPositioningSummary = buildPricingPositioningSummary(pricingInsights);
+    const marketSourceSummary = buildMarketSourceSummary(pricingInsights);
 
     const summary = [
       `Leitura inicial do objeto: ${procurementObject}.`,
+      `Score comercial preliminar ${commercialScore}/100.`,
+      commercialRecommendation,
       competition.competitionSummary,
+      marketSourceSummary,
+      pricingPositioningSummary,
       hasRealPncpSignals
-        ? "A leitura comercial já usa amostras reais recentes do PNCP para preço e competição."
-        : "A leitura comercial ainda depende de complementar a base histórica com mais amostras reais.",
+        ? "A leitura comercial ja usa amostras reais recentes do PNCP para preco e concorrencia."
+        : "A leitura comercial ainda depende de complementar a base historica com mais amostras reais.",
       clarificationPoints.length > 0
         ? `${clarificationPoints.length} ponto(s) merecem pedido de esclarecimento.`
-        : "Não surgiram pontos fortes de esclarecimento além da revisão operacional padrão.",
+        : "Nao surgiram pontos fortes de esclarecimento alem da revisao operacional padrao.",
       impugnationPoints.length > 0
-        ? `${impugnationPoints.length} ponto(s) podem merecer avaliação de impugnação com revisão jurídica complementar.`
-        : "Não surgiram pontos críticos claros de impugnação automática no texto atual.",
+        ? `${impugnationPoints.length} ponto(s) podem merecer avaliacao de impugnacao com revisao juridica complementar.`
+        : "Nao surgiram pontos criticos claros de impugnacao automatica no texto atual.",
       requiredDocumentHighlights.length > 0
-        ? `A habilitação exige, entre outros itens, ${requiredDocumentHighlights.slice(0, 4).join(", ")}.`
-        : "A habilitação ainda depende de revisão manual do texto extraído."
+        ? `A habilitacao exige, entre outros itens, ${requiredDocumentHighlights.slice(0, 4).join(", ")}.`
+        : "A habilitacao ainda depende de revisao manual do texto extraido."
     ].join(" ");
 
     return {
@@ -787,6 +952,10 @@ export class OpportunityAssessmentService {
       procurementContext,
       competitionLevel: competition.competitionLevel,
       competitionSummary: competition.competitionSummary,
+      commercialScore,
+      commercialRecommendation,
+      pricingPositioningSummary,
+      marketSourceSummary,
       estimatedTotalValueCents:
         estimatedTotalValueCents && estimatedTotalValueCents > 0
           ? estimatedTotalValueCents

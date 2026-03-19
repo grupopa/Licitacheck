@@ -10,7 +10,7 @@ function createService(overrides?: Partial<OpportunityProviderRegistry>) {
         return items.map((item) => ({
           itemTitle: item.title,
           familyKey: "pncp_notebooks",
-          familyLabel: "Histórico real PNCP",
+          familyLabel: "Historico real PNCP",
           competitionLevel: "HIGH",
           averagePublishedSuppliers: 4.5,
           averageUnitPriceCents: 325000,
@@ -22,10 +22,10 @@ function createService(overrides?: Partial<OpportunityProviderRegistry>) {
           lastReferenceDate: "18/03/2026",
           officialSourceUrl: "https://pncp.gov.br/app/editais/123/2026/1",
           recentReferences: [
-            "18/03/2026 • Órgão A • Notebook corporativo tipo II • preço unitário R$ 3.250,00"
+            "18/03/2026 • Orgao A • Notebook corporativo tipo II • preco unitario R$ 3.250,00"
           ],
           summary:
-            "Leitura real do PNCP baseada em 4 referências aderentes ao item, com faixa unitária recente e pressão competitiva relevante.",
+            "Leitura real do PNCP baseada em 4 referencias aderentes ao item, com faixa unitaria recente e pressao competitiva relevante.",
           confidence: 0.88,
           source: "pncp_api"
         }));
@@ -40,26 +40,26 @@ describe("OpportunityAssessmentService", () => {
     const service = createService();
     const result = await service.assess({
       editalText: `
-        OBJETO: Registro de preços para aquisição de notebooks corporativos e licenças de segurança.
-        Será aceita apenas a marca XPT sem menção expressa a equivalente.
-        Atestado de capacidade técnica correspondente a 50% do objeto.
+        OBJETO: Registro de precos para aquisicao de notebooks corporativos e licencas de seguranca.
+        Sera aceita apenas a marca XPT sem mencao expressa a equivalente.
+        Atestado de capacidade tecnica correspondente a 50% do objeto.
       `,
       termText: `
         LOTE 1 - NOTEBOOK CORPORATIVO TIPO II
-        Equipamento com SSD e memória RAM mínima de 16 GB.
+        Equipamento com SSD e memoria RAM minima de 16 GB.
         Quantidade estimada: 25 unidades.
 
-        Item 2 - Licença de antivírus corporativo com console centralizada.
-        Quantidade: 25 licenças.
-        Prazo de entrega em até 7 dias.
+        Item 2 - Licenca de antivirus corporativo com console centralizada.
+        Quantidade: 25 licencas.
+        Prazo de entrega em ate 7 dias.
       `,
       requirements: [
         {
           id: "req-1",
           analysisId: "analysis-1",
           category: "QUALIFICACAO_TECNICA",
-          title: "Atestado de capacidade técnica",
-          description: "Comprovar fornecimento anterior compatível.",
+          title: "Atestado de capacidade tecnica",
+          description: "Comprovar fornecimento anterior compativel.",
           sourceSection: "8.4",
           sourceExcerpt: "Atestado correspondente a 50% do objeto.",
           isRequired: true,
@@ -72,21 +72,25 @@ describe("OpportunityAssessmentService", () => {
       ]
     });
 
-    expect(result.procurementObject).toContain("aquisição de notebooks");
+    expect(result.procurementObject).toContain("aquisicao de notebooks");
     expect(result.items).toHaveLength(2);
     expect(result.items[0]?.itemLabel.toLowerCase()).toContain("lote 1");
     expect(result.items[0]?.quantity).toBe(25);
     expect(result.items[1]?.unit).toContain("licen");
     expect(result.clarificationPoints.length).toBeGreaterThan(0);
     expect(result.impugnationPoints.length).toBeGreaterThan(0);
-    expect(result.requiredDocumentHighlights).toContain("Atestado de capacidade técnica");
+    expect(result.commercialScore).toBeGreaterThanOrEqual(18);
+    expect(result.commercialRecommendation.length).toBeGreaterThan(20);
+    expect(result.pricingPositioningSummary).toContain("ancora");
+    expect(result.marketSourceSummary).toContain("PNCP");
+    expect(result.requiredDocumentHighlights).toContain("Atestado de capacidade tecnica");
   });
 
   it("builds an executive competition summary using real PNCP samples", async () => {
     const service = createService();
     const result = await service.assess({
       editalText: `
-        Objeto da contratação: aquisição de notebooks corporativos.
+        Objeto da contratacao: aquisicao de notebooks corporativos.
       `,
       termText: `
         Item 1 - Notebook corporativo.
@@ -99,5 +103,7 @@ describe("OpportunityAssessmentService", () => {
     expect(result.competitionSummary).toContain("PNCP");
     expect(result.summary).toContain("amostras reais recentes do PNCP");
     expect(result.strategyActions.some((item) => item.includes("PNCP"))).toBe(true);
+    expect(result.commercialScore).toBeGreaterThan(55);
+    expect(result.marketSourceSummary).toContain("referencias reais");
   });
 });

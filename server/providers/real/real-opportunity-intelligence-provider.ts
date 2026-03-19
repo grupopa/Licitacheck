@@ -27,6 +27,24 @@ type PncpContractListResponse = {
   data: PncpContractRecord[];
 };
 
+type PncpAtaRecord = {
+  numeroControlePNCPAta: string;
+  numeroAtaRegistroPreco: string | null;
+  anoAta: number | null;
+  numeroControlePNCPCompra: string | null;
+  dataAssinatura: string | null;
+  vigenciaInicio: string | null;
+  vigenciaFim: string | null;
+  dataPublicacaoPncp: string;
+  objetoContratacao: string;
+  cnpjOrgao: string;
+  nomeOrgao: string;
+};
+
+type PncpAtaListResponse = {
+  data: PncpAtaRecord[];
+};
+
 type PncpContractItem = {
   numeroItem: number;
   descricao: string;
@@ -47,12 +65,25 @@ type PncpContractItemResult = {
   dataResultado: string | null;
 };
 
-type CandidateContract = PncpContractRecord & {
+type CandidateContract = {
+  numeroControlePNCP: string;
+  sourceKey: string;
+  sourceKind: "contract" | "ata";
+  objetoCompra: string;
+  dataPublicacaoPncp: string;
+  modalidadeNome: string;
+  modalidadeId: number;
+  valorTotalEstimado: number | null;
+  valorTotalHomologado: number | null;
+  orgaoEntidade: {
+    cnpj: string;
+    razaoSocial: string;
+  };
   score: number;
 };
 
 type MatchedReference = {
-  contract: PncpContractRecord;
+  contract: CandidateContract;
   item: PncpContractItem;
   score: number;
   unitPriceCents: number | null;
@@ -68,6 +99,7 @@ const MODALITIES_TO_SCAN = [6, 8];
 const LOOKBACK_DAYS = 360;
 const PAGE_SIZE = 20;
 const MAX_PAGES_PER_MODALITY = 3;
+const MAX_ATA_PAGES = 2;
 const MAX_CONTRACTS_TO_INSPECT = 10;
 const MAX_MATCHES_PER_ITEM = 6;
 
@@ -101,6 +133,19 @@ const ITEM_STOPWORDS = new Set([
   "referencia",
   "edital"
 ]);
+
+const TOKEN_EQUIVALENCE_GROUPS = [
+  ["notebook", "laptop", "ultrabook", "portatil"],
+  ["desktop", "computador", "estacao", "workstation"],
+  ["licenca", "assinatura", "subscricao", "licenciamento"],
+  ["antivirus", "endpoint", "seguranca", "protecao", "edr"],
+  ["impressora", "multifuncional", "scanner"],
+  ["internet", "conectividade", "link", "fibra", "banda"],
+  ["cadeira", "mobiliario", "mesa", "armario", "gaveteiro"],
+  ["switch", "roteador", "router", "rede", "networking"],
+  ["servidor", "storage", "armazenamento"],
+  ["camera", "cftv", "videomonitoramento", "monitoramento"]
+].map((group) => group.map((token) => normalizeSearchText(token)));
 
 function formatPncpDate(date: Date) {
   const year = date.getFullYear();
@@ -141,11 +186,69 @@ function calculateRange(values: number[]) {
   };
 }
 
-function buildFallbackContractUrl(contract: PncpContractRecord) {
+function singularizeToken(token: string) {
+  if (token.length <= 4) {
+    return token;
+  }
+
+  if (token.endsWith("oes")) {
+    return `${token.slice(0, -3)}ao`;
+  }
+
+  if (token.endsWith("ais")) {
+    return `${token.slice(0, -3)}al`;
+  }
+
+  if (token.endsWith("eis")) {
+    return `${token.slice(0, -3)}el`;
+  }
+
+  if (token.endsWith("ns")) {
+    return `${token.slice(0, -2)}m`;
+  }
+
+  if (token.endsWith("s") && !token.endsWith("us")) {
+    return token.slice(0, -1);
+  }
+
+  return token;
+}
+
+function expandTokens(tokens: string[]) {
+  const expanded = new Set<string>();
+
+  for (const rawToken of tokens) {
+    const token = normalizeSearchText(rawToken);
+
+    if (!token) {
+      continue;
+    }
+
+    const singular = singularizeToken(token);
+
+    expanded.add(token);
+    expanded.add(singular);
+
+    for (const group of TOKEN_EQUIVALENCE_GROUPS) {
+      if (!group.includes(token) && !group.includes(singular)) {
+        continue;
+      }
+
+      for (const synonym of group) {
+        expanded.add(synonym);
+        expanded.add(singularizeToken(synonym));
+      }
+    }
+  }
+
+  return [...expanded].filter(Boolean);
+}
+
+function buildFallbackContractUrl(contract: CandidateContract) {
   return `https://pncp.gov.br/app/editais/${contract.orgaoEntidade.cnpj}/${contract.numeroControlePNCP.match(/-(\d+)-/)?.[1] ?? contract.modalidadeId}/${contract.numeroControlePNCP.match(/\/(\d+)$/)?.[1] ?? ""}`;
 }
 
-function buildContractAppUrl(contract: PncpContractRecord) {
+function buildContractAppUrl(contract: CandidateContract) {
   const match = contract.numeroControlePNCP.match(/^(\d+)-1-(\d+)\/(\d{4})$/);
 
   if (!match) {
@@ -155,6 +258,10 @@ function buildContractAppUrl(contract: PncpContractRecord) {
   const [, cnpj, sequencialCompra, anoCompra] = match;
 
   return `https://pncp.gov.br/app/editais/${cnpj}/${anoCompra}/${Number(sequencialCompra)}`;
+}
+
+function buildReferenceUrl(contract: CandidateContract) {
+  return buildContractAppUrl(contract);
 }
 
 function normalizeUnit(value: string | null) {
@@ -210,19 +317,27 @@ function countTokenOverlap(left: string[], right: string[]) {
 }
 
 function buildItemTokens(value: string) {
-  return extractMeaningfulTokens(value, ITEM_STOPWORDS, 3).slice(0, 14);
+  const baseTokens = extractMeaningfulTokens(value, ITEM_STOPWORDS, 3).slice(0, 18);
+
+  return expandTokens(baseTokens);
 }
 
-function scoreContractAgainstItems(contract: PncpContractRecord, procurementObject: string, items: OpportunityItemInput[]) {
+function scoreContractAgainstItems(
+  contract: CandidateContract,
+  procurementObject: string,
+  items: OpportunityItemInput[]
+) {
   const contractObject = normalizeSearchText(contract.objetoCompra);
   const procurementTokens = buildItemTokens(procurementObject);
-  const objectHits = countTokenOverlap(buildItemTokens(contractObject), procurementTokens);
+  const contractTokens = buildItemTokens(contractObject);
+  const objectHits = countTokenOverlap(contractTokens, procurementTokens);
   const itemHits = items.reduce((best, item) => {
-    const overlap = countTokenOverlap(buildItemTokens(contractObject), item.keywords);
+    const overlap = countTokenOverlap(contractTokens, expandTokens(item.keywords));
     return Math.max(best, overlap);
   }, 0);
+  const sourceBonus = contract.sourceKind === "ata" ? 1 : 0;
 
-  return itemHits * 3 + objectHits;
+  return itemHits * 4 + objectHits * 2 + sourceBonus;
 }
 
 function scoreContractItem(itemInput: OpportunityItemInput, contractItem: PncpContractItem) {
@@ -230,7 +345,7 @@ function scoreContractItem(itemInput: OpportunityItemInput, contractItem: PncpCo
     [contractItem.descricao, contractItem.informacaoComplementar].filter(Boolean).join(" ")
   );
   const labelTokens = buildItemTokens(label);
-  const overlap = countTokenOverlap(labelTokens, itemInput.keywords);
+  const overlap = countTokenOverlap(labelTokens, expandTokens(itemInput.keywords));
   const unitBonus =
     normalizeUnit(contractItem.unidadeMedida) &&
     normalizeUnit(contractItem.unidadeMedida) === normalizeUnit(itemInput.unit)
@@ -286,7 +401,67 @@ async function fetchRecentContracts(modalityId: number) {
   return [...uniqueContracts.values()];
 }
 
-async function fetchContractItems(contract: PncpContractRecord) {
+function mapAtaToCandidate(record: PncpAtaRecord): CandidateContract | null {
+  const linkedPurchase = record.numeroControlePNCPCompra?.trim();
+
+  if (!linkedPurchase) {
+    return null;
+  }
+
+  return {
+    numeroControlePNCP: linkedPurchase,
+    sourceKey: `ata:${record.numeroControlePNCPAta}`,
+    sourceKind: "ata",
+    objetoCompra: record.objetoContratacao,
+    dataPublicacaoPncp: record.dataPublicacaoPncp,
+    modalidadeNome: "Ata de registro de preco",
+    modalidadeId: 0,
+    valorTotalEstimado: null,
+    valorTotalHomologado: null,
+    orgaoEntidade: {
+      cnpj: record.cnpjOrgao,
+      razaoSocial: record.nomeOrgao
+    },
+    score: 0
+  };
+}
+
+async function fetchRecentAtas() {
+  const now = new Date();
+  const startDate = new Date(now);
+  startDate.setDate(now.getDate() - LOOKBACK_DAYS);
+
+  const responses = await Promise.all(
+    Array.from({ length: MAX_ATA_PAGES }, (_, index) =>
+      fetchJson<PncpAtaListResponse>(
+        "https://pncp.gov.br/api/consulta/v1/atas" +
+          `?dataInicial=${formatPncpDate(startDate)}` +
+          `&dataFinal=${formatPncpDate(now)}` +
+          `&pagina=${index + 1}` +
+          `&tamanhoPagina=${PAGE_SIZE}`,
+        {
+          provider: "pncp-opportunity-atas"
+        }
+      ).catch((error) => {
+        providerLogger.warn("PNCP ata listing failed for one page.", {
+          page: index + 1,
+          error
+        });
+
+        return {
+          data: []
+        };
+      })
+    )
+  );
+
+  return responses
+    .flatMap((response) => response.data)
+    .map((record) => mapAtaToCandidate(record))
+    .filter((record): record is CandidateContract => record !== null);
+}
+
+async function fetchContractItems(contract: CandidateContract) {
   const match = contract.numeroControlePNCP.match(/^(\d+)-1-(\d+)\/(\d{4})$/);
 
   if (!match) {
@@ -297,11 +472,9 @@ async function fetchContractItems(contract: PncpContractRecord) {
   const url = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpj}/compras/${anoCompra}/${Number(sequencialCompra)}/itens`;
 
   try {
-    const response = await fetchJson<PncpContractItem[]>(url, {
+    return await fetchJson<PncpContractItem[]>(url, {
       provider: "pncp-opportunity-items"
     });
-
-    return response;
   } catch (error) {
     providerLogger.warn("PNCP contract item listing failed.", {
       numeroControlePNCP: contract.numeroControlePNCP,
@@ -312,7 +485,7 @@ async function fetchContractItems(contract: PncpContractRecord) {
   }
 }
 
-async function fetchItemResults(contract: PncpContractRecord, itemNumber: number) {
+async function fetchItemResults(contract: CandidateContract, itemNumber: number) {
   const match = contract.numeroControlePNCP.match(/^(\d+)-1-(\d+)\/(\d{4})$/);
 
   if (!match) {
@@ -354,15 +527,29 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
     const recentContracts = (
       await Promise.all(MODALITIES_TO_SCAN.map((modalityId) => fetchRecentContracts(modalityId)))
     ).flat();
+    const recentAtas = await fetchRecentAtas();
+    const candidateUniverse = new Map<string, CandidateContract>();
 
-    if (recentContracts.length === 0) {
-      return (
-        (await this.dependencies.fallbackProvider?.lookupMarketData(input)) ??
-        []
-      );
+    for (const contract of recentContracts) {
+      candidateUniverse.set(contract.numeroControlePNCP, {
+        ...contract,
+        sourceKey: `contract:${contract.numeroControlePNCP}`,
+        sourceKind: "contract",
+        score: 0
+      });
     }
 
-    const candidateContracts = recentContracts
+    for (const ata of recentAtas) {
+      if (!candidateUniverse.has(ata.numeroControlePNCP)) {
+        candidateUniverse.set(ata.numeroControlePNCP, ata);
+      }
+    }
+
+    if (candidateUniverse.size === 0) {
+      return (await this.dependencies.fallbackProvider?.lookupMarketData(input)) ?? [];
+    }
+
+    const candidateContracts = [...candidateUniverse.values()]
       .map((contract) => ({
         ...contract,
         score: scoreContractAgainstItems(contract, input.procurementObject, input.items)
@@ -372,10 +559,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
       .slice(0, MAX_CONTRACTS_TO_INSPECT);
 
     if (candidateContracts.length === 0) {
-      return (
-        (await this.dependencies.fallbackProvider?.lookupMarketData(input)) ??
-        []
-      );
+      return (await this.dependencies.fallbackProvider?.lookupMarketData(input)) ?? [];
     }
 
     const contractItems = await Promise.all(
@@ -436,7 +620,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
 
       const references: MatchedReference[] = await Promise.all(
         matchedCandidates.map(async (candidate) => {
-          const cacheKey = `${candidate.contract.numeroControlePNCP}:${candidate.item.numeroItem}`;
+          const cacheKey = `${candidate.contract.sourceKey}:${candidate.item.numeroItem}`;
           const resultsPromise = candidate.item.temResultado
             ? resultCache.get(cacheKey) ??
               fetchItemResults(candidate.contract, candidate.item.numeroItem)
@@ -450,19 +634,20 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
           const resultPrices = results
             .map((entry) => toCents(entry.valorUnitarioHomologado))
             .filter((value): value is number => value !== null);
-          const publishedSuppliersCount = results.length > 0 ? new Set(
-            results
-              .map((entry) => entry.niFornecedor)
-              .filter((value): value is string => Boolean(value))
-          ).size || results.length : null;
+          const publishedSuppliersCount =
+            results.length > 0
+              ? new Set(
+                  results
+                    .map((entry) => entry.niFornecedor)
+                    .filter((value): value is string => Boolean(value))
+                ).size || results.length
+              : null;
 
           return {
             contract: candidate.contract,
             item: candidate.item,
             score: candidate.score,
-            unitPriceCents:
-              resultPrices[0] ??
-              toCents(candidate.item.valorUnitarioEstimado),
+            unitPriceCents: resultPrices[0] ?? toCents(candidate.item.valorUnitarioEstimado),
             publishedSuppliersCount,
             resultsDate:
               results.find((entry) => entry.dataResultado)?.dataResultado ??
@@ -492,14 +677,18 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         averagePublishedSuppliers
       );
       const topReference = references[0] ?? null;
+      const ataReferenceCount = references.filter(
+        (reference) => reference.contract.sourceKind === "ata"
+      ).length;
+      const contractReferenceCount = references.length - ataReferenceCount;
       const estimatedTotalPriceCents =
-        range.average && item.quantity
-          ? Math.round(range.average * item.quantity)
-          : null;
+        range.average && item.quantity ? Math.round(range.average * item.quantity) : null;
       const recentReferences = references.slice(0, 4).map((reference) => {
         const publishedDate = reference.resultsDate
           ? new Date(reference.resultsDate).toLocaleDateString("pt-BR")
           : "sem data";
+        const sourceLabel =
+          reference.contract.sourceKind === "ata" ? "Ata recente" : "Compra recente";
         const priceLabel = reference.unitPriceCents
           ? `preco unitario ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
@@ -507,7 +696,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
             }).format(reference.unitPriceCents / 100)}`
           : "preco unitario nao publicado";
 
-        return `${publishedDate} • ${truncate(reference.contract.orgaoEntidade.razaoSocial, 48)} • ${truncate(reference.item.descricao, 72)} • ${priceLabel}`;
+        return `${publishedDate} • ${sourceLabel} • ${truncate(reference.contract.orgaoEntidade.razaoSocial, 48)} • ${truncate(reference.item.descricao, 72)} • ${priceLabel}`;
       });
 
       const confidence = Math.min(
@@ -522,8 +711,14 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
           : "sem amostra consistente de fornecedores com resultado publicado";
       const minObservedPrice = range.min ?? range.average;
       const maxObservedPrice = range.max ?? range.average;
+      const sourceComposition =
+        ataReferenceCount > 0 && contractReferenceCount > 0
+          ? `${contractReferenceCount} contratacao(oes) e ${ataReferenceCount} ata(s) recente(s) do PNCP`
+          : ataReferenceCount > 0
+            ? `${ataReferenceCount} ata(s) recente(s) do PNCP`
+            : `${contractReferenceCount} contratacao(oes) recente(s) do PNCP`;
       const summary = [
-        `Leitura real do PNCP baseada em ${references.length} referencia(s) aderentes ao item.`,
+        `Leitura real do PNCP baseada em ${references.length} referencia(s) aderentes ao item, considerando ${sourceComposition}.`,
         range.average && minObservedPrice && maxObservedPrice
           ? `Faixa unitaria observada entre ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
@@ -548,11 +743,12 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         estimatedTotalPriceCents,
         referenceCount: references.length,
         matchedItemLabel: topReference?.item.descricao ?? null,
-        lastReferenceDate: references
-          .map((reference) => reference.resultsDate)
-          .filter((value): value is string => Boolean(value))
-          .sort((left, right) => right.localeCompare(left))[0] ?? null,
-        officialSourceUrl: topReference ? buildContractAppUrl(topReference.contract) : null,
+        lastReferenceDate:
+          references
+            .map((reference) => reference.resultsDate)
+            .filter((value): value is string => Boolean(value))
+            .sort((left, right) => right.localeCompare(left))[0] ?? null,
+        officialSourceUrl: topReference ? buildReferenceUrl(topReference.contract) : null,
         recentReferences,
         summary,
         confidence,

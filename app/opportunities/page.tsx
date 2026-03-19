@@ -6,7 +6,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@/components/ui/table";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
@@ -28,11 +35,11 @@ export default async function OpportunitiesPage() {
           <div className="max-w-3xl">
             <p className="panel-label">Oportunidades</p>
             <h2 className="mt-3 text-3xl font-semibold md:text-[38px]">
-              Análises de participação
+              Analises de participacao
             </h2>
             <p className="mt-3 text-sm leading-6 text-muted-foreground md:text-[15px]">
-              Centralize leituras de edital para decidir entrada, revisar habilitação, mapear
-              competitividade e estruturar esclarecimentos ou impugnações.
+              Centralize leituras de edital para decidir entrada, revisar habilitacao, mapear
+              competitividade e estruturar esclarecimentos ou impugnacoes.
             </p>
           </div>
           <Button asChild>
@@ -51,7 +58,7 @@ export default async function OpportunitiesPage() {
             <EmptyState
               icon={BriefcaseBusiness}
               title="Nenhuma oportunidade aberta"
-              description="Abra uma nova leitura para enviar edital, termo de referência e avaliar se vale participar do certame."
+              description="Abra uma nova leitura para enviar edital, termo de referencia e avaliar se vale participar do certame."
             />
           ) : (
             <div className="overflow-hidden rounded-[30px] border border-border/80 bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
@@ -60,7 +67,8 @@ export default async function OpportunitiesPage() {
                   <TableRow className="hover:bg-slate-50/90">
                     <TableHead>Caso</TableHead>
                     <TableHead>Objeto / mercado</TableHead>
-                    <TableHead>Sessão</TableHead>
+                    <TableHead>Leitura comercial</TableHead>
+                    <TableHead>Sessao</TableHead>
                     <TableHead>Risco</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead />
@@ -81,12 +89,25 @@ export default async function OpportunitiesPage() {
                         <div className="space-y-1">
                           <p className="font-medium">
                             {analysis.opportunityAssessment?.procurementObject ??
-                              "Objeto ainda não estruturado"}
+                              "Objeto ainda nao estruturado"}
                           </p>
                           <p className="text-xs text-muted-foreground">
                             {analysis.opportunityAssessment?.estimatedTotalValueCents
-                              ? `Referência: ${formatCurrencyBRL(analysis.opportunityAssessment.estimatedTotalValueCents)}`
-                              : "Sem referência consolidada"}
+                              ? `Referencia: ${formatCurrencyBRL(analysis.opportunityAssessment.estimatedTotalValueCents)}`
+                              : "Sem referencia consolidada"}
+                          </p>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="space-y-1">
+                          <p className="font-medium text-slate-900">
+                            {typeof analysis.opportunityAssessment?.commercialScore === "number"
+                              ? `${analysis.opportunityAssessment.commercialScore}/100`
+                              : "Sem score"}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {analysis.opportunityAssessment?.commercialRecommendation ??
+                              "A recomendacao aparecera quando o edital e o termo forem processados."}
                           </p>
                         </div>
                       </TableCell>
@@ -118,13 +139,13 @@ export default async function OpportunitiesPage() {
 
       <Card className="surface overflow-hidden">
         <CardHeader className="pb-3">
-          <p className="panel-label">Próximo passo</p>
+          <p className="panel-label">Proximo passo</p>
           <CardTitle className="mt-2 text-xl">Ler um novo edital</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-            Comece com edital e termo de referência. Depois revise quantitativos, exigências de
-            habilitação, preço de mercado e pontos de esclarecimento antes de decidir a entrada.
+            Comece com edital e termo de referencia. Depois revise quantitativos, exigencias de
+            habilitacao, preco de mercado e pontos de esclarecimento antes de decidir a entrada.
           </p>
           <Button asChild variant="outline">
             <Link href="/opportunities/new" className="gap-2">
