@@ -38,17 +38,13 @@ export function AppHeader({
           Central de análise de licitações
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Consolide verificações por CNPJ, revisão documental e sinais de conformidade em um fluxo
-          mais objetivo.
+          Consolide diligência de concorrentes, leitura de edital e preparação documental em um
+          fluxo mais objetivo.
         </p>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button
-          asChild
-          variant="outline"
-          className="h-12 rounded-[20px] px-4 shadow-none"
-        >
+        <Button asChild variant="outline" className="h-12 rounded-[20px] px-4 shadow-none">
           <Link href="/account" className="min-w-0 gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
               {getInitials(userName)}
@@ -81,7 +77,13 @@ export function AppHeader({
           ) : null}
           <Button asChild>
             <Link href="/analyses/new" className="gap-2">
-              Nova análise
+              Concorrente
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link href="/opportunities/new" className="gap-2">
+              Oportunidade
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>

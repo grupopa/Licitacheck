@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  BriefcaseBusiness,
   FileSearch2,
   LayoutDashboard,
   PlusCircle,
@@ -37,8 +38,13 @@ export function AppSidebar({
     },
     {
       href: "/analyses/new",
-      label: "Nova análise",
+      label: "Concorrente",
       icon: PlusCircle
+    },
+    {
+      href: "/opportunities",
+      label: "Oportunidades",
+      icon: BriefcaseBusiness
     },
     {
       href: "/reports",
@@ -69,7 +75,7 @@ export function AppSidebar({
           </div>
           <div className="font-display text-[28px] font-semibold tracking-tight">{APP_NAME}</div>
           <p className="mt-3 text-sm leading-6 text-slate-300">
-            Inteligência documental e verificação de competidores para licitações.
+            Inteligência documental para diligência de concorrentes e leitura estratégica de editais.
           </p>
           <div className="mt-5 rounded-[20px] border border-white/10 bg-white/5 px-4 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
@@ -115,7 +121,8 @@ export function AppSidebar({
       <div className="rounded-[26px] border border-dashed border-border/80 bg-gradient-to-br from-secondary/70 to-white p-5">
         <p className="panel-label">Monitoramento</p>
         <p className="mt-3 text-sm leading-6 text-slate-700">
-          Use a aba de conformidade para reunir indícios de possível inconsistência com linguagem segura.
+          Use o módulo de oportunidades para decidir entrada na disputa e a aba de conformidade para
+          validar a habilitação antes de protocolar a proposta.
         </p>
       </div>
     </aside>

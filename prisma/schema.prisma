@@ -13,6 +13,11 @@ enum AnalysisStatus {
   COMPLETED
 }
 
+enum AnalysisKind {
+  COMPETITOR_REVIEW
+  OPPORTUNITY_SCOUT
+}
+
 enum OverallRisk {
   LOW
   MEDIUM
@@ -111,6 +116,13 @@ enum UserRole {
   CUSTOMER
 }
 
+enum OpportunityCompetitionLevel {
+  LOW
+  MEDIUM
+  HIGH
+  MANUAL_REVIEW
+}
+
 enum SecurityThrottleScope {
   LOGIN_EMAIL
   LOGIN_IP
@@ -189,11 +201,12 @@ model UserSubscription {
 model Analysis {
   id                    String                @id @default(cuid())
   userId                String
+  kind                  AnalysisKind          @default(COMPETITOR_REVIEW)
   caseName              String
   agency                String
   editalNumber          String
   sessionDate           DateTime
-  competitorCnpj        String
+  competitorCnpj        String?
   notes                 String?
   status                AnalysisStatus        @default(OPEN)
   overallRisk           OverallRisk           @default(MEDIUM)
@@ -201,6 +214,7 @@ model Analysis {
   updatedAt             DateTime              @updatedAt
   user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   companyCheck          CompanyCheck?
+  opportunityAssessment OpportunityAssessment?
   publicSourceChecks    PublicSourceCheck[]
   uploadedDocuments     UploadedDocument[]
   extractedRequirements ExtractedRequirement[]
@@ -209,6 +223,27 @@ model Analysis {
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
+  @@index([userId, kind, createdAt])
+}
+
+model OpportunityAssessment {
+  id                         String                      @id @default(cuid())
+  analysisId                 String                      @unique
+  procurementObject          String?
+  procurementContext         String?
+  competitionLevel           OpportunityCompetitionLevel @default(MANUAL_REVIEW)
+  competitionSummary         String?
+  estimatedTotalValueCents   Int?
+  itemsSnapshot              Json?
+  pricingInsights            Json?
+  clarificationPoints        Json?
+  impugnationPoints          Json?
+  strategyActions            Json?
+  requiredDocumentHighlights Json?
+  technicalQualificationNote String?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  analysis                   Analysis                    @relation(fields: [analysisId], references: [id], onDelete: Cascade)
 }
 
 model CompanyCheck {

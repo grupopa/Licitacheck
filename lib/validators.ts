@@ -42,6 +42,38 @@ export const newAnalysisSchema = z.object({
     .or(z.literal(""))
 });
 
+export const newOpportunityAnalysisSchema = z.object({
+  caseName: z
+    .string()
+    .trim()
+    .min(3, "Informe um nome para a oportunidade.")
+    .max(160, "Use até 160 caracteres no nome do caso."),
+  agency: z
+    .string()
+    .trim()
+    .min(3, "Informe o órgão.")
+    .max(160, "Use até 160 caracteres no nome do órgão."),
+  editalNumber: z
+    .string()
+    .trim()
+    .min(2, "Informe o número do edital.")
+    .max(60, "Use até 60 caracteres no número do edital."),
+  sessionDate: z
+    .string()
+    .trim()
+    .min(1, "Informe a data da sessão.")
+    .refine(
+      (value) => !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de sessão válida."
+    ),
+  notes: z
+    .string()
+    .trim()
+    .max(4000, "Use até 4.000 caracteres nas observações.")
+    .optional()
+    .or(z.literal(""))
+});
+
 export const loginSchema = z.object({
   email: z.string().trim().email("Informe um e-mail válido."),
   password: z.string().min(1, "Informe sua senha.")

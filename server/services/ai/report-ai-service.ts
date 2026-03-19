@@ -135,7 +135,7 @@ export async function generateAiReportInsight(input: {
   analysis: AnalysisDetail;
   snapshot: ReportSnapshot;
 }): Promise<AiReportInsight | null> {
-  if (!serverEnv.AI_ANALYSIS_ENABLED) {
+  if (!serverEnv.AI_ANALYSIS_ENABLED || input.analysis.kind !== "COMPETITOR_REVIEW") {
     return null;
   }
 

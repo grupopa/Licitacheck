@@ -1,0 +1,227 @@
+import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import type { AnalysisDetail } from "@/types/domain";
+import type {
+  AnalysisDetailView,
+  OpportunityAssessmentView,
+  OpportunityFindingView,
+  OpportunityItemView,
+  PricingInsightView
+} from "@/types/view-models";
+
+function readStringArray(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function readOpportunityItems(value: unknown): OpportunityItemView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+
+      return {
+        itemLabel: typeof record.itemLabel === "string" ? record.itemLabel : "Item não estruturado",
+        quantity: typeof record.quantity === "number" ? record.quantity : null,
+        unit: typeof record.unit === "string" ? record.unit : null,
+        confidence: typeof record.confidence === "number" ? record.confidence : 0,
+        notes: readStringArray(record.notes)
+      };
+    });
+}
+
+function readPricingInsights(value: unknown): PricingInsightView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+
+      return {
+        itemTitle: typeof record.itemTitle === "string" ? record.itemTitle : "Item",
+        familyKey: typeof record.familyKey === "string" ? record.familyKey : "manual_review",
+        familyLabel:
+          typeof record.familyLabel === "string"
+            ? record.familyLabel
+            : "Referência manual necessária",
+        competitionLevel:
+          record.competitionLevel === "LOW" ||
+          record.competitionLevel === "MEDIUM" ||
+          record.competitionLevel === "HIGH" ||
+          record.competitionLevel === "MANUAL_REVIEW"
+            ? record.competitionLevel
+            : "MANUAL_REVIEW",
+        averageBidders: typeof record.averageBidders === "number" ? record.averageBidders : null,
+        averageUnitPriceCents:
+          typeof record.averageUnitPriceCents === "number"
+            ? record.averageUnitPriceCents
+            : null,
+        priceRangeMinCents:
+          typeof record.priceRangeMinCents === "number" ? record.priceRangeMinCents : null,
+        priceRangeMaxCents:
+          typeof record.priceRangeMaxCents === "number" ? record.priceRangeMaxCents : null,
+        estimatedTotalPriceCents:
+          typeof record.estimatedTotalPriceCents === "number"
+            ? record.estimatedTotalPriceCents
+            : null,
+        recentReferences: readStringArray(record.recentReferences),
+        summary: typeof record.summary === "string" ? record.summary : "",
+        confidence: typeof record.confidence === "number" ? record.confidence : 0,
+        source: record.source === "mock_catalog" ? "mock_catalog" : "mock_catalog"
+      };
+    });
+}
+
+function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+
+      return {
+        title: typeof record.title === "string" ? record.title : "Ponto não estruturado",
+        description:
+          typeof record.description === "string" ? record.description : "Sem descrição adicional.",
+        severity:
+          record.severity === "attention" || record.severity === "critical"
+            ? record.severity
+            : "attention",
+        suggestedAction:
+          typeof record.suggestedAction === "string"
+            ? record.suggestedAction
+            : "Requer revisão manual.",
+        legalBasis:
+          typeof record.legalBasis === "string"
+            ? record.legalBasis
+            : "Analisar a redação completa do edital antes de concluir."
+      };
+    });
+}
+
+function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmentView | null {
+  if (!detail.opportunityAssessment) {
+    return null;
+  }
+
+  const assessment = detail.opportunityAssessment;
+
+  return {
+    procurementObject: assessment.procurementObject,
+    procurementContext: assessment.procurementContext,
+    competitionLevel: assessment.competitionLevel,
+    competitionSummary: assessment.competitionSummary,
+    estimatedTotalValueCents: assessment.estimatedTotalValueCents,
+    items: readOpportunityItems(assessment.itemsSnapshot),
+    pricingInsights: readPricingInsights(assessment.pricingInsights),
+    clarificationPoints: readOpportunityFindings(assessment.clarificationPoints),
+    impugnationPoints: readOpportunityFindings(assessment.impugnationPoints),
+    strategyActions: readStringArray(assessment.strategyActions),
+    requiredDocumentHighlights: readStringArray(
+      assessment.requiredDocumentHighlights
+    ),
+    technicalQualificationNote: assessment.technicalQualificationNote
+  };
+}
+
+export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailView {
+  return {
+    id: detail.id,
+    kind: detail.kind,
+    caseName: detail.caseName,
+    agency: detail.agency,
+    editalNumber: detail.editalNumber,
+    sessionDate: detail.sessionDate.toISOString(),
+    competitorCnpj: detail.competitorCnpj,
+    notes: detail.notes,
+    status: detail.status,
+    overallRisk: detail.overallRisk,
+    companyCheck: detail.companyCheck
+      ? {
+          cnpj: detail.companyCheck.cnpj,
+          companyName: detail.companyCheck.companyName,
+          tradeName: detail.companyCheck.tradeName,
+          legalNature: detail.companyCheck.legalNature,
+          primaryActivity: detail.companyCheck.primaryActivity,
+          registrationStatus: detail.companyCheck.registrationStatus,
+          address: detail.companyCheck.address,
+          riskSummary: detail.companyCheck.riskSummary,
+          redFlags: Array.isArray(detail.companyCheck.redFlags)
+            ? (detail.companyCheck.redFlags as string[])
+            : [],
+          checkedAt: detail.companyCheck.checkedAt.toISOString()
+        }
+      : null,
+    opportunityAssessment: readOpportunityAssessment(detail),
+    publicSourceChecks: detail.publicSourceChecks.map((check) => ({
+      id: check.id,
+      source: check.source,
+      status: check.status,
+      summary: check.summary,
+      findings: Array.isArray(check.findings) ? (check.findings as string[]) : [],
+      checkedAt: check.checkedAt.toISOString()
+    })),
+    uploadedDocuments: detail.uploadedDocuments.map((document) => ({
+      id: document.id,
+      originalName: document.originalName,
+      storagePath: document.storagePath,
+      mimeType: document.mimeType,
+      bucket: document.bucket,
+      category: document.category,
+      extractionStatus: document.extractionStatus,
+      classificationConfidence: document.classificationConfidence,
+      parsedIssueDate: document.parsedIssueDate?.toISOString() ?? null,
+      parsedExpiryDate: document.parsedExpiryDate?.toISOString() ?? null,
+      unreadable: document.unreadable,
+      fileSizeBytes: document.fileSizeBytes,
+      notes: document.notes,
+      uploadedAt: document.uploadedAt.toISOString()
+    })),
+    extractedRequirements: detail.extractedRequirements.map((requirement) => ({
+      id: requirement.id,
+      category: requirement.category,
+      title: requirement.title,
+      description: requirement.description,
+      sourceSection: requirement.sourceSection,
+      sourceExcerpt: requirement.sourceExcerpt,
+      isRequired: requirement.isRequired,
+      confidence: requirement.confidence,
+      manualEdited: requirement.manualEdited,
+      requirementMatch: requirement.requirementMatch
+        ? {
+            status: requirement.requirementMatch.status,
+            matchedDocumentIds: Array.isArray(
+              requirement.requirementMatch.matchedDocumentIds
+            )
+              ? (requirement.requirementMatch.matchedDocumentIds as string[])
+              : [],
+            explanation: requirement.requirementMatch.explanation,
+            confidenceScore: requirement.requirementMatch.confidenceScore,
+            warnings: Array.isArray(requirement.requirementMatch.warnings)
+              ? (requirement.requirementMatch.warnings as string[])
+              : []
+          }
+        : null
+    })),
+    generatedReports: detail.generatedReports.map((report) => ({
+      id: report.id,
+      title: report.title,
+      summary: report.summary,
+      generatedAt: report.generatedAt?.toISOString() ?? null,
+      storagePath: report.storagePath,
+      aiInsight: report.contentSnapshot
+        ? readAiInsightFromSnapshot(report.contentSnapshot)
+        : null
+    }))
+  };
+}

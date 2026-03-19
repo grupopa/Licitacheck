@@ -29,6 +29,9 @@ export async function PATCH(request: Request, { params }: Params) {
 
     revalidatePath(`/analyses/${id}`);
     revalidatePath(`/analyses/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
+    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath("/opportunities");
     revalidatePath("/reports");
     revalidatePath("/dashboard");
 

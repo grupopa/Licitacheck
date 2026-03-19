@@ -1,3 +1,5 @@
+export type AnalysisKindView = "COMPETITOR_REVIEW" | "OPPORTUNITY_SCOUT";
+
 export type SourceCheckView = {
   id: string;
   source: "PNCP" | "CEIS_CNEP" | "TCU" | "SICAF";
@@ -102,17 +104,72 @@ export type GeneratedReportView = {
   } | null;
 };
 
+export type OpportunityCompetitionLevelView =
+  | "LOW"
+  | "MEDIUM"
+  | "HIGH"
+  | "MANUAL_REVIEW";
+
+export type OpportunityItemView = {
+  itemLabel: string;
+  quantity: number | null;
+  unit: string | null;
+  confidence: number;
+  notes: string[];
+};
+
+export type PricingInsightView = {
+  itemTitle: string;
+  familyKey: string;
+  familyLabel: string;
+  competitionLevel: OpportunityCompetitionLevelView;
+  averageBidders: number | null;
+  averageUnitPriceCents: number | null;
+  priceRangeMinCents: number | null;
+  priceRangeMaxCents: number | null;
+  estimatedTotalPriceCents: number | null;
+  recentReferences: string[];
+  summary: string;
+  confidence: number;
+  source: "mock_catalog";
+};
+
+export type OpportunityFindingView = {
+  title: string;
+  description: string;
+  severity: "attention" | "critical";
+  suggestedAction: string;
+  legalBasis: string;
+};
+
+export type OpportunityAssessmentView = {
+  procurementObject: string | null;
+  procurementContext: string | null;
+  competitionLevel: OpportunityCompetitionLevelView;
+  competitionSummary: string | null;
+  estimatedTotalValueCents: number | null;
+  items: OpportunityItemView[];
+  pricingInsights: PricingInsightView[];
+  clarificationPoints: OpportunityFindingView[];
+  impugnationPoints: OpportunityFindingView[];
+  strategyActions: string[];
+  requiredDocumentHighlights: string[];
+  technicalQualificationNote: string | null;
+};
+
 export type AnalysisDetailView = {
   id: string;
+  kind: AnalysisKindView;
   caseName: string;
   agency: string;
   editalNumber: string;
   sessionDate: string;
-  competitorCnpj: string;
+  competitorCnpj: string | null;
   notes: string | null;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   companyCheck: CompanyCheckView | null;
+  opportunityAssessment: OpportunityAssessmentView | null;
   publicSourceChecks: SourceCheckView[];
   uploadedDocuments: UploadedDocumentView[];
   extractedRequirements: ExtractedRequirementView[];

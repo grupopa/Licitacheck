@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import Link from "next/link";
 import { FileSearch2 } from "lucide-react";
 
@@ -7,6 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { getAnalysisKindLabel, getAnalysisReportPath } from "@/lib/analysis";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getReportsIndex } from "@/server/services/analysis-service";
@@ -31,12 +33,18 @@ export default async function ReportsPage() {
               Relatórios gerados
             </h2>
             <p className="mt-3 text-sm leading-6 text-muted-foreground md:text-[15px]">
-              Consulte os relatórios consolidados, acompanhe o risco dos casos e acesse rapidamente a versão imprimível de cada análise.
+              Consulte leituras de concorrentes e oportunidades no mesmo índice, com acesso rápido à
+              versão imprimível de cada caso.
             </p>
           </div>
-          <Button asChild variant="outline" size="lg">
-            <Link href="/analyses/new">Nova análise</Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline" size="lg">
+              <Link href="/analyses/new">Concorrente</Link>
+            </Button>
+            <Button asChild size="lg">
+              <Link href="/opportunities/new">Oportunidade</Link>
+            </Button>
+          </div>
         </div>
       </section>
 
@@ -61,7 +69,8 @@ export default async function ReportsPage() {
                   <TableRow className="hover:bg-slate-50/90">
                     <TableHead>Relatório</TableHead>
                     <TableHead>Caso</TableHead>
-                    <TableHead>Competidor</TableHead>
+                    <TableHead>Módulo</TableHead>
+                    <TableHead>Alvo da leitura</TableHead>
                     <TableHead>Risco</TableHead>
                     <TableHead>Gerado em</TableHead>
                     <TableHead />
@@ -86,13 +95,22 @@ export default async function ReportsPage() {
                           </p>
                         </div>
                       </TableCell>
+                      <TableCell className="font-medium text-slate-700">
+                        {getAnalysisKindLabel(report.analysis.kind)}
+                      </TableCell>
                       <TableCell>
                         <div className="space-y-1">
                           <p className="font-medium">
-                            {report.analysis.companyCheck?.companyName ?? "Empresa em verificação"}
+                            {report.analysis.kind === "OPPORTUNITY_SCOUT"
+                              ? report.analysis.opportunityAssessment?.procurementObject ??
+                                "Objeto ainda não estruturado"
+                              : report.analysis.companyCheck?.companyName ??
+                                "Empresa em verificação"}
                           </p>
                           <p className="text-xs text-muted-foreground">
-                            {formatCompanyIdentifier(report.analysis.competitorCnpj)}
+                            {report.analysis.kind === "OPPORTUNITY_SCOUT"
+                              ? "Leitura do edital e do termo"
+                              : formatCompanyIdentifier(report.analysis.competitorCnpj)}
                           </p>
                         </div>
                       </TableCell>
@@ -104,7 +122,12 @@ export default async function ReportsPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <Link
-                          href={`/analyses/${report.analysisId}/report`}
+                          href={
+                            getAnalysisReportPath(
+                              report.analysis.kind,
+                              report.analysisId
+                            ) as Route
+                          }
                           className="text-sm font-semibold text-primary transition-colors hover:text-primary/80"
                         >
                           Abrir relatório

@@ -45,6 +45,9 @@ export async function POST(request: Request, { params }: Params) {
     revalidatePath("/reports");
     revalidatePath(`/analyses/${id}`);
     revalidatePath(`/analyses/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
+    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath("/opportunities");
 
     return NextResponse.json({ uploaded: uploaded.map((item) => item.id) });
   } catch (error) {

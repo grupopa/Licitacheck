@@ -18,6 +18,9 @@ export const aiReportInsightSchema = z.object({
 });
 
 export const reportSnapshotSchema = z.object({
+  reportKind: z
+    .enum(["COMPETITOR_REVIEW", "OPPORTUNITY_SCOUT"])
+    .default("COMPETITOR_REVIEW"),
   summary: z.string().min(1),
   statusCounts: z.object({
     COMPLIANT: z.number().int().nonnegative(),
@@ -29,6 +32,19 @@ export const reportSnapshotSchema = z.object({
   missingDocuments: z.array(z.string()),
   manualReviewItems: z.array(z.string()),
   expiredItems: z.array(z.string()),
+  opportunity: z
+    .object({
+      procurementObject: z.string().min(1),
+      procurementContext: z.string().nullable(),
+      competitionLevel: z.enum(["LOW", "MEDIUM", "HIGH", "MANUAL_REVIEW"]),
+      competitionSummary: z.string().min(1),
+      pricingHighlights: z.array(z.string()),
+      clarificationTitles: z.array(z.string()),
+      impugnationTitles: z.array(z.string()),
+      strategyActions: z.array(z.string()),
+      requiredDocumentHighlights: z.array(z.string())
+    })
+    .nullish(),
   aiInsight: aiReportInsightSchema.nullish()
 });
 

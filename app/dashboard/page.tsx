@@ -30,16 +30,19 @@ export default async function DashboardPage() {
               Panorama das análises em andamento
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Veja prioridades, relatórios emitidos e casos recentes sem repetir informação no topo
-              da página.
+              Veja prioridades, relatórios emitidos e casos recentes de concorrentes e
+              oportunidades em um único painel.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Button asChild>
               <Link href="/analyses/new" className="gap-2">
-                Criar análise
+                Concorrente
                 <PlusCircle className="h-4 w-4" />
               </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/opportunities/new">Nova oportunidade</Link>
             </Button>
             <Button asChild variant="outline">
               <Link href="/reports">Abrir relatórios</Link>
@@ -75,11 +78,12 @@ export default async function DashboardPage() {
             <p className="panel-label">Últimos casos</p>
             <h2 className="mt-2 text-2xl font-semibold">Análises recentes</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Entre nos casos mais recentes para revisar documentos, conformidade e relatório.
+              Entre nos casos mais recentes para revisar diligência de concorrentes ou decidir a
+              entrada em um novo certame.
             </p>
           </div>
           <Button asChild variant="outline">
-            <Link href="/analyses/new">Nova análise</Link>
+            <Link href="/opportunities">Ver oportunidades</Link>
           </Button>
         </div>
         {snapshot.recentAnalyses.length > 0 ? (
@@ -88,7 +92,7 @@ export default async function DashboardPage() {
           <EmptyState
             icon={ClipboardList}
             title="Nenhuma análise encontrada"
-            description="Use o botão acima para abrir o primeiro caso e começar a validar um competidor."
+            description="Abra um caso de concorrente ou uma oportunidade para começar a usar os dois módulos do painel."
           />
         )}
       </section>
@@ -100,15 +104,20 @@ export default async function DashboardPage() {
         </CardHeader>
         <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-            Inicie uma nova análise para consultar CNPJ, enviar documentos de habilitação e gerar a
-            matriz de conformidade do edital.
+            Inicie uma diligência de concorrente ou uma análise de participação para decidir entrada
+            no certame, revisar habilitação e organizar o relatório.
           </p>
-          <Button asChild>
-            <Link href="/analyses/new" className="gap-2">
-              Criar análise
-              <PlusCircle className="h-4 w-4" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild>
+              <Link href="/analyses/new" className="gap-2">
+                Concorrente
+                <PlusCircle className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/opportunities/new">Oportunidade</Link>
+            </Button>
+          </div>
         </CardContent>
       </Card>
     </div>

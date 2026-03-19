@@ -22,7 +22,11 @@ export function formatCurrencyBRL(valueInCents: number) {
   }).format(valueInCents / 100);
 }
 
-export function formatCompanyIdentifier(cnpj: string) {
+export function formatCompanyIdentifier(cnpj: string | null | undefined) {
+  if (!cnpj) {
+    return "Não aplicável";
+  }
+
   return formatCnpj(cnpj);
 }
 

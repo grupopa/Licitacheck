@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
@@ -7,10 +7,9 @@ import { DatabaseUnavailableState } from "@/components/shared/database-unavailab
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
-import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
-import type { AnalysisDetailView } from "@/types/view-models";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +32,11 @@ export default async function AnalysisDetailPage({ params }: Params) {
     notFound();
   }
 
-  const analysis = serializeAnalysis(detail);
+  if (detail.kind === "OPPORTUNITY_SCOUT") {
+    redirect(`/opportunities/${detail.id}`);
+  }
+
+  const analysis = serializeAnalysisDetail(detail);
   const latestReport = analysis.generatedReports[0];
   const latestInsight = latestReport?.aiInsight;
   const requirementCount = analysis.extractedRequirements.length;
@@ -138,96 +141,4 @@ function InlineMeta({
       <div className="mt-2 text-sm font-medium text-slate-900">{valueNode ?? value}</div>
     </div>
   );
-}
-
-function serializeAnalysis(
-  detail: NonNullable<Awaited<ReturnType<typeof getAnalysisDetail>>>
-): AnalysisDetailView {
-  return {
-    id: detail.id,
-    caseName: detail.caseName,
-    agency: detail.agency,
-    editalNumber: detail.editalNumber,
-    sessionDate: detail.sessionDate.toISOString(),
-    competitorCnpj: detail.competitorCnpj,
-    notes: detail.notes,
-    status: detail.status,
-    overallRisk: detail.overallRisk,
-    companyCheck: detail.companyCheck
-      ? {
-          cnpj: detail.companyCheck.cnpj,
-          companyName: detail.companyCheck.companyName,
-          tradeName: detail.companyCheck.tradeName,
-          legalNature: detail.companyCheck.legalNature,
-          primaryActivity: detail.companyCheck.primaryActivity,
-          registrationStatus: detail.companyCheck.registrationStatus,
-          address: detail.companyCheck.address,
-          riskSummary: detail.companyCheck.riskSummary,
-          redFlags: Array.isArray(detail.companyCheck.redFlags)
-            ? (detail.companyCheck.redFlags as string[])
-            : [],
-          checkedAt: detail.companyCheck.checkedAt.toISOString()
-        }
-      : null,
-    publicSourceChecks: detail.publicSourceChecks.map((check) => ({
-      id: check.id,
-      source: check.source,
-      status: check.status,
-      summary: check.summary,
-      findings: Array.isArray(check.findings) ? (check.findings as string[]) : [],
-      checkedAt: check.checkedAt.toISOString()
-    })),
-    uploadedDocuments: detail.uploadedDocuments.map((document) => ({
-      id: document.id,
-      originalName: document.originalName,
-      storagePath: document.storagePath,
-      mimeType: document.mimeType,
-      bucket: document.bucket,
-      category: document.category,
-      extractionStatus: document.extractionStatus,
-      classificationConfidence: document.classificationConfidence,
-      parsedIssueDate: document.parsedIssueDate?.toISOString() ?? null,
-      parsedExpiryDate: document.parsedExpiryDate?.toISOString() ?? null,
-      unreadable: document.unreadable,
-      fileSizeBytes: document.fileSizeBytes,
-      notes: document.notes,
-      uploadedAt: document.uploadedAt.toISOString()
-    })),
-    extractedRequirements: detail.extractedRequirements.map((requirement) => ({
-      id: requirement.id,
-      category: requirement.category,
-      title: requirement.title,
-      description: requirement.description,
-      sourceSection: requirement.sourceSection,
-      sourceExcerpt: requirement.sourceExcerpt,
-      isRequired: requirement.isRequired,
-      confidence: requirement.confidence,
-      manualEdited: requirement.manualEdited,
-      requirementMatch: requirement.requirementMatch
-        ? {
-            status: requirement.requirementMatch.status,
-            matchedDocumentIds: Array.isArray(
-              requirement.requirementMatch.matchedDocumentIds
-            )
-              ? (requirement.requirementMatch.matchedDocumentIds as string[])
-              : [],
-            explanation: requirement.requirementMatch.explanation,
-            confidenceScore: requirement.requirementMatch.confidenceScore,
-            warnings: Array.isArray(requirement.requirementMatch.warnings)
-              ? (requirement.requirementMatch.warnings as string[])
-              : []
-          }
-        : null
-    })),
-    generatedReports: detail.generatedReports.map((report) => ({
-      id: report.id,
-      title: report.title,
-      summary: report.summary,
-      generatedAt: report.generatedAt?.toISOString() ?? null,
-      storagePath: report.storagePath,
-      aiInsight: report.contentSnapshot
-        ? readAiInsightFromSnapshot(report.contentSnapshot)
-        : null
-    }))
-  };
 }

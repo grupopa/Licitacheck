@@ -1,10 +1,12 @@
 import type {
   Analysis,
+  AnalysisKind,
   CompanyCheck,
   ComplianceStatus,
   DocumentCategory,
   ExtractedRequirement,
   GeneratedReport,
+  OpportunityAssessment,
   PublicSourceCheck,
   RequirementMatch,
   UploadedDocument
@@ -16,6 +18,7 @@ export type RequirementWithMatch = ExtractedRequirement & {
 
 export type AnalysisDetail = Analysis & {
   companyCheck: CompanyCheck | null;
+  opportunityAssessment: OpportunityAssessment | null;
   publicSourceChecks: PublicSourceCheck[];
   uploadedDocuments: UploadedDocument[];
   extractedRequirements: RequirementWithMatch[];
@@ -28,14 +31,16 @@ export type DashboardSnapshot = {
   reportsGenerated: number;
   recentAnalyses: Array<{
     id: string;
+    kind: AnalysisKind;
     caseName: string;
     agency: string;
     editalNumber: string;
     overallRisk: string;
     status: string;
     sessionDate: Date;
-    competitorCnpj: string;
+    competitorCnpj: string | null;
     companyName?: string;
+    procurementObject?: string;
   }>;
 };
 

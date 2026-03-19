@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
@@ -39,6 +39,10 @@ export default async function ReportPage({ params }: Params) {
 
   if (!analysis) {
     notFound();
+  }
+
+  if (analysis.kind === "OPPORTUNITY_SCOUT") {
+    redirect(`/opportunities/${analysis.id}/report`);
   }
 
   const snapshot = buildReportSnapshot(analysis);

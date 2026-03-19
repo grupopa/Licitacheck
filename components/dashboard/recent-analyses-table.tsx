@@ -1,8 +1,10 @@
+import type { Route } from "next";
 import Link from "next/link";
 
+import { getAnalysisDetailPath, getAnalysisKindLabel } from "@/lib/analysis";
+import { formatCompanyIdentifier, formatDate } from "@/lib/format";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatCompanyIdentifier, formatDate } from "@/lib/format";
 import type { DashboardSnapshot } from "@/types/domain";
 
 export function RecentAnalysesTable({
@@ -16,7 +18,8 @@ export function RecentAnalysesTable({
         <TableHeader className="bg-slate-50/90">
           <TableRow className="hover:bg-slate-50/90">
             <TableHead>Caso</TableHead>
-            <TableHead>Competidor</TableHead>
+            <TableHead>Tipo</TableHead>
+            <TableHead>Alvo da leitura</TableHead>
             <TableHead>Sessão</TableHead>
             <TableHead>Risco</TableHead>
             <TableHead>Status</TableHead>
@@ -34,13 +37,20 @@ export function RecentAnalysesTable({
                   </p>
                 </div>
               </TableCell>
+              <TableCell className="font-medium text-slate-700">
+                {getAnalysisKindLabel(analysis.kind)}
+              </TableCell>
               <TableCell>
                 <div className="space-y-1">
                   <p className="font-medium">
-                    {analysis.companyName ?? "Empresa em verificação"}
+                    {analysis.kind === "OPPORTUNITY_SCOUT"
+                      ? analysis.procurementObject ?? "Objeto ainda não estruturado"
+                      : analysis.companyName ?? "Empresa em verificação"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatCompanyIdentifier(analysis.competitorCnpj)}
+                    {analysis.kind === "OPPORTUNITY_SCOUT"
+                      ? "Leitura do edital e do termo"
+                      : formatCompanyIdentifier(analysis.competitorCnpj)}
                   </p>
                 </div>
               </TableCell>
@@ -55,7 +65,7 @@ export function RecentAnalysesTable({
               </TableCell>
               <TableCell className="text-right">
                 <Link
-                  href={`/analyses/${analysis.id}`}
+                  href={getAnalysisDetailPath(analysis.kind, analysis.id) as Route}
                   className="text-sm font-semibold text-primary transition-colors hover:text-primary/80"
                 >
                   Abrir caso

@@ -24,6 +24,7 @@ import {
   extractTextFromFile,
   hasMeaningfulExtractedText
 } from "@/server/services/extraction/pdf-text-extractor";
+import { opportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import {
@@ -34,6 +35,7 @@ import type { AnalysisDetail, DashboardSnapshot } from "@/types/domain";
 
 const detailInclude = {
   companyCheck: true,
+  opportunityAssessment: true,
   publicSourceChecks: {
     orderBy: {
       checkedAt: "desc" as const
@@ -95,7 +97,8 @@ export async function getDashboardSnapshot(userId: string): Promise<DashboardSna
         },
         take: 5,
         include: {
-          companyCheck: true
+          companyCheck: true,
+          opportunityAssessment: true
         }
       })
     ]);
@@ -106,6 +109,7 @@ export async function getDashboardSnapshot(userId: string): Promise<DashboardSna
     reportsGenerated,
     recentAnalyses: recentAnalyses.map((analysis) => ({
       id: analysis.id,
+      kind: analysis.kind,
       caseName: analysis.caseName,
       agency: analysis.agency,
       editalNumber: analysis.editalNumber,
@@ -113,7 +117,8 @@ export async function getDashboardSnapshot(userId: string): Promise<DashboardSna
       status: analysis.status,
       sessionDate: analysis.sessionDate,
       competitorCnpj: analysis.competitorCnpj,
-      companyName: analysis.companyCheck?.companyName
+      companyName: analysis.companyCheck?.companyName,
+      procurementObject: analysis.opportunityAssessment?.procurementObject ?? undefined
     }))
   };
 }
@@ -179,6 +184,50 @@ export async function createAnalysis(
   return analysis;
 }
 
+export async function createOpportunityAnalysis(
+  userId: string,
+  input: {
+    caseName: string;
+    agency: string;
+    editalNumber: string;
+    sessionDate: string;
+    notes?: string;
+  }
+) {
+  const usage = await countAnalysesInCurrentPeriod(userId);
+
+  if (usage.count >= usage.subscription.plan.analysesPerMonth) {
+    throw new AppError({
+      message:
+        "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.",
+      code: "PLAN_ANALYSIS_LIMIT_REACHED",
+      statusCode: 403
+    });
+  }
+
+  analysisLogger.info("Creating opportunity analysis.", {
+    userId,
+    caseName: input.caseName
+  });
+
+  const analysis = await prisma.analysis.create({
+    data: {
+      userId,
+      kind: "OPPORTUNITY_SCOUT",
+      caseName: input.caseName,
+      agency: input.agency,
+      editalNumber: input.editalNumber,
+      sessionDate: new Date(input.sessionDate),
+      notes: input.notes,
+      status: "OPEN"
+    }
+  });
+
+  await refreshReport(userId, analysis.id);
+
+  return analysis;
+}
+
 export async function getReportsIndex(userId: string) {
   return prisma.generatedReport.findMany({
     where: {
@@ -194,8 +243,30 @@ export async function getReportsIndex(userId: string) {
     include: {
       analysis: {
         include: {
-          companyCheck: true
+          companyCheck: true,
+          opportunityAssessment: true
         }
+      }
+    }
+  });
+}
+
+export async function listOpportunityAnalyses(userId: string) {
+  return prisma.analysis.findMany({
+    where: {
+      userId,
+      kind: "OPPORTUNITY_SCOUT"
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    include: {
+      opportunityAssessment: true,
+      generatedReports: {
+        orderBy: {
+          createdAt: "desc"
+        },
+        take: 1
       }
     }
   });
@@ -203,6 +274,11 @@ export async function getReportsIndex(userId: string) {
 
 export async function refreshCompanyCheck(userId: string, analysisId: string) {
   const analysis = await getAnalysisOrThrow(userId, analysisId);
+
+  if (analysis.kind !== "COMPETITOR_REVIEW" || !analysis.competitorCnpj) {
+    return;
+  }
+
   const result = await companyCheckService.run(analysis.competitorCnpj);
 
   const companyCheck = await prisma.companyCheck.upsert({
@@ -413,8 +489,6 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     analysisId
   });
 
-  await getAnalysisOrThrow(userId, analysisId);
-
   const initialAnalysis = await prisma.analysis.findFirstOrThrow({
     where: {
       id: analysisId,
@@ -422,11 +496,15 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     },
     include: {
       uploadedDocuments: true,
-      extractedRequirements: true
+      extractedRequirements: true,
+      opportunityAssessment: true
     }
   });
 
-  await refreshCompanyCheck(userId, analysisId);
+  if (initialAnalysis.kind === "COMPETITOR_REVIEW") {
+    await refreshCompanyCheck(userId, analysisId);
+  }
+
   await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
 
   const analysis = await prisma.analysis.findFirstOrThrow({
@@ -436,24 +514,28 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     },
     include: {
       uploadedDocuments: true,
-      extractedRequirements: true
+      extractedRequirements: true,
+      opportunityAssessment: true
     }
   });
 
   const editalText = analysis.uploadedDocuments
-    .filter(
-      (document) =>
-        document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
-    )
+    .filter((document) => document.bucket === "EDITAL")
     .map((document) => document.extractedText)
     .filter((text): text is string => Boolean(text))
     .join("\n");
+  const termText = analysis.uploadedDocuments
+    .filter((document) => document.bucket === "TERMO_REFERENCIA")
+    .map((document) => document.extractedText)
+    .filter((text): text is string => Boolean(text))
+    .join("\n");
+  const referenceText = [editalText, termText].filter(Boolean).join("\n");
 
   const manualRequirements = analysis.extractedRequirements.filter(
     (requirement) => requirement.manualEdited
   );
-  const detectedRequirements = editalText
-    ? extractRequirementsFromText(editalText)
+  const detectedRequirements = referenceText
+    ? extractRequirementsFromText(referenceText)
     : [];
 
   await prisma.requirementMatch.deleteMany({
@@ -491,7 +573,8 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     },
     include: {
       uploadedDocuments: true,
-      extractedRequirements: true
+      extractedRequirements: true,
+      opportunityAssessment: true
     }
   });
 
@@ -516,28 +599,69 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     });
   }
 
-  const nonCompliantCount = evaluations.filter(
-    (evaluation) => evaluation.status === "NON_COMPLIANT"
-  ).length;
-  const manualReviewCount = evaluations.filter(
-    (evaluation) => evaluation.status === "MANUAL_REVIEW"
-  ).length;
+  let overallRisk: "LOW" | "MEDIUM" | "HIGH";
+  let status: AnalysisStatus;
 
-  const hasRequirements = freshAnalysis.extractedRequirements.length > 0;
-  const overallRisk =
-    !hasRequirements
-      ? freshAnalysis.overallRisk
-      : nonCompliantCount >= 2 || manualReviewCount >= 3
-        ? "HIGH"
-        : nonCompliantCount > 0 || manualReviewCount > 0
-          ? "MEDIUM"
-          : "LOW";
-  const status: AnalysisStatus =
-    !hasRequirements
-      ? "OPEN"
-      : nonCompliantCount > 0 || manualReviewCount > 0
-        ? "PENDING_REVIEW"
-        : "COMPLETED";
+  if (freshAnalysis.kind === "OPPORTUNITY_SCOUT") {
+    const opportunityResult = await opportunityAssessmentService.assess({
+      editalText,
+      termText,
+      requirements: freshAnalysis.extractedRequirements
+    });
+
+    await prisma.opportunityAssessment.upsert({
+      where: {
+        analysisId
+      },
+      create: {
+        analysisId,
+        procurementObject: opportunityResult.procurementObject,
+        procurementContext: opportunityResult.procurementContext,
+        competitionLevel: opportunityResult.competitionLevel,
+        competitionSummary: opportunityResult.competitionSummary,
+        estimatedTotalValueCents: opportunityResult.estimatedTotalValueCents,
+        itemsSnapshot: toPrismaJsonValue(opportunityResult.items),
+        pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
+        clarificationPoints: toPrismaJsonValue(opportunityResult.clarificationPoints),
+        impugnationPoints: toPrismaJsonValue(opportunityResult.impugnationPoints),
+        strategyActions: toPrismaJsonValue(opportunityResult.strategyActions),
+        requiredDocumentHighlights: toPrismaJsonValue(
+          opportunityResult.requiredDocumentHighlights
+        ),
+        technicalQualificationNote: opportunityResult.technicalQualificationNote
+      },
+      update: {
+        procurementObject: opportunityResult.procurementObject,
+        procurementContext: opportunityResult.procurementContext,
+        competitionLevel: opportunityResult.competitionLevel,
+        competitionSummary: opportunityResult.competitionSummary,
+        estimatedTotalValueCents: opportunityResult.estimatedTotalValueCents,
+        itemsSnapshot: toPrismaJsonValue(opportunityResult.items),
+        pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
+        clarificationPoints: toPrismaJsonValue(opportunityResult.clarificationPoints),
+        impugnationPoints: toPrismaJsonValue(opportunityResult.impugnationPoints),
+        strategyActions: toPrismaJsonValue(opportunityResult.strategyActions),
+        requiredDocumentHighlights: toPrismaJsonValue(
+          opportunityResult.requiredDocumentHighlights
+        ),
+        technicalQualificationNote: opportunityResult.technicalQualificationNote
+      }
+    });
+
+    ({ overallRisk, status } = resolveOpportunityOutcome({
+      overallRisk: freshAnalysis.overallRisk,
+      requirementCount: freshAnalysis.extractedRequirements.length,
+      evaluations,
+      opportunityResult,
+      referenceText
+    }));
+  } else {
+    ({ overallRisk, status } = resolveCompetitorOutcome({
+      overallRisk: freshAnalysis.overallRisk,
+      requirementCount: freshAnalysis.extractedRequirements.length,
+      evaluations
+    }));
+  }
 
   await prisma.analysis.update({
     where: {
@@ -554,6 +678,87 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   return {
     manualRequirements,
     evaluations
+  };
+}
+
+function resolveCompetitorOutcome(input: {
+  overallRisk: "LOW" | "MEDIUM" | "HIGH";
+  requirementCount: number;
+  evaluations: Array<{
+    status: "COMPLIANT" | "PARTIALLY_COMPLIANT" | "NON_COMPLIANT" | "MANUAL_REVIEW";
+  }>;
+}) {
+  const nonCompliantCount = input.evaluations.filter(
+    (evaluation) => evaluation.status === "NON_COMPLIANT"
+  ).length;
+  const manualReviewCount = input.evaluations.filter(
+    (evaluation) => evaluation.status === "MANUAL_REVIEW"
+  ).length;
+  const hasRequirements = input.requirementCount > 0;
+
+  return {
+    overallRisk:
+      !hasRequirements
+        ? input.overallRisk
+        : nonCompliantCount >= 2 || manualReviewCount >= 3
+          ? "HIGH"
+          : nonCompliantCount > 0 || manualReviewCount > 0
+            ? "MEDIUM"
+            : "LOW",
+    status:
+      !hasRequirements
+        ? "OPEN"
+        : nonCompliantCount > 0 || manualReviewCount > 0
+          ? "PENDING_REVIEW"
+          : "COMPLETED"
+  } satisfies {
+    overallRisk: "LOW" | "MEDIUM" | "HIGH";
+    status: AnalysisStatus;
+  };
+}
+
+function resolveOpportunityOutcome(input: {
+  overallRisk: "LOW" | "MEDIUM" | "HIGH";
+  requirementCount: number;
+  evaluations: Array<{
+    status: "COMPLIANT" | "PARTIALLY_COMPLIANT" | "NON_COMPLIANT" | "MANUAL_REVIEW";
+  }>;
+  opportunityResult: Awaited<ReturnType<typeof opportunityAssessmentService.assess>>;
+  referenceText: string;
+}) {
+  const nonCompliantCount = input.evaluations.filter(
+    (evaluation) => evaluation.status === "NON_COMPLIANT"
+  ).length;
+  const manualReviewCount = input.evaluations.filter(
+    (evaluation) => evaluation.status === "MANUAL_REVIEW"
+  ).length;
+  const clarificationCount = input.opportunityResult.clarificationPoints.length;
+  const impugnationCount = input.opportunityResult.impugnationPoints.length;
+  const hasRequirements = input.requirementCount > 0;
+  const hasSourceText = input.referenceText.trim().length > 0;
+
+  const overallRisk =
+    !hasSourceText && !hasRequirements
+      ? input.overallRisk
+      : impugnationCount > 0 || nonCompliantCount >= 2 || manualReviewCount >= 3
+        ? "HIGH"
+        : clarificationCount > 0 || nonCompliantCount > 0 || manualReviewCount > 0
+          ? "MEDIUM"
+          : "LOW";
+
+  const status: AnalysisStatus =
+    !hasSourceText && !hasRequirements
+      ? "OPEN"
+      : impugnationCount > 0 ||
+          clarificationCount > 0 ||
+          nonCompliantCount > 0 ||
+          manualReviewCount > 0
+        ? "PENDING_REVIEW"
+        : "COMPLETED";
+
+  return {
+    overallRisk,
+    status
   };
 }
 
@@ -576,29 +781,37 @@ export async function refreshReport(userId: string, analysisId: string) {
       }
     : snapshot;
   const reportSummary = aiInsight?.executiveSummary ?? snapshot.summary;
+  const reportTitle =
+    detail.kind === "OPPORTUNITY_SCOUT"
+      ? `Relatório de oportunidade - ${detail.caseName}`
+      : `Relatório - ${detail.caseName}`;
+  const reportPath =
+    detail.kind === "OPPORTUNITY_SCOUT"
+      ? `/opportunities/${analysisId}/report`
+      : `/analyses/${analysisId}/report`;
 
   return prisma.generatedReport.upsert({
     where: {
       analysisId_title: {
         analysisId,
-        title: `Relatório - ${detail.caseName}`
+        title: reportTitle
       }
     },
     create: {
       analysisId,
-      title: `Relatório - ${detail.caseName}`,
+      title: reportTitle,
       status: "READY",
       summary: reportSummary,
       contentSnapshot: toPrismaJsonValue(contentSnapshot),
       generatedAt: new Date(),
-      storagePath: `/analyses/${analysisId}/report`
+      storagePath: reportPath
     },
     update: {
       status: "READY",
       summary: reportSummary,
       contentSnapshot: toPrismaJsonValue(contentSnapshot),
       generatedAt: new Date(),
-      storagePath: `/analyses/${analysisId}/report`
+      storagePath: reportPath
     }
   });
 }
