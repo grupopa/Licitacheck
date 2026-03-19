@@ -52,7 +52,31 @@ const MARKET_STOPWORDS = new Set([
   "sistema",
   "sistemas",
   "kit",
-  "kits"
+  "kits",
+  "suporte",
+  "tecnico",
+  "tecnica",
+  "implantacao",
+  "implantacoes",
+  "ajudar",
+  "hora",
+  "horas",
+  "dia",
+  "dias",
+  "mes",
+  "meses",
+  "qualidade",
+  "fabricante",
+  "modelo",
+  "itemreferencia",
+  "referencia",
+  "videos",
+  "video",
+  "alta",
+  "baixo",
+  "principal",
+  "anexo",
+  "apendice"
 ]);
 
 const TOKEN_EQUIVALENCE_GROUPS = [
@@ -341,9 +365,13 @@ export function expandOpportunityMarketTokens(tokens: string[]) {
 }
 
 export function buildOpportunityMarketTokens(value: string) {
-  const baseTokens = extractMeaningfulTokens(value, MARKET_STOPWORDS, 3).slice(0, 24);
+  const baseTokens = buildOpportunityCoreTokens(value);
 
   return uniqueValues(expandOpportunityMarketTokens(baseTokens));
+}
+
+export function buildOpportunityCoreTokens(value: string) {
+  return extractMeaningfulTokens(value, MARKET_STOPWORDS, 3).slice(0, 24);
 }
 
 export function resolveOpportunityMarketFamily(input: {
@@ -354,20 +382,24 @@ export function resolveOpportunityMarketFamily(input: {
   const context = input.context ?? "";
   const titleTokens = buildOpportunityMarketTokens(title);
   const contextTokens = buildOpportunityMarketTokens(context);
+  const titleCoreTokens = buildOpportunityCoreTokens(title);
+  const contextCoreTokens = buildOpportunityCoreTokens(context);
 
   const scoredFamilies = MARKET_FAMILY_DEFINITIONS.map((family) => {
     const familyTokens = uniqueValues(expandOpportunityMarketTokens(family.keywords));
     const matchedTokens = uniqueValues(
       titleTokens.filter((token) => familyTokens.includes(token))
     );
-    const titleHits = countOverlap(titleTokens, familyTokens);
-    const contextHits = countOverlap(contextTokens, familyTokens);
+    const titleHits = countOverlap(titleCoreTokens, familyTokens);
+    const contextHits = countOverlap(contextCoreTokens, familyTokens);
     const aliasHits = countPhraseHits(`${title} ${context}`, [...family.aliases, family.label]);
-    const score = titleHits * 3 + contextHits * 2 + aliasHits * 2;
+    const score = titleHits * 4 + Math.min(1, contextHits) + aliasHits * 2;
 
     return {
       family,
       matchedTokens,
+      titleHits,
+      contextHits,
       score
     };
   })
@@ -376,7 +408,12 @@ export function resolveOpportunityMarketFamily(input: {
 
   const bestMatch = scoredFamilies[0];
 
-  if (!bestMatch) {
+  if (
+    !bestMatch ||
+    (bestMatch.titleHits === 0 &&
+      bestMatch.matchedTokens.length === 0 &&
+      bestMatch.contextHits <= 1)
+  ) {
     return {
       familyKey: "manual_review",
       familyLabel: "Familia equivalente ainda indefinida",
@@ -393,7 +430,13 @@ export function resolveOpportunityMarketFamily(input: {
     familyLabel: bestMatch.family.label,
     familyAliases: bestMatch.family.aliases,
     matchedTokens: bestMatch.matchedTokens,
-    confidence: Math.min(0.46 + bestMatch.score * 0.06, 0.95),
+    confidence: Math.min(
+      0.38 +
+        bestMatch.titleHits * 0.12 +
+        Math.min(0.08, bestMatch.contextHits * 0.03) +
+        Math.min(0.12, bestMatch.matchedTokens.length * 0.04),
+      0.95
+    ),
     expandedTokens: uniqueValues([...titleTokens, ...contextTokens]),
     isFallback: false
   };

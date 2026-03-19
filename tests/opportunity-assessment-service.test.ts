@@ -113,4 +113,26 @@ describe("OpportunityAssessmentService", () => {
     expect(result.marketSourceSummary).toContain("referencias reais");
     expect(result.executiveStatus).toBe("PRIORIZAR");
   });
+
+  it("ignores tabular rows and support clauses that should not become market items", async () => {
+    const service = createService();
+    const result = await service.assess({
+      editalText: `
+        OBJETO: Contratacao de solucao de seguranca com appliance principal.
+      `,
+      termText: `
+        26077 UN 2 R$ 2.259,71 R$ 4.519,42
+        Suporte tecnico avancado 24 horas por dia para ajudar nas implantacoes
+        Item 1 - Appliance de seguranca de rede com firewall e gerenciamento central.
+        Quantidade: 2 unidades.
+      `,
+      requirements: []
+    });
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.itemLabel.toLowerCase()).toContain("appliance");
+    expect(result.items[0]?.itemLabel.toLowerCase()).not.toContain("26077");
+    expect(result.pricingInsights).toHaveLength(1);
+    expect(result.pricingInsights[0]?.itemTitle.toLowerCase()).toContain("appliance");
+  });
 });

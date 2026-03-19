@@ -11,7 +11,10 @@ import type {
   OpportunityProviderRegistry,
   PricingInsightResult
 } from "@/server/providers/interfaces/opportunity-providers";
-import { buildOpportunityMarketTokens } from "@/server/services/opportunity/opportunity-market-normalizer";
+import {
+  buildOpportunityCoreTokens,
+  buildOpportunityMarketTokens
+} from "@/server/services/opportunity/opportunity-market-normalizer";
 
 type OpportunityFinding = {
   title: string;
@@ -86,6 +89,27 @@ const QUANTITY_PATTERNS: RegExp[] = [
   /(?:total|consumo)\s*(?:estimado)?\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zcaeiou/.-]{1,24})?/i,
   /(\d{1,9}(?:[.,]\d{1,2})?)\s*(unidades?|un\.?|kits?|licencas?|meses?|horas?|postos?|equipamentos?|itens?|servicos?|caixas?|resmas?|toners?|usuarios?|tablets?|notebooks?|impressoras?|metros?|metros quadrados|m2|m²|lotes?)/i
 ];
+
+const ITEM_LOOKUP_STOPWORDS = new Set([
+  "suporte",
+  "tecnico",
+  "tecnica",
+  "implantacao",
+  "implantacoes",
+  "ajudar",
+  "hora",
+  "horas",
+  "dia",
+  "dias",
+  "mes",
+  "meses",
+  "qualidade",
+  "fabricante",
+  "referencia",
+  "atendimento",
+  "avancado",
+  "manutencao"
+]);
 
 const COMPETITION_WEIGHT: Record<OpportunityCompetitionLevel, number> = {
   LOW: 1,
@@ -175,6 +199,33 @@ function sanitizeItemLabel(text: string) {
   );
 }
 
+function looksLikeTabularPriceLine(line: string) {
+  const normalized = line.replace(/\s+/g, " ").trim();
+  const numericChunks = normalized.match(/\d+[.,]?\d*/g)?.length ?? 0;
+  const currencyChunks = normalized.match(/r\$\s*\d/gi)?.length ?? 0;
+  const alphaChunks =
+    normalized.match(/[a-zA-ZÀ-ÿ]{3,}/g)?.filter((value) => value.length >= 3).length ?? 0;
+
+  return (currencyChunks > 0 && numericChunks >= 4 && alphaChunks <= 2) || /^\d+\s+[a-z]{0,4}\s+\d+/i.test(normalized);
+}
+
+function isOperationalTimeClause(line: string) {
+  const normalized = normalizeSearchText(line);
+
+  return (
+    /(suporte|atendimento|garantia|implantacao|manutencao)/i.test(normalized) &&
+    /\b(\d{1,3})\s*(horas?|dias?|meses?)\b/i.test(normalized)
+  );
+}
+
+function hasDescriptiveItemContent(text: string) {
+  const tokens = buildOpportunityCoreTokens(text).filter(
+    (token) => !ITEM_LOOKUP_STOPWORDS.has(token)
+  );
+
+  return new Set(tokens).size >= 2;
+}
+
 function normalizeHeaderLabel(header: string | null, title: string) {
   if (!header) {
     return title;
@@ -215,6 +266,10 @@ function isMeaningfulStandaloneLine(line: string) {
     return false;
   }
 
+  if (looksLikeTabularPriceLine(line) || isOperationalTimeClause(line)) {
+    return false;
+  }
+
   const quantityData = extractQuantityData(line);
   const hasItemSignal = ITEM_CONTEXT_SIGNALS.some((signal) =>
     normalized.includes(normalizeSearchText(signal))
@@ -228,7 +283,7 @@ function isMeaningfulStandaloneLine(line: string) {
     return false;
   }
 
-  return hasItemSignal || normalized.split(" ").length >= 4;
+  return (hasItemSignal || normalized.split(" ").length >= 4) && hasDescriptiveItemContent(line);
 }
 
 function collectItemBlocks(text: string) {
@@ -316,6 +371,10 @@ function buildItemsFromText(text: string) {
       continue;
     }
 
+    if (looksLikeTabularPriceLine(titleSource) || !hasDescriptiveItemContent(titleSource)) {
+      continue;
+    }
+
     const label = normalizeHeaderLabel(block.header, truncate(titleSource, 150));
     const notes = [
       block.header
@@ -381,13 +440,37 @@ function extractProcurementContext(text: string) {
 }
 
 function mapItemsForProvider(items: OpportunityItemSnapshot[]): OpportunityItemInput[] {
-  return items.map((item) => ({
-    title: item.itemLabel,
-    normalizedTitle: normalizeSearchText(item.itemLabel),
-    quantity: item.quantity,
-    unit: item.unit,
-    keywords: buildOpportunityMarketTokens(item.itemLabel)
-  }));
+  return items
+    .filter((item) => isEligibleForMarketLookup(item))
+    .map((item) => ({
+      title: item.itemLabel,
+      normalizedTitle: normalizeSearchText(item.itemLabel),
+      quantity: item.quantity,
+      unit: item.unit,
+      keywords: buildOpportunityMarketTokens(item.itemLabel)
+    }));
+}
+
+function isEligibleForMarketLookup(item: OpportunityItemSnapshot) {
+  const normalized = normalizeSearchText(item.itemLabel);
+
+  if (looksLikeTabularPriceLine(item.itemLabel)) {
+    return false;
+  }
+
+  if (isOperationalTimeClause(item.itemLabel) && item.confidence < 0.86) {
+    return false;
+  }
+
+  if (!hasDescriptiveItemContent(item.itemLabel)) {
+    return false;
+  }
+
+  if (/^(suporte|servico|prestacao)\b/i.test(normalized) && item.confidence < 0.86) {
+    return false;
+  }
+
+  return true;
 }
 
 function buildClarificationPoints(
@@ -939,9 +1022,21 @@ export class OpportunityAssessmentService {
             }
           ]
     );
+    const marketLookupItems =
+      providerItems.length > 0
+        ? providerItems
+        : mapItemsForProvider([
+            {
+              itemLabel: procurementObject,
+              quantity: null,
+              unit: null,
+              confidence: 0.42,
+              notes: ["Objeto consolidado utilizado como fallback para leitura de mercado."]
+            }
+          ]);
     const pricingInsights = await this.providers.opportunityIntelligenceProvider.lookupMarketData({
       procurementObject,
-      items: providerItems
+      items: marketLookupItems
     });
     const clarificationPoints = buildClarificationPoints(combinedText, items, input.requirements);
     const impugnationPoints = buildImpugnationPoints(combinedText);

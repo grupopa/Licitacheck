@@ -7,6 +7,7 @@ import type {
   PricingInsightResult
 } from "@/server/providers/interfaces/opportunity-providers";
 import {
+  buildOpportunityCoreTokens,
   resolveOpportunityMarketFamily,
   summarizeOpportunityFamilyLabel
 } from "@/server/services/opportunity/opportunity-market-normalizer";
@@ -172,6 +173,7 @@ function resolveItemKeywords(item: OpportunityItemInput) {
 function matchCatalogFamily(procurementObject: string, item: OpportunityItemInput) {
   const normalizedObject = normalizeSearchText(procurementObject);
   const keywords = resolveItemKeywords(item);
+  const coreTokens = new Set(buildOpportunityCoreTokens(item.title));
   const resolvedFamily = resolveOpportunityMarketFamily({
     title: item.title,
     context: procurementObject
@@ -183,17 +185,23 @@ function matchCatalogFamily(procurementObject: string, item: OpportunityItemInpu
     const tokenHits = family.keywords.filter((keyword) =>
       keywords.has(normalizeSearchText(keyword))
     ).length;
+    const coreTokenHits = family.keywords.filter((keyword) =>
+      coreTokens.has(normalizeSearchText(keyword))
+    ).length;
     const familyBonus =
-      !resolvedFamily.isFallback && family.key === resolvedFamily.familyKey ? 5 : 0;
-    const score = titleHits * 3 + objectHits + tokenHits * 2 + familyBonus;
+      !resolvedFamily.isFallback && family.key === resolvedFamily.familyKey && coreTokenHits > 0
+        ? 2
+        : 0;
+    const score = titleHits * 4 + objectHits + tokenHits * 2 + coreTokenHits * 3 + familyBonus;
 
     return {
       family,
       score,
+      coreTokenHits,
       resolvedFamily
     };
   })
-    .filter((entry) => entry.score > 0)
+    .filter((entry) => entry.score > 0 && entry.coreTokenHits > 0)
     .sort((left, right) => right.score - left.score)[0];
 }
 

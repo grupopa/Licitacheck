@@ -10,6 +10,7 @@ import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
 import {
   type OpportunityMarketFamilyResolution,
+  buildOpportunityCoreTokens,
   buildOpportunityMarketTokens,
   resolveOpportunityMarketFamily,
   shareOpportunityFamily
@@ -99,6 +100,7 @@ type MatchedReference = {
 
 type PreparedInputItem = OpportunityItemInput & {
   family: OpportunityMarketFamilyResolution;
+  coreKeywords: string[];
   expandedKeywords: string[];
 };
 
@@ -258,12 +260,18 @@ function scoreContractItem(
   const label = normalizeSearchText(
     [contractItem.descricao, contractItem.informacaoComplementar].filter(Boolean).join(" ")
   );
+  const labelCoreTokens = buildOpportunityCoreTokens(label);
   const labelTokens = buildOpportunityMarketTokens(label);
   const labelFamily = resolveOpportunityMarketFamily({
-    title: label,
-    context: contract.objetoCompra
+    title: label
   });
+  const lexicalOverlap = countTokenOverlap(labelCoreTokens, itemInput.coreKeywords);
   const overlap = countTokenOverlap(labelTokens, itemInput.expandedKeywords);
+
+  if (lexicalOverlap === 0 && overlap < 2) {
+    return 0;
+  }
+
   const unitBonus =
     normalizeUnit(contractItem.unidadeMedida) &&
     normalizeUnit(contractItem.unidadeMedida) === normalizeUnit(itemInput.unit)
@@ -273,10 +281,11 @@ function scoreContractItem(
     itemInput.quantity && contractItem.quantidade && itemInput.quantity === contractItem.quantidade
       ? 1
       : 0;
-  const familyBonus = shareOpportunityFamily(itemInput.family, labelFamily) ? 4 : 0;
+  const familyBonus =
+    lexicalOverlap > 0 && shareOpportunityFamily(itemInput.family, labelFamily) ? 2 : 0;
   const homologationBonus = contractItem.temResultado ? 1 : 0;
 
-  return overlap * 3 + unitBonus + quantityBonus + familyBonus + homologationBonus;
+  return lexicalOverlap * 5 + Math.max(0, overlap - lexicalOverlap) * 2 + unitBonus + quantityBonus + familyBonus + homologationBonus;
 }
 
 async function fetchRecentContracts(modalityId: number) {
@@ -449,6 +458,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         title: item.title,
         context: input.procurementObject
       }),
+      coreKeywords: buildOpportunityCoreTokens(item.title),
       expandedKeywords: buildOpportunityMarketTokens([item.title, ...item.keywords].join(" "))
     }));
     const resultCache = new Map<string, Promise<PncpContractItemResult[]>>();
@@ -508,7 +518,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
             score: scoreContractItem(item, contract, contractItem)
           }))
         )
-        .filter((entry) => entry.score >= 2)
+        .filter((entry) => entry.score >= 5)
         .sort((left, right) => right.score - left.score)
         .slice(0, MAX_MATCHES_PER_ITEM);
 
