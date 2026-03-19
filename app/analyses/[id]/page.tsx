@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
@@ -33,56 +34,108 @@ export default async function AnalysisDetailPage({ params }: Params) {
   }
 
   const analysis = serializeAnalysis(detail);
+  const latestReport = analysis.generatedReports[0];
+  const latestInsight = latestReport?.aiInsight;
+  const requirementCount = analysis.extractedRequirements.length;
+  const documentCount = analysis.uploadedDocuments.length;
 
   return (
-    <div className="space-y-6">
-      <Card className="overflow-hidden bg-slate-900 text-white">
-        <CardContent className="grid gap-6 p-7 lg:grid-cols-[1.2fr_0.8fr]">
-          <div className="max-w-3xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">
-              Caso
-            </p>
-            <h2 className="mt-3 text-3xl font-semibold text-white md:text-[40px]">
-              {analysis.caseName}
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
+    <div className="space-y-5">
+      <section className="hero-panel px-7 py-7">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+          <div className="min-w-0">
+            <p className="panel-label">Caso em andamento</p>
+            <h2 className="mt-2 text-3xl font-semibold md:text-[38px]">{analysis.caseName}</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">
               {analysis.agency} • Edital {analysis.editalNumber} • Sessão em{" "}
               {formatDateTime(analysis.sessionDate)}
             </p>
-            <div className="mt-5">
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <QuickFact
+                label="Competidor"
+                value={formatCompanyIdentifier(analysis.competitorCnpj)}
+              />
+              <QuickFact label="Documentos" value={String(documentCount)} />
+              <QuickFact label="Requisitos" value={String(requirementCount)} />
+            </div>
+            {analysis.notes ? (
+              <div className="workspace-note mt-5 max-w-3xl">
+                <p className="panel-label">Observações do caso</p>
+                <p className="mt-2">{analysis.notes}</p>
+              </div>
+            ) : null}
+          </div>
+
+          <Card className="surface border-border/70 bg-white/82 shadow-none">
+            <CardContent className="grid gap-4 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="panel-label">Resumo operacional</p>
+                  <h3 className="mt-2 text-xl font-semibold">Leitura preliminar</h3>
+                </div>
+                <StatusBadge status={analysis.overallRisk} />
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <InlineMeta label="Status do caso" valueNode={<StatusBadge status={analysis.status} />} />
+                <InlineMeta label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
+                <InlineMeta
+                  label="Último relatório"
+                  value={latestReport?.generatedAt ? formatDateTime(latestReport.generatedAt) : "Ainda não gerado"}
+                />
+                <InlineMeta
+                  label="Síntese"
+                  value={latestInsight ? "Com apoio assistido local" : "Determinística"}
+                />
+              </div>
+
+              <div className="workspace-note">
+                <p className="panel-label">Próximo movimento</p>
+                <p className="mt-2">
+                  Reprocesse quando houver novos documentos ou quando quiser atualizar as consultas
+                  públicas, o checklist e a matriz de conformidade.
+                </p>
+              </div>
+
               <RerunAnalysisButton
                 analysisId={analysis.id}
-                variant="secondary"
                 size="lg"
-                className="w-full justify-center sm:w-auto"
-                errorClassName="text-slate-300"
+                className="w-full justify-center"
               />
-              <p className="mt-2 text-xs text-slate-400">
-                Atualiza consulta CNPJ, fontes públicas, requisitos extraídos e
-                matriz de conformidade.
-              </p>
-            </div>
-          </div>
-          <div className="grid gap-3 rounded-[28px] border border-white/10 bg-white/5 p-5">
-            <div className="flex items-center justify-between gap-3 rounded-[20px] border border-white/5 bg-black/10 px-4 py-3">
-              <span className="text-sm text-slate-300">Competidor</span>
-              <span className="font-semibold">
-                {formatCompanyIdentifier(analysis.competitorCnpj)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-[20px] border border-white/5 bg-black/10 px-4 py-3">
-              <span className="text-sm text-slate-300">Status</span>
-              <StatusBadge status={analysis.status} />
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-[20px] border border-white/5 bg-black/10 px-4 py-3">
-              <span className="text-sm text-slate-300">Risco</span>
-              <StatusBadge status={analysis.overallRisk} />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
 
       <AnalysisDetailTabs analysis={analysis} />
+    </div>
+  );
+}
+
+function QuickFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="workspace-stat-card-muted">
+      <p className="panel-label">{label}</p>
+      <p className="mt-2 text-base font-semibold text-slate-900">{value}</p>
+    </div>
+  );
+}
+
+function InlineMeta({
+  label,
+  value,
+  valueNode
+}: {
+  label: string;
+  value?: string;
+  valueNode?: ReactNode;
+}) {
+  return (
+    <div className="rounded-[22px] border border-border/70 bg-white/90 px-4 py-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+        {label}
+      </p>
+      <div className="mt-2 text-sm font-medium text-slate-900">{valueNode ?? value}</div>
     </div>
   );
 }

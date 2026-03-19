@@ -21,8 +21,7 @@ const requirementCategories = Object.entries(REQUIREMENT_CATEGORY_LABELS) as Arr
 
 export function RequirementsPanel({ analysis }: { analysis: AnalysisDetailView }) {
   const sourceDocuments = analysis.uploadedDocuments.filter(
-    (document) =>
-      document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
+    (document) => document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
   );
   const hasSourceDocuments = sourceDocuments.length > 0;
   const hasUnreadableSourceDocuments = sourceDocuments.some(
@@ -70,8 +69,8 @@ function RequirementCard({
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <Card>
-      <CardContent className="grid gap-5 p-6 lg:grid-cols-[1.1fr_0.9fr]">
+    <Card className="surface-strong">
+      <CardContent className="grid gap-5 p-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
@@ -84,25 +83,26 @@ function RequirementCard({
               </span>
             ) : null}
           </div>
+
           <div>
-            <h3 className="text-lg font-semibold">{requirement.title}</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <h3 className="text-lg font-semibold text-slate-950">{requirement.title}</h3>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">
               {requirement.description}
             </p>
           </div>
+
           {requirement.sourceExcerpt ? (
-            <div className="rounded-2xl border border-border bg-secondary/40 p-4 text-sm text-slate-700">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Trecho identificado
-              </p>
+            <div className="workspace-note">
+              <p className="panel-label">Trecho identificado</p>
               <p className="mt-2">{requirement.sourceExcerpt}</p>
             </div>
           ) : null}
+
           <ConfidenceIndicator value={requirement.confidence} />
         </div>
 
         <form
-          className="space-y-4 rounded-3xl border border-border bg-white/70 p-5"
+          className="space-y-4 rounded-[28px] border border-border/70 bg-secondary/25 p-5"
           onSubmit={(event) => {
             event.preventDefault();
             const formData = new FormData(event.currentTarget);
@@ -150,6 +150,7 @@ function RequirementCard({
               defaultValue={requirement.title}
             />
           </div>
+
           <div className="space-y-2">
             <Label htmlFor={`${requirement.id}-description`}>Descrição</Label>
             <Textarea
@@ -159,13 +160,14 @@ function RequirementCard({
               className="min-h-[110px]"
             />
           </div>
+
           <div className="space-y-2">
             <Label htmlFor={`${requirement.id}-category`}>Categoria</Label>
             <select
               id={`${requirement.id}-category`}
               name="category"
               defaultValue={requirement.category}
-              className="flex h-11 w-full rounded-2xl border border-input bg-white/80 px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               {requirementCategories.map(([value, label]) => (
                 <option key={value} value={value}>
@@ -174,18 +176,20 @@ function RequirementCard({
               ))}
             </select>
           </div>
+
           <div className="space-y-2">
             <Label htmlFor={`${requirement.id}-required`}>Obrigatoriedade</Label>
             <select
               id={`${requirement.id}-required`}
               name="isRequired"
               defaultValue={requirement.isRequired ? "true" : "false"}
-              className="flex h-11 w-full rounded-2xl border border-input bg-white/80 px-4 text-sm outline-none focus:ring-2 focus:ring-ring"
+              className="flex h-11 w-full rounded-[18px] border border-input bg-white/90 px-4 text-sm outline-none transition-colors focus:border-primary/40"
             >
               <option value="true">Obrigatório</option>
               <option value="false">Opcional</option>
             </select>
           </div>
+
           <Button type="submit" disabled={isPending}>
             {isPending ? "Salvando..." : "Salvar ajuste"}
           </Button>

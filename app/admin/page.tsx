@@ -1,5 +1,5 @@
-import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { AdminConsole } from "@/components/admin/admin-console";
+import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { requireCurrentAdmin } from "@/server/auth/session";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
 
@@ -13,17 +13,33 @@ export default async function AdminPage() {
     return <DatabaseUnavailableState />;
   }
 
+  const activePlans = data.plans.filter((plan) => plan.isActive).length;
+  const adminUsers = data.users.filter((user) => user.role === "ADMIN").length;
+  const subscribedUsers = data.users.filter((user) => user.subscription).length;
+  const totalAnalyses = data.users.reduce((total, user) => total + user.analysesCount, 0);
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <section className="hero-panel px-7 py-7">
-        <p className="panel-label">Administração</p>
-        <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950">
-          Console comercial e de acesso
-        </h1>
-        <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">
-          Atualize preços, conteúdo da landing page e permissões de usuários sem alterar o
-          código-fonte.
-        </p>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+          <div className="max-w-3xl">
+            <p className="panel-label">Administração</p>
+            <h1 className="mt-2 text-3xl font-semibold md:text-[38px]">
+              Console comercial e de acesso
+            </h1>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              Gerencie planos, conteúdo público e acesso de usuários sem poluir a operação do
+              produto com excesso de informação na mesma tela.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SummaryCard label="Planos ativos" value={String(activePlans)} />
+            <SummaryCard label="Usuários com plano" value={String(subscribedUsers)} />
+            <SummaryCard label="Administradores" value={String(adminUsers)} />
+            <SummaryCard label="Análises acumuladas" value={String(totalAnalyses)} />
+          </div>
+        </div>
       </section>
 
       <AdminConsole
@@ -71,6 +87,15 @@ export default async function AdminPage() {
             : null
         }))}
       />
+    </div>
+  );
+}
+
+function SummaryCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="workspace-stat-card-muted">
+      <p className="panel-label">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
     </div>
   );
 }

@@ -23,12 +23,13 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
   );
 
   return (
-    <Card>
+    <Card className="surface-strong">
       <CardHeader className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <CardTitle>Matriz de conformidade</CardTitle>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Regras determinísticas com linguagem de cautela para apoiar revisão
+          <p className="panel-label">Comparação determinística</p>
+          <CardTitle className="mt-2">Matriz de conformidade</CardTitle>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Regras explícitas com linguagem de cautela para apoiar revisão técnica e
             estratégica.
           </p>
         </div>
@@ -47,10 +48,10 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
             description="A matriz de conformidade será gerada depois que o edital for extraído e os requisitos forem identificados."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-hidden rounded-[28px] border border-border/70 bg-white/90">
             <Table>
-              <TableHeader>
-                <TableRow>
+              <TableHeader className="bg-slate-50/90">
+                <TableRow className="hover:bg-slate-50/90">
                   <TableHead>Requisito</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Documentos</TableHead>
@@ -92,7 +93,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-slate-700">
+                      <p className="text-sm leading-6 text-slate-700">
                         {requirement.requirementMatch?.explanation ??
                           "Requisito aguardando processamento."}
                       </p>

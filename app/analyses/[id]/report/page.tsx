@@ -69,32 +69,37 @@ export default async function ReportPage({ params }: Params) {
       (item) => `Item que requer revisão manual: ${item}`
     )
   ].slice(0, 8);
-  const aiSupportItems = aiInsight
-    ? [
-        ...aiInsight.criticalFindings.map((item) => `Achado prioritário: ${item}`),
-        ...aiInsight.appealSupportPoints.map(
-          (item) => `Possível linha de aprofundamento: ${item}`
-        ),
-        ...aiInsight.nextSteps.map((item) => `Próximo passo sugerido: ${item}`)
-      ].slice(0, 8)
-    : [];
 
   return (
     <ReportViewportShell
-      className="w-full space-y-6 px-3 pb-8 sm:px-4 lg:px-6"
+      className="mx-auto w-full max-w-[1180px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6"
       matrixStats={matrixStats}
     >
-      <div className="flex flex-col justify-between gap-3 print:hidden md:flex-row md:items-center">
-        <Button asChild variant="outline">
-          <Link href={`/analyses/${analysis.id}`} className="gap-2">
-            <ArrowLeft className="h-4 w-4" />
-            Voltar para o caso
-          </Link>
-        </Button>
-        <ReportPrintToolbar />
-      </div>
+      <section className="workspace-intro print:hidden">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <p className="panel-label">Relatório do caso</p>
+            <h1 className="mt-2 text-2xl font-semibold md:text-[32px]">
+              Versão para impressão e compartilhamento
+            </h1>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">
+              Use esta visualização para revisar o caso com menos ruído, compartilhar internamente
+              e salvar em PDF com uma estrutura mais limpa.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href={`/analyses/${analysis.id}`} className="gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                Voltar para o caso
+              </Link>
+            </Button>
+            <ReportPrintToolbar />
+          </div>
+        </div>
+      </section>
 
-      <article className="report-document surface-strong rounded-[32px] p-5 sm:p-8 print:rounded-none print:border-none print:bg-white print:p-0 print:shadow-none">
+      <article className="report-document surface rounded-[34px] p-5 sm:p-8 print:rounded-none print:border-none print:bg-white print:p-0 print:shadow-none">
         <header className="report-header-panel print-section">
           <div className="flex flex-col gap-6 border-b border-border/80 pb-6 md:flex-row md:items-start md:justify-between">
             <div className="max-w-4xl">
@@ -161,7 +166,7 @@ export default async function ReportPage({ params }: Params) {
           </div>
         </header>
 
-        <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.1fr_0.9fr]">
+        <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.08fr_0.92fr]">
           <ReportSection eyebrow="Resumo executivo" title={executiveTitle}>
             <div className="space-y-4">
               {executiveParagraphs.map((paragraph) => (
@@ -170,24 +175,6 @@ export default async function ReportPage({ params }: Params) {
                 </p>
               ))}
             </div>
-
-            {aiInsight?.evidenceHighlights?.length ? (
-              <div className="mt-5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  Sinais que sustentam a leitura
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {aiInsight.evidenceHighlights.map((item) => (
-                    <span
-                      key={item}
-                      className="rounded-full border border-border/70 bg-secondary/40 px-3 py-1.5 text-xs text-slate-700"
-                    >
-                      {item}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
 
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <InfoCallout
@@ -201,13 +188,31 @@ export default async function ReportPage({ params }: Params) {
                 label="Encaminhamento sugerido"
                 value={
                   aiInsight?.recommendedAction ??
-                  "Priorize conferência dos itens não conformes e dos documentos com validade ou aderência incertas."
+                  "Priorize a conferência dos itens não conformes e dos documentos com validade ou aderência incertas."
                 }
               />
             </div>
+
+            {aiInsight?.evidenceHighlights?.length ? (
+              <div className="mt-5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                  Sinais que sustentam a síntese
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {aiInsight.evidenceHighlights.map((item) => (
+                    <span
+                      key={item}
+                      className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1.5 text-xs text-slate-700"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </ReportSection>
 
-          <ReportSection eyebrow="Síntese crítica" title="Indicadores prioritários">
+          <ReportSection eyebrow="Sumário crítico" title="Indicadores prioritários">
             <div className="grid gap-3 sm:grid-cols-3">
               <FindingBox
                 label="Itens críticos"
@@ -244,7 +249,7 @@ export default async function ReportPage({ params }: Params) {
         </section>
 
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1fr]">
-          <ReportSection eyebrow="Revisão documental" title="Pendências e focos de revisão">
+          <ReportSection eyebrow="Revisão documental" title="Pendências e revisão manual">
             <SubsectionList
               title="Pendências documentais"
               items={
@@ -305,10 +310,7 @@ export default async function ReportPage({ params }: Params) {
                       : ["Nenhuma ação complementar foi sugerida."]
                   }
                 />
-                <SubsectionList
-                  title="Nota de cautela"
-                  items={[aiInsight.cautionNote]}
-                />
+                <SubsectionList title="Nota de cautela" items={[aiInsight.cautionNote]} />
               </div>
             </ReportSection>
           </section>
@@ -316,7 +318,7 @@ export default async function ReportPage({ params }: Params) {
 
         <section className="mt-6 print-page-break">
           <ReportSection eyebrow="Matriz" title="Matriz de requisitos e conformidade">
-            <div className="report-matrix-scroll rounded-[24px] border border-border/80 bg-white">
+            <div className="report-matrix-scroll rounded-[24px] border border-border/70 bg-white">
               <table className="report-matrix-table print-table-compact w-full text-sm">
                 <colgroup>
                   <col style={{ width: "var(--report-col-category, 16%)" }} />
@@ -672,7 +674,7 @@ function SourceReportCard({
     : [];
 
   return (
-    <div className="report-source-card rounded-[20px] border border-border/70 bg-white px-4 py-4">
+    <div className="report-source-card">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">

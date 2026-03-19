@@ -21,72 +21,52 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="hero-panel px-7 py-7">
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+    <div className="space-y-5">
+      <section className="surface px-7 py-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
-            <p className="panel-label">Visão operacional</p>
-            <h2 className="mt-3 text-3xl font-semibold md:text-[40px]">
-              Panorama das análises de licitação
+            <p className="panel-label">Painel operacional</p>
+            <h2 className="mt-2 text-2xl font-semibold md:text-[34px]">
+              Panorama das análises em andamento
             </h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground md:text-[15px]">
-              Acompanhe casos em revisão, relatórios emitidos e movimentações recentes da
-              operação em um painel único.
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Veja prioridades, relatórios emitidos e casos recentes sem repetir informação no topo
+              da página.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild size="lg">
+            <Button asChild>
               <Link href="/analyses/new" className="gap-2">
                 Criar análise
                 <PlusCircle className="h-4 w-4" />
               </Link>
             </Button>
-            <Button asChild variant="outline" size="lg">
+            <Button asChild variant="outline">
               <Link href="/reports">Abrir relatórios</Link>
             </Button>
           </div>
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 lg:grid-cols-3">
         <StatCard
           title="Total de análises"
           value={String(snapshot.totalAnalyses)}
-          description="Casos ativos e concluídos na base operacional."
+          description="Casos ativos e concluídos monitorados pela operação."
           icon={ClipboardList}
         />
         <StatCard
           title="Revisões pendentes"
           value={String(snapshot.pendingReviews)}
-          description="Casos com itens que requerem leitura estratégica."
+          description="Itens que pedem leitura estratégica e validação humana."
           icon={AlertTriangle}
         />
         <StatCard
           title="Relatórios gerados"
           value={String(snapshot.reportsGenerated)}
-          description="Relatórios disponíveis para impressão e sustentação interna."
+          description="Relatórios disponíveis para sustentação interna e impressão."
           icon={FileText}
         />
-        <Card className="overflow-hidden bg-slate-900 text-white">
-          <CardHeader>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">
-              Ação rápida
-            </p>
-            <CardTitle className="text-white">Abrir novo caso</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm leading-6 text-slate-300">
-              Inicie uma nova análise para consultar CNPJ, subir documentos e gerar matriz de
-              conformidade.
-            </p>
-            <Button asChild variant="secondary">
-              <Link href="/analyses/new" className="gap-2">
-                Criar análise
-                <PlusCircle className="h-4 w-4" />
-              </Link>
-            </Button>
-          </CardContent>
-        </Card>
       </section>
 
       <section className="surface-strong p-7">
@@ -94,6 +74,9 @@ export default async function DashboardPage() {
           <div>
             <p className="panel-label">Últimos casos</p>
             <h2 className="mt-2 text-2xl font-semibold">Análises recentes</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              Entre nos casos mais recentes para revisar documentos, conformidade e relatório.
+            </p>
           </div>
           <Button asChild variant="outline">
             <Link href="/analyses/new">Nova análise</Link>
@@ -109,6 +92,25 @@ export default async function DashboardPage() {
           />
         )}
       </section>
+
+      <Card className="surface overflow-hidden">
+        <CardHeader className="pb-3">
+          <p className="panel-label">Próximo passo</p>
+          <CardTitle className="mt-2 text-xl">Abrir um novo caso de diligência</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+            Inicie uma nova análise para consultar CNPJ, enviar documentos de habilitação e gerar a
+            matriz de conformidade do edital.
+          </p>
+          <Button asChild>
+            <Link href="/analyses/new" className="gap-2">
+              Criar análise
+              <PlusCircle className="h-4 w-4" />
+            </Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }
