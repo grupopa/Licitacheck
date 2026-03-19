@@ -4,7 +4,7 @@ import { defineConfig, env } from "prisma/config";
 
 loadEnv();
 
-if (!process.env.DATABASE_URL) {
+if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
   loadEnv({ path: ".env.example" });
 }
 
