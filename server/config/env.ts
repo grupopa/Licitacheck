@@ -7,6 +7,9 @@ if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
   loadEnv({ path: ".env.example" });
 }
 
+const allowBuildWithoutDatabaseUrl = process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true";
+const buildDatabaseUrlPlaceholder = "postgresql://build:build@localhost:5432/build?schema=public";
+
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
 const defaultLocalStorageDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/uploads`
@@ -80,7 +83,9 @@ const serverEnvSchema = z.object({
 
 const parsed = serverEnvSchema.safeParse({
   NODE_ENV: process.env.NODE_ENV,
-  DATABASE_URL: process.env.DATABASE_URL,
+  DATABASE_URL:
+    process.env.DATABASE_URL ||
+    (allowBuildWithoutDatabaseUrl ? buildDatabaseUrlPlaceholder : undefined),
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
