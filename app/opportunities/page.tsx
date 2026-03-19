@@ -43,7 +43,7 @@ export default async function OpportunitiesPage() {
             </p>
           </div>
           <Button asChild>
-            <Link href="/opportunities/new">Nova oportunidade</Link>
+            <Link href="/opportunities/new">Enviar edital</Link>
           </Button>
         </div>
       </section>
@@ -58,7 +58,7 @@ export default async function OpportunitiesPage() {
             <EmptyState
               icon={BriefcaseBusiness}
               title="Nenhuma oportunidade aberta"
-              description="Abra uma nova leitura para enviar edital, termo de referencia e avaliar se vale participar do certame."
+              description="Envie edital e termo de referencia para gerar a leitura automatica e decidir se vale entrar no certame."
             />
           ) : (
             <div className="overflow-hidden rounded-[30px] border border-border/80 bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
@@ -163,7 +163,7 @@ export default async function OpportunitiesPage() {
           </p>
           <Button asChild variant="outline">
             <Link href="/opportunities/new" className="gap-2">
-              Abrir oportunidade
+              Enviar edital
               <FileSearch2 className="h-4 w-4" />
             </Link>
           </Button>

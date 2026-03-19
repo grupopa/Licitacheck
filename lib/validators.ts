@@ -74,6 +74,42 @@ export const newOpportunityAnalysisSchema = z.object({
     .or(z.literal(""))
 });
 
+export const opportunityQuickIntakeSchema = z.object({
+  caseName: z
+    .string()
+    .trim()
+    .max(160, "Use até 160 caracteres no nome do caso.")
+    .optional()
+    .or(z.literal("")),
+  agency: z
+    .string()
+    .trim()
+    .max(160, "Use até 160 caracteres no nome do órgão.")
+    .optional()
+    .or(z.literal("")),
+  editalNumber: z
+    .string()
+    .trim()
+    .max(60, "Use até 60 caracteres no número do edital.")
+    .optional()
+    .or(z.literal("")),
+  sessionDate: z
+    .string()
+    .trim()
+    .refine(
+      (value) => value.length === 0 || !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de sessão válida."
+    )
+    .optional()
+    .or(z.literal("")),
+  notes: z
+    .string()
+    .trim()
+    .max(4000, "Use até 4.000 caracteres nas observações.")
+    .optional()
+    .or(z.literal(""))
+});
+
 export const loginSchema = z.object({
   email: z.string().trim().email("Informe um e-mail válido."),
   password: z.string().min(1, "Informe sua senha.")

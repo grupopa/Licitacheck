@@ -122,7 +122,7 @@ export default async function LandingPage() {
                 <FeatureTile
                   icon={BriefcaseBusiness}
                   title="Leitura de oportunidade"
-                  description="Objeto, itens, lotes, habilitacao, sinais de esclarecimento e impugnacao."
+                  description="Upload de edital e termo com leitura automatica de objeto, itens, lotes, habilitacao e sinais de esclarecimento."
                 />
                 <FeatureTile
                   icon={LineChart}
@@ -191,7 +191,7 @@ export default async function LandingPage() {
             <ValueCard
               icon={FileCheck2}
               title="Objeto, itens e lotes"
-              description="Extracao de escopo, quantitativos e unidades para acelerar composicao de proposta e leitura do termo."
+              description="Upload-first para extrair escopo, quantitativos e unidades logo na entrada, sem formulario longo."
             />
             <ValueCard
               icon={LineChart}
@@ -221,18 +221,18 @@ export default async function LandingPage() {
           <div className="grid gap-5 lg:grid-cols-4">
             <StepCard
               step="01"
-              title="Abra o caso"
-              description="Cadastre orgao, edital, sessao e escolha entre diligencia do concorrente ou leitura de oportunidade."
+              title="Envie o edital"
+              description="Comece subindo edital e termo. O sistema tenta preencher caso, orgao, edital e sessao automaticamente."
             />
             <StepCard
               step="02"
-              title="Envie os arquivos"
-              description="Suba edital, termo de referencia, certidoes, atestados e evidencias para o motor estruturar a leitura."
+              title="Revise a leitura"
+              description="Confira itens, lotes, habilitacao, historico de mercado e pontos de esclarecimento sem preencher formulario longo."
             />
             <StepCard
               step="03"
-              title="Revise a leitura"
-              description="Ajuste checklist, valide familias de item, confira base de mercado e trate pontos de esclarecimento."
+              title="Ajuste se precisar"
+              description="Se algum dado vier incompleto, refine manualmente campos, familias de item e evidencias documentais."
             />
             <StepCard
               step="04"

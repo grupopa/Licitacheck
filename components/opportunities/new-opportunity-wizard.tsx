@@ -1,302 +1,343 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
-import { useForm, useWatch } from "react-hook-form";
-import type { z } from "zod";
+import { FileText, Sparkles, UploadCloud } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
-import { newOpportunityAnalysisSchema } from "@/lib/validators";
-
-type FormValues = z.infer<typeof newOpportunityAnalysisSchema>;
-
-const steps = [
-  {
-    id: "caso",
-    title: "Identificação da oportunidade",
-    description: "Defina o órgão, o edital e a data da disputa."
-  },
-  {
-    id: "escopo",
-    title: "Escopo da leitura",
-    description: "Registre o foco da análise e prepare a carga de edital e termo."
-  },
-  {
-    id: "confirmacao",
-    title: "Confirmação",
-    description: "Confira os dados antes de abrir a oportunidade."
-  }
-];
 
 export function NewOpportunityWizard() {
   const router = useRouter();
-  const [stepIndex, setStepIndex] = useState(0);
+  const editalInputRef = useRef<HTMLInputElement | null>(null);
+  const termInputRef = useRef<HTMLInputElement | null>(null);
+  const [editalFiles, setEditalFiles] = useState<File[]>([]);
+  const [termFiles, setTermFiles] = useState<File[]>([]);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const form = useForm<FormValues>({
-    resolver: zodResolver(newOpportunityAnalysisSchema),
-    defaultValues: {
-      caseName: "",
-      agency: "",
-      editalNumber: "",
-      sessionDate: "",
-      notes: ""
-    }
-  });
-  const values = useWatch({
-    control: form.control
+  const [formValues, setFormValues] = useState({
+    caseName: "",
+    agency: "",
+    editalNumber: "",
+    sessionDate: "",
+    notes: ""
   });
 
-  const nextStep = async () => {
-    const fields =
-      stepIndex === 0
-        ? ["caseName", "agency", "editalNumber", "sessionDate"]
-        : ["notes"];
-    const isValid = await form.trigger(fields as Array<keyof FormValues>);
+  const totalFiles = editalFiles.length + termFiles.length;
 
-    if (isValid) {
-      setStepIndex((current) => Math.min(current + 1, steps.length - 1));
+  const updateField = (field: keyof typeof formValues, value: string) => {
+    setFormValues((current) => ({
+      ...current,
+      [field]: value
+    }));
+  };
+
+  const submit = () => {
+    if (totalFiles === 0) {
+      setMessage("Envie pelo menos o edital ou o termo de referencia para iniciar a leitura.");
+      setIsError(true);
+      return;
     }
-  };
 
-  const previousStep = () => {
-    setStepIndex((current) => Math.max(current - 1, 0));
-  };
-
-  const handleSubmit = form.handleSubmit((payload) => {
-    setSubmissionError(null);
+    setMessage(null);
+    setIsError(false);
 
     startTransition(async () => {
       try {
-        const response = await fetch("/api/opportunities", {
+        const formData = new FormData();
+
+        editalFiles.forEach((file) => formData.append("editalFiles", file));
+        termFiles.forEach((file) => formData.append("termFiles", file));
+
+        Object.entries(formValues).forEach(([key, value]) => {
+          if (value.trim()) {
+            formData.set(key, value.trim());
+          }
+        });
+
+        const response = await fetch("/api/opportunities/intake", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload)
+          body: formData
         });
 
         if (!response.ok) {
-          const errorPayload = (await response.json().catch(() => null)) as
+          const payload = (await response.json().catch(() => null)) as
             | { error?: string }
             | null;
-          setSubmissionError(
-            errorPayload?.error ?? "Não foi possível criar a análise de oportunidade."
-          );
+          setMessage(payload?.error ?? "Nao foi possivel iniciar a leitura automatica.");
+          setIsError(true);
           return;
         }
 
-        const responsePayload = (await response.json()) as { analysisId: string };
-        router.push(`/opportunities/${responsePayload.analysisId}`);
+        const payload = (await response.json()) as { analysisId: string };
+        router.push(`/opportunities/${payload.analysisId}`);
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunicação ao abrir a oportunidade.");
+        setMessage("Falha de comunicacao ao iniciar a leitura automatica.");
+        setIsError(true);
       }
     });
-  });
+  };
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Fluxo guiado
-            </p>
-            <CardTitle className="mt-2 text-3xl">{steps[stepIndex].title}</CardTitle>
-            <CardDescription className="mt-2">{steps[stepIndex].description}</CardDescription>
+    <div className="space-y-6">
+      <Card className="surface-strong overflow-hidden">
+        <CardHeader className="space-y-4">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="max-w-3xl">
+              <p className="panel-label">Entrada rapida</p>
+              <CardTitle className="mt-3 text-3xl md:text-[38px]">
+                Jogue o edital e deixe o sistema montar a leitura
+              </CardTitle>
+              <p className="mt-3 text-sm leading-7 text-muted-foreground md:text-[15px]">
+                Envie o edital e o termo de referencia. O sistema tenta identificar orgao,
+                numero do edital, data da sessao, objeto, itens, exigencias de habilitacao,
+                pontos de esclarecimento, impugnacao e historico de mercado automaticamente.
+              </p>
+            </div>
+            <div className="grid gap-3 rounded-[28px] border border-border/80 bg-secondary/45 p-4 text-sm text-slate-700 lg:w-[340px]">
+              <div className="flex items-start gap-3 rounded-[22px] bg-white/85 px-4 py-3">
+                <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
+                <span>Preenchimento automatico do caso e leitura comercial logo na entrada.</span>
+              </div>
+              <div className="flex items-start gap-3 rounded-[22px] bg-white/85 px-4 py-3">
+                <FileText className="mt-0.5 h-4 w-4 text-primary" />
+                <span>Os campos manuais ficam opcionais, apenas para ajuste fino se precisar.</span>
+              </div>
+            </div>
           </div>
-          <div className="hidden rounded-3xl bg-secondary px-4 py-3 text-sm font-semibold text-slate-800 md:block">
-            Etapa {stepIndex + 1} de {steps.length}
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="grid gap-4 xl:grid-cols-2">
+            <UploadIntakeZone
+              title="Edital"
+              description="Arquivo principal para ler objeto, regras do certame, prazos e exigencias."
+              files={editalFiles}
+              onSelect={setEditalFiles}
+              inputRef={editalInputRef}
+              recommended
+            />
+            <UploadIntakeZone
+              title="Termo de referencia"
+              description="Ajuda a detalhar item, quantidade, unidade, especificacoes tecnicas e quantitativos."
+              files={termFiles}
+              onSelect={setTermFiles}
+              inputRef={termInputRef}
+            />
           </div>
-        </div>
-        <div className="mt-6 space-y-3">
-          <Progress value={((stepIndex + 1) / steps.length) * 100} />
-          <div className="grid gap-2 md:grid-cols-3">
-            {steps.map((step, index) => (
-              <div
-                key={step.id}
-                className={`rounded-2xl border px-4 py-3 text-sm ${
-                  index === stepIndex
-                    ? "border-primary bg-primary/5"
-                    : index < stepIndex
-                      ? "border-success bg-success/5"
-                      : "border-border bg-white/70"
-                }`}
-              >
-                <div className="flex items-center gap-2 font-semibold">
-                  {index < stepIndex ? (
-                    <CheckCircle2 className="h-4 w-4 text-success" />
-                  ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[10px] text-white">
-                      {index + 1}
-                    </span>
-                  )}
-                  {step.title}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-6" onSubmit={handleSubmit}>
-          {stepIndex === 0 ? (
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Nome da oportunidade" error={form.formState.errors.caseName?.message}>
-                <Input
-                  placeholder="Ex.: Participação no PE de notebooks corporativos"
-                  {...form.register("caseName")}
-                />
-              </Field>
-              <Field label="Órgão" error={form.formState.errors.agency?.message}>
-                <Input
-                  placeholder="Ex.: Tribunal de Justiça do Pará"
-                  {...form.register("agency")}
-                />
-              </Field>
-              <Field label="Número do edital" error={form.formState.errors.editalNumber?.message}>
-                <Input placeholder="Ex.: PE 014/2026" {...form.register("editalNumber")} />
-              </Field>
-              <Field
-                label="Data da disputa/sessão"
-                error={form.formState.errors.sessionDate?.message}
-              >
-                <Input type="datetime-local" {...form.register("sessionDate")} />
-              </Field>
-            </div>
-          ) : null}
 
-          {stepIndex === 1 ? (
-            <div className="grid gap-5 md:grid-cols-[1.15fr_0.85fr]">
-              <Field label="Foco da análise" error={form.formState.errors.notes?.message}>
-                <Textarea
-                  placeholder="Ex.: comparar preços de mercado, avaliar pontos de esclarecimento, confirmar exigência de atestado e documentação crítica."
-                  {...form.register("notes")}
-                />
-              </Field>
-              <div className="rounded-3xl border border-border bg-secondary/60 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  O que acontece depois
-                </p>
-                <p className="mt-3 text-sm text-slate-700">
-                  Após abrir a oportunidade, você envia edital e termo de referência para o sistema
-                  extrair objeto, itens, habilitação, pontos de esclarecimento e sinais com
-                  potencial de impugnação.
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {stepIndex === 2 ? (
-            <div className="grid gap-5 md:grid-cols-[1.1fr_0.9fr]">
-              <div className="rounded-3xl border border-border bg-white/80 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  Próxima carga recomendada
-                </p>
-                <ul className="mt-4 space-y-3 text-sm leading-6 text-slate-700">
-                  <li className="rounded-2xl bg-secondary/35 px-4 py-3">
-                    Envie o edital completo em PDF.
-                  </li>
-                  <li className="rounded-2xl bg-secondary/35 px-4 py-3">
-                    Envie o termo de referência para leitura do objeto e dos quantitativos.
-                  </li>
-                  <li className="rounded-2xl bg-secondary/35 px-4 py-3">
-                    Depois revise a habilitação e use a matriz para organizar documentos.
-                  </li>
-                </ul>
-              </div>
-              <div className="rounded-3xl border border-border bg-white/80 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                  Resumo
-                </p>
-                <dl className="mt-4 space-y-3 text-sm">
-                  <SummaryItem label="Caso" value={values.caseName || "Não informado"} />
-                  <SummaryItem label="Órgão" value={values.agency || "Não informado"} />
-                  <SummaryItem label="Edital" value={values.editalNumber || "Não informado"} />
-                  <SummaryItem label="Sessão" value={values.sessionDate || "Não informada"} />
-                  <SummaryItem
-                    label="Foco"
-                    value={values.notes || "Leitura completa do edital e do termo."}
-                  />
-                </dl>
-              </div>
-            </div>
-          ) : null}
-
-          {submissionError ? (
-            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              {submissionError}
-            </div>
-          ) : null}
-
-          <div className="flex flex-col justify-between gap-3 border-t border-border/70 pt-6 md:flex-row">
-            <Button
+          <div className="rounded-[28px] border border-border/80 bg-white/85 p-5">
+            <button
               type="button"
-              variant="outline"
-              onClick={previousStep}
-              disabled={stepIndex === 0 || isPending}
-              className="gap-2"
+              className="flex w-full items-center justify-between gap-4 text-left"
+              onClick={() => setShowAdvanced((current) => !current)}
             >
-              <ArrowLeft className="h-4 w-4" />
-              Voltar
-            </Button>
-            {stepIndex < steps.length - 1 ? (
-              <Button type="button" onClick={nextStep} className="gap-2">
-                Próxima etapa
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button type="submit" disabled={isPending} className="gap-2">
-                {isPending ? "Abrindo oportunidade..." : "Abrir oportunidade"}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            )}
+              <div>
+                <p className="panel-label">Revisao opcional</p>
+                <h3 className="mt-2 text-lg font-semibold">Ajustar dados manualmente se quiser</h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                  Se voce nao preencher nada, vamos inferir orgao, edital, sessao e nome do caso a partir do documento.
+                </p>
+              </div>
+              <span className="rounded-full border border-border/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+                {showAdvanced ? "Ocultar" : "Mostrar"}
+              </span>
+            </button>
+
+            {showAdvanced ? (
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
+                <Field label="Nome do caso">
+                  <Input
+                    value={formValues.caseName}
+                    placeholder="Ex.: Participacao em registro de precos para notebooks"
+                    onChange={(event) => updateField("caseName", event.target.value)}
+                  />
+                </Field>
+                <Field label="Orgao">
+                  <Input
+                    value={formValues.agency}
+                    placeholder="Ex.: Tribunal de Justica do Para"
+                    onChange={(event) => updateField("agency", event.target.value)}
+                  />
+                </Field>
+                <Field label="Numero do edital">
+                  <Input
+                    value={formValues.editalNumber}
+                    placeholder="Ex.: PE 014/2026"
+                    onChange={(event) => updateField("editalNumber", event.target.value)}
+                  />
+                </Field>
+                <Field label="Data da sessao">
+                  <Input
+                    type="datetime-local"
+                    value={formValues.sessionDate}
+                    onChange={(event) => updateField("sessionDate", event.target.value)}
+                  />
+                </Field>
+                <Field label="Observacoes" className="md:col-span-2">
+                  <Textarea
+                    value={formValues.notes}
+                    placeholder="Ex.: dar peso maior para atestado tecnico, esclarecer prazo de entrega e comparar historico do PNCP."
+                    onChange={(event) => updateField("notes", event.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : null}
           </div>
-        </form>
-      </CardContent>
-    </Card>
+
+          {message ? (
+            <div
+              className={`rounded-2xl border px-4 py-3 text-sm ${
+                isError
+                  ? "border-destructive/20 bg-destructive/5 text-destructive"
+                  : "border-success/20 bg-success/5 text-success"
+              }`}
+            >
+              {message}
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-3 rounded-[28px] border border-border/80 bg-secondary/35 px-5 py-5 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="panel-label">Resumo da entrada</p>
+              <p className="mt-2 text-sm leading-6 text-slate-700">
+                {totalFiles > 0
+                  ? `${totalFiles} arquivo(s) selecionado(s). A leitura automatica vai criar o caso, subir os documentos e abrir a analise pronta para revisao.`
+                  : "Selecione edital e/ou termo de referencia para iniciar a leitura automatica."}
+              </p>
+            </div>
+            <Button onClick={submit} disabled={isPending || totalFiles === 0} className="min-w-[240px]">
+              {isPending ? "Montando leitura..." : "Gerar leitura automatica"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function UploadIntakeZone({
+  title,
+  description,
+  files,
+  onSelect,
+  inputRef,
+  recommended = false
+}: {
+  title: string;
+  description: string;
+  files: File[];
+  onSelect: (files: File[]) => void;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  recommended?: boolean;
+}) {
+  const [isDragging, setIsDragging] = useState(false);
+
+  const assignFiles = (fileList: FileList | null) => {
+    if (!fileList) {
+      return;
+    }
+
+    onSelect(Array.from(fileList));
+  };
+
+  return (
+    <div
+      className={`relative overflow-hidden rounded-[30px] border-2 border-dashed px-5 py-6 transition-all duration-200 ${
+        isDragging
+          ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
+          : "border-border/80 bg-gradient-to-br from-white via-white to-secondary/35"
+      }`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragging(false);
+        assignFiles(event.dataTransfer.files);
+      }}
+    >
+      <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/5 blur-2xl" />
+      <div className="relative space-y-4">
+        <div className="flex items-start gap-4">
+          <div className="inline-flex h-14 w-14 items-center justify-center rounded-[22px] border border-primary/10 bg-primary/10">
+            <UploadCloud className="h-5 w-5 text-primary" />
+          </div>
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="panel-label">Upload</p>
+              {recommended ? (
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                  Recomendado
+                </span>
+              ) : null}
+            </div>
+            <h3 className="mt-2 text-xl font-semibold">{title}</h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+          <Button type="button" onClick={() => inputRef.current?.click()}>
+            Selecionar arquivos
+          </Button>
+          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+            Arraste ou clique
+          </Button>
+        </div>
+
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept=".pdf,.txt"
+          className="hidden"
+          onChange={(event) => assignFiles(event.target.files)}
+        />
+
+        {files.length > 0 ? (
+          <div className="rounded-[24px] border border-border/80 bg-white/85 px-4 py-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              Arquivos selecionados
+            </p>
+            <div className="mt-3 space-y-2 text-sm text-slate-700">
+              {files.map((file) => (
+                <div key={`${file.name}-${file.size}`} className="rounded-2xl bg-secondary/35 px-3 py-2">
+                  {file.name}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="text-sm leading-6 text-muted-foreground">
+            Nenhum arquivo selecionado ainda.
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
 function Field({
   label,
-  error,
+  className,
   children
 }: {
   label: string;
-  error?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-2">
+    <div className={`space-y-2 ${className ?? ""}`}>
       <Label>{label}</Label>
       {children}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-    </div>
-  );
-}
-
-function SummaryItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid gap-1">
-      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="font-medium text-slate-800">{value}</dd>
     </div>
   );
 }

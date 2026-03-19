@@ -24,6 +24,7 @@ import {
   extractTextFromFile,
   hasMeaningfulExtractedText
 } from "@/server/services/extraction/pdf-text-extractor";
+import { deriveOpportunityIntakeMetadata } from "@/server/services/opportunity/opportunity-intake-metadata";
 import { opportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
 import { fileStorage } from "@/server/services/storage/file-storage";
@@ -64,6 +65,14 @@ const detailInclude = {
 const analysisLogger = logger.child({
   scope: "analysis-service"
 });
+
+type PreparedIncomingUpload = {
+  file: File;
+  buffer: Buffer;
+  mimeType: string;
+  extraction: Awaited<ReturnType<typeof extractTextFromFile>>;
+  classification: ReturnType<typeof classifyDocument>;
+};
 
 export async function getDashboardSnapshot(userId: string): Promise<DashboardSnapshot> {
   const [totalAnalyses, pendingReviews, reportsGenerated, recentAnalyses] =
@@ -228,6 +237,135 @@ export async function createOpportunityAnalysis(
   return analysis;
 }
 
+export async function createOpportunityQuickIntakeAnalysis(input: {
+  userId: string;
+  caseName?: string;
+  agency?: string;
+  editalNumber?: string;
+  sessionDate?: string;
+  notes?: string;
+  files: Array<{
+    bucket: Extract<DocumentBucket, "EDITAL" | "TERMO_REFERENCIA">;
+    file: File;
+  }>;
+}) {
+  const usage = await countAnalysesInCurrentPeriod(input.userId);
+
+  if (usage.count >= usage.subscription.plan.analysesPerMonth) {
+    throw new AppError({
+      message:
+        "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.",
+      code: "PLAN_ANALYSIS_LIMIT_REACHED",
+      statusCode: 403
+    });
+  }
+
+  if (input.files.length === 0) {
+    throw new AppError({
+      message: "Envie pelo menos o edital ou o termo de referência para iniciar a leitura.",
+      code: "OPPORTUNITY_INTAKE_FILES_REQUIRED",
+      statusCode: 400
+    });
+  }
+
+  const preparedFiles: Array<
+    PreparedIncomingUpload & {
+      bucket: Extract<DocumentBucket, "EDITAL" | "TERMO_REFERENCIA">;
+    }
+  > = [];
+
+  for (const item of input.files) {
+    preparedFiles.push({
+      bucket: item.bucket,
+      ...(await prepareIncomingUpload(item.file))
+    });
+  }
+
+  const editalText = preparedFiles
+    .filter((item) => item.bucket === "EDITAL")
+    .map((item) => item.extraction.text)
+    .filter((text): text is string => Boolean(text))
+    .join("\n");
+  const termText = preparedFiles
+    .filter((item) => item.bucket === "TERMO_REFERENCIA")
+    .map((item) => item.extraction.text)
+    .filter((text): text is string => Boolean(text))
+    .join("\n");
+  const metadata = deriveOpportunityIntakeMetadata({
+    caseName: input.caseName,
+    agency: input.agency,
+    editalNumber: input.editalNumber,
+    sessionDate: input.sessionDate,
+    notes: input.notes,
+    editalText,
+    termText,
+    fileNames: preparedFiles.map((item) => item.file.name)
+  });
+
+  analysisLogger.info("Creating quick intake opportunity analysis.", {
+    userId: input.userId,
+    inferredAgency: metadata.inferredAgency,
+    inferredEditalNumber: metadata.inferredEditalNumber,
+    inferredSessionDate: metadata.inferredSessionDate
+  });
+
+  const analysis = await prisma.analysis.create({
+    data: {
+      userId: input.userId,
+      kind: "OPPORTUNITY_SCOUT",
+      caseName: metadata.caseName,
+      agency: metadata.agency,
+      editalNumber: metadata.editalNumber,
+      sessionDate: new Date(metadata.sessionDate),
+      notes: metadata.notes,
+      status: "OPEN"
+    }
+  });
+
+  const storedPaths: string[] = [];
+
+  try {
+    for (const item of preparedFiles) {
+      const savedFile = await fileStorage.save({
+        analysisId: analysis.id,
+        originalName: item.file.name,
+        buffer: item.buffer
+      });
+      storedPaths.push(savedFile.storagePath);
+
+      await prisma.uploadedDocument.create({
+        data: buildUploadedDocumentCreateInput({
+          analysisId: analysis.id,
+          originalName: item.file.name,
+          storagePath: savedFile.storagePath,
+          mimeType: item.mimeType,
+          bucket: item.bucket,
+          extraction: item.extraction,
+          classification: item.classification,
+          fileSizeBytes: item.buffer.byteLength
+        })
+      });
+    }
+
+    await rerunAnalysis(input.userId, analysis.id);
+    return analysis;
+  } catch (error) {
+    await prisma.analysis
+      .delete({
+        where: {
+          id: analysis.id
+        }
+      })
+      .catch(() => undefined);
+
+    await Promise.all(
+      storedPaths.map((storagePath) => fileStorage.remove(storagePath).catch(() => undefined))
+    );
+
+    throw error;
+  }
+}
+
 export async function getReportsIndex(userId: string) {
   return prisma.generatedReport.findMany({
     where: {
@@ -270,6 +408,57 @@ export async function listOpportunityAnalyses(userId: string) {
       }
     }
   });
+}
+
+async function prepareIncomingUpload(file: File): Promise<PreparedIncomingUpload> {
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const mimeType = resolveAllowedUploadMimeType(file);
+  assertUploadBufferAllowed(file.name, mimeType, buffer);
+  const extraction = await extractTextFromFile(buffer, mimeType);
+  const classification = classifyDocument({
+    fileName: file.name,
+    extractedText: extraction.text
+  });
+
+  return {
+    file,
+    buffer,
+    mimeType,
+    extraction,
+    classification
+  };
+}
+
+function buildUploadedDocumentCreateInput(input: {
+  analysisId: string;
+  originalName: string;
+  storagePath: string;
+  mimeType: string;
+  bucket: DocumentBucket;
+  extraction: Awaited<ReturnType<typeof extractTextFromFile>>;
+  classification: ReturnType<typeof classifyDocument>;
+  fileSizeBytes: number;
+}) {
+  const notes = [...input.classification.notes, ...input.extraction.warnings]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    analysisId: input.analysisId,
+    originalName: input.originalName,
+    storagePath: input.storagePath,
+    mimeType: input.mimeType,
+    bucket: input.bucket,
+    category: normalizeCategory(input.bucket, input.classification.category),
+    extractionStatus: input.extraction.extractionStatus,
+    classificationConfidence: input.classification.confidence,
+    extractedText: input.extraction.text || null,
+    parsedIssueDate: input.classification.issueDate ?? null,
+    parsedExpiryDate: input.classification.expiryDate ?? null,
+    unreadable: input.extraction.unreadable,
+    fileSizeBytes: input.fileSizeBytes,
+    notes: notes || null
+  } satisfies Prisma.UploadedDocumentUncheckedCreateInput;
 }
 
 export async function refreshCompanyCheck(userId: string, analysisId: string) {
@@ -341,10 +530,7 @@ export async function uploadDocument(input: {
   file: File;
 }) {
   await getAnalysisOrThrow(input.userId, input.analysisId);
-
-  const buffer = Buffer.from(await input.file.arrayBuffer());
-  const mimeType = resolveAllowedUploadMimeType(input.file);
-  assertUploadBufferAllowed(input.file.name, mimeType, buffer);
+  const preparedUpload = await prepareIncomingUpload(input.file);
 
   let storagePath: string | null = null;
 
@@ -352,36 +538,21 @@ export async function uploadDocument(input: {
     const savedFile = await fileStorage.save({
       analysisId: input.analysisId,
       originalName: input.file.name,
-      buffer
+      buffer: preparedUpload.buffer
     });
     storagePath = savedFile.storagePath;
 
-    const extraction = await extractTextFromFile(buffer, mimeType);
-    const classification = classifyDocument({
-      fileName: input.file.name,
-      extractedText: extraction.text
-    });
-    const notes = [...classification.notes, ...extraction.warnings]
-      .filter(Boolean)
-      .join(" ");
-
     const document = await prisma.uploadedDocument.create({
-      data: {
+      data: buildUploadedDocumentCreateInput({
         analysisId: input.analysisId,
         originalName: input.file.name,
         storagePath: savedFile.storagePath,
-        mimeType,
+        mimeType: preparedUpload.mimeType,
         bucket: input.bucket,
-        category: normalizeCategory(input.bucket, classification.category),
-        extractionStatus: extraction.extractionStatus,
-        classificationConfidence: classification.confidence,
-        extractedText: extraction.text || null,
-        parsedIssueDate: classification.issueDate ?? null,
-        parsedExpiryDate: classification.expiryDate ?? null,
-        unreadable: extraction.unreadable,
-        fileSizeBytes: buffer.byteLength,
-        notes: notes || null
-      }
+        extraction: preparedUpload.extraction,
+        classification: preparedUpload.classification,
+        fileSizeBytes: preparedUpload.buffer.byteLength
+      })
     });
 
     await rerunAnalysis(input.userId, input.analysisId);
@@ -390,7 +561,7 @@ export async function uploadDocument(input: {
       analysisId: input.analysisId,
       documentId: document.id,
       bucket: input.bucket,
-      mimeType
+      mimeType: preparedUpload.mimeType
     });
 
     return document;
