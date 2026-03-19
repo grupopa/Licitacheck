@@ -259,6 +259,44 @@ If you want to run the same logic manually in another environment, use:
 npm run bootstrap:admin
 ```
 
+## Recommended Git flow for production
+
+Use a two-branch flow to avoid sending untested changes directly to the public Railway deployment:
+
+- `main`: production branch watched by Railway
+- `dev`: validation branch for local work and GitHub backup
+
+Recommended day-to-day workflow:
+
+1. Start new work from `dev`.
+2. Test locally with `npm run validate` or at least `npm run typecheck`, `npm run lint`, and the relevant manual flows.
+3. Push to `dev`.
+4. When the change is approved, merge `dev` into `main`.
+5. Push `main` to trigger the production deploy on Railway.
+
+Example commands:
+
+```bash
+git checkout dev
+git pull origin dev
+git checkout -b feature/my-change
+# make changes
+git add .
+git commit -m "Describe the change"
+git push -u origin feature/my-change
+
+# after validation
+git checkout dev
+git merge --no-ff feature/my-change
+git push origin dev
+
+# promote to production
+git checkout main
+git pull origin main
+git merge --no-ff dev
+git push origin main
+```
+
 ## Demo credentials
 
 The seed creates the following accounts:
