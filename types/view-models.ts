@@ -117,6 +117,9 @@ export type OpportunityExecutiveStatusView =
 
 export type OpportunityItemView = {
   itemLabel: string;
+  itemKind: "ITEM" | "LOTE" | "GRUPO" | "TRECHO";
+  itemCode: string | null;
+  itemDescription: string;
   quantity: number | null;
   unit: string | null;
   confidence: number;

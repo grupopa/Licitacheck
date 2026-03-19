@@ -14,7 +14,11 @@ import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
-import type { AnalysisDetailView } from "@/types/view-models";
+import type {
+  AnalysisDetailView,
+  OpportunityItemView,
+  PricingInsightView
+} from "@/types/view-models";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +58,10 @@ export default async function OpportunityReportPage({ params }: Params) {
   const generatedAt = latestReport?.generatedAt ?? new Date().toISOString();
   const opportunity = analysis.opportunityAssessment;
   const pricingInsights = opportunity?.pricingInsights ?? [];
+  const comparablePricingInsights = pricingInsights.filter(hasComparableMarketInsight);
+  const manualPricingInsights = pricingInsights.filter(
+    (insight) => !hasComparableMarketInsight(insight)
+  );
   const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
   const executiveStatusLabel = mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null);
   const commercialRecommendation =
@@ -221,7 +229,12 @@ export default async function OpportunityReportPage({ params }: Params) {
                   >
                     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-950">{item.itemLabel}</p>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                            {buildItemBadgeLabel(item)}
+                          </span>
+                        </div>
+                        <p className="mt-2 font-semibold text-slate-950">{item.itemDescription}</p>
                         <p className="mt-2 text-sm leading-6 text-slate-700">
                           {item.quantity
                             ? `${item.quantity} ${item.unit ?? "unidade(s)"}`
@@ -254,9 +267,9 @@ export default async function OpportunityReportPage({ params }: Params) {
               />
             )}
 
-            {pricingInsights.length ? (
+            {comparablePricingInsights.length ? (
               <div className="mt-5 space-y-3">
-                {pricingInsights.map((insight) => (
+                {comparablePricingInsights.map((insight) => (
                   <div
                     key={`${insight.familyKey}-${insight.itemTitle}`}
                     className="report-subcard"
@@ -322,6 +335,21 @@ export default async function OpportunityReportPage({ params }: Params) {
                     ) : null}
                   </div>
                 ))}
+              </div>
+            ) : null}
+            {manualPricingInsights.length ? (
+              <div className="mt-5 report-subcard">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  Itens sem base comparavel
+                </p>
+                <div className="mt-3 space-y-2">
+                  {manualPricingInsights.map((insight) => (
+                    <div key={`${insight.itemTitle}-manual`} className="rounded-[16px] bg-white px-3 py-2">
+                      <p className="font-medium text-slate-900">{insight.itemTitle}</p>
+                      <p className="mt-1 text-sm leading-6 text-slate-700">{insight.summary}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : null}
           </ReportSection>
@@ -513,6 +541,34 @@ function buildMarketSourceSummary(opportunity: AnalysisDetailView["opportunityAs
   const referenceCount = realPncp.reduce((total, insight) => total + insight.referenceCount, 0);
 
   return `A leitura comercial usa ${referenceCount} referencia(s) oficiais consolidadas no PNCP em ${realPncp.length} item(ns), com complemento local apenas quando a base real ainda nao e suficiente.`;
+}
+
+function buildItemBadgeLabel(item: OpportunityItemView) {
+  if (item.itemKind !== "TRECHO" && item.itemCode) {
+    return `${mapItemKindLabel(item.itemKind)} ${item.itemCode}`;
+  }
+
+  return "Trecho identificado";
+}
+
+function mapItemKindLabel(itemKind: OpportunityItemView["itemKind"]) {
+  if (itemKind === "LOTE") {
+    return "Lote";
+  }
+
+  if (itemKind === "GRUPO") {
+    return "Grupo";
+  }
+
+  if (itemKind === "ITEM") {
+    return "Item";
+  }
+
+  return "Trecho";
+}
+
+function hasComparableMarketInsight(insight: PricingInsightView) {
+  return insight.referenceCount > 0 || insight.averageUnitPriceCents != null;
 }
 
 function ReportSection({

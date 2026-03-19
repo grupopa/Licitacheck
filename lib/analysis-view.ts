@@ -26,6 +26,20 @@ function readOpportunityItems(value: unknown): OpportunityItemView[] {
 
       return {
         itemLabel: typeof record.itemLabel === "string" ? record.itemLabel : "Item nao estruturado",
+        itemKind:
+          record.itemKind === "ITEM" ||
+          record.itemKind === "LOTE" ||
+          record.itemKind === "GRUPO" ||
+          record.itemKind === "TRECHO"
+            ? record.itemKind
+            : "TRECHO",
+        itemCode: typeof record.itemCode === "string" ? record.itemCode : null,
+        itemDescription:
+          typeof record.itemDescription === "string"
+            ? record.itemDescription
+            : typeof record.itemLabel === "string"
+              ? record.itemLabel
+              : "Item nao estruturado",
         quantity: typeof record.quantity === "number" ? record.quantity : null,
         unit: typeof record.unit === "string" ? record.unit : null,
         confidence: typeof record.confidence === "number" ? record.confidence : 0,

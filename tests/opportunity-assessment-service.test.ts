@@ -80,6 +80,8 @@ describe("OpportunityAssessmentService", () => {
     expect(result.procurementObject).toContain("aquisicao de notebooks");
     expect(result.items).toHaveLength(2);
     expect(result.items[0]?.itemLabel.toLowerCase()).toContain("lote 1");
+    expect(result.items[0]?.itemKind).toBe("LOTE");
+    expect(result.items[0]?.itemCode).toBe("1");
     expect(result.items[0]?.quantity).toBe(25);
     expect(result.items[1]?.unit).toContain("licen");
     expect(result.clarificationPoints.length).toBeGreaterThan(0);
@@ -134,5 +136,37 @@ describe("OpportunityAssessmentService", () => {
     expect(result.items[0]?.itemLabel.toLowerCase()).not.toContain("26077");
     expect(result.pricingInsights).toHaveLength(1);
     expect(result.pricingInsights[0]?.itemTitle.toLowerCase()).toContain("appliance");
+  });
+
+  it("ignores legal clauses numeradas that are not licited items", async () => {
+    const service = createService();
+    const result = await service.assess({
+      editalText: `
+        OBJETO: Aquisicao de licencas para pacote Autodesk Architecture Engineering & Construction Collection.
+      `,
+      termText: `
+        item 7 - 2, sem prejuizo das penalidades cabiveis;
+        item 19 - 2, o MPSC podera autorizar a troca de modelo ou marca.
+        LOTE 1 - Aquisicao de licencas para Pacote de softwares Autodesk Architecture Engineering & Construction Collection.
+        Quantidade estimada: 4 unidades.
+        Item 1 - Architecture Engineering & Construction Collection Single-user ELD Annual.
+        Quantidade: 4 unidades.
+      `,
+      requirements: []
+    });
+
+    expect(result.items).toHaveLength(2);
+    expect(result.items.map((item) => item.itemLabel.toLowerCase())).not.toContain(
+      "item 7 - 2, sem prejuizo das penalidades cabiveis;"
+    );
+    expect(result.items.map((item) => item.itemLabel.toLowerCase())).not.toContain(
+      "item 19 - 2, o mpsc podera autorizar a troca de modelo ou marca."
+    );
+    expect(result.items[0]?.itemKind).toBe("LOTE");
+    expect(result.items[1]?.itemKind).toBe("ITEM");
+    expect(result.pricingInsights).toHaveLength(2);
+    expect(result.pricingInsights.every((insight) => !insight.itemTitle.includes("penalidades"))).toBe(
+      true
+    );
   });
 });

@@ -24,8 +24,13 @@ type OpportunityFinding = {
   legalBasis: string;
 };
 
+type OpportunityItemKind = "ITEM" | "LOTE" | "GRUPO" | "TRECHO";
+
 type OpportunityItemSnapshot = {
   itemLabel: string;
+  itemKind: OpportunityItemKind;
+  itemCode: string | null;
+  itemDescription: string;
   quantity: number | null;
   unit: string | null;
   confidence: number;
@@ -62,6 +67,12 @@ type QuantityData = {
   quantity: number;
   unit: string | null;
   note: string;
+};
+
+type ParsedItemHeader = {
+  itemKind: OpportunityItemKind;
+  itemCode: string;
+  rest: string;
 };
 
 const ITEM_CONTEXT_SIGNALS = [
@@ -110,6 +121,27 @@ const ITEM_LOOKUP_STOPWORDS = new Set([
   "avancado",
   "manutencao"
 ]);
+
+const LEGAL_CLAUSE_SIGNALS = [
+  "sem prejuizo",
+  "penalidades",
+  "cabiveis",
+  "podera autorizar",
+  "troca de modelo",
+  "troca de marca",
+  "aplicacao de multa",
+  "descumprimento",
+  "advertencia",
+  "suspensao",
+  "rescisao",
+  "a contratada",
+  "a contratante",
+  "a administracao",
+  "o orgao",
+  "fica sujeita",
+  "ficara sujeito",
+  "sera aplicada"
+];
 
 const COMPETITION_WEIGHT: Record<OpportunityCompetitionLevel, number> = {
   LOW: 1,
@@ -197,6 +229,77 @@ function sanitizeItemLabel(text: string) {
       .replace(/(?:total|consumo)\s*(?:estimado)?\s*[:=-]?.*$/i, "")
       .replace(/\s*[-–]\s*\d{1,9}(?:[.,]\d{1,2})?\s*[a-zcaeiou/.-]{1,24}$/i, "")
   );
+}
+
+function parseItemHeader(header: string | null): ParsedItemHeader | null {
+  if (!header) {
+    return null;
+  }
+
+  const match = header.match(ITEM_HEADER_PATTERN);
+
+  if (!match?.groups?.type || !match.groups.code) {
+    return null;
+  }
+
+  const normalizedType = normalizeSearchText(match.groups.type);
+  const itemKind: OpportunityItemKind =
+    normalizedType === "lote"
+      ? "LOTE"
+      : normalizedType === "grupo"
+        ? "GRUPO"
+        : "ITEM";
+
+  return {
+    itemKind,
+    itemCode: compactSpaces(match.groups.code),
+    rest: compactSpaces(match.groups.rest ?? "")
+  };
+}
+
+function formatItemKindLabel(itemKind: OpportunityItemKind) {
+  return itemKind === "LOTE"
+    ? "Lote"
+    : itemKind === "GRUPO"
+      ? "Grupo"
+      : itemKind === "ITEM"
+        ? "Item"
+        : "Trecho";
+}
+
+function buildItemDisplayLabel(
+  itemKind: OpportunityItemKind,
+  itemCode: string | null,
+  itemDescription: string
+) {
+  if (!itemCode || itemKind === "TRECHO") {
+    return itemDescription;
+  }
+
+  return `${formatItemKindLabel(itemKind)} ${itemCode} - ${itemDescription}`;
+}
+
+function looksLikeSubitemClauseStart(text: string) {
+  return /^\d{1,3}\s*(?:,|;|:|\.|-)\s*/i.test(compactSpaces(text));
+}
+
+function looksLikeLegalClauseLabel(text: string) {
+  const normalized = normalizeSearchText(text);
+
+  if (!normalized) {
+    return false;
+  }
+
+  if (
+    looksLikeSubitemClauseStart(normalized) &&
+    /(sem prejuizo|penalidades|cabiveis|o\b|a\b|podera|devera|ficara|sera|sujeita)/i.test(
+      normalized
+    )
+  ) {
+    return true;
+  }
+
+  return LEGAL_CLAUSE_SIGNALS.some((signal) => normalized.includes(signal));
 }
 
 function looksLikeTabularPriceLine(line: string) {
@@ -366,6 +469,8 @@ function buildItemsFromText(text: string) {
     const combined = compactSpaces(block.lines.join(" "));
     const quantityData = extractQuantityData(combined);
     const titleSource = sanitizeItemLabel(combined);
+    const headerInfo = parseItemHeader(block.header);
+    const clauseProbe = headerInfo?.rest || titleSource;
 
     if (normalizeSearchText(titleSource).length < 12) {
       continue;
@@ -375,10 +480,20 @@ function buildItemsFromText(text: string) {
       continue;
     }
 
-    const label = normalizeHeaderLabel(block.header, truncate(titleSource, 150));
+    if (looksLikeLegalClauseLabel(clauseProbe)) {
+      continue;
+    }
+
+    const itemDescription = truncate(titleSource, 150);
+    const itemKind = headerInfo?.itemKind ?? "TRECHO";
+    const itemCode = headerInfo?.itemCode ?? null;
+    const label =
+      block.header && headerInfo
+        ? buildItemDisplayLabel(itemKind, itemCode, itemDescription)
+        : normalizeHeaderLabel(block.header, itemDescription);
     const notes = [
       block.header
-        ? "Item ou lote identificado por cabecalho estruturado."
+        ? `${formatItemKindLabel(itemKind)} identificado por cabecalho estruturado.`
         : "Trecho de item identificado por linha operacional."
     ];
 
@@ -390,6 +505,9 @@ function buildItemsFromText(text: string) {
 
     items.push({
       itemLabel: label,
+      itemKind,
+      itemCode,
+      itemDescription,
       quantity: quantityData?.quantity ?? null,
       unit: quantityData?.unit ?? null,
       confidence: quantityData ? (block.header ? 0.9 : 0.74) : block.header ? 0.76 : 0.58,
@@ -400,7 +518,7 @@ function buildItemsFromText(text: string) {
   const uniqueItems = new Map<string, OpportunityItemSnapshot>();
 
   for (const item of items) {
-    const key = normalizeSearchText(item.itemLabel);
+    const key = `${item.itemKind}:${item.itemCode ?? "na"}:${normalizeSearchText(item.itemDescription)}`;
 
     if (!uniqueItems.has(key)) {
       uniqueItems.set(key, item);
@@ -443,26 +561,26 @@ function mapItemsForProvider(items: OpportunityItemSnapshot[]): OpportunityItemI
   return items
     .filter((item) => isEligibleForMarketLookup(item))
     .map((item) => ({
-      title: item.itemLabel,
-      normalizedTitle: normalizeSearchText(item.itemLabel),
+      title: item.itemDescription,
+      normalizedTitle: normalizeSearchText(item.itemDescription),
       quantity: item.quantity,
       unit: item.unit,
-      keywords: buildOpportunityMarketTokens(item.itemLabel)
+      keywords: buildOpportunityMarketTokens(item.itemDescription)
     }));
 }
 
 function isEligibleForMarketLookup(item: OpportunityItemSnapshot) {
-  const normalized = normalizeSearchText(item.itemLabel);
+  const normalized = normalizeSearchText(item.itemDescription);
 
-  if (looksLikeTabularPriceLine(item.itemLabel)) {
+  if (looksLikeTabularPriceLine(item.itemDescription)) {
     return false;
   }
 
-  if (isOperationalTimeClause(item.itemLabel) && item.confidence < 0.86) {
+  if (isOperationalTimeClause(item.itemDescription) && item.confidence < 0.86) {
     return false;
   }
 
-  if (!hasDescriptiveItemContent(item.itemLabel)) {
+  if (!hasDescriptiveItemContent(item.itemDescription)) {
     return false;
   }
 
@@ -1015,6 +1133,9 @@ export class OpportunityAssessmentService {
         : [
             {
               itemLabel: procurementObject,
+              itemKind: "TRECHO",
+              itemCode: null,
+              itemDescription: procurementObject,
               quantity: null,
               unit: null,
               confidence: 0.4,
@@ -1028,6 +1149,9 @@ export class OpportunityAssessmentService {
         : mapItemsForProvider([
             {
               itemLabel: procurementObject,
+              itemKind: "TRECHO",
+              itemCode: null,
+              itemDescription: procurementObject,
               quantity: null,
               unit: null,
               confidence: 0.42,

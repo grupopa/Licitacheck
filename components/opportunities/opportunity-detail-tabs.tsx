@@ -13,7 +13,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrencyBRL, formatPercent } from "@/lib/format";
-import type { AnalysisDetailView, OpportunityFindingView } from "@/types/view-models";
+import type {
+  AnalysisDetailView,
+  OpportunityFindingView,
+  OpportunityItemView,
+  PricingInsightView
+} from "@/types/view-models";
 
 const COMPETITION_LABELS = {
   LOW: "Baixa",
@@ -45,6 +50,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   const latestAiInsight = latestReport?.aiInsight;
   const items = opportunity?.items ?? [];
   const pricingInsights = opportunity?.pricingInsights ?? [];
+  const comparablePricingInsights = pricingInsights.filter(hasComparableMarketInsight);
+  const manualPricingInsights = pricingInsights.filter(
+    (insight) => !hasComparableMarketInsight(insight)
+  );
   const clarificationPoints = opportunity?.clarificationPoints ?? [];
   const impugnationPoints = opportunity?.impugnationPoints ?? [];
 
@@ -194,8 +203,13 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                       className="rounded-[22px] border border-border/70 bg-white/85 px-4 py-4"
                     >
                       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-900">{item.itemLabel}</p>
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                              {buildItemBadgeLabel(item)}
+                            </span>
+                          </div>
+                          <p className="font-semibold text-slate-900">{item.itemDescription}</p>
                           <p className="mt-2 text-sm leading-6 text-muted-foreground">
                             {item.quantity
                               ? `${item.quantity} ${item.unit ?? "unidade(s)"}`
@@ -238,8 +252,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
-              {pricingInsights.length > 0 ? (
-                pricingInsights.map((insight) => (
+              {comparablePricingInsights.length > 0 ? (
+                comparablePricingInsights.map((insight) => (
                   <div
                     key={`${insight.familyKey}-${insight.itemTitle}`}
                     className="rounded-[22px] border border-border/70 bg-white/85 px-4 py-4"
@@ -319,6 +333,22 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               ) : (
                 <EmptyOpportunityMessage message="As referencias historicas aparecerao aqui apos a leitura do objeto e dos itens." />
               )}
+              {manualPricingInsights.length > 0 ? (
+                <div className="rounded-[22px] border border-dashed border-border/80 bg-secondary/25 px-4 py-4">
+                  <p className="panel-label">Itens ainda sem base comparavel</p>
+                  <div className="mt-3 space-y-2">
+                    {manualPricingInsights.map((insight) => (
+                      <div
+                        key={`${insight.itemTitle}-manual`}
+                        className="rounded-[18px] bg-white/85 px-3 py-3 text-sm leading-6 text-slate-700"
+                      >
+                        <p className="font-medium text-slate-900">{insight.itemTitle}</p>
+                        <p className="mt-1 text-muted-foreground">{insight.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -616,6 +646,34 @@ function FindingCard({ finding }: { finding: OpportunityFindingView }) {
 
 function EmptyOpportunityMessage({ message }: { message: string }) {
   return <div className="workspace-note">{message}</div>;
+}
+
+function buildItemBadgeLabel(item: OpportunityItemView) {
+  if (item.itemKind !== "TRECHO" && item.itemCode) {
+    return `${mapItemKindLabel(item.itemKind)} ${item.itemCode}`;
+  }
+
+  return "Trecho identificado";
+}
+
+function mapItemKindLabel(itemKind: OpportunityItemView["itemKind"]) {
+  if (itemKind === "LOTE") {
+    return "Lote";
+  }
+
+  if (itemKind === "GRUPO") {
+    return "Grupo";
+  }
+
+  if (itemKind === "ITEM") {
+    return "Item";
+  }
+
+  return "Trecho";
+}
+
+function hasComparableMarketInsight(insight: PricingInsightView) {
+  return insight.referenceCount > 0 || insight.averageUnitPriceCents != null;
 }
 
 function mapCompetitionRisk(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") {
