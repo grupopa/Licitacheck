@@ -58,7 +58,10 @@ function readPricingInsights(value: unknown): PricingInsightView[] {
           record.competitionLevel === "MANUAL_REVIEW"
             ? record.competitionLevel
             : "MANUAL_REVIEW",
-        averageBidders: typeof record.averageBidders === "number" ? record.averageBidders : null,
+        averagePublishedSuppliers:
+          typeof record.averagePublishedSuppliers === "number"
+            ? record.averagePublishedSuppliers
+            : null,
         averageUnitPriceCents:
           typeof record.averageUnitPriceCents === "number"
             ? record.averageUnitPriceCents
@@ -71,10 +74,17 @@ function readPricingInsights(value: unknown): PricingInsightView[] {
           typeof record.estimatedTotalPriceCents === "number"
             ? record.estimatedTotalPriceCents
             : null,
+        referenceCount: typeof record.referenceCount === "number" ? record.referenceCount : 0,
+        matchedItemLabel:
+          typeof record.matchedItemLabel === "string" ? record.matchedItemLabel : null,
+        lastReferenceDate:
+          typeof record.lastReferenceDate === "string" ? record.lastReferenceDate : null,
+        officialSourceUrl:
+          typeof record.officialSourceUrl === "string" ? record.officialSourceUrl : null,
         recentReferences: readStringArray(record.recentReferences),
         summary: typeof record.summary === "string" ? record.summary : "",
         confidence: typeof record.confidence === "number" ? record.confidence : 0,
-        source: record.source === "mock_catalog" ? "mock_catalog" : "mock_catalog"
+        source: record.source === "pncp_api" ? "pncp_api" : "mock_catalog"
       };
     });
 }

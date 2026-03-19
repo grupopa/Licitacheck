@@ -123,12 +123,12 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     const summary = opportunity
       ? [
           opportunity.procurementObject
-            ? `Objeto lido como ${opportunity.procurementObject}.`
+            ? `Objeto em leitura comercial: ${opportunity.procurementObject}.`
             : "Objeto da contratação ainda não estruturado com confiança suficiente.",
           opportunity.competitionSummary ??
             "A competitividade ainda depende de leitura complementar do mercado.",
           clarificationTitles.length > 0
-            ? `${clarificationTitles.length} ponto(s) merecem pedido de esclarecimento.`
+            ? `${clarificationTitles.length} ponto(s) merecem pedido de esclarecimento antes de fechar a proposta.`
             : "Não surgiram pontos fortes de esclarecimento além da revisão operacional padrão.",
           impugnationTitles.length > 0
             ? `${impugnationTitles.length} ponto(s) podem merecer avaliação de impugnação com revisão jurídica complementar.`

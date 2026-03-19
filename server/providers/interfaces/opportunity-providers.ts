@@ -13,15 +13,19 @@ export type PricingInsightResult = {
   familyKey: string;
   familyLabel: string;
   competitionLevel: OpportunityCompetitionLevel;
-  averageBidders: number | null;
+  averagePublishedSuppliers: number | null;
   averageUnitPriceCents: number | null;
   priceRangeMinCents: number | null;
   priceRangeMaxCents: number | null;
   estimatedTotalPriceCents: number | null;
+  referenceCount: number;
+  matchedItemLabel: string | null;
+  lastReferenceDate: string | null;
+  officialSourceUrl: string | null;
   recentReferences: string[];
   summary: string;
   confidence: number;
-  source: "mock_catalog";
+  source: "mock_catalog" | "pncp_api";
 };
 
 export interface OpportunityIntelligenceProvider {

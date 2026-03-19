@@ -14,6 +14,7 @@ import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
+import type { AnalysisDetailView } from "@/types/view-models";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,10 @@ export default async function OpportunityReportPage({ params }: Params) {
   const latestReport = analysis.generatedReports[0];
   const generatedAt = latestReport?.generatedAt ?? new Date().toISOString();
   const opportunity = analysis.opportunityAssessment;
+  const pricingInsights = opportunity?.pricingInsights ?? [];
+  const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
+  const commercialRecommendation = buildCommercialRecommendation(opportunity);
+  const pricingPositioning = buildPricingPositioning(opportunity);
   const documentMap = new Map(
     analysis.uploadedDocuments.map((document) => [document.id, document.originalName])
   );
@@ -137,6 +142,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             <div className="grid gap-3 sm:grid-cols-2">
               <MetricTile label="Status da leitura" valueNode={<StatusBadge status={analysis.status} />} />
               <MetricTile label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
+              <MetricTile label="Amostras PNCP" value={String(realPncpInsights.length)} />
               <MetricTile label="Esclarecimentos" value={String(opportunity?.clarificationPoints.length ?? 0)} />
               <MetricTile label="Impugnação" value={String(opportunity?.impugnationPoints.length ?? 0)} />
               <MetricTile label="Itens extraídos" value={String(opportunity?.items.length ?? 0)} />
@@ -146,31 +152,25 @@ export default async function OpportunityReportPage({ params }: Params) {
         </header>
 
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.08fr_0.92fr]">
-          <ReportSection eyebrow="Resumo executivo" title="Conclusão preliminar">
+          <ReportSection eyebrow="Resumo executivo" title="Parecer preliminar de entrada">
             <p className="text-sm leading-7 text-slate-700">
               {latestReport?.summary ?? snapshot.summary}
             </p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               <InfoCallout
-                label="Leitura de mercado"
-                value={
-                  opportunity?.competitionSummary ??
-                  "A competitividade ainda depende de confirmação com mais histórico."
-                }
+                label="Parecer comercial"
+                value={commercialRecommendation}
               />
               <InfoCallout
-                label="Qualificação técnica"
-                value={
-                  opportunity?.technicalQualificationNote ??
-                  "A qualificação técnica ainda depende de leitura estruturada do edital."
-                }
+                label="Posicionamento de preço"
+                value={pricingPositioning}
               />
             </div>
           </ReportSection>
 
-          <ReportSection eyebrow="Síntese crítica" title="O que decidir primeiro">
+          <ReportSection eyebrow="Síntese crítica" title="O que decidir antes de montar a proposta">
             <SubsectionList
-              title="Pontos de esclarecimento"
+              title="Perguntas que protegem a proposta"
               items={
                 opportunity?.clarificationPoints.length
                   ? opportunity.clarificationPoints.map((item) => item.title)
@@ -179,7 +179,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             />
             <div className="mt-5">
               <SubsectionList
-                title="Possíveis argumentos de impugnação"
+                title="Pontos com potencial de impugnação"
                 items={
                   opportunity?.impugnationPoints.length
                     ? opportunity.impugnationPoints.map((item) => item.title)
@@ -191,7 +191,7 @@ export default async function OpportunityReportPage({ params }: Params) {
         </section>
 
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1fr]">
-          <ReportSection eyebrow="Itens do objeto" title="Quantitativos e leitura de mercado">
+          <ReportSection eyebrow="Itens do objeto" title="Itens, lotes e histórico comercial">
             {opportunity?.items.length ? (
               <div className="space-y-3">
                 {opportunity.items.map((item) => (
@@ -234,38 +234,71 @@ export default async function OpportunityReportPage({ params }: Params) {
               />
             )}
 
-            {opportunity?.pricingInsights.length ? (
+            {pricingInsights.length ? (
               <div className="mt-5 space-y-3">
-                {opportunity.pricingInsights.map((insight) => (
+                {pricingInsights.map((insight) => (
                   <div
                     key={`${insight.familyKey}-${insight.itemTitle}`}
                     className="report-subcard"
                   >
                     <p className="font-semibold text-slate-950">{insight.itemTitle}</p>
                     <p className="mt-2 text-sm leading-6 text-slate-700">{insight.summary}</p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       <KeyValue
-                        label="Média unitária"
+                        label="Faixa unitária"
                         value={
-                          insight.averageUnitPriceCents
-                            ? formatCurrencyBRL(insight.averageUnitPriceCents)
-                            : "Sem faixa"
+                          insight.priceRangeMinCents && insight.priceRangeMaxCents
+                            ? `${formatCurrencyBRL(insight.priceRangeMinCents)} a ${formatCurrencyBRL(insight.priceRangeMaxCents)}`
+                            : insight.averageUnitPriceCents
+                              ? formatCurrencyBRL(insight.averageUnitPriceCents)
+                              : "Sem faixa"
                         }
                       />
                       <KeyValue
-                        label="Participantes médios"
+                        label="Fornecedores publicados"
                         value={
-                          insight.averageBidders ? String(insight.averageBidders) : "Sem base"
+                          insight.averagePublishedSuppliers
+                            ? String(insight.averagePublishedSuppliers)
+                            : "Sem base"
+                        }
+                      />
+                      <KeyValue label="Amostras" value={String(insight.referenceCount)} />
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <KeyValue
+                        label="Última referência"
+                        value={insight.lastReferenceDate ?? "Sem data consolidada"}
+                      />
+                      <KeyValue
+                        label="Leitura de fonte"
+                        value={
+                          insight.source === "pncp_api"
+                            ? "PNCP oficial"
+                            : "Base comparativa local"
                         }
                       />
                     </div>
+                    {insight.matchedItemLabel ? (
+                      <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                        Item comparado: {insight.matchedItemLabel}
+                      </p>
+                    ) : null}
+                    {insight.officialSourceUrl ? (
+                      <div className="mt-3">
+                        <Button asChild variant="outline" size="sm">
+                          <a href={insight.officialSourceUrl} target="_blank" rel="noreferrer">
+                            Abrir referência oficial no PNCP
+                          </a>
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </div>
             ) : null}
           </ReportSection>
 
-          <ReportSection eyebrow="Plano de ação" title="Habilitação, resposta e entrada">
+          <ReportSection eyebrow="Plano de ação" title="Plano comercial, habilitação e resposta">
             <SubsectionList
               title="Documentos exigidos em destaque"
               items={
@@ -276,7 +309,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             />
             <div className="mt-5">
               <SubsectionList
-                title="Principais formas de agir"
+                title="Principais movimentos para ficar competitivo"
                 items={
                   opportunity?.strategyActions.length
                     ? opportunity.strategyActions
@@ -352,6 +385,54 @@ export default async function OpportunityReportPage({ params }: Params) {
       </article>
     </ReportViewportShell>
   );
+}
+
+function buildCommercialRecommendation(
+  opportunity: AnalysisDetailView["opportunityAssessment"]
+) {
+  if (!opportunity) {
+    return "Ainda não há base suficiente para decisão comercial. Envie edital e termo para estruturar a leitura.";
+  }
+
+  if (opportunity.impugnationPoints.length >= 2) {
+    return "Entrada condicionada. O edital tem sinais relevantes para esclarecimento ou impugnação antes de mobilizar a proposta completa.";
+  }
+
+  if (opportunity.competitionLevel === "HIGH") {
+    return "Go seletivo. Vale entrar se houver margem controlada, documentação pronta e posicionamento claro para disputa agressiva.";
+  }
+
+  if (opportunity.competitionLevel === "MEDIUM") {
+    return "Go com disciplina comercial. O certame parece viável, mas depende de preço calibrado e documentação técnica preparada cedo.";
+  }
+
+  if (opportunity.competitionLevel === "LOW") {
+    return "Go favorável. A leitura atual indica janela comercial mais confortável, desde que a habilitação seja fechada sem lacunas.";
+  }
+
+  return "Decisão pendente. Ainda falta base histórica suficiente para afirmar atratividade comercial com segurança.";
+}
+
+function buildPricingPositioning(opportunity: AnalysisDetailView["opportunityAssessment"]) {
+  if (!opportunity?.pricingInsights.length) {
+    return "Ainda não há faixa comparável suficiente para posicionar preço com segurança.";
+  }
+
+  const realPncp = opportunity.pricingInsights.filter((insight) => insight.source === "pncp_api");
+  const bestInsight = realPncp[0] ?? opportunity.pricingInsights[0];
+
+  if (!bestInsight) {
+    return "Ainda não há faixa comparável suficiente para posicionar preço com segurança.";
+  }
+
+  const rangeLabel =
+    bestInsight.priceRangeMinCents && bestInsight.priceRangeMaxCents
+      ? `${formatCurrencyBRL(bestInsight.priceRangeMinCents)} a ${formatCurrencyBRL(bestInsight.priceRangeMaxCents)}`
+      : bestInsight.averageUnitPriceCents
+        ? formatCurrencyBRL(bestInsight.averageUnitPriceCents)
+        : "faixa não consolidada";
+
+  return `A melhor amostra atual aponta ${rangeLabel} para ${bestInsight.itemTitle.toLowerCase()}, com ${bestInsight.referenceCount} referência(s) ${bestInsight.source === "pncp_api" ? "reais no PNCP" : "comparativas locais"}.`;
 }
 
 function ReportSection({

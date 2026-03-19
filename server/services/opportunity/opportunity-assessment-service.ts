@@ -29,7 +29,7 @@ type OpportunityItemSnapshot = {
   notes: string[];
 };
 
-export type OpportunityAssessmentResult = {
+type OpportunityAssessmentResult = {
   procurementObject: string;
   procurementContext: string | null;
   competitionLevel: OpportunityCompetitionLevel;
@@ -43,6 +43,17 @@ export type OpportunityAssessmentResult = {
   requiredDocumentHighlights: string[];
   technicalQualificationNote: string | null;
   summary: string;
+};
+
+type ItemBlock = {
+  header: string | null;
+  lines: string[];
+};
+
+type QuantityData = {
+  quantity: number;
+  unit: string | null;
+  note: string;
 };
 
 const STOPWORDS = new Set([
@@ -60,6 +71,7 @@ const STOPWORDS = new Set([
   "cinco",
   "item",
   "lote",
+  "grupo",
   "objeto",
   "contratacao",
   "aquisicao",
@@ -70,18 +82,17 @@ const STOPWORDS = new Set([
   "empresa",
   "licitante",
   "unidade",
-  "unidades"
+  "unidades",
+  "estimada",
+  "estimado"
 ]);
-
-const QUANTITY_PATTERN =
-  /(\d{1,7}(?:[.,]\d{1,2})?)\s*(unidades?|un\b|kits?|licencas?|licenças?|meses?|horas?|postos?|equipamentos?|itens?|servicos?|serviços?|caixas?|resmas?|toners?|usuarios?|usuários?|tablets?|notebooks?|impressoras?)/i;
 
 const ITEM_CONTEXT_SIGNALS = [
   "item",
   "lote",
+  "grupo",
   "quantidade",
   "descricao",
-  "descrição",
   "objeto",
   "aquisição",
   "aquisicao",
@@ -89,7 +100,21 @@ const ITEM_CONTEXT_SIGNALS = [
   "licenca",
   "licença",
   "servico",
-  "serviço"
+  "serviço",
+  "registro de preços",
+  "registro de precos"
+];
+
+const ITEM_HEADER_PATTERN =
+  /^(?<type>item|lote|grupo)\s*(?:n[.ºo]\s*)?(?<code>\d{1,4}[a-z]?)\s*[:.\-–)]?\s*(?<rest>.*)$/i;
+
+const SECTION_BREAK_PATTERN =
+  /^(?:anexo|apendice|apêndice|observacao|observação|justificativa|criterio|critério|classificacao|classificação|habilitacao|habilitação|sanções|sancoes)\b/i;
+
+const QUANTITY_PATTERNS: RegExp[] = [
+  /(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zçãéíóú/.-]{1,24})?/i,
+  /(?:total|consumo)\s*(?:estimado)?\s*[:=-]?\s*(\d{1,9}(?:[.,]\d{1,2})?)\s*([a-zçãéíóú/.-]{1,24})?/i,
+  /(\d{1,9}(?:[.,]\d{1,2})?)\s*(unidades?|un\.?|kits?|licencas?|licenças?|meses?|horas?|postos?|equipamentos?|itens?|servicos?|serviços?|caixas?|resmas?|toners?|usuarios?|usuários?|tablets?|notebooks?|impressoras?|metros?|metros quadrados|m2|m²|lotes?)/i
 ];
 
 const COMPETITION_WEIGHT: Record<OpportunityCompetitionLevel, number> = {
@@ -100,68 +125,249 @@ const COMPETITION_WEIGHT: Record<OpportunityCompetitionLevel, number> = {
 };
 
 const COMPETITION_LABELS: Record<OpportunityCompetitionLevel, string> = {
-  LOW: "Concorrência historicamente controlada",
-  MEDIUM: "Concorrência historicamente moderada",
-  HIGH: "Concorrência historicamente intensa",
-  MANUAL_REVIEW: "Concorrência sem base histórica suficiente"
+  LOW: "competitividade historicamente mais controlada",
+  MEDIUM: "competitividade historicamente moderada",
+  HIGH: "competitividade historicamente intensa",
+  MANUAL_REVIEW: "base histórica insuficiente"
 };
+
+function compactSpaces(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function truncate(text: string, size = 180) {
+  return text.length > size ? `${text.slice(0, size - 3).trim()}...` : text;
+}
 
 function toNumber(value: string) {
   return Number(value.replace(/\./g, "").replace(",", "."));
 }
 
-function normalizeItemLabel(line: string) {
-  return line
-    .replace(/^\s*(item|lote)\s*\d+[.:/-]?\s*/i, "")
-    .replace(/\s+/g, " ")
-    .trim();
+function looksLikeSectionBreak(line: string) {
+  const normalized = normalizeSearchText(line);
+
+  if (!normalized) {
+    return true;
+  }
+
+  if (SECTION_BREAK_PATTERN.test(line)) {
+    return true;
+  }
+
+  if (/^\d+(?:\.\d+){1,3}\s+/.test(normalized)) {
+    return true;
+  }
+
+  return line === line.toUpperCase() && normalized.split(" ").length <= 8;
 }
 
 function cleanObjectText(value: string) {
-  return value.replace(/\s+/g, " ").trim().slice(0, 320);
+  return compactSpaces(value).slice(0, 360);
 }
 
-function truncate(text: string, size = 180) {
-  return text.length > size ? `${text.slice(0, size - 1).trim()}…` : text;
+function extractQuantityData(text: string): QuantityData | null {
+  for (const pattern of QUANTITY_PATTERNS) {
+    const match = text.match(pattern);
+
+    if (!match?.[1]) {
+      continue;
+    }
+
+    const quantity = toNumber(match[1]);
+
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      continue;
+    }
+
+    const unit = compactSpaces(match[2] ?? "").toLowerCase() || null;
+    const normalized = normalizeSearchText(match[0]);
+    const note = normalized.includes("quantidade")
+      ? "Quantidade localizada em cláusula nominal do edital/termo."
+      : "Quantidade localizada em linha de item ou lote.";
+
+    return {
+      quantity,
+      unit,
+      note
+    };
+  }
+
+  return null;
 }
 
-function buildItemsFromText(text: string) {
+function sanitizeItemLabel(text: string) {
+  return compactSpaces(
+    text
+      .replace(ITEM_HEADER_PATTERN, "$<rest>")
+      .replace(/(?:quantidade(?:\s+estimada)?|qtd(?:e)?\.?|quant\.)\s*[:=-]?.*$/i, "")
+      .replace(/(?:total|consumo)\s*(?:estimado)?\s*[:=-]?.*$/i, "")
+      .replace(/\s*[-–]\s*\d{1,9}(?:[.,]\d{1,2})?\s*[a-zçãéíóú/.-]{1,24}$/i, "")
+  );
+}
+
+function normalizeHeaderLabel(header: string | null, title: string) {
+  if (!header) {
+    return title;
+  }
+
+  const headerInfo = header.match(ITEM_HEADER_PATTERN);
+
+  if (!headerInfo?.groups) {
+    return title;
+  }
+
+  const prefix = `${headerInfo.groups.type} ${headerInfo.groups.code}`.trim();
+  const rest = compactSpaces(headerInfo.groups.rest ?? "");
+
+  if (!rest) {
+    return `${prefix} - ${title}`;
+  }
+
+  if (title.toLowerCase().includes(rest.toLowerCase())) {
+    return `${prefix} - ${title}`;
+  }
+
+  return `${prefix} - ${title}`;
+}
+
+function isMeaningfulStandaloneLine(line: string) {
+  const normalized = normalizeSearchText(line);
+
+  if (normalized.length < 18) {
+    return false;
+  }
+
+  if (looksLikeSectionBreak(line)) {
+    return false;
+  }
+
+  if (/^(prazo|vigencia|vigência|execucao|execução|cronograma|entrega)\b/i.test(line)) {
+    return false;
+  }
+
+  const quantityData = extractQuantityData(line);
+  const hasItemSignal = ITEM_CONTEXT_SIGNALS.some((signal) =>
+    normalized.includes(normalizeSearchText(signal))
+  );
+
+  if (!quantityData) {
+    return false;
+  }
+
+  if (
+    /(atestado|certidao|certidão|cndt|fgts|balanco|balanço|habilitacao|habilitação|declaracao|declaração)/i.test(
+      line
+    )
+  ) {
+    return false;
+  }
+
+  return hasItemSignal || normalized.split(" ").length >= 4;
+}
+
+function collectItemBlocks(text: string) {
   const lines = text
     .replace(/\r/g, "")
-    .split(/\n+/)
+    .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const blocks: ItemBlock[] = [];
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+
+    if (ITEM_HEADER_PATTERN.test(line)) {
+      const blockLines = [line];
+      let consumedUntil = index;
+
+      for (let cursor = index + 1; cursor < lines.length; cursor += 1) {
+        const nextLine = lines[cursor] ?? "";
+
+        if (ITEM_HEADER_PATTERN.test(nextLine) || looksLikeSectionBreak(nextLine)) {
+          break;
+        }
+
+        if (nextLine.length <= 4) {
+          break;
+        }
+
+        blockLines.push(nextLine);
+        consumedUntil = cursor;
+
+        if (blockLines.length >= 4) {
+          break;
+        }
+      }
+
+      blocks.push({
+        header: line,
+        lines: blockLines
+      });
+      index = consumedUntil;
+      continue;
+    }
+
+    if (isMeaningfulStandaloneLine(line)) {
+      const blockLines = [line];
+      let consumedUntil = index;
+
+      if (index + 1 < lines.length) {
+        const nextLine = lines[index + 1] ?? "";
+
+        if (
+          nextLine &&
+          !ITEM_HEADER_PATTERN.test(nextLine) &&
+          !looksLikeSectionBreak(nextLine) &&
+          nextLine.length > 10
+        ) {
+          blockLines.push(nextLine);
+          consumedUntil = index + 1;
+        }
+      }
+
+      blocks.push({
+        header: null,
+        lines: blockLines
+      });
+      index = consumedUntil;
+    }
+  }
+
+  return blocks;
+}
+
+function buildItemsFromText(text: string) {
+  const blocks = collectItemBlocks(text);
   const items: OpportunityItemSnapshot[] = [];
 
-  for (const line of lines) {
-    const normalized = normalizeSearchText(line);
+  for (const block of blocks) {
+    const combined = compactSpaces(block.lines.join(" "));
+    const quantityData = extractQuantityData(combined);
+    const titleSource = sanitizeItemLabel(combined);
 
-    if (normalized.length < 18) {
+    if (normalizeSearchText(titleSource).length < 12) {
       continue;
     }
 
-    const quantityMatch = normalized.match(QUANTITY_PATTERN);
-    const hasItemSignal = ITEM_CONTEXT_SIGNALS.some((signal) => normalized.includes(signal));
+    const label = normalizeHeaderLabel(
+      block.header,
+      truncate(titleSource, 150)
+    );
+    const notes = [block.header ? "Item/lote identificado por cabeçalho estruturado." : "Trecho de item identificado por linha operacional."];
 
-    if (!quantityMatch && !hasItemSignal) {
-      continue;
-    }
-
-    const itemLabel = normalizeItemLabel(line);
-
-    if (itemLabel.length < 12) {
-      continue;
+    if (quantityData) {
+      notes.push(quantityData.note);
+    } else {
+      notes.push("Quantidade ainda depende de leitura humana no trecho atual.");
     }
 
     items.push({
-      itemLabel: truncate(itemLabel, 140),
-      quantity: quantityMatch ? toNumber(quantityMatch[1]) : null,
-      unit: quantityMatch?.[2] ?? null,
-      confidence: quantityMatch ? 0.82 : 0.56,
-      notes: quantityMatch
-        ? ["Quantidade e unidade localizadas no texto do edital/termo."]
-        : ["Descrição localizada, mas sem quantitativo claro no trecho atual."]
+      itemLabel: label,
+      quantity: quantityData?.quantity ?? null,
+      unit: quantityData?.unit ?? null,
+      confidence: quantityData ? (block.header ? 0.9 : 0.74) : block.header ? 0.76 : 0.58,
+      notes
     });
   }
 
@@ -175,13 +381,13 @@ function buildItemsFromText(text: string) {
     }
   }
 
-  return [...uniqueItems.values()].slice(0, 10);
+  return [...uniqueItems.values()].slice(0, 12);
 }
 
 function extractProcurementObject(text: string) {
   const normalized = text.replace(/\r/g, "");
   const objectMatch = normalized.match(
-    /(?:objeto|objeto da licitação|objeto da contratacao|objeto da contratação)[:\s-]+([\s\S]{40,320}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.|7\.|8\.|9\.|10\.)/i
+    /(?:objeto|objeto da licitação|objeto da contratacao|objeto da contratação)[:\s-]+([\s\S]{40,360}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.|7\.|8\.|9\.|10\.)/i
   );
 
   if (objectMatch?.[1]) {
@@ -193,13 +399,15 @@ function extractProcurementObject(text: string) {
     .map((line) => line.trim())
     .find((line) => normalizeSearchText(line).length >= 30);
 
-  return firstMeaningfulLine ? cleanObjectText(firstMeaningfulLine) : "Objeto não estruturado com confiança suficiente.";
+  return firstMeaningfulLine
+    ? cleanObjectText(firstMeaningfulLine)
+    : "Objeto não estruturado com confiança suficiente.";
 }
 
 function extractProcurementContext(text: string) {
   const normalized = text.replace(/\r/g, "");
   const match = normalized.match(
-    /(?:execucao|execução|vigencia|vigência|prazo de entrega|local de entrega)[:\s-]+([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.)/i
+    /(?:execucao|execução|vigencia|vigência|prazo de entrega|local de entrega|cronograma|implantacao|implantação)[:\s-]+([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.)/i
   );
 
   return match?.[1] ? cleanObjectText(match[1]) : null;
@@ -232,7 +440,8 @@ function buildClarificationPoints(
       description:
         "O texto menciona marca, fabricante, modelo ou referência sem sinal claro de equivalência técnica. Vale pedir esclarecimento sobre aceitação de solução equivalente.",
       severity: "attention",
-      suggestedAction: "Protocolar pedido de esclarecimento antes do prazo limite, pedindo critério objetivo de equivalência.",
+      suggestedAction:
+        "Protocolar pedido de esclarecimento antes do prazo limite, pedindo critério objetivo de equivalência.",
       legalBasis:
         "Avaliar competitividade, isonomia e vedação de restrição indevida à disputa na Lei 14.133/2021."
     });
@@ -252,7 +461,7 @@ function buildClarificationPoints(
   }
 
   const deliveryDays = normalized.match(
-    /(?:entrega|implantacao|instalacao|instalação).{0,40}?ate (\d{1,2}) dias/
+    /(?:entrega|implantacao|implantação|instalacao|instalação).{0,40}?ate (\d{1,2}) dias/
   );
 
   if (deliveryDays && Number(deliveryDays[1]) <= 7) {
@@ -390,14 +599,32 @@ function summarizeCompetition(insights: PricingInsightResult[]) {
     return {
       competitionLevel: "MANUAL_REVIEW" as OpportunityCompetitionLevel,
       competitionSummary:
-        "A base histórica local não encontrou itens comparáveis com confiança suficiente. Recomenda-se validar o mercado por atas, PNCP e cotações manuais."
+        "A leitura de mercado ainda não encontrou amostras suficientes no PNCP ou na base local. Recomenda-se complementar com atas, contratações similares e cotações atuais."
     };
   }
 
-  const weighted = insights.reduce((accumulator, insight) => {
-    accumulator.total += COMPETITION_WEIGHT[insight.competitionLevel];
-    return accumulator;
-  }, { total: 0 });
+  const weighted = insights.reduce(
+    (accumulator, insight) => {
+      accumulator.total += COMPETITION_WEIGHT[insight.competitionLevel];
+      accumulator.referenceCount += insight.referenceCount;
+
+      if ((insight.averagePublishedSuppliers ?? 0) > accumulator.maxPublishedSuppliers) {
+        accumulator.maxPublishedSuppliers = insight.averagePublishedSuppliers ?? 0;
+      }
+
+      if (insight.source === "pncp_api") {
+        accumulator.realPncpItems += 1;
+      }
+
+      return accumulator;
+    },
+    {
+      total: 0,
+      referenceCount: 0,
+      maxPublishedSuppliers: 0,
+      realPncpItems: 0
+    }
+  );
 
   const averageWeight = weighted.total / insights.length;
   const competitionLevel: OpportunityCompetitionLevel =
@@ -409,23 +636,24 @@ function summarizeCompetition(insights: PricingInsightResult[]) {
           ? "LOW"
           : "MANUAL_REVIEW";
 
-  const highestBidders = insights
-    .map((insight) => insight.averageBidders ?? 0)
-    .sort((left, right) => right - left)[0];
-  const explainableInsights = insights
+  const explainableFamilies = insights
     .filter((insight) => insight.competitionLevel !== "MANUAL_REVIEW")
     .slice(0, 2)
-    .map((insight) => insight.familyLabel);
+    .map((insight) => insight.familyLabel.toLowerCase());
+  const sourceLabel =
+    weighted.realPncpItems > 0
+      ? "com amostras reais recentes do PNCP"
+      : "com base comparativa local";
 
   return {
     competitionLevel,
     competitionSummary:
       competitionLevel === "HIGH"
-        ? `${COMPETITION_LABELS[competitionLevel]}. A leitura histórica local indica pressão maior em preço e conformidade, com até ${highestBidders} participantes médios em famílias como ${explainableInsights.join(" e ")}.`
+        ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. As amostras mais aderentes somam ${weighted.referenceCount} referência(s) e chegam a ${weighted.maxPublishedSuppliers.toFixed(1)} fornecedor(es) com resultado publicado em famílias como ${explainableFamilies.join(" e ")}.`
         : competitionLevel === "MEDIUM"
-          ? `${COMPETITION_LABELS[competitionLevel]}. Há espaço para diferenciação técnica, mas o histórico local ainda aponta disputa consistente em famílias próximas.`
+          ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. Há espaço para diferenciação técnica, mas o histórico ainda mostra disputa consistente e pressão de preço em amostras próximas.`
           : competitionLevel === "LOW"
-            ? `${COMPETITION_LABELS[competitionLevel]}. O histórico local sugere menos competidores qualificados ou escopo mais especializado.`
+            ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. O histórico sugere nicho mais especializado ou amostra menor de fornecedores com resultado publicado.`
             : "Sem base histórica suficiente para estimar a intensidade concorrencial com segurança."
   };
 }
@@ -438,18 +666,25 @@ function buildStrategyActions(input: {
   pricingInsights: PricingInsightResult[];
 }) {
   const actions = new Set<string>();
+  const hasRealPncp = input.pricingInsights.some((insight) => insight.source === "pncp_api");
 
   actions.add(
-    "Mapear o cronograma da disputa, prazo de esclarecimento e data limite para preparar documentos e eventuais questionamentos com antecedência."
+    "Mapear cronograma da disputa, prazo de esclarecimento e data limite para preparar documentos e eventual questionamento com antecedência."
   );
 
   if (input.competitionLevel === "HIGH") {
     actions.add(
-      "Estruturar composição de preço cedo e validar margem mínima aceitável, porque o histórico local sugere ambiente competitivo forte."
+      "Travar faixa mínima de margem e estratégia de lance cedo, porque o histórico indica pressão concorrencial acima da média."
     );
   } else {
     actions.add(
       "Explorar diferenciação técnica e operacional na proposta, destacando aderência objetiva ao termo de referência."
+    );
+  }
+
+  if (hasRealPncp) {
+    actions.add(
+      "Usar as referências reais do PNCP apenas como âncora inicial e recalibrar preço com logística, prazo e risco específicos deste edital."
     );
   }
 
@@ -459,15 +694,9 @@ function buildStrategyActions(input: {
     );
   }
 
-  if (input.pricingInsights.some((insight) => insight.averageUnitPriceCents)) {
-    actions.add(
-      "Usar a faixa histórica local apenas como referência inicial e confrontá-la com cotações atuais, logística e exigências específicas do edital."
-    );
-  }
-
   if (input.clarificationPoints.length > 0) {
     actions.add(
-      "Priorizar pedidos de esclarecimento sobre quantitativos, prazo, equivalência técnica e critérios subjetivos ainda nesta fase."
+      "Priorizar pedidos de esclarecimento sobre quantitativos, equivalência técnica, prazo e critérios subjetivos ainda nesta fase."
     );
   }
 
@@ -534,18 +763,22 @@ export class OpportunityAssessmentService {
       requirements: input.requirements,
       pricingInsights
     });
+    const hasRealPncpSignals = pricingInsights.some((insight) => insight.source === "pncp_api");
 
     const summary = [
-      `Objeto lido como: ${procurementObject}.`,
-      `${competition.competitionSummary}`,
+      `Leitura inicial do objeto: ${procurementObject}.`,
+      competition.competitionSummary,
+      hasRealPncpSignals
+        ? "A leitura comercial já usa amostras reais recentes do PNCP para preço e competição."
+        : "A leitura comercial ainda depende de complementar a base histórica com mais amostras reais.",
       clarificationPoints.length > 0
         ? `${clarificationPoints.length} ponto(s) merecem pedido de esclarecimento.`
-        : "Não surgiram pontos fortes de esclarecimento além da leitura operacional padrão.",
+        : "Não surgiram pontos fortes de esclarecimento além da revisão operacional padrão.",
       impugnationPoints.length > 0
-        ? `${impugnationPoints.length} ponto(s) podem merecer avaliação de impugnação com leitura jurídica complementar.`
+        ? `${impugnationPoints.length} ponto(s) podem merecer avaliação de impugnação com revisão jurídica complementar.`
         : "Não surgiram pontos críticos claros de impugnação automática no texto atual.",
       requiredDocumentHighlights.length > 0
-        ? `A habilitação exige, entre outros itens: ${requiredDocumentHighlights.slice(0, 4).join(", ")}.`
+        ? `A habilitação exige, entre outros itens, ${requiredDocumentHighlights.slice(0, 4).join(", ")}.`
         : "A habilitação ainda depende de revisão manual do texto extraído."
     ].join(" ");
 
@@ -554,9 +787,10 @@ export class OpportunityAssessmentService {
       procurementContext,
       competitionLevel: competition.competitionLevel,
       competitionSummary: competition.competitionSummary,
-      estimatedTotalValueCents: estimatedTotalValueCents && estimatedTotalValueCents > 0
-        ? estimatedTotalValueCents
-        : null,
+      estimatedTotalValueCents:
+        estimatedTotalValueCents && estimatedTotalValueCents > 0
+          ? estimatedTotalValueCents
+          : null,
       items,
       pricingInsights,
       clarificationPoints,
@@ -570,3 +804,4 @@ export class OpportunityAssessmentService {
 }
 
 export const opportunityAssessmentService = new OpportunityAssessmentService();
+export type { OpportunityAssessmentResult, OpportunityFinding, OpportunityItemSnapshot };

@@ -1,6 +1,4 @@
-import type {
-  OpportunityCompetitionLevel
-} from "@prisma/client";
+import type { OpportunityCompetitionLevel } from "@prisma/client";
 
 import { countSignalHits, normalizeSearchText } from "@/lib/text";
 import type {
@@ -14,7 +12,7 @@ type MarketFamilyCatalog = {
   label: string;
   keywords: string[];
   competitionLevel: OpportunityCompetitionLevel;
-  averageBidders: number;
+  averagePublishedSuppliers: number;
   averageUnitPriceCents: number;
   priceRangeMinCents: number;
   priceRangeMaxCents: number;
@@ -27,27 +25,27 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     label: "Notebooks corporativos",
     keywords: ["notebook", "ultrabook", "laptop", "i5", "i7", "memoria ram", "ssd"],
     competitionLevel: "HIGH",
-    averageBidders: 8,
+    averagePublishedSuppliers: 8,
     averageUnitPriceCents: 337000,
     priceRangeMinCents: 289000,
     priceRangeMaxCents: 384000,
     recentReferences: [
-      "Pregão eletrônico para notebooks educacionais - média de 8 participantes.",
-      "Aquisição de notebooks administrativos com disputa nacional e forte pressão de preço."
+      "Pregao eletronico para notebooks educacionais com media local de 8 fornecedores publicados.",
+      "Aquisicoes de notebooks administrativos com disputa nacional e forte pressao de preco."
     ]
   },
   {
     key: "antivirus_licencas",
-    label: "Licenças de antivírus e segurança",
+    label: "Licencas de antivirus e seguranca",
     keywords: ["antivirus", "endpoint", "kaspersky", "eset", "seguranca", "licenca", "licencas"],
     competitionLevel: "MEDIUM",
-    averageBidders: 5,
+    averagePublishedSuppliers: 5,
     averageUnitPriceCents: 28500,
     priceRangeMinCents: 21800,
     priceRangeMaxCents: 36400,
     recentReferences: [
-      "Renovação de licenças de segurança com 4 a 6 fornecedores habituais.",
-      "Contratações de proteção de endpoint com disputa moderada e margem apertada."
+      "Renovacao de licencas de seguranca com 4 a 6 fornecedores habituais.",
+      "Contratacoes de protecao de endpoint com disputa moderada e margem apertada."
     ]
   },
   {
@@ -55,55 +53,55 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     label: "Impressoras e multifuncionais",
     keywords: ["impressora", "multifuncional", "scanner", "laser", "toner"],
     competitionLevel: "HIGH",
-    averageBidders: 7,
+    averagePublishedSuppliers: 7,
     averageUnitPriceCents: 468000,
     priceRangeMinCents: 399000,
     priceRangeMaxCents: 548000,
     recentReferences: [
-      "Aquisições de multifuncionais A4/A3 com forte presença de revendas especializadas.",
-      "Mercado costuma ter disputa alta quando não há restrição de marca."
+      "Aquisições de multifuncionais A4/A3 com forte presenca de revendas especializadas.",
+      "Mercado costuma ter disputa alta quando nao ha restricao de marca."
     ]
   },
   {
     key: "mobiliario_escritorio",
-    label: "Mobiliário corporativo",
+    label: "Mobiliario corporativo",
     keywords: ["cadeira", "mesa", "armario", "mobiliario", "gaveteiro", "longarina"],
     competitionLevel: "HIGH",
-    averageBidders: 9,
+    averagePublishedSuppliers: 9,
     averageUnitPriceCents: 128000,
     priceRangeMinCents: 92000,
     priceRangeMaxCents: 169000,
     recentReferences: [
-      "Itens padronizados de mobiliário costumam atrair muitos distribuidores regionais.",
-      "Especificações muito fechadas reduzem rapidamente a concorrência observada."
+      "Itens padronizados de mobiliario costumam atrair muitos distribuidores regionais.",
+      "Especificacoes muito fechadas reduzem rapidamente a concorrencia observada."
     ]
   },
   {
     key: "limpeza_conservacao",
-    label: "Serviços de limpeza e conservação",
-    keywords: ["limpeza", "conservacao", "conservação", "servico de limpeza", "postos"],
+    label: "Servicos de limpeza e conservacao",
+    keywords: ["limpeza", "conservacao", "servico de limpeza", "postos"],
     competitionLevel: "HIGH",
-    averageBidders: 10,
+    averagePublishedSuppliers: 10,
     averageUnitPriceCents: 458000,
     priceRangeMinCents: 398000,
     priceRangeMaxCents: 522000,
     recentReferences: [
-      "Serviços continuados de limpeza costumam ter volume elevado de interessados.",
-      "Diferença competitiva normalmente está em custos de mão de obra, insumos e documentação."
+      "Servicos continuados de limpeza costumam ter volume elevado de interessados.",
+      "Diferenca competitiva normalmente esta em custos de mao de obra, insumos e documentacao."
     ]
   },
   {
     key: "vigilancia_patrimonial",
-    label: "Serviços de vigilância",
-    keywords: ["vigilancia", "vigilância", "vigia", "seguranca patrimonial", "postos"],
+    label: "Servicos de vigilancia",
+    keywords: ["vigilancia", "vigia", "seguranca patrimonial", "postos"],
     competitionLevel: "MEDIUM",
-    averageBidders: 4,
+    averagePublishedSuppliers: 4,
     averageUnitPriceCents: 621000,
     priceRangeMinCents: 548000,
     priceRangeMaxCents: 705000,
     recentReferences: [
-      "Mercado com players mais especializados e documentação trabalhista sensível.",
-      "Critérios de qualificação técnica costumam influenciar fortemente a disputa."
+      "Mercado com players mais especializados e documentacao trabalhista sensivel.",
+      "Criterios de qualificacao tecnica costumam influenciar fortemente a disputa."
     ]
   },
   {
@@ -111,27 +109,27 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     label: "Links de internet e conectividade",
     keywords: ["internet", "link dedicado", "banda larga", "fibra", "mbps", "conectividade"],
     competitionLevel: "MEDIUM",
-    averageBidders: 4,
+    averagePublishedSuppliers: 4,
     averageUnitPriceCents: 245000,
     priceRangeMinCents: 192000,
     priceRangeMaxCents: 318000,
     recentReferences: [
-      "Disputa depende da cobertura local e do prazo de implantação.",
-      "SLA e redundância costumam ser os maiores pontos de esclarecimento."
+      "Disputa depende da cobertura local e do prazo de implantacao.",
+      "SLA e redundancia costumam ser os maiores pontos de esclarecimento."
     ]
   },
   {
     key: "generos_alimenticios",
-    label: "Gêneros alimentícios",
-    keywords: ["alimentos", "generos", "gêneros", "merenda", "cesta", "arroz", "feijao"],
+    label: "Generos alimenticios",
+    keywords: ["alimentos", "generos", "merenda", "cesta", "arroz", "feijao"],
     competitionLevel: "HIGH",
-    averageBidders: 8,
+    averagePublishedSuppliers: 8,
     averageUnitPriceCents: 6400,
     priceRangeMinCents: 5100,
     priceRangeMaxCents: 7900,
     recentReferences: [
-      "Itens comuns de merenda tendem a ter ampla concorrência quando a logística é viável.",
-      "Condições de entrega parcelada e marcas exigidas influenciam a competitividade."
+      "Itens comuns de merenda tendem a ter ampla concorrencia quando a logistica e viavel.",
+      "Condicoes de entrega parcelada e marcas exigidas influenciam a competitividade."
     ]
   },
   {
@@ -139,13 +137,13 @@ const MARKET_FAMILIES: MarketFamilyCatalog[] = [
     label: "Medicamentos e materiais hospitalares",
     keywords: ["medicamento", "insumo", "hospitalar", "luva", "seringa", "equipamento medico"],
     competitionLevel: "MEDIUM",
-    averageBidders: 5,
+    averagePublishedSuppliers: 5,
     averageUnitPriceCents: 9800,
     priceRangeMinCents: 7500,
     priceRangeMaxCents: 12900,
     recentReferences: [
-      "Mercado responde bem quando especificações técnicas estão abertas e sem marca fechada.",
-      "Registro sanitário e equivalência técnica precisam ser bem lidos antes da proposta."
+      "Mercado responde bem quando especificacoes tecnicas estao abertas e sem marca fechada.",
+      "Registro sanitario e equivalencia tecnica precisam ser bem lidos antes da proposta."
     ]
   }
 ];
@@ -167,10 +165,7 @@ function resolveItemKeywords(item: OpportunityItemInput) {
   ]);
 }
 
-function matchCatalogFamily(
-  procurementObject: string,
-  item: OpportunityItemInput
-) {
+function matchCatalogFamily(procurementObject: string, item: OpportunityItemInput) {
   const normalizedObject = normalizeSearchText(procurementObject);
   const keywords = resolveItemKeywords(item);
 
@@ -205,18 +200,22 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
         insights.push({
           itemTitle: item.title,
           familyKey: "manual_review",
-          familyLabel: "Referência manual necessária",
+          familyLabel: "Referencia manual necessaria",
           competitionLevel: "MANUAL_REVIEW",
-          averageBidders: null,
+          averagePublishedSuppliers: null,
           averageUnitPriceCents: null,
           priceRangeMinCents: null,
           priceRangeMaxCents: null,
           estimatedTotalPriceCents: null,
+          referenceCount: 0,
+          matchedItemLabel: null,
+          lastReferenceDate: null,
+          officialSourceUrl: null,
           recentReferences: [
-            "Base histórica local não encontrou família comparável com confiança suficiente."
+            "Base historica local nao encontrou familia comparavel com confianca suficiente."
           ],
           summary:
-            "A leitura atual não localizou amostra histórica consistente para este item. Recomenda-se buscar atas, contratações similares e cotações de mercado antes da proposta.",
+            "A leitura atual nao localizou amostra historica consistente para este item. Recomenda-se buscar atas, contratacoes similares e cotacoes de mercado antes da proposta.",
           confidence: 0.38,
           source: "mock_catalog"
         });
@@ -230,7 +229,7 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
         familyKey: match.family.key,
         familyLabel: match.family.label,
         competitionLevel: match.family.competitionLevel,
-        averageBidders: match.family.averageBidders,
+        averagePublishedSuppliers: match.family.averagePublishedSuppliers,
         averageUnitPriceCents: match.family.averageUnitPriceCents,
         priceRangeMinCents: match.family.priceRangeMinCents,
         priceRangeMaxCents: match.family.priceRangeMaxCents,
@@ -238,11 +237,15 @@ export class MockOpportunityIntelligenceProvider implements OpportunityIntellige
           item.quantity,
           match.family.averageUnitPriceCents
         ),
+        referenceCount: match.family.recentReferences.length,
+        matchedItemLabel: item.title,
+        lastReferenceDate: null,
+        officialSourceUrl: null,
         recentReferences: match.family.recentReferences,
         summary:
           match.family.competitionLevel === "HIGH"
-            ? "Histórico local sugere disputa forte e sensibilidade elevada a preço, prazo e conformidade documental."
-            : "Histórico local sugere concorrência moderada, com vantagem para proposta tecnicamente bem alinhada e documentação antecipada.",
+            ? "Historico local sugere disputa forte e sensibilidade elevada a preco, prazo e conformidade documental."
+            : "Historico local sugere concorrencia moderada, com vantagem para proposta tecnicamente bem alinhada e documentacao antecipada.",
         confidence,
         source: "mock_catalog"
       });

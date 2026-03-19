@@ -245,10 +245,16 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                         }
                       />
                       <MiniInfo
-                        label="Participantes médios"
+                        label="Fornecedores publicados"
                         value={
-                          insight.averageBidders ? String(insight.averageBidders) : "Sem base"
+                          insight.averagePublishedSuppliers
+                            ? String(insight.averagePublishedSuppliers)
+                            : "Sem base"
                         }
+                      />
+                      <MiniInfo
+                        label="Amostras"
+                        value={String(insight.referenceCount)}
                       />
                       <MiniInfo
                         label="Faixa histórica"
@@ -264,6 +270,28 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                       />
                     </div>
                     <p className="mt-3 text-sm leading-6 text-slate-700">{insight.summary}</p>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <MiniInfo
+                        label="Última referência"
+                        value={insight.lastReferenceDate ?? "Sem data consolidada"}
+                      />
+                      <MiniInfo
+                        label="Fonte"
+                        value={insight.source === "pncp_api" ? "PNCP oficial" : "Base comparativa local"}
+                      />
+                    </div>
+                    {insight.matchedItemLabel ? (
+                      <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                        Item de referência: {insight.matchedItemLabel}
+                      </p>
+                    ) : null}
+                    {insight.officialSourceUrl ? (
+                      <Button asChild variant="ghost" className="mt-2 h-auto px-0 py-0 text-sm">
+                        <a href={insight.officialSourceUrl} target="_blank" rel="noreferrer">
+                          Abrir referência oficial no PNCP
+                        </a>
+                      </Button>
+                    ) : null}
                   </div>
                 ))
               ) : (
