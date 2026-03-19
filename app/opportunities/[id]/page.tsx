@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import type { AnalysisDetailView } from "@/types/view-models";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 
@@ -103,7 +104,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <InlineMeta
                   label="Status da leitura"
-                  valueNode={<StatusBadge status={analysis.status} />}
+                  valueNode={<ReadingStatusBadge status={analysis.status} />}
                 />
                 <InlineMeta
                   label="Risco geral"
@@ -123,6 +124,13 @@ export default async function OpportunityDetailPage({ params }: Params) {
                       : "Ainda nao gerado"
                   }
                 />
+              </div>
+
+              <div className="workspace-note">
+                <p className="panel-label">Motivo do status</p>
+                <p className="mt-2">
+                  {buildReadingStatusExplanation(analysis)}
+                </p>
               </div>
 
               <div className="workspace-note">
@@ -188,6 +196,85 @@ function InlineMeta({
       <div className="mt-2 text-sm font-medium text-slate-900">{valueNode ?? value}</div>
     </div>
   );
+}
+
+function ReadingStatusBadge({
+  status
+}: {
+  status: AnalysisDetailView["status"];
+}) {
+  if (status === "PENDING_REVIEW") {
+    return <StatusBadge status="MANUAL_REVIEW" />;
+  }
+
+  if (status === "COMPLETED") {
+    return <StatusBadge status="COMPLETED" />;
+  }
+
+  return <StatusBadge status="OPEN" />;
+}
+
+function buildReadingStatusExplanation(analysis: AnalysisDetailView) {
+  const opportunity = analysis.opportunityAssessment;
+
+  if (!opportunity) {
+    return "A leitura ainda não consolidou objeto, itens e sinais de mercado suficientes para fechar o parecer.";
+  }
+
+  if (analysis.status === "COMPLETED") {
+    return "A leitura automatica consolidou objeto, itens, habilitacao e referencias de mercado suficientes para orientar a decisao inicial.";
+  }
+
+  const reasons: string[] = [];
+
+  if (opportunity.items.length === 0) {
+    reasons.push("os itens do edital ainda nao foram estruturados com confianca");
+  }
+
+  if (opportunity.competitionLevel === "MANUAL_REVIEW") {
+    reasons.push("a base de mercado ainda esta insuficiente para medir concorrencia com seguranca");
+  }
+
+  if (opportunity.clarificationPoints.length > 0) {
+    reasons.push(
+      `${opportunity.clarificationPoints.length} ponto(s) do edital pedem esclarecimento`
+    );
+  }
+
+  if (opportunity.impugnationPoints.length > 0) {
+    reasons.push(
+      `${opportunity.impugnationPoints.length} ponto(s) podem exigir avaliacao para impugnacao`
+    );
+  }
+
+  const manualRequirementCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.requirementMatch?.status === "MANUAL_REVIEW"
+  ).length;
+  const nonCompliantRequirementCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.requirementMatch?.status === "NON_COMPLIANT"
+  ).length;
+
+  if (manualRequirementCount > 0) {
+    reasons.push(
+      `${manualRequirementCount} requisito(s) de habilitacao ainda dependem de revisao documental`
+    );
+  }
+
+  if (nonCompliantRequirementCount > 0) {
+    reasons.push(
+      `${nonCompliantRequirementCount} requisito(s) ficaram com possivel nao conformidade`
+    );
+  }
+
+  if (reasons.length === 0) {
+    return "A leitura automatica terminou, mas ainda vale uma conferência final antes de decidir a entrada no certame.";
+  }
+
+  if (reasons.length === 1) {
+    return `Conferencia recomendada porque ${reasons[0]}.`;
+  }
+
+  return `Conferencia recomendada porque ${reasons.slice(0, -1).join("; ")}; e ${reasons.at(-1)}.`;
 }
 
 function mapCompetitionLabel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") {
