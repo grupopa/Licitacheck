@@ -105,6 +105,42 @@ export const adminUpdateUserSchema = z.object({
   planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
 });
 
+export const accountProfileSchema = z.object({
+  name: z.string().trim().min(3, "Informe o nome do responsável.").max(120),
+  email: z.string().trim().email("Informe um e-mail de acesso válido."),
+  phone: z.string().trim().max(40, "Use até 40 caracteres no telefone.").optional().or(z.literal("")),
+  companyName: z
+    .string()
+    .trim()
+    .max(160, "Use até 160 caracteres no nome da empresa.")
+    .optional()
+    .or(z.literal("")),
+  jobTitle: z
+    .string()
+    .trim()
+    .max(120, "Use até 120 caracteres no cargo.")
+    .optional()
+    .or(z.literal("")),
+  billingEmail: z
+    .string()
+    .trim()
+    .email("Informe um e-mail de faturamento válido.")
+    .optional()
+    .or(z.literal("")),
+  billingDocument: z
+    .string()
+    .trim()
+    .max(32, "Use até 32 caracteres no documento de faturamento.")
+    .optional()
+    .or(z.literal("")),
+  billingAddress: z
+    .string()
+    .trim()
+    .max(240, "Use até 240 caracteres nas observações de faturamento.")
+    .optional()
+    .or(z.literal(""))
+});
+
 export const uploadDocumentSchema = z.object({
   bucket: z.enum(["EDITAL", "TERMO_REFERENCIA", "QUALIFICACAO", "PROPOSTA_CATALOGO"])
 });

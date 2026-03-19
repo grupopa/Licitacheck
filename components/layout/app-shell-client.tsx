@@ -18,7 +18,6 @@ export function AppShellClient({
   children: React.ReactNode;
   user: {
     name: string;
-    email: string;
     planName: string;
     isAdmin: boolean;
   } | null;
@@ -36,7 +35,6 @@ export function AppShellClient({
         <div className="flex min-h-[calc(100vh-2.5rem)] flex-1 flex-col gap-5 print:min-h-0 print:gap-0">
           <AppHeader
             userName={user.name}
-            userEmail={user.email}
             planName={user.planName}
             isAdmin={user.isAdmin}
           />

@@ -122,6 +122,12 @@ model User {
   name            String
   email           String             @unique
   passwordHash    String?
+  phone           String?
+  companyName     String?
+  jobTitle        String?
+  billingEmail    String?
+  billingDocument String?
+  billingAddress  String?
   role            UserRole           @default(CUSTOMER)
   emailVerifiedAt DateTime?
   createdAt       DateTime           @default(now())

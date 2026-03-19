@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight, ShieldCheck } from "lucide-react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,20 @@ function getInitials(name: string) {
     .join("");
 }
 
+function getShortName(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .join(" ");
+}
+
 export function AppHeader({
   userName,
-  userEmail,
   planName,
   isAdmin
 }: {
   userName: string;
-  userEmail: string;
   planName: string;
   isAdmin: boolean;
 }) {
@@ -37,8 +43,34 @@ export function AppHeader({
         </p>
       </div>
 
-      <div className="grid gap-3 xl:min-w-[420px] xl:justify-items-end">
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 rounded-[20px] px-4 shadow-none"
+        >
+          <Link href="/account" className="min-w-0 gap-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
+              {getInitials(userName)}
+            </span>
+            <span className="min-w-0 text-left leading-none">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+                Bem-vindo
+              </span>
+              <span className="mt-1 flex items-center gap-2">
+                <span className="max-w-[120px] truncate text-sm font-semibold text-slate-900">
+                  {getShortName(userName)}
+                </span>
+                <span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-700">
+                  {planName}
+                </span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </Button>
+
+        <div className="flex flex-wrap items-center gap-3">
           {isAdmin ? (
             <Button asChild variant="outline" size="sm">
               <Link href="/admin" className="gap-2">
@@ -54,21 +86,6 @@ export function AppHeader({
             </Link>
           </Button>
           <LogoutButton />
-        </div>
-
-        <div className="flex w-full items-center gap-4 rounded-[24px] border border-border/80 bg-slate-50/90 px-4 py-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] sm:max-w-[420px]">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-            {getInitials(userName)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                {planName}
-              </span>
-            </div>
-            <p className="mt-2 truncate text-sm font-semibold text-slate-900">{userName}</p>
-            <p className="truncate text-xs text-muted-foreground">{userEmail}</p>
-          </div>
         </div>
       </div>
     </header>

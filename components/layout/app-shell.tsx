@@ -10,7 +10,6 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         currentUser
           ? {
               name: currentUser.name,
-              email: currentUser.email,
               planName: currentUser.subscription.plan.name,
               isAdmin: currentUser.role === "ADMIN"
             }
