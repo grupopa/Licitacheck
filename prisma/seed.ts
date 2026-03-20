@@ -55,6 +55,8 @@ async function createSeedUser(input: {
 }
 
 async function main() {
+  await prisma.billingWebhookEvent.deleteMany();
+  await prisma.billingCheckoutSession.deleteMany();
   await prisma.userSession.deleteMany();
   await prisma.emailVerificationToken.deleteMany();
   await prisma.radarPreference.deleteMany();

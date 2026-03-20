@@ -1,5 +1,6 @@
 import { CheckCircle2, Sparkles } from "lucide-react";
 
+import { SubscribePlanButton } from "@/components/public/subscribe-plan-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,11 +21,11 @@ type PricingPlan = {
 
 function getPlanFeatures(plan: PricingPlan) {
   return [
-    `${plan.analysesPerMonth} análises por mês`,
+    `${plan.analysesPerMonth} analises por mes`,
     `${plan.teamSeats} assento(s)`,
-    plan.aiEnabled ? "Resumo executivo com IA local" : "Motor determinístico sem IA local",
-    plan.exportEnabled ? "Exportação e relatório imprimível" : "Sem exportação",
-    plan.prioritySupport ? "Suporte prioritário" : "Suporte padrão"
+    plan.aiEnabled ? "Resumo executivo com IA local" : "Motor deterministico sem IA local",
+    plan.exportEnabled ? "Exportacao e relatorio imprimivel" : "Sem exportacao",
+    plan.prioritySupport ? "Suporte prioritario" : "Suporte padrao"
   ];
 }
 
@@ -60,6 +61,7 @@ export function PricingGrid({
                 </Badge>
               </div>
             ) : null}
+
             <CardHeader className="space-y-4">
               <div>
                 <p
@@ -74,17 +76,26 @@ export function PricingGrid({
                 </CardTitle>
               </div>
               <div>
-                <p className={`text-4xl font-semibold tracking-tight ${isFeatured ? "text-white" : "text-slate-950"}`}>
+                <p
+                  className={`text-4xl font-semibold tracking-tight ${
+                    isFeatured ? "text-white" : "text-slate-950"
+                  }`}
+                >
                   {formatCurrencyBRL(plan.priceMonthlyCents)}
                 </p>
-                <p className={`mt-2 text-sm ${isFeatured ? "text-slate-300" : "text-muted-foreground"}`}>
-                  por mês
+                <p
+                  className={`mt-2 text-sm ${
+                    isFeatured ? "text-slate-300" : "text-muted-foreground"
+                  }`}
+                >
+                  por mes
                 </p>
               </div>
               <p className={`text-sm leading-6 ${isFeatured ? "text-slate-300" : "text-slate-700"}`}>
                 {plan.description}
               </p>
             </CardHeader>
+
             <CardContent className="space-y-5">
               <ul className="space-y-3">
                 {getPlanFeatures(plan).map((feature) => (
@@ -94,7 +105,11 @@ export function PricingGrid({
                       isFeatured ? "bg-white/5 text-slate-200" : "bg-secondary/35 text-slate-700"
                     }`}
                   >
-                    <CheckCircle2 className={`mt-0.5 h-4 w-4 shrink-0 ${isFeatured ? "text-cyan-300" : "text-primary"}`} />
+                    <CheckCircle2
+                      className={`mt-0.5 h-4 w-4 shrink-0 ${
+                        isFeatured ? "text-cyan-300" : "text-primary"
+                      }`}
+                    />
                     <span className="text-sm leading-6">{feature}</span>
                   </li>
                 ))}
@@ -102,18 +117,20 @@ export function PricingGrid({
 
               {showCallToAction ? (
                 isCurrent ? (
-                  <div className={`rounded-[20px] border px-4 py-3 text-sm font-medium ${
-                    isFeatured
-                      ? "border-white/10 bg-white/5 text-slate-200"
-                      : "border-success/30 bg-success/10 text-success"
-                  }`}>
+                  <div
+                    className={`rounded-[20px] border px-4 py-3 text-sm font-medium ${
+                      isFeatured
+                        ? "border-white/10 bg-white/5 text-slate-200"
+                        : "border-success/30 bg-success/10 text-success"
+                    }`}
+                  >
                     Plano atual
                   </div>
+                ) : currentPlanKey ? (
+                  <SubscribePlanButton planKey={plan.key} />
                 ) : (
                   <Button asChild variant={isFeatured ? "secondary" : "default"} className="w-full">
-                    <a href={currentPlanKey ? "/dashboard" : "/register"}>
-                      {currentPlanKey ? "Solicitar mudança interna" : "Começar com este plano"}
-                    </a>
+                    <a href="/register">Comecar com este plano</a>
                   </Button>
                 )
               ) : null}

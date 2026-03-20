@@ -111,6 +111,17 @@ enum SubscriptionStatus {
   CANCELED
 }
 
+enum PaymentProvider {
+  MERCADO_PAGO
+}
+
+enum BillingCheckoutStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
 enum UserRole {
   ADMIN
   CUSTOMER
@@ -153,6 +164,8 @@ model User {
   analyses                Analysis[]
   sessions                UserSession[]
   subscriptions           UserSubscription[]
+  checkoutSessions        BillingCheckoutSession[]
+  billingWebhookEvents    BillingWebhookEvent[]
   radarPreference         RadarPreference?
   emailVerificationTokens EmailVerificationToken[]
 }
@@ -440,4 +453,41 @@ model EmailVerificationToken {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+model BillingCheckoutSession {
+  id                 String               @id @default(cuid())
+  userId             String
+  provider           PaymentProvider
+  planKey            PlanKey
+  amountCents        Int
+  currency           String               @default("BRL")
+  externalReference  String               @unique
+  providerCheckoutId String?              @unique
+  initPoint          String?
+  status             BillingCheckoutStatus @default(PENDING)
+  paidAt             DateTime?
+  metadata           Json?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([provider, status])
+}
+
+model BillingWebhookEvent {
+  id           String          @id @default(cuid())
+  userId       String?
+  provider     PaymentProvider
+  eventType    String
+  externalId   String?
+  payload      Json?
+  processedAt  DateTime?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([provider, createdAt])
+  @@index([externalId])
 }

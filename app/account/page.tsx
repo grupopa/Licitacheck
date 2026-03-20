@@ -154,7 +154,8 @@ export default async function AccountPage() {
               <p className="panel-label">Faturamento</p>
               <CardTitle className="mt-2">Resumo comercial</CardTitle>
               <CardDescription>
-                Nesta fase do MVP, mudanças de plano e cobrança continuam assistidas pela equipe.
+                Altere plano em tempo real na página de preços e conclua a assinatura via Mercado
+                Pago.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -176,12 +177,12 @@ export default async function AccountPage() {
               <InfoBlock
                 icon={CreditCard}
                 label="Modelo de cobrança"
-                value="Cobrança assistida e ajuste manual nesta etapa"
+                value="Assinatura online via Mercado Pago"
               />
 
               <div className="rounded-[22px] border border-dashed border-border/80 bg-secondary/40 px-4 py-4 text-sm leading-6 text-slate-700">
-                Use este espaço para manter dados internos prontos. Quando a cobrança online entrar,
-                estes campos já servem como base para o faturamento.
+                Mantenha os dados de contato e faturamento atualizados para reduzir falhas em
+                pagamento, suporte e renovação.
               </div>
             </CardContent>
           </Card>

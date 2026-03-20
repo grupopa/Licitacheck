@@ -7,6 +7,7 @@ LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It co
 - Public marketing landing page with product positioning and pricing
 - Public pricing page backed by database-managed plan records
 - User registration, login, logout, cookie-based sessions, and e-mail activation
+- Mercado Pago plan checkout with webhook-based subscription upgrade
 - Admin console for:
   - plan and price management
   - marketing copy management
@@ -91,6 +92,10 @@ Create `.env` from `.env.example`.
 | `SMTP_SECURE` | No | `false` | Whether SMTP uses implicit TLS |
 | `SMTP_USER` | No | empty | SMTP username |
 | `SMTP_PASSWORD` | No | empty | SMTP password |
+| `MP_CHECKOUT_ENABLED` | No | `false` | Enables Mercado Pago checkout/subscription flow |
+| `MP_ACCESS_TOKEN` | No | empty | Mercado Pago production access token |
+| `MP_WEBHOOK_TOKEN` | No | empty | Shared token to protect the webhook URL |
+| `NEXT_PUBLIC_MP_PUBLIC_KEY` | No | empty | Mercado Pago public key for future client-side bricks |
 | `RAILWAY_VOLUME_MOUNT_PATH` | No | empty | Automatically set by Railway when a persistent volume is attached |
 | `AI_ANALYSIS_ENABLED` | No | `false` | Enables optional Ollama support |
 | `OLLAMA_BASE_URL` | No | `http://127.0.0.1:11434/api` | Ollama base URL |
@@ -223,6 +228,10 @@ ADMIN_BOOTSTRAP_NAME=Seu Nome
 EMAIL_DELIVERY_MODE=brevo_api
 EMAIL_FROM=LicitaCheck <no-reply@seudominio.com.br>
 BREVO_API_KEY=<brevo-api-key>
+MP_CHECKOUT_ENABLED=true
+MP_ACCESS_TOKEN=<mercado-pago-access-token>
+MP_WEBHOOK_TOKEN=<token-aleatorio-forte>
+NEXT_PUBLIC_MP_PUBLIC_KEY=<mercado-pago-public-key>
 ```
 
 Optional:
@@ -236,6 +245,19 @@ SMTP_SECURE=false
 SMTP_USER=<smtp-user>
 SMTP_PASSWORD=<smtp-password>
 ```
+
+### Mercado Pago setup (subscriptions)
+
+1. In Mercado Pago Developers, open your app and copy production credentials.
+2. Set these variables in Railway:
+   - `MP_CHECKOUT_ENABLED=true`
+   - `MP_ACCESS_TOKEN=<production access token>`
+   - `NEXT_PUBLIC_MP_PUBLIC_KEY=<production public key>`
+   - `MP_WEBHOOK_TOKEN=<random secret token>`
+3. Configure Mercado Pago webhook URL:
+   - `https://SEU_DOMINIO/api/billing/mercadopago/webhook?token=SEU_TOKEN`
+4. In LicitaCheck pricing page, logged users can click "Assinar com Mercado Pago" and complete checkout.
+5. Approved webhook events automatically move the user to the selected plan.
 
 ### Why AI should stay off in the first beta
 
@@ -374,7 +396,6 @@ The deterministic engine remains the source of compliance status. AI is assistiv
 - CEIS/CNEP when no official token is configured
 - SICAF automation
 - advanced legal interpretation
-- billing and payment processing
 
 ## Validation
 
@@ -408,7 +429,7 @@ npm run validate
 
 - SICAF remains an assisted/manual workflow
 - CEIS/CNEP live lookup still depends on the official API token
-- No payment gateway or subscription billing automation exists yet
+- Mercado Pago flow is focused on plan upgrades and basic webhook sync (no advanced dunning/invoice retries yet)
 - Password reset still does not exist yet
 - No tenant/team isolation beyond per-user ownership exists yet
 - Background jobs are not implemented
@@ -417,7 +438,7 @@ npm run validate
 
 ## Next production steps
 
-1. Add payment processing and subscription lifecycle automation.
+1. Expand billing into full lifecycle automation (proration, retries, cancellation windows, invoices).
 2. Add password reset and optional multi-factor authentication.
 3. Add organization/team tenancy and invitation flows.
 4. Move uploads and OCR cache to production-grade object storage.
