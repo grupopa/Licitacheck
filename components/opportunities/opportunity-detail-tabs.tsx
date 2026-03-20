@@ -7,10 +7,20 @@ import type { ReactNode } from "react";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
+import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { Badge } from "@/components/ui/badge";
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrencyBRL, formatPercent } from "@/lib/format";
 import type {
@@ -49,6 +59,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   const latestReport = analysis.generatedReports[0];
   const latestAiInsight = latestReport?.aiInsight;
   const items = opportunity?.items ?? [];
+  const qualificationDocuments = analysis.uploadedDocuments.filter(
+    (document) => document.bucket === "QUALIFICACAO"
+  );
+  const qualificationChecklistOnly = qualificationDocuments.length === 0;
   const pricingInsights = opportunity?.pricingInsights ?? [];
   const comparablePricingInsights = pricingInsights.filter(hasComparableMarketInsight);
   const manualPricingInsights = pricingInsights.filter(
@@ -56,6 +70,18 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   );
   const clarificationPoints = opportunity?.clarificationPoints ?? [];
   const impugnationPoints = opportunity?.impugnationPoints ?? [];
+  const technicalRequirementCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.category === "QUALIFICACAO_TECNICA"
+  ).length;
+  const declarationRequirementCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.category === "DECLARACOES"
+  ).length;
+  const fiscalRequirementCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.category === "REGULARIDADE_FISCAL_TRABALHISTA"
+  ).length;
+  const requirementCategoryCount = new Set(
+    analysis.extractedRequirements.map((requirement) => requirement.category)
+  ).size;
 
   return (
     <Tabs defaultValue="overview" className="space-y-5">
@@ -385,34 +411,73 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
       <TabsContent value="qualification" className="space-y-5">
         <SectionIntro
           eyebrow="Habilitacao"
-          title="Matriz documental da participacao"
-          description="Compare as exigencias detectadas com os documentos ja enviados para identificar lacunas, prioridades e pontos frageis."
+          title={
+            qualificationChecklistOnly
+              ? "Checklist documental da participacao"
+              : "Matriz documental da participacao"
+          }
+          description={
+            qualificationChecklistOnly
+              ? "Sem documentos enviados, este bloco funciona como lista objetiva do que sua equipe precisa separar para participar do certame."
+              : "Compare as exigencias detectadas com os documentos ja enviados para identificar lacunas, prioridades e pontos frageis."
+          }
         />
 
         <div className="grid gap-4 xl:grid-cols-4">
-          <MetricCard
-            title="Conformes"
-            value={String(complianceCounts.COMPLIANT)}
-            description="Itens da habilitacao com aderencia preliminar."
-          />
-          <MetricCard
-            title="Parciais"
-            value={String(complianceCounts.PARTIALLY_COMPLIANT)}
-            description="Ha documento, mas ainda com ressalva relevante."
-          />
-          <MetricCard
-            title="Nao conformes"
-            value={String(complianceCounts.NON_COMPLIANT)}
-            description="Pontos que podem impedir ou enfraquecer a participacao."
-          />
-          <MetricCard
-            title="Revisao manual"
-            value={String(complianceCounts.MANUAL_REVIEW)}
-            description="Itens que precisam de leitura humana antes da decisao."
-          />
+          {qualificationChecklistOnly ? (
+            <>
+              <MetricCard
+                title="Documentos exigidos"
+                value={String(analysis.extractedRequirements.length)}
+                description="Checklist minimo identificado no edital para preparar a habilitacao."
+              />
+              <MetricCard
+                title="Categorias mapeadas"
+                value={String(requirementCategoryCount)}
+                description="Blocos do edital com exigencias estruturadas para participacao."
+              />
+              <MetricCard
+                title="Qualificacao tecnica"
+                value={String(technicalRequirementCount)}
+                description="Itens tecnicos e atestados que merecem preparacao antecipada."
+              />
+              <MetricCard
+                title="Certidoes e declaracoes"
+                value={String(fiscalRequirementCount + declarationRequirementCount)}
+                description="Certidoes fiscais, trabalhistas e declaracoes exigidas."
+              />
+            </>
+          ) : (
+            <>
+              <MetricCard
+                title="Conformes"
+                value={String(complianceCounts.COMPLIANT)}
+                description="Itens da habilitacao com aderencia preliminar."
+              />
+              <MetricCard
+                title="Parciais"
+                value={String(complianceCounts.PARTIALLY_COMPLIANT)}
+                description="Ha documento, mas ainda com ressalva relevante."
+              />
+              <MetricCard
+                title="Nao conformes"
+                value={String(complianceCounts.NON_COMPLIANT)}
+                description="Pontos que podem impedir ou enfraquecer a participacao."
+              />
+              <MetricCard
+                title="Revisao manual"
+                value={String(complianceCounts.MANUAL_REVIEW)}
+                description="Itens que precisam de leitura humana antes da decisao."
+              />
+            </>
+          )}
         </div>
 
-        <CompliancePanel analysis={analysis} />
+        {qualificationChecklistOnly ? (
+          <OpportunityQualificationChecklist analysis={analysis} />
+        ) : (
+          <CompliancePanel analysis={analysis} />
+        )}
       </TabsContent>
 
       <TabsContent value="strategy" className="space-y-5">
@@ -658,6 +723,82 @@ function EmptyOpportunityMessage({ message }: { message: string }) {
   return <div className="workspace-note">{message}</div>;
 }
 
+function OpportunityQualificationChecklist({ analysis }: { analysis: AnalysisDetailView }) {
+  return (
+    <Card className="surface-strong">
+      <CardHeader className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div>
+          <p className="panel-label">Preparacao documental</p>
+          <CardTitle className="mt-2">Checklist de habilitacao</CardTitle>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Nenhum documento de habilitacao foi enviado nesta oportunidade. A lista abaixo
+            mostra o que precisa ser separado para participar do certame, sem marcar a
+            oportunidade como nao conforme por ausencia de upload.
+          </p>
+        </div>
+        <RerunAnalysisButton
+          analysisId={analysis.id}
+          variant="outline"
+          idleLabel="Reprocessar"
+          className="w-full md:w-auto"
+        />
+      </CardHeader>
+      <CardContent>
+        {analysis.extractedRequirements.length === 0 ? (
+          <EmptyOpportunityMessage message="Os documentos exigidos aparecerao aqui depois que o edital e o termo forem lidos com sucesso." />
+        ) : (
+          <div className="overflow-hidden rounded-[28px] border border-border/70 bg-white/90">
+            <Table>
+              <TableHeader className="bg-slate-50/90">
+                <TableRow className="hover:bg-slate-50/90">
+                  <TableHead>Documento ou requisito</TableHead>
+                  <TableHead>Categoria</TableHead>
+                  <TableHead>Situacao</TableHead>
+                  <TableHead>Orientacao</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analysis.extractedRequirements.map((requirement) => (
+                  <TableRow key={requirement.id}>
+                    <TableCell>
+                      <div>
+                        <p className="font-semibold text-slate-900">{requirement.title}</p>
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                          {requirement.description}
+                        </p>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm text-slate-700">
+                        {formatRequirementCategory(requirement.category)}
+                      </p>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
+                        A preparar
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm leading-6 text-slate-700">
+                        {buildChecklistGuidance(requirement)}
+                      </p>
+                      {requirement.sourceSection ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Fonte: {requirement.sourceSection}
+                        </p>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function buildItemBadgeLabel(item: OpportunityItemView) {
   if (item.itemKind !== "TRECHO" && item.itemCode) {
     return `${mapItemKindLabel(item.itemKind)} ${item.itemCode}`;
@@ -680,6 +821,29 @@ function mapItemKindLabel(itemKind: OpportunityItemView["itemKind"]) {
   }
 
   return "Trecho";
+}
+
+function formatRequirementCategory(category: AnalysisDetailView["extractedRequirements"][number]["category"]) {
+  return {
+    HABILITACAO_JURIDICA: "Habilitacao juridica",
+    REGULARIDADE_FISCAL_TRABALHISTA: "Regularidade fiscal e trabalhista",
+    QUALIFICACAO_ECONOMICO_FINANCEIRA: "Qualificacao economico-financeira",
+    QUALIFICACAO_TECNICA: "Qualificacao tecnica",
+    DECLARACOES: "Declaracoes",
+    OUTROS: "Outros"
+  }[category];
+}
+
+function buildChecklistGuidance(
+  requirement: AnalysisDetailView["extractedRequirements"][number]
+) {
+  const categoryLabel = formatRequirementCategory(requirement.category).toLowerCase();
+
+  if (requirement.sourceExcerpt) {
+    return `Separar este documento no bloco de ${categoryLabel}. O edital trouxe este requisito no trecho destacado e ele ainda nao foi confrontado com uploads nesta oportunidade.`;
+  }
+
+  return `Separar este documento no bloco de ${categoryLabel} antes de montar a proposta e a habilitacao final.`;
 }
 
 function hasComparableMarketInsight(insight: PricingInsightView) {

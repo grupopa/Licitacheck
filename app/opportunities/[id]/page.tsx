@@ -216,15 +216,36 @@ function ReadingStatusBadge({
 
 function buildReadingStatusExplanation(analysis: AnalysisDetailView) {
   const opportunity = analysis.opportunityAssessment;
+  const hasQualificationUploads = analysis.uploadedDocuments.some(
+    (document) => document.bucket === "QUALIFICACAO"
+  );
 
   if (!opportunity) {
     return "A leitura ainda não consolidou objeto, itens e sinais de mercado suficientes para fechar o parecer.";
+  }
+
+  if (!hasQualificationUploads) {
+    const checklistReason =
+      "A habilitacao esta em modo checklist: o sistema esta listando os documentos exigidos pelo edital, sem auditar uploads nesta oportunidade.";
+
+    if (analysis.status === "COMPLETED") {
+      return `${checklistReason} A leitura do edital e do mercado ja esta suficiente para orientar a decisao inicial de entrada.`;
+    }
+
+    return `${checklistReason} ${buildPendingOpportunityReason(opportunity, analysis)}`;
   }
 
   if (analysis.status === "COMPLETED") {
     return "A leitura automatica consolidou objeto, itens, habilitacao e referencias de mercado suficientes para orientar a decisao inicial.";
   }
 
+  return buildPendingOpportunityReason(opportunity, analysis);
+}
+
+function buildPendingOpportunityReason(
+  opportunity: NonNullable<AnalysisDetailView["opportunityAssessment"]>,
+  analysis: AnalysisDetailView
+) {
   const reasons: string[] = [];
 
   if (opportunity.items.length === 0) {

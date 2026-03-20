@@ -74,6 +74,9 @@ function readStringList(value: unknown) {
 
 export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
   const statusCounts = countStatuses(analysis);
+  const hasQualificationUploads = analysis.uploadedDocuments.some(
+    (document) => document.bucket === "QUALIFICACAO"
+  );
   const missingDocuments = analysis.extractedRequirements
     .filter((requirement) => {
       const match = requirement.requirementMatch;
@@ -143,7 +146,9 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           impugnationTitles.length > 0
             ? `${impugnationTitles.length} ponto(s) podem merecer avaliacao de impugnacao com revisao juridica complementar.`
             : "Nao surgiram pontos criticos claros de impugnacao automatica no texto atual.",
-          `${statusCounts.NON_COMPLIANT} item(ns) da habilitacao apresentam possivel inconsistencia e ${statusCounts.MANUAL_REVIEW} dependem de revisao manual.`
+          hasQualificationUploads
+            ? `${statusCounts.NON_COMPLIANT} item(ns) da habilitacao apresentam possivel inconsistencia e ${statusCounts.MANUAL_REVIEW} dependem de revisao manual.`
+            : "A habilitacao abaixo esta em modo checklist: os documentos exigidos foram mapeados, mas ainda nao houve envio documental para auditoria comparativa."
         ].join(" ")
       : "Envie edital e termo de referencia para estruturar objeto, itens, mercado, habilitacao e leitura estrategica da oportunidade.";
 

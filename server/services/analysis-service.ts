@@ -814,11 +814,18 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     }
   });
 
-  const evaluations = evaluateCompliance({
-    requirements: freshAnalysis.extractedRequirements,
-    documents: freshAnalysis.uploadedDocuments,
-    sessionDate: freshAnalysis.sessionDate
-  });
+  const hasQualificationUploads = freshAnalysis.uploadedDocuments.some(
+    (document) => document.bucket === "QUALIFICACAO"
+  );
+  const shouldRunDocumentCompliance =
+    freshAnalysis.kind !== "OPPORTUNITY_SCOUT" || hasQualificationUploads;
+  const evaluations = shouldRunDocumentCompliance
+    ? evaluateCompliance({
+        requirements: freshAnalysis.extractedRequirements,
+        documents: freshAnalysis.uploadedDocuments,
+        sessionDate: freshAnalysis.sessionDate
+      })
+    : [];
 
   for (const evaluation of evaluations) {
     await prisma.requirementMatch.create({
@@ -897,6 +904,7 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     ({ overallRisk, status } = resolveOpportunityOutcome({
       overallRisk: freshAnalysis.overallRisk,
       requirementCount: freshAnalysis.extractedRequirements.length,
+      hasQualificationUploads,
       evaluations,
       opportunityResult,
       referenceText
@@ -966,18 +974,19 @@ function resolveCompetitorOutcome(input: {
 function resolveOpportunityOutcome(input: {
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   requirementCount: number;
+  hasQualificationUploads: boolean;
   evaluations: Array<{
     status: "COMPLIANT" | "PARTIALLY_COMPLIANT" | "NON_COMPLIANT" | "MANUAL_REVIEW";
   }>;
   opportunityResult: Awaited<ReturnType<typeof opportunityAssessmentService.assess>>;
   referenceText: string;
 }) {
-  const nonCompliantCount = input.evaluations.filter(
-    (evaluation) => evaluation.status === "NON_COMPLIANT"
-  ).length;
-  const manualReviewCount = input.evaluations.filter(
-    (evaluation) => evaluation.status === "MANUAL_REVIEW"
-  ).length;
+  const nonCompliantCount = input.hasQualificationUploads
+    ? input.evaluations.filter((evaluation) => evaluation.status === "NON_COMPLIANT").length
+    : 0;
+  const manualReviewCount = input.hasQualificationUploads
+    ? input.evaluations.filter((evaluation) => evaluation.status === "MANUAL_REVIEW").length
+    : 0;
   const clarificationCount = input.opportunityResult.clarificationPoints.length;
   const impugnationCount = input.opportunityResult.impugnationPoints.length;
   const hasRequirements = input.requirementCount > 0;
@@ -1005,8 +1014,8 @@ function resolveOpportunityOutcome(input: {
       ? "OPEN"
       : impugnationCount > 0 ||
           clarificationCount > 0 ||
-          nonCompliantCount > 0 ||
-          manualReviewCount > 0
+          (input.hasQualificationUploads &&
+            (nonCompliantCount > 0 || manualReviewCount > 0))
         ? "PENDING_REVIEW"
         : "COMPLETED";
 
