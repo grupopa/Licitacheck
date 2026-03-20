@@ -104,6 +104,7 @@ type PncpFileReference = {
 
 export type RadarOpportunity = {
   numeroControlePncp: string;
+  procurementNumber: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -344,6 +345,7 @@ export async function importRadarOpportunity(input: {
 function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
   return {
     numeroControlePncp: item.numeroControlePNCP,
+    procurementNumber: item.numeroCompra ?? null,
     caseName: buildOpportunityCaseName(item),
     agency:
       item.orgaoEntidade?.razaoSocial ?? item.unidadeOrgao?.nomeUnidade ?? "Órgão não informado",

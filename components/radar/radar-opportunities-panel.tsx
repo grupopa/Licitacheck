@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
+  procurementNumber: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -543,10 +544,12 @@ export function RadarOpportunitiesPanel() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {item.modality ?? "Modalidade"}
+                      {item.modality ?? "Modalidade não informada"}
                     </p>
                     <h3 className="mt-1 line-clamp-2 text-lg font-semibold text-slate-900">
-                      {item.caseName}
+                      {item.procurementNumber
+                        ? `Pregão ${item.procurementNumber}`
+                        : `Controle ${item.numeroControlePncp}`}
                     </h3>
                   </div>
 
@@ -577,7 +580,7 @@ export function RadarOpportunitiesPanel() {
                 <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{item.agency}</p>
 
                 <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-700">
-                  {item.objectSummary || "Objeto não informado no retorno público."}
+                  {item.objectSummary || item.caseName || "Objeto não informado no retorno público."}
                 </p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -708,4 +711,3 @@ function formatLocation(city: string | null, uf: string | null) {
 
   return "Sem local";
 }
-
