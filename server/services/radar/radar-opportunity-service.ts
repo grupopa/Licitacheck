@@ -4,7 +4,9 @@ import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 import { path7za } from "7zip-bin";
+import { Prisma } from "@prisma/client";
 
+import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
@@ -24,8 +26,10 @@ const maxExtractedFilesPerArchive = 40;
 const radarPageFetchSize = 30;
 const radarRequestTimeoutMs = 7000;
 const radarSearchCacheTtlMs = 180_000;
+const radarPersistentCacheTtlMs = 1000 * 60 * 10;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
 const radarSearchCacheMaxEntries = 120;
+let lastRadarPersistentCachePruneAt = 0;
 
 type RadarSearchInput = {
   query?: string;
@@ -159,38 +163,71 @@ export async function searchRadarOpportunities(
     return cached.result;
   }
 
-  const now = new Date();
-  const startDate = new Date(now);
-  startDate.setDate(startDate.getDate() - input.daysBack);
-  const formattedStartDate = formatPncpDate(startDate);
-  const formattedEndDate = formatPncpDate(now);
+  try {
+    await pruneRadarPersistentCacheIfNeeded();
+  } catch (error) {
+    radarLogger.warn("Radar persistent cache prune failed.", { error });
+  }
+  const persistentScope = buildRadarPersistentScope(input);
+  let scopedItems: PncpSearchItem[] = [];
 
-  const responses = await Promise.all(
-    defaultModalities.map((modalityId) =>
-      fetchJson<PncpSearchResponse>(
-        `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` +
-          `?dataInicial=${formattedStartDate}` +
-          `&dataFinal=${formattedEndDate}` +
-          `&pagina=1` +
-          `&tamanhoPagina=${radarPageFetchSize}` +
-          `&codigoModalidadeContratacao=${modalityId}`,
-        {
-          provider: "pncp-radar",
-          timeoutMs: radarRequestTimeoutMs
-        }
-      ).catch((error) => {
-        radarLogger.warn("PNCP radar request failed for modality.", {
-          modalityId,
-          error
-        });
-        return { data: [] } satisfies PncpSearchResponse;
-      })
-    )
-  );
+  try {
+    scopedItems = await readRadarPersistentCache(persistentScope.cacheKey);
+  } catch (error) {
+    radarLogger.warn("Radar persistent cache read failed.", {
+      cacheKey: persistentScope.cacheKey,
+      error
+    });
+  }
 
-  const merged = responses.flatMap((response) => response.data ?? []);
-  const deduped = dedupeByControlNumber(merged);
-  const filtered = deduped.filter((item) => matchesRadarFilter(item, input));
+  if (scopedItems.length === 0) {
+    const now = new Date();
+    const startDate = new Date(now);
+    startDate.setDate(startDate.getDate() - input.daysBack);
+    const formattedStartDate = formatPncpDate(startDate);
+    const formattedEndDate = formatPncpDate(now);
+
+    const responses = await Promise.all(
+      defaultModalities.map((modalityId) =>
+        fetchJson<PncpSearchResponse>(
+          `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` +
+            `?dataInicial=${formattedStartDate}` +
+            `&dataFinal=${formattedEndDate}` +
+            `&pagina=1` +
+            `&tamanhoPagina=${radarPageFetchSize}` +
+            `&codigoModalidadeContratacao=${modalityId}`,
+          {
+            provider: "pncp-radar",
+            timeoutMs: radarRequestTimeoutMs
+          }
+        ).catch((error) => {
+          radarLogger.warn("PNCP radar request failed for modality.", {
+            modalityId,
+            error
+          });
+          return { data: [] } satisfies PncpSearchResponse;
+        })
+      )
+    );
+
+    const merged = responses.flatMap((response) => response.data ?? []);
+    const deduped = dedupeByControlNumber(merged);
+    scopedItems = deduped.filter((item) => matchesRadarScopeFilter(item, input));
+
+    try {
+      await writeRadarPersistentCache({
+        ...persistentScope,
+        items: scopedItems
+      });
+    } catch (error) {
+      radarLogger.warn("Radar persistent cache write failed.", {
+        cacheKey: persistentScope.cacheKey,
+        error
+      });
+    }
+  }
+
+  const filtered = scopedItems.filter((item) => matchesRadarFilter(item, input));
   const sorted = filtered.sort((left, right) => {
     const leftDate = new Date(left.dataPublicacaoPncp ?? 0).getTime();
     const rightDate = new Date(right.dataPublicacaoPncp ?? 0).getTime();
@@ -234,6 +271,140 @@ function pruneRadarSearchCache() {
   for (const key of keysToDrop) {
     radarSearchCache.delete(key);
   }
+}
+
+function buildRadarPersistentScope(input: RadarSearchInput) {
+  const ufScope = buildScopeToken(
+    input.ufs?.length ? input.ufs : input.uf ? [input.uf] : [],
+    (value) => value.trim().toUpperCase()
+  );
+  const modalityScope = buildScopeToken(
+    input.modalities?.length ? input.modalities : input.modality ? [input.modality] : [],
+    (value) => normalizeLooseText(value)
+  );
+
+  return {
+    ufScope,
+    modalityScope,
+    daysBack: input.daysBack,
+    cacheKey: `UF:${ufScope}|MOD:${modalityScope}|DAYS:${input.daysBack}`
+  };
+}
+
+function buildScopeToken(values: string[], normalizer: (value: string) => string) {
+  const normalized = [...new Set(values.map(normalizer).filter(Boolean))].sort();
+  if (normalized.length === 0) {
+    return "_ALL_";
+  }
+
+  return normalized.join(",");
+}
+
+async function readRadarPersistentCache(cacheKey: string) {
+  const record = await prisma.radarSearchCache.findUnique({
+    where: {
+      cacheKey
+    },
+    select: {
+      payload: true,
+      expiresAt: true
+    }
+  });
+
+  if (!record || record.expiresAt <= new Date()) {
+    return [] as PncpSearchItem[];
+  }
+
+  if (!Array.isArray(record.payload)) {
+    return [] as PncpSearchItem[];
+  }
+
+  return record.payload
+    .filter((item): item is PncpSearchItem => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      const value = item as PncpSearchItem;
+      return typeof value.numeroControlePNCP === "string" && value.numeroControlePNCP.length > 0;
+    })
+    .map((item) => item);
+}
+
+async function writeRadarPersistentCache(input: {
+  cacheKey: string;
+  ufScope: string;
+  modalityScope: string;
+  daysBack: number;
+  items: PncpSearchItem[];
+}) {
+  await prisma.radarSearchCache.upsert({
+    where: {
+      cacheKey: input.cacheKey
+    },
+    update: {
+      ufScope: input.ufScope,
+      modalityScope: input.modalityScope,
+      daysBack: input.daysBack,
+      itemCount: input.items.length,
+      payload: input.items as unknown as Prisma.InputJsonValue,
+      expiresAt: new Date(Date.now() + radarPersistentCacheTtlMs)
+    },
+    create: {
+      cacheKey: input.cacheKey,
+      ufScope: input.ufScope,
+      modalityScope: input.modalityScope,
+      daysBack: input.daysBack,
+      itemCount: input.items.length,
+      payload: input.items as unknown as Prisma.InputJsonValue,
+      expiresAt: new Date(Date.now() + radarPersistentCacheTtlMs)
+    }
+  });
+}
+
+async function pruneRadarPersistentCacheIfNeeded() {
+  const now = Date.now();
+  if (now - lastRadarPersistentCachePruneAt < 1000 * 60 * 2) {
+    return;
+  }
+
+  lastRadarPersistentCachePruneAt = now;
+  await prisma.radarSearchCache.deleteMany({
+    where: {
+      expiresAt: {
+        lte: new Date()
+      }
+    }
+  });
+}
+
+function matchesRadarScopeFilter(item: PncpSearchItem, input: RadarSearchInput) {
+  const normalizedModality = normalizeLooseText(item.modalidadeNome);
+  const selectedUfs = new Set((input.ufs ?? []).map((value) => value.trim().toUpperCase()));
+  const selectedModalities = (input.modalities ?? []).map((value) => normalizeLooseText(value));
+  const uf = (item.unidadeOrgao?.ufSigla ?? "").toUpperCase();
+
+  if (selectedUfs.size > 0) {
+    if (!selectedUfs.has(uf)) {
+      return false;
+    }
+  } else if (input.uf && uf !== input.uf.toUpperCase()) {
+    return false;
+  }
+
+  if (selectedModalities.length > 0) {
+    const matchesAnyModality = selectedModalities.some(
+      (value) => value.length > 0 && normalizedModality.includes(value)
+    );
+
+    if (!matchesAnyModality) {
+      return false;
+    }
+  } else if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
+    return false;
+  }
+
+  return true;
 }
 
 export async function importRadarOpportunity(input: {

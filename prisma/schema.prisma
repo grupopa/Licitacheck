@@ -221,6 +221,22 @@ model RadarPreference {
   @@index([userId])
 }
 
+model RadarSearchCache {
+  id         String   @id @default(cuid())
+  cacheKey   String   @unique
+  ufScope    String
+  modalityScope String
+  daysBack   Int
+  itemCount  Int
+  payload    Json
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([ufScope, modalityScope, daysBack, expiresAt])
+  @@index([expiresAt])
+}
+
 model Analysis {
   id                    String                @id @default(cuid())
   userId                String
