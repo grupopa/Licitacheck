@@ -95,8 +95,9 @@ const serverEnvSchema = z.object({
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
   EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
-  EMAIL_DELIVERY_MODE: z.enum(["file", "smtp"]).default("file"),
+  EMAIL_DELIVERY_MODE: z.enum(["file", "smtp", "brevo_api"]).default("file"),
   EMAIL_FROM: z.string().trim().optional(),
+  BREVO_API_KEY: z.string().trim().optional(),
   EMAIL_FILE_DIR: z
     .string()
     .trim()
@@ -156,6 +157,7 @@ const parsed = serverEnvSchema.safeParse({
   EMAIL_VERIFICATION_TTL_HOURS: process.env.EMAIL_VERIFICATION_TTL_HOURS,
   EMAIL_DELIVERY_MODE: process.env.EMAIL_DELIVERY_MODE,
   EMAIL_FROM: process.env.EMAIL_FROM,
+  BREVO_API_KEY: process.env.BREVO_API_KEY,
   EMAIL_FILE_DIR: process.env.EMAIL_FILE_DIR,
   SMTP_HOST: process.env.SMTP_HOST,
   SMTP_PORT: process.env.SMTP_PORT,
@@ -191,6 +193,7 @@ export const serverEnv = {
   ocrCacheRoot: parsed.data.OCR_CACHE_DIR.replace(/^[.][/\\]?/, ""),
   transparenciaApiToken: parsed.data.TRANSPARENCIA_API_TOKEN || undefined,
   emailFrom: parsed.data.EMAIL_FROM || undefined,
+  brevoApiKey: parsed.data.BREVO_API_KEY || undefined,
   smtpHost: parsed.data.SMTP_HOST || undefined,
   smtpUser: parsed.data.SMTP_USER || undefined,
   smtpPassword: parsed.data.SMTP_PASSWORD || undefined,

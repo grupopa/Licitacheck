@@ -82,8 +82,9 @@ Create `.env` from `.env.example`.
 | `AUTH_SESSION_TTL_DAYS` | No | `30` | Session cookie lifetime |
 | `APP_BASE_URL` | No | `http://localhost:3000` | Base URL used in verification e-mails |
 | `EMAIL_VERIFICATION_TTL_HOURS` | No | `24` | Verification-link lifetime |
-| `EMAIL_DELIVERY_MODE` | No | `file` | `file` for local outbox, `smtp` for real delivery |
+| `EMAIL_DELIVERY_MODE` | No | `file` | `file` for local outbox, `smtp` for SMTP delivery, `brevo_api` for Brevo HTTP API delivery |
 | `EMAIL_FROM` | No | `LicitaCheck <no-reply@licitacheck.local>` | Sender shown in verification e-mails |
+| `BREVO_API_KEY` | No | empty | Brevo API key used when `EMAIL_DELIVERY_MODE=brevo_api` |
 | `EMAIL_FILE_DIR` | No | `./storage/emails` | Local outbox directory when `EMAIL_DELIVERY_MODE=file` |
 | `SMTP_HOST` | No | empty | SMTP host for production e-mail delivery |
 | `SMTP_PORT` | No | `587` | SMTP port |
@@ -172,9 +173,9 @@ Open:
 - dashboard after login: `http://localhost:3000/dashboard`
 - admin console: `http://localhost:3000/admin`
 
-When `EMAIL_DELIVERY_MODE=file`, activation e-mails are written to `storage/emails` locally instead of being sent over SMTP.
+When `EMAIL_DELIVERY_MODE=file`, activation e-mails are written to `storage/emails` locally instead of being sent over SMTP/API.
 
-In production, the application expects `EMAIL_DELIVERY_MODE=smtp` for real account activation.
+In production, use `EMAIL_DELIVERY_MODE=smtp` or `EMAIL_DELIVERY_MODE=brevo_api` for real account activation.
 
 ## Fast beta deploy on Railway
 
@@ -219,19 +220,21 @@ RUN_DB_PUSH_ON_START=true
 ADMIN_BOOTSTRAP_EMAIL=seu-email-admin@empresa.com
 ADMIN_BOOTSTRAP_PASSWORD=uma-senha-forte
 ADMIN_BOOTSTRAP_NAME=Seu Nome
-EMAIL_DELIVERY_MODE=smtp
+EMAIL_DELIVERY_MODE=brevo_api
 EMAIL_FROM=LicitaCheck <no-reply@seudominio.com.br>
-SMTP_HOST=<smtp-host>
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=<smtp-user>
-SMTP_PASSWORD=<smtp-password>
+BREVO_API_KEY=<brevo-api-key>
 ```
 
 Optional:
 
 ```env
 TRANSPARENCIA_API_TOKEN=<official token>
+# SMTP alternative (if you do not want Brevo API mode):
+SMTP_HOST=<smtp-host>
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<smtp-user>
+SMTP_PASSWORD=<smtp-password>
 ```
 
 ### Why AI should stay off in the first beta
