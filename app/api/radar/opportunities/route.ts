@@ -14,6 +14,7 @@ export async function GET(request: Request) {
       query: searchParams.get("query") ?? undefined,
       uf: searchParams.get("uf") ?? undefined,
       city: searchParams.get("city") ?? undefined,
+      modality: searchParams.get("modality") ?? undefined,
       daysBack: searchParams.get("daysBack") ?? undefined,
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined

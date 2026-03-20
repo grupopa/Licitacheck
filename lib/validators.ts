@@ -268,6 +268,7 @@ export const radarSearchSchema = z.object({
     .regex(/^[A-Z]{2}$/, "UF inválida.")
     .optional(),
   city: z.string().trim().max(120).optional(),
+  modality: z.string().trim().max(120).optional(),
   daysBack: z.coerce.number().int().min(1).max(365).default(21),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(6).max(60).default(12)

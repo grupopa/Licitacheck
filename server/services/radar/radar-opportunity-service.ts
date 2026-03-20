@@ -31,6 +31,7 @@ type RadarSearchInput = {
   query?: string;
   uf?: string;
   city?: string;
+  modality?: string;
   daysBack: number;
   page: number;
   pageSize: number;
@@ -140,6 +141,7 @@ export async function searchRadarOpportunities(
     query: (input.query ?? "").trim().toLowerCase(),
     uf: (input.uf ?? "").trim().toUpperCase(),
     city: (input.city ?? "").trim().toLowerCase(),
+    modality: (input.modality ?? "").trim().toLowerCase(),
     daysBack: input.daysBack,
     page: input.page,
     pageSize: input.pageSize
@@ -378,6 +380,7 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   const normalizedAgency = normalizeLooseText(item.orgaoEntidade?.razaoSocial);
   const normalizedControl = normalizeLooseText(item.numeroControlePNCP);
   const normalizedCity = normalizeLooseText(item.unidadeOrgao?.municipioNome);
+  const normalizedModality = normalizeLooseText(item.modalidadeNome);
   const uf = (item.unidadeOrgao?.ufSigla ?? "").toUpperCase();
 
   if (
@@ -394,6 +397,10 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   }
 
   if (input.city && !normalizedCity.includes(normalizeLooseText(input.city))) {
+    return false;
+  }
+
+  if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
     return false;
   }
 

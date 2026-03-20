@@ -1,8 +1,20 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ArrowRight, ExternalLink, Filter, Loader2, Search } from "lucide-react";
 import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  Building2,
+  ExternalLink,
+  Filter,
+  Funnel,
+  ListOrdered,
+  Loader2,
+  MapPin,
+  Search,
+  SlidersHorizontal,
+  Star
+} from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -34,12 +46,44 @@ type RadarSearchResponse = {
   pageSize: number;
 };
 
+type FilterMode =
+  | "estado"
+  | "cidade"
+  | "modalidade"
+  | "top50"
+  | "favoritos"
+  | "preferencias";
+
+type RadarPreferenceSnapshot = {
+  query: string;
+  uf: string;
+  city: string;
+  modality: string;
+  daysBack: string;
+};
+
 const defaultState: RadarSearchResponse = {
   items: [],
   total: 0,
   page: 1,
   pageSize: 12
 };
+
+const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
+const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
+
+const filterMenu: Array<{
+  key: FilterMode;
+  label: string;
+  icon: typeof Funnel;
+}> = [
+  { key: "estado", label: "Por Estado", icon: Search },
+  { key: "cidade", label: "Por Cidade", icon: MapPin },
+  { key: "modalidade", label: "Por Modalidade", icon: Building2 },
+  { key: "top50", label: "Top 50", icon: ListOrdered },
+  { key: "favoritos", label: "Favoritos", icon: Star },
+  { key: "preferencias", label: "Minhas preferências", icon: SlidersHorizontal }
+];
 
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
@@ -48,46 +92,179 @@ export function RadarOpportunitiesPanel() {
   const [query, setQuery] = useState("");
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
+  const [modality, setModality] = useState("");
   const [daysBack, setDaysBack] = useState("21");
   const [page, setPage] = useState(1);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultState);
+  const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingControl, setImportingControl] = useState<string | null>(null);
 
+  const favoriteItems = useMemo(
+    () =>
+      Object.values(favorites).sort((left, right) =>
+        left.caseName.localeCompare(right.caseName, "pt-BR")
+      ),
+    [favorites]
+  );
+
+  const visibleItems = filterMode === "favoritos" ? favoriteItems : response.items;
+  const visibleTotal = filterMode === "favoritos" ? favoriteItems.length : response.total;
+  const pageSize = filterMode === "top50" ? 50 : response.pageSize;
+
   const totalPages = useMemo(() => {
-    if (response.pageSize <= 0) {
+    if (pageSize <= 0) {
       return 1;
     }
 
-    return Math.max(1, Math.ceil(response.total / response.pageSize));
-  }, [response.pageSize, response.total]);
+    return Math.max(1, Math.ceil(visibleTotal / pageSize));
+  }, [pageSize, visibleTotal]);
 
   useEffect(() => {
+    try {
+      const rawFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (rawFavorites) {
+        setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
+      }
+    } catch {
+      // ignore corrupted local storage payload
+    }
+  }, []);
+
+  useEffect(() => {
+    if (filterMode === "favoritos") {
+      return;
+    }
+
     fetchRadarData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, filterMode]);
 
-  function fetchRadarData(customPage?: number) {
+  function getCurrentSnapshot(): RadarPreferenceSnapshot {
+    return {
+      query,
+      uf,
+      city,
+      modality,
+      daysBack
+    };
+  }
+
+  function savePreferences() {
+    try {
+      window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(getCurrentSnapshot()));
+      setError(null);
+    } catch {
+      setError("Não foi possível salvar preferências no navegador.");
+    }
+  }
+
+  function applyPreferences() {
+    try {
+      const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+
+      if (!raw) {
+        setError("Nenhuma preferência salva ainda.");
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as Partial<RadarPreferenceSnapshot>;
+      const nextSnapshot: RadarPreferenceSnapshot = {
+        query: parsed.query ?? "",
+        uf: parsed.uf ?? "",
+        city: parsed.city ?? "",
+        modality: parsed.modality ?? "",
+        daysBack: parsed.daysBack ?? "21"
+      };
+
+      setQuery(nextSnapshot.query);
+      setUf(nextSnapshot.uf);
+      setCity(nextSnapshot.city);
+      setModality(nextSnapshot.modality);
+      setDaysBack(nextSnapshot.daysBack);
+      setFilterMode("preferencias");
+      setPage(1);
+      fetchRadarData(1, {
+        ...nextSnapshot,
+        filterMode: "preferencias"
+      });
+    } catch {
+      setError("Não foi possível carregar preferências salvas.");
+    }
+  }
+
+  function updateFavorites(next: Record<string, RadarOpportunity>) {
+    setFavorites(next);
+
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  function toggleFavorite(item: RadarOpportunity) {
+    const next = { ...favorites };
+
+    if (next[item.numeroControlePncp]) {
+      delete next[item.numeroControlePncp];
+    } else {
+      next[item.numeroControlePncp] = item;
+    }
+
+    updateFavorites(next);
+  }
+
+  function isFavorite(control: string) {
+    return Boolean(favorites[control]);
+  }
+
+  function fetchRadarData(
+    customPage?: number,
+    overrides?: Partial<RadarPreferenceSnapshot> & { filterMode?: FilterMode }
+  ) {
     setError(null);
     const selectedPage = customPage ?? page;
+    const mode = overrides?.filterMode ?? filterMode;
     const params = new URLSearchParams();
+    const snapshot = {
+      query: overrides?.query ?? query,
+      uf: overrides?.uf ?? uf,
+      city: overrides?.city ?? city,
+      modality: overrides?.modality ?? modality,
+      daysBack: overrides?.daysBack ?? daysBack
+    };
 
-    if (query.trim()) {
-      params.set("query", query.trim());
+    if (snapshot.query.trim()) {
+      params.set("query", snapshot.query.trim());
     }
 
-    if (uf.trim()) {
-      params.set("uf", uf.trim().toUpperCase());
+    const includeAllFilters = showAdvanced || mode === "top50" || mode === "preferencias";
+
+    if (includeAllFilters || mode === "estado") {
+      if (snapshot.uf.trim()) {
+        params.set("uf", snapshot.uf.trim().toUpperCase());
+      }
     }
 
-    if (city.trim()) {
-      params.set("city", city.trim());
+    if (includeAllFilters || mode === "cidade") {
+      if (snapshot.city.trim()) {
+        params.set("city", snapshot.city.trim());
+      }
     }
 
-    params.set("daysBack", daysBack);
+    if (includeAllFilters || mode === "modalidade") {
+      if (snapshot.modality.trim()) {
+        params.set("modality", snapshot.modality.trim());
+      }
+    }
+
+    params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
-    params.set("pageSize", "12");
+    params.set("pageSize", mode === "top50" ? "50" : "12");
 
     startTransition(async () => {
       try {
@@ -114,8 +291,25 @@ export function RadarOpportunitiesPanel() {
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (filterMode === "favoritos") {
+      return;
+    }
+
     setPage(1);
     fetchRadarData(1);
+  }
+
+  function handleSelectMode(mode: FilterMode) {
+    setImportError(null);
+    setError(null);
+    setFilterMode(mode);
+    setPage(1);
+
+    if (mode === "preferencias") {
+      applyPreferences();
+      return;
+    }
   }
 
   function handleImport(item: RadarOpportunity) {
@@ -157,77 +351,154 @@ export function RadarOpportunitiesPanel() {
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Card className="surface-strong xl:sticky xl:top-20 xl:h-fit">
         <CardHeader className="pb-3">
-          <p className="panel-label">Filtros</p>
-          <CardTitle className="mt-1 text-xl">PNCP</CardTitle>
+          <CardTitle className="text-[34px] leading-none tracking-tight text-primary">
+            Buscar licitação
+          </CardTitle>
         </CardHeader>
-        <CardContent>
-          <form className="space-y-3" onSubmit={handleSearchSubmit}>
-            <div className="space-y-1.5">
-              <Label htmlFor="radar-query" className="sr-only">
-                Objeto ou órgão
-              </Label>
-              <Input
-                id="radar-query"
-                placeholder="Objeto ou órgão"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
+        <CardContent className="space-y-3">
+          <button
+            type="button"
+            className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm font-medium text-primary transition hover:bg-secondary/50"
+            onClick={() => setShowAdvanced((current) => !current)}
+          >
+            <Funnel className="h-4 w-4" />
+            Filtro avançado
+          </button>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="radar-uf" className="sr-only">
-                  UF
-                </Label>
+          <div className="space-y-1">
+            {filterMenu.map((item) => {
+              const Icon = item.icon;
+              const active = filterMode === item.key;
+
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={cn(
+                    "flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50",
+                    active && "bg-secondary/60 font-semibold text-slate-900"
+                  )}
+                  onClick={() => handleSelectMode(item.key)}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <form className="space-y-2 border-t border-border/60 pt-3" onSubmit={handleSearchSubmit}>
+            {filterMode === "estado" ? (
+              <Input
+                placeholder="UF (ex.: SP)"
+                value={uf}
+                onChange={(event) => setUf(event.target.value.slice(0, 2))}
+              />
+            ) : null}
+
+            {filterMode === "cidade" ? (
+              <>
                 <Input
-                  id="radar-uf"
-                  placeholder="UF"
+                  placeholder="Cidade"
+                  value={city}
+                  onChange={(event) => setCity(event.target.value)}
+                />
+                <Input
+                  placeholder="UF opcional"
                   value={uf}
                   onChange={(event) => setUf(event.target.value.slice(0, 2))}
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="radar-days" className="sr-only">
-                  Janela em dias
+              </>
+            ) : null}
+
+            {filterMode === "modalidade" ? (
+              <Input
+                placeholder="Modalidade (ex.: Pregão)"
+                value={modality}
+                onChange={(event) => setModality(event.target.value)}
+              />
+            ) : null}
+
+            {filterMode === "top50" ? (
+              <Input
+                placeholder="Objeto ou órgão (opcional)"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            ) : null}
+
+            {filterMode === "favoritos" ? (
+              <p className="text-xs text-muted-foreground">
+                Exibindo oportunidades que você marcou como favoritas.
+              </p>
+            ) : null}
+
+            {showAdvanced ? (
+              <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
+                <Label htmlFor="radar-query" className="text-xs">
+                  Texto livre
                 </Label>
                 <Input
-                  id="radar-days"
+                  id="radar-query"
+                  placeholder="Objeto ou órgão"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    placeholder="UF"
+                    value={uf}
+                    onChange={(event) => setUf(event.target.value.slice(0, 2))}
+                  />
+                  <Input
+                    placeholder="Cidade"
+                    value={city}
+                    onChange={(event) => setCity(event.target.value)}
+                  />
+                </div>
+
+                <Input
+                  placeholder="Modalidade"
+                  value={modality}
+                  onChange={(event) => setModality(event.target.value)}
+                />
+
+                <Input
                   type="number"
                   min={1}
                   max={365}
-                  placeholder="Dias"
+                  placeholder="Janela em dias"
                   value={daysBack}
                   onChange={(event) => setDaysBack(event.target.value)}
                 />
+
+                <Button type="button" variant="outline" className="w-full" onClick={savePreferences}>
+                  Salvar preferências
+                </Button>
               </div>
-            </div>
+            ) : null}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="radar-city" className="sr-only">
-                Cidade
-              </Label>
-              <Input
-                id="radar-city"
-                placeholder="Cidade"
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-              />
-            </div>
-
-            <Button type="submit" className="w-full gap-2" disabled={isPending}>
-              {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              Buscar
-            </Button>
+            {filterMode !== "favoritos" ? (
+              <Button type="submit" className="w-full gap-2" disabled={isPending}>
+                {isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Search className="h-4 w-4" />
+                )}
+                Buscar
+              </Button>
+            ) : null}
           </form>
 
           {error ? (
-            <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           ) : null}
 
           {importError ? (
-            <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {importError}
             </div>
           ) : null}
@@ -240,7 +511,7 @@ export function RadarOpportunitiesPanel() {
             <p className="panel-label">Resultado</p>
             <CardTitle className="mt-1 truncate text-2xl">Oportunidades</CardTitle>
           </div>
-          <p className="text-sm text-muted-foreground">{response.total} itens</p>
+          <p className="text-sm text-muted-foreground">{visibleTotal} itens</p>
         </CardHeader>
 
         <CardContent className="space-y-3">
@@ -251,16 +522,20 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
-          {response.items.length === 0 && !isPending ? (
+          {visibleItems.length === 0 && !isPending ? (
             <EmptyState
               icon={Filter}
               title="Nenhuma oportunidade encontrada"
-              description="Ajuste filtros para ampliar a busca."
+              description={
+                filterMode === "favoritos"
+                  ? "Você ainda não marcou oportunidades favoritas."
+                  : "Ajuste filtros para ampliar a busca."
+              }
             />
           ) : null}
 
           <div className="grid gap-3 lg:grid-cols-2">
-            {response.items.map((item) => (
+            {visibleItems.map((item) => (
               <article
                 key={item.numeroControlePncp}
                 className="rounded-[18px] border border-border/70 bg-white/85 p-4"
@@ -274,19 +549,32 @@ export function RadarOpportunitiesPanel() {
                       {item.caseName}
                     </h3>
                   </div>
-                  <span
+
+                  <button
+                    type="button"
+                    aria-label={
+                      isFavorite(item.numeroControlePncp)
+                        ? "Remover dos favoritos"
+                        : "Adicionar aos favoritos"
+                    }
                     className={cn(
-                      "inline-flex shrink-0 items-center rounded-full px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em]",
-                      item.status
-                        ? "bg-secondary text-slate-700"
-                        : "bg-emerald-50 text-emerald-700"
+                      "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition",
+                      isFavorite(item.numeroControlePncp)
+                        ? "border-amber-300 bg-amber-50 text-amber-700"
+                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
                     )}
+                    onClick={() => toggleFavorite(item)}
                   >
-                    {item.status ?? "Ativo"}
-                  </span>
+                    <Star
+                      className={cn(
+                        "h-4 w-4",
+                        isFavorite(item.numeroControlePncp) && "fill-amber-500 text-amber-600"
+                      )}
+                    />
+                  </button>
                 </div>
 
-                <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{item.agency}</p>
+                <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{item.agency}</p>
 
                 <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-700">
                   {item.objectSummary || "Objeto não informado no retorno público."}
@@ -334,7 +622,7 @@ export function RadarOpportunitiesPanel() {
             ))}
           </div>
 
-          {response.total > response.pageSize ? (
+          {filterMode !== "favoritos" && visibleTotal > pageSize ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
               <p className="text-sm text-muted-foreground">
                 Página {response.page} de {totalPages}
@@ -368,7 +656,9 @@ export function RadarOpportunitiesPanel() {
 function MiniMeta({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[12px] border border-border/70 bg-secondary/25 px-2.5 py-2">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        {label}
+      </p>
       <p className="mt-1 line-clamp-1 break-all text-[13px] text-slate-800">{value}</p>
     </div>
   );
