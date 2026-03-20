@@ -70,7 +70,8 @@ export async function GET(request: Request) {
 
     return NextResponse.json(
       {
-        cities: filtered.slice(0, 80)
+        cities: filtered,
+        total: filtered.length
       },
       {
         headers: {

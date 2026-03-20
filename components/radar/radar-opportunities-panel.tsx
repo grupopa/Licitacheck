@@ -121,6 +121,7 @@ export function RadarOpportunitiesPanel() {
   const [states, setStates] = useState<BrazilState[]>([]);
   const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
+  const [showCitySuggestions, setShowCitySuggestions] = useState(false);
   const [query, setQuery] = useState("");
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
@@ -158,6 +159,19 @@ export function RadarOpportunitiesPanel() {
     return Math.max(1, Math.ceil(visibleTotal / pageSize));
   }, [pageSize, visibleTotal]);
 
+  const filteredCitySuggestions = useMemo(() => {
+    const normalizedCity = normalizeCityText(city);
+    const source = citySuggestions;
+
+    if (!normalizedCity) {
+      return source.slice(0, 40);
+    }
+
+    return source
+      .filter((cityName) => normalizeCityText(cityName).includes(normalizedCity))
+      .slice(0, 80);
+  }, [city, citySuggestions]);
+
   useEffect(() => {
     void loadStates();
     void loadUserPreferences();
@@ -193,14 +207,8 @@ export function RadarOpportunitiesPanel() {
       return;
     }
 
-    const timer = window.setTimeout(() => {
-      void loadCities(uf, city);
-    }, 250);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [city, filterMode, uf]);
+    void loadCities(uf);
+  }, [filterMode, uf]);
 
   async function loadStates() {
     try {
@@ -220,7 +228,7 @@ export function RadarOpportunitiesPanel() {
     }
   }
 
-  async function loadCities(currentUf: string, currentCityQuery: string) {
+  async function loadCities(currentUf: string) {
     if (!/^[A-Z]{2}$/.test(currentUf.trim().toUpperCase())) {
       setCitySuggestions([]);
       return;
@@ -229,8 +237,7 @@ export function RadarOpportunitiesPanel() {
     setIsLoadingCities(true);
     try {
       const params = new URLSearchParams({
-        uf: currentUf.trim().toUpperCase(),
-        q: currentCityQuery.trim()
+        uf: currentUf.trim().toUpperCase()
       });
       const result = await fetch(`/api/locations/cities?${params.toString()}`, {
         method: "GET",
@@ -620,17 +627,40 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <Input
                   id="radar-city"
-                  list="radar-city-suggestions"
                   placeholder={uf ? "Digite para filtrar cidades" : "Primeiro escolha o estado"}
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
+                  onFocus={() => setShowCitySuggestions(true)}
+                  onBlur={() => {
+                    window.setTimeout(() => {
+                      setShowCitySuggestions(false);
+                    }, 120);
+                  }}
                   disabled={!uf}
                 />
-                <datalist id="radar-city-suggestions">
-                  {citySuggestions.map((cityName) => (
-                    <option key={cityName} value={cityName} />
-                  ))}
-                </datalist>
+                {showCitySuggestions && uf ? (
+                  <div className="max-h-56 overflow-y-auto rounded-2xl border border-border/70 bg-white/95 p-1.5 shadow-soft">
+                    {filteredCitySuggestions.length > 0 ? (
+                      filteredCitySuggestions.map((cityName) => (
+                        <button
+                          key={cityName}
+                          type="button"
+                          className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-secondary/50"
+                          onMouseDown={() => {
+                            setCity(cityName);
+                            setShowCitySuggestions(false);
+                          }}
+                        >
+                          {cityName}
+                        </button>
+                      ))
+                    ) : (
+                      <p className="px-3 py-2 text-xs text-muted-foreground">
+                        Nenhuma cidade encontrada para o texto digitado.
+                      </p>
+                    )}
+                  </div>
+                ) : null}
                 {isLoadingCities ? (
                   <p className="text-xs text-muted-foreground">Carregando cidades...</p>
                 ) : null}
@@ -1045,6 +1075,14 @@ function formatLocation(city: string | null, uf: string | null) {
   }
 
   return "Sem local";
+}
+
+function normalizeCityText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }
 
 function formatRadarEditalTitle(item: {
