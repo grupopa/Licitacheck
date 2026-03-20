@@ -285,7 +285,7 @@ export function RadarOpportunitiesPanel() {
         const payload = (await result.json()) as RadarSearchResponse;
         setResponse(payload);
       } catch {
-        setError("Falha de comunicação ao buscar oportunidades no PNCP.");
+        setError("Falha de comunicacao ao buscar oportunidades na base oficial.");
       }
     });
   }
@@ -519,7 +519,7 @@ export function RadarOpportunitiesPanel() {
           {isPending ? (
             <div className="workspace-note flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Buscando no PNCP...
+              Buscando na base oficial...
             </div>
           ) : null}
 
@@ -593,7 +593,7 @@ export function RadarOpportunitiesPanel() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button asChild variant="outline" size="sm">
                     <a href={item.pncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                      PNCP
+                      Portal oficial
                       <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   </Button>

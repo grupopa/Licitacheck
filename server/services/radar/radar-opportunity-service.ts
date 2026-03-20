@@ -240,7 +240,7 @@ export async function importRadarOpportunity(input: {
 
   if (!parsedControl) {
     throw new AppError({
-      message: "Número de controle PNCP inválido para importação.",
+      message: "Numero de controle oficial invalido para importacao.",
       code: "RADAR_INVALID_CONTROL",
       statusCode: 400
     });
@@ -356,7 +356,7 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     estimatedValue: typeof item.valorTotalEstimado === "number" ? item.valorTotalEstimado : null,
     publishedAt: item.dataPublicacaoPncp ?? null,
     openingAt: item.dataAberturaProposta ?? null,
-    status: item.situacaoCompraNome ?? null,
+    status: sanitizePublicStatus(item.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
     processUrl: item.linkProcessoEletronico ?? item.linkSistemaOrigem ?? null
   };
@@ -449,7 +449,7 @@ function pickSessionDate(detail: PncpPurchaseDetail) {
 function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileReference[]) {
   const links: Array<{ label: string; url: string }> = [
     {
-      label: "Portal PNCP da oportunidade",
+      label: "Portal oficial da oportunidade",
       url: buildPncpOpportunityUrl(detail.numeroControlePNCP)
     }
   ];
@@ -474,7 +474,7 @@ function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileRefere
     }
 
     links.push({
-      label: `Arquivo PNCP: ${file.titulo ?? `Documento ${file.sequencialDocumento ?? "-"}`}`,
+      label: `Arquivo da publicacao: ${file.titulo ?? `Documento ${file.sequencialDocumento ?? "-"}`}`,
       url: file.url
     });
   }
@@ -696,7 +696,27 @@ function normalizeSuggestedFileName(value: string | undefined) {
 }
 
 function buildPncpOpportunityUrl(numeroControlePncp: string) {
-  return `https://pncp.gov.br/app/editais/${encodeURIComponent(numeroControlePncp)}`;
+  const parsed = parseNumeroControlePncp(numeroControlePncp.trim());
+
+  if (!parsed) {
+    return "https://pncp.gov.br/app/editais";
+  }
+
+  return `https://pncp.gov.br/app/editais/${parsed.cnpj}/${parsed.ano}/${parsed.sequencial}`;
+}
+
+function sanitizePublicStatus(value: string | undefined) {
+  const clean = (value ?? "").trim();
+
+  if (!clean) {
+    return null;
+  }
+
+  if (/\bpncp\b/i.test(clean)) {
+    return "Divulgada em base oficial";
+  }
+
+  return clean;
 }
 
 function formatPncpDate(date: Date) {
