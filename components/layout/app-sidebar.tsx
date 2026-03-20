@@ -73,25 +73,25 @@ export function AppSidebar({
   }
 
   return (
-    <aside className="surface-strong sticky top-5 hidden h-[calc(100vh-2.5rem)] w-[296px] shrink-0 flex-col justify-between p-5 print:hidden lg:flex">
-      <div className="space-y-6">
-        <div className="overflow-hidden rounded-[28px] bg-slate-900 p-6 text-white">
-          <div className="mb-4 inline-flex rounded-[20px] border border-white/10 bg-white/10 p-3.5 backdrop-blur">
+    <aside className="surface-strong sticky top-4 hidden h-[calc(100vh-2rem)] w-[262px] shrink-0 flex-col justify-between p-4 print:hidden lg:flex">
+      <div className="space-y-5">
+        <div className="overflow-hidden rounded-[24px] bg-slate-900 p-5 text-white">
+          <div className="mb-4 inline-flex rounded-[16px] border border-white/10 bg-white/10 p-3 backdrop-blur">
             <Activity className="h-5 w-5" />
           </div>
-          <div className="font-display text-[28px] font-semibold tracking-tight">{APP_NAME}</div>
-          <p className="mt-3 text-sm leading-6 text-slate-300">
+          <div className="font-display text-[24px] font-semibold tracking-tight">{APP_NAME}</div>
+          <p className="mt-2 text-sm leading-6 text-slate-300">
             Inteligência documental para diligência de concorrentes e leitura estratégica de editais.
           </p>
-          <div className="mt-5 rounded-[20px] border border-white/10 bg-white/5 px-4 py-3">
+          <div className="mt-4 rounded-[16px] border border-white/10 bg-white/5 px-3 py-3">
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
               Plano atual
             </p>
-            <p className="mt-2 text-sm font-semibold text-white">{planName}</p>
+            <p className="mt-1.5 text-sm font-semibold text-white">{planName}</p>
           </div>
         </div>
 
-        <nav className="space-y-2">
+        <nav className="space-y-1.5">
           {items.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -104,14 +104,14 @@ export function AppSidebar({
                 key={item.label}
                 href={item.href}
                 className={cn(
-                  "flex items-center gap-3 rounded-[20px] px-4 py-3.5 text-sm font-semibold tracking-tight text-slate-600 transition-all duration-200 hover:bg-slate-50 hover:text-slate-900",
+                  "flex items-center gap-3 rounded-[16px] px-3 py-2.5 text-sm font-semibold tracking-tight text-slate-600 transition-all duration-200 hover:bg-slate-50 hover:text-slate-900",
                   isActive &&
                     "bg-slate-900 text-white shadow-[0_18px_36px_-24px_rgba(15,23,42,0.8)] hover:bg-slate-900 hover:text-white"
                 )}
               >
                 <span
                   className={cn(
-                    "inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-secondary/80 text-primary transition-colors",
+                    "inline-flex h-8 w-8 items-center justify-center rounded-xl bg-secondary/80 text-primary transition-colors",
                     isActive && "bg-white/10 text-white"
                   )}
                 >
@@ -124,13 +124,13 @@ export function AppSidebar({
         </nav>
       </div>
 
-      <div className="rounded-[26px] border border-dashed border-border/80 bg-gradient-to-br from-secondary/70 to-white p-5">
+      <div className="rounded-[20px] border border-dashed border-border/80 bg-gradient-to-br from-secondary/70 to-white p-4">
         <p className="panel-label">Monitoramento</p>
-        <p className="mt-3 text-sm leading-6 text-slate-700">
-          Use o módulo de oportunidades para decidir entrada na disputa e a aba de conformidade para
-          validar a habilitação antes de protocolar a proposta.
+        <p className="mt-2 text-sm leading-6 text-slate-700">
+          Use o Radar para filtrar licitações e abrir análise com um clique.
         </p>
       </div>
     </aside>
   );
 }
+

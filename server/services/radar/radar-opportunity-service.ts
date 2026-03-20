@@ -18,9 +18,14 @@ const radarLogger = logger.child({
   scope: "radar-opportunity-service"
 });
 
-const defaultModalities = [6, 7, 8, 10, 11];
+const defaultModalities = [6, 7, 8, 10];
 const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
+const radarPageFetchSize = 30;
+const radarRequestTimeoutMs = 7000;
+const radarSearchCacheTtlMs = 60_000;
+const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
+const radarSearchCacheMaxEntries = 120;
 
 type RadarSearchInput = {
   query?: string;
@@ -129,6 +134,22 @@ export type RadarImportResult = {
 export async function searchRadarOpportunities(
   input: RadarSearchInput
 ): Promise<RadarSearchResult> {
+  pruneRadarSearchCache();
+
+  const cacheKey = JSON.stringify({
+    query: (input.query ?? "").trim().toLowerCase(),
+    uf: (input.uf ?? "").trim().toUpperCase(),
+    city: (input.city ?? "").trim().toLowerCase(),
+    daysBack: input.daysBack,
+    page: input.page,
+    pageSize: input.pageSize
+  });
+
+  const cached = radarSearchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
+
   const now = new Date();
   const startDate = new Date(now);
   startDate.setDate(startDate.getDate() - input.daysBack);
@@ -142,10 +163,11 @@ export async function searchRadarOpportunities(
           `?dataInicial=${formattedStartDate}` +
           `&dataFinal=${formattedEndDate}` +
           `&pagina=1` +
-          `&tamanhoPagina=50` +
+          `&tamanhoPagina=${radarPageFetchSize}` +
           `&codigoModalidadeContratacao=${modalityId}`,
         {
-          provider: "pncp-radar"
+          provider: "pncp-radar",
+          timeoutMs: radarRequestTimeoutMs
         }
       ).catch((error) => {
         radarLogger.warn("PNCP radar request failed for modality.", {
@@ -169,12 +191,40 @@ export async function searchRadarOpportunities(
   const offset = (input.page - 1) * input.pageSize;
   const pageItems = sorted.slice(offset, offset + input.pageSize);
 
-  return {
+  const result = {
     items: pageItems.map(mapSearchItemToRadarCard),
     total: sorted.length,
     page: input.page,
     pageSize: input.pageSize
   };
+
+  radarSearchCache.set(cacheKey, {
+    expiresAt: Date.now() + radarSearchCacheTtlMs,
+    result
+  });
+
+  return result;
+}
+
+function pruneRadarSearchCache() {
+  const now = Date.now();
+
+  for (const [key, entry] of radarSearchCache.entries()) {
+    if (entry.expiresAt <= now) {
+      radarSearchCache.delete(key);
+    }
+  }
+
+  if (radarSearchCache.size <= radarSearchCacheMaxEntries) {
+    return;
+  }
+
+  const overflow = radarSearchCache.size - radarSearchCacheMaxEntries;
+  const keysToDrop = [...radarSearchCache.keys()].slice(0, overflow);
+
+  for (const key of keysToDrop) {
+    radarSearchCache.delete(key);
+  }
 }
 
 export async function importRadarOpportunity(input: {

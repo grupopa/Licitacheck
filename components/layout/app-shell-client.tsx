@@ -30,9 +30,9 @@ export function AppShellClient({
 
   return (
     <div className="subtle-grid min-h-screen">
-      <div className="mx-auto flex min-h-screen max-w-[1680px] gap-5 px-4 py-5 print:block print:max-w-none print:px-0 print:py-0 lg:px-6 lg:py-6">
+      <div className="mx-auto flex min-h-screen max-w-[1520px] gap-4 px-3 py-4 print:block print:max-w-none print:px-0 print:py-0 lg:px-5 lg:py-5">
         <AppSidebar isAdmin={user.isAdmin} planName={user.planName} />
-        <div className="flex min-h-[calc(100vh-2.5rem)] flex-1 flex-col gap-5 print:min-h-0 print:gap-0">
+        <div className="flex min-h-[calc(100vh-2rem)] flex-1 flex-col gap-4 print:min-h-0 print:gap-0">
           <AppHeader
             userName={user.name}
             planName={user.planName}
