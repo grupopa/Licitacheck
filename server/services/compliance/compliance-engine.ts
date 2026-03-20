@@ -91,20 +91,26 @@ const technicalWeaknessPattern =
   /(inferior|reduzid|parcial|insuficient|menor que|apenas|limitad|nao comprova|escopo reduzido|quantitativo[^.]{0,30}inferior|objeto semelhante)/;
 
 export function evaluateCompliance(input: {
+  mode?: "COMPETITOR" | "OPPORTUNITY";
   requirements: ExtractedRequirement[];
   documents: DocumentLike[];
   sessionDate: Date;
 }): ComplianceEvaluation[] {
-  return input.requirements.map((requirement) =>
-    evaluateRequirement({
+  return input.requirements.map((requirement) => {
+    const mode = input.mode ?? "COMPETITOR";
+    const evaluation = evaluateRequirement({
+      mode,
       requirement,
       documents: input.documents,
       sessionDate: input.sessionDate
-    })
-  );
+    });
+
+    return adjustForOpportunityMode(mode, evaluation);
+  });
 }
 
 function evaluateRequirement(input: {
+  mode: "COMPETITOR" | "OPPORTUNITY";
   requirement: ExtractedRequirement;
   documents: DocumentLike[];
   sessionDate: Date;
@@ -421,6 +427,35 @@ function buildExpiredExplanation(primaryNames: string, validityWindowDays?: numb
 
 function joinDocumentNames(documents: DocumentLike[]) {
   return documents.map((document) => document.originalName).join(", ");
+}
+
+function adjustForOpportunityMode(
+  mode: "COMPETITOR" | "OPPORTUNITY",
+  evaluation: ComplianceEvaluation
+) {
+  if (mode !== "OPPORTUNITY") {
+    return evaluation;
+  }
+
+  if (evaluation.status !== "NON_COMPLIANT") {
+    return evaluation;
+  }
+
+  const warnings = [
+    ...evaluation.warnings,
+    "Requirement found in edital but no matching document uploaded."
+  ];
+  const uniqueWarnings = [...new Set(warnings)];
+
+  return {
+    ...evaluation,
+    status: "MANUAL_REVIEW",
+    confidenceScore: Math.min(evaluation.confidenceScore, 0.68),
+    warnings: uniqueWarnings,
+    explanation:
+      "Checklist de oportunidade: requisito identificado no edital para preparo da habilitação. " +
+      "Como ainda não houve carga de documentos do licitante, o item fica em revisão manual e não representa conclusão de não conformidade."
+  } satisfies ComplianceEvaluation;
 }
 
 function buildEvaluation(

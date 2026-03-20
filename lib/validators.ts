@@ -143,6 +143,10 @@ export const registerSchema = z
     }
   });
 
+export const resendVerificationSchema = z.object({
+  email: z.string().trim().email("Informe um e-mail válido.")
+});
+
 export const updatePlanSchema = z.object({
   planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
 });
@@ -253,4 +257,27 @@ export const updateRequirementSchema = z.object({
     "OUTROS"
   ]),
   isRequired: z.boolean().default(true)
+});
+
+export const radarSearchSchema = z.object({
+  query: z.string().trim().max(200).optional(),
+  uf: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{2}$/, "UF inválida.")
+    .optional(),
+  city: z.string().trim().max(120).optional(),
+  daysBack: z.coerce.number().int().min(1).max(365).default(45),
+  page: z.coerce.number().int().min(1).max(100).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(20)
+});
+
+export const radarImportSchema = z.object({
+  numeroControlePncp: z
+    .string()
+    .trim()
+    .min(8, "Informe um número de controle PNCP válido.")
+    .max(80),
+  notes: z.string().trim().max(1500).optional()
 });

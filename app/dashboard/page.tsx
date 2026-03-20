@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { AlertTriangle, ClipboardList, FileText, PlusCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ClipboardList,
+  Compass,
+  FileText,
+  PlusCircle
+} from "lucide-react";
 
 import { RecentAnalysesTable } from "@/components/dashboard/recent-analyses-table";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -46,6 +52,12 @@ export default async function DashboardPage() {
             </Button>
             <Button asChild variant="outline">
               <Link href="/reports">Abrir relatórios</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/radar" className="gap-2">
+                Radar de oportunidades
+                <Compass className="h-4 w-4" />
+              </Link>
             </Button>
           </div>
         </div>

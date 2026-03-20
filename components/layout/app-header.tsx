@@ -1,5 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, ChevronRight, ShieldCheck } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Compass,
+  ShieldCheck
+} from "lucide-react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
 import { Button } from "@/components/ui/button";
@@ -44,7 +49,11 @@ export function AppHeader({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3">
-        <Button asChild variant="outline" className="h-12 rounded-[20px] px-4 shadow-none">
+        <Button
+          asChild
+          variant="outline"
+          className="h-12 rounded-[20px] px-4 shadow-none"
+        >
           <Link href="/account" className="min-w-0 gap-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">
               {getInitials(userName)}
@@ -75,7 +84,15 @@ export function AppHeader({
               </Link>
             </Button>
           ) : null}
-          <Button asChild>
+
+          <Button asChild variant="outline" size="sm">
+            <Link href="/radar" className="gap-2">
+              Radar
+              <Compass className="h-4 w-4" />
+            </Link>
+          </Button>
+
+          <Button asChild size="sm">
             <Link href="/analyses/new" className="gap-2">
               Concorrente
               <ArrowRight className="h-4 w-4" />

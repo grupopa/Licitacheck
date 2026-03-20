@@ -181,4 +181,19 @@ describe("evaluateCompliance", () => {
     expect(result.status).toBe("COMPLIANT");
     expect(result.explanation).toContain("Atendimento preliminar identificado");
   });
+
+  it("converts non compliant to manual review in opportunity checklist mode", () => {
+    const [result] = evaluateCompliance({
+      mode: "OPPORTUNITY",
+      requirements: [baseRequirement],
+      documents: [],
+      sessionDate
+    });
+
+    expect(result.status).toBe("MANUAL_REVIEW");
+    expect(result.explanation).toContain("Checklist de oportunidade");
+    expect(result.warnings).toContain(
+      "Requirement found in edital but no matching document uploaded."
+    );
+  });
 });

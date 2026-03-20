@@ -4,6 +4,7 @@ import { logger } from "@/server/logging/logger";
 import { ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
+import { issueEmailVerification } from "@/server/auth/email-verification";
 import {
   assertLoginAttemptAllowed,
   assertRegistrationAttemptAllowed,
@@ -41,15 +42,48 @@ export async function registerUser(input: {
   });
 
   if (existingUser) {
-    await recordFailedRegistrationAttempt({
+    if (existingUser.emailVerifiedAt) {
+      await recordFailedRegistrationAttempt({
+        ipAddress: input.ipAddress
+      });
+
+      throw new AppError({
+        message: "Já existe uma conta com este e-mail.",
+        code: "EMAIL_ALREADY_IN_USE",
+        statusCode: 409
+      });
+    }
+
+    const passwordHash = await hashPassword(input.password);
+    const user = await prisma.user.update({
+      where: {
+        id: existingUser.id
+      },
+      data: {
+        name: input.name.trim(),
+        passwordHash
+      }
+    });
+
+    await ensureUserSubscription(user.id);
+    await issueEmailVerification({
+      userId: user.id,
+      email: user.email,
+      name: user.name
+    });
+
+    await clearRegistrationThrottle({
       ipAddress: input.ipAddress
     });
 
-    throw new AppError({
-      message: "Já existe uma conta com este e-mail.",
-      code: "EMAIL_ALREADY_IN_USE",
-      statusCode: 409
+    authLogger.info("Reissued verification for pending user account.", {
+      userId: user.id,
+      email
     });
+
+    return {
+      user
+    };
   }
 
   try {
@@ -60,16 +94,20 @@ export async function registerUser(input: {
         name: input.name.trim(),
         email,
         passwordHash,
-        role: input.role ?? "CUSTOMER"
+        role: input.role ?? "CUSTOMER",
+        emailVerifiedAt: input.role === "ADMIN" ? new Date() : null
       }
     });
 
     await ensureUserSubscription(user.id);
-    const session = await createUserSession({
-      userId: user.id,
-      userAgent: input.userAgent,
-      ipAddress: input.ipAddress
-    });
+
+    if (!user.emailVerifiedAt) {
+      await issueEmailVerification({
+        userId: user.id,
+        email: user.email,
+        name: user.name
+      });
+    }
 
     await clearRegistrationThrottle({
       ipAddress: input.ipAddress
@@ -81,8 +119,7 @@ export async function registerUser(input: {
     });
 
     return {
-      user,
-      session
+      user
     };
   } catch (error) {
     await recordFailedRegistrationAttempt({
@@ -137,6 +174,15 @@ export async function authenticateUser(input: {
       message: "E-mail ou senha inválidos.",
       code: "INVALID_CREDENTIALS",
       statusCode: 401
+    });
+  }
+
+  if (!user.emailVerifiedAt) {
+    throw new AppError({
+      message:
+        "Sua conta ainda não foi ativada. Verifique o e-mail cadastrado antes de entrar.",
+      code: "EMAIL_NOT_VERIFIED",
+      statusCode: 403
     });
   }
 

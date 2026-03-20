@@ -6,13 +6,14 @@ LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It co
 
 - Public marketing landing page with product positioning and pricing
 - Public pricing page backed by database-managed plan records
-- User registration, login, logout, and cookie-based sessions
+- User registration, login, logout, cookie-based sessions, and e-mail activation
 - Admin console for:
   - plan and price management
   - marketing copy management
   - user role and plan management
 - Authenticated dashboard at `/dashboard`
 - Multi-step analysis intake flow
+- Radar de oportunidades at `/radar` with PNCP search + one-click import
 - Analysis workspace with:
   - overview
   - CNPJ consultation
@@ -21,6 +22,7 @@ LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It co
   - compliance
   - report
 - Real PNCP integration
+- PNCP oportunidade import (detail + attachment links in report)
 - Real TCU integration
 - Optional official CEIS/CNEP integration with API token
 - SICAF assisted/manual workflow with official links and evidence upload
@@ -78,6 +80,16 @@ Create `.env` from `.env.example`.
 | `TRANSPARENCIA_API_TOKEN` | No | empty | Portal da Transparência API token |
 | `PROCUREMENT_HTTP_TIMEOUT_MS` | No | `15000` | External provider timeout |
 | `AUTH_SESSION_TTL_DAYS` | No | `30` | Session cookie lifetime |
+| `APP_BASE_URL` | No | `http://localhost:3000` | Base URL used in verification e-mails |
+| `EMAIL_VERIFICATION_TTL_HOURS` | No | `24` | Verification-link lifetime |
+| `EMAIL_DELIVERY_MODE` | No | `file` | `file` for local outbox, `smtp` for real delivery |
+| `EMAIL_FROM` | No | `LicitaCheck <no-reply@licitacheck.local>` | Sender shown in verification e-mails |
+| `EMAIL_FILE_DIR` | No | `./storage/emails` | Local outbox directory when `EMAIL_DELIVERY_MODE=file` |
+| `SMTP_HOST` | No | empty | SMTP host for production e-mail delivery |
+| `SMTP_PORT` | No | `587` | SMTP port |
+| `SMTP_SECURE` | No | `false` | Whether SMTP uses implicit TLS |
+| `SMTP_USER` | No | empty | SMTP username |
+| `SMTP_PASSWORD` | No | empty | SMTP password |
 | `RAILWAY_VOLUME_MOUNT_PATH` | No | empty | Automatically set by Railway when a persistent volume is attached |
 | `AI_ANALYSIS_ENABLED` | No | `false` | Enables optional Ollama support |
 | `OLLAMA_BASE_URL` | No | `http://127.0.0.1:11434/api` | Ollama base URL |
@@ -160,6 +172,10 @@ Open:
 - dashboard after login: `http://localhost:3000/dashboard`
 - admin console: `http://localhost:3000/admin`
 
+When `EMAIL_DELIVERY_MODE=file`, activation e-mails are written to `storage/emails` locally instead of being sent over SMTP.
+
+In production, the application expects `EMAIL_DELIVERY_MODE=smtp` for real account activation.
+
 ## Fast beta deploy on Railway
 
 If your goal is to put the MVP on the internet quickly for a small group of testers, the simplest path is:
@@ -189,6 +205,7 @@ This repository already includes:
 ```env
 NODE_ENV=production
 DATABASE_URL=<Railway PostgreSQL URL>
+APP_BASE_URL=https://your-public-domain.example
 NEXT_PUBLIC_APP_NAME=LicitaCheck
 STORAGE_DRIVER=local
 LOCAL_STORAGE_DIR=/data/uploads
@@ -202,6 +219,13 @@ RUN_DB_PUSH_ON_START=true
 ADMIN_BOOTSTRAP_EMAIL=seu-email-admin@empresa.com
 ADMIN_BOOTSTRAP_PASSWORD=uma-senha-forte
 ADMIN_BOOTSTRAP_NAME=Seu Nome
+EMAIL_DELIVERY_MODE=smtp
+EMAIL_FROM=LicitaCheck <no-reply@seudominio.com.br>
+SMTP_HOST=<smtp-host>
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<smtp-user>
+SMTP_PASSWORD=<smtp-password>
 ```
 
 Optional:
@@ -369,6 +393,8 @@ npm run validate
 
 - Uploaded files are stored under `storage/uploads/<analysisId>/`
 - OCR cache is stored under `storage/ocr-cache/`
+- Radar temporary import files are removed after processing
+- `.zip/.rar/.7z` extraction uses embedded `7zip-bin` in the app runtime
 - The root route `/` is public marketing
 - The authenticated product dashboard lives at `/dashboard`
 - The admin console lives at `/admin` and requires an admin account
@@ -380,7 +406,7 @@ npm run validate
 - SICAF remains an assisted/manual workflow
 - CEIS/CNEP live lookup still depends on the official API token
 - No payment gateway or subscription billing automation exists yet
-- No email verification or password-reset flow exists yet
+- Password reset still does not exist yet
 - No tenant/team isolation beyond per-user ownership exists yet
 - Background jobs are not implemented
 - Very poor scans can still require manual review after OCR
@@ -389,7 +415,7 @@ npm run validate
 ## Next production steps
 
 1. Add payment processing and subscription lifecycle automation.
-2. Add password reset, email verification, and stronger account security.
+2. Add password reset and optional multi-factor authentication.
 3. Add organization/team tenancy and invitation flows.
 4. Move uploads and OCR cache to production-grade object storage.
 5. Add background jobs for OCR, extraction, and report generation.

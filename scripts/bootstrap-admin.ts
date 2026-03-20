@@ -40,13 +40,15 @@ async function main() {
     update: {
       name,
       role: "ADMIN",
-      passwordHash
+      passwordHash,
+      emailVerifiedAt: new Date()
     },
     create: {
       name,
       email,
       role: "ADMIN",
-      passwordHash
+      passwordHash,
+      emailVerifiedAt: new Date()
     }
   });
 

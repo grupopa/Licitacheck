@@ -110,6 +110,18 @@ async function findUserFromToken(token: string | null) {
     return null;
   }
 
+  if (!session.user.emailVerifiedAt) {
+    await prisma.userSession
+      .delete({
+        where: {
+          id: session.id
+        }
+      })
+      .catch(() => undefined);
+
+    return null;
+  }
+
   const subscription = await ensureUserSubscription(session.user.id);
 
   return {

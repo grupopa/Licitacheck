@@ -14,6 +14,23 @@ function readStringArray(value: unknown) {
     : [];
 }
 
+function readSourceReferences(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+      return {
+        label: typeof record.label === "string" ? record.label : "Fonte",
+        url: typeof record.url === "string" ? record.url : ""
+      };
+    })
+    .filter((item) => item.url.length > 0);
+}
+
 function readOpportunityItems(value: unknown): OpportunityItemView[] {
   if (!Array.isArray(value)) {
     return [];
@@ -187,6 +204,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
     sessionDate: detail.sessionDate.toISOString(),
     competitorCnpj: detail.competitorCnpj,
     notes: detail.notes,
+    sourceReferences: readSourceReferences(detail.sourceReferences),
     status: detail.status,
     overallRisk: detail.overallRisk,
     companyCheck: detail.companyCheck

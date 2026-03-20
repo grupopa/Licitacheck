@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 
 import { registerSchema } from "@/lib/validators";
 import { registerUser } from "@/server/auth/auth-service";
-import {
-  getRequestMetadata,
-  setCurrentSessionCookie
-} from "@/server/auth/session";
+import { getRequestMetadata } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 
 export async function POST(request: Request) {
@@ -18,12 +15,10 @@ export async function POST(request: Request) {
       ipAddress: metadata.ipAddress
     });
 
-    await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
-
     return NextResponse.json(
       {
         ok: true,
-        redirectTo: "/dashboard"
+        redirectTo: `/verify-email/pending?email=${encodeURIComponent(result.user.email)}`
       },
       {
         headers: {

@@ -64,6 +64,22 @@ export default async function ReportPage({ params }: Params) {
     (requirement) => requirement.requirementMatch?.status === "MANUAL_REVIEW"
   ).length;
   const matrixStats = buildMatrixStats(analysis.extractedRequirements, documentMap);
+  const sourceReferences = Array.isArray(analysis.sourceReferences)
+    ? analysis.sourceReferences
+        .filter(
+          (entry): entry is { label: string; url: string } =>
+            Boolean(
+              entry &&
+                typeof entry === "object" &&
+                typeof (entry as { label?: unknown }).label === "string" &&
+                typeof (entry as { url?: unknown }).url === "string"
+            )
+        )
+        .map((entry) => ({
+          label: entry.label,
+          url: entry.url
+        }))
+    : [];
   const documentalRiskItems = [
     ...snapshot.missingDocuments.map((item) => `Documento possivelmente ausente: ${item}`),
     ...snapshot.expiredItems.map(
@@ -279,6 +295,20 @@ export default async function ReportPage({ params }: Params) {
 
           <ReportSection eyebrow="Fontes consultadas" title="Leitura pública consolidada">
             <div className="space-y-3">
+              {sourceReferences.map((reference) => (
+                <a
+                  key={`${reference.label}:${reference.url}`}
+                  href={reference.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="report-source-card block hover:border-primary/30"
+                >
+                  <p className="text-sm font-semibold text-slate-950">{reference.label}</p>
+                  <p className="mt-2 break-words text-xs leading-6 text-muted-foreground">
+                    {reference.url}
+                  </p>
+                </a>
+              ))}
               {analysis.publicSourceChecks.map((check) => (
                 <SourceReportCard key={check.id} check={check} />
               ))}

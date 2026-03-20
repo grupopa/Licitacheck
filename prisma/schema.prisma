@@ -136,23 +136,24 @@ enum SecurityThrottleScope {
 }
 
 model User {
-  id              String             @id @default(cuid())
-  name            String
-  email           String             @unique
-  passwordHash    String?
-  phone           String?
-  companyName     String?
-  jobTitle        String?
-  billingEmail    String?
-  billingDocument String?
-  billingAddress  String?
-  role            UserRole           @default(CUSTOMER)
-  emailVerifiedAt DateTime?
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
-  analyses        Analysis[]
-  sessions        UserSession[]
-  subscriptions   UserSubscription[]
+  id                      String                   @id @default(cuid())
+  name                    String
+  email                   String                   @unique
+  passwordHash            String?
+  phone                   String?
+  companyName             String?
+  jobTitle                String?
+  billingEmail            String?
+  billingDocument         String?
+  billingAddress          String?
+  role                    UserRole                 @default(CUSTOMER)
+  emailVerifiedAt         DateTime?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  analyses                Analysis[]
+  sessions                UserSession[]
+  subscriptions           UserSubscription[]
+  emailVerificationTokens EmailVerificationToken[]
 }
 
 model UserSession {
@@ -214,6 +215,7 @@ model Analysis {
   sessionDate           DateTime
   competitorCnpj        String?
   notes                 String?
+  sourceReferences      Json?
   status                AnalysisStatus        @default(OPEN)
   overallRisk           OverallRisk           @default(MEDIUM)
   createdAt             DateTime              @default(now())
@@ -383,15 +385,27 @@ model SiteSetting {
 }
 
 model SecurityThrottle {
-  id           String                @id @default(cuid())
-  scope        SecurityThrottleScope
-  key          String
-  failures     Int                   @default(0)
-  blockedUntil DateTime?
+  id            String                @id @default(cuid())
+  scope         SecurityThrottleScope
+  key           String
+  failures      Int                   @default(0)
+  blockedUntil  DateTime?
   lastAttemptAt DateTime?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
 
   @@unique([scope, key])
   @@index([scope, blockedUntil])
+}
+
+model EmailVerificationToken {
+  id         String   @id @default(cuid())
+  userId     String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
 }

@@ -18,6 +18,7 @@ import { getPublicSourceConfig } from "@/lib/public-source";
 import type { AnalysisDetailView } from "@/types/view-models";
 
 export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
+  const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";
   const complianceCounts = analysis.extractedRequirements.reduce(
     (accumulator, requirement) => {
       const status = requirement.requirementMatch?.status;
@@ -56,7 +57,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     <Tabs defaultValue="overview" className="space-y-5">
       <TabsList className="sticky top-[104px] z-10">
         <TabsTrigger value="overview">Visão geral</TabsTrigger>
-        <TabsTrigger value="cnpj">Consulta CNPJ</TabsTrigger>
+        <TabsTrigger value="cnpj">{isOpportunity ? "Fontes" : "Consulta CNPJ"}</TabsTrigger>
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
         <TabsTrigger value="compliance">Conformidade</TabsTrigger>

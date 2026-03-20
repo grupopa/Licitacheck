@@ -52,7 +52,14 @@ export function RegisterForm() {
           return;
         }
 
-        router.push("/dashboard");
+        const redirectTo = payload?.redirectTo;
+
+        if (redirectTo) {
+          window.location.assign(redirectTo);
+          return;
+        }
+
+        router.push("/verify-email/pending");
         router.refresh();
       } catch {
         setSubmissionError("Falha de comunicação ao criar a conta.");

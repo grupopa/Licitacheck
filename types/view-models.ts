@@ -190,6 +190,10 @@ export type AnalysisDetailView = {
   sessionDate: string;
   competitorCnpj: string | null;
   notes: string | null;
+  sourceReferences: Array<{
+    label: string;
+    url: string;
+  }>;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   companyCheck: CompanyCheckView | null;

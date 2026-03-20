@@ -9,6 +9,7 @@ import type {
 import { toPrismaJsonValue } from "@/lib/prisma-json";
 import { normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSearchText } from "@/lib/text";
+import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
@@ -151,15 +152,29 @@ export async function getAnalysisDetail(
 export async function createAnalysis(
   userId: string,
   input: {
+    kind?: "COMPETITOR_REVIEW" | "OPPORTUNITY_SCOUT";
     caseName: string;
     agency: string;
     editalNumber: string;
     sessionDate: string;
-    competitorCnpj: string;
+    competitorCnpj?: string;
     notes?: string;
+    sourceReferences?: Array<{
+      label: string;
+      url: string;
+    }>;
   }
 ) {
-  const normalizedCnpj = normalizeCnpj(input.competitorCnpj);
+  const kind = input.kind ?? "COMPETITOR_REVIEW";
+  const normalizedCnpj = input.competitorCnpj ? normalizeCnpj(input.competitorCnpj) : null;
+
+  if (kind === "COMPETITOR_REVIEW" && !normalizedCnpj) {
+    throw new AppError({
+      message: "Informe um CNPJ válido para a análise de competidor.",
+      code: "COMPETITOR_CNPJ_REQUIRED",
+      statusCode: 400
+    });
+  }
   const usage = await countAnalysesInCurrentPeriod(userId);
 
   if (usage.count >= usage.subscription.plan.analysesPerMonth) {
@@ -180,17 +195,23 @@ export async function createAnalysis(
   const analysis = await prisma.analysis.create({
     data: {
       userId,
+      kind,
       caseName: input.caseName,
       agency: input.agency,
       editalNumber: input.editalNumber,
       sessionDate: new Date(input.sessionDate),
-      competitorCnpj: normalizedCnpj,
+      competitorCnpj: normalizedCnpj ?? undefined,
       notes: input.notes,
+      sourceReferences: input.sourceReferences
+        ? toPrismaJsonValue(input.sourceReferences)
+        : undefined,
       status: "OPEN"
     }
   });
 
-  await refreshCompanyCheck(userId, analysis.id);
+  if (kind === "COMPETITOR_REVIEW") {
+    await refreshCompanyCheck(userId, analysis.id);
+  }
   await refreshReport(userId, analysis.id);
 
   return analysis;
@@ -532,46 +553,73 @@ export async function uploadDocument(input: {
   bucket: DocumentBucket;
   file: File;
 }) {
+  const buffer = Buffer.from(await input.file.arrayBuffer());
+  const mimeType = resolveAllowedUploadMimeType(input.file);
+  const document = await ingestDocumentFromBuffer({
+    userId: input.userId,
+    analysisId: input.analysisId,
+    bucket: input.bucket,
+    originalName: input.file.name,
+    mimeType,
+    buffer
+  });
+  await rerunAnalysis(input.userId, input.analysisId);
+  analysisLogger.info("Uploaded document and reran analysis.", {
+    userId: input.userId,
+    analysisId: input.analysisId,
+    documentId: document.id,
+    bucket: input.bucket,
+    mimeType
+  });
+
+  return document;
+}
+
+export async function ingestDocumentFromBuffer(input: {
+  userId: string;
+  analysisId: string;
+  bucket: DocumentBucket;
+  originalName: string;
+  mimeType?: string;
+  buffer: Buffer;
+}) {
   await getAnalysisOrThrow(input.userId, input.analysisId);
-  const preparedUpload = await prepareIncomingUpload(input.file);
+
+  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(input.originalName, input.mimeType);
+  assertUploadBufferAllowed(input.originalName, mimeType, input.buffer);
 
   let storagePath: string | null = null;
 
   try {
     const savedFile = await fileStorage.save({
       analysisId: input.analysisId,
-      originalName: input.file.name,
-      buffer: preparedUpload.buffer
+      originalName: input.originalName,
+      buffer: input.buffer
     });
     storagePath = savedFile.storagePath;
 
-    const document = await prisma.uploadedDocument.create({
+    const extraction = await extractTextFromFile(input.buffer, mimeType);
+    const classification = classifyDocument({
+      fileName: input.originalName,
+      extractedText: extraction.text
+    });
+
+    return prisma.uploadedDocument.create({
       data: buildUploadedDocumentCreateInput({
         analysisId: input.analysisId,
-        originalName: input.file.name,
+        originalName: input.originalName,
         storagePath: savedFile.storagePath,
-        mimeType: preparedUpload.mimeType,
+        mimeType,
         bucket: input.bucket,
-        extraction: preparedUpload.extraction,
-        classification: preparedUpload.classification,
-        fileSizeBytes: preparedUpload.buffer.byteLength
+        extraction,
+        classification,
+        fileSizeBytes: input.buffer.byteLength
       })
     });
-
-    await rerunAnalysis(input.userId, input.analysisId);
-    analysisLogger.info("Uploaded document and reran analysis.", {
-      userId: input.userId,
-      analysisId: input.analysisId,
-      documentId: document.id,
-      bucket: input.bucket,
-      mimeType: preparedUpload.mimeType
-    });
-
-    return document;
   } catch (error) {
     if (storagePath) {
       await fileStorage.remove(storagePath).catch((cleanupError) => {
-        analysisLogger.warn("Failed to remove stored file after upload error.", {
+        analysisLogger.warn("Failed to remove stored file after ingestion error.", {
           analysisId: input.analysisId,
           storagePath,
           cleanupError
@@ -678,7 +726,6 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   if (initialAnalysis.kind === "COMPETITOR_REVIEW") {
     await refreshCompanyCheck(userId, analysisId);
   }
-
   await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
 
   let analysis = await prisma.analysis.findFirstOrThrow({
@@ -1077,6 +1124,29 @@ export async function refreshReport(userId: string, analysisId: string) {
       storagePath: reportPath
     }
   });
+}
+
+function resolveAllowedUploadMimeTypeFromBuffer(
+  originalName: string,
+  mimeType?: string
+) {
+  const normalizedMimeType = mimeType?.trim().toLowerCase();
+
+  if (normalizedMimeType && serverEnv.allowedUploadMimeTypes.has(normalizedMimeType)) {
+    return normalizedMimeType;
+  }
+
+  const normalizedName = originalName.trim().toLowerCase();
+
+  if (normalizedName.endsWith(".pdf")) {
+    return "application/pdf";
+  }
+
+  if (normalizedName.endsWith(".txt")) {
+    return "text/plain";
+  }
+
+  return normalizedMimeType || "application/octet-stream";
 }
 
 function normalizeCategory(bucket: DocumentBucket, category: DocumentCategory) {

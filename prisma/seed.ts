@@ -26,7 +26,8 @@ async function createSeedUser(input: {
       name: input.name,
       email: input.email,
       passwordHash,
-      role: input.role
+      role: input.role,
+      emailVerifiedAt: new Date()
     }
   });
 
@@ -55,6 +56,7 @@ async function createSeedUser(input: {
 
 async function main() {
   await prisma.userSession.deleteMany();
+  await prisma.emailVerificationToken.deleteMany();
   await prisma.requirementMatch.deleteMany();
   await prisma.generatedReport.deleteMany();
   await prisma.extractedRequirement.deleteMany();

@@ -5,7 +5,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: [
     "pdf-parse",
     "@napi-rs/canvas",
-    "tesseract.js"
+    "tesseract.js",
+    "7zip-bin"
   ]
 };
 

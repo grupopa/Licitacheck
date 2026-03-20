@@ -17,10 +17,14 @@ const defaultLocalStorageDir = railwayVolumeMountPath
 const defaultOcrCacheDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/ocr-cache`
   : "./storage/ocr-cache";
+const defaultEmailFileDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/emails`
+  : "./storage/emails";
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
+  APP_BASE_URL: z.string().trim().url().default("http://localhost:3000"),
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -59,6 +63,23 @@ const serverEnvSchema = z.object({
   TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
+  EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
+  EMAIL_DELIVERY_MODE: z.enum(["file", "smtp"]).default("file"),
+  EMAIL_FROM: z.string().trim().optional(),
+  EMAIL_FILE_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default(defaultEmailFileDir)
+    .refine(
+      (value) => !value.includes(".."),
+      "EMAIL_FILE_DIR must not include parent directory traversal."
+    ),
+  SMTP_HOST: z.string().trim().optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z.coerce.boolean().default(false),
+  SMTP_USER: z.string().trim().optional(),
+  SMTP_PASSWORD: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: z.coerce.boolean().default(false),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:7b"),
@@ -86,6 +107,7 @@ const parsed = serverEnvSchema.safeParse({
   DATABASE_URL:
     process.env.DATABASE_URL ||
     (allowBuildWithoutDatabaseUrl ? buildDatabaseUrlPlaceholder : undefined),
+  APP_BASE_URL: process.env.APP_BASE_URL,
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
@@ -100,6 +122,15 @@ const parsed = serverEnvSchema.safeParse({
   TRANSPARENCIA_API_TOKEN: process.env.TRANSPARENCIA_API_TOKEN,
   PROCUREMENT_HTTP_TIMEOUT_MS: process.env.PROCUREMENT_HTTP_TIMEOUT_MS,
   AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS,
+  EMAIL_VERIFICATION_TTL_HOURS: process.env.EMAIL_VERIFICATION_TTL_HOURS,
+  EMAIL_DELIVERY_MODE: process.env.EMAIL_DELIVERY_MODE,
+  EMAIL_FROM: process.env.EMAIL_FROM,
+  EMAIL_FILE_DIR: process.env.EMAIL_FILE_DIR,
+  SMTP_HOST: process.env.SMTP_HOST,
+  SMTP_PORT: process.env.SMTP_PORT,
+  SMTP_SECURE: process.env.SMTP_SECURE,
+  SMTP_USER: process.env.SMTP_USER,
+  SMTP_PASSWORD: process.env.SMTP_PASSWORD,
   AI_ANALYSIS_ENABLED: process.env.AI_ANALYSIS_ENABLED,
   OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
   OLLAMA_MODEL: process.env.OLLAMA_MODEL,
@@ -125,8 +156,13 @@ if (!parsed.success) {
 export const serverEnv = {
   ...parsed.data,
   localStorageRoot: parsed.data.LOCAL_STORAGE_DIR.replace(/^[.][/\\]?/, ""),
+  emailFileRoot: parsed.data.EMAIL_FILE_DIR.replace(/^[.][/\\]?/, ""),
   ocrCacheRoot: parsed.data.OCR_CACHE_DIR.replace(/^[.][/\\]?/, ""),
   transparenciaApiToken: parsed.data.TRANSPARENCIA_API_TOKEN || undefined,
+  emailFrom: parsed.data.EMAIL_FROM || undefined,
+  smtpHost: parsed.data.SMTP_HOST || undefined,
+  smtpUser: parsed.data.SMTP_USER || undefined,
+  smtpPassword: parsed.data.SMTP_PASSWORD || undefined,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
   allowedUploadExtensions: new Set(parsed.data.ALLOWED_UPLOAD_EXTENSIONS),
   allowedUploadMimeTypes: new Set(parsed.data.ALLOWED_UPLOAD_MIME_TYPES)

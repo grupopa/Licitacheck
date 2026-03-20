@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   BriefcaseBusiness,
+  Compass,
   FileSearch2,
   LayoutDashboard,
   PlusCircle,
@@ -50,6 +51,11 @@ export function AppSidebar({
       href: "/reports",
       label: "Relatórios",
       icon: FileSearch2
+    },
+    {
+      href: "/radar",
+      label: "Radar",
+      icon: Compass
     },
     {
       href: "/pricing",

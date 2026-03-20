@@ -64,7 +64,6 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
 
         setSavedValues(nextValues);
         form.reset(nextValues);
-
         setSubmissionState({
           tone: "success",
           message: "Dados da conta atualizados."

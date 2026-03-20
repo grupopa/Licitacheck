@@ -80,19 +80,27 @@ export function LoginForm() {
           ) : null}
 
           <p className="text-sm text-muted-foreground">
-            Por segurança, múltiplas tentativas inválidas seguidas podem bloquear o acesso por alguns minutos.
+            O acesso só é liberado após a ativação da conta pelo e-mail cadastrado.
           </p>
 
           <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? "Entrando..." : "Entrar"}
           </Button>
 
-          <p className="text-sm text-muted-foreground">
-            Ainda não tem conta?{" "}
-            <Link href="/register" className="font-semibold text-primary">
-              Criar conta
-            </Link>
-          </p>
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>
+              Ainda não tem conta?{" "}
+              <Link href="/register" className="font-semibold text-primary">
+                Criar conta
+              </Link>
+            </p>
+            <p>
+              Precisa de um novo link?{" "}
+              <Link href="/verify-email/pending" className="font-semibold text-primary">
+                Reenviar ativação
+              </Link>
+            </p>
+          </div>
         </form>
       </CardContent>
     </Card>

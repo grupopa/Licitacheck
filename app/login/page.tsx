@@ -24,7 +24,7 @@ export default async function LoginPage() {
           </h1>
           <p className="max-w-xl text-lg leading-8 text-slate-600">
             O acesso autenticado libera o painel operacional, a gestão dos casos e o console
-            administrativo para quem tiver permissão.
+            administrativo para quem tiver permissão e conta ativada.
           </p>
         </div>
         <div className="flex items-center justify-center">

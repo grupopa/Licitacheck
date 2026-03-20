@@ -20,11 +20,11 @@ export default async function RegisterPage() {
         <div className="space-y-5 self-center">
           <p className="panel-label">SaaS</p>
           <h1 className="text-5xl font-semibold tracking-tight text-slate-950">
-            Crie sua conta e comece a estruturar a operação
+            Crie sua conta com ativação por e-mail
           </h1>
           <p className="max-w-xl text-lg leading-8 text-slate-600">
-            A conta inicial já entra com plano ativo para exploração do produto, criação de
-            análises e acompanhamento dos relatórios.
+            Depois do cadastro, a plataforma envia um link de ativação. O acesso só é liberado após
+            a confirmação do e-mail.
           </p>
         </div>
         <div className="flex items-center justify-center">
