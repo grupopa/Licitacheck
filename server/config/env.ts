@@ -21,6 +21,37 @@ const defaultEmailFileDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/emails`
   : "./storage/emails";
 
+const truthyBooleanValues = new Set(["true", "1", "yes", "y", "on"]);
+const falsyBooleanValues = new Set(["false", "0", "no", "n", "off", ""]);
+
+function parseBooleanEnv(defaultValue: boolean) {
+  return z
+    .preprocess((value) => {
+      if (typeof value === "boolean") {
+        return value;
+      }
+
+      if (typeof value === "number") {
+        return value !== 0;
+      }
+
+      if (typeof value === "string") {
+        const normalized = value.trim().toLowerCase();
+
+        if (truthyBooleanValues.has(normalized)) {
+          return true;
+        }
+
+        if (falsyBooleanValues.has(normalized)) {
+          return false;
+        }
+      }
+
+      return value;
+    }, z.boolean())
+    .default(defaultValue);
+}
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
@@ -57,9 +88,9 @@ const serverEnvSchema = z.object({
         .map((item) => item.trim().toLowerCase())
         .filter(Boolean)
     ),
-  REAL_PNCP_PROVIDER_ENABLED: z.coerce.boolean().default(true),
-  REAL_TCU_PROVIDER_ENABLED: z.coerce.boolean().default(true),
-  REAL_TRANSPARENCIA_PROVIDER_ENABLED: z.coerce.boolean().default(false),
+  REAL_PNCP_PROVIDER_ENABLED: parseBooleanEnv(true),
+  REAL_TCU_PROVIDER_ENABLED: parseBooleanEnv(true),
+  REAL_TRANSPARENCIA_PROVIDER_ENABLED: parseBooleanEnv(false),
   TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
@@ -77,15 +108,15 @@ const serverEnvSchema = z.object({
     ),
   SMTP_HOST: z.string().trim().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
-  SMTP_SECURE: z.coerce.boolean().default(false),
+  SMTP_SECURE: parseBooleanEnv(false),
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASSWORD: z.string().trim().optional(),
-  AI_ANALYSIS_ENABLED: z.coerce.boolean().default(false),
+  AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:7b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
   OLLAMA_KEEP_ALIVE: z.string().trim().min(1).default("10m"),
-  OCR_ENABLED: z.coerce.boolean().default(true),
+  OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
   OCR_CACHE_DIR: z
