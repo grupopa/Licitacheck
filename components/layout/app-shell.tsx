@@ -11,6 +11,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           ? {
               name: currentUser.name,
               planName: currentUser.subscription.plan.name,
+              planKey: currentUser.subscription.plan.key,
               isAdmin: currentUser.role === "ADMIN"
             }
           : null

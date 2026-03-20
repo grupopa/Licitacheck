@@ -3,6 +3,7 @@ export const DEFAULT_USER_ID = "demo-user";
 export const DEFAULT_DASHBOARD_PATH = "/dashboard";
 
 export const PLAN_KEY_LABELS = {
+  FREE_TRIAL: "Free 7 dias",
   STARTER: "Starter",
   PRO: "Pro",
   ENTERPRISE: "Enterprise"

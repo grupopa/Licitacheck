@@ -9,5 +9,5 @@ export const DEFAULT_SITE_SETTINGS = {
     "Relatorio executivo para decisao comercial, proposta e revisao administrativa"
   ],
   pricingFootnote:
-    "Os valores abaixo representam a configuracao comercial atual do produto. No MVP, a contratacao e assistida e o upgrade e simulado internamente."
+    "Novos cadastros entram no Free 7 dias (Radar + ate 5 revisoes de oportunidade). O upgrade para plano pago usa checkout Mercado Pago com mudanca automatica de plano."
 } as const;

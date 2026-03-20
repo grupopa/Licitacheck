@@ -25,10 +25,12 @@ type NavItem = {
 
 export function AppSidebar({
   isAdmin,
-  planName
+  planName,
+  planKey
 }: {
   isAdmin: boolean;
   planName: string;
+  planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
 }) {
   const pathname = usePathname();
   const items: NavItem[] = [
@@ -36,11 +38,6 @@ export function AppSidebar({
       href: "/dashboard",
       label: "Dashboard",
       icon: LayoutDashboard
-    },
-    {
-      href: "/analyses/new",
-      label: "Concorrente",
-      icon: PlusCircle
     },
     {
       href: "/opportunities",
@@ -63,6 +60,14 @@ export function AppSidebar({
       icon: WalletCards
     }
   ];
+
+  if (planKey !== "FREE_TRIAL") {
+    items.splice(1, 0, {
+      href: "/analyses/new",
+      label: "Concorrente",
+      icon: PlusCircle
+    });
+  }
 
   if (isAdmin) {
     items.push({
@@ -133,4 +138,3 @@ export function AppSidebar({
     </aside>
   );
 }
-

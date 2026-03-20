@@ -39,13 +39,14 @@ async function createSeedUser(input: {
 
   const currentPeriodStart = new Date();
   const currentPeriodEnd = new Date(currentPeriodStart);
-  currentPeriodEnd.setDate(currentPeriodEnd.getDate() + 30);
+  const isFreeTrial = input.planKey === "FREE_TRIAL";
+  currentPeriodEnd.setDate(currentPeriodEnd.getDate() + (isFreeTrial ? 7 : 30));
 
   await prisma.userSubscription.create({
     data: {
       userId: user.id,
       planId: plan.id,
-      status: "ACTIVE",
+      status: isFreeTrial ? "TRIALING" : "ACTIVE",
       currentPeriodStart,
       currentPeriodEnd
     }
@@ -97,7 +98,7 @@ async function main() {
     email: "cliente@licitacheck.local",
     password: "cliente12345",
     role: "CUSTOMER",
-    planKey: "STARTER"
+    planKey: "FREE_TRIAL"
   });
 
   const owners = [demoUser.id, demoUser.id, operationsUser.id];

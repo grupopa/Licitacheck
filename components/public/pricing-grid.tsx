@@ -8,7 +8,7 @@ import { formatCurrencyBRL } from "@/lib/format";
 
 type PricingPlan = {
   id?: string;
-  key: "STARTER" | "PRO" | "ENTERPRISE";
+  key: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   name: string;
   description: string | null;
   priceMonthlyCents: number;
@@ -20,6 +20,16 @@ type PricingPlan = {
 };
 
 function getPlanFeatures(plan: PricingPlan) {
+  if (plan.key === "FREE_TRIAL") {
+    return [
+      "7 dias de acesso inicial",
+      "Radar de licitacoes liberado",
+      "Ate 5 revisoes de oportunidade",
+      "Analise de concorrente bloqueada",
+      "Checkout de upgrade para plano pago"
+    ];
+  }
+
   return [
     `${plan.analysesPerMonth} analises por mes`,
     `${plan.teamSeats} assento(s)`,
@@ -39,10 +49,11 @@ export function PricingGrid({
   currentPlanKey?: PricingPlan["key"] | null;
 }) {
   return (
-    <div className="grid gap-5 xl:grid-cols-3">
+    <div className="grid gap-5 xl:grid-cols-4">
       {plans.map((plan) => {
         const isFeatured = plan.key === "PRO";
         const isCurrent = currentPlanKey === plan.key;
+        const isPaidPlan = plan.key !== "FREE_TRIAL";
 
         return (
           <Card
@@ -88,7 +99,7 @@ export function PricingGrid({
                     isFeatured ? "text-slate-300" : "text-muted-foreground"
                   }`}
                 >
-                  por mes
+                  {plan.key === "FREE_TRIAL" ? "gratis por 7 dias" : "por mes"}
                 </p>
               </div>
               <p className={`text-sm leading-6 ${isFeatured ? "text-slate-300" : "text-slate-700"}`}>
@@ -127,10 +138,18 @@ export function PricingGrid({
                     Plano atual
                   </div>
                 ) : currentPlanKey ? (
-                  <SubscribePlanButton planKey={plan.key} />
+                  isPaidPlan ? (
+                    <SubscribePlanButton planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"} />
+                  ) : (
+                    <div className="rounded-[20px] border border-border/70 bg-secondary/30 px-4 py-3 text-sm text-slate-700">
+                      Disponivel para novos cadastros.
+                    </div>
+                  )
                 ) : (
                   <Button asChild variant={isFeatured ? "secondary" : "default"} className="w-full">
-                    <a href="/register">Comecar com este plano</a>
+                    <a href="/register">
+                      {plan.key === "FREE_TRIAL" ? "Criar conta gratis" : "Comecar com este plano"}
+                    </a>
                   </Button>
                 )
               ) : null}

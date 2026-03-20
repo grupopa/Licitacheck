@@ -65,7 +65,7 @@ export async function registerUser(input: {
       }
     });
 
-    await ensureUserSubscription(user.id);
+    await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
     await issueEmailVerification({
       userId: user.id,
       email: user.email,
@@ -99,7 +99,7 @@ export async function registerUser(input: {
       }
     });
 
-    await ensureUserSubscription(user.id);
+    await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
 
     if (!user.emailVerifiedAt) {
       await issueEmailVerification({

@@ -18,6 +18,7 @@ export const dynamic = "force-dynamic";
 export default async function ReportsPage() {
   const user = await requireCurrentUser();
   const reports = await getReportsIndex(user.id).catch(() => undefined);
+  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
 
   if (reports === undefined) {
     return <DatabaseUnavailableState />;
@@ -38,9 +39,11 @@ export default async function ReportsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild variant="outline" size="lg">
-              <Link href="/analyses/new">Concorrente</Link>
-            </Button>
+            {canAccessCompetitor ? (
+              <Button asChild variant="outline" size="lg">
+                <Link href="/analyses/new">Concorrente</Link>
+              </Button>
+            ) : null}
             <Button asChild size="lg">
               <Link href="/opportunities/new">Oportunidade</Link>
             </Button>

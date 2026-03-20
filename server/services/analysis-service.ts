@@ -13,7 +13,10 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { countAnalysesInCurrentPeriod } from "@/server/billing/plan-service";
+import {
+  countAnalysesInCurrentPeriod,
+  ensureUserSubscription
+} from "@/server/billing/plan-service";
 import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
@@ -78,6 +81,55 @@ type PreparedIncomingUpload = {
   classification: ReturnType<typeof classifyDocument>;
 };
 
+const FREE_TRIAL_PLAN_KEY = "FREE_TRIAL";
+
+function assertCompetitorModuleAllowed(planKey: string) {
+  if (planKey !== FREE_TRIAL_PLAN_KEY) {
+    return;
+  }
+
+  throw new AppError({
+    message:
+      "Plano Free 7 dias permite Radar e revisoes de oportunidade. A analise de concorrente esta bloqueada.",
+    code: "PLAN_COMPETITOR_ANALYSIS_BLOCKED",
+    statusCode: 403,
+    exposeMessage: true
+  });
+}
+
+function assertSubscriptionWindowAllowsNewAnalysis(input: {
+  planKey: string;
+  currentPeriodEnd: Date;
+}) {
+  if (input.currentPeriodEnd > new Date()) {
+    return;
+  }
+
+  if (input.planKey === FREE_TRIAL_PLAN_KEY) {
+    throw new AppError({
+      message: "Periodo gratis de 7 dias encerrado. Escolha um plano para continuar.",
+      code: "FREE_TRIAL_EXPIRED",
+      statusCode: 403,
+      exposeMessage: true
+    });
+  }
+
+  throw new AppError({
+    message: "Seu periodo atual terminou. Ajuste o plano para seguir com novas analises.",
+    code: "SUBSCRIPTION_PERIOD_ENDED",
+    statusCode: 403,
+    exposeMessage: true
+  });
+}
+
+function buildAnalysisLimitMessage(planKey: string) {
+  if (planKey === FREE_TRIAL_PLAN_KEY) {
+    return "Plano Free 7 dias permite ate 5 revisoes de oportunidade. Escolha um plano pago para continuar.";
+  }
+
+  return "Seu plano atingiu o limite mensal de analises. Ajuste o plano para seguir com novos casos.";
+}
+
 export async function getDashboardSnapshot(userId: string): Promise<DashboardSnapshot> {
   const [totalAnalyses, pendingReviews, reportsGenerated, recentAnalyses] =
     await Promise.all([
@@ -140,13 +192,27 @@ export async function getAnalysisDetail(
   userId: string,
   analysisId: string
 ): Promise<AnalysisDetail | null> {
-  return prisma.analysis.findFirst({
+  const detail = (await prisma.analysis.findFirst({
     where: {
       id: analysisId,
       userId
     },
     include: detailInclude
-  }) as Promise<AnalysisDetail | null>;
+  })) as AnalysisDetail | null;
+
+  if (!detail) {
+    return null;
+  }
+
+  if (detail.kind === "COMPETITOR_REVIEW") {
+    const subscription = await ensureUserSubscription(userId);
+
+    if (subscription.plan.key === FREE_TRIAL_PLAN_KEY) {
+      return null;
+    }
+  }
+
+  return detail;
 }
 
 export async function createAnalysis(
@@ -167,6 +233,16 @@ export async function createAnalysis(
 ) {
   const kind = input.kind ?? "COMPETITOR_REVIEW";
   const normalizedCnpj = input.competitorCnpj ? normalizeCnpj(input.competitorCnpj) : null;
+  const usage = await countAnalysesInCurrentPeriod(userId);
+
+  assertSubscriptionWindowAllowsNewAnalysis({
+    planKey: usage.subscription.plan.key,
+    currentPeriodEnd: usage.subscription.currentPeriodEnd
+  });
+
+  if (kind === "COMPETITOR_REVIEW") {
+    assertCompetitorModuleAllowed(usage.subscription.plan.key);
+  }
 
   if (kind === "COMPETITOR_REVIEW" && !normalizedCnpj) {
     throw new AppError({
@@ -175,12 +251,9 @@ export async function createAnalysis(
       statusCode: 400
     });
   }
-  const usage = await countAnalysesInCurrentPeriod(userId);
-
   if (usage.count >= usage.subscription.plan.analysesPerMonth) {
     throw new AppError({
-      message:
-        "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.",
+      message: buildAnalysisLimitMessage(usage.subscription.plan.key),
       code: "PLAN_ANALYSIS_LIMIT_REACHED",
       statusCode: 403
     });
@@ -228,11 +301,14 @@ export async function createOpportunityAnalysis(
   }
 ) {
   const usage = await countAnalysesInCurrentPeriod(userId);
+  assertSubscriptionWindowAllowsNewAnalysis({
+    planKey: usage.subscription.plan.key,
+    currentPeriodEnd: usage.subscription.currentPeriodEnd
+  });
 
   if (usage.count >= usage.subscription.plan.analysesPerMonth) {
     throw new AppError({
-      message:
-        "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.",
+      message: buildAnalysisLimitMessage(usage.subscription.plan.key),
       code: "PLAN_ANALYSIS_LIMIT_REACHED",
       statusCode: 403
     });
@@ -274,11 +350,14 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
   }>;
 }) {
   const usage = await countAnalysesInCurrentPeriod(input.userId);
+  assertSubscriptionWindowAllowsNewAnalysis({
+    planKey: usage.subscription.plan.key,
+    currentPeriodEnd: usage.subscription.currentPeriodEnd
+  });
 
   if (usage.count >= usage.subscription.plan.analysesPerMonth) {
     throw new AppError({
-      message:
-        "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.",
+      message: buildAnalysisLimitMessage(usage.subscription.plan.key),
       code: "PLAN_ANALYSIS_LIMIT_REACHED",
       statusCode: 403
     });
@@ -1286,5 +1365,11 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
     });
   }
 
+  if (analysis.kind === "COMPETITOR_REVIEW") {
+    const subscription = await ensureUserSubscription(userId);
+    assertCompetitorModuleAllowed(subscription.plan.key);
+  }
+
   return analysis;
 }
+

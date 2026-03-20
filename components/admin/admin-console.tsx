@@ -23,7 +23,7 @@ import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 
 type AdminPlan = {
   id: string;
-  key: "STARTER" | "PRO" | "ENTERPRISE";
+  key: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   name: string;
   description: string | null;
   priceMonthlyCents: number;
@@ -45,7 +45,7 @@ type AdminUser = {
   analysesCount: number;
   subscription: {
     id: string;
-    planKey: "STARTER" | "PRO" | "ENTERPRISE";
+    planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
     planName: string;
     status: "TRIALING" | "ACTIVE" | "PAST_DUE" | "CANCELED";
     currentPeriodEnd: string;
@@ -76,7 +76,7 @@ export function AdminConsole({
   const [userState, setUserState] = useState(
     users.map((user) => ({
       ...user,
-      planKey: user.subscription?.planKey ?? "STARTER"
+      planKey: user.subscription?.planKey ?? "FREE_TRIAL"
     }))
   );
   const [settingsState, setSettingsState] = useState({
@@ -174,7 +174,7 @@ export function AdminConsole({
   const saveUser = (
     userId: string,
     role: "ADMIN" | "CUSTOMER",
-    planKey: "STARTER" | "PRO" | "ENTERPRISE"
+    planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE"
   ) => {
     startTransition(async () => {
       try {
@@ -614,6 +614,7 @@ export function AdminConsole({
                                     ? {
                                         ...item,
                                         planKey: event.target.value as
+                                          | "FREE_TRIAL"
                                           | "STARTER"
                                           | "PRO"
                                           | "ENTERPRISE"

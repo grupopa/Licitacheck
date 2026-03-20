@@ -5,6 +5,9 @@ import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
 import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
 
 const ACTIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ["ACTIVE", "TRIALING"];
+const FREE_TRIAL_PLAN_KEY: PlanKey = "FREE_TRIAL";
+const FREE_TRIAL_PERIOD_DAYS = 7;
+const DEFAULT_PAID_PERIOD_DAYS = 30;
 
 export type UserSubscriptionWithPlan = UserSubscription & {
   plan: Plan;
@@ -83,7 +86,27 @@ export async function getSiteSettings() {
   >;
 }
 
-export async function ensureUserSubscription(userId: string, planKey: PlanKey = "STARTER") {
+function buildSubscriptionWindow(planKey: PlanKey, periodStart: Date) {
+  const periodEnd = new Date(periodStart);
+
+  if (planKey === FREE_TRIAL_PLAN_KEY) {
+    periodEnd.setDate(periodEnd.getDate() + FREE_TRIAL_PERIOD_DAYS);
+
+    return {
+      periodEnd,
+      status: "TRIALING" as const
+    };
+  }
+
+  periodEnd.setDate(periodEnd.getDate() + DEFAULT_PAID_PERIOD_DAYS);
+
+  return {
+    periodEnd,
+    status: "ACTIVE" as const
+  };
+}
+
+export async function ensureUserSubscription(userId: string, planKey: PlanKey = "FREE_TRIAL") {
   await ensureBasePlansAndSettings();
 
   const activeSubscription = await prisma.userSubscription.findFirst({
@@ -108,21 +131,39 @@ export async function ensureUserSubscription(userId: string, planKey: PlanKey = 
     return activeSubscription;
   }
 
-  const starterPlan = await prisma.plan.findUniqueOrThrow({
+  const latestSubscription = await prisma.userSubscription.findFirst({
     where: {
-      key: planKey
+      userId
+    },
+    include: {
+      plan: true
+    },
+    orderBy: {
+      currentPeriodEnd: "desc"
+    }
+  });
+
+  if (latestSubscription?.plan.key === FREE_TRIAL_PLAN_KEY) {
+    return latestSubscription;
+  }
+
+  const targetPlanKey: PlanKey =
+    planKey === FREE_TRIAL_PLAN_KEY && latestSubscription ? "STARTER" : planKey;
+
+  const targetPlan = await prisma.plan.findUniqueOrThrow({
+    where: {
+      key: targetPlanKey
     }
   });
 
   const periodStart = new Date();
-  const periodEnd = new Date(periodStart);
-  periodEnd.setDate(periodEnd.getDate() + 30);
+  const { periodEnd, status } = buildSubscriptionWindow(targetPlan.key, periodStart);
 
   return prisma.userSubscription.create({
     data: {
       userId,
-      planId: starterPlan.id,
-      status: "ACTIVE",
+      planId: targetPlan.id,
+      status,
       currentPeriodStart: periodStart,
       currentPeriodEnd: periodEnd
     },
@@ -163,14 +204,13 @@ export async function changeUserPlan(userId: string, planKey: PlanKey) {
     }
   });
 
-  const periodEnd = new Date(now);
-  periodEnd.setDate(periodEnd.getDate() + 30);
+  const { periodEnd, status } = buildSubscriptionWindow(plan.key, now);
 
   return prisma.userSubscription.create({
     data: {
       userId,
       planId: plan.id,
-      status: "ACTIVE",
+      status,
       currentPeriodStart: now,
       currentPeriodEnd: periodEnd
     },

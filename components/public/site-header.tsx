@@ -28,6 +28,9 @@ export function SiteHeader({
         <Link href="/#produto" className="transition-colors hover:text-slate-950">
           Produto
         </Link>
+        <Link href="/#novidades" className="transition-colors hover:text-slate-950">
+          Novidades
+        </Link>
         <Link href="/#fluxo" className="transition-colors hover:text-slate-950">
           Como funciona
         </Link>

@@ -1,8 +1,13 @@
 import { NewAnalysisWizard } from "@/components/analyses/new-analysis-wizard";
 import { requireCurrentUser } from "@/server/auth/session";
+import { redirect } from "next/navigation";
 
 export default async function NewAnalysisPage() {
-  await requireCurrentUser();
+  const user = await requireCurrentUser();
+
+  if (user.subscription.plan.key === "FREE_TRIAL") {
+    redirect("/radar");
+  }
 
   return (
     <div className="space-y-6">

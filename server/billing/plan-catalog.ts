@@ -12,6 +12,18 @@ export const PLAN_CATALOG: ReadonlyArray<{
   teamSeats: number;
 }> = [
   {
+    key: "FREE_TRIAL",
+    name: "Free 7 dias",
+    description:
+      "Cadastro inicial com acesso ao Radar e ate 5 revisoes de oportunidade por 7 dias.",
+    priceMonthlyCents: 0,
+    analysesPerMonth: 5,
+    aiEnabled: false,
+    exportEnabled: false,
+    prioritySupport: false,
+    teamSeats: 1
+  },
+  {
     key: "STARTER",
     name: "Starter",
     description: "Entrada para equipes pequenas validarem poucos casos por mês.",

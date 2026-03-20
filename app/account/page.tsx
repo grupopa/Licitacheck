@@ -32,6 +32,11 @@ export default async function AccountPage() {
   const user = await requireCurrentUser();
   const usage = await countAnalysesInCurrentPeriod(user.id);
   const subscription = usage.subscription;
+  const canAccessCompetitor = subscription.plan.key !== "FREE_TRIAL";
+  const billingSummary =
+    subscription.plan.key === "FREE_TRIAL"
+      ? `Acesso grátis até ${formatDate(subscription.currentPeriodEnd)}.`
+      : `${formatCurrencyBRL(subscription.plan.priceMonthlyCents)} por mês, com renovação em ${formatDate(subscription.currentPeriodEnd)}.`;
   const usagePercent = Math.min(
     100,
     Math.round((usage.count / Math.max(subscription.plan.analysesPerMonth, 1)) * 100)
@@ -56,8 +61,8 @@ export default async function AccountPage() {
               <Link href="/pricing">Ver planos</Link>
             </Button>
             <Button asChild>
-              <Link href="/analyses/new" className="gap-2">
-                Nova análise
+              <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
+                {canAccessCompetitor ? "Nova análise" : "Nova revisão"}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
@@ -104,8 +109,7 @@ export default async function AccountPage() {
                 </Badge>
               </div>
               <CardDescription>
-                {formatCurrencyBRL(subscription.plan.priceMonthlyCents)} por mês, com renovação em{" "}
-                {formatDate(subscription.currentPeriodEnd)}.
+                {billingSummary}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">

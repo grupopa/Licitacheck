@@ -148,7 +148,7 @@ export const resendVerificationSchema = z.object({
 });
 
 export const updatePlanSchema = z.object({
-  planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
+  planKey: z.enum(["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"])
 });
 
 export const adminUpdatePlanSchema = z.object({
@@ -174,7 +174,7 @@ export const adminUpdateSiteSettingsSchema = z.object({
 
 export const adminUpdateUserSchema = z.object({
   role: z.enum(["ADMIN", "CUSTOMER"]),
-  planKey: z.enum(["STARTER", "PRO", "ENTERPRISE"])
+  planKey: z.enum(["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"])
 });
 
 export const accountProfileSchema = z.object({

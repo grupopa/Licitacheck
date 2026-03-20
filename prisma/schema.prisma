@@ -99,6 +99,7 @@ enum ReportStatus {
 }
 
 enum PlanKey {
+  FREE_TRIAL
   STARTER
   PRO
   ENTERPRISE

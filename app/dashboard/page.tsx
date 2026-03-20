@@ -21,6 +21,7 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   const user = await requireCurrentUser();
   const snapshot = await getDashboardSnapshot(user.id).catch(() => null);
+  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
 
   if (!snapshot) {
     return <DatabaseUnavailableState />;
@@ -41,12 +42,14 @@ export default async function DashboardPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/analyses/new" className="gap-2">
-                Concorrente
-                <PlusCircle className="h-4 w-4" />
-              </Link>
-            </Button>
+            {canAccessCompetitor ? (
+              <Button asChild>
+                <Link href="/analyses/new" className="gap-2">
+                  Concorrente
+                  <PlusCircle className="h-4 w-4" />
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href="/opportunities/new">Nova oportunidade</Link>
             </Button>
@@ -120,12 +123,14 @@ export default async function DashboardPage() {
             no certame, revisar habilitação e organizar o relatório.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/analyses/new" className="gap-2">
-                Concorrente
-                <PlusCircle className="h-4 w-4" />
-              </Link>
-            </Button>
+            {canAccessCompetitor ? (
+              <Button asChild>
+                <Link href="/analyses/new" className="gap-2">
+                  Concorrente
+                  <PlusCircle className="h-4 w-4" />
+                </Link>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href="/opportunities/new">Oportunidade</Link>
             </Button>

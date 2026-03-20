@@ -24,12 +24,18 @@ function getShortName(name: string) {
 export function AppHeader({
   userName,
   planName,
+  planKey,
   isAdmin
 }: {
   userName: string;
   planName: string;
+  planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   isAdmin: boolean;
 }) {
+  const actionButtonClass =
+    "h-10 border-slate-200 bg-white text-slate-900 shadow-none hover:border-primary hover:bg-primary hover:text-primary-foreground";
+  const canAccessCompetitor = planKey !== "FREE_TRIAL";
+
   return (
     <header className="surface-strong sticky top-4 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden lg:px-5">
       <div className="min-w-0">
@@ -62,7 +68,7 @@ export function AppHeader({
         </Button>
 
         {isAdmin ? (
-          <Button asChild variant="outline" size="sm" className="h-10">
+          <Button asChild variant="outline" size="sm" className={actionButtonClass}>
             <Link href="/admin" className="gap-2">
               Admin
               <ShieldCheck className="h-4 w-4" />
@@ -70,30 +76,31 @@ export function AppHeader({
           </Button>
         ) : null}
 
-        <Button asChild variant="outline" size="sm" className="h-10">
+        <Button asChild variant="outline" size="sm" className={actionButtonClass}>
           <Link href="/radar" className="gap-2">
             Radar
             <Compass className="h-4 w-4" />
           </Link>
         </Button>
 
-        <Button asChild size="sm" className="h-10">
-          <Link href="/analyses/new" className="gap-2">
-            Concorrente
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </Button>
+        {canAccessCompetitor ? (
+          <Button asChild variant="outline" size="sm" className={actionButtonClass}>
+            <Link href="/analyses/new" className="gap-2">
+              Concorrente
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+        ) : null}
 
-        <Button asChild variant="outline" className="h-10">
+        <Button asChild variant="outline" className={actionButtonClass}>
           <Link href="/opportunities/new" className="gap-2">
             Oportunidade
             <ArrowRight className="h-4 w-4" />
           </Link>
         </Button>
 
-        <LogoutButton />
+        <LogoutButton className={actionButtonClass} />
       </div>
     </header>
   );
 }
-
