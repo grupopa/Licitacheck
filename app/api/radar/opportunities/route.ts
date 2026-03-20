@@ -10,11 +10,28 @@ export async function GET(request: Request) {
     await requireCurrentUserForApi(request);
 
     const { searchParams } = new URL(request.url);
+    const rawUfs = [
+      ...searchParams.getAll("uf"),
+      ...(searchParams.get("ufs") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ];
+    const rawModalities = [
+      ...searchParams.getAll("modality"),
+      ...(searchParams.get("modalities") ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean)
+    ];
+
     const payload = radarSearchSchema.parse({
       query: searchParams.get("query") ?? undefined,
       uf: searchParams.get("uf") ?? undefined,
+      ufs: rawUfs.length > 0 ? rawUfs : undefined,
       city: searchParams.get("city") ?? undefined,
       modality: searchParams.get("modality") ?? undefined,
+      modalities: rawModalities.length > 0 ? rawModalities : undefined,
       daysBack: searchParams.get("daysBack") ?? undefined,
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined

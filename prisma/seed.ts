@@ -57,6 +57,7 @@ async function createSeedUser(input: {
 async function main() {
   await prisma.userSession.deleteMany();
   await prisma.emailVerificationToken.deleteMany();
+  await prisma.radarPreference.deleteMany();
   await prisma.requirementMatch.deleteMany();
   await prisma.generatedReport.deleteMany();
   await prisma.extractedRequirement.deleteMany();

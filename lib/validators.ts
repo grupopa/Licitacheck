@@ -267,11 +267,38 @@ export const radarSearchSchema = z.object({
     .toUpperCase()
     .regex(/^[A-Z]{2}$/, "UF inválida.")
     .optional(),
+  ufs: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{2}$/, "UF inválida.")
+    )
+    .max(27)
+    .optional(),
   city: z.string().trim().max(120).optional(),
   modality: z.string().trim().max(120).optional(),
+  modalities: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
   daysBack: z.coerce.number().int().min(1).max(365).default(21),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(6).max(60).default(12)
+});
+
+export const radarPreferencesSchema = z.object({
+  keywords: z.string().trim().max(220).optional().or(z.literal("")),
+  ufs: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^[A-Z]{2}$/, "UF inválida.")
+    )
+    .max(27),
+  modalities: z.array(z.string().trim().min(2).max(120)).max(20),
+  city: z.string().trim().max(120).optional().or(z.literal("")),
+  daysBack: z.coerce.number().int().min(1).max(365).default(21)
 });
 
 export const radarImportSchema = z.object({

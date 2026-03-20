@@ -30,8 +30,10 @@ const radarSearchCacheMaxEntries = 120;
 type RadarSearchInput = {
   query?: string;
   uf?: string;
+  ufs?: string[];
   city?: string;
   modality?: string;
+  modalities?: string[];
   daysBack: number;
   page: number;
   pageSize: number;
@@ -141,8 +143,12 @@ export async function searchRadarOpportunities(
   const cacheKey = JSON.stringify({
     query: (input.query ?? "").trim().toLowerCase(),
     uf: (input.uf ?? "").trim().toUpperCase(),
+    ufs: (input.ufs ?? []).map((value) => value.trim().toUpperCase()).sort(),
     city: (input.city ?? "").trim().toLowerCase(),
     modality: (input.modality ?? "").trim().toLowerCase(),
+    modalities: (input.modalities ?? [])
+      .map((value) => normalizeLooseText(value))
+      .sort(),
     daysBack: input.daysBack,
     page: input.page,
     pageSize: input.pageSize
@@ -383,6 +389,8 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   const normalizedControl = normalizeLooseText(item.numeroControlePNCP);
   const normalizedCity = normalizeLooseText(item.unidadeOrgao?.municipioNome);
   const normalizedModality = normalizeLooseText(item.modalidadeNome);
+  const selectedUfs = new Set((input.ufs ?? []).map((value) => value.trim().toUpperCase()));
+  const selectedModalities = (input.modalities ?? []).map((value) => normalizeLooseText(value));
   const uf = (item.unidadeOrgao?.ufSigla ?? "").toUpperCase();
 
   if (
@@ -394,7 +402,11 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
     return false;
   }
 
-  if (input.uf && uf !== input.uf.toUpperCase()) {
+  if (selectedUfs.size > 0) {
+    if (!selectedUfs.has(uf)) {
+      return false;
+    }
+  } else if (input.uf && uf !== input.uf.toUpperCase()) {
     return false;
   }
 
@@ -402,7 +414,15 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
     return false;
   }
 
-  if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
+  if (selectedModalities.length > 0) {
+    const matchesAnyModality = selectedModalities.some(
+      (value) => value.length > 0 && normalizedModality.includes(value)
+    );
+
+    if (!matchesAnyModality) {
+      return false;
+    }
+  } else if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
     return false;
   }
 

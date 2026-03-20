@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { BrazilState } from "@/lib/brazil-geo";
 import { cn } from "@/lib/utils";
 
 type RadarOpportunity = {
@@ -47,6 +48,14 @@ type RadarSearchResponse = {
   pageSize: number;
 };
 
+type RadarPreferences = {
+  keywords: string;
+  ufs: string[];
+  modalities: string[];
+  city: string;
+  daysBack: number;
+};
+
 type FilterMode =
   | "estado"
   | "cidade"
@@ -55,12 +64,14 @@ type FilterMode =
   | "favoritos"
   | "preferencias";
 
-type RadarPreferenceSnapshot = {
+type RadarSearchSnapshot = {
   query: string;
   uf: string;
   city: string;
   modality: string;
   daysBack: string;
+  ufs: string[];
+  modalities: string[];
 };
 
 const defaultState: RadarSearchResponse = {
@@ -70,8 +81,24 @@ const defaultState: RadarSearchResponse = {
   pageSize: 12
 };
 
+const defaultPreferences: RadarPreferences = {
+  keywords: "",
+  ufs: [],
+  modalities: [],
+  city: "",
+  daysBack: 21
+};
+
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
-const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
+const radarModalityOptions = [
+  "Pregao Eletronico",
+  "Concorrencia",
+  "Dispensa",
+  "Inexigibilidade",
+  "Leilao",
+  "Concurso",
+  "Dialogo Competitivo"
+];
 
 const filterMenu: Array<{
   key: FilterMode;
@@ -83,13 +110,17 @@ const filterMenu: Array<{
   { key: "modalidade", label: "Por Modalidade", icon: Building2 },
   { key: "top50", label: "Top 50", icon: ListOrdered },
   { key: "favoritos", label: "Favoritos", icon: Star },
-  { key: "preferencias", label: "Minhas preferências", icon: SlidersHorizontal }
+  { key: "preferencias", label: "Minhas preferencias", icon: SlidersHorizontal }
 ];
 
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [isImporting, startImportTransition] = useTransition();
+  const [isSavingPreferences, startSavingPreferences] = useTransition();
+  const [states, setStates] = useState<BrazilState[]>([]);
+  const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
+  const [isLoadingCities, setIsLoadingCities] = useState(false);
   const [query, setQuery] = useState("");
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
@@ -100,6 +131,9 @@ export function RadarOpportunitiesPanel() {
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultState);
   const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
+  const [preferences, setPreferences] = useState<RadarPreferences>(defaultPreferences);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingControl, setImportingControl] = useState<string | null>(null);
@@ -125,13 +159,16 @@ export function RadarOpportunitiesPanel() {
   }, [pageSize, visibleTotal]);
 
   useEffect(() => {
+    void loadStates();
+    void loadUserPreferences();
+
     try {
       const rawFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
       if (rawFavorites) {
         setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
       }
     } catch {
-      // ignore corrupted local storage payload
+      // ignore local storage errors
     }
   }, []);
 
@@ -140,61 +177,222 @@ export function RadarOpportunitiesPanel() {
       return;
     }
 
+    if (filterMode === "preferencias" && !preferencesLoaded) {
+      return;
+    }
+
     fetchRadarData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterMode]);
+  }, [page, filterMode, preferencesLoaded]);
 
-  function getCurrentSnapshot(): RadarPreferenceSnapshot {
-    return {
-      query,
-      uf,
-      city,
-      modality,
-      daysBack
-    };
-  }
+  useEffect(() => {
+    const shouldSearchCities = filterMode === "cidade" && /^[A-Z]{2}$/.test(uf.trim().toUpperCase());
 
-  function savePreferences() {
-    try {
-      window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(getCurrentSnapshot()));
-      setError(null);
-    } catch {
-      setError("Não foi possível salvar preferências no navegador.");
+    if (!shouldSearchCities) {
+      setCitySuggestions([]);
+      return;
     }
-  }
 
-  function applyPreferences() {
+    const timer = window.setTimeout(() => {
+      void loadCities(uf, city);
+    }, 250);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [city, filterMode, uf]);
+
+  async function loadStates() {
     try {
-      const raw = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+      const result = await fetch("/api/locations/states", {
+        method: "GET",
+        cache: "no-store"
+      });
 
-      if (!raw) {
-        setError("Nenhuma preferência salva ainda.");
+      if (!result.ok) {
         return;
       }
 
-      const parsed = JSON.parse(raw) as Partial<RadarPreferenceSnapshot>;
-      const nextSnapshot: RadarPreferenceSnapshot = {
-        query: parsed.query ?? "",
-        uf: parsed.uf ?? "",
-        city: parsed.city ?? "",
-        modality: parsed.modality ?? "",
-        daysBack: parsed.daysBack ?? "21"
-      };
+      const payload = (await result.json()) as { states?: BrazilState[] };
+      setStates(payload.states ?? []);
+    } catch {
+      // keep state list empty on network failure
+    }
+  }
 
-      setQuery(nextSnapshot.query);
-      setUf(nextSnapshot.uf);
-      setCity(nextSnapshot.city);
-      setModality(nextSnapshot.modality);
-      setDaysBack(nextSnapshot.daysBack);
-      setFilterMode("preferencias");
-      setPage(1);
-      fetchRadarData(1, {
-        ...nextSnapshot,
-        filterMode: "preferencias"
+  async function loadCities(currentUf: string, currentCityQuery: string) {
+    if (!/^[A-Z]{2}$/.test(currentUf.trim().toUpperCase())) {
+      setCitySuggestions([]);
+      return;
+    }
+
+    setIsLoadingCities(true);
+    try {
+      const params = new URLSearchParams({
+        uf: currentUf.trim().toUpperCase(),
+        q: currentCityQuery.trim()
+      });
+      const result = await fetch(`/api/locations/cities?${params.toString()}`, {
+        method: "GET",
+        cache: "no-store"
+      });
+
+      if (!result.ok) {
+        setCitySuggestions([]);
+        return;
+      }
+
+      const payload = (await result.json()) as { cities?: string[] };
+      setCitySuggestions(payload.cities ?? []);
+    } catch {
+      setCitySuggestions([]);
+    } finally {
+      setIsLoadingCities(false);
+    }
+  }
+
+  async function loadUserPreferences() {
+    try {
+      const result = await fetch("/api/radar/preferences", {
+        method: "GET",
+        cache: "no-store"
+      });
+
+      if (!result.ok) {
+        setPreferencesLoaded(true);
+        return;
+      }
+
+      const payload = (await result.json()) as { preferences?: Partial<RadarPreferences> };
+      const data = payload.preferences;
+      setPreferences({
+        keywords: data?.keywords ?? "",
+        ufs: data?.ufs ?? [],
+        modalities: data?.modalities ?? [],
+        city: data?.city ?? "",
+        daysBack: data?.daysBack ?? 21
       });
     } catch {
-      setError("Não foi possível carregar preferências salvas.");
+      // keep defaults
+    } finally {
+      setPreferencesLoaded(true);
     }
+  }
+
+  function buildCurrentSnapshot(
+    mode: FilterMode,
+    overrides?: Partial<RadarSearchSnapshot>
+  ): RadarSearchSnapshot {
+    const snapshot: RadarSearchSnapshot = {
+      query: query.trim(),
+      uf: uf.trim().toUpperCase(),
+      city: city.trim(),
+      modality: modality.trim(),
+      daysBack: daysBack.trim() || "21",
+      ufs: [],
+      modalities: []
+    };
+
+    if (mode === "preferencias") {
+      snapshot.query = preferences.keywords.trim();
+      snapshot.city = preferences.city.trim();
+      snapshot.daysBack = String(preferences.daysBack || 21);
+      snapshot.ufs = preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean);
+      snapshot.modalities = preferences.modalities.map((value) => value.trim()).filter(Boolean);
+      snapshot.uf = "";
+      snapshot.modality = "";
+    }
+
+    return {
+      ...snapshot,
+      ...overrides,
+      ufs: overrides?.ufs ?? snapshot.ufs,
+      modalities: overrides?.modalities ?? snapshot.modalities
+    };
+  }
+
+  function fetchRadarData(
+    customPage?: number,
+    overrides?: Partial<RadarSearchSnapshot> & { filterMode?: FilterMode }
+  ) {
+    setError(null);
+    setNotice(null);
+
+    const selectedPage = customPage ?? page;
+    const mode = overrides?.filterMode ?? filterMode;
+    const snapshot = buildCurrentSnapshot(mode, overrides);
+    const params = new URLSearchParams();
+
+    if (snapshot.query) {
+      params.set("query", snapshot.query);
+    }
+
+    if (snapshot.ufs.length > 0) {
+      for (const selectedUf of snapshot.ufs) {
+        params.append("uf", selectedUf);
+      }
+    } else {
+      const includeUfFilter = showAdvanced || mode === "estado" || mode === "cidade";
+      if (includeUfFilter && snapshot.uf) {
+        params.set("uf", snapshot.uf);
+      }
+    }
+
+    const includeCityFilter = showAdvanced || mode === "cidade" || mode === "preferencias";
+    if (includeCityFilter && snapshot.city) {
+      params.set("city", snapshot.city);
+    }
+
+    if (snapshot.modalities.length > 0) {
+      for (const selectedModality of snapshot.modalities) {
+        params.append("modality", selectedModality);
+      }
+    } else {
+      const includeModalityFilter = showAdvanced || mode === "modalidade";
+      if (includeModalityFilter && snapshot.modality) {
+        params.set("modality", snapshot.modality);
+      }
+    }
+
+    params.set("daysBack", snapshot.daysBack);
+    params.set("page", String(selectedPage));
+    params.set("pageSize", mode === "top50" ? "50" : "12");
+
+    startTransition(async () => {
+      try {
+        const result = await fetch(`/api/radar/opportunities?${params.toString()}`, {
+          method: "GET",
+          cache: "no-store"
+        });
+
+        if (!result.ok) {
+          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
+          setError(payload?.error ?? "Falha ao carregar oportunidades do Radar.");
+          return;
+        }
+
+        const payload = (await result.json()) as RadarSearchResponse;
+        setResponse(payload);
+      } catch {
+        setError("Falha de comunicacao ao buscar oportunidades na base oficial.");
+      }
+    });
+  }
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (filterMode === "favoritos") {
+      return;
+    }
+
+    if (filterMode === "preferencias") {
+      applyPreferencesSearch();
+      return;
+    }
+
+    setPage(1);
+    fetchRadarData(1);
   }
 
   function updateFavorites(next: Record<string, RadarOpportunity>) {
@@ -223,94 +421,86 @@ export function RadarOpportunitiesPanel() {
     return Boolean(favorites[control]);
   }
 
-  function fetchRadarData(
-    customPage?: number,
-    overrides?: Partial<RadarPreferenceSnapshot> & { filterMode?: FilterMode }
-  ) {
-    setError(null);
-    const selectedPage = customPage ?? page;
-    const mode = overrides?.filterMode ?? filterMode;
-    const params = new URLSearchParams();
-    const snapshot = {
-      query: overrides?.query ?? query,
-      uf: overrides?.uf ?? uf,
-      city: overrides?.city ?? city,
-      modality: overrides?.modality ?? modality,
-      daysBack: overrides?.daysBack ?? daysBack
-    };
-
-    if (snapshot.query.trim()) {
-      params.set("query", snapshot.query.trim());
-    }
-
-    const includeAllFilters = showAdvanced || mode === "top50" || mode === "preferencias";
-
-    if (includeAllFilters || mode === "estado") {
-      if (snapshot.uf.trim()) {
-        params.set("uf", snapshot.uf.trim().toUpperCase());
-      }
-    }
-
-    if (includeAllFilters || mode === "cidade") {
-      if (snapshot.city.trim()) {
-        params.set("city", snapshot.city.trim());
-      }
-    }
-
-    if (includeAllFilters || mode === "modalidade") {
-      if (snapshot.modality.trim()) {
-        params.set("modality", snapshot.modality.trim());
-      }
-    }
-
-    params.set("daysBack", snapshot.daysBack);
-    params.set("page", String(selectedPage));
-    params.set("pageSize", mode === "top50" ? "50" : "12");
-
-    startTransition(async () => {
-      try {
-        const result = await fetch(`/api/radar/opportunities?${params.toString()}`, {
-          method: "GET",
-          cache: "no-store"
-        });
-
-        if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as
-            | { error?: string }
-            | null;
-          setError(payload?.error ?? "Falha ao carregar oportunidades do Radar.");
-          return;
-        }
-
-        const payload = (await result.json()) as RadarSearchResponse;
-        setResponse(payload);
-      } catch {
-        setError("Falha de comunicacao ao buscar oportunidades na base oficial.");
-      }
-    });
-  }
-
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (filterMode === "favoritos") {
-      return;
-    }
-
-    setPage(1);
-    fetchRadarData(1);
-  }
-
   function handleSelectMode(mode: FilterMode) {
     setImportError(null);
     setError(null);
+    setNotice(null);
     setFilterMode(mode);
     setPage(1);
 
     if (mode === "preferencias") {
-      applyPreferences();
+      if (preferencesLoaded) {
+        applyPreferencesSearch();
+      } else {
+        void loadUserPreferences().then(() => {
+          applyPreferencesSearch();
+        });
+      }
+    }
+  }
+
+  function togglePreferenceUf(selectedUf: string) {
+    setPreferences((current) => {
+      const exists = current.ufs.includes(selectedUf);
+      return {
+        ...current,
+        ufs: exists
+          ? current.ufs.filter((value) => value !== selectedUf)
+          : [...current.ufs, selectedUf]
+      };
+    });
+  }
+
+  function togglePreferenceModality(selectedModality: string) {
+    setPreferences((current) => {
+      const exists = current.modalities.includes(selectedModality);
+      return {
+        ...current,
+        modalities: exists
+          ? current.modalities.filter((value) => value !== selectedModality)
+          : [...current.modalities, selectedModality]
+      };
+    });
+  }
+
+  function applyPreferencesSearch() {
+    if (!preferencesLoaded) {
+      setNotice("Carregando preferencias salvas...");
       return;
     }
+
+    setPage(1);
+    fetchRadarData(1, { filterMode: "preferencias" });
+  }
+
+  function savePreferences() {
+    startSavingPreferences(async () => {
+      try {
+        const result = await fetch("/api/radar/preferences", {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            keywords: preferences.keywords,
+            ufs: preferences.ufs,
+            modalities: preferences.modalities,
+            city: preferences.city,
+            daysBack: Number(preferences.daysBack)
+          })
+        });
+
+        if (!result.ok) {
+          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
+          setError(payload?.error ?? "Falha ao salvar preferencias.");
+          return;
+        }
+
+        setNotice("Preferencias salvas para este usuario.");
+      } catch {
+        setError("Falha de comunicacao ao salvar preferencias.");
+      }
+    });
   }
 
   function handleImport(item: RadarOpportunity) {
@@ -330,9 +520,7 @@ export function RadarOpportunitiesPanel() {
         });
 
         if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as
-            | { error?: string }
-            | null;
+          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
           setImportError(payload?.error ?? "Falha ao importar oportunidade.");
           return;
         }
@@ -341,7 +529,7 @@ export function RadarOpportunitiesPanel() {
         router.push(`/analyses/${payload.analysisId}`);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicação ao importar oportunidade.");
+        setImportError("Falha de comunicacao ao importar oportunidade.");
       } finally {
         setImportingControl(null);
       }
@@ -351,19 +539,14 @@ export function RadarOpportunitiesPanel() {
   return (
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Card className="surface-strong xl:sticky xl:top-20 xl:h-fit">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-[34px] leading-none tracking-tight text-primary">
-            Buscar licitação
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 pt-4">
           <button
             type="button"
             className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm font-medium text-primary transition hover:bg-secondary/50"
             onClick={() => setShowAdvanced((current) => !current)}
           >
             <Funnel className="h-4 w-4" />
-            Filtro avançado
+            Filtro avancado
           </button>
 
           <div className="space-y-1">
@@ -390,39 +573,94 @@ export function RadarOpportunitiesPanel() {
 
           <form className="space-y-2 border-t border-border/60 pt-3" onSubmit={handleSearchSubmit}>
             {filterMode === "estado" ? (
-              <Input
-                placeholder="UF (ex.: SP)"
-                value={uf}
-                onChange={(event) => setUf(event.target.value.slice(0, 2))}
-              />
+              <>
+                <Label htmlFor="radar-uf-estado" className="text-xs">
+                  Estado
+                </Label>
+                <select
+                  id="radar-uf-estado"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  value={uf}
+                  onChange={(event) => setUf(event.target.value)}
+                >
+                  <option value="">Todos os estados</option>
+                  {states.map((state) => (
+                    <option key={state.uf} value={state.uf}>
+                      {state.uf} - {state.name}
+                    </option>
+                  ))}
+                </select>
+              </>
             ) : null}
 
             {filterMode === "cidade" ? (
               <>
+                <Label htmlFor="radar-uf-cidade" className="text-xs">
+                  Estado
+                </Label>
+                <select
+                  id="radar-uf-cidade"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  value={uf}
+                  onChange={(event) => {
+                    setUf(event.target.value);
+                    setCity("");
+                  }}
+                >
+                  <option value="">Selecione o estado</option>
+                  {states.map((state) => (
+                    <option key={state.uf} value={state.uf}>
+                      {state.uf} - {state.name}
+                    </option>
+                  ))}
+                </select>
+
+                <Label htmlFor="radar-city" className="text-xs">
+                  Cidade
+                </Label>
                 <Input
-                  placeholder="Cidade"
+                  id="radar-city"
+                  list="radar-city-suggestions"
+                  placeholder={uf ? "Digite para filtrar cidades" : "Primeiro escolha o estado"}
                   value={city}
                   onChange={(event) => setCity(event.target.value)}
+                  disabled={!uf}
                 />
-                <Input
-                  placeholder="UF opcional"
-                  value={uf}
-                  onChange={(event) => setUf(event.target.value.slice(0, 2))}
-                />
+                <datalist id="radar-city-suggestions">
+                  {citySuggestions.map((cityName) => (
+                    <option key={cityName} value={cityName} />
+                  ))}
+                </datalist>
+                {isLoadingCities ? (
+                  <p className="text-xs text-muted-foreground">Carregando cidades...</p>
+                ) : null}
               </>
             ) : null}
 
             {filterMode === "modalidade" ? (
-              <Input
-                placeholder="Modalidade (ex.: Pregão)"
-                value={modality}
-                onChange={(event) => setModality(event.target.value)}
-              />
+              <>
+                <Label htmlFor="radar-modalidade" className="text-xs">
+                  Modalidade
+                </Label>
+                <select
+                  id="radar-modalidade"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  value={modality}
+                  onChange={(event) => setModality(event.target.value)}
+                >
+                  <option value="">Todas as modalidades</option>
+                  {radarModalityOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </>
             ) : null}
 
             {filterMode === "top50" ? (
               <Input
-                placeholder="Objeto ou órgão (opcional)"
+                placeholder="Objeto ou orgao (opcional)"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -430,41 +668,138 @@ export function RadarOpportunitiesPanel() {
 
             {filterMode === "favoritos" ? (
               <p className="text-xs text-muted-foreground">
-                Exibindo oportunidades que você marcou como favoritas.
+                Exibindo oportunidades que voce marcou como favoritas.
               </p>
             ) : null}
 
-            {showAdvanced ? (
+            {filterMode === "preferencias" ? (
+              <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
+                <Label htmlFor="pref-keywords" className="text-xs">
+                  Palavras-chave
+                </Label>
+                <Input
+                  id="pref-keywords"
+                  placeholder="Ex.: notebook, software, terceirizacao"
+                  value={preferences.keywords}
+                  onChange={(event) =>
+                    setPreferences((current) => ({
+                      ...current,
+                      keywords: event.target.value
+                    }))
+                  }
+                />
+
+                <Label className="text-xs">UFs de interesse</Label>
+                <div className="max-h-36 overflow-y-auto rounded-xl border border-border/70 bg-white/80 p-2">
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {states.map((state) => {
+                      const selected = preferences.ufs.includes(state.uf);
+                      return (
+                        <button
+                          key={state.uf}
+                          type="button"
+                          className={cn(
+                            "rounded-lg border px-2 py-1 text-xs transition",
+                            selected
+                              ? "border-primary/50 bg-primary/10 text-primary"
+                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                          )}
+                          onClick={() => togglePreferenceUf(state.uf)}
+                        >
+                          {state.uf}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <Label className="text-xs">Modalidades de interesse</Label>
+                <div className="rounded-xl border border-border/70 bg-white/80 p-2">
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {radarModalityOptions.map((option) => {
+                      const selected = preferences.modalities.includes(option);
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          className={cn(
+                            "rounded-lg border px-2 py-1 text-xs transition",
+                            selected
+                              ? "border-primary/50 bg-primary/10 text-primary"
+                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                          )}
+                          onClick={() => togglePreferenceModality(option)}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <Label htmlFor="pref-city" className="text-xs">
+                  Cidade preferencial (opcional)
+                </Label>
+                <Input
+                  id="pref-city"
+                  placeholder="Ex.: Sao Paulo"
+                  value={preferences.city}
+                  onChange={(event) =>
+                    setPreferences((current) => ({
+                      ...current,
+                      city: event.target.value
+                    }))
+                  }
+                />
+
+                <Label htmlFor="pref-days" className="text-xs">
+                  Janela (dias)
+                </Label>
+                <Input
+                  id="pref-days"
+                  type="number"
+                  min={1}
+                  max={365}
+                  value={String(preferences.daysBack)}
+                  onChange={(event) =>
+                    setPreferences((current) => ({
+                      ...current,
+                      daysBack: Number(event.target.value) || 21
+                    }))
+                  }
+                />
+
+                <div className="grid grid-cols-1 gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={isSavingPreferences}
+                    onClick={savePreferences}
+                  >
+                    {isSavingPreferences ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : null}
+                    Salvar preferencias do usuario
+                  </Button>
+                  <Button type="button" className="w-full" onClick={applyPreferencesSearch}>
+                    Aplicar preferencias
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {showAdvanced && filterMode !== "preferencias" ? (
               <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
                 <Label htmlFor="radar-query" className="text-xs">
                   Texto livre
                 </Label>
                 <Input
                   id="radar-query"
-                  placeholder="Objeto ou órgão"
+                  placeholder="Objeto ou orgao"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    placeholder="UF"
-                    value={uf}
-                    onChange={(event) => setUf(event.target.value.slice(0, 2))}
-                  />
-                  <Input
-                    placeholder="Cidade"
-                    value={city}
-                    onChange={(event) => setCity(event.target.value)}
-                  />
-                </div>
-
-                <Input
-                  placeholder="Modalidade"
-                  value={modality}
-                  onChange={(event) => setModality(event.target.value)}
-                />
-
                 <Input
                   type="number"
                   min={1}
@@ -473,10 +808,6 @@ export function RadarOpportunitiesPanel() {
                   value={daysBack}
                   onChange={(event) => setDaysBack(event.target.value)}
                 />
-
-                <Button type="button" variant="outline" className="w-full" onClick={savePreferences}>
-                  Salvar preferências
-                </Button>
               </div>
             ) : null}
 
@@ -487,10 +818,16 @@ export function RadarOpportunitiesPanel() {
                 ) : (
                   <Search className="h-4 w-4" />
                 )}
-                Buscar
+                {filterMode === "preferencias" ? "Buscar conforme preferencias" : "Buscar"}
               </Button>
             ) : null}
           </form>
+
+          {notice ? (
+            <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
+              {notice}
+            </div>
+          ) : null}
 
           {error ? (
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
@@ -529,7 +866,7 @@ export function RadarOpportunitiesPanel() {
               title="Nenhuma oportunidade encontrada"
               description={
                 filterMode === "favoritos"
-                  ? "Você ainda não marcou oportunidades favoritas."
+                  ? "Voce ainda nao marcou oportunidades favoritas."
                   : "Ajuste filtros para ampliar a busca."
               }
             />
@@ -544,11 +881,11 @@ export function RadarOpportunitiesPanel() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {item.modality ?? "Modalidade não informada"}
+                      {item.modality ?? "Modalidade nao informada"}
                     </p>
                     <h3 className="mt-1 line-clamp-2 text-lg font-semibold text-slate-900">
                       {item.procurementNumber
-                        ? `Pregão ${item.procurementNumber}`
+                        ? `Pregao ${item.procurementNumber}`
                         : `Controle ${item.numeroControlePncp}`}
                     </h3>
                   </div>
@@ -580,7 +917,7 @@ export function RadarOpportunitiesPanel() {
                 <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{item.agency}</p>
 
                 <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-700">
-                  {item.objectSummary || item.caseName || "Objeto não informado no retorno público."}
+                  {item.objectSummary || item.caseName || "Objeto nao informado no retorno publico."}
                 </p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -628,7 +965,7 @@ export function RadarOpportunitiesPanel() {
           {filterMode !== "favoritos" && visibleTotal > pageSize ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
               <p className="text-sm text-muted-foreground">
-                Página {response.page} de {totalPages}
+                Pagina {response.page} de {totalPages}
               </p>
               <div className="flex gap-2">
                 <Button
@@ -645,7 +982,7 @@ export function RadarOpportunitiesPanel() {
                   disabled={response.page >= totalPages || isPending}
                   onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
                 >
-                  Próxima
+                  Proxima
                 </Button>
               </div>
             </div>

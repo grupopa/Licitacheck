@@ -1,0 +1,115 @@
+import { NextResponse } from "next/server";
+
+import { radarPreferencesSchema } from "@/lib/validators";
+import { requireCurrentUserForApi } from "@/server/auth/session";
+import { prisma } from "@/server/db";
+import { handleApiRouteError } from "@/server/http/api-response";
+
+function unique(values: string[]) {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const value of values) {
+    const key = value.trim().toLowerCase();
+    if (!key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    output.push(value.trim());
+  }
+
+  return output;
+}
+
+export async function GET(request: Request) {
+  try {
+    const user = await requireCurrentUserForApi(request);
+
+    const preference = await prisma.radarPreference.findUnique({
+      where: {
+        userId: user.id
+      }
+    });
+
+    return NextResponse.json(
+      {
+        preferences: {
+          keywords: preference?.keywords ?? "",
+          ufs: preference?.ufs ?? [],
+          modalities: preference?.modalities ?? [],
+          city: preference?.city ?? "",
+          daysBack: preference?.daysBack ?? 21
+        }
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  } catch (error) {
+    return handleApiRouteError({
+      error,
+      route: "GET /api/radar/preferences",
+      fallbackMessage: "Falha ao carregar preferencias do Radar."
+    });
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const user = await requireCurrentUserForApi(request);
+    const payload = radarPreferencesSchema.parse(await request.json());
+
+    const normalizedUfs = unique(payload.ufs.map((uf) => uf.toUpperCase())).slice(0, 27);
+    const normalizedModalities = unique(payload.modalities).slice(0, 20);
+    const keywords = payload.keywords?.trim() || null;
+    const city = payload.city?.trim() || null;
+
+    const preference = await prisma.radarPreference.upsert({
+      where: {
+        userId: user.id
+      },
+      update: {
+        keywords,
+        ufs: normalizedUfs,
+        modalities: normalizedModalities,
+        city,
+        daysBack: payload.daysBack
+      },
+      create: {
+        userId: user.id,
+        keywords,
+        ufs: normalizedUfs,
+        modalities: normalizedModalities,
+        city,
+        daysBack: payload.daysBack
+      }
+    });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        preferences: {
+          keywords: preference.keywords ?? "",
+          ufs: preference.ufs,
+          modalities: preference.modalities,
+          city: preference.city ?? "",
+          daysBack: preference.daysBack
+        }
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  } catch (error) {
+    return handleApiRouteError({
+      error,
+      route: "PUT /api/radar/preferences",
+      fallbackMessage: "Falha ao salvar preferencias do Radar."
+    });
+  }
+}
