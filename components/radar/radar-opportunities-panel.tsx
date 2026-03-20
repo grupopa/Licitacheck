@@ -884,9 +884,7 @@ export function RadarOpportunitiesPanel() {
                       {item.modality ?? "Modalidade nao informada"}
                     </p>
                     <h3 className="mt-1 line-clamp-2 text-lg font-semibold text-slate-900">
-                      {item.procurementNumber
-                        ? `Pregao ${item.procurementNumber}`
-                        : `Controle ${item.numeroControlePncp}`}
+                      {formatRadarEditalTitle(item)}
                     </h3>
                   </div>
 
@@ -1047,4 +1045,66 @@ function formatLocation(city: string | null, uf: string | null) {
   }
 
   return "Sem local";
+}
+
+function formatRadarEditalTitle(item: {
+  procurementNumber: string | null;
+  numeroControlePncp: string;
+}) {
+  const normalizedNumber = normalizeProcurementNumber(item.procurementNumber);
+  const yearFromControl = extractYearFromControl(item.numeroControlePncp);
+
+  if (normalizedNumber?.includes("/")) {
+    return `Edital nº ${normalizedNumber}`;
+  }
+
+  if (normalizedNumber && yearFromControl) {
+    return `Edital nº ${normalizedNumber}/${yearFromControl}`;
+  }
+
+  if (normalizedNumber) {
+    return `Edital nº ${normalizedNumber}`;
+  }
+
+  const sequencialFromControl = extractSequencialFromControl(item.numeroControlePncp);
+  if (sequencialFromControl && yearFromControl) {
+    return `Edital nº ${sequencialFromControl}/${yearFromControl}`;
+  }
+
+  return `Controle ${item.numeroControlePncp}`;
+}
+
+function normalizeProcurementNumber(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  const withYear = trimmed.match(/(\d{1,8})\s*\/\s*(\d{4})/);
+
+  if (withYear?.[1] && withYear[2]) {
+    return `${Number(withYear[1])}/${withYear[2]}`;
+  }
+
+  const digits = trimmed.match(/\d+/g)?.join("");
+  if (!digits) {
+    return null;
+  }
+
+  return String(Number(digits));
+}
+
+function extractYearFromControl(controlNumber: string) {
+  const match = controlNumber.match(/\/(\d{4})$/);
+  return match?.[1] ?? null;
+}
+
+function extractSequencialFromControl(controlNumber: string) {
+  const match = controlNumber.match(/-\d+-(\d+)\/\d{4}$/);
+
+  if (!match?.[1]) {
+    return null;
+  }
+
+  return String(Number(match[1]));
 }
