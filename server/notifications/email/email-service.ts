@@ -77,19 +77,55 @@ async function sendEmailWithSmtp(input: SendEmailInput) {
     host: serverEnv.smtpHost,
     port: serverEnv.SMTP_PORT,
     secure: serverEnv.SMTP_SECURE,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
     auth: {
       user: serverEnv.smtpUser,
       pass: serverEnv.smtpPassword
     }
   });
 
-  await transporter.sendMail({
-    from: serverEnv.emailFrom,
-    to: input.to,
-    subject: input.subject,
-    text: input.text,
-    html: input.html
-  });
+  try {
+    await transporter.verify();
+
+    await transporter.sendMail({
+      from: serverEnv.emailFrom,
+      to: input.to,
+      subject: input.subject,
+      text: input.text,
+      html: input.html
+    });
+  } catch (error) {
+    const smtpError = error as {
+      code?: string;
+      command?: string;
+      responseCode?: number;
+      response?: string;
+      message?: string;
+    };
+
+    emailLogger.error("SMTP delivery failed.", {
+      code: smtpError.code,
+      command: smtpError.command,
+      responseCode: smtpError.responseCode,
+      response: smtpError.response,
+      message: smtpError.message
+    });
+
+    throw new AppError({
+      message:
+        "Falha no SMTP. Verifique host, porta, usuário, senha de app e remetente configurados no ambiente.",
+      code: "EMAIL_SMTP_DELIVERY_FAILED",
+      statusCode: 502,
+      exposeMessage: true,
+      details: {
+        code: smtpError.code,
+        command: smtpError.command,
+        responseCode: smtpError.responseCode
+      }
+    });
+  }
 
   emailLogger.info("Sent e-mail via SMTP.", {
     to: input.to,
