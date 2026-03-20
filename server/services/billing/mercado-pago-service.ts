@@ -43,7 +43,8 @@ function getMercadoPagoAccessToken() {
     throw new AppError({
       message: "Cobranca online desabilitada no ambiente.",
       code: "PAYMENT_DISABLED",
-      statusCode: 503
+      statusCode: 503,
+      exposeMessage: true
     });
   }
 
@@ -51,7 +52,8 @@ function getMercadoPagoAccessToken() {
     throw new AppError({
       message: "Token do Mercado Pago nao configurado.",
       code: "MP_TOKEN_MISSING",
-      statusCode: 500
+      statusCode: 500,
+      exposeMessage: true
     });
   }
 
@@ -106,6 +108,23 @@ async function fetchMercadoPagoJson<TResponse>(input: {
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
 
   if (!response.ok) {
+    const rawMessage =
+      (typeof payload.message === "string" ? payload.message : undefined) ??
+      (typeof payload.error === "string" ? payload.error : undefined);
+    const isClientError = response.status >= 400 && response.status < 500;
+
+    let userMessage = "Falha ao comunicar com gateway de pagamento.";
+
+    if (response.status === 400) {
+      userMessage =
+        "Requisicao invalida no Mercado Pago. Verifique se a aplicacao esta habilitada para assinatura recorrente.";
+    } else if (response.status === 401 || response.status === 403) {
+      userMessage =
+        "Credenciais de producao do Mercado Pago invalidas ou sem permissao para assinaturas.";
+    } else if (rawMessage) {
+      userMessage = `Mercado Pago retornou erro: ${rawMessage}.`;
+    }
+
     billingLogger.error("Mercado Pago API request failed.", {
       path: input.path,
       status: response.status,
@@ -113,12 +132,14 @@ async function fetchMercadoPagoJson<TResponse>(input: {
     });
 
     throw new AppError({
-      message: "Falha ao comunicar com gateway de pagamento.",
+      message: userMessage,
       code: "MP_API_ERROR",
-      statusCode: 502,
+      statusCode: isClientError ? 400 : 502,
+      exposeMessage: true,
       details: {
         path: input.path,
-        status: response.status
+        status: response.status,
+        rawMessage
       }
     });
   }

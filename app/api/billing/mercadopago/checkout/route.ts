@@ -62,6 +62,23 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: unknown }).code === "P2021"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Estrutura de banco desatualizada para cobranca. Execute prisma db push no ambiente."
+        },
+        {
+          status: 500
+        }
+      );
+    }
+
     return handleApiRouteError({
       error,
       route: "POST /api/billing/mercadopago/checkout",
