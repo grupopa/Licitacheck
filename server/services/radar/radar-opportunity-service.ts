@@ -23,7 +23,7 @@ const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
 const radarPageFetchSize = 30;
 const radarRequestTimeoutMs = 7000;
-const radarSearchCacheTtlMs = 60_000;
+const radarSearchCacheTtlMs = 180_000;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
 const radarSearchCacheMaxEntries = 120;
 

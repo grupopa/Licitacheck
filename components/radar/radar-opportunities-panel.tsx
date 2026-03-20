@@ -147,9 +147,20 @@ export function RadarOpportunitiesPanel() {
     [favorites]
   );
 
-  const visibleItems = filterMode === "favoritos" ? favoriteItems : response.items;
-  const visibleTotal = filterMode === "favoritos" ? favoriteItems.length : response.total;
-  const pageSize = filterMode === "top50" ? 50 : response.pageSize;
+  const isTop50Mode = filterMode === "top50";
+  const visibleItems =
+    filterMode === "favoritos"
+      ? favoriteItems
+      : isTop50Mode
+        ? response.items.slice(0, 50)
+        : response.items;
+  const visibleTotal =
+    filterMode === "favoritos"
+      ? favoriteItems.length
+      : isTop50Mode
+        ? visibleItems.length
+        : response.total;
+  const pageSize = isTop50Mode ? 50 : response.pageSize;
 
   const totalPages = useMemo(() => {
     if (pageSize <= 0) {
@@ -990,7 +1001,7 @@ export function RadarOpportunitiesPanel() {
             ))}
           </div>
 
-          {filterMode !== "favoritos" && visibleTotal > pageSize ? (
+          {filterMode !== "favoritos" && !isTop50Mode && visibleTotal > pageSize ? (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
               <p className="text-sm text-muted-foreground">
                 Pagina {response.page} de {totalPages}
