@@ -7,7 +7,6 @@ import {
   Building2,
   ExternalLink,
   Filter,
-  Funnel,
   ListOrdered,
   Loader2,
   MapPin,
@@ -64,6 +63,15 @@ type FilterMode =
   | "favoritos"
   | "preferencias";
 
+type RadarSortOption =
+  | "recent"
+  | "oldest"
+  | "opening_soon"
+  | "opening_late"
+  | "highest_value"
+  | "lowest_value"
+  | "agency_az";
+
 type RadarSearchSnapshot = {
   query: string;
   uf: string;
@@ -103,7 +111,7 @@ const radarModalityOptions = [
 const filterMenu: Array<{
   key: FilterMode;
   label: string;
-  icon: typeof Funnel;
+  icon: typeof Filter;
 }> = [
   { key: "estado", label: "Por Estado", icon: Search },
   { key: "cidade", label: "Por Cidade", icon: MapPin },
@@ -111,6 +119,16 @@ const filterMenu: Array<{
   { key: "top50", label: "Top 50", icon: ListOrdered },
   { key: "favoritos", label: "Favoritos", icon: Star },
   { key: "preferencias", label: "Minhas preferencias", icon: SlidersHorizontal }
+];
+
+const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
+  { value: "recent", label: "Mais recente primeiro" },
+  { value: "oldest", label: "Mais antiga primeiro" },
+  { value: "opening_soon", label: "Abertura mais proxima" },
+  { value: "opening_late", label: "Abertura mais distante" },
+  { value: "highest_value", label: "Maior valor" },
+  { value: "lowest_value", label: "Menor valor" },
+  { value: "agency_az", label: "Orgao (A-Z)" }
 ];
 
 export function RadarOpportunitiesPanel() {
@@ -126,10 +144,10 @@ export function RadarOpportunitiesPanel() {
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
   const [modality, setModality] = useState("");
-  const [daysBack, setDaysBack] = useState("21");
+  const daysBack = "21";
   const [page, setPage] = useState(1);
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
+  const [sortBy, setSortBy] = useState<RadarSortOption>("recent");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultState);
   const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
   const [preferences, setPreferences] = useState<RadarPreferences>(defaultPreferences);
@@ -161,6 +179,10 @@ export function RadarOpportunitiesPanel() {
         ? visibleItems.length
         : response.total;
   const pageSize = isTop50Mode ? 50 : response.pageSize;
+  const sortedVisibleItems = useMemo(
+    () => sortRadarItems(visibleItems, sortBy),
+    [sortBy, visibleItems]
+  );
 
   const totalPages = useMemo(() => {
     if (pageSize <= 0) {
@@ -350,13 +372,13 @@ export function RadarOpportunitiesPanel() {
         params.append("uf", selectedUf);
       }
     } else {
-      const includeUfFilter = showAdvanced || mode === "estado" || mode === "cidade";
+      const includeUfFilter = mode === "estado" || mode === "cidade";
       if (includeUfFilter && snapshot.uf) {
         params.set("uf", snapshot.uf);
       }
     }
 
-    const includeCityFilter = showAdvanced || mode === "cidade" || mode === "preferencias";
+    const includeCityFilter = mode === "cidade" || mode === "preferencias";
     if (includeCityFilter && snapshot.city) {
       params.set("city", snapshot.city);
     }
@@ -366,7 +388,7 @@ export function RadarOpportunitiesPanel() {
         params.append("modality", selectedModality);
       }
     } else {
-      const includeModalityFilter = showAdvanced || mode === "modalidade";
+      const includeModalityFilter = mode === "modalidade";
       if (includeModalityFilter && snapshot.modality) {
         params.set("modality", snapshot.modality);
       }
@@ -558,15 +580,6 @@ export function RadarOpportunitiesPanel() {
     <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Card className="surface-strong xl:sticky xl:top-20 xl:h-fit">
         <CardContent className="space-y-3 pt-4">
-          <button
-            type="button"
-            className="flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm font-medium text-primary transition hover:bg-secondary/50"
-            onClick={() => setShowAdvanced((current) => !current)}
-          >
-            <Funnel className="h-4 w-4" />
-            Filtro avancado
-          </button>
-
           <div className="space-y-1">
             {filterMenu.map((item) => {
               const Icon = item.icon;
@@ -590,6 +603,20 @@ export function RadarOpportunitiesPanel() {
           </div>
 
           <form className="space-y-2 border-t border-border/60 pt-3" onSubmit={handleSearchSubmit}>
+            {filterMode !== "favoritos" && filterMode !== "preferencias" ? (
+              <>
+                <Label htmlFor="radar-query" className="text-xs">
+                  Palavra-chave
+                </Label>
+                <Input
+                  id="radar-query"
+                  placeholder="Ex.: software, manutencao, material escolar"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </>
+            ) : null}
+
             {filterMode === "estado" ? (
               <>
                 <Label htmlFor="radar-uf-estado" className="text-xs">
@@ -697,14 +724,6 @@ export function RadarOpportunitiesPanel() {
                   ))}
                 </select>
               </>
-            ) : null}
-
-            {filterMode === "top50" ? (
-              <Input
-                placeholder="Objeto ou orgao (opcional)"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
             ) : null}
 
             {filterMode === "favoritos" ? (
@@ -830,28 +849,6 @@ export function RadarOpportunitiesPanel() {
               </div>
             ) : null}
 
-            {showAdvanced && filterMode !== "preferencias" ? (
-              <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
-                <Label htmlFor="radar-query" className="text-xs">
-                  Texto livre
-                </Label>
-                <Input
-                  id="radar-query"
-                  placeholder="Objeto ou orgao"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <Input
-                  type="number"
-                  min={1}
-                  max={365}
-                  placeholder="Janela em dias"
-                  value={daysBack}
-                  onChange={(event) => setDaysBack(event.target.value)}
-                />
-              </div>
-            ) : null}
-
             {filterMode !== "favoritos" ? (
               <Button type="submit" className="w-full gap-2" disabled={isPending}>
                 {isPending ? (
@@ -885,12 +882,29 @@ export function RadarOpportunitiesPanel() {
       </Card>
 
       <Card className="surface-strong">
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <div className="min-w-0">
             <p className="panel-label">Resultado</p>
             <CardTitle className="mt-1 truncate text-2xl">Oportunidades</CardTitle>
           </div>
-          <p className="text-sm text-muted-foreground">{visibleTotal} itens</p>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <p className="text-sm text-muted-foreground">{visibleTotal} itens</p>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white px-3 py-1.5">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <select
+                aria-label="Ordenar oportunidades"
+                className="bg-transparent text-sm text-slate-700 outline-none"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as RadarSortOption)}
+              >
+                {radarSortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </CardHeader>
 
         <CardContent className="space-y-3">
@@ -901,7 +915,7 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
-          {visibleItems.length === 0 && !isPending ? (
+          {sortedVisibleItems.length === 0 && !isPending ? (
             <EmptyState
               icon={Filter}
               title="Nenhuma oportunidade encontrada"
@@ -914,7 +928,7 @@ export function RadarOpportunitiesPanel() {
           ) : null}
 
           <div className="grid gap-3 lg:grid-cols-2">
-            {visibleItems.map((item) => (
+            {sortedVisibleItems.map((item) => (
               <article
                 key={item.numeroControlePncp}
                 className="rounded-[18px] border border-border/70 bg-white/85 p-4"
@@ -1030,6 +1044,101 @@ export function RadarOpportunitiesPanel() {
       </Card>
     </div>
   );
+}
+
+function sortRadarItems(items: RadarOpportunity[], sortBy: RadarSortOption) {
+  const sorted = [...items];
+
+  sorted.sort((left, right) => {
+    const leftReference = getReferenceTimestamp(left);
+    const rightReference = getReferenceTimestamp(right);
+
+    if (sortBy === "recent") {
+      return rightReference - leftReference;
+    }
+
+    if (sortBy === "oldest") {
+      return leftReference - rightReference;
+    }
+
+    if (sortBy === "opening_soon") {
+      const leftOpening = getOptionalTimestamp(left.openingAt);
+      const rightOpening = getOptionalTimestamp(right.openingAt);
+      return compareNullableNumbersAsc(leftOpening, rightOpening);
+    }
+
+    if (sortBy === "opening_late") {
+      const leftOpening = getOptionalTimestamp(left.openingAt);
+      const rightOpening = getOptionalTimestamp(right.openingAt);
+      return compareNullableNumbersDesc(leftOpening, rightOpening);
+    }
+
+    if (sortBy === "highest_value") {
+      return compareNullableNumbersDesc(left.estimatedValue, right.estimatedValue);
+    }
+
+    if (sortBy === "lowest_value") {
+      return compareNullableNumbersAsc(left.estimatedValue, right.estimatedValue);
+    }
+
+    const byAgency = left.agency.localeCompare(right.agency, "pt-BR");
+    if (byAgency !== 0) {
+      return byAgency;
+    }
+
+    return rightReference - leftReference;
+  });
+
+  return sorted;
+}
+
+function getReferenceTimestamp(item: RadarOpportunity) {
+  return (
+    getOptionalTimestamp(item.publishedAt) ??
+    getOptionalTimestamp(item.openingAt) ??
+    Number.MIN_SAFE_INTEGER
+  );
+}
+
+function getOptionalTimestamp(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? null : timestamp;
+}
+
+function compareNullableNumbersAsc(left: number | null, right: number | null) {
+  if (left == null && right == null) {
+    return 0;
+  }
+
+  if (left == null) {
+    return 1;
+  }
+
+  if (right == null) {
+    return -1;
+  }
+
+  return left - right;
+}
+
+function compareNullableNumbersDesc(left: number | null, right: number | null) {
+  if (left == null && right == null) {
+    return 0;
+  }
+
+  if (left == null) {
+    return 1;
+  }
+
+  if (right == null) {
+    return -1;
+  }
+
+  return right - left;
 }
 
 function MiniMeta({ label, value }: { label: string; value: string }) {
