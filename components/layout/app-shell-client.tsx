@@ -36,7 +36,6 @@ export function AppShellClient({
         <div className="flex min-h-[calc(100vh-2rem)] flex-1 flex-col gap-4 print:min-h-0 print:gap-0">
           <AppHeader
             userName={user.name}
-            planName={user.planName}
             planKey={user.planKey}
             isAdmin={user.isAdmin}
           />

@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   AlertTriangle,
   ClipboardList,
-  Compass,
   FileText,
   PlusCircle
 } from "lucide-react";
@@ -40,28 +39,6 @@ export default async function DashboardPage() {
               Veja prioridades, relatórios emitidos e casos recentes de concorrentes e
               oportunidades em um único painel.
             </p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {canAccessCompetitor ? (
-              <Button asChild>
-                <Link href="/analyses/new" className="gap-2">
-                  Concorrente
-                  <PlusCircle className="h-4 w-4" />
-                </Link>
-              </Button>
-            ) : null}
-            <Button asChild variant="outline">
-              <Link href="/opportunities/new">Nova oportunidade</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/reports">Abrir relatórios</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/radar" className="gap-2">
-                Radar de oportunidades
-                <Compass className="h-4 w-4" />
-              </Link>
-            </Button>
           </div>
         </div>
       </section>

@@ -23,12 +23,10 @@ function getShortName(name: string) {
 
 export function AppHeader({
   userName,
-  planName,
   planKey,
   isAdmin
 }: {
   userName: string;
-  planName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   isAdmin: boolean;
 }) {
@@ -57,9 +55,6 @@ export function AppHeader({
               <span className="mt-1 flex items-center gap-1.5">
                 <span className="max-w-[110px] truncate text-sm font-semibold text-slate-900">
                   {getShortName(userName)}
-                </span>
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.18em] text-slate-700">
-                  {planName}
                 </span>
               </span>
             </span>
