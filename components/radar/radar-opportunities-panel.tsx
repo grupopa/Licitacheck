@@ -36,6 +36,7 @@ type RadarOpportunity = {
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;
+  closingAt: string | null;
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
@@ -1074,7 +1075,7 @@ function sortRadarItems(items: RadarOpportunity[], sortBy: RadarSortOption) {
     if (sortBy === "opening_soon") {
       const leftOpening = getOptionalTimestamp(left.openingAt);
       const rightOpening = getOptionalTimestamp(right.openingAt);
-      return compareNullableNumbersAsc(leftOpening, rightOpening);
+      return compareUpcomingOpeningsAsc(leftOpening, rightOpening, Date.now());
     }
 
     if (sortBy === "opening_late") {
@@ -1133,6 +1134,41 @@ function compareNullableNumbersAsc(left: number | null, right: number | null) {
   }
 
   return left - right;
+}
+
+function compareUpcomingOpeningsAsc(
+  left: number | null,
+  right: number | null,
+  referenceTimestamp: number
+) {
+  const leftBucket = classifyOpeningBucket(left, referenceTimestamp);
+  const rightBucket = classifyOpeningBucket(right, referenceTimestamp);
+
+  if (leftBucket !== rightBucket) {
+    return leftBucket - rightBucket;
+  }
+
+  if (leftBucket === 0 && left != null && right != null) {
+    return left - right;
+  }
+
+  if (leftBucket === 1 && left != null && right != null) {
+    return right - left;
+  }
+
+  return 0;
+}
+
+function classifyOpeningBucket(value: number | null, referenceTimestamp: number) {
+  if (value == null) {
+    return 2;
+  }
+
+  if (value >= referenceTimestamp) {
+    return 0;
+  }
+
+  return 1;
 }
 
 function compareNullableNumbersDesc(left: number | null, right: number | null) {

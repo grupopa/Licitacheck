@@ -174,6 +174,7 @@ export type RadarOpportunity = {
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;
+  closingAt: string | null;
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
@@ -313,7 +314,10 @@ export async function searchRadarOpportunities(
     }
   }
 
-  const filtered = scopedItems.filter((item) => matchesRadarFilter(item, input));
+  const nowTimestamp = Date.now();
+  const filtered = scopedItems.filter(
+    (item) => matchesRadarFilter(item, input) && isActiveRadarOpportunity(item, nowTimestamp)
+  );
   const sorted = filtered.sort((left, right) => {
     const leftDate = new Date(left.dataPublicacaoPncp ?? 0).getTime();
     const rightDate = new Date(right.dataPublicacaoPncp ?? 0).getTime();
@@ -706,6 +710,7 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     estimatedValue: typeof item.valorTotalEstimado === "number" ? item.valorTotalEstimado : null,
     publishedAt: item.dataPublicacaoPncp ?? null,
     openingAt: item.dataAberturaProposta ?? null,
+    closingAt: item.dataEncerramentoProposta ?? null,
     status: sanitizePublicStatus(item.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
     processUrl: normalizeSafeExternalUrl(
@@ -726,6 +731,45 @@ function dedupeByControlNumber(items: PncpSearchItem[]) {
   }
 
   return [...map.values()];
+}
+
+function isActiveRadarOpportunity(item: PncpSearchItem, nowTimestamp: number) {
+  const status = normalizeLooseText(item.situacaoCompraNome);
+  const terminalStatusTokens = [
+    "encerrad",
+    "finalizad",
+    "homologad",
+    "cancelad",
+    "revogad",
+    "anulad",
+    "fracassad",
+    "desert"
+  ];
+
+  if (terminalStatusTokens.some((token) => status.includes(token))) {
+    return false;
+  }
+
+  const closingTimestamp = parseDateTimestamp(item.dataEncerramentoProposta);
+  if (closingTimestamp != null) {
+    return closingTimestamp >= nowTimestamp;
+  }
+
+  const openingTimestamp = parseDateTimestamp(item.dataAberturaProposta);
+  if (openingTimestamp != null) {
+    return openingTimestamp >= nowTimestamp;
+  }
+
+  return true;
+}
+
+function parseDateTimestamp(value: string | undefined | null) {
+  if (!value) {
+    return null;
+  }
+
+  const timestamp = new Date(value).getTime();
+  return Number.isNaN(timestamp) ? null : timestamp;
 }
 
 function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
