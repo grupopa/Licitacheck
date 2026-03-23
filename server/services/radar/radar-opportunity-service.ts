@@ -31,7 +31,7 @@ const radarLogger = logger.child({
   scope: "radar-opportunity-service"
 });
 
-const defaultModalities = [6, 7, 8, 10];
+const defaultModalityIds = [4, 5, 6, 7, 8, 9, 13];
 const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
 const maxRemoteDownloadBytes = 12 * 1024 * 1024;
@@ -39,8 +39,10 @@ const maxExtractedArchiveBytes = 18 * 1024 * 1024;
 const maxExtractedFileBytes = 8 * 1024 * 1024;
 const remoteDownloadTimeoutMs = 12_000;
 const archiveExtractionTimeoutMs = 25_000;
-const radarPageFetchSize = 30;
-const radarRequestTimeoutMs = 7000;
+const radarPageFetchSize = 20;
+const radarRetryPageSize = 12;
+const radarPagesPerModality = 2;
+const radarRequestTimeoutMs = 12_000;
 const radarSearchCacheTtlMs = 180_000;
 const radarPersistentCacheTtlMs = 1000 * 60 * 10;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
@@ -48,6 +50,40 @@ const radarSearchCacheMaxEntries = 120;
 const trustedResolvedHostCache = new Map<string, { allowed: boolean; expiresAt: number }>();
 const trustedResolvedHostCacheTtlMs = 5 * 60 * 1000;
 let lastRadarPersistentCachePruneAt = 0;
+
+const pncpModalityMatchers: Array<{
+  tokens: string[];
+  modalityIds: number[];
+}> = [
+  {
+    tokens: ["pregao"],
+    modalityIds: [6, 7]
+  },
+  {
+    tokens: ["concorrencia"],
+    modalityIds: [4, 5]
+  },
+  {
+    tokens: ["dispensa"],
+    modalityIds: [8]
+  },
+  {
+    tokens: ["inexigibilidade"],
+    modalityIds: [9]
+  },
+  {
+    tokens: ["leilao"],
+    modalityIds: [13]
+  },
+  {
+    tokens: ["concurso"],
+    modalityIds: [3]
+  },
+  {
+    tokens: ["dialogo competitivo"],
+    modalityIds: [2]
+  }
+];
 
 type RadarSearchInput = {
   query?: string;
@@ -161,6 +197,7 @@ export async function searchRadarOpportunities(
   input: RadarSearchInput
 ): Promise<RadarSearchResult> {
   pruneRadarSearchCache();
+  const selectedModalityIds = resolveModalityIdsForRadarSearch(input);
 
   const cacheKey = JSON.stringify({
     query: (input.query ?? "").trim().toLowerCase(),
@@ -171,6 +208,7 @@ export async function searchRadarOpportunities(
     modalities: (input.modalities ?? [])
       .map((value) => normalizeLooseText(value))
       .sort(),
+    modalityIds: selectedModalityIds,
     daysBack: input.daysBack,
     page: input.page,
     pageSize: input.pageSize
@@ -186,7 +224,7 @@ export async function searchRadarOpportunities(
   } catch (error) {
     radarLogger.warn("Radar persistent cache prune failed.", { error });
   }
-  const persistentScope = buildRadarPersistentScope(input);
+  const persistentScope = buildRadarPersistentScope(input, selectedModalityIds);
   let scopedItems: PncpSearchItem[] = [];
 
   try {
@@ -204,27 +242,36 @@ export async function searchRadarOpportunities(
     startDate.setDate(startDate.getDate() - input.daysBack);
     const formattedStartDate = formatPncpDate(startDate);
     const formattedEndDate = formatPncpDate(now);
+    let successfulRequests = 0;
+
+    const pageRequests = selectedModalityIds.flatMap((modalityId) =>
+      Array.from({ length: radarPagesPerModality }, (_, index) => ({
+        modalityId,
+        page: index + 1
+      }))
+    );
 
     const responses = await Promise.all(
-      defaultModalities.map((modalityId) =>
-        fetchJson<PncpSearchResponse>(
-          `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` +
-            `?dataInicial=${formattedStartDate}` +
-            `&dataFinal=${formattedEndDate}` +
-            `&pagina=1` +
-            `&tamanhoPagina=${radarPageFetchSize}` +
-            `&codigoModalidadeContratacao=${modalityId}`,
-          {
-            provider: "pncp-radar",
-            timeoutMs: radarRequestTimeoutMs
-          }
-        ).catch((error) => {
-          radarLogger.warn("PNCP radar request failed for modality.", {
-            modalityId,
-            error
-          });
-          return { data: [] } satisfies PncpSearchResponse;
+      pageRequests.map(({ modalityId, page }) =>
+        fetchRadarListingPageWithRetry({
+          modalityId,
+          startDate: formattedStartDate,
+          endDate: formattedEndDate,
+          page,
+          pageSize: radarPageFetchSize
         })
+          .then((response) => {
+            successfulRequests += 1;
+            return response;
+          })
+          .catch((error) => {
+            radarLogger.warn("PNCP radar request failed for modality page.", {
+              modalityId,
+              page,
+              error
+            });
+            return { data: [] } satisfies PncpSearchResponse;
+          })
       )
     );
 
@@ -232,16 +279,37 @@ export async function searchRadarOpportunities(
     const deduped = dedupeByControlNumber(merged);
     scopedItems = deduped.filter((item) => matchesRadarScopeFilter(item, input));
 
-    try {
-      await writeRadarPersistentCache({
-        ...persistentScope,
-        items: scopedItems
-      });
-    } catch (error) {
-      radarLogger.warn("Radar persistent cache write failed.", {
-        cacheKey: persistentScope.cacheKey,
-        error
-      });
+    if (successfulRequests > 0) {
+      try {
+        await writeRadarPersistentCache({
+          ...persistentScope,
+          items: scopedItems
+        });
+      } catch (error) {
+        radarLogger.warn("Radar persistent cache write failed.", {
+          cacheKey: persistentScope.cacheKey,
+          error
+        });
+      }
+    } else {
+      try {
+        const staleItems = await readRadarPersistentCache(persistentScope.cacheKey, {
+          allowExpired: true
+        });
+
+        if (staleItems.length > 0) {
+          scopedItems = staleItems.filter((item) => matchesRadarScopeFilter(item, input));
+          radarLogger.warn("Using stale radar cache due PNCP request failures.", {
+            cacheKey: persistentScope.cacheKey,
+            itemCount: scopedItems.length
+          });
+        }
+      } catch (error) {
+        radarLogger.warn("Radar stale cache fallback failed.", {
+          cacheKey: persistentScope.cacheKey,
+          error
+        });
+      }
     }
   }
 
@@ -291,14 +359,13 @@ function pruneRadarSearchCache() {
   }
 }
 
-function buildRadarPersistentScope(input: RadarSearchInput) {
+function buildRadarPersistentScope(input: RadarSearchInput, modalityIds: number[]) {
   const ufScope = buildScopeToken(
     input.ufs?.length ? input.ufs : input.uf ? [input.uf] : [],
     (value) => value.trim().toUpperCase()
   );
-  const modalityScope = buildScopeToken(
-    input.modalities?.length ? input.modalities : input.modality ? [input.modality] : [],
-    (value) => normalizeLooseText(value)
+  const modalityScope = buildScopeToken(modalityIds.map((value) => String(value)), (value) =>
+    value.trim()
   );
 
   return {
@@ -318,7 +385,91 @@ function buildScopeToken(values: string[], normalizer: (value: string) => string
   return normalized.join(",");
 }
 
-async function readRadarPersistentCache(cacheKey: string) {
+function resolveModalityIdsForRadarSearch(input: RadarSearchInput) {
+  const selectedModalities = [
+    ...(input.modalities ?? []),
+    ...(input.modality ? [input.modality] : [])
+  ]
+    .map((value) => normalizeLooseText(value).trim())
+    .filter(Boolean);
+
+  if (selectedModalities.length === 0) {
+    return [...defaultModalityIds];
+  }
+
+  const resolved = new Set<number>();
+
+  for (const selected of selectedModalities) {
+    for (const matcher of pncpModalityMatchers) {
+      const matches = matcher.tokens.some((token) => selected.includes(token));
+      if (!matches) {
+        continue;
+      }
+
+      for (const modalityId of matcher.modalityIds) {
+        resolved.add(modalityId);
+      }
+    }
+  }
+
+  if (resolved.size === 0) {
+    return [...defaultModalityIds];
+  }
+
+  return [...resolved].sort((left, right) => left - right);
+}
+
+function buildRadarPncpSearchUrl(input: {
+  modalityId: number;
+  startDate: string;
+  endDate: string;
+  page: number;
+  pageSize: number;
+}) {
+  return `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` +
+    `?dataInicial=${input.startDate}` +
+    `&dataFinal=${input.endDate}` +
+    `&pagina=${input.page}` +
+    `&tamanhoPagina=${input.pageSize}` +
+    `&codigoModalidadeContratacao=${input.modalityId}`;
+}
+
+async function fetchRadarListingPageWithRetry(input: {
+  modalityId: number;
+  startDate: string;
+  endDate: string;
+  page: number;
+  pageSize: number;
+}) {
+  const pageSizes = [...new Set([input.pageSize, radarRetryPageSize])];
+  let lastError: unknown = null;
+
+  for (const pageSize of pageSizes) {
+    try {
+      return await fetchJson<PncpSearchResponse>(
+        buildRadarPncpSearchUrl({
+          ...input,
+          pageSize
+        }),
+        {
+          provider: "pncp-radar",
+          timeoutMs: radarRequestTimeoutMs
+        }
+      );
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError ?? new Error("PNCP radar listing failed.");
+}
+
+async function readRadarPersistentCache(
+  cacheKey: string,
+  options?: {
+    allowExpired?: boolean;
+  }
+) {
   const record = await prisma.radarSearchCache.findUnique({
     where: {
       cacheKey
@@ -329,7 +480,11 @@ async function readRadarPersistentCache(cacheKey: string) {
     }
   });
 
-  if (!record || record.expiresAt <= new Date()) {
+  if (!record) {
+    return [] as PncpSearchItem[];
+  }
+
+  if (!options?.allowExpired && record.expiresAt <= new Date()) {
     return [] as PncpSearchItem[];
   }
 
@@ -1261,5 +1416,8 @@ function normalizeLooseText(value: string | undefined | null) {
   return (value ?? "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
