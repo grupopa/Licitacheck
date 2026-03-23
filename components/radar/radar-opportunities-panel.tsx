@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
+import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
 
 type RadarOpportunity = {
@@ -928,11 +929,19 @@ export function RadarOpportunitiesPanel() {
           ) : null}
 
           <div className="grid gap-3 lg:grid-cols-2">
-            {sortedVisibleItems.map((item) => (
-              <article
-                key={item.numeroControlePncp}
-                className="rounded-[18px] border border-border/70 bg-white/85 p-4"
-              >
+            {sortedVisibleItems.map((item) => {
+              const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
+              const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
+
+              if (!safePncpUrl) {
+                return null;
+              }
+
+              return (
+                <article
+                  key={item.numeroControlePncp}
+                  className="rounded-[18px] border border-border/70 bg-white/85 p-4"
+                >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
@@ -980,39 +989,40 @@ export function RadarOpportunitiesPanel() {
                   <MiniMeta label="Controle" value={item.numeroControlePncp} />
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button asChild variant="outline" size="sm">
-                    <a href={item.pncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                      Portal oficial
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-
-                  {item.processUrl ? (
+                  <div className="mt-3 flex flex-wrap gap-2">
                     <Button asChild variant="outline" size="sm">
-                      <a href={item.processUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                        Processo
+                      <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+                        Portal oficial
                         <ExternalLink className="h-3.5 w-3.5" />
                       </a>
                     </Button>
-                  ) : null}
 
-                  <Button
-                    size="sm"
-                    className="ml-auto gap-1.5"
-                    disabled={isImporting}
-                    onClick={() => handleImport(item)}
-                  >
-                    {isImporting && importingControl === item.numeroControlePncp ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    )}
-                    Analisar
-                  </Button>
-                </div>
-              </article>
-            ))}
+                    {safeProcessUrl ? (
+                      <Button asChild variant="outline" size="sm">
+                        <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+                          Processo
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </a>
+                      </Button>
+                    ) : null}
+
+                    <Button
+                      size="sm"
+                      className="ml-auto gap-1.5"
+                      disabled={isImporting}
+                      onClick={() => handleImport(item)}
+                    >
+                      {isImporting && importingControl === item.numeroControlePncp ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      )}
+                      Analisar
+                    </Button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {filterMode !== "favoritos" && !isTop50Mode && visibleTotal > pageSize ? (

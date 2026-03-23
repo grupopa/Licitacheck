@@ -2,18 +2,39 @@ import { NextResponse } from "next/server";
 
 import { resendVerificationSchema } from "@/lib/validators";
 import { resendEmailVerification } from "@/server/auth/email-verification";
+import { getRequestMetadata } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import {
+  assertVerificationResendAllowed,
+  recordFailedVerificationResendAttempt
+} from "@/server/security/auth-throttle";
 
 export async function POST(request: Request) {
+  let normalizedEmail: string | undefined;
+  const metadata = await getRequestMetadata().catch(() => ({
+    ipAddress: null
+  }));
+
   try {
     const payload = resendVerificationSchema.parse(await request.json());
-    await resendEmailVerification(payload.email);
+    normalizedEmail = payload.email.trim().toLowerCase();
+
+    await assertVerificationResendAllowed({
+      email: normalizedEmail,
+      ipAddress: metadata.ipAddress
+    });
+    await recordFailedVerificationResendAttempt({
+      email: normalizedEmail,
+      ipAddress: metadata.ipAddress
+    });
+
+    await resendEmailVerification(normalizedEmail);
 
     return NextResponse.json(
       {
         ok: true,
         message:
-          "Se existir uma conta pendente para este e-mail, um novo link de ativação foi enviado."
+          "Se existir uma conta pendente para este e-mail, um novo link de ativacao foi enviado."
       },
       {
         headers: {
@@ -25,7 +46,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/auth/resend-verification",
-      fallbackMessage: "Falha ao reenviar o e-mail de ativação."
+      fallbackMessage: "Falha ao reenviar o e-mail de ativacao."
     });
   }
 }

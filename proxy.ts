@@ -47,8 +47,9 @@ function collectAllowedOrigins(request: NextRequest) {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const isTrustedServerWebhook = pathname === "/api/billing/mercadopago/webhook";
 
-  if (pathname.startsWith("/api/") && isMutationMethod(request.method)) {
+  if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerWebhook) {
     const isTrusted = hasTrustedRequestOrigin({
       requestOrigin: request.headers.get("origin"),
       requestReferer: request.headers.get("referer"),

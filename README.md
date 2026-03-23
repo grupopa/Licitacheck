@@ -95,6 +95,7 @@ Create `.env` from `.env.example`.
 | `MP_CHECKOUT_ENABLED` | No | `false` | Enables Mercado Pago checkout/subscription flow |
 | `MP_ACCESS_TOKEN` | No | empty | Mercado Pago production access token |
 | `MP_WEBHOOK_TOKEN` | No | empty | Shared token to protect the webhook URL |
+| `MP_WEBHOOK_SECRET` | No | empty | Mercado Pago webhook HMAC secret (`x-signature`) |
 | `NEXT_PUBLIC_MP_PUBLIC_KEY` | No | empty | Mercado Pago public key for future client-side bricks |
 | `RAILWAY_VOLUME_MOUNT_PATH` | No | empty | Automatically set by Railway when a persistent volume is attached |
 | `AI_ANALYSIS_ENABLED` | No | `false` | Enables optional Ollama support |
@@ -231,6 +232,7 @@ BREVO_API_KEY=<brevo-api-key>
 MP_CHECKOUT_ENABLED=true
 MP_ACCESS_TOKEN=<mercado-pago-access-token>
 MP_WEBHOOK_TOKEN=<token-aleatorio-forte>
+MP_WEBHOOK_SECRET=<mercado-pago-webhook-secret>
 NEXT_PUBLIC_MP_PUBLIC_KEY=<mercado-pago-public-key>
 ```
 
@@ -253,9 +255,10 @@ SMTP_PASSWORD=<smtp-password>
    - `MP_CHECKOUT_ENABLED=true`
    - `MP_ACCESS_TOKEN=<production access token>`
    - `NEXT_PUBLIC_MP_PUBLIC_KEY=<production public key>`
-   - `MP_WEBHOOK_TOKEN=<random secret token>`
+   - `MP_WEBHOOK_SECRET=<webhook signature secret>`
+   - `MP_WEBHOOK_TOKEN=<random secret token>` (optional fallback)
 3. Configure Mercado Pago webhook URL:
-   - `https://SEU_DOMINIO/api/billing/mercadopago/webhook?token=SEU_TOKEN`
+   - `https://SEU_DOMINIO/api/billing/mercadopago/webhook`
 4. In LicitaCheck pricing page, logged users can click "Assinar com Mercado Pago" and complete checkout.
 5. Approved webhook events automatically move the user to the selected plan.
 
@@ -348,19 +351,14 @@ git push origin main
 
 ## Demo credentials
 
-The seed creates the following accounts:
+The seed creates these accounts with strong default local passwords:
 
-- Admin
-  - email: `admin@licitacheck.local`
-  - password: `admin12345`
-- Demo customer
-  - email: `demo@licitacheck.local`
-  - password: `demo12345`
-- Secondary customer
-  - email: `cliente@licitacheck.local`
-  - password: `cliente12345`
+- `admin@licitacheck.local` (`SEED_ADMIN_PASSWORD`)
+- `demo@licitacheck.local` (`SEED_DEMO_PASSWORD`)
+- `cliente@licitacheck.local` (`SEED_CUSTOMER_PASSWORD`)
 
-Change these credentials before using the project outside local development.
+Set the `SEED_*_PASSWORD` environment variables before running `prisma:seed` if you want custom values.
+Production seed is blocked by default and requires `ALLOW_PRODUCTION_SEED=true`.
 
 ## Optional local AI with Ollama
 

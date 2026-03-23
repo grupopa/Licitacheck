@@ -16,6 +16,7 @@ import { APP_NAME, REQUIREMENT_CATEGORY_LABELS } from "@/lib/constants";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { getPublicSourceConfig } from "@/lib/public-source";
 import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
@@ -77,8 +78,12 @@ export default async function ReportPage({ params }: Params) {
         )
         .map((entry) => ({
           label: entry.label,
-          url: entry.url
+          url: normalizeSafeExternalUrl(entry.url)
         }))
+        .filter(
+          (entry): entry is { label: string; url: string } =>
+            Boolean(entry.label.trim() && entry.url)
+        )
     : [];
   const documentalRiskItems = [
     ...snapshot.missingDocuments.map((item) => `Documento possivelmente ausente: ${item}`),

@@ -25,8 +25,8 @@ async function main() {
   });
 
   if (passwordIssues.length > 0) {
-    console.warn(
-      `[bootstrap-admin] Weak admin password configured: ${passwordIssues.join(" ")}`
+    throw new Error(
+      `[bootstrap-admin] Invalid admin password configured: ${passwordIssues.join(" ")}`
     );
   }
 

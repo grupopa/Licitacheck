@@ -46,7 +46,12 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
         });
 
         const payload = (await response.json().catch(() => null)) as
-          | { error?: string; user?: FormValues }
+          | {
+              error?: string;
+              user?: FormValues;
+              redirectTo?: string;
+              requiresEmailVerification?: boolean;
+            }
           | null;
 
         if (!response.ok) {
@@ -64,6 +69,12 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
 
         setSavedValues(nextValues);
         form.reset(nextValues);
+
+        if (payload?.requiresEmailVerification && payload.redirectTo) {
+          window.location.href = payload.redirectTo;
+          return;
+        }
+
         setSubmissionState({
           tone: "success",
           message: "Dados da conta atualizados."

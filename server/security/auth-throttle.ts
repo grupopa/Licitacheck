@@ -69,17 +69,54 @@ function buildLoginThrottleKeys(input: { email: string; ipAddress?: string | nul
   }>;
 }
 
-function buildRegisterThrottleKeys(input: { ipAddress?: string | null }) {
+function buildRegisterThrottleKeys(input: { email?: string | null; ipAddress?: string | null }) {
+  const emailKey = normalizeKey(input.email);
   const ipKey = normalizeKey(input.ipAddress);
+  const keys: Array<{
+    scope: SecurityThrottleScope;
+    key: string;
+  }> = [];
 
-  return ipKey
-    ? [
-        {
-          scope: SecurityThrottleScope.REGISTER_IP,
-          key: ipKey
-        }
-      ]
-    : [];
+  if (emailKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `email:${emailKey}`
+    });
+  }
+
+  if (ipKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `ip:${ipKey}`
+    });
+  }
+
+  return keys;
+}
+
+function buildResendThrottleKeys(input: { email?: string | null; ipAddress?: string | null }) {
+  const emailKey = normalizeKey(input.email);
+  const ipKey = normalizeKey(input.ipAddress);
+  const keys: Array<{
+    scope: SecurityThrottleScope;
+    key: string;
+  }> = [];
+
+  if (emailKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `resend:email:${emailKey}`
+    });
+  }
+
+  if (ipKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `resend:ip:${ipKey}`
+    });
+  }
+
+  return keys;
 }
 
 async function assertNotBlocked(
@@ -202,19 +239,43 @@ export async function clearLoginThrottle(input: {
 }
 
 export async function assertRegistrationAttemptAllowed(input: {
+  email?: string | null;
   ipAddress?: string | null;
 }) {
   await assertNotBlocked(buildRegisterThrottleKeys(input));
 }
 
 export async function recordFailedRegistrationAttempt(input: {
+  email?: string | null;
   ipAddress?: string | null;
 }) {
   await recordFailure(buildRegisterThrottleKeys(input));
 }
 
 export async function clearRegistrationThrottle(input: {
+  email?: string | null;
   ipAddress?: string | null;
 }) {
   await clearThrottle(buildRegisterThrottleKeys(input));
+}
+
+export async function assertVerificationResendAllowed(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await assertNotBlocked(buildResendThrottleKeys(input));
+}
+
+export async function recordFailedVerificationResendAttempt(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await recordFailure(buildResendThrottleKeys(input));
+}
+
+export async function clearVerificationResendThrottle(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await clearThrottle(buildResendThrottleKeys(input));
 }

@@ -5,6 +5,7 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { requireCurrentUserForApi } from "@/server/auth/session";
+import { issueEmailVerification } from "@/server/auth/email-verification";
 
 function normalizeOptional(value?: string) {
   const normalized = value?.trim();
@@ -16,6 +17,7 @@ export async function PATCH(request: Request) {
     const currentUser = await requireCurrentUserForApi(request);
     const payload = accountProfileSchema.parse(await request.json());
     const normalizedEmail = payload.email.trim().toLowerCase();
+    const isEmailChanged = normalizedEmail !== currentUser.email.toLowerCase();
 
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -44,6 +46,7 @@ export async function PATCH(request: Request) {
       data: {
         name: payload.name.trim(),
         email: normalizedEmail,
+        emailVerifiedAt: isEmailChanged ? null : currentUser.emailVerifiedAt,
         phone: normalizeOptional(payload.phone),
         companyName: normalizeOptional(payload.companyName),
         jobTitle: normalizeOptional(payload.jobTitle),
@@ -64,9 +67,27 @@ export async function PATCH(request: Request) {
       }
     });
 
+    if (isEmailChanged) {
+      await prisma.userSession.deleteMany({
+        where: {
+          userId: currentUser.id
+        }
+      });
+
+      await issueEmailVerification({
+        userId: user.id,
+        email: user.email,
+        name: user.name
+      });
+    }
+
     return NextResponse.json(
       {
         ok: true,
+        requiresEmailVerification: isEmailChanged,
+        redirectTo: isEmailChanged
+          ? `/verify-email/pending?email=${encodeURIComponent(user.email)}`
+          : undefined,
         user: {
           name: user.name,
           email: user.email,

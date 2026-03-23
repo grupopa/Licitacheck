@@ -1,12 +1,23 @@
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { lookup } from "node:dns/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  writeFile
+} from "node:fs/promises";
+import { isIP } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { path7za } from "7zip-bin";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/server/db";
+import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
@@ -23,12 +34,19 @@ const radarLogger = logger.child({
 const defaultModalities = [6, 7, 8, 10];
 const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
+const maxRemoteDownloadBytes = 12 * 1024 * 1024;
+const maxExtractedArchiveBytes = 18 * 1024 * 1024;
+const maxExtractedFileBytes = 8 * 1024 * 1024;
+const remoteDownloadTimeoutMs = 12_000;
+const archiveExtractionTimeoutMs = 25_000;
 const radarPageFetchSize = 30;
 const radarRequestTimeoutMs = 7000;
 const radarSearchCacheTtlMs = 180_000;
 const radarPersistentCacheTtlMs = 1000 * 60 * 10;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
 const radarSearchCacheMaxEntries = 120;
+const trustedResolvedHostCache = new Map<string, { allowed: boolean; expiresAt: number }>();
+const trustedResolvedHostCacheTtlMs = 5 * 60 * 1000;
 let lastRadarPersistentCachePruneAt = 0;
 
 type RadarSearchInput = {
@@ -535,7 +553,9 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     openingAt: item.dataAberturaProposta ?? null,
     status: sanitizePublicStatus(item.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
-    processUrl: item.linkProcessoEletronico ?? item.linkSistemaOrigem ?? null
+    processUrl: normalizeSafeExternalUrl(
+      item.linkProcessoEletronico ?? item.linkSistemaOrigem
+    )
   };
 }
 
@@ -645,28 +665,34 @@ function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileRefere
     }
   ];
 
-  if (detail.linkProcessoEletronico) {
+  const processUrl = normalizeSafeExternalUrl(detail.linkProcessoEletronico);
+
+  if (processUrl) {
     links.push({
-      label: "Processo eletrônico",
-      url: detail.linkProcessoEletronico
+      label: "Processo eletronico",
+      url: processUrl
     });
   }
 
-  if (detail.linkSistemaOrigem) {
+  const sourceSystemUrl = normalizeSafeExternalUrl(detail.linkSistemaOrigem);
+
+  if (sourceSystemUrl) {
     links.push({
       label: "Sistema de origem",
-      url: detail.linkSistemaOrigem
+      url: sourceSystemUrl
     });
   }
 
   for (const file of files.slice(0, maxDocumentsToDownload)) {
-    if (!file.url) {
+    const fileUrl = normalizeSafeExternalUrl(file.url);
+
+    if (!fileUrl) {
       continue;
     }
 
     links.push({
       label: `Arquivo da publicacao: ${file.titulo ?? `Documento ${file.sequencialDocumento ?? "-"}`}`,
-      url: file.url
+      url: fileUrl
     });
   }
 
@@ -675,9 +701,12 @@ function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileRefere
 
 async function downloadPncpFile(url: string, title?: string) {
   try {
-    const response = await fetch(url, {
+    const trustedUrl = await assertTrustedDownloadUrl(url);
+    const response = await fetch(trustedUrl, {
       method: "GET",
-      cache: "no-store"
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(remoteDownloadTimeoutMs)
     });
 
     if (!response.ok) {
@@ -686,11 +715,12 @@ async function downloadPncpFile(url: string, title?: string) {
 
     const contentType = response.headers.get("content-type");
     const contentDisposition = response.headers.get("content-disposition");
-    const rawBuffer = Buffer.from(await response.arrayBuffer());
-    const fileName =
+    const rawBuffer = await readResponseBufferWithLimit(response, maxRemoteDownloadBytes);
+    const fileName = sanitizeDownloadedFileName(
       parseFileNameFromContentDisposition(contentDisposition) ??
-      normalizeSuggestedFileName(title) ??
-      `${randomUUID()}.bin`;
+        normalizeSuggestedFileName(title) ??
+        `${randomUUID()}.bin`
+    );
 
     return {
       fileName,
@@ -704,6 +734,245 @@ async function downloadPncpFile(url: string, title?: string) {
     });
     return null;
   }
+}
+
+function sanitizeDownloadedFileName(value: string) {
+  const baseName = path
+    .basename(value)
+    .trim()
+    .replace(/[^\w.\- ]/g, "_")
+    .replace(/\s+/g, " ")
+    .slice(0, 140);
+
+  return baseName || `${randomUUID()}.bin`;
+}
+
+function resolvePathInsideRoot(root: string, ...segments: string[]) {
+  const candidate = path.resolve(root, ...segments);
+
+  if (candidate !== root && !candidate.startsWith(`${root}${path.sep}`)) {
+    throw new AppError({
+      message: "Caminho de arquivo remoto invalido para importacao.",
+      code: "RADAR_IMPORT_INVALID_PATH",
+      statusCode: 400
+    });
+  }
+
+  return candidate;
+}
+
+async function assertTrustedDownloadUrl(rawUrl: string) {
+  const normalizedUrl = normalizeSafeExternalUrl(rawUrl);
+
+  if (!normalizedUrl) {
+    throw new AppError({
+      message: "URL de download invalida para importacao do Radar.",
+      code: "RADAR_IMPORT_INVALID_DOWNLOAD_URL",
+      statusCode: 400
+    });
+  }
+
+  const parsed = new URL(normalizedUrl);
+
+  if (parsed.protocol !== "https:") {
+    throw new AppError({
+      message: "A importacao do Radar aceita apenas URLs HTTPS.",
+      code: "RADAR_IMPORT_UNSAFE_PROTOCOL",
+      statusCode: 400
+    });
+  }
+
+  const cacheKey = parsed.hostname.toLowerCase();
+  const cached = trustedResolvedHostCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    if (!cached.allowed) {
+      throw new AppError({
+        message: "Host remoto bloqueado por politica de seguranca do Radar.",
+        code: "RADAR_IMPORT_BLOCKED_HOST",
+        statusCode: 400
+      });
+    }
+
+    return parsed.toString();
+  }
+
+  const allowed = await isTrustedRemoteHost(parsed.hostname);
+
+  trustedResolvedHostCache.set(cacheKey, {
+    allowed,
+    expiresAt: Date.now() + trustedResolvedHostCacheTtlMs
+  });
+
+  if (!allowed) {
+    throw new AppError({
+      message: "Host remoto bloqueado por politica de seguranca do Radar.",
+      code: "RADAR_IMPORT_BLOCKED_HOST",
+      statusCode: 400
+    });
+  }
+
+  return parsed.toString();
+}
+
+async function isTrustedRemoteHost(hostname: string) {
+  const normalizedHost = hostname.trim().toLowerCase();
+
+  if (
+    !normalizedHost ||
+    normalizedHost === "localhost" ||
+    normalizedHost.endsWith(".localhost") ||
+    normalizedHost.endsWith(".local")
+  ) {
+    return false;
+  }
+
+  const directIpVersion = isIP(normalizedHost);
+
+  if (directIpVersion > 0) {
+    return !isPrivateIp(normalizedHost);
+  }
+
+  try {
+    const records = await lookup(normalizedHost, {
+      all: true
+    });
+
+    if (records.length === 0) {
+      return false;
+    }
+
+    return records.every((record) => !isPrivateIp(record.address));
+  } catch {
+    return false;
+  }
+}
+
+function isPrivateIp(address: string) {
+  const normalized = address.trim().toLowerCase();
+  const ipVersion = isIP(normalized);
+
+  if (ipVersion === 4) {
+    const octets = normalized.split(".").map((value) => Number(value));
+
+    if (octets.length !== 4 || octets.some((value) => Number.isNaN(value))) {
+      return true;
+    }
+
+    if (octets[0] === 10) {
+      return true;
+    }
+
+    if (octets[0] === 127) {
+      return true;
+    }
+
+    if (octets[0] === 169 && octets[1] === 254) {
+      return true;
+    }
+
+    if (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) {
+      return true;
+    }
+
+    if (octets[0] === 192 && octets[1] === 168) {
+      return true;
+    }
+
+    if (octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127) {
+      return true;
+    }
+
+    if (octets[0] === 0) {
+      return true;
+    }
+
+    if (octets[0] >= 224) {
+      return true;
+    }
+
+    return false;
+  }
+
+  if (ipVersion === 6) {
+    if (normalized === "::1" || normalized === "::") {
+      return true;
+    }
+
+    if (normalized.startsWith("fc") || normalized.startsWith("fd")) {
+      return true;
+    }
+
+    if (normalized.startsWith("fe80")) {
+      return true;
+    }
+
+    if (normalized.startsWith("::ffff:127.")) {
+      return true;
+    }
+
+    return false;
+  }
+
+  return true;
+}
+
+async function readResponseBufferWithLimit(response: Response, maxBytes: number) {
+  const contentLengthHeader = response.headers.get("content-length");
+  const declaredLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
+
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    throw new AppError({
+      message: "Arquivo remoto excede o limite permitido para importacao.",
+      code: "RADAR_IMPORT_REMOTE_FILE_TOO_LARGE",
+      statusCode: 413
+    });
+  }
+
+  if (!response.body) {
+    const fallbackBuffer = Buffer.from(await response.arrayBuffer());
+
+    if (fallbackBuffer.byteLength > maxBytes) {
+      throw new AppError({
+        message: "Arquivo remoto excede o limite permitido para importacao.",
+        code: "RADAR_IMPORT_REMOTE_FILE_TOO_LARGE",
+        statusCode: 413
+      });
+    }
+
+    return fallbackBuffer;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+
+    if (done) {
+      break;
+    }
+
+    if (!value) {
+      continue;
+    }
+
+    totalBytes += value.byteLength;
+
+    if (totalBytes > maxBytes) {
+      await reader.cancel("radar_download_limit_exceeded").catch(() => undefined);
+      throw new AppError({
+        message: "Arquivo remoto excede o limite permitido para importacao.",
+        code: "RADAR_IMPORT_REMOTE_FILE_TOO_LARGE",
+        statusCode: 413
+      });
+    }
+
+    chunks.push(value);
+  }
+
+  return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
 }
 
 async function normalizeDownloadedFile(
@@ -721,9 +990,12 @@ async function normalizeDownloadedFile(
     return [downloaded];
   }
 
-  const archiveTempDir = path.join(tempRoot, randomUUID());
-  const archiveFile = path.join(archiveTempDir, downloaded.fileName);
-  const extractionDir = path.join(archiveTempDir, "extracted");
+  const archiveTempDir = resolvePathInsideRoot(tempRoot, randomUUID());
+  const archiveFile = resolvePathInsideRoot(
+    archiveTempDir,
+    sanitizeDownloadedFileName(downloaded.fileName)
+  );
+  const extractionDir = resolvePathInsideRoot(archiveTempDir, "extracted");
 
   await mkdir(extractionDir, { recursive: true });
   await writeFile(archiveFile, downloaded.buffer);
@@ -740,18 +1012,48 @@ async function normalizeDownloadedFile(
   });
 
   const flattened: Array<{ fileName: string; buffer: Buffer; contentType: string | null }> = [];
+  let extractedTotalBytes = 0;
 
   for (const filePath of extracted.slice(0, maxExtractedFilesPerArchive)) {
-    const fileName = path.basename(filePath);
+    let safeFilePath: string;
+
+    try {
+      safeFilePath = resolvePathInsideRoot(
+        extractionDir,
+        path.relative(extractionDir, filePath)
+      );
+    } catch {
+      warnings.push(`Arquivo extraido fora da pasta permitida foi ignorado: ${path.basename(filePath)}`);
+      continue;
+    }
+
+    const fileName = sanitizeDownloadedFileName(path.basename(safeFilePath));
     const mimeType = inferMimeType(fileName);
+    const fileStats = await stat(safeFilePath).catch(() => null);
 
     if (!isSupportedUploadMimeType(mimeType)) {
       continue;
     }
 
+    if (!fileStats || !fileStats.isFile()) {
+      continue;
+    }
+
+    if (fileStats.size > maxExtractedFileBytes) {
+      warnings.push(`Arquivo extraído ignorado por tamanho: ${fileName}`);
+      continue;
+    }
+
+    if (extractedTotalBytes + fileStats.size > maxExtractedArchiveBytes) {
+      warnings.push(`Limite total de extração atingido para ${downloaded.fileName}.`);
+      break;
+    }
+
+    extractedTotalBytes += fileStats.size;
+
     flattened.push({
       fileName,
-      buffer: await readFile(filePath),
+      buffer: await readFile(safeFilePath),
       contentType: mimeType
     });
   }
@@ -766,18 +1068,52 @@ async function normalizeDownloadedFile(
 }
 
 async function extractArchiveWith7z(archivePath: string, outputDir: string) {
-  await runCommand(path7za, ["x", "-y", `-o${outputDir}`, archivePath]);
+  await runCommand(path7za, ["x", "-y", `-o${outputDir}`, archivePath], {
+    timeoutMs: archiveExtractionTimeoutMs
+  });
   return listFilesRecursively(outputDir);
 }
 
-function runCommand(command: string, args: string[]) {
+function runCommand(
+  command: string,
+  args: string[],
+  options: {
+    timeoutMs?: number;
+  } = {}
+) {
   return new Promise<void>((resolve, reject) => {
     const process = spawn(command, args, {
       stdio: "ignore"
     });
+    const timeoutMs = options.timeoutMs ?? 20_000;
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) {
+        return;
+      }
 
-    process.on("error", reject);
+      settled = true;
+      process.kill("SIGKILL");
+      reject(new Error(`${command} timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    process.on("error", (error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      clearTimeout(timeout);
+      reject(error);
+    });
     process.on("exit", (code) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      clearTimeout(timeout);
+
       if (code === 0) {
         resolve();
       } else {
@@ -862,7 +1198,11 @@ function parseFileNameFromContentDisposition(value: string | null) {
 
   const utf8Match = value.match(/filename\*=UTF-8''([^;]+)/i);
   if (utf8Match?.[1]) {
-    return decodeURIComponent(utf8Match[1]).trim();
+    try {
+      return decodeURIComponent(utf8Match[1]).trim();
+    } catch {
+      return null;
+    }
   }
 
   const basicMatch = value.match(/filename=\"?([^\";]+)\"?/i);

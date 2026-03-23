@@ -75,7 +75,7 @@ export function hasTrustedRequestOrigin(input: {
   const secFetchSite = input.secFetchSite?.toLowerCase();
 
   if (!secFetchSite) {
-    return true;
+    return false;
   }
 
   return secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none";

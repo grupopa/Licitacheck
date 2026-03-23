@@ -1,4 +1,4 @@
-import { prisma } from "@/server/db";
+﻿import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { ensureUserSubscription } from "@/server/billing/plan-service";
@@ -30,11 +30,13 @@ export async function registerUser(input: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
+  const email = normalizeEmail(input.email);
+
   await assertRegistrationAttemptAllowed({
+    email,
     ipAddress: input.ipAddress
   });
 
-  const email = normalizeEmail(input.email);
   const existingUser = await prisma.user.findUnique({
     where: {
       email
@@ -44,14 +46,18 @@ export async function registerUser(input: {
   if (existingUser) {
     if (existingUser.emailVerifiedAt) {
       await recordFailedRegistrationAttempt({
+        email,
         ipAddress: input.ipAddress
       });
 
-      throw new AppError({
-        message: "Já existe uma conta com este e-mail.",
-        code: "EMAIL_ALREADY_IN_USE",
-        statusCode: 409
+      authLogger.warn("Registration requested for an already active account.", {
+        email
       });
+
+      // Return a generic success-like flow to avoid account enumeration via API response.
+      return {
+        user: existingUser
+      };
     }
 
     const passwordHash = await hashPassword(input.password);
@@ -73,6 +79,7 @@ export async function registerUser(input: {
     });
 
     await clearRegistrationThrottle({
+      email,
       ipAddress: input.ipAddress
     });
 
@@ -110,6 +117,7 @@ export async function registerUser(input: {
     }
 
     await clearRegistrationThrottle({
+      email,
       ipAddress: input.ipAddress
     });
 
@@ -123,6 +131,7 @@ export async function registerUser(input: {
     };
   } catch (error) {
     await recordFailedRegistrationAttempt({
+      email,
       ipAddress: input.ipAddress
     });
 
@@ -156,7 +165,7 @@ export async function authenticateUser(input: {
     });
 
     throw new AppError({
-      message: "E-mail ou senha inválidos.",
+      message: "E-mail ou senha invÃ¡lidos.",
       code: "INVALID_CREDENTIALS",
       statusCode: 401
     });
@@ -171,7 +180,7 @@ export async function authenticateUser(input: {
     });
 
     throw new AppError({
-      message: "E-mail ou senha inválidos.",
+      message: "E-mail ou senha invÃ¡lidos.",
       code: "INVALID_CREDENTIALS",
       statusCode: 401
     });
@@ -180,7 +189,7 @@ export async function authenticateUser(input: {
   if (!user.emailVerifiedAt) {
     throw new AppError({
       message:
-        "Sua conta ainda não foi ativada. Verifique o e-mail cadastrado antes de entrar.",
+        "Sua conta ainda nÃ£o foi ativada. Verifique o e-mail cadastrado antes de entrar.",
       code: "EMAIL_NOT_VERIFIED",
       statusCode: 403
     });
@@ -208,3 +217,4 @@ export async function authenticateUser(input: {
     session
   };
 }
+

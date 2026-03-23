@@ -81,7 +81,8 @@ function mapMercadoPagoStatus(status: string): BillingCheckoutStatus {
 function buildWebhookNotificationUrl() {
   const url = new URL("/api/billing/mercadopago/webhook", serverEnv.APP_BASE_URL);
 
-  if (serverEnv.mpWebhookToken) {
+  // Keep backward compatibility with shared-token mode when signature secret is not configured.
+  if (serverEnv.mpWebhookToken && !serverEnv.mpWebhookSecret) {
     url.searchParams.set("token", serverEnv.mpWebhookToken);
   }
 
@@ -128,7 +129,7 @@ async function fetchMercadoPagoJson<TResponse>(input: {
     billingLogger.error("Mercado Pago API request failed.", {
       path: input.path,
       status: response.status,
-      payload
+      rawMessage
     });
 
     throw new AppError({
@@ -255,23 +256,57 @@ function extractPreapprovalId(input: { requestUrl: URL; payload: unknown }) {
   return undefined;
 }
 
+function sanitizeWebhookPayload(payload: unknown) {
+  if (typeof payload !== "object" || payload === null) {
+    return {
+      type: "unknown"
+    };
+  }
+
+  const record = payload as Record<string, unknown>;
+  const data =
+    typeof record.data === "object" && record.data !== null
+      ? (record.data as Record<string, unknown>)
+      : null;
+
+  return {
+    id: typeof record.id === "string" ? record.id : null,
+    type: typeof record.type === "string" ? record.type : null,
+    topic: typeof record.topic === "string" ? record.topic : null,
+    action: typeof record.action === "string" ? record.action : null,
+    dateCreated:
+      typeof record.date_created === "string"
+        ? record.date_created
+        : typeof record.dateCreated === "string"
+          ? record.dateCreated
+          : null,
+    data: data
+      ? {
+          id: typeof data.id === "string" ? data.id : null
+        }
+      : null
+  };
+}
+
 export async function processMercadoPagoWebhook(input: {
   requestUrl: URL;
   payload: unknown;
 }) {
   const preapprovalId = extractPreapprovalId(input);
+  const sanitizedPayload = sanitizeWebhookPayload(input.payload);
+  const eventType =
+    typeof input.payload === "object" &&
+    input.payload !== null &&
+    typeof (input.payload as Record<string, unknown>).type === "string"
+      ? ((input.payload as Record<string, unknown>).type as string)
+      : "unknown";
 
   const event = await prisma.billingWebhookEvent.create({
     data: {
       provider: "MERCADO_PAGO",
-      eventType:
-        typeof input.payload === "object" &&
-        input.payload !== null &&
-        typeof (input.payload as Record<string, unknown>).type === "string"
-          ? ((input.payload as Record<string, unknown>).type as string)
-          : "unknown",
+      eventType,
       externalId: preapprovalId ?? null,
-      payload: toPrismaJsonValue(input.payload)
+      payload: toPrismaJsonValue(sanitizedPayload)
     }
   });
 

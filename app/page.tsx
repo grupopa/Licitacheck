@@ -574,7 +574,7 @@ function TestimonialCard({
   return (
     <Card className="surface-strong">
       <CardContent className="space-y-4 p-6">
-        <p className="text-sm leading-7 text-slate-700">"{quote}"</p>
+        <p className="text-sm leading-7 text-slate-700">&quot;{quote}&quot;</p>
         <div>
           <p className="text-sm font-semibold text-slate-950">{author}</p>
           <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{company}</p>

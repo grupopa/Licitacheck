@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
-import { serverEnv } from "@/server/config/env";
 
 const verificationLogger = logger.child({
   scope: "email-verification"
@@ -24,6 +24,15 @@ function buildVerificationUrl(token: string) {
   return url.toString();
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 function buildVerificationEmail(input: {
   name: string;
   verificationUrl: string;
@@ -33,24 +42,27 @@ function buildVerificationEmail(input: {
     dateStyle: "short",
     timeStyle: "short"
   });
+  const safeName = escapeHtml(input.name);
+  const safeVerificationUrl = escapeHtml(input.verificationUrl);
+  const safeExpiryText = escapeHtml(expiryText);
 
   return {
     subject: "Ative sua conta LicitaCheck",
-    text: `Olá, ${input.name}.\n\nAtive sua conta LicitaCheck acessando o link abaixo:\n${input.verificationUrl}\n\nEsse link expira em ${expiryText}.\n\nSe você não solicitou o cadastro, pode ignorar esta mensagem.`,
+    text: `Ola, ${input.name}.\n\nAtive sua conta LicitaCheck acessando o link abaixo:\n${input.verificationUrl}\n\nEsse link expira em ${expiryText}.\n\nSe voce nao solicitou o cadastro, pode ignorar esta mensagem.`,
     html: `
       <div style="font-family:Arial,sans-serif;color:#0f172a;line-height:1.6">
         <h2 style="margin-bottom:8px">Ative sua conta</h2>
-        <p>Olá, ${input.name}.</p>
+        <p>Ola, ${safeName}.</p>
         <p>Confirme seu e-mail para liberar o acesso ao LicitaCheck.</p>
         <p style="margin:24px 0">
-          <a href="${input.verificationUrl}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#0b6b88;color:#ffffff;text-decoration:none;font-weight:600">
+          <a href="${safeVerificationUrl}" style="display:inline-block;padding:12px 20px;border-radius:999px;background:#0b6b88;color:#ffffff;text-decoration:none;font-weight:600">
             Ativar conta
           </a>
         </p>
         <p>Se preferir, copie este link:</p>
-        <p style="word-break:break-all">${input.verificationUrl}</p>
-        <p>Esse link expira em ${expiryText}.</p>
-        <p>Se você não solicitou o cadastro, pode ignorar esta mensagem.</p>
+        <p style="word-break:break-all">${safeVerificationUrl}</p>
+        <p>Esse link expira em ${safeExpiryText}.</p>
+        <p>Se voce nao solicitou o cadastro, pode ignorar esta mensagem.</p>
       </div>
     `
   };
@@ -138,7 +150,7 @@ export async function verifyEmailToken(token: string) {
 
   if (!verificationToken) {
     throw new AppError({
-      message: "O link de ativação é inválido ou já foi utilizado.",
+      message: "O link de ativacao e invalido ou ja foi utilizado.",
       code: "EMAIL_VERIFICATION_INVALID",
       statusCode: 400
     });
@@ -154,7 +166,7 @@ export async function verifyEmailToken(token: string) {
       .catch(() => undefined);
 
     throw new AppError({
-      message: "O link de ativação expirou. Solicite um novo e-mail de confirmação.",
+      message: "O link de ativacao expirou. Solicite um novo e-mail de confirmacao.",
       code: "EMAIL_VERIFICATION_EXPIRED",
       statusCode: 400
     });

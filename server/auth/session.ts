@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "crypto";
+import { isIP } from "node:net";
 import type { User } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -252,11 +253,16 @@ export async function destroySessionFromRequest(request: Request) {
 
 export async function getRequestMetadata() {
   const requestHeaders = await headers();
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-  const ipAddress =
-    forwardedFor?.split(",")[0]?.trim() ||
-    requestHeaders.get("x-real-ip") ||
-    null;
+  const forwardedFor = requestHeaders
+    .get("x-forwarded-for")
+    ?.split(",")
+    .map((value) => value.trim())
+    .filter((value) => isIP(value) > 0);
+  const xRealIp = requestHeaders.get("x-real-ip")?.trim();
+  const fallbackIp = xRealIp && isIP(xRealIp) > 0 ? xRealIp : null;
+  const ipAddress = forwardedFor && forwardedFor.length > 0
+    ? forwardedFor[forwardedFor.length - 1]
+    : fallbackIp;
 
   return {
     userAgent: requestHeaders.get("user-agent"),

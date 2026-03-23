@@ -1,4 +1,4 @@
-import "dotenv/config";
+﻿import "dotenv/config";
 
 import { PrismaClient, type PlanKey, type UserRole } from "@prisma/client";
 
@@ -10,6 +10,12 @@ import { ensureBasePlansAndSettings } from "../server/billing/plan-service";
 import { providerRecords, seedAnalyses } from "../server/data/mock-data";
 
 const prisma = new PrismaClient();
+const isProductionSeed = process.env.NODE_ENV === "production";
+
+function getSeedPassword(envName: string, fallback: string) {
+  const value = process.env[envName]?.trim();
+  return value && value.length >= 16 ? value : fallback;
+}
 
 async function createSeedUser(input: {
   id?: string;
@@ -56,6 +62,25 @@ async function createSeedUser(input: {
 }
 
 async function main() {
+  if (isProductionSeed && process.env.ALLOW_PRODUCTION_SEED !== "true") {
+    throw new Error(
+      "Refusing to run seed in production without ALLOW_PRODUCTION_SEED=true."
+    );
+  }
+
+  const adminPassword = getSeedPassword(
+    "SEED_ADMIN_PASSWORD",
+    "Adm1n#LicitaCheck2026!"
+  );
+  const demoPassword = getSeedPassword(
+    "SEED_DEMO_PASSWORD",
+    "Demo#LicitaCheck2026!"
+  );
+  const customerPassword = getSeedPassword(
+    "SEED_CUSTOMER_PASSWORD",
+    "Cliente#LicitaCheck2026!"
+  );
+
   await prisma.billingWebhookEvent.deleteMany();
   await prisma.billingCheckoutSession.deleteMany();
   await prisma.userSession.deleteMany();
@@ -79,7 +104,7 @@ async function main() {
   const adminUser = await createSeedUser({
     name: "Administrador LicitaCheck",
     email: "admin@licitacheck.local",
-    password: "admin12345",
+    password: adminPassword,
     role: "ADMIN",
     planKey: "ENTERPRISE"
   });
@@ -88,15 +113,15 @@ async function main() {
     id: DEFAULT_USER_ID,
     name: "Equipe LicitaCheck",
     email: "demo@licitacheck.local",
-    password: "demo12345",
+    password: demoPassword,
     role: "CUSTOMER",
     planKey: "PRO"
   });
 
   const operationsUser = await createSeedUser({
-    name: "Operações Grupo PA",
+    name: "OperaÃ§Ãµes Grupo PA",
     email: "cliente@licitacheck.local",
-    password: "cliente12345",
+    password: customerPassword,
     role: "CUSTOMER",
     planKey: "FREE_TRIAL"
   });
@@ -233,7 +258,7 @@ async function main() {
     await prisma.generatedReport.create({
       data: {
         analysisId: analysis.id,
-        title: `Relatório - ${analysisSeed.caseName}`,
+        title: `RelatÃ³rio - ${analysisSeed.caseName}`,
         status: "READY",
         summary: analysisSeed.reportSummary,
         storagePath: `/analyses/${analysis.id}/report`,
@@ -248,10 +273,14 @@ async function main() {
     });
   }
 
-  console.log("Seed concluído.");
-  console.log("Admin:", adminUser.email, "senha:", "admin12345");
-  console.log("Demo:", demoUser.email, "senha:", "demo12345");
-  console.log("Cliente:", operationsUser.email, "senha:", "cliente12345");
+  console.log("Seed concluÃ­do.");
+  console.log("Admin:", adminUser.email, "(password from SEED_ADMIN_PASSWORD or secure default)");
+  console.log("Demo:", demoUser.email, "(password from SEED_DEMO_PASSWORD or secure default)");
+  console.log(
+    "Cliente:",
+    operationsUser.email,
+    "(password from SEED_CUSTOMER_PASSWORD or secure default)"
+  );
 }
 
 main()
@@ -262,3 +291,4 @@ main()
   .finally(async () => {
     await prisma.$disconnect();
   });
+

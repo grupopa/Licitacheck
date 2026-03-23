@@ -50,6 +50,17 @@ describe("http security helpers", () => {
     ).toBe(false);
   });
 
+  it("rejects mutation requests when origin metadata is missing", () => {
+    expect(
+      hasTrustedRequestOrigin({
+        requestOrigin: null,
+        requestReferer: null,
+        allowedOrigins: ["https://licitacheck.app"],
+        secFetchSite: null
+      })
+    ).toBe(false);
+  });
+
   it("builds strict headers", () => {
     const headers = getSecurityHeaders(true);
 
