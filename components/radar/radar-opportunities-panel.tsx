@@ -100,6 +100,7 @@ const defaultPreferences: RadarPreferences = {
 };
 
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
+const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 const radarModalityOptions = [
   "Pregao Eletronico",
   "Concorrencia",
@@ -209,9 +210,14 @@ export function RadarOpportunitiesPanel() {
 
   useEffect(() => {
     void loadStates();
-    void loadUserPreferences();
 
     try {
+      const rawPreferences = window.localStorage.getItem(PREFERENCES_STORAGE_KEY);
+      if (rawPreferences) {
+        const parsed = JSON.parse(rawPreferences) as Partial<RadarPreferences>;
+        setPreferences(normalizeRadarPreferences(parsed));
+      }
+
       const rawFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
       if (rawFavorites) {
         setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
@@ -219,6 +225,9 @@ export function RadarOpportunitiesPanel() {
     } catch {
       // ignore local storage errors
     }
+
+    void loadUserPreferences();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -307,17 +316,21 @@ export function RadarOpportunitiesPanel() {
 
       const payload = (await result.json()) as { preferences?: Partial<RadarPreferences> };
       const data = payload.preferences;
-      setPreferences({
-        keywords: data?.keywords ?? "",
-        ufs: data?.ufs ?? [],
-        modalities: data?.modalities ?? [],
-        city: data?.city ?? "",
-        daysBack: data?.daysBack ?? 21
-      });
+      const normalized = normalizeRadarPreferences(data);
+      setPreferences(normalized);
+      persistPreferencesLocally(normalized);
     } catch {
       // keep defaults
     } finally {
       setPreferencesLoaded(true);
+    }
+  }
+
+  function persistPreferencesLocally(next: RadarPreferences) {
+    try {
+      window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage failures
     }
   }
 
@@ -532,15 +545,24 @@ export function RadarOpportunitiesPanel() {
           })
         });
 
+        const payload = (await result.json().catch(() => null)) as
+          | { error?: string; preferences?: Partial<RadarPreferences> }
+          | null;
+
         if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
           setError(payload?.error ?? "Falha ao salvar preferencias.");
           return;
         }
 
+        const normalized = normalizeRadarPreferences(payload?.preferences ?? preferences);
+        setPreferences(normalized);
+        persistPreferencesLocally(normalized);
         setNotice("Preferencias salvas para este usuario.");
       } catch {
-        setError("Falha de comunicacao ao salvar preferencias.");
+        const normalized = normalizeRadarPreferences(preferences);
+        setPreferences(normalized);
+        persistPreferencesLocally(normalized);
+        setNotice("Preferencias salvas neste navegador. Sincronizacao com servidor indisponivel.");
       }
     });
   }
@@ -1241,6 +1263,31 @@ function formatLocation(city: string | null, uf: string | null) {
   }
 
   return "Sem local";
+}
+
+function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): RadarPreferences {
+  const rawUfs = Array.isArray(input?.ufs) ? input.ufs : [];
+  const rawModalities = Array.isArray(input?.modalities) ? input.modalities : [];
+  const normalizedDaysBack = Number(input?.daysBack);
+
+  return {
+    keywords: typeof input?.keywords === "string" ? input.keywords : "",
+    ufs: rawUfs
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim().toUpperCase())
+      .filter((value) => /^[A-Z]{2}$/.test(value))
+      .slice(0, 27),
+    modalities: rawModalities
+      .filter((value): value is string => typeof value === "string")
+      .map((value) => value.trim())
+      .filter((value) => value.length >= 2 && value.length <= 120)
+      .slice(0, 20),
+    city: typeof input?.city === "string" ? input.city : "",
+    daysBack:
+      Number.isFinite(normalizedDaysBack) && normalizedDaysBack >= 1 && normalizedDaysBack <= 365
+        ? Math.trunc(normalizedDaysBack)
+        : 21
+  };
 }
 
 function normalizeCityText(value: string) {
