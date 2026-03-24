@@ -9,7 +9,7 @@ export function SiteHeader({
   isAuthenticated?: boolean;
 }) {
   return (
-    <header className="mx-auto flex w-full max-w-[1240px] items-center justify-between gap-4 px-4 py-6 sm:px-6 lg:px-8">
+    <header className="flex w-full items-center justify-between gap-4 px-4 py-6 sm:px-6 lg:px-8">
       <Link href="/" className="flex items-center gap-3">
         <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-lg font-semibold text-white">
           L

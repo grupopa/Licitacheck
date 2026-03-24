@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
+import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { SourceModeBadge } from "@/components/shared/source-mode-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -61,7 +62,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
         <TabsTrigger value="compliance">Conformidade</TabsTrigger>
-        <TabsTrigger value="report">Relatório</TabsTrigger>
+        <TabsTrigger value="assistant">Assistente</TabsTrigger>
+        <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 
       <TabsContent value="overview" className="space-y-5">
@@ -383,6 +385,15 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         <CompliancePanel analysis={analysis} />
       </TabsContent>
 
+      <TabsContent value="assistant" className="space-y-5">
+        <SectionIntro
+          eyebrow="Assistente de linguagem natural"
+          title="Pergunte sobre o edital e os documentos"
+          description="Digite sua pergunta livremente para gerar checklist, pendencias e acoes recomendadas com base no caso atual."
+        />
+        <AnalysisAssistantPanel analysisId={analysis.id} analysisKind={analysis.kind} />
+      </TabsContent>
+
       <TabsContent value="report" className="space-y-5">
         <SectionIntro
           eyebrow="Leitura executiva"
@@ -552,3 +563,4 @@ function InfoItem({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

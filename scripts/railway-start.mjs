@@ -4,9 +4,47 @@ const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
 const port = process.env.PORT || "3000";
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START !== "false";
+const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "20");
+const radarPrewarmIntervalMinutes =
+  Number.isFinite(radarPrewarmIntervalMinutesRaw) &&
+  radarPrewarmIntervalMinutesRaw >= 5 &&
+  radarPrewarmIntervalMinutesRaw <= 24 * 60
+    ? Math.trunc(radarPrewarmIntervalMinutesRaw)
+    : 20;
+const radarPrewarmIntervalMs = radarPrewarmIntervalMinutes * 60 * 1000;
+const radarPrewarmMaxPagesRaw = Number(
+  process.env.RADAR_PREWARM_MAX_PAGES ?? process.env.RADAR_INDEX_SYNC_MAX_PAGES ?? ""
+);
+const radarPrewarmMaxPages =
+  Number.isFinite(radarPrewarmMaxPagesRaw) &&
+  radarPrewarmMaxPagesRaw >= 10 &&
+  radarPrewarmMaxPagesRaw <= 3_000
+    ? Math.trunc(radarPrewarmMaxPagesRaw)
+    : undefined;
+const shouldRadarDigestScheduler = process.env.RADAR_DIGEST_SCHEDULER_ENABLED !== "false";
+const shouldRadarDigestRunOnStart = process.env.RADAR_DIGEST_RUN_ON_START !== "false";
+const radarDigestDryRun = process.env.RADAR_DIGEST_DRY_RUN === "true";
+const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "720");
+const radarDigestIntervalMinutes =
+  Number.isFinite(radarDigestIntervalMinutesRaw) &&
+  radarDigestIntervalMinutesRaw >= 30 &&
+  radarDigestIntervalMinutesRaw <= 7 * 24 * 60
+    ? Math.trunc(radarDigestIntervalMinutesRaw)
+    : 720;
+const radarDigestIntervalMs = radarDigestIntervalMinutes * 60 * 1000;
+const radarDigestMaxUsersRaw = Number(process.env.RADAR_DIGEST_MAX_USERS ?? "200");
+const radarDigestMaxUsers =
+  Number.isFinite(radarDigestMaxUsersRaw) &&
+  radarDigestMaxUsersRaw >= 1 &&
+  radarDigestMaxUsersRaw <= 2_000
+    ? Math.trunc(radarDigestMaxUsersRaw)
+    : 200;
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
+let radarPrewarmInFlight = false;
+let radarDigestInFlight = false;
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -65,6 +103,121 @@ async function bootstrapAdminIfConfigured() {
   console.log("[railway-start] Admin bootstrap completed.");
 }
 
+async function runRadarPrewarm(reason) {
+  if (radarPrewarmInFlight) {
+    console.log(`[railway-start] Radar prewarm skipped (${reason}): already running.`);
+    return;
+  }
+
+  radarPrewarmInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  const maxPagesText = radarPrewarmMaxPages ?? "default";
+  console.log(
+    `[railway-start] Radar prewarm started (${reason}) maxPages=${maxPagesText} at=${startedAtIso}.`
+  );
+
+  try {
+    await run(npxCommand, ["tsx", "scripts/radar-prewarm-cache.ts"], {
+      env: {
+        ...process.env,
+        ...(radarPrewarmMaxPages
+          ? {
+              RADAR_INDEX_SYNC_MAX_PAGES: String(radarPrewarmMaxPages)
+            }
+          : {})
+      }
+    });
+
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(
+      `[railway-start] Radar prewarm completed (${reason}) elapsedMs=${elapsedMs}.`
+    );
+  } catch (error) {
+    console.error(`[railway-start] Radar prewarm failed (${reason}).`, error);
+  } finally {
+    radarPrewarmInFlight = false;
+  }
+}
+
+function setupRadarPrewarmScheduler() {
+  if (!shouldRadarPrewarmOnStart) {
+    console.log("[railway-start] Radar prewarm scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Radar prewarm scheduler enabled: startup + every ${radarPrewarmIntervalMinutes} minute(s).`
+  );
+
+  void runRadarPrewarm("startup");
+
+  const timer = setInterval(() => {
+    void runRadarPrewarm("interval");
+  }, radarPrewarmIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
+async function runRadarDigest(reason) {
+  if (radarDigestInFlight) {
+    console.log(`[railway-start] Radar digest skipped (${reason}): already running.`);
+    return;
+  }
+
+  radarDigestInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Radar digest started (${reason}) dryRun=${radarDigestDryRun} maxUsers=${radarDigestMaxUsers} at=${startedAtIso}.`
+  );
+
+  const digestArgs = [
+    "tsx",
+    "scripts/send-weekly-opportunity-digest.ts",
+    `--max-users=${radarDigestMaxUsers}`
+  ];
+
+  if (radarDigestDryRun) {
+    digestArgs.push("--dry-run");
+  }
+
+  try {
+    await run(npxCommand, digestArgs);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(`[railway-start] Radar digest completed (${reason}) elapsedMs=${elapsedMs}.`);
+  } catch (error) {
+    console.error(`[railway-start] Radar digest failed (${reason}).`, error);
+  } finally {
+    radarDigestInFlight = false;
+  }
+}
+
+function setupRadarDigestScheduler() {
+  if (!shouldRadarDigestScheduler) {
+    console.log("[railway-start] Radar digest scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Radar digest scheduler enabled: every ${radarDigestIntervalMinutes} minute(s), maxUsers=${radarDigestMaxUsers}.`
+  );
+
+  if (shouldRadarDigestRunOnStart) {
+    void runRadarDigest("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runRadarDigest("interval");
+  }, radarDigestIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function main() {
   if (shouldPushSchema) {
     await pushSchemaWithRetry();
@@ -82,6 +235,9 @@ async function main() {
       env: process.env
     }
   );
+
+  setupRadarPrewarmScheduler();
+  setupRadarDigestScheduler();
 
   nextServer.on("exit", (code) => {
     process.exit(code ?? 1);

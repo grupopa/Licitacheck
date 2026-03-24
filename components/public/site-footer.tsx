@@ -5,7 +5,7 @@ import { APP_NAME } from "@/lib/constants";
 export function SiteFooter() {
   return (
     <footer className="border-t border-border/70 bg-white/80">
-      <div className="mx-auto grid max-w-[1240px] gap-6 px-4 py-10 text-sm text-slate-600 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:px-8">
+      <div className="grid w-full gap-6 px-4 py-10 text-sm text-slate-600 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:px-8">
         <div>
           <p className="font-display text-xl font-semibold text-slate-950">{APP_NAME}</p>
           <p className="mt-3 max-w-2xl leading-6">

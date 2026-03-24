@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
 import { Button } from "@/components/ui/button";
@@ -12,16 +13,29 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { accountProfileSchema } from "@/lib/validators";
 
-type FormValues = z.infer<typeof accountProfileSchema>;
+type FormValues = z.input<typeof accountProfileSchema>;
 
 type AccountProfileFormProps = {
   defaultValues: FormValues;
 };
 
+type AccountPatchResponse = {
+  error?: string;
+  user?: Partial<FormValues> & {
+    opportunityDigestEnabled?: boolean;
+  };
+  redirectTo?: string;
+  requiresEmailVerification?: boolean;
+  businessWarning?: string | null;
+};
+
 export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [savedValues, setSavedValues] = useState(defaultValues);
+  const [savedValues, setSavedValues] = useState<FormValues>({
+    ...defaultValues,
+    opportunityDigestEnabled: defaultValues.opportunityDigestEnabled ?? false
+  });
   const [submissionState, setSubmissionState] = useState<{
     tone: "success" | "error";
     message: string;
@@ -31,6 +45,11 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
     resolver: zodResolver(accountProfileSchema),
     defaultValues: savedValues
   });
+
+  const digestEnabled = useWatch({
+    control: form.control,
+    name: "opportunityDigestEnabled"
+  }) ?? false;
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmissionState(null);
@@ -45,26 +64,22 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
           body: JSON.stringify(values)
         });
 
-        const payload = (await response.json().catch(() => null)) as
-          | {
-              error?: string;
-              user?: FormValues;
-              redirectTo?: string;
-              requiresEmailVerification?: boolean;
-            }
-          | null;
+        const payload = (await response.json().catch(() => null)) as AccountPatchResponse | null;
 
         if (!response.ok) {
           setSubmissionState({
             tone: "error",
-            message: payload?.error ?? "Não foi possível atualizar seus dados."
+            message: payload?.error ?? "Nao foi possivel atualizar seus dados."
           });
           return;
         }
 
-        const nextValues = {
+        const nextValues: FormValues = {
+          ...savedValues,
           ...values,
-          ...payload?.user
+          ...(payload?.user ?? {}),
+          opportunityDigestEnabled:
+            payload?.user?.opportunityDigestEnabled ?? values.opportunityDigestEnabled ?? false
         };
 
         setSavedValues(nextValues);
@@ -75,15 +90,16 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
           return;
         }
 
+        const warningSuffix = payload?.businessWarning ? ` ${payload.businessWarning}` : "";
         setSubmissionState({
           tone: "success",
-          message: "Dados da conta atualizados."
+          message: `Dados da conta atualizados.${warningSuffix}`
         });
         router.refresh();
       } catch {
         setSubmissionState({
           tone: "error",
-          message: "Falha de comunicação ao salvar a conta."
+          message: "Falha de comunicacao ao salvar a conta."
         });
       }
     });
@@ -94,21 +110,21 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
       <section className="space-y-4">
         <div>
           <p className="panel-label">Acesso</p>
-          <h3 className="mt-2 text-xl font-semibold">Identificação do usuário</h3>
+          <h3 className="mt-2 text-xl font-semibold">Identificacao do usuario</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Mantenha os dados do responsável atualizados para login, contato operacional e
-            comunicação com sua equipe.
+            Mantenha os dados do responsavel atualizados para login, contato operacional e
+            comunicacao com sua equipe.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Nome" error={form.formState.errors.name?.message}>
-            <Input placeholder="Responsável pela conta" {...form.register("name")} />
+            <Input placeholder="Responsavel pela conta" {...form.register("name")} />
           </Field>
           <Field label="E-mail de acesso" error={form.formState.errors.email?.message}>
             <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
           </Field>
           <Field label="Telefone" error={form.formState.errors.phone?.message}>
-            <Input placeholder="(94) 99999-9999" {...form.register("phone")} />
+            <Input placeholder="(11) 99999-9999" {...form.register("phone")} />
           </Field>
           <Field label="Cargo" error={form.formState.errors.jobTitle?.message}>
             <Input placeholder="Gestor comercial" {...form.register("jobTitle")} />
@@ -121,13 +137,13 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
           <p className="panel-label">Contato</p>
           <h3 className="mt-2 text-xl font-semibold">Dados da empresa</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Estes campos ajudam a organizar titularidade da conta, contato principal e operação do
+            Estes campos ajudam a organizar titularidade da conta, contato principal e operacao do
             cliente dentro do LicitaCheck.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Empresa" error={form.formState.errors.companyName?.message}>
-            <Input placeholder="Grupo PA" {...form.register("companyName")} />
+            <Input placeholder="Nome da empresa" {...form.register("companyName")} />
           </Field>
           <Field
             label="E-mail de faturamento"
@@ -143,18 +159,56 @@ export function AccountProfileForm({ defaultValues }: AccountProfileFormProps) {
             label="Documento de faturamento"
             error={form.formState.errors.billingDocument?.message}
           >
-            <Input placeholder="CNPJ ou CPF para cobrança" {...form.register("billingDocument")} />
+            <Input placeholder="CNPJ ou CPF para cobranca" {...form.register("billingDocument")} />
           </Field>
           <Field
-            label="Observações de faturamento"
+            label="Observacoes de faturamento"
             error={form.formState.errors.billingAddress?.message}
             className="md:col-span-2"
           >
             <Textarea
-              placeholder="Endereço, centro de custo, observações internas ou contato financeiro."
+              placeholder="Endereco, centro de custo ou contato financeiro."
               {...form.register("billingAddress")}
             />
           </Field>
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <p className="panel-label">Radar inteligente</p>
+          <h3 className="mt-2 text-xl font-semibold">CNPJ e digest semanal</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Informe o CNPJ para sincronizar CNAE e gerar recomendacoes semanais por e-mail.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="CNPJ empresarial" error={form.formState.errors.businessCnpj?.message}>
+            <Input placeholder="00.000.000/0000-00" {...form.register("businessCnpj")} />
+          </Field>
+          <Field
+            label="E-mail para digest semanal"
+            error={form.formState.errors.opportunityDigestEmail?.message}
+          >
+            <Input
+              type="email"
+              placeholder="comercial@empresa.com.br"
+              disabled={!digestEnabled}
+              {...form.register("opportunityDigestEmail")}
+            />
+          </Field>
+        </div>
+        <div className="rounded-2xl border border-border/70 bg-white/80 px-4 py-3">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border border-border"
+              {...form.register("opportunityDigestEnabled")}
+            />
+            <span className="text-sm leading-6 text-slate-700">
+              Ativar envio semanal de oportunidades alinhadas ao perfil do CNPJ.
+            </span>
+          </label>
         </div>
       </section>
 
@@ -199,7 +253,7 @@ function Field({
   label: string;
   error?: string;
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <div className={className}>

@@ -31,7 +31,7 @@ const radarLogger = logger.child({
   scope: "radar-opportunity-service"
 });
 
-const defaultModalityIds = [4, 5, 6, 7, 8, 9, 13];
+const defaultModalityIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
 const maxRemoteDownloadBytes = 12 * 1024 * 1024;
@@ -39,17 +39,43 @@ const maxExtractedArchiveBytes = 18 * 1024 * 1024;
 const maxExtractedFileBytes = 8 * 1024 * 1024;
 const remoteDownloadTimeoutMs = 12_000;
 const archiveExtractionTimeoutMs = 25_000;
-const radarPageFetchSize = 20;
-const radarRetryPageSize = 12;
-const radarPagesPerModality = 1;
-const radarRequestTimeoutMs = 7_000;
+const radarPageFetchSize = 50;
+const radarRetryPageSize = 20;
+const radarPagesPerScopeOpenDefault = 3;
+const radarPagesPerScopeOpenFocused = 6;
+const radarPagesPerScopeOpenWithKeyword = 8;
+const radarPagesPerScopePublishedDefault = 2;
+const radarPagesPerScopePublishedFocused = 4;
+const radarPagesPerScopePublishedWithKeyword = 6;
+const radarMaxUfScopesWithExpandedPages = 3;
+const radarRequestBatchSize = 6;
+const radarRequestTimeoutMs = 8_000;
 const radarSearchCacheTtlMs = 180_000;
-const radarPersistentCacheTtlMs = 1000 * 60 * 10;
+const radarPersistentCacheTtlMs = 1000 * 60 * 60 * 24;
+const radarPersistentCacheVersion = "v4";
+const radarIndexSyncStateKey = "pncp-opportunities-open";
+const radarIndexSyncPageSize = 50;
+const radarIndexSyncMaxPagesDefault = 180;
+const radarIndexSyncBatchSizeDefault = 4;
+const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
 const radarSearchCacheMaxEntries = 120;
 const trustedResolvedHostCache = new Map<string, { allowed: boolean; expiresAt: number }>();
 const trustedResolvedHostCacheTtlMs = 5 * 60 * 1000;
+const radarCityCodeCache = new Map<string, { code: number | null; expiresAt: number }>();
+const radarCityCodeCacheTtlMs = 1000 * 60 * 60 * 24;
 let lastRadarPersistentCachePruneAt = 0;
+let radarIndexSyncPromise: Promise<void> | null = null;
+let lastRadarIndexStatusCacheAt = 0;
+let lastRadarIndexSyncTriggerAt = 0;
+let lastRadarIndexStatusCache:
+  | {
+      totalRows: number;
+      lastSuccessAt: Date | null;
+      hasSuccessfulSync: boolean;
+      isFresh: boolean;
+    }
+  | null = null;
 
 const pncpModalityMatchers: Array<{
   tokens: string[];
@@ -73,7 +99,7 @@ const pncpModalityMatchers: Array<{
   },
   {
     tokens: ["leilao"],
-    modalityIds: [13]
+    modalityIds: [1, 13]
   },
   {
     tokens: ["concurso"],
@@ -82,6 +108,18 @@ const pncpModalityMatchers: Array<{
   {
     tokens: ["dialogo competitivo"],
     modalityIds: [2]
+  },
+  {
+    tokens: ["credenciamento"],
+    modalityIds: [12]
+  },
+  {
+    tokens: ["manifestacao de interesse", "manifestacao interesse"],
+    modalityIds: [10]
+  },
+  {
+    tokens: ["pre qualificacao", "prequalificacao"],
+    modalityIds: [11]
   }
 ];
 
@@ -92,6 +130,11 @@ type RadarSearchInput = {
   city?: string;
   modality?: string;
   modalities?: string[];
+  codigoModoDisputa?: number;
+  cnpj?: string;
+  codigoUnidadeAdministrativa?: string;
+  idUsuario?: number;
+  somenteAbertas?: boolean;
   daysBack: number;
   page: number;
   pageSize: number;
@@ -107,10 +150,15 @@ type PncpSearchItem = {
   numeroControlePNCP: string;
   anoCompra: number;
   sequencialCompra: number;
+  dataAtualizacao?: string;
+  dataAtualizacaoGlobal?: string;
   numeroCompra?: string;
   processo?: string;
   objetoCompra?: string;
+  modalidadeId?: number;
   modalidadeNome?: string;
+  modoDisputaId?: number;
+  modoDisputaNome?: string;
   valorTotalEstimado?: number | null;
   dataPublicacaoPncp?: string;
   dataAberturaProposta?: string;
@@ -123,6 +171,8 @@ type PncpSearchItem = {
     razaoSocial?: string;
   };
   unidadeOrgao?: {
+    codigoUnidade?: string;
+    codigoIbge?: string | number;
     ufSigla?: string;
     municipioNome?: string;
     nomeUnidade?: string;
@@ -194,11 +244,34 @@ export type RadarImportResult = {
   pncpUrl: string;
 };
 
+export type RadarIndexStatus = {
+  totalRows: number;
+  lastSuccessAt: string | null;
+  hasSuccessfulSync: boolean;
+  isFresh: boolean;
+  syncInFlight: boolean;
+};
+
 export async function searchRadarOpportunities(
   input: RadarSearchInput
 ): Promise<RadarSearchResult> {
   pruneRadarSearchCache();
+  const somenteAbertas = resolveRadarOnlyOpenFlag(input);
+  const advancedFilters = resolveRadarAdvancedFilters(input);
   const selectedModalityIds = resolveModalityIdsForRadarSearch(input);
+  const requestModalityScopes = resolveRadarRequestModalityScopes(
+    selectedModalityIds,
+    input,
+    somenteAbertas
+  );
+  const selectedUfScopes = resolveSelectedUfsForRadarSearch(input);
+  const ufQueryScopes = selectedUfScopes.length > 0 ? selectedUfScopes : [null];
+  const pagesPerScope = resolveRadarPagesPerScope(
+    input,
+    selectedUfScopes.length,
+    somenteAbertas
+  );
+  const cityIbgeCode = await resolveCityIbgeCodeForRadarSearch(input, selectedUfScopes);
 
   const cacheKey = JSON.stringify({
     query: (input.query ?? "").trim().toLowerCase(),
@@ -209,7 +282,14 @@ export async function searchRadarOpportunities(
     modalities: (input.modalities ?? [])
       .map((value) => normalizeLooseText(value))
       .sort(),
-    modalityIds: selectedModalityIds,
+    requestModalities: requestModalityScopes,
+    pagesPerScope,
+    somenteAbertas,
+    codigoModoDisputa: advancedFilters.codigoModoDisputa,
+    cnpj: advancedFilters.cnpj,
+    codigoUnidadeAdministrativa: advancedFilters.codigoUnidadeAdministrativa,
+    idUsuario: advancedFilters.idUsuario,
+    cityIbgeCode,
     daysBack: input.daysBack,
     page: input.page,
     pageSize: input.pageSize
@@ -220,12 +300,42 @@ export async function searchRadarOpportunities(
     return cached.result;
   }
 
+  const hasIdUsuarioFilter =
+    Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
+  const indexStatus = await getRadarIndexStatusCached();
+  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0 && indexStatus.lastSuccessAt) {
+    const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
+      selectedModalityIds
+    });
+
+    radarSearchCache.set(cacheKey, {
+      expiresAt: Date.now() + radarSearchCacheTtlMs,
+      result: indexedResult
+    });
+
+    if (!indexStatus.isFresh) {
+      void triggerRadarIndexSyncInBackground("stale-index-search");
+    }
+
+    return indexedResult;
+  }
+
+  void triggerRadarIndexSyncInBackground("index-not-ready-search");
+
   try {
     await pruneRadarPersistentCacheIfNeeded();
   } catch (error) {
     radarLogger.warn("Radar persistent cache prune failed.", { error });
   }
-  const persistentScope = buildRadarPersistentScope(input, selectedModalityIds);
+  const persistentScope = buildRadarPersistentScope(input, requestModalityScopes, {
+    pagesPerScope,
+    cityIbgeCode,
+    somenteAbertas,
+    codigoModoDisputa: advancedFilters.codigoModoDisputa,
+    cnpj: advancedFilters.cnpj,
+    codigoUnidadeAdministrativa: advancedFilters.codigoUnidadeAdministrativa,
+    idUsuario: advancedFilters.idUsuario
+  });
   let scopedItems: PncpSearchItem[] = [];
 
   try {
@@ -245,36 +355,56 @@ export async function searchRadarOpportunities(
     const formattedEndDate = formatPncpDate(now);
     let successfulRequests = 0;
 
-    const pageRequests = selectedModalityIds.flatMap((modalityId) =>
-      Array.from({ length: radarPagesPerModality }, (_, index) => ({
-        modalityId,
-        page: index + 1
-      }))
-    );
-
-    const responses = await Promise.all(
-      pageRequests.map(({ modalityId, page }) =>
-        fetchRadarListingPageWithRetry({
+    const pageRequests = ufQueryScopes.flatMap((selectedUf) =>
+      requestModalityScopes.flatMap((modalityId) =>
+        Array.from({ length: pagesPerScope }, (_, index) => ({
+          uf: selectedUf,
           modalityId,
-          startDate: formattedStartDate,
-          endDate: formattedEndDate,
-          page,
-          pageSize: radarPageFetchSize
-        })
-          .then((response) => {
-            successfulRequests += 1;
-            return response;
-          })
-          .catch((error) => {
-            radarLogger.warn("PNCP radar request failed for modality page.", {
-              modalityId,
-              page,
-              error
-            });
-            return { data: [] } satisfies PncpSearchResponse;
-          })
+          page: index + 1,
+          cityIbgeCode
+        }))
       )
     );
+
+    const responses: PncpSearchResponse[] = [];
+    for (let index = 0; index < pageRequests.length; index += radarRequestBatchSize) {
+      const batch = pageRequests.slice(index, index + radarRequestBatchSize);
+      const batchResponses = await Promise.all(
+        batch.map(({ uf, modalityId, page, cityIbgeCode: requestCityIbgeCode }) =>
+          fetchRadarListingPageWithRetry({
+            somenteAbertas,
+            uf,
+            modalityId,
+            startDate: formattedStartDate,
+            endDate: formattedEndDate,
+            page,
+            pageSize: radarPageFetchSize,
+            cityIbgeCode: requestCityIbgeCode,
+            codigoModoDisputa: advancedFilters.codigoModoDisputa,
+            cnpj: advancedFilters.cnpj,
+            codigoUnidadeAdministrativa: advancedFilters.codigoUnidadeAdministrativa,
+            idUsuario: advancedFilters.idUsuario
+          })
+            .then((response) => {
+              successfulRequests += 1;
+              return response;
+            })
+            .catch((error) => {
+              radarLogger.warn("PNCP radar request failed for scope page.", {
+                somenteAbertas,
+                uf,
+                modalityId,
+                page,
+                cityIbgeCode: requestCityIbgeCode,
+                error
+              });
+              return { data: [] } satisfies PncpSearchResponse;
+            })
+        )
+      );
+
+      responses.push(...batchResponses);
+    }
 
     const merged = responses.flatMap((response) => response.data ?? []);
     const deduped = dedupeByControlNumber(merged);
@@ -304,20 +434,34 @@ export async function searchRadarOpportunities(
             cacheKey: persistentScope.cacheKey,
             itemCount: scopedItems.length
           });
+        } else {
+          throw new AppError({
+            message:
+              "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
+            code: "RADAR_PNCP_UNAVAILABLE",
+            statusCode: 503,
+            exposeMessage: true
+          });
         }
       } catch (error) {
+        if (error instanceof AppError) {
+          throw error;
+        }
         radarLogger.warn("Radar stale cache fallback failed.", {
           cacheKey: persistentScope.cacheKey,
           error
+        });
+        throw new AppError({
+          message: "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
+          code: "RADAR_PNCP_UNAVAILABLE",
+          statusCode: 503,
+          exposeMessage: true
         });
       }
     }
   }
 
-  const nowTimestamp = Date.now();
-  const filtered = scopedItems.filter(
-    (item) => matchesRadarFilter(item, input) && isActiveRadarOpportunity(item, nowTimestamp)
-  );
+  const filtered = scopedItems.filter((item) => matchesRadarFilter(item, input) && isActiveRadarOpportunity(item));
   const sorted = filtered.sort((left, right) => {
     const leftDate = new Date(left.dataPublicacaoPncp ?? 0).getTime();
     const rightDate = new Date(right.dataPublicacaoPncp ?? 0).getTime();
@@ -334,12 +478,679 @@ export async function searchRadarOpportunities(
     pageSize: input.pageSize
   };
 
+  try {
+    await upsertRadarOpportunityIndexBatch(scopedItems, {
+      sourceKind: somenteAbertas ? "proposta-open" : "publicacao",
+      capturedAt: new Date()
+    });
+  } catch (error) {
+    radarLogger.warn("Failed to hydrate local radar index from scoped fetch.", { error });
+  }
+
   radarSearchCache.set(cacheKey, {
     expiresAt: Date.now() + radarSearchCacheTtlMs,
     result
   });
 
   return result;
+}
+
+export async function getRadarOpportunityIndexStatus(): Promise<RadarIndexStatus> {
+  const status = await getRadarIndexStatusCached({
+    bypassCache: true
+  });
+
+  return {
+    totalRows: status.totalRows,
+    lastSuccessAt: status.lastSuccessAt ? status.lastSuccessAt.toISOString() : null,
+    hasSuccessfulSync: status.hasSuccessfulSync,
+    isFresh: status.isFresh,
+    syncInFlight: Boolean(radarIndexSyncPromise)
+  };
+}
+
+export async function syncRadarOpportunityIndex(options?: {
+  reason?: string;
+  maxPages?: number;
+  force?: boolean;
+}) {
+  if (radarIndexSyncPromise) {
+    return radarIndexSyncPromise;
+  }
+
+  const syncPromise = runRadarOpportunityIndexSync(options ?? {}).finally(() => {
+    radarIndexSyncPromise = null;
+    lastRadarIndexStatusCache = null;
+    lastRadarIndexStatusCacheAt = 0;
+  });
+  radarIndexSyncPromise = syncPromise;
+
+  return syncPromise;
+}
+
+function triggerRadarIndexSyncInBackground(reason: string) {
+  const now = Date.now();
+  const minIntervalMs = 1000 * 60 * 2;
+
+  if (radarIndexSyncPromise) {
+    return;
+  }
+
+  if (now - lastRadarIndexSyncTriggerAt < minIntervalMs) {
+    return;
+  }
+
+  lastRadarIndexSyncTriggerAt = now;
+  void syncRadarOpportunityIndex({
+    reason
+  }).catch((error) => {
+    radarLogger.warn("Radar index background sync failed.", { reason, error });
+  });
+}
+
+async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages?: number }) {
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages);
+  const syncBatchSize = resolveRadarIndexSyncBatchSize();
+  const endDate = formatPncpDate(startedAt);
+  const sourceKind = "proposta-open";
+  let successfulPages = 0;
+  let failedPages = 0;
+  let totalItems = 0;
+  let totalPages = 1;
+
+  await prisma.radarSyncState.upsert({
+    where: {
+      key: radarIndexSyncStateKey
+    },
+    update: {
+      status: "RUNNING",
+      message: `Sincronizacao iniciada (${options.reason ?? "manual"}).`,
+      lastAttemptAt: startedAt
+    },
+    create: {
+      key: radarIndexSyncStateKey,
+      status: "RUNNING",
+      message: `Sincronizacao iniciada (${options.reason ?? "manual"}).`,
+      lastAttemptAt: startedAt
+    }
+  });
+
+  const fetchPage = async (page: number) => {
+    return fetchRadarListingPageWithRetry({
+      somenteAbertas: true,
+      uf: null,
+      modalityId: null,
+      cityIbgeCode: null,
+      startDate: endDate,
+      endDate,
+      page,
+      pageSize: radarIndexSyncPageSize,
+      codigoModoDisputa: null,
+      cnpj: null,
+      codigoUnidadeAdministrativa: null,
+      idUsuario: null
+    });
+  };
+
+  try {
+    const firstPage = await fetchPage(1);
+    const firstData = firstPage.data ?? [];
+    const firstTotalPages = Number(firstPage.totalPaginas);
+    totalPages =
+      Number.isFinite(firstTotalPages) && firstTotalPages > 0
+        ? Math.min(syncMaxPages, Math.trunc(firstTotalPages))
+        : 1;
+
+    await upsertRadarOpportunityIndexBatch(firstData, {
+      sourceKind,
+      capturedAt: startedAt
+    });
+
+    successfulPages += 1;
+    totalItems += firstData.length;
+  } catch (error) {
+    failedPages += 1;
+    await prisma.radarSyncState.upsert({
+      where: {
+        key: radarIndexSyncStateKey
+      },
+      update: {
+        status: "ERROR",
+        message: "Falha ao sincronizar pagina inicial do indice.",
+        lastErrorAt: new Date(),
+        lastAttemptAt: startedAt
+      },
+      create: {
+        key: radarIndexSyncStateKey,
+        status: "ERROR",
+        message: "Falha ao sincronizar pagina inicial do indice.",
+        lastErrorAt: new Date(),
+        lastAttemptAt: startedAt
+      }
+    });
+
+    throw error;
+  }
+
+  for (let page = 2; page <= totalPages; page += syncBatchSize) {
+    const batch = Array.from(
+      { length: Math.min(syncBatchSize, totalPages - page + 1) },
+      (_, index) => page + index
+    );
+
+    const responses = await Promise.all(
+      batch.map((currentPage) =>
+        fetchPage(currentPage)
+          .then((response) => ({
+            page: currentPage,
+            response
+          }))
+          .catch((error) => {
+            radarLogger.warn("Radar index sync page failed.", {
+              page: currentPage,
+              error
+            });
+
+            return {
+              page: currentPage,
+              response: null as PncpSearchResponse | null
+            };
+          })
+      )
+    );
+
+    for (const { page: currentPage, response } of responses) {
+      if (!response) {
+        failedPages += 1;
+        continue;
+      }
+
+      const data = response.data ?? [];
+      try {
+        await upsertRadarOpportunityIndexBatch(data, {
+          sourceKind,
+          capturedAt: startedAt
+        });
+        successfulPages += 1;
+        totalItems += data.length;
+      } catch (error) {
+        failedPages += 1;
+        radarLogger.warn("Radar index sync upsert failed.", {
+          page: currentPage,
+          error
+        });
+      }
+    }
+  }
+
+  const completedAt = new Date();
+  const fullyCompleted = failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
+
+  if (fullyCompleted) {
+    await prisma.radarOpportunityIndex.deleteMany({
+      where: {
+        sourceKind,
+        sourceCapturedAt: {
+          lt: startedAt
+        }
+      }
+    });
+  }
+
+  await prisma.radarSyncState.upsert({
+    where: {
+      key: radarIndexSyncStateKey
+    },
+    update: {
+      status: fullyCompleted ? "READY" : "PARTIAL",
+      message:
+        `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
+        ` totalItens=${totalItems} inicio=${startedAtIso}`,
+      lastIncrementalSyncAt: completedAt,
+      lastFullSyncAt: fullyCompleted ? completedAt : undefined,
+      lastSuccessAt: fullyCompleted ? completedAt : undefined,
+      lastAttemptAt: startedAt
+    },
+    create: {
+      key: radarIndexSyncStateKey,
+      status: fullyCompleted ? "READY" : "PARTIAL",
+      message:
+        `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
+        ` totalItens=${totalItems} inicio=${startedAtIso}`,
+      lastIncrementalSyncAt: completedAt,
+      lastFullSyncAt: fullyCompleted ? completedAt : null,
+      lastSuccessAt: fullyCompleted ? completedAt : null,
+      lastAttemptAt: startedAt
+    }
+  });
+}
+
+async function searchRadarOpportunitiesFromIndex(
+  input: RadarSearchInput,
+  options: {
+    selectedModalityIds: number[];
+  }
+): Promise<RadarSearchResult> {
+  const selectedUfs = resolveSelectedUfsForRadarSearch(input);
+  const normalizedQuery = normalizeLooseText(input.query);
+  const normalizedCity = normalizeLooseText(input.city);
+  const normalizedModality = normalizeLooseText(input.modality);
+  const selectedModalities = (input.modalities ?? [])
+    .map((value) => normalizeLooseText(value))
+    .filter(Boolean);
+  const selectedCnpj = String(input.cnpj ?? "").replace(/\D/g, "");
+  const selectedUnit = (input.codigoUnidadeAdministrativa ?? "").trim();
+  const selectedDispute = Number(input.codigoModoDisputa);
+  const onlyOpen = resolveRadarOnlyOpenFlag(input);
+  const hasExplicitModalityFilter =
+    Boolean(normalizedModality) || selectedModalities.length > 0;
+  const daysBackStart = new Date();
+  daysBackStart.setDate(daysBackStart.getDate() - input.daysBack);
+  const terminalStatusTokens = [
+    "encerrad",
+    "finalizad",
+    "homologad",
+    "cancelad",
+    "revogad",
+    "anulad",
+    "fracassad",
+    "desert"
+  ];
+  const whereClauses: Prisma.RadarOpportunityIndexWhereInput[] = [];
+
+  if (normalizedQuery) {
+    whereClauses.push({
+      queryTextNormalized: {
+        contains: normalizedQuery
+      }
+    });
+  }
+
+  if (selectedUfs.length > 0) {
+    whereClauses.push({
+      uf: {
+        in: selectedUfs
+      }
+    });
+  } else if (input.uf) {
+    whereClauses.push({
+      uf: input.uf.trim().toUpperCase()
+    });
+  }
+
+  if (normalizedCity) {
+    whereClauses.push({
+      cityNormalized: {
+        contains: normalizedCity
+      }
+    });
+  }
+
+  if (hasExplicitModalityFilter && options.selectedModalityIds.length > 0) {
+    whereClauses.push({
+      modalidadeId: {
+        in: options.selectedModalityIds
+      }
+    });
+  }
+
+  if (selectedCnpj.length === 14) {
+    whereClauses.push({
+      cnpj: selectedCnpj
+    });
+  }
+
+  if (selectedUnit) {
+    whereClauses.push({
+      codigoUnidadeAdministrativa: selectedUnit
+    });
+  }
+
+  if (Number.isFinite(selectedDispute) && selectedDispute >= 1 && selectedDispute <= 6) {
+    whereClauses.push({
+      modoDisputaId: Math.trunc(selectedDispute)
+    });
+  }
+
+  whereClauses.push({
+    OR: [
+      {
+        dataPublicacaoPncp: {
+          gte: daysBackStart
+        }
+      },
+      {
+        dataAberturaProposta: {
+          gte: daysBackStart
+        }
+      },
+      {
+        dataEncerramentoProposta: {
+          gte: daysBackStart
+        }
+      }
+    ]
+  });
+
+  if (onlyOpen) {
+    for (const token of terminalStatusTokens) {
+      whereClauses.push({
+        NOT: {
+          situacaoNormalized: {
+            contains: token
+          }
+        }
+      });
+    }
+  }
+
+  const where: Prisma.RadarOpportunityIndexWhereInput =
+    whereClauses.length > 0
+      ? {
+          AND: whereClauses
+        }
+      : {};
+
+  const skip = Math.max(0, (input.page - 1) * input.pageSize);
+  const take = Math.max(1, input.pageSize);
+  const [total, rows] = await prisma.$transaction([
+    prisma.radarOpportunityIndex.count({
+      where
+    }),
+    prisma.radarOpportunityIndex.findMany({
+      where,
+      orderBy: [
+        {
+          dataPublicacaoPncp: "desc"
+        },
+        {
+          dataAberturaProposta: "asc"
+        },
+        {
+          createdAt: "desc"
+        }
+      ],
+      skip,
+      take
+    })
+  ]);
+
+  return {
+    items: rows.map((item) => mapIndexedOpportunityToRadarCard(item)),
+    total,
+    page: input.page,
+    pageSize: input.pageSize
+  };
+}
+
+async function upsertRadarOpportunityIndexBatch(
+  items: PncpSearchItem[],
+  options: {
+    sourceKind: string;
+    capturedAt: Date;
+  }
+) {
+  const deduped = dedupeByControlNumber(items);
+  if (deduped.length === 0) {
+    return;
+  }
+
+  const chunkSize = 40;
+
+  for (let index = 0; index < deduped.length; index += chunkSize) {
+    const chunk = deduped.slice(index, index + chunkSize);
+    await prisma.$transaction(
+      chunk.map((item) => {
+        const mapped = mapPncpItemToRadarIndexRecord(item, options);
+        return prisma.radarOpportunityIndex.upsert({
+          where: {
+            numeroControlePncp: mapped.numeroControlePncp
+          },
+          update: mapped.data,
+          create: {
+            numeroControlePncp: mapped.numeroControlePncp,
+            ...mapped.data
+          }
+        });
+      })
+    );
+  }
+}
+
+function mapPncpItemToRadarIndexRecord(
+  item: PncpSearchItem,
+  options: {
+    sourceKind: string;
+    capturedAt: Date;
+  }
+) {
+  const numeroControlePncp = item.numeroControlePNCP.trim();
+  const agency = sanitizeShortText(
+    item.orgaoEntidade?.razaoSocial ?? item.unidadeOrgao?.nomeUnidade ?? null,
+    260
+  );
+  const city = sanitizeShortText(item.unidadeOrgao?.municipioNome ?? null, 160);
+  const uf = sanitizeShortText(item.unidadeOrgao?.ufSigla?.toUpperCase() ?? null, 2);
+  const modalidadeNome = sanitizeShortText(item.modalidadeNome ?? null, 120);
+  const situacaoCompraNome = sanitizeShortText(item.situacaoCompraNome ?? null, 120);
+  const cnpjDigits = String(item.orgaoEntidade?.cnpj ?? "").replace(/\D/g, "");
+  const codigoUnidade = sanitizeShortText(item.unidadeOrgao?.codigoUnidade ?? null, 40);
+  const queryText = [
+    item.numeroControlePNCP,
+    item.numeroCompra,
+    item.processo,
+    item.objetoCompra,
+    agency,
+    city,
+    uf,
+    modalidadeNome
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  return {
+    numeroControlePncp,
+    data: {
+      anoCompra: Number.isFinite(item.anoCompra) ? item.anoCompra : null,
+      sequencialCompra: Number.isFinite(item.sequencialCompra) ? item.sequencialCompra : null,
+      procurementNumber: sanitizeShortText(item.numeroCompra ?? null, 120),
+      processo: sanitizeShortText(item.processo ?? null, 120),
+      objetoCompra: sanitizeLongText(item.objetoCompra ?? null, 5000),
+      queryTextNormalized: normalizeLooseText(queryText),
+      agency,
+      agencyNormalized: normalizeLooseText(agency),
+      cnpj: cnpjDigits.length === 14 ? cnpjDigits : null,
+      uf,
+      city,
+      cityNormalized: normalizeLooseText(city),
+      codigoIbge: sanitizeShortText(String(item.unidadeOrgao?.codigoIbge ?? "") || null, 12),
+      codigoUnidadeAdministrativa: codigoUnidade,
+      modalidadeNome,
+      modalidadeNormalized: normalizeLooseText(modalidadeNome),
+      modalidadeId:
+        typeof item.modalidadeId === "number" && Number.isFinite(item.modalidadeId)
+          ? Math.trunc(item.modalidadeId)
+          : null,
+      modoDisputaNome: sanitizeShortText(item.modoDisputaNome ?? null, 80),
+      modoDisputaId:
+        typeof item.modoDisputaId === "number" && Number.isFinite(item.modoDisputaId)
+          ? Math.trunc(item.modoDisputaId)
+          : null,
+      situacaoCompraNome,
+      situacaoNormalized: normalizeLooseText(situacaoCompraNome),
+      valorTotalEstimado:
+        typeof item.valorTotalEstimado === "number" && Number.isFinite(item.valorTotalEstimado)
+          ? item.valorTotalEstimado
+          : null,
+      dataPublicacaoPncp: parsePncpDateTime(item.dataPublicacaoPncp),
+      dataAberturaProposta: parsePncpDateTime(item.dataAberturaProposta),
+      dataEncerramentoProposta: parsePncpDateTime(item.dataEncerramentoProposta),
+      linkSistemaOrigem: sanitizeShortText(item.linkSistemaOrigem ?? null, 1000),
+      linkProcessoEletronico: sanitizeShortText(item.linkProcessoEletronico ?? null, 1000),
+      sourceKind: options.sourceKind,
+      sourceUpdatedAt: parsePncpDateTime(item.dataAtualizacaoGlobal ?? item.dataAtualizacao),
+      sourceCapturedAt: options.capturedAt
+    }
+  };
+}
+
+async function getRadarIndexStatusCached(options?: { bypassCache?: boolean }): Promise<{
+  totalRows: number;
+  lastSuccessAt: Date | null;
+  hasSuccessfulSync: boolean;
+  isFresh: boolean;
+}> {
+  const now = Date.now();
+  const statusCacheTtlMs = 20_000;
+
+  if (
+    !options?.bypassCache &&
+    lastRadarIndexStatusCache &&
+    now - lastRadarIndexStatusCacheAt <= statusCacheTtlMs
+  ) {
+    return lastRadarIndexStatusCache;
+  }
+
+  const [totalRows, syncState] = await prisma.$transaction([
+    prisma.radarOpportunityIndex.count(),
+    prisma.radarSyncState.findUnique({
+      where: {
+        key: radarIndexSyncStateKey
+      },
+      select: {
+        lastSuccessAt: true,
+        lastFullSyncAt: true,
+        lastIncrementalSyncAt: true
+      }
+    })
+  ]);
+
+  const lastSuccessAt =
+    syncState?.lastSuccessAt ??
+    syncState?.lastFullSyncAt ??
+    syncState?.lastIncrementalSyncAt ??
+    null;
+  const freshnessMs = resolveRadarIndexFreshnessMs();
+  const isFresh = lastSuccessAt ? now - lastSuccessAt.getTime() <= freshnessMs : false;
+
+  lastRadarIndexStatusCache = {
+    totalRows,
+    lastSuccessAt,
+    hasSuccessfulSync: Boolean(lastSuccessAt),
+    isFresh
+  };
+  lastRadarIndexStatusCacheAt = now;
+
+  return lastRadarIndexStatusCache;
+}
+
+function resolveRadarIndexFreshnessMs() {
+  const rawMinutes = Number(process.env.RADAR_INDEX_STALE_MINUTES ?? "45");
+  if (!Number.isFinite(rawMinutes) || rawMinutes < 5 || rawMinutes > 24 * 60) {
+    return radarIndexFreshnessMsDefault;
+  }
+
+  return Math.trunc(rawMinutes) * 60_000;
+}
+
+function resolveRadarIndexSyncMaxPages(customMaxPages?: number) {
+  const envMax = Number(process.env.RADAR_INDEX_SYNC_MAX_PAGES ?? "");
+  const fallback =
+    Number.isFinite(envMax) && envMax >= 10 && envMax <= 3_000
+      ? Math.trunc(envMax)
+      : radarIndexSyncMaxPagesDefault;
+  const requested = Number(customMaxPages);
+
+  if (!Number.isFinite(requested) || requested < 10 || requested > 3_000) {
+    return fallback;
+  }
+
+  return Math.trunc(requested);
+}
+
+function resolveRadarIndexSyncBatchSize() {
+  const envBatch = Number(process.env.RADAR_INDEX_SYNC_BATCH_SIZE ?? "");
+  if (!Number.isFinite(envBatch) || envBatch < 1 || envBatch > 12) {
+    return radarIndexSyncBatchSizeDefault;
+  }
+
+  return Math.trunc(envBatch);
+}
+
+function parsePncpDateTime(value: string | undefined | null) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function sanitizeShortText(value: string | null, maxLength: number) {
+  if (!value) {
+    return null;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  return trimmed.slice(0, maxLength);
+}
+
+function sanitizeLongText(value: string | null, maxLength: number) {
+  if (!value) {
+    return null;
+  }
+
+  const compact = value.replace(/\s+/g, " ").trim();
+  if (!compact) {
+    return null;
+  }
+
+  return compact.slice(0, maxLength);
+}
+
+function mapIndexedOpportunityToRadarCard(item: {
+  numeroControlePncp: string;
+  procurementNumber: string | null;
+  objetoCompra: string | null;
+  agency: string | null;
+  uf: string | null;
+  city: string | null;
+  modalidadeNome: string | null;
+  valorTotalEstimado: number | null;
+  dataPublicacaoPncp: Date | null;
+  dataAberturaProposta: Date | null;
+  dataEncerramentoProposta: Date | null;
+  situacaoCompraNome: string | null;
+  linkSistemaOrigem: string | null;
+  linkProcessoEletronico: string | null;
+}) {
+  return {
+    numeroControlePncp: item.numeroControlePncp,
+    procurementNumber: item.procurementNumber,
+    caseName: buildOpportunityCaseName({
+      numeroControlePNCP: item.numeroControlePncp,
+      numeroCompra: item.procurementNumber ?? undefined,
+      objetoCompra: item.objetoCompra ?? undefined
+    }),
+    agency: item.agency ?? "Orgao nao informado",
+    uf: item.uf,
+    city: item.city,
+    modality: item.modalidadeNome,
+    objectSummary: (item.objetoCompra ?? "").slice(0, 420),
+    estimatedValue: item.valorTotalEstimado,
+    publishedAt: item.dataPublicacaoPncp?.toISOString() ?? null,
+    openingAt: item.dataAberturaProposta?.toISOString() ?? null,
+    closingAt: item.dataEncerramentoProposta?.toISOString() ?? null,
+    status: sanitizePublicStatus(item.situacaoCompraNome ?? undefined),
+    pncpUrl: buildPncpOpportunityUrl(item.numeroControlePncp),
+    processUrl: normalizeSafeExternalUrl(item.linkProcessoEletronico ?? item.linkSistemaOrigem)
+  } satisfies RadarOpportunity;
 }
 
 function pruneRadarSearchCache() {
@@ -363,20 +1174,39 @@ function pruneRadarSearchCache() {
   }
 }
 
-function buildRadarPersistentScope(input: RadarSearchInput, modalityIds: number[]) {
+function buildRadarPersistentScope(
+  input: RadarSearchInput,
+  requestModalityScopes: Array<number | null>,
+  options: {
+    pagesPerScope: number;
+    cityIbgeCode: number | null;
+    somenteAbertas: boolean;
+    codigoModoDisputa: number | null;
+    cnpj: string | null;
+    codigoUnidadeAdministrativa: string | null;
+    idUsuario: number | null;
+  }
+) {
   const ufScope = buildScopeToken(
     input.ufs?.length ? input.ufs : input.uf ? [input.uf] : [],
     (value) => value.trim().toUpperCase()
   );
-  const modalityScope = buildScopeToken(modalityIds.map((value) => String(value)), (value) =>
-    value.trim()
+  const modalityScope = buildScopeToken(
+    requestModalityScopes.map((value) => (typeof value === "number" ? String(value) : "_ALL_")),
+    (value) => value.trim()
   );
+  const scopeKind = options.somenteAbertas ? "OPEN" : "PUBLISHED";
 
   return {
     ufScope,
     modalityScope,
     daysBack: input.daysBack,
-    cacheKey: `UF:${ufScope}|MOD:${modalityScope}|DAYS:${input.daysBack}`
+    cacheKey:
+      `${radarPersistentCacheVersion}|UF:${ufScope}|MOD:${modalityScope}|DAYS:${input.daysBack}` +
+      `|DEPTH:${options.pagesPerScope}|CITY:${options.cityIbgeCode ?? "ALL"}` +
+      `|KIND:${scopeKind}|DISPUTE:${options.codigoModoDisputa ?? "ALL"}` +
+      `|CNPJ:${options.cnpj ?? "ALL"}|UNIT:${options.codigoUnidadeAdministrativa ?? "ALL"}` +
+      `|USER:${options.idUsuario ?? "ALL"}`
   };
 }
 
@@ -423,27 +1253,245 @@ function resolveModalityIdsForRadarSearch(input: RadarSearchInput) {
   return [...resolved].sort((left, right) => left - right);
 }
 
+function resolveRadarOnlyOpenFlag(input: RadarSearchInput) {
+  return input.somenteAbertas !== false;
+}
+
+function resolveRadarRequestModalityScopes(
+  selectedModalityIds: number[],
+  input: RadarSearchInput,
+  somenteAbertas: boolean
+) {
+  const hasExplicitModalityFilter =
+    Boolean((input.modality ?? "").trim()) ||
+    Boolean(input.modalities?.some((value) => value.trim().length > 0));
+
+  if (somenteAbertas && !hasExplicitModalityFilter) {
+    return [null];
+  }
+
+  return selectedModalityIds.map((value) => value);
+}
+
+function resolveRadarAdvancedFilters(input: RadarSearchInput) {
+  const rawCnpj = String(input.cnpj ?? "").replace(/\D/g, "");
+  const rawUnit = (input.codigoUnidadeAdministrativa ?? "").trim();
+  const rawUserId = Number(input.idUsuario);
+  const rawDispute = Number(input.codigoModoDisputa);
+
+  return {
+    codigoModoDisputa:
+      Number.isFinite(rawDispute) && rawDispute >= 1 && rawDispute <= 6
+        ? Math.trunc(rawDispute)
+        : null,
+    cnpj: rawCnpj.length === 14 ? rawCnpj : null,
+    codigoUnidadeAdministrativa: rawUnit.length > 0 ? rawUnit : null,
+    idUsuario:
+      Number.isFinite(rawUserId) && rawUserId > 0 ? Math.trunc(rawUserId) : null
+  };
+}
+
+function resolveSelectedUfsForRadarSearch(input: RadarSearchInput) {
+  const candidateUfs = input.ufs?.length ? input.ufs : input.uf ? [input.uf] : [];
+  const normalized = [...new Set(candidateUfs.map((value) => value.trim().toUpperCase()))].filter(
+    (value) => /^[A-Z]{2}$/.test(value)
+  );
+
+  return normalized;
+}
+
+async function resolveCityIbgeCodeForRadarSearch(
+  input: RadarSearchInput,
+  selectedUfs: string[]
+) {
+  const normalizedCity = normalizeLooseText(input.city);
+
+  if (!normalizedCity) {
+    return null;
+  }
+
+  const selectedUf =
+    selectedUfs.length === 1
+      ? selectedUfs[0]
+      : selectedUfs.length === 0 && input.uf
+        ? input.uf.trim().toUpperCase()
+        : null;
+
+  if (!selectedUf || !/^[A-Z]{2}$/.test(selectedUf)) {
+    return null;
+  }
+
+  const cacheKey = `${selectedUf}|${normalizedCity}`;
+  const cached = radarCityCodeCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.code;
+  }
+
+  type IbgeCityItem = {
+    id?: number;
+    nome?: string;
+  };
+
+  try {
+    const response = await fetch(
+      `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${selectedUf}/municipios`,
+      {
+        method: "GET",
+        cache: "no-store",
+        signal: AbortSignal.timeout(8_000)
+      }
+    );
+
+    if (!response.ok) {
+      radarCityCodeCache.set(cacheKey, {
+        code: null,
+        expiresAt: Date.now() + radarCityCodeCacheTtlMs
+      });
+      return null;
+    }
+
+    const data = (await response.json()) as IbgeCityItem[];
+    const exact = data.find(
+      (city) =>
+        typeof city.id === "number" &&
+        normalizeLooseText(city.nome) === normalizedCity
+    );
+    const partial = exact
+      ? null
+      : data.find(
+          (city) =>
+            typeof city.id === "number" &&
+            normalizeLooseText(city.nome).includes(normalizedCity)
+        );
+    const code = exact?.id ?? partial?.id ?? null;
+
+    radarCityCodeCache.set(cacheKey, {
+      code,
+      expiresAt: Date.now() + radarCityCodeCacheTtlMs
+    });
+
+    return code;
+  } catch {
+    return null;
+  }
+}
+
+function resolveRadarPagesPerScope(
+  input: RadarSearchInput,
+  selectedUfCount: number,
+  somenteAbertas: boolean
+) {
+  const hasKeyword = Boolean((input.query ?? "").trim());
+  const hasCity = Boolean((input.city ?? "").trim());
+  const hasModalityFilter =
+    Boolean((input.modality ?? "").trim()) ||
+    Boolean(input.modalities?.some((value) => value.trim().length > 0));
+  const hasAdvancedFilter =
+    Boolean((input.cnpj ?? "").trim()) ||
+    Boolean((input.codigoUnidadeAdministrativa ?? "").trim()) ||
+    Number.isFinite(Number(input.idUsuario)) ||
+    Number.isFinite(Number(input.codigoModoDisputa));
+
+  if (somenteAbertas) {
+    if (hasKeyword || hasCity) {
+      return radarPagesPerScopeOpenWithKeyword;
+    }
+
+    if (selectedUfCount > 0 || hasModalityFilter || hasAdvancedFilter) {
+      return radarPagesPerScopeOpenFocused;
+    }
+
+    return radarPagesPerScopeOpenDefault;
+  }
+
+  if (selectedUfCount > radarMaxUfScopesWithExpandedPages) {
+    return radarPagesPerScopePublishedDefault;
+  }
+
+  if (hasKeyword || hasCity) {
+    return radarPagesPerScopePublishedWithKeyword;
+  }
+
+  if (selectedUfCount > 0 || hasModalityFilter || hasAdvancedFilter) {
+    return radarPagesPerScopePublishedFocused;
+  }
+
+  return radarPagesPerScopePublishedDefault;
+}
+
 function buildRadarPncpSearchUrl(input: {
-  modalityId: number;
+  somenteAbertas: boolean;
+  uf: string | null;
+  modalityId: number | null;
+  cityIbgeCode?: number | null;
   startDate: string;
   endDate: string;
   page: number;
   pageSize: number;
+  codigoModoDisputa?: number | null;
+  cnpj?: string | null;
+  codigoUnidadeAdministrativa?: string | null;
+  idUsuario?: number | null;
 }) {
-  return `https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao` +
-    `?dataInicial=${input.startDate}` +
-    `&dataFinal=${input.endDate}` +
-    `&pagina=${input.page}` +
-    `&tamanhoPagina=${input.pageSize}` +
-    `&codigoModalidadeContratacao=${input.modalityId}`;
+  if (!input.somenteAbertas && typeof input.modalityId !== "number") {
+    throw new Error("A modalidade e obrigatoria para consulta de publicacao no PNCP.");
+  }
+
+  const params = new URLSearchParams();
+  params.set("dataFinal", input.endDate);
+  params.set("pagina", String(input.page));
+  params.set("tamanhoPagina", String(input.pageSize));
+
+  if (!input.somenteAbertas) {
+    params.set("dataInicial", input.startDate);
+  }
+
+  if (typeof input.modalityId === "number") {
+    params.set("codigoModalidadeContratacao", String(input.modalityId));
+  }
+
+  if (!input.somenteAbertas && typeof input.codigoModoDisputa === "number") {
+    params.set("codigoModoDisputa", String(input.codigoModoDisputa));
+  }
+
+  if (input.uf) {
+    params.set("uf", input.uf);
+  }
+
+  if (typeof input.cityIbgeCode === "number" && Number.isFinite(input.cityIbgeCode)) {
+    params.set("codigoMunicipioIbge", String(input.cityIbgeCode));
+  }
+
+  if (input.cnpj) {
+    params.set("cnpj", input.cnpj);
+  }
+
+  if (input.codigoUnidadeAdministrativa) {
+    params.set("codigoUnidadeAdministrativa", input.codigoUnidadeAdministrativa);
+  }
+
+  if (typeof input.idUsuario === "number" && Number.isFinite(input.idUsuario)) {
+    params.set("idUsuario", String(input.idUsuario));
+  }
+
+  const endpoint = input.somenteAbertas ? "proposta" : "publicacao";
+  return `https://pncp.gov.br/api/consulta/v1/contratacoes/${endpoint}?${params.toString()}`;
 }
 
 async function fetchRadarListingPageWithRetry(input: {
-  modalityId: number;
+  somenteAbertas: boolean;
+  uf: string | null;
+  modalityId: number | null;
+  cityIbgeCode?: number | null;
   startDate: string;
   endDate: string;
   page: number;
   pageSize: number;
+  codigoModoDisputa?: number | null;
+  cnpj?: string | null;
+  codigoUnidadeAdministrativa?: string | null;
+  idUsuario?: number | null;
 }) {
   const pageSizes = [...new Set([input.pageSize, radarRetryPageSize])];
   let lastError: unknown = null;
@@ -560,6 +1608,11 @@ function matchesRadarScopeFilter(item: PncpSearchItem, input: RadarSearchInput) 
   const selectedUfs = new Set((input.ufs ?? []).map((value) => value.trim().toUpperCase()));
   const selectedModalities = (input.modalities ?? []).map((value) => normalizeLooseText(value));
   const uf = (item.unidadeOrgao?.ufSigla ?? "").toUpperCase();
+  const selectedCnpj = String(input.cnpj ?? "").replace(/\D/g, "");
+  const itemCnpj = String(item.orgaoEntidade?.cnpj ?? "").replace(/\D/g, "");
+  const selectedUnit = (input.codigoUnidadeAdministrativa ?? "").trim();
+  const itemUnit = (item.unidadeOrgao?.codigoUnidade ?? "").trim();
+  const selectedDispute = Number(input.codigoModoDisputa);
 
   if (selectedUfs.size > 0) {
     if (!selectedUfs.has(uf)) {
@@ -578,6 +1631,23 @@ function matchesRadarScopeFilter(item: PncpSearchItem, input: RadarSearchInput) 
       return false;
     }
   } else if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
+    return false;
+  }
+
+  if (selectedCnpj.length > 0 && itemCnpj !== selectedCnpj) {
+    return false;
+  }
+
+  if (selectedUnit.length > 0 && itemUnit !== selectedUnit) {
+    return false;
+  }
+
+  if (
+    Number.isFinite(selectedDispute) &&
+    selectedDispute >= 1 &&
+    selectedDispute <= 6 &&
+    item.modoDisputaId !== selectedDispute
+  ) {
     return false;
   }
 
@@ -733,7 +1803,7 @@ function dedupeByControlNumber(items: PncpSearchItem[]) {
   return [...map.values()];
 }
 
-function isActiveRadarOpportunity(item: PncpSearchItem, nowTimestamp: number) {
+function isActiveRadarOpportunity(item: PncpSearchItem) {
   const status = normalizeLooseText(item.situacaoCompraNome);
   const terminalStatusTokens = [
     "encerrad",
@@ -750,26 +1820,7 @@ function isActiveRadarOpportunity(item: PncpSearchItem, nowTimestamp: number) {
     return false;
   }
 
-  const closingTimestamp = parseDateTimestamp(item.dataEncerramentoProposta);
-  if (closingTimestamp != null) {
-    return closingTimestamp >= nowTimestamp;
-  }
-
-  const openingTimestamp = parseDateTimestamp(item.dataAberturaProposta);
-  if (openingTimestamp != null) {
-    return openingTimestamp >= nowTimestamp;
-  }
-
   return true;
-}
-
-function parseDateTimestamp(value: string | undefined | null) {
-  if (!value) {
-    return null;
-  }
-
-  const timestamp = new Date(value).getTime();
-  return Number.isNaN(timestamp) ? null : timestamp;
 }
 
 function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
@@ -782,6 +1833,11 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   const selectedUfs = new Set((input.ufs ?? []).map((value) => value.trim().toUpperCase()));
   const selectedModalities = (input.modalities ?? []).map((value) => normalizeLooseText(value));
   const uf = (item.unidadeOrgao?.ufSigla ?? "").toUpperCase();
+  const selectedCnpj = String(input.cnpj ?? "").replace(/\D/g, "");
+  const itemCnpj = String(item.orgaoEntidade?.cnpj ?? "").replace(/\D/g, "");
+  const selectedUnit = (input.codigoUnidadeAdministrativa ?? "").trim();
+  const itemUnit = (item.unidadeOrgao?.codigoUnidade ?? "").trim();
+  const selectedDispute = Number(input.codigoModoDisputa);
 
   if (
     normalizedQuery &&
@@ -813,6 +1869,23 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
       return false;
     }
   } else if (input.modality && !normalizedModality.includes(normalizeLooseText(input.modality))) {
+    return false;
+  }
+
+  if (selectedCnpj.length > 0 && itemCnpj !== selectedCnpj) {
+    return false;
+  }
+
+  if (selectedUnit.length > 0 && itemUnit !== selectedUnit) {
+    return false;
+  }
+
+  if (
+    Number.isFinite(selectedDispute) &&
+    selectedDispute >= 1 &&
+    selectedDispute <= 6 &&
+    item.modoDisputaId !== selectedDispute
+  ) {
     return false;
   }
 

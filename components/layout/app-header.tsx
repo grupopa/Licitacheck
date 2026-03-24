@@ -24,11 +24,13 @@ function getShortName(name: string) {
 export function AppHeader({
   userName,
   planKey,
-  isAdmin
+  isAdmin,
+  pageTitle
 }: {
   userName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   isAdmin: boolean;
+  pageTitle?: string;
 }) {
   const actionButtonClass =
     "h-10 border-slate-200 bg-white text-slate-900 shadow-none hover:border-primary hover:bg-primary hover:text-primary-foreground";
@@ -36,13 +38,11 @@ export function AppHeader({
 
   return (
     <header className="surface-strong sticky top-4 z-20 flex flex-wrap items-center justify-between gap-3 px-4 py-3 print:hidden lg:px-5">
-      <div className="min-w-0">
-        <h1 className="truncate text-xl font-semibold md:text-2xl">
-          Central de análise de licitações
-        </h1>
+      <div className="min-w-0 flex-1">
+        {pageTitle ? <h1 className="truncate text-xl font-semibold md:text-2xl">{pageTitle}</h1> : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
         <Button asChild variant="outline" className="h-10 rounded-[16px] px-3 shadow-none">
           <Link href="/account" className="min-w-0 gap-2.5">
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">

@@ -19,6 +19,8 @@
     "prisma:push": "prisma db push --skip-generate",
     "prisma:seed": "tsx prisma/seed.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
+    "radar:prewarm": "tsx scripts/radar-prewarm-cache.ts",
+    "radar:digest": "tsx scripts/send-weekly-opportunity-digest.ts",
     "setup": "npm run prisma:push",
     "setup:demo": "npm run prisma:push && npm run prisma:seed"
   },

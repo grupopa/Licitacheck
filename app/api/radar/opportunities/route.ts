@@ -5,6 +5,23 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { searchRadarOpportunities } from "@/server/services/radar/radar-opportunity-service";
 
+function parseBooleanQuery(value: string | null) {
+  if (value == null) {
+    return undefined;
+  }
+
+  const normalized = value.trim().toLowerCase();
+  if (["0", "false", "nao", "não", "off", "no"].includes(normalized)) {
+    return false;
+  }
+
+  if (["1", "true", "sim", "on", "yes"].includes(normalized)) {
+    return true;
+  }
+
+  return undefined;
+}
+
 export async function GET(request: Request) {
   try {
     await requireCurrentUserForApi(request);
@@ -32,6 +49,12 @@ export async function GET(request: Request) {
       city: searchParams.get("city") ?? undefined,
       modality: searchParams.get("modality") ?? undefined,
       modalities: rawModalities.length > 0 ? rawModalities : undefined,
+      codigoModoDisputa: searchParams.get("codigoModoDisputa") ?? undefined,
+      cnpj: searchParams.get("cnpj") ?? undefined,
+      codigoUnidadeAdministrativa:
+        searchParams.get("codigoUnidadeAdministrativa") ?? undefined,
+      idUsuario: searchParams.get("idUsuario") ?? undefined,
+      somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
       daysBack: searchParams.get("daysBack") ?? undefined,
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined

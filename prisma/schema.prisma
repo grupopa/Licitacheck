@@ -168,7 +168,10 @@ model User {
   checkoutSessions        BillingCheckoutSession[]
   billingWebhookEvents    BillingWebhookEvent[]
   radarPreference         RadarPreference?
+  businessProfile         UserBusinessProfile?
+  radarDigestLogs         RadarOpportunityDigestLog[]
   emailVerificationTokens EmailVerificationToken[]
+  assistantMessages       AnalysisAssistantMessage[]
 }
 
 model UserSession {
@@ -227,7 +230,7 @@ model RadarPreference {
   ufs        String[] @default([])
   modalities String[] @default([])
   city       String?
-  daysBack   Int      @default(21)
+  daysBack   Int      @default(365)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -249,6 +252,108 @@ model RadarSearchCache {
 
   @@index([ufScope, modalityScope, daysBack, expiresAt])
   @@index([expiresAt])
+}
+
+model UserBusinessProfile {
+  id                           String                     @id @default(cuid())
+  userId                       String                     @unique
+  cnpj                         String
+  companyName                  String?
+  tradeName                    String?
+  primaryCnaeCode              String?
+  primaryCnaeDescription       String?
+  secondaryCnaeCodes           String[]                   @default([])
+  secondaryCnaeDescriptions    String[]                   @default([])
+  keywordHints                 String[]                   @default([])
+  opportunityDigestEnabled     Boolean                    @default(false)
+  opportunityDigestEmail       String?
+  lastCnpjSyncAt               DateTime?
+  lastDigestSentAt             DateTime?
+  createdAt                    DateTime                   @default(now())
+  updatedAt                    DateTime                   @updatedAt
+  user                         User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digestLogs                   RadarOpportunityDigestLog[]
+
+  @@index([cnpj])
+  @@index([opportunityDigestEnabled, lastDigestSentAt])
+}
+
+model RadarOpportunityDigestLog {
+  id                        String               @id @default(cuid())
+  userId                    String
+  businessProfileId         String?
+  weekKey                   String
+  recipientEmail            String
+  opportunityControlNumbers String[]             @default([])
+  itemCount                 Int                  @default(0)
+  sourceSnapshot            Json?
+  sentAt                    DateTime             @default(now())
+  createdAt                 DateTime             @default(now())
+  user                      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessProfile           UserBusinessProfile? @relation(fields: [businessProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, weekKey])
+  @@index([weekKey, sentAt])
+}
+
+model RadarOpportunityIndex {
+  id                          String   @id @default(cuid())
+  numeroControlePncp          String   @unique
+  anoCompra                   Int?
+  sequencialCompra            Int?
+  procurementNumber           String?
+  processo                    String?
+  objetoCompra                String?
+  queryTextNormalized         String?
+  agency                      String?
+  agencyNormalized            String?
+  cnpj                        String?
+  uf                          String?
+  city                        String?
+  cityNormalized              String?
+  codigoIbge                  String?
+  codigoUnidadeAdministrativa String?
+  modalidadeNome              String?
+  modalidadeNormalized        String?
+  modalidadeId                Int?
+  modoDisputaNome             String?
+  modoDisputaId               Int?
+  situacaoCompraNome          String?
+  situacaoNormalized          String?
+  valorTotalEstimado          Float?
+  dataPublicacaoPncp          DateTime?
+  dataAberturaProposta        DateTime?
+  dataEncerramentoProposta    DateTime?
+  linkSistemaOrigem           String?
+  linkProcessoEletronico      String?
+  sourceKind                  String?
+  sourceUpdatedAt             DateTime?
+  sourceCapturedAt            DateTime @default(now())
+  indexedAt                   DateTime @updatedAt
+  createdAt                   DateTime @default(now())
+
+  @@index([uf, dataPublicacaoPncp])
+  @@index([cityNormalized])
+  @@index([modalidadeId, dataPublicacaoPncp])
+  @@index([modoDisputaId])
+  @@index([cnpj])
+  @@index([codigoUnidadeAdministrativa])
+  @@index([dataAberturaProposta])
+  @@index([dataEncerramentoProposta])
+  @@index([sourceCapturedAt])
+}
+
+model RadarSyncState {
+  key                 String   @id
+  status              String?
+  message             String?
+  lastFullSyncAt      DateTime?
+  lastIncrementalSyncAt DateTime?
+  lastAttemptAt       DateTime?
+  lastSuccessAt       DateTime?
+  lastErrorAt         DateTime?
+  updatedAt           DateTime @updatedAt
+  createdAt           DateTime @default(now())
 }
 
 model Analysis {
@@ -274,6 +379,7 @@ model Analysis {
   extractedRequirements ExtractedRequirement[]
   requirementMatches    RequirementMatch[]
   generatedReports      GeneratedReport[]
+  assistantMessages     AnalysisAssistantMessage[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
@@ -454,6 +560,24 @@ model EmailVerificationToken {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+model AnalysisAssistantMessage {
+  id               String   @id @default(cuid())
+  analysisId       String
+  userId           String
+  provider         String
+  model            String?
+  question         String
+  responseSnapshot Json
+  warning          String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  analysis         Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, createdAt])
+  @@index([userId, createdAt])
 }
 
 model BillingCheckoutSession {

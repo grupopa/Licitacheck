@@ -154,7 +154,7 @@ export default async function LandingPage() {
       <SiteHeader isAuthenticated={Boolean(currentUser)} />
 
       <main className="pb-14">
-        <section className="mx-auto max-w-[1240px] px-4 pt-4 sm:px-6 lg:px-8">
+        <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
             <div className="inline-flex items-center gap-2">
               <BadgeCheck className="h-4 w-4" />
@@ -166,7 +166,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto grid max-w-[1240px] gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[1.06fr_0.94fr] lg:px-8 lg:pb-14 lg:pt-8">
+        <section className="grid w-full gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[1.06fr_0.94fr] lg:px-8 lg:pb-14 lg:pt-8">
           <div className="space-y-6">
             <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/88 px-4 py-2 text-sm text-slate-700 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.42)]">
               <BadgeCheck className="h-4 w-4 text-success" />
@@ -246,7 +246,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="produto" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section id="produto" className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 max-w-3xl">
             <p className="panel-label">Produto</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
@@ -280,7 +280,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="novidades" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section id="novidades" className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 max-w-3xl">
             <p className="panel-label">Arsenal operacional</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
@@ -301,7 +301,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="fluxo" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section id="fluxo" className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 max-w-3xl">
             <p className="panel-label">Como funciona</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
@@ -358,7 +358,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 max-w-3xl">
             <p className="panel-label">Resultados</p>
             <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
@@ -384,7 +384,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section id="precos" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section id="precos" className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <p className="panel-label">Precos</p>
@@ -414,7 +414,7 @@ export default async function LandingPage() {
           <p className="mt-4 text-sm leading-6 text-muted-foreground">{pricingFootnote}</p>
         </section>
 
-        <section id="faq" className="mx-auto max-w-[1240px] px-4 py-10 sm:px-6 lg:px-8">
+        <section id="faq" className="w-full px-4 py-10 sm:px-6 lg:px-8">
           <div className="grid gap-5 lg:grid-cols-2">
             <FaqCard
               question="O sistema entrega parecer juridico definitivo?"

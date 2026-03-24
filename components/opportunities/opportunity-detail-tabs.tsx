@@ -5,6 +5,7 @@ import { FileText, LineChart, ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
+import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
@@ -91,6 +92,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
         <TabsTrigger value="qualification">Habilitacao</TabsTrigger>
         <TabsTrigger value="strategy">Estrategia</TabsTrigger>
+        <TabsTrigger value="assistant">Assistente</TabsTrigger>
         <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 
@@ -569,6 +571,15 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             </CardContent>
           </Card>
         </div>
+      </TabsContent>
+
+      <TabsContent value="assistant" className="space-y-5">
+        <SectionIntro
+          eyebrow="Assistente de linguagem natural"
+          title="Pergunte sobre o edital e a estrategia"
+          description="Use linguagem livre para gerar checklist documental, pendencias, riscos e proximos passos da oportunidade."
+        />
+        <AnalysisAssistantPanel analysisId={analysis.id} analysisKind={analysis.kind} />
       </TabsContent>
 
       <TabsContent value="report" className="space-y-5">

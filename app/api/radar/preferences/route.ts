@@ -39,7 +39,7 @@ export async function GET(request: Request) {
           ufs: preference?.ufs ?? [],
           modalities: preference?.modalities ?? [],
           city: preference?.city ?? "",
-          daysBack: preference?.daysBack ?? 21
+          daysBack: preference?.daysBack ?? 365
         }
       },
       {

@@ -80,6 +80,11 @@ type RadarSearchSnapshot = {
   city: string;
   modality: string;
   daysBack: string;
+  codigoModoDisputa: string;
+  cnpj: string;
+  codigoUnidadeAdministrativa: string;
+  idUsuario: string;
+  somenteAbertas: boolean;
   ufs: string[];
   modalities: string[];
 };
@@ -96,16 +101,22 @@ const defaultPreferences: RadarPreferences = {
   ufs: [],
   modalities: [],
   city: "",
-  daysBack: 21
+  daysBack: 365
 };
 
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 const radarModalityOptions = [
   "Pregao Eletronico",
+  "Pregao Presencial",
   "Concorrencia",
   "Dispensa",
   "Inexigibilidade",
+  "Credenciamento",
+  "Manifestacao de Interesse",
+  "Pre-qualificacao",
+  "Leilao Eletronico",
+  "Leilao Presencial",
   "Leilao",
   "Concurso",
   "Dialogo Competitivo"
@@ -134,6 +145,16 @@ const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
   { value: "agency_az", label: "Orgao (A-Z)" }
 ];
 
+const disputaOptions: Array<{ value: string; label: string }> = [
+  { value: "", label: "Todos os modos" },
+  { value: "1", label: "Aberto" },
+  { value: "2", label: "Fechado" },
+  { value: "3", label: "Aberto-Fechado" },
+  { value: "4", label: "Dispensa com Disputa" },
+  { value: "5", label: "Nao se aplica" },
+  { value: "6", label: "Fechado-Aberto" }
+];
+
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -147,7 +168,12 @@ export function RadarOpportunitiesPanel() {
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
   const [modality, setModality] = useState("");
-  const daysBack = "21";
+  const [codigoModoDisputa, setCodigoModoDisputa] = useState("");
+  const [cnpj, setCnpj] = useState("");
+  const [codigoUnidadeAdministrativa, setCodigoUnidadeAdministrativa] = useState("");
+  const [idUsuario, setIdUsuario] = useState("");
+  const [somenteAbertas, setSomenteAbertas] = useState(true);
+  const daysBack = "365";
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("recent");
@@ -194,6 +220,10 @@ export function RadarOpportunitiesPanel() {
 
     return Math.max(1, Math.ceil(visibleTotal / pageSize));
   }, [pageSize, visibleTotal]);
+  const availablePages = useMemo(
+    () => Array.from({ length: totalPages }, (_, index) => index + 1),
+    [totalPages]
+  );
 
   const filteredCitySuggestions = useMemo(() => {
     const normalizedCity = normalizeCityText(city);
@@ -343,7 +373,12 @@ export function RadarOpportunitiesPanel() {
       uf: uf.trim().toUpperCase(),
       city: city.trim(),
       modality: modality.trim(),
-      daysBack: daysBack.trim() || "21",
+      daysBack: daysBack.trim() || "365",
+      codigoModoDisputa: codigoModoDisputa.trim(),
+      cnpj: cnpj.trim(),
+      codigoUnidadeAdministrativa: codigoUnidadeAdministrativa.trim(),
+      idUsuario: idUsuario.trim(),
+      somenteAbertas,
       ufs: [],
       modalities: []
     };
@@ -351,7 +386,7 @@ export function RadarOpportunitiesPanel() {
     if (mode === "preferencias") {
       snapshot.query = preferences.keywords.trim();
       snapshot.city = preferences.city.trim();
-      snapshot.daysBack = String(preferences.daysBack || 21);
+      snapshot.daysBack = String(preferences.daysBack || 365);
       snapshot.ufs = preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean);
       snapshot.modalities = preferences.modalities.map((value) => value.trim()).filter(Boolean);
       snapshot.uf = "";
@@ -409,6 +444,23 @@ export function RadarOpportunitiesPanel() {
       }
     }
 
+    if (snapshot.codigoModoDisputa) {
+      params.set("codigoModoDisputa", snapshot.codigoModoDisputa);
+    }
+
+    if (snapshot.cnpj) {
+      params.set("cnpj", snapshot.cnpj);
+    }
+
+    if (snapshot.codigoUnidadeAdministrativa) {
+      params.set("codigoUnidadeAdministrativa", snapshot.codigoUnidadeAdministrativa);
+    }
+
+    if (snapshot.idUsuario) {
+      params.set("idUsuario", snapshot.idUsuario);
+    }
+
+    params.set("somenteAbertas", snapshot.somenteAbertas ? "1" : "0");
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
     params.set("pageSize", mode === "top50" ? "50" : "12");
@@ -750,6 +802,73 @@ export function RadarOpportunitiesPanel() {
               </>
             ) : null}
 
+            {filterMode !== "favoritos" ? (
+              <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/20 p-2.5">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  PNCP oficial
+                </p>
+
+                <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-input/90"
+                    checked={somenteAbertas}
+                    onChange={(event) => setSomenteAbertas(event.target.checked)}
+                  />
+                  Somente propostas em aberto
+                </label>
+
+                <Label htmlFor="radar-disputa" className="text-xs">
+                  Modo de disputa
+                </Label>
+                <select
+                  id="radar-disputa"
+                  className="h-11 w-full rounded-[18px] border border-input/90 bg-white/90 px-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  value={codigoModoDisputa}
+                  disabled={somenteAbertas}
+                  onChange={(event) => setCodigoModoDisputa(event.target.value)}
+                >
+                  {disputaOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+
+                <Label htmlFor="radar-cnpj" className="text-xs">
+                  CNPJ do orgao (opcional)
+                </Label>
+                <Input
+                  id="radar-cnpj"
+                  placeholder="Ex.: 00123456000199"
+                  value={cnpj}
+                  onChange={(event) => setCnpj(event.target.value)}
+                />
+
+                <Label htmlFor="radar-unidade" className="text-xs">
+                  Codigo unidade administrativa
+                </Label>
+                <Input
+                  id="radar-unidade"
+                  placeholder="Ex.: 986001"
+                  value={codigoUnidadeAdministrativa}
+                  onChange={(event) => setCodigoUnidadeAdministrativa(event.target.value)}
+                />
+
+                <Label htmlFor="radar-id-usuario" className="text-xs">
+                  ID usuario PNCP
+                </Label>
+                <Input
+                  id="radar-id-usuario"
+                  type="number"
+                  min={1}
+                  placeholder="Ex.: 123456"
+                  value={idUsuario}
+                  onChange={(event) => setIdUsuario(event.target.value)}
+                />
+              </div>
+            ) : null}
+
             {filterMode === "favoritos" ? (
               <p className="text-xs text-muted-foreground">
                 Exibindo oportunidades que voce marcou como favoritas.
@@ -848,7 +967,7 @@ export function RadarOpportunitiesPanel() {
                   onChange={(event) =>
                     setPreferences((current) => ({
                       ...current,
-                      daysBack: Number(event.target.value) || 21
+                      daysBack: Number(event.target.value) || 365
                     }))
                   }
                 />
@@ -951,7 +1070,7 @@ export function RadarOpportunitiesPanel() {
             />
           ) : null}
 
-          <div className="grid gap-3 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
             {sortedVisibleItems.map((item) => {
               const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
@@ -1049,11 +1168,11 @@ export function RadarOpportunitiesPanel() {
           </div>
 
           {filterMode !== "favoritos" && !isTop50Mode && visibleTotal > pageSize ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
+            <div className="space-y-2 border-t border-border/70 pt-3">
               <p className="text-sm text-muted-foreground">
                 Pagina {response.page} de {totalPages}
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -1070,6 +1189,20 @@ export function RadarOpportunitiesPanel() {
                 >
                   Proxima
                 </Button>
+              </div>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {availablePages.map((pageNumber) => (
+                  <Button
+                    key={pageNumber}
+                    variant={response.page === pageNumber ? "default" : "outline"}
+                    size="sm"
+                    className="min-w-10"
+                    disabled={isPending}
+                    onClick={() => setPage(pageNumber)}
+                  >
+                    {pageNumber}
+                  </Button>
+                ))}
               </div>
             </div>
           ) : null}
@@ -1286,7 +1419,7 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
     daysBack:
       Number.isFinite(normalizedDaysBack) && normalizedDaysBack >= 1 && normalizedDaysBack <= 365
         ? Math.trunc(normalizedDaysBack)
-        : 21
+        : 365
   };
 }
 
