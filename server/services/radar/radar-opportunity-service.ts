@@ -714,7 +714,8 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
 
   const completedAt = new Date();
   const fullyCompleted = failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
-  const hasSuccessfulSync = failedPages === 0 && successfulPages > 0;
+  const hasSuccessfulSync = successfulPages > 0;
+  const syncStatus = failedPages === 0 ? "READY" : "PARTIAL";
 
   if (fullyCompleted) {
     await prisma.radarOpportunityIndex.deleteMany({
@@ -732,7 +733,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
       key: radarIndexSyncStateKey
     },
     update: {
-      status: hasSuccessfulSync ? "READY" : "PARTIAL",
+      status: syncStatus,
       message:
         `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
         ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
@@ -743,7 +744,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     },
     create: {
       key: radarIndexSyncStateKey,
-      status: hasSuccessfulSync ? "READY" : "PARTIAL",
+      status: syncStatus,
       message:
         `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
         ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
