@@ -51,11 +51,12 @@ const radarMaxUfScopesWithExpandedPages = 3;
 const radarRequestBatchSize = 6;
 const radarRequestTimeoutMs = 8_000;
 const radarSearchCacheTtlMs = 180_000;
-const radarPersistentCacheTtlMs = 1000 * 60 * 60 * 24;
+const radarPersistentCacheOpenTtlMs = 1000 * 60 * 20;
+const radarPersistentCachePublishedTtlMs = 1000 * 60 * 60 * 24;
 const radarPersistentCacheVersion = "v4";
 const radarIndexSyncStateKey = "pncp-opportunities-open";
 const radarIndexSyncPageSize = 50;
-const radarIndexSyncMaxPagesDefault = 180;
+const radarIndexSyncMaxPagesDefault = 400;
 const radarIndexSyncBatchSizeDefault = 4;
 const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
@@ -303,7 +304,12 @@ export async function searchRadarOpportunities(
   const hasIdUsuarioFilter =
     Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
   const indexStatus = await getRadarIndexStatusCached();
-  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0 && indexStatus.lastSuccessAt) {
+  if (
+    !hasIdUsuarioFilter &&
+    indexStatus.totalRows > 0 &&
+    indexStatus.lastSuccessAt &&
+    indexStatus.isFresh
+  ) {
     const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
       selectedModalityIds
     });
@@ -339,7 +345,9 @@ export async function searchRadarOpportunities(
   let scopedItems: PncpSearchItem[] = [];
 
   try {
-    scopedItems = await readRadarPersistentCache(persistentScope.cacheKey);
+    scopedItems = await readRadarPersistentCache(persistentScope.cacheKey, {
+      maxAgeMs: somenteAbertas ? radarPersistentCacheOpenTtlMs : undefined
+    });
   } catch (error) {
     radarLogger.warn("Radar persistent cache read failed.", {
       cacheKey: persistentScope.cacheKey,
@@ -414,7 +422,8 @@ export async function searchRadarOpportunities(
       try {
         await writeRadarPersistentCache({
           ...persistentScope,
-          items: scopedItems
+          items: scopedItems,
+          onlyOpen: somenteAbertas
         });
       } catch (error) {
         radarLogger.warn("Radar persistent cache write failed.", {
@@ -461,7 +470,13 @@ export async function searchRadarOpportunities(
     }
   }
 
-  const filtered = scopedItems.filter((item) => matchesRadarFilter(item, input) && isActiveRadarOpportunity(item));
+  const filtered = scopedItems.filter(
+    (item) =>
+      matchesRadarFilter(item, input) &&
+      isActiveRadarOpportunity(item, {
+        onlyOpen: somenteAbertas
+      })
+  );
   const sorted = filtered.sort((left, right) => {
     const leftDate = new Date(left.dataPublicacaoPncp ?? 0).getTime();
     const rightDate = new Date(right.dataPublicacaoPncp ?? 0).getTime();
@@ -748,6 +763,7 @@ async function searchRadarOpportunitiesFromIndex(
     Boolean(normalizedModality) || selectedModalities.length > 0;
   const daysBackStart = new Date();
   daysBackStart.setDate(daysBackStart.getDate() - input.daysBack);
+  const now = new Date();
   const terminalStatusTokens = [
     "encerrad",
     "finalizad",
@@ -844,6 +860,28 @@ async function searchRadarOpportunitiesFromIndex(
         }
       });
     }
+
+    whereClauses.push({
+      OR: [
+        {
+          dataAberturaProposta: {
+            gte: now
+          }
+        },
+        {
+          AND: [
+            {
+              dataAberturaProposta: null
+            },
+            {
+              dataEncerramentoProposta: {
+                gte: now
+              }
+            }
+          ]
+        }
+      ]
+    });
   }
 
   const where: Prisma.RadarOpportunityIndexWhereInput =
@@ -1520,6 +1558,7 @@ async function readRadarPersistentCache(
   cacheKey: string,
   options?: {
     allowExpired?: boolean;
+    maxAgeMs?: number;
   }
 ) {
   const record = await prisma.radarSearchCache.findUnique({
@@ -1528,7 +1567,8 @@ async function readRadarPersistentCache(
     },
     select: {
       payload: true,
-      expiresAt: true
+      expiresAt: true,
+      updatedAt: true
     }
   });
 
@@ -1537,6 +1577,14 @@ async function readRadarPersistentCache(
   }
 
   if (!options?.allowExpired && record.expiresAt <= new Date()) {
+    return [] as PncpSearchItem[];
+  }
+
+  if (
+    Number.isFinite(Number(options?.maxAgeMs)) &&
+    Number(options?.maxAgeMs) > 0 &&
+    Date.now() - record.updatedAt.getTime() > Number(options?.maxAgeMs)
+  ) {
     return [] as PncpSearchItem[];
   }
 
@@ -1562,7 +1610,10 @@ async function writeRadarPersistentCache(input: {
   modalityScope: string;
   daysBack: number;
   items: PncpSearchItem[];
+  onlyOpen: boolean;
 }) {
+  const ttlMs = input.onlyOpen ? radarPersistentCacheOpenTtlMs : radarPersistentCachePublishedTtlMs;
+  const expiresAt = new Date(Date.now() + ttlMs);
   await prisma.radarSearchCache.upsert({
     where: {
       cacheKey: input.cacheKey
@@ -1573,7 +1624,7 @@ async function writeRadarPersistentCache(input: {
       daysBack: input.daysBack,
       itemCount: input.items.length,
       payload: input.items as unknown as Prisma.InputJsonValue,
-      expiresAt: new Date(Date.now() + radarPersistentCacheTtlMs)
+      expiresAt
     },
     create: {
       cacheKey: input.cacheKey,
@@ -1582,7 +1633,7 @@ async function writeRadarPersistentCache(input: {
       daysBack: input.daysBack,
       itemCount: input.items.length,
       payload: input.items as unknown as Prisma.InputJsonValue,
-      expiresAt: new Date(Date.now() + radarPersistentCacheTtlMs)
+      expiresAt
     }
   });
 }
@@ -1803,7 +1854,13 @@ function dedupeByControlNumber(items: PncpSearchItem[]) {
   return [...map.values()];
 }
 
-function isActiveRadarOpportunity(item: PncpSearchItem) {
+function isActiveRadarOpportunity(
+  item: PncpSearchItem,
+  options?: {
+    onlyOpen?: boolean;
+    referenceDate?: Date;
+  }
+) {
   const status = normalizeLooseText(item.situacaoCompraNome);
   const terminalStatusTokens = [
     "encerrad",
@@ -1818,6 +1875,20 @@ function isActiveRadarOpportunity(item: PncpSearchItem) {
 
   if (terminalStatusTokens.some((token) => status.includes(token))) {
     return false;
+  }
+
+  if (options?.onlyOpen) {
+    const referenceDate = options.referenceDate ?? new Date();
+    const openingAt = parsePncpDateTime(item.dataAberturaProposta);
+    const closingAt = parsePncpDateTime(item.dataEncerramentoProposta);
+
+    if (openingAt) {
+      return openingAt >= referenceDate;
+    }
+
+    if (closingAt) {
+      return closingAt >= referenceDate;
+    }
   }
 
   return true;
