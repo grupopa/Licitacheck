@@ -1214,6 +1214,58 @@ function mapIndexedOpportunityToRadarCard(item: {
   } satisfies RadarOpportunity;
 }
 
+function mapIndexedOpportunityToPurchaseDetail(
+  item: {
+    numeroControlePncp: string;
+    anoCompra: number | null;
+    sequencialCompra: number | null;
+    procurementNumber: string | null;
+    processo: string | null;
+    objetoCompra: string | null;
+    modalidadeNome: string | null;
+    valorTotalEstimado: number | null;
+    dataPublicacaoPncp: Date | null;
+    dataAberturaProposta: Date | null;
+    dataEncerramentoProposta: Date | null;
+    linkSistemaOrigem: string | null;
+    linkProcessoEletronico: string | null;
+    cnpj: string | null;
+    agency: string | null;
+    uf: string | null;
+    city: string | null;
+  },
+  parsedControl: {
+    cnpj: string;
+    sequencial: number;
+    ano: number;
+  }
+): PncpPurchaseDetail {
+  return {
+    numeroControlePNCP: item.numeroControlePncp,
+    anoCompra: item.anoCompra ?? parsedControl.ano,
+    sequencialCompra: item.sequencialCompra ?? parsedControl.sequencial,
+    numeroCompra: item.procurementNumber ?? undefined,
+    processo: item.processo ?? undefined,
+    objetoCompra: item.objetoCompra ?? undefined,
+    modalidadeNome: item.modalidadeNome ?? undefined,
+    valorTotalEstimado: item.valorTotalEstimado,
+    dataPublicacaoPncp: item.dataPublicacaoPncp?.toISOString(),
+    dataAberturaProposta: item.dataAberturaProposta?.toISOString(),
+    dataEncerramentoProposta: item.dataEncerramentoProposta?.toISOString(),
+    linkSistemaOrigem: item.linkSistemaOrigem,
+    linkProcessoEletronico: item.linkProcessoEletronico,
+    orgaoEntidade: {
+      cnpj: item.cnpj ?? parsedControl.cnpj,
+      razaoSocial: item.agency ?? undefined
+    },
+    unidadeOrgao: {
+      ufSigla: item.uf ?? undefined,
+      municipioNome: item.city ?? undefined,
+      nomeUnidade: item.agency ?? undefined
+    }
+  };
+}
+
 function pruneRadarSearchCache() {
   const now = Date.now();
 
@@ -1744,19 +1796,73 @@ export async function importRadarOpportunity(input: {
     });
   }
 
-  const detail = await fetchJson<PncpPurchaseDetail>(
-    `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
-    {
-      provider: "pncp-radar"
+  let detail: PncpPurchaseDetail | null = null;
+  const warnings: string[] = [];
+
+  try {
+    detail = await fetchJson<PncpPurchaseDetail>(
+      `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
+      {
+        provider: "pncp-radar"
+      }
+    );
+  } catch (error) {
+    radarLogger.warn("PNCP detail endpoint failed for radar import. Falling back to indexed snapshot.", {
+      numeroControlePncp: control,
+      error
+    });
+
+    const indexed = await prisma.radarOpportunityIndex.findUnique({
+      where: {
+        numeroControlePncp: control
+      },
+      select: {
+        numeroControlePncp: true,
+        anoCompra: true,
+        sequencialCompra: true,
+        procurementNumber: true,
+        processo: true,
+        objetoCompra: true,
+        modalidadeNome: true,
+        valorTotalEstimado: true,
+        dataPublicacaoPncp: true,
+        dataAberturaProposta: true,
+        dataEncerramentoProposta: true,
+        linkSistemaOrigem: true,
+        linkProcessoEletronico: true,
+        cnpj: true,
+        agency: true,
+        uf: true,
+        city: true
+      }
+    });
+
+    if (!indexed) {
+      throw new AppError({
+        message: "Nao foi possivel carregar detalhes oficiais da oportunidade no PNCP neste momento.",
+        code: "RADAR_IMPORT_DETAIL_UNAVAILABLE",
+        statusCode: 502,
+        exposeMessage: true
+      });
     }
-  );
+
+    detail = mapIndexedOpportunityToPurchaseDetail(indexed, parsedControl);
+    warnings.push("Detalhes completos indisponiveis no PNCP; analise criada com dados indexados.");
+  }
 
   const files = await fetchJson<PncpFileReference[]>(
     `https://pncp.gov.br/api/pncp/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}/arquivos`,
     {
       provider: "pncp-radar"
     }
-  ).catch(() => []);
+  ).catch((error) => {
+    radarLogger.warn("PNCP files endpoint failed for radar import.", {
+      numeroControlePncp: control,
+      error
+    });
+    warnings.push("Arquivos da oportunidade indisponiveis no PNCP neste momento.");
+    return [];
+  });
 
   const caseName = buildOpportunityCaseName(detail);
   const agency =
@@ -1781,7 +1887,6 @@ export async function importRadarOpportunity(input: {
   });
 
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-"));
-  const warnings: string[] = [];
   let importedFiles = 0;
 
   try {
