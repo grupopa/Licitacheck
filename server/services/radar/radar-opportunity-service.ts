@@ -59,6 +59,7 @@ const radarIndexSyncPageSize = 50;
 const radarIndexSyncMaxPagesDefault = 400;
 const radarIndexSyncBatchSizeDefault = 4;
 const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
+const radarOpenLookaheadDaysDefault = 365;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
 const radarSearchCacheMaxEntries = 120;
 const trustedResolvedHostCache = new Map<string, { allowed: boolean; expiresAt: number }>();
@@ -359,8 +360,12 @@ export async function searchRadarOpportunities(
     const now = new Date();
     const startDate = new Date(now);
     startDate.setDate(startDate.getDate() - input.daysBack);
+    const endDate = new Date(now);
+    if (somenteAbertas) {
+      endDate.setDate(endDate.getDate() + resolveRadarOpenLookaheadDays());
+    }
     const formattedStartDate = formatPncpDate(startDate);
-    const formattedEndDate = formatPncpDate(now);
+    const formattedEndDate = formatPncpDate(endDate);
     let successfulRequests = 0;
 
     const pageRequests = ufQueryScopes.flatMap((selectedUf) =>
@@ -568,12 +573,15 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   const startedAtIso = startedAt.toISOString();
   const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages);
   const syncBatchSize = resolveRadarIndexSyncBatchSize();
-  const endDate = formatPncpDate(startedAt);
+  const endDateReference = new Date(startedAt);
+  endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
+  const endDate = formatPncpDate(endDateReference);
   const sourceKind = "proposta-open";
   let successfulPages = 0;
   let failedPages = 0;
   let totalItems = 0;
   let totalPages = 1;
+  let startPage = 1;
 
   await prisma.radarSyncState.upsert({
     where: {
@@ -615,16 +623,19 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     const firstTotalPages = Number(firstPage.totalPaginas);
     totalPages =
       Number.isFinite(firstTotalPages) && firstTotalPages > 0
-        ? Math.min(syncMaxPages, Math.trunc(firstTotalPages))
+        ? Math.trunc(firstTotalPages)
         : 1;
+    startPage = Math.max(1, totalPages - syncMaxPages + 1);
 
-    await upsertRadarOpportunityIndexBatch(firstData, {
-      sourceKind,
-      capturedAt: startedAt
-    });
+    if (startPage === 1) {
+      await upsertRadarOpportunityIndexBatch(firstData, {
+        sourceKind,
+        capturedAt: startedAt
+      });
 
-    successfulPages += 1;
-    totalItems += firstData.length;
+      successfulPages += 1;
+      totalItems += firstData.length;
+    }
   } catch (error) {
     failedPages += 1;
     await prisma.radarSyncState.upsert({
@@ -649,7 +660,8 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     throw error;
   }
 
-  for (let page = 2; page <= totalPages; page += syncBatchSize) {
+  const firstPageInLoop = startPage === 1 ? 2 : startPage;
+  for (let page = firstPageInLoop; page <= totalPages; page += syncBatchSize) {
     const batch = Array.from(
       { length: Math.min(syncBatchSize, totalPages - page + 1) },
       (_, index) => page + index
@@ -702,6 +714,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
 
   const completedAt = new Date();
   const fullyCompleted = failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
+  const hasSuccessfulSync = failedPages === 0 && successfulPages > 0;
 
   if (fullyCompleted) {
     await prisma.radarOpportunityIndex.deleteMany({
@@ -719,24 +732,24 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
       key: radarIndexSyncStateKey
     },
     update: {
-      status: fullyCompleted ? "READY" : "PARTIAL",
+      status: hasSuccessfulSync ? "READY" : "PARTIAL",
       message:
         `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-        ` totalItens=${totalItems} inicio=${startedAtIso}`,
+        ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
       lastIncrementalSyncAt: completedAt,
       lastFullSyncAt: fullyCompleted ? completedAt : undefined,
-      lastSuccessAt: fullyCompleted ? completedAt : undefined,
+      lastSuccessAt: hasSuccessfulSync ? completedAt : undefined,
       lastAttemptAt: startedAt
     },
     create: {
       key: radarIndexSyncStateKey,
-      status: fullyCompleted ? "READY" : "PARTIAL",
+      status: hasSuccessfulSync ? "READY" : "PARTIAL",
       message:
         `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-        ` totalItens=${totalItems} inicio=${startedAtIso}`,
+        ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
       lastIncrementalSyncAt: completedAt,
       lastFullSyncAt: fullyCompleted ? completedAt : null,
-      lastSuccessAt: fullyCompleted ? completedAt : null,
+      lastSuccessAt: hasSuccessfulSync ? completedAt : null,
       lastAttemptAt: startedAt
     }
   });
@@ -1091,6 +1104,15 @@ function resolveRadarIndexFreshnessMs() {
   }
 
   return Math.trunc(rawMinutes) * 60_000;
+}
+
+function resolveRadarOpenLookaheadDays() {
+  const rawDays = Number(process.env.RADAR_OPEN_LOOKAHEAD_DAYS ?? String(radarOpenLookaheadDaysDefault));
+  if (!Number.isFinite(rawDays) || rawDays < 7 || rawDays > 1_460) {
+    return radarOpenLookaheadDaysDefault;
+  }
+
+  return Math.trunc(rawDays);
 }
 
 function resolveRadarIndexSyncMaxPages(customMaxPages?: number) {
