@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -69,9 +69,11 @@ export function AdminConsole({
   siteSettings: SiteSettings;
 }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
+  const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
+  const [savingUserId, setSavingUserId] = useState<string | null>(null);
+  const [isSavingSiteSettings, setIsSavingSiteSettings] = useState(false);
   const [planState, setPlanState] = useState(plans);
   const [userState, setUserState] = useState(
     users.map((user) => ({
@@ -100,75 +102,79 @@ export function AdminConsole({
     setMessageTone(tone);
   };
 
-  const savePlan = (plan: AdminPlan) => {
-    startTransition(async () => {
-      try {
-        const response = await fetch(`/api/admin/plans/${plan.id}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            name: plan.name,
-            description: plan.description ?? "",
-            priceMonthlyCents: plan.priceMonthlyCents,
-            analysesPerMonth: plan.analysesPerMonth,
-            aiEnabled: plan.aiEnabled,
-            exportEnabled: plan.exportEnabled,
-            prioritySupport: plan.prioritySupport,
-            teamSeats: plan.teamSeats,
-            displayOrder: plan.displayOrder,
-            isActive: plan.isActive
-          })
-        });
+  const savePlan = async (plan: AdminPlan) => {
+    setSavingPlanId(plan.id);
 
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    try {
+      const response = await fetch(`/api/admin/plans/${plan.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: plan.name,
+          description: plan.description ?? "",
+          priceMonthlyCents: plan.priceMonthlyCents,
+          analysesPerMonth: plan.analysesPerMonth,
+          aiEnabled: plan.aiEnabled,
+          exportEnabled: plan.exportEnabled,
+          prioritySupport: plan.prioritySupport,
+          teamSeats: plan.teamSeats,
+          displayOrder: plan.displayOrder,
+          isActive: plan.isActive
+        })
+      });
 
-        if (!response.ok) {
-          showMessage(payload?.error ?? "Falha ao salvar o plano.", "error");
-          return;
-        }
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
 
-        showMessage(`Plano ${plan.name} atualizado.`, "success");
-        router.refresh();
-      } catch {
-        showMessage("Falha de comunicação ao salvar o plano.", "error");
+      if (!response.ok) {
+        showMessage(payload?.error ?? "Falha ao salvar o plano.", "error");
+        return;
       }
-    });
+
+      showMessage(`Plano ${plan.name} atualizado.`, "success");
+      router.refresh();
+    } catch {
+      showMessage("Falha de comunicação ao salvar o plano.", "error");
+    } finally {
+      setSavingPlanId((current) => (current === plan.id ? null : current));
+    }
   };
 
-  const saveSiteSettings = () => {
-    startTransition(async () => {
-      try {
-        const response = await fetch("/api/admin/site-settings", {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            marketingHeroTitle: settingsState.marketingHeroTitle,
-            marketingHeroSubtitle: settingsState.marketingHeroSubtitle,
-            pricingFootnote: settingsState.pricingFootnote,
-            marketingHighlights: settingsState.marketingHighlights
-              .split("\n")
-              .map((item) => item.trim())
-              .filter(Boolean)
-          })
-        });
+  const saveSiteSettings = async () => {
+    setIsSavingSiteSettings(true);
 
-        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    try {
+      const response = await fetch("/api/admin/site-settings", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          marketingHeroTitle: settingsState.marketingHeroTitle,
+          marketingHeroSubtitle: settingsState.marketingHeroSubtitle,
+          pricingFootnote: settingsState.pricingFootnote,
+          marketingHighlights: settingsState.marketingHighlights
+            .split("\n")
+            .map((item) => item.trim())
+            .filter(Boolean)
+        })
+      });
 
-        if (!response.ok) {
-          showMessage(payload?.error ?? "Falha ao salvar as informações comerciais.", "error");
-          return;
-        }
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
 
-        showMessage("Informações comerciais atualizadas.", "success");
-        router.refresh();
-      } catch {
-        showMessage("Falha de comunicação ao salvar as informações comerciais.", "error");
+      if (!response.ok) {
+        showMessage(payload?.error ?? "Falha ao salvar as informações comerciais.", "error");
+        return;
       }
-    });
+
+      showMessage("Informações comerciais atualizadas.", "success");
+      router.refresh();
+    } catch {
+      showMessage("Falha de comunicação ao salvar as informações comerciais.", "error");
+    } finally {
+      setIsSavingSiteSettings(false);
+    }
   };
 
   const saveUser = (
@@ -176,7 +182,9 @@ export function AdminConsole({
     role: "ADMIN" | "CUSTOMER",
     planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE"
   ) => {
-    startTransition(async () => {
+    setSavingUserId(userId);
+
+    (async () => {
       try {
         const response = await fetch(`/api/admin/users/${userId}`, {
           method: "PATCH",
@@ -200,8 +208,10 @@ export function AdminConsole({
         router.refresh();
       } catch {
         showMessage("Falha de comunicação ao atualizar o usuário.", "error");
+      } finally {
+        setSavingUserId((current) => (current === userId ? null : current));
       }
-    });
+    })();
   };
 
   return (
@@ -413,8 +423,12 @@ export function AdminConsole({
                     />
                   </div>
 
-                  <Button onClick={() => savePlan(plan)} disabled={isPending} className="w-full">
-                    {isPending ? "Salvando..." : "Salvar plano"}
+                  <Button
+                    onClick={() => savePlan(plan)}
+                    disabled={savingPlanId === plan.id}
+                    className="w-full"
+                  >
+                    {savingPlanId === plan.id ? "Salvando..." : "Salvar plano"}
                   </Button>
                 </CardContent>
               </Card>
@@ -486,8 +500,8 @@ export function AdminConsole({
                   />
                 </Field>
 
-                <Button onClick={saveSiteSettings} disabled={isPending}>
-                  {isPending ? "Salvando..." : "Salvar conteúdo comercial"}
+                <Button onClick={saveSiteSettings} disabled={isSavingSiteSettings}>
+                  {isSavingSiteSettings ? "Salvando..." : "Salvar conteúdo comercial"}
                 </Button>
               </CardContent>
             </Card>
@@ -645,9 +659,9 @@ export function AdminConsole({
                           <Button
                             variant="outline"
                             onClick={() => saveUser(user.id, user.role, user.planKey)}
-                            disabled={isPending}
+                            disabled={savingUserId === user.id}
                           >
-                            Salvar
+                            {savingUserId === user.id ? "Salvando..." : "Salvar"}
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -726,3 +740,4 @@ function ToggleField({
     </label>
   );
 }
+

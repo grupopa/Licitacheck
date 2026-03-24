@@ -23,17 +23,7 @@ export async function ensureBasePlansAndSettings() {
         ...plan,
         displayOrder: index
       },
-      update: {
-        name: plan.name,
-        description: plan.description,
-        priceMonthlyCents: plan.priceMonthlyCents,
-        analysesPerMonth: plan.analysesPerMonth,
-        aiEnabled: plan.aiEnabled,
-        exportEnabled: plan.exportEnabled,
-        prioritySupport: plan.prioritySupport,
-        teamSeats: plan.teamSeats,
-        displayOrder: index
-      }
+      update: {}
     });
   }
 
