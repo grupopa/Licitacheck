@@ -145,16 +145,6 @@ const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
   { value: "agency_az", label: "Orgao (A-Z)" }
 ];
 
-const disputaOptions: Array<{ value: string; label: string }> = [
-  { value: "", label: "Todos os modos" },
-  { value: "1", label: "Aberto" },
-  { value: "2", label: "Fechado" },
-  { value: "3", label: "Aberto-Fechado" },
-  { value: "4", label: "Dispensa com Disputa" },
-  { value: "5", label: "Nao se aplica" },
-  { value: "6", label: "Fechado-Aberto" }
-];
-
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -168,11 +158,11 @@ export function RadarOpportunitiesPanel() {
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
   const [modality, setModality] = useState("");
-  const [codigoModoDisputa, setCodigoModoDisputa] = useState("");
-  const [cnpj, setCnpj] = useState("");
-  const [codigoUnidadeAdministrativa, setCodigoUnidadeAdministrativa] = useState("");
-  const [idUsuario, setIdUsuario] = useState("");
-  const [somenteAbertas, setSomenteAbertas] = useState(true);
+  const codigoModoDisputa = "";
+  const cnpj = "";
+  const codigoUnidadeAdministrativa = "";
+  const idUsuario = "";
+  const somenteAbertas = true;
   const daysBack = "365";
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
@@ -690,6 +680,12 @@ export function RadarOpportunitiesPanel() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
+                <div className="rounded-xl border border-border/60 bg-secondary/20 px-3 py-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    PNCP oficial integrado
+                  </p>
+                  <p className="mt-1 text-xs text-slate-700">Somente propostas em aberto.</p>
+                </div>
               </>
             ) : null}
 
@@ -800,73 +796,6 @@ export function RadarOpportunitiesPanel() {
                   ))}
                 </select>
               </>
-            ) : null}
-
-            {filterMode !== "favoritos" ? (
-              <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/20 p-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  PNCP oficial
-                </p>
-
-                <label className="inline-flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-input/90"
-                    checked={somenteAbertas}
-                    onChange={(event) => setSomenteAbertas(event.target.checked)}
-                  />
-                  Somente propostas em aberto
-                </label>
-
-                <Label htmlFor="radar-disputa" className="text-xs">
-                  Modo de disputa
-                </Label>
-                <select
-                  id="radar-disputa"
-                  className="h-11 w-full rounded-[18px] border border-input/90 bg-white/90 px-3 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
-                  value={codigoModoDisputa}
-                  disabled={somenteAbertas}
-                  onChange={(event) => setCodigoModoDisputa(event.target.value)}
-                >
-                  {disputaOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-
-                <Label htmlFor="radar-cnpj" className="text-xs">
-                  CNPJ do orgao (opcional)
-                </Label>
-                <Input
-                  id="radar-cnpj"
-                  placeholder="Ex.: 00123456000199"
-                  value={cnpj}
-                  onChange={(event) => setCnpj(event.target.value)}
-                />
-
-                <Label htmlFor="radar-unidade" className="text-xs">
-                  Codigo unidade administrativa
-                </Label>
-                <Input
-                  id="radar-unidade"
-                  placeholder="Ex.: 986001"
-                  value={codigoUnidadeAdministrativa}
-                  onChange={(event) => setCodigoUnidadeAdministrativa(event.target.value)}
-                />
-
-                <Label htmlFor="radar-id-usuario" className="text-xs">
-                  ID usuario PNCP
-                </Label>
-                <Input
-                  id="radar-id-usuario"
-                  type="number"
-                  min={1}
-                  placeholder="Ex.: 123456"
-                  value={idUsuario}
-                  onChange={(event) => setIdUsuario(event.target.value)}
-                />
-              </div>
             ) : null}
 
             {filterMode === "favoritos" ? (
