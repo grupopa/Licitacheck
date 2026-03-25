@@ -1,0 +1,82 @@
+import { NextResponse } from "next/server";
+import { dispatchWeeklyOpportunityDigests } from "@/server/services/radar/radar-opportunity-digest-service";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300; // 5 minutos para processar todos os digests
+
+/**
+ * POST /api/radar/digest
+ * 
+ * Envia digest semanal de oportunidades para usuários elegíveis.
+ * 
+ * Query params:
+ * - force: Força envio mesmo se já enviou esta semana
+ * - dry-run: Simula envio sem realmente enviar emails
+ * - user-id: Envia apenas para um usuário específico
+ * 
+ * Autenticação: Requer header X-Cron-Secret com valor da variável CRON_SECRET
+ */
+export async function POST(request: Request) {
+  try {
+    // Verificar autenticação via secret do cron
+    const cronSecret = request.headers.get("X-Cron-Secret");
+    const expectedSecret = process.env.CRON_SECRET;
+
+    if (!expectedSecret) {
+      return NextResponse.json(
+        { error: "CRON_SECRET não configurado no servidor" },
+        { status: 500 }
+      );
+    }
+
+    if (cronSecret !== expectedSecret) {
+      return NextResponse.json(
+        { error: "Não autorizado. Header X-Cron-Secret inválido ou ausente." },
+        { status: 401 }
+      );
+    }
+
+    // Parse query params
+    const { searchParams } = new URL(request.url);
+    const force = searchParams.get("force") === "true";
+    const dryRun = searchParams.get("dry-run") === "true";
+    const userId = searchParams.get("user-id") || undefined;
+
+    console.log("[api:digest] Iniciando envio de digests...", {
+      force,
+      dryRun,
+      userId
+    });
+
+    // Executar envio
+    const result = await dispatchWeeklyOpportunityDigests({
+      userId,
+      force,
+      dryRun
+    });
+
+    console.log("[api:digest] Envio concluído", result);
+
+    return NextResponse.json({
+      success: true,
+      result: {
+        totalEligible: result.totalEligible,
+        sent: result.sent,
+        skipped: result.skipped,
+        failed: result.failed,
+        dryRun
+      }
+    });
+
+  } catch (error) {
+    console.error("[api:digest] Erro ao enviar digests:", error);
+    
+    return NextResponse.json(
+      {
+        error: "Falha ao enviar digests",
+        message: error instanceof Error ? error.message : "Erro desconhecido"
+      },
+      { status: 500 }
+    );
+  }
+}
