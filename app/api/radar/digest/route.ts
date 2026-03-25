@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { dispatchWeeklyOpportunityDigests } from "@/server/services/radar/radar-opportunity-digest-service";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const maxDuration = 300; // 5 minutos para processar todos os digests
  * 
  * Autenticação: Requer header X-Cron-Secret com valor da variável CRON_SECRET
  */
-export async function POST(request: Request) {
+async function handler(request: NextRequest) {
   try {
     // Verificar autenticação via secret do cron
     const cronSecret = request.headers.get("X-Cron-Secret");
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     }
 
     // Parse query params
-    const { searchParams } = new URL(request.url);
+    const searchParams = request.nextUrl.searchParams;
     const force = searchParams.get("force") === "true";
     const dryRun = searchParams.get("dry-run") === "true";
     const userId = searchParams.get("user-id") || undefined;
@@ -81,3 +81,7 @@ export async function POST(request: Request) {
     );
   }
 }
+
+// Exportar para GET e POST para evitar redirects
+export const GET = handler;
+export const POST = handler;
