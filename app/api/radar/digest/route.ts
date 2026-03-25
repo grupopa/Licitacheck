@@ -60,10 +60,11 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       result: {
-        totalEligible: result.totalEligible,
-        sent: result.sent,
-        skipped: result.skipped,
-        failed: result.failed,
+        processed: result.processedUsers,
+        sent: result.sentUsers,
+        skipped: result.skippedUsers,
+        failed: result.failedUsers,
+        weekKey: result.weekKey,
         dryRun
       }
     });

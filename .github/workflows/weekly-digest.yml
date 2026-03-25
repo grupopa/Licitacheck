@@ -1,0 +1,84 @@
+name: Enviar Digest Semanal de Oportunidades
+
+on:
+  schedule:
+    # Toda segunda-feira às 8h (horário de Brasília = 11h UTC)
+    - cron: '0 11 * * 1'
+  
+  # Permite executar manualmente pela interface do GitHub
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Forçar envio mesmo se já enviou esta semana'
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Simular envio sem enviar e-mails'
+        required: false
+        type: boolean
+        default: false
+      user_id:
+        description: 'Enviar apenas para um usuário específico (ID)'
+        required: false
+        type: string
+
+jobs:
+  send-digest:
+    name: Enviar digest de oportunidades
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Enviar digest via API
+        run: |
+          # Construir URL com query params
+          URL="${{ secrets.APP_URL }}/api/radar/digest"
+          PARAMS=""
+          
+          # Adicionar parâmetros se fornecidos
+          if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
+            PARAMS="${PARAMS}force=true&"
+          fi
+          
+          if [[ "${{ github.event.inputs.dry_run }}" == "true" ]]; then
+            PARAMS="${PARAMS}dry-run=true&"
+          fi
+          
+          if [[ -n "${{ github.event.inputs.user_id }}" ]]; then
+            PARAMS="${PARAMS}user-id=${{ github.event.inputs.user_id }}&"
+          fi
+          
+          # Remover último "&" se houver parâmetros
+          if [[ -n "$PARAMS" ]]; then
+            PARAMS="?${PARAMS%&}"
+          fi
+          
+          # Fazer chamada HTTP
+          echo "Chamando: ${URL}${PARAMS}"
+          
+          RESPONSE=$(curl -X POST "${URL}${PARAMS}" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -w "\nHTTP_STATUS:%{http_code}" \
+            -s)
+          
+          # Separar body e status
+          HTTP_BODY=$(echo "$RESPONSE" | sed -e 's/HTTP_STATUS\:.*//g')
+          HTTP_STATUS=$(echo "$RESPONSE" | tr -d '\n' | sed -e 's/.*HTTP_STATUS://')
+          
+          echo "Status: $HTTP_STATUS"
+          echo "Response: $HTTP_BODY"
+          
+          # Verificar se foi sucesso
+          if [ "$HTTP_STATUS" -ne 200 ]; then
+            echo "❌ Erro ao enviar digest. Status: $HTTP_STATUS"
+            exit 1
+          fi
+          
+          echo "✅ Digest enviado com sucesso!"
+
+      - name: Notificar resultado
+        if: failure()
+        run: |
+          echo "⚠️ O envio do digest falhou. Verifique os logs acima."
