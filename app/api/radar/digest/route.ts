@@ -22,7 +22,15 @@ async function handler(request: NextRequest) {
     const cronSecret = request.headers.get("X-Cron-Secret");
     const expectedSecret = process.env.CRON_SECRET;
 
+    console.log("[api:digest] Verificando autenticação...", {
+      hasHeader: !!cronSecret,
+      hasEnvVar: !!expectedSecret,
+      headerLength: cronSecret?.length,
+      expectedLength: expectedSecret?.length
+    });
+
     if (!expectedSecret) {
+      console.error("[api:digest] CRON_SECRET não configurado no servidor");
       return NextResponse.json(
         { error: "CRON_SECRET não configurado no servidor" },
         { status: 500 }
@@ -30,11 +38,18 @@ async function handler(request: NextRequest) {
     }
 
     if (cronSecret !== expectedSecret) {
+      console.error("[api:digest] Autenticação falhou", {
+        receivedLength: cronSecret?.length,
+        expectedLength: expectedSecret.length,
+        match: cronSecret === expectedSecret
+      });
       return NextResponse.json(
         { error: "Não autorizado. Header X-Cron-Secret inválido ou ausente." },
         { status: 401 }
       );
     }
+
+    console.log("[api:digest] Autenticação OK");
 
     // Parse query params
     const searchParams = request.nextUrl.searchParams;
