@@ -5,6 +5,21 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300; // 5 minutos para processar todos os digests
 
 /**
+ * GET /api/radar/digest - Endpoint de health check
+ */
+export async function GET(request: NextRequest) {
+  const expectedSecret = process.env.CRON_SECRET;
+  
+  return NextResponse.json({
+    status: "ok",
+    hasSecret: !!expectedSecret,
+    secretLength: expectedSecret?.length ?? 0,
+    secretPreview: expectedSecret ? `${expectedSecret.slice(0, 4)}...${expectedSecret.slice(-4)}` : null,
+    hint: "Configure CRON_SECRET no Railway se não estiver configurado"
+  });
+}
+
+/**
  * POST /api/radar/digest
  * 
  * Envia digest semanal de oportunidades para usuários elegíveis.
@@ -16,40 +31,58 @@ export const maxDuration = 300; // 5 minutos para processar todos os digests
  * 
  * Autenticação: Requer header X-Cron-Secret com valor da variável CRON_SECRET
  */
-async function handler(request: NextRequest) {
+export async function POST(request: NextRequest) {
   try {
     // Verificar autenticação via secret do cron
     const cronSecret = request.headers.get("X-Cron-Secret");
     const expectedSecret = process.env.CRON_SECRET;
 
+    // Log detalhado
     console.log("[api:digest] Verificando autenticação...", {
       hasHeader: !!cronSecret,
+      headerLength: cronSecret?.length ?? 0,
+      headerPreview: cronSecret ? `${cronSecret.slice(0, 4)}...${cronSecret.slice(-4)}` : null,
       hasEnvVar: !!expectedSecret,
-      headerLength: cronSecret?.length,
-      expectedLength: expectedSecret?.length
+      expectedLength: expectedSecret?.length ?? 0,
+      expectedPreview: expectedSecret ? `${expectedSecret.slice(0, 4)}...${expectedSecret.slice(-4)}` : null
     });
 
     if (!expectedSecret) {
       console.error("[api:digest] CRON_SECRET não configurado no servidor");
       return NextResponse.json(
-        { error: "CRON_SECRET não configurado no servidor" },
+        { 
+          error: "CRON_SECRET não configurado no servidor",
+          hint: "Adicione a variável CRON_SECRET no Railway e faça redeploy"
+        },
         { status: 500 }
       );
     }
 
-    if (cronSecret !== expectedSecret) {
-      console.error("[api:digest] Autenticação falhou", {
-        receivedLength: cronSecret?.length,
-        expectedLength: expectedSecret.length,
-        match: cronSecret === expectedSecret
-      });
+    if (!cronSecret) {
+      console.error("[api:digest] Header X-Cron-Secret ausente");
       return NextResponse.json(
-        { error: "Não autorizado. Header X-Cron-Secret inválido ou ausente." },
+        { 
+          error: "Não autorizado. Header X-Cron-Secret ausente.",
+          hint: "Adicione o header X-Cron-Secret na requisição"
+        },
         { status: 401 }
       );
     }
 
-    console.log("[api:digest] Autenticação OK");
+    if (cronSecret !== expectedSecret) {
+      console.error("[api:digest] Secret não confere");
+      return NextResponse.json(
+        { 
+          error: "Não autorizado. Header X-Cron-Secret inválido.",
+          receivedLength: cronSecret.length,
+          expectedLength: expectedSecret.length,
+          hint: "Verifique se o valor do secret está correto"
+        },
+        { status: 401 }
+      );
+    }
+
+    console.log("[api:digest] ✅ Autenticação OK");
 
     // Parse query params
     const searchParams = request.nextUrl.searchParams;
@@ -96,7 +129,3 @@ async function handler(request: NextRequest) {
     );
   }
 }
-
-// Exportar para GET e POST para evitar redirects
-export const GET = handler;
-export const POST = handler;
