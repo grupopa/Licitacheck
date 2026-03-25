@@ -2,11 +2,14 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 export const aiReportInsightSchema = z.object({
-  provider: z.literal("ollama"),
+  provider: z.enum(["ollama", "gemini"]),
   model: z.string().min(1),
   generatedAt: z.string().min(1),
   executiveHeadline: z.string().min(1).optional(),
   executiveSummary: z.string().min(1),
+  fullReport: z.string().min(1).optional(),
+  decisionSuggested: z.string().min(1).optional(),
+  difficultyLevel: z.enum(["BAIXO", "MEDIO", "ALTO"]).optional(),
   riskOutlook: z.string().min(1).optional(),
   recommendedAction: z.string().min(1).optional(),
   evidenceHighlights: z.array(z.string()).optional(),

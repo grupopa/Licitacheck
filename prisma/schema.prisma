@@ -128,6 +128,14 @@ enum UserRole {
   CUSTOMER
 }
 
+enum UserNotificationType {
+  ANALYSIS_CREATED
+  ANALYSIS_UPDATED
+  REPORT_READY
+  RADAR_IMPORTED
+  SYSTEM
+}
+
 enum OpportunityCompetitionLevel {
   LOW
   MEDIUM
@@ -172,6 +180,7 @@ model User {
   radarDigestLogs         RadarOpportunityDigestLog[]
   emailVerificationTokens EmailVerificationToken[]
   assistantMessages       AnalysisAssistantMessage[]
+  notifications           UserNotification[]
 }
 
 model UserSession {
@@ -578,6 +587,23 @@ model AnalysisAssistantMessage {
 
   @@index([analysisId, createdAt])
   @@index([userId, createdAt])
+}
+
+model UserNotification {
+  id        String               @id @default(cuid())
+  userId    String
+  type      UserNotificationType @default(SYSTEM)
+  title     String
+  message   String
+  linkUrl   String?
+  metadata  Json?
+  readAt    DateTime?
+  createdAt DateTime             @default(now())
+  updatedAt DateTime             @updatedAt
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt, createdAt])
 }
 
 model BillingCheckoutSession {

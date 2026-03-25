@@ -5,6 +5,7 @@ import { opportunityQuickIntakeSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { createOpportunityQuickIntakeAnalysis } from "@/server/services/analysis-service";
+import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { assertUploadBatchAllowed } from "@/server/services/storage/upload-security";
 
 function readOptionalFormValue(formData: FormData, key: string) {
@@ -55,6 +56,22 @@ export async function POST(request: Request) {
           file
         }))
       ]
+    });
+
+    await createUserNotification({
+      userId: user.id,
+      type: "ANALYSIS_CREATED",
+      title: "Leitura rapida iniciada",
+      message:
+        "A analise de oportunidade com upload de edital/termo foi criada e processada com sucesso.",
+      linkUrl: `/opportunities/${analysis.id}`
+    });
+    await createUserNotification({
+      userId: user.id,
+      type: "REPORT_READY",
+      title: "Relatorio de oportunidade atualizado",
+      message: "Ja existem evidencias suficientes para revisar o relatorio inicial.",
+      linkUrl: `/opportunities/${analysis.id}/report`
     });
 
     revalidatePath("/dashboard");

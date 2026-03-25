@@ -55,6 +55,7 @@ export default async function OpportunityReportPage({ params }: Params) {
   const analysis = serializeAnalysisDetail(detail);
   const snapshot = buildReportSnapshot(detail);
   const latestReport = analysis.generatedReports[0];
+  const aiInsight = latestReport?.aiInsight ?? null;
   const generatedAt = latestReport?.generatedAt ?? new Date().toISOString();
   const opportunity = analysis.opportunityAssessment;
   const pricingInsights = opportunity?.pricingInsights ?? [];
@@ -177,7 +178,7 @@ export default async function OpportunityReportPage({ params }: Params) {
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.08fr_0.92fr]">
           <ReportSection eyebrow="Resumo executivo" title="Parecer preliminar de entrada">
             <p className="text-sm leading-7 text-slate-700">
-              {latestReport?.summary ?? snapshot.summary}
+              {aiInsight?.executiveSummary ?? latestReport?.summary ?? snapshot.summary}
             </p>
             <p className="mt-4 text-sm leading-7 text-slate-600">{marketSourceSummary}</p>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -217,6 +218,33 @@ export default async function OpportunityReportPage({ params }: Params) {
             </div>
           </ReportSection>
         </section>
+
+        {aiInsight?.fullReport ? (
+          <section className="mt-6">
+            <ReportSection
+              eyebrow="Relatorio assistido"
+              title="Relatorio executivo completo de viabilidade"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                {aiInsight.decisionSuggested ? (
+                  <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
+                    Decisao sugerida: {aiInsight.decisionSuggested}
+                  </span>
+                ) : null}
+                {aiInsight.difficultyLevel ? (
+                  <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
+                    Dificuldade: {aiInsight.difficultyLevel}
+                  </span>
+                ) : null}
+              </div>
+              <div className="mt-4 space-y-3 text-sm leading-7 text-slate-700">
+                {splitFullReport(aiInsight.fullReport).map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </ReportSection>
+          </section>
+        ) : null}
 
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1fr]">
           <ReportSection eyebrow="Itens do objeto" title="Itens, lotes e histórico comercial">
@@ -674,4 +702,11 @@ function SubsectionList({
       </ul>
     </div>
   );
+}
+
+function splitFullReport(fullReport: string) {
+  return fullReport
+    .split(/\n{2,}/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 }

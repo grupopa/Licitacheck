@@ -193,6 +193,7 @@ type PncpPurchaseDetail = {
   dataPublicacaoPncp?: string;
   dataAberturaProposta?: string;
   dataEncerramentoProposta?: string;
+  situacaoCompraNome?: string;
   linkSistemaOrigem?: string | null;
   linkProcessoEletronico?: string | null;
   orgaoEntidade?: {
@@ -878,19 +879,29 @@ async function searchRadarOpportunitiesFromIndex(
     whereClauses.push({
       OR: [
         {
-          dataAberturaProposta: {
+          dataEncerramentoProposta: {
             gte: now
           }
         },
         {
           AND: [
             {
-              dataAberturaProposta: null
+              dataEncerramentoProposta: null
             },
             {
-              dataEncerramentoProposta: {
+              dataAberturaProposta: {
                 gte: now
               }
+            }
+          ]
+        },
+        {
+          AND: [
+            {
+              dataEncerramentoProposta: null
+            },
+            {
+              dataAberturaProposta: null
             }
           ]
         }
@@ -1227,6 +1238,7 @@ function mapIndexedOpportunityToPurchaseDetail(
     dataPublicacaoPncp: Date | null;
     dataAberturaProposta: Date | null;
     dataEncerramentoProposta: Date | null;
+    situacaoCompraNome: string | null;
     linkSistemaOrigem: string | null;
     linkProcessoEletronico: string | null;
     cnpj: string | null;
@@ -1252,6 +1264,7 @@ function mapIndexedOpportunityToPurchaseDetail(
     dataPublicacaoPncp: item.dataPublicacaoPncp?.toISOString(),
     dataAberturaProposta: item.dataAberturaProposta?.toISOString(),
     dataEncerramentoProposta: item.dataEncerramentoProposta?.toISOString(),
+    situacaoCompraNome: item.situacaoCompraNome ?? undefined,
     linkSistemaOrigem: item.linkSistemaOrigem,
     linkProcessoEletronico: item.linkProcessoEletronico,
     orgaoEntidade: {
@@ -1828,6 +1841,7 @@ export async function importRadarOpportunity(input: {
         dataPublicacaoPncp: true,
         dataAberturaProposta: true,
         dataEncerramentoProposta: true,
+        situacaoCompraNome: true,
         linkSistemaOrigem: true,
         linkProcessoEletronico: true,
         cnpj: true,
@@ -1945,6 +1959,118 @@ export async function importRadarOpportunity(input: {
   };
 }
 
+function mapPurchaseDetailToRadarOpportunity(
+  detail: PncpPurchaseDetail,
+  options?: {
+    objectSummaryLimit?: number;
+    fallbackControl?: string;
+  }
+): RadarOpportunity {
+  const controlNumber = (detail.numeroControlePNCP ?? options?.fallbackControl ?? "").trim();
+  const summaryLimit =
+    Number.isFinite(Number(options?.objectSummaryLimit)) && Number(options?.objectSummaryLimit) > 0
+      ? Math.trunc(Number(options?.objectSummaryLimit))
+      : 420;
+
+  return {
+    numeroControlePncp: controlNumber,
+    procurementNumber: detail.numeroCompra ?? null,
+    caseName: buildOpportunityCaseName({
+      numeroControlePNCP: controlNumber,
+      numeroCompra: detail.numeroCompra,
+      objetoCompra: detail.objetoCompra
+    }),
+    agency:
+      detail.orgaoEntidade?.razaoSocial ?? detail.unidadeOrgao?.nomeUnidade ?? "Orgao nao informado",
+    uf: detail.unidadeOrgao?.ufSigla ?? null,
+    city: detail.unidadeOrgao?.municipioNome ?? null,
+    modality: detail.modalidadeNome ?? null,
+    objectSummary: (detail.objetoCompra ?? "").replace(/\s+/g, " ").trim().slice(0, summaryLimit),
+    estimatedValue: typeof detail.valorTotalEstimado === "number" ? detail.valorTotalEstimado : null,
+    publishedAt: detail.dataPublicacaoPncp ?? null,
+    openingAt: detail.dataAberturaProposta ?? null,
+    closingAt: detail.dataEncerramentoProposta ?? null,
+    status: sanitizePublicStatus(detail.situacaoCompraNome),
+    pncpUrl: buildPncpOpportunityUrl(controlNumber),
+    processUrl: normalizeSafeExternalUrl(detail.linkProcessoEletronico ?? detail.linkSistemaOrigem)
+  };
+}
+
+export async function getRadarOpportunityByControl(
+  numeroControlePncp: string
+): Promise<RadarOpportunity> {
+  const control = numeroControlePncp.trim();
+  const parsedControl = parseNumeroControlePncp(control);
+
+  if (!parsedControl) {
+    throw new AppError({
+      message: "Numero de controle oficial invalido para consulta de detalhe.",
+      code: "RADAR_INVALID_CONTROL",
+      statusCode: 400
+    });
+  }
+
+  let detail: PncpPurchaseDetail | null = null;
+
+  try {
+    detail = await fetchJson<PncpPurchaseDetail>(
+      `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
+      {
+        provider: "pncp-radar"
+      }
+    );
+  } catch (error) {
+    radarLogger.warn("PNCP detail endpoint failed for radar detail page. Falling back to indexed snapshot.", {
+      numeroControlePncp: control,
+      error
+    });
+
+    const indexed = await prisma.radarOpportunityIndex.findUnique({
+      where: {
+        numeroControlePncp: control
+      },
+      select: {
+        numeroControlePncp: true,
+        anoCompra: true,
+        sequencialCompra: true,
+        procurementNumber: true,
+        processo: true,
+        objetoCompra: true,
+        modalidadeNome: true,
+        valorTotalEstimado: true,
+        dataPublicacaoPncp: true,
+        dataAberturaProposta: true,
+        dataEncerramentoProposta: true,
+        situacaoCompraNome: true,
+        linkSistemaOrigem: true,
+        linkProcessoEletronico: true,
+        cnpj: true,
+        agency: true,
+        uf: true,
+        city: true
+      }
+    });
+
+    if (indexed) {
+      detail = mapIndexedOpportunityToPurchaseDetail(indexed, parsedControl);
+    }
+  }
+
+  if (!detail) {
+    throw new AppError({
+      message: "Nao foi possivel localizar os detalhes desta oportunidade no PNCP.",
+      code: "RADAR_OPPORTUNITY_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  return mapPurchaseDetailToRadarOpportunity(detail, {
+    objectSummaryLimit: 5000,
+    fallbackControl: control
+  });
+}
+
 function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
   return {
     numeroControlePncp: item.numeroControlePNCP,
@@ -2010,13 +2136,15 @@ function isActiveRadarOpportunity(
     const openingAt = parsePncpDateTime(item.dataAberturaProposta);
     const closingAt = parsePncpDateTime(item.dataEncerramentoProposta);
 
+    if (closingAt) {
+      return closingAt >= referenceDate;
+    }
+
     if (openingAt) {
       return openingAt >= referenceDate;
     }
 
-    if (closingAt) {
-      return closingAt >= referenceDate;
-    }
+    return true;
   }
 
   return true;

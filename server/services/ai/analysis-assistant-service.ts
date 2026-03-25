@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parseReportSnapshot } from "@/lib/report-snapshot";
 import type {
   AnalysisAssistantHistoryItem,
+  AnalysisAssistantMode,
   AnalysisAssistantResponse,
   AnalysisAssistantResult
 } from "@/types/assistant";
@@ -13,25 +14,56 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
-import { generateOllamaJson } from "@/server/services/ai/ollama-client";
+import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
+import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
 
 const assistantLogger = logger.child({
   scope: "analysis-assistant-service"
 });
 
+const assistantOllamaFastModels = ["llama3.2:1b"];
+const assistantAiMaxOutputTokens = Math.min(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 256);
+const assistantAiTimeoutMs = Math.min(serverEnv.OLLAMA_TIMEOUT_MS, 8000);
+const assistantGeminiTimeoutMs = Math.min(serverEnv.GEMINI_TIMEOUT_MS, 20000);
+const assistantAiCooldownMs = 3 * 60 * 1000;
+const assistantGeminiCooldownMs = 5 * 60 * 1000;
+let assistantAiCooldownUntil = 0;
+let assistantGeminiCooldownUntil = 0;
+const assistantModeSchema = z.enum(["checklist", "proposal"]);
+
+const assistantListSchema = z
+  .array(z.unknown())
+  .catch([]);
+
 const assistantPayloadSchema = z.object({
-  headline: z.string().min(1).max(180),
-  summary: z.string().min(1).max(1800),
-  required_documents: z.array(z.string().min(1).max(220)).max(30),
-  missing_or_unclear: z.array(z.string().min(1).max(280)).max(25),
-  deadlines: z.array(z.string().min(1).max(260)).max(20),
-  risks: z.array(z.string().min(1).max(280)).max(20),
-  recommended_actions: z.array(z.string().min(1).max(280)).max(20),
-  evidence: z.array(z.string().min(1).max(320)).max(20),
-  confidence_note: z.string().min(1).max(360)
+  mode: assistantModeSchema.catch("checklist"),
+  headline: z.string().trim().min(1).catch("Checklist assistido de documentos do edital"),
+  summary: z
+    .string()
+    .trim()
+    .min(1)
+    .catch(
+      "Nao foi possivel montar um resumo confiavel com IA neste momento. Revise os dados estruturados da analise."
+    ),
+  required_documents: assistantListSchema,
+  missing_or_unclear: assistantListSchema,
+  deadlines: assistantListSchema,
+  risks: assistantListSchema,
+  recommended_actions: assistantListSchema,
+  evidence: assistantListSchema,
+  proposal_draft: z.string().trim().catch(""),
+  proposal_sections: assistantListSchema,
+  confidence_note: z
+    .string()
+    .trim()
+    .min(1)
+    .catch(
+      "Resposta gerada por IA com normalizacao automatica. Sempre confirme os dados no edital oficial."
+    )
 });
 
 const assistantResponseSchema = z.object({
+  mode: assistantModeSchema.catch("checklist"),
   headline: z.string().min(1),
   summary: z.string().min(1),
   requiredDocuments: z.array(z.string()),
@@ -40,6 +72,8 @@ const assistantResponseSchema = z.object({
   risks: z.array(z.string()),
   recommendedActions: z.array(z.string()),
   evidence: z.array(z.string()),
+  proposalDraft: z.string().nullable().catch(null),
+  proposalSections: z.array(z.string()).catch([]),
   confidenceNote: z.string().min(1)
 });
 
@@ -72,6 +106,46 @@ function normalizeList(items: string[], maxItems: number) {
     0,
     maxItems
   );
+}
+
+function hasAssistantAiSignal(analysis: AnalysisDetail) {
+  const hasRequirementSignal = analysis.extractedRequirements.length > 0;
+  const hasOpportunitySignal = Boolean(
+    analysis.opportunityAssessment &&
+      (readJsonStringArray(analysis.opportunityAssessment.requiredDocumentHighlights).length > 0 ||
+        readJsonStringArray(analysis.opportunityAssessment.strategyActions).length > 0)
+  );
+  const hasReportInsightSignal = Boolean(parseReportSnapshot(analysis.generatedReports[0]?.contentSnapshot ?? null));
+
+  return hasRequirementSignal || hasOpportunitySignal || hasReportInsightSignal;
+}
+
+function toAssistantListItem(value: unknown) {
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return normalizeWhitespace(String(value));
+  }
+
+  if (!value || typeof value !== "object") {
+    return "";
+  }
+
+  const record = value as Record<string, unknown>;
+  const preferredKeys = ["title", "name", "summary", "description", "text", "label", "value"];
+
+  for (const key of preferredKeys) {
+    const candidate = record[key];
+    if (typeof candidate === "string" && candidate.trim().length > 0) {
+      return normalizeWhitespace(candidate);
+    }
+  }
+
+  const compactPairs = Object.entries(record)
+    .filter(([, fieldValue]) => fieldValue !== null && fieldValue !== undefined)
+    .slice(0, 3)
+    .map(([key, fieldValue]) => `${key}: ${String(fieldValue)}`)
+    .join(" | ");
+
+  return normalizeWhitespace(compactPairs);
 }
 
 function readJsonStringArray(value: Prisma.JsonValue | null | undefined) {
@@ -123,40 +197,45 @@ function mapStatusLabel(status: string | null | undefined) {
   return "sem avaliacao";
 }
 
-function buildAssistantContext(analysis: AnalysisDetail, question: string) {
+function buildAssistantContext(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+) {
   const latestReport = analysis.generatedReports[0];
   const latestSnapshot = parseReportSnapshot(latestReport?.contentSnapshot ?? null);
   const opportunity = analysis.opportunityAssessment;
   const extractedDocumentExcerpts = analysis.uploadedDocuments
     .filter((document) => Boolean(document.extractedText))
-    .slice(0, 4)
+    .slice(0, mode === "proposal" ? 3 : 1)
     .map((document) => ({
       name: document.originalName,
       bucket: document.bucket,
       category: document.category,
-      excerpt: limitText(document.extractedText, 1800)
+      excerpt: limitText(document.extractedText, 280)
     }));
 
-  const requirements = analysis.extractedRequirements.slice(0, 40).map((requirement) => ({
+  const requirements = analysis.extractedRequirements.slice(0, 8).map((requirement) => ({
     category: requirement.category,
     title: requirement.title,
-    description: limitText(requirement.description, 320),
+    description: limitText(requirement.description, 120),
     sourceSection: requirement.sourceSection,
-    sourceExcerpt: limitText(requirement.sourceExcerpt, 280),
+    sourceExcerpt: limitText(requirement.sourceExcerpt, 100),
     required: requirement.isRequired,
     status: mapStatusLabel(requirement.requirementMatch?.status),
-    explanation: limitText(requirement.requirementMatch?.explanation, 280),
+    explanation: limitText(requirement.requirementMatch?.explanation, 100),
     warnings: readWarnings(requirement.requirementMatch?.warnings ?? null)
   }));
 
-  const publicChecks = analysis.publicSourceChecks.slice(0, 12).map((check) => ({
+  const publicChecks = analysis.publicSourceChecks.slice(0, 8).map((check) => ({
     source: check.source,
     status: check.status,
-    summary: limitText(check.summary, 220),
-    findings: readJsonStringArray(check.findings).slice(0, 4)
+    summary: limitText(check.summary, 160),
+    findings: readJsonStringArray(check.findings).slice(0, 3)
   }));
 
   return {
+    mode,
     question,
     case: {
       id: analysis.id,
@@ -179,21 +258,29 @@ function buildAssistantContext(analysis: AnalysisDetail, question: string) {
       : null,
     opportunity: opportunity
       ? {
-          procurementObject: opportunity.procurementObject,
-          procurementContext: opportunity.procurementContext,
+          procurementObject: limitText(opportunity.procurementObject, 260),
+          procurementContext: limitText(opportunity.procurementContext, 220),
           executiveStatus: opportunity.executiveStatus,
           competitionLevel: opportunity.competitionLevel,
           commercialRecommendation: opportunity.commercialRecommendation,
-          strategyActions: readJsonStringArray(opportunity.strategyActions).slice(0, 8),
+          strategyActions: readJsonStringArray(opportunity.strategyActions).slice(0, 5),
           requiredDocumentHighlights: readJsonStringArray(
             opportunity.requiredDocumentHighlights
-          ).slice(0, 12),
-          clarificationTitles: readJsonFindingTitles(opportunity.clarificationPoints).slice(0, 8),
-          impugnationTitles: readJsonFindingTitles(opportunity.impugnationPoints).slice(0, 8)
+          ).slice(0, 8),
+          clarificationTitles: readJsonFindingTitles(opportunity.clarificationPoints).slice(0, 5),
+          impugnationTitles: readJsonFindingTitles(opportunity.impugnationPoints).slice(0, 5)
         }
       : null,
-    reportSnapshot: latestSnapshot,
-    documents: analysis.uploadedDocuments.slice(0, 20).map((document) => ({
+    reportSnapshot: latestSnapshot
+      ? {
+          summary: limitText(latestSnapshot.summary, 220),
+          criticalFindings: latestSnapshot.criticalFindings.slice(0, 4),
+          missingDocuments: latestSnapshot.missingDocuments.slice(0, 4),
+          manualReviewItems: latestSnapshot.manualReviewItems.slice(0, 4),
+          expiredItems: latestSnapshot.expiredItems.slice(0, 4)
+        }
+      : null,
+    documents: analysis.uploadedDocuments.slice(0, 4).map((document) => ({
       name: document.originalName,
       bucket: document.bucket,
       category: document.category,
@@ -201,27 +288,68 @@ function buildAssistantContext(analysis: AnalysisDetail, question: string) {
       unreadable: document.unreadable,
       issueDate: document.parsedIssueDate?.toISOString() ?? null,
       expiryDate: document.parsedExpiryDate?.toISOString() ?? null,
-      notes: limitText(document.notes, 220)
+      notes: limitText(document.notes, 90)
     })),
     extractedDocumentExcerpts,
+    sourceReferences: Array.isArray(analysis.sourceReferences)
+      ? analysis.sourceReferences
+          .map((item) => {
+            if (!item || typeof item !== "object") {
+              return null;
+            }
+
+            const record = item as Record<string, unknown>;
+            const label = typeof record.label === "string" ? limitText(record.label, 120) : "";
+            const url = typeof record.url === "string" ? limitText(record.url, 240) : "";
+
+            if (!label && !url) {
+              return null;
+            }
+
+            return {
+              label,
+              url
+            };
+          })
+          .filter((value): value is { label: string; url: string } => Boolean(value))
+          .slice(0, 8)
+      : [],
     requirements,
     publicChecks
   };
 }
 
-function buildPrompt(analysis: AnalysisDetail, question: string) {
-  const context = JSON.stringify(buildAssistantContext(analysis, question), null, 2);
+function buildPrompt(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+) {
+  const context = JSON.stringify(buildAssistantContext(analysis, question, mode), null, 2);
+  const modeSpecificInstructions =
+    mode === "proposal"
+      ? [
+          "Modo proposal: gere um rascunho estruturado de proposta tecnica/comercial.",
+          "Nao invente escopo, prazo, certificacao ou garantia que nao estejam no contexto.",
+          "Se faltar informacao critica, detalhe explicitamente nas pendencias.",
+          "Em proposal_draft, entregue texto pronto para edicao pela equipe comercial."
+        ]
+      : [
+          "Modo checklist: foque em documentos, pendencias, prazos e riscos operacionais.",
+          "Seja curto e objetivo: resumo com no maximo 3 frases e listas com itens curtos."
+        ];
 
   return [
     "Voce vai responder a pergunta do usuario sobre um edital e seus anexos ja processados.",
     "Responda em portugues do Brasil, com foco pratico para a equipe comercial e documental.",
     "Nao invente fatos e nao conclua juridicamente; quando faltar dado, deixe explicito.",
-    "Priorize checklist de documentos, pendencias, prazos e riscos operacionais.",
+    ...modeSpecificInstructions,
+    "Se faltar evidencia para um bloco, retorne lista vazia nesse bloco.",
     "Use apenas os dados do contexto.",
     "Retorne SOMENTE JSON valido, sem markdown.",
     "",
     "Formato obrigatorio:",
     "{",
+    '  "mode": "checklist|proposal",',
     '  "headline": "titulo curto",',
     '  "summary": "resumo executivo objetivo",',
     '  "required_documents": ["lista objetiva"],',
@@ -230,6 +358,8 @@ function buildPrompt(analysis: AnalysisDetail, question: string) {
     '  "risks": ["riscos materiais para entrada"],',
     '  "recommended_actions": ["proximas acoes concretas"],',
     '  "evidence": ["evidencias usadas na resposta"],',
+    '  "proposal_draft": "texto base de proposta ou vazio quando nao aplicavel",',
+    '  "proposal_sections": ["secoes objetivas da proposta ou vazio quando nao aplicavel"],',
     '  "confidence_note": "nota curta de confianca e limites"',
     "}",
     "",
@@ -240,9 +370,99 @@ function buildPrompt(analysis: AnalysisDetail, question: string) {
   ].join("\n");
 }
 
+function buildAiSystemPrompt(mode: AnalysisAssistantMode) {
+  const modeInstruction =
+    mode === "proposal"
+      ? "Quando o usuario pedir proposta, entregue rascunho comercial objetivo e aderente ao edital."
+      : "Priorize checklist de documentos e conformidade operacional.";
+
+  return [
+    "Voce e um analista assistivo de licitacoes publicas brasileiras.",
+    "Sua funcao e sintetizar documentos e requisitos do caso sem inventar dados.",
+    "Nao entregue conclusao juridica definitiva.",
+    modeInstruction,
+    "Seja objetivo para responder rapido com qualidade suficiente para uso comercial."
+  ].join(" ");
+}
+
+function buildDeterministicProposalDraft(input: {
+  analysis: AnalysisDetail;
+  question: string;
+  requiredDocuments: string[];
+  missingOrUnclear: string[];
+  risks: string[];
+  recommendedActions: string[];
+}) {
+  const opportunity = input.analysis.opportunityAssessment;
+  const objectLabel =
+    limitText(opportunity?.procurementObject, 220) ||
+    limitText(input.analysis.notes, 220) ||
+    "Objeto nao identificado com clareza no material estruturado.";
+  const agencyLabel = normalizeWhitespace(input.analysis.agency || "Orgao nao informado");
+  const caseLabel = normalizeWhitespace(input.analysis.caseName || "Caso sem nome");
+  const strategy = readJsonStringArray(opportunity?.strategyActions).slice(0, 3);
+
+  const baseDraft = [
+    `Proposta base para o caso ${caseLabel}.`,
+    `Cliente publico: ${agencyLabel}.`,
+    `Objeto em analise: ${objectLabel}`,
+    `Pergunta de referencia: ${limitText(input.question, 260)}.`,
+    "",
+    "1) Escopo sugerido",
+    "Executar o objeto com plano de mobilizacao inicial, cronograma de entregas e controle de qualidade alinhados ao edital e anexos validos.",
+    "",
+    "2) Entregas e governanca",
+    "Definir marcos de entrega, responsavel tecnico e rotina de evidencias para aceite provisório/definitivo.",
+    "",
+    "3) Base documental minima",
+    input.requiredDocuments.length > 0
+      ? `Priorizar os seguintes documentos: ${input.requiredDocuments.slice(0, 6).join("; ")}.`
+      : "A base documental ainda exige refinamento manual a partir do edital e anexos.",
+    "",
+    "4) Riscos e mitigacoes",
+    input.risks.length > 0
+      ? input.risks.slice(0, 3).map((risk, index) => `${index + 1}. ${risk}`).join("\n")
+      : "Nao foram detectados riscos materiais estruturados nesta leitura automatica.",
+    "",
+    "5) Proximos passos recomendados",
+    input.recommendedActions.length > 0
+      ? input.recommendedActions.slice(0, 4).map((action, index) => `${index + 1}. ${action}`).join("\n")
+      : "Concluir checklist documental, revisar clausulas contratuais e validar janela de envio.",
+    "",
+    strategy.length > 0 ? `Estrategia comercial inicial: ${strategy.join(" | ")}.` : "",
+    input.missingOrUnclear.length > 0
+      ? "Pontos pendentes devem ser saneados antes do protocolo final da proposta."
+      : "Sem pendencias criticas estruturadas nesta leitura inicial."
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const proposalSections = normalizeList(
+    [
+      "Resumo executivo da proposta com escopo e valor esperado.",
+      "Plano tecnico com entregas, cronograma e responsaveis.",
+      "Plano comercial com premissas de preco e margem.",
+      "Matriz de riscos com acoes de mitigacao e contingencia.",
+      input.requiredDocuments.length > 0
+        ? `Checklist documental prioritario: ${input.requiredDocuments.slice(0, 4).join("; ")}.`
+        : "Checklist documental ainda depende de leitura manual complementar.",
+      input.missingOrUnclear.length > 0
+        ? `Pendencias a sanar antes da submissao: ${input.missingOrUnclear.slice(0, 3).join("; ")}.`
+        : "Nao ha pendencias estruturadas adicionais para a submissao nesta fase."
+    ],
+    12
+  );
+
+  return {
+    proposalDraft: baseDraft,
+    proposalSections
+  };
+}
+
 function buildDeterministicResponse(
   analysis: AnalysisDetail,
-  question: string
+  question: string,
+  mode: AnalysisAssistantMode
 ): AnalysisAssistantResponse {
   const opportunity = analysis.opportunityAssessment;
   const requiredFromRequirements = analysis.extractedRequirements
@@ -348,9 +568,27 @@ function buildDeterministicResponse(
       ? `Ha ${missingOrUnclear.length} pendencia(s) que pedem revisao manual antes do envio final.`
       : "Nao foram detectadas pendencias criticas na leitura atual, mas a revisao humana continua recomendada."
   ];
+  const proposalContent =
+    mode === "proposal"
+      ? buildDeterministicProposalDraft({
+          analysis,
+          question,
+          requiredDocuments,
+          missingOrUnclear,
+          risks,
+          recommendedActions
+        })
+      : {
+          proposalDraft: null,
+          proposalSections: []
+        };
 
   return {
-    headline: "Checklist assistido de documentos do edital",
+    mode,
+    headline:
+      mode === "proposal"
+        ? "Rascunho assistido de proposta do edital"
+        : "Checklist assistido de documentos do edital",
     summary: summaryParts.join(" "),
     requiredDocuments,
     missingOrUnclear,
@@ -358,23 +596,247 @@ function buildDeterministicResponse(
     risks,
     recommendedActions,
     evidence,
+    proposalDraft: proposalContent.proposalDraft,
+    proposalSections: proposalContent.proposalSections,
     confidenceNote:
       "Resposta gerada por leitura estruturada local. Use como apoio operacional e confirme no edital oficial antes do protocolo."
   };
 }
 
-function mapAiPayload(data: z.infer<typeof assistantPayloadSchema>): AnalysisAssistantResponse {
+function mapAiPayload(
+  data: z.infer<typeof assistantPayloadSchema>,
+  expectedMode: AnalysisAssistantMode
+): AnalysisAssistantResponse {
   return {
+    mode: expectedMode,
     headline: data.headline.trim(),
     summary: data.summary.trim(),
-    requiredDocuments: normalizeList(data.required_documents, 30),
-    missingOrUnclear: normalizeList(data.missing_or_unclear, 25),
-    deadlines: normalizeList(data.deadlines, 20),
-    risks: normalizeList(data.risks, 20),
-    recommendedActions: normalizeList(data.recommended_actions, 20),
-    evidence: normalizeList(data.evidence, 20),
+    requiredDocuments: normalizeList(data.required_documents.map(toAssistantListItem), 30),
+    missingOrUnclear: normalizeList(data.missing_or_unclear.map(toAssistantListItem), 25),
+    deadlines: normalizeList(data.deadlines.map(toAssistantListItem), 20),
+    risks: normalizeList(data.risks.map(toAssistantListItem), 20),
+    recommendedActions: normalizeList(data.recommended_actions.map(toAssistantListItem), 20),
+    evidence: normalizeList(data.evidence.map(toAssistantListItem), 20),
+    proposalDraft: data.proposal_draft.trim() ? data.proposal_draft.trim() : null,
+    proposalSections: normalizeList(data.proposal_sections.map(toAssistantListItem), 20),
     confidenceNote: data.confidence_note.trim()
   };
+}
+
+type AssistantAiProvider = "ollama" | "gemini";
+
+function isModelNotFoundError(error: unknown) {
+  if (!(error instanceof OllamaRequestError || error instanceof GeminiRequestError)) {
+    return false;
+  }
+
+  const body = (error.responseBody ?? "").toLowerCase();
+
+  return (
+    (error.code === "OLLAMA_HTTP_ERROR" || error.code === "GEMINI_HTTP_ERROR") &&
+    error.status === 404 &&
+    body.includes("model") &&
+    (body.includes("not found") || body.includes("notfound"))
+  );
+}
+
+function isAiTimeoutError(error: unknown) {
+  return (
+    (error instanceof OllamaRequestError && error.code === "OLLAMA_TIMEOUT") ||
+    (error instanceof GeminiRequestError && error.code === "GEMINI_TIMEOUT")
+  );
+}
+
+function isGeminiRateLimitError(error: unknown) {
+  return error instanceof GeminiRequestError && error.code === "GEMINI_RATE_LIMIT";
+}
+
+async function generateAssistantAiResponseWithOllama(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+): Promise<{
+  provider: AssistantAiProvider;
+  model: string;
+  data: z.infer<typeof assistantPayloadSchema>;
+}> {
+  const modelCandidates = [
+    ...assistantOllamaFastModels,
+    serverEnv.OLLAMA_MODEL.trim()
+  ].filter(Boolean);
+  const uniqueCandidates = [...new Set(modelCandidates)];
+  const systemPrompt = buildAiSystemPrompt(mode);
+  const prompt = buildPrompt(analysis, question, mode);
+  let lastError: unknown = null;
+
+  for (const model of uniqueCandidates) {
+    try {
+      const result = await generateOllamaJson({
+        baseUrl: serverEnv.OLLAMA_BASE_URL,
+        model,
+        system: systemPrompt,
+        prompt,
+        schema: assistantPayloadSchema,
+        timeoutMs: assistantAiTimeoutMs,
+        keepAlive: serverEnv.OLLAMA_KEEP_ALIVE,
+        maxTokens: assistantAiMaxOutputTokens
+      });
+
+      return {
+        provider: "ollama",
+        model: result.model,
+        data: result.data
+      };
+    } catch (error) {
+      lastError = error;
+
+      if (isModelNotFoundError(error)) {
+        assistantLogger.warn("Assistant fallback model not found in Ollama. Trying next model.", {
+          model,
+          analysisId: analysis.id,
+          error
+        });
+        continue;
+      }
+
+      if (isAiTimeoutError(error)) {
+        assistantLogger.warn("Assistant model timed out. Trying next model candidate.", {
+          model,
+          analysisId: analysis.id
+        });
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw lastError ?? new Error("No Ollama model candidate succeeded.");
+}
+
+async function generateAssistantAiResponseWithGemini(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+): Promise<{
+  provider: AssistantAiProvider;
+  model: string;
+  data: z.infer<typeof assistantPayloadSchema>;
+}> {
+  if (!serverEnv.geminiApiKey) {
+    throw new AppError({
+      message: "GEMINI_API_KEY ausente no ambiente.",
+      statusCode: 500,
+      code: "GEMINI_API_KEY_MISSING",
+      exposeMessage: false
+    });
+  }
+
+  const result = await generateGeminiJson({
+    baseUrl: serverEnv.GEMINI_BASE_URL,
+    apiKey: serverEnv.geminiApiKey,
+    model: serverEnv.GEMINI_MODEL,
+    system: buildAiSystemPrompt(mode),
+    prompt: buildPrompt(analysis, question, mode),
+    schema: assistantPayloadSchema,
+    timeoutMs: assistantGeminiTimeoutMs,
+    maxTokens: assistantAiMaxOutputTokens
+  });
+
+  return {
+    provider: "gemini",
+    model: result.model,
+    data: result.data
+  };
+}
+
+async function generateAssistantAiResponse(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+) {
+  if (serverEnv.AI_PROVIDER === "gemini") {
+    return generateAssistantAiResponseWithGemini(analysis, question, mode);
+  }
+
+  return generateAssistantAiResponseWithOllama(analysis, question, mode);
+}
+
+function buildFallbackWarning(error: unknown) {
+  const fallbackSuffix = "Foi usada uma resposta assistida deterministica.";
+
+  if (error instanceof AppError && error.code === "GEMINI_API_KEY_MISSING") {
+    return `GEMINI_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
+  }
+
+  if (error instanceof GeminiRequestError) {
+    if (error.code === "GEMINI_TIMEOUT") {
+      return `A resposta da IA excedeu o tempo limite (${assistantGeminiTimeoutMs}ms). ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GEMINI_RATE_LIMIT") {
+      const body = (error.responseBody ?? "").toLowerCase();
+      if (
+        body.includes("free_tier") &&
+        (body.includes("limit: 0") || body.includes("limit\":0"))
+      ) {
+        return `Gemini sem cota gratuita disponivel neste projeto (limit 0). Ative billing/upgrade de quota para usar IA externa. ${fallbackSuffix}`;
+      }
+
+      return `Gemini atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou aumente a quota no console. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GEMINI_UNREACHABLE") {
+      return `Nao foi possivel conectar ao Gemini API. Verifique sua conexao e tente novamente. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GEMINI_HTTP_ERROR") {
+      const body = (error.responseBody ?? "").toLowerCase();
+
+      if (error.status === 403 || body.includes("api key")) {
+        return `Gemini API key invalida ou sem permissao. Revise GEMINI_API_KEY. ${fallbackSuffix}`;
+      }
+
+      if (isModelNotFoundError(error)) {
+        return `Modelo Gemini ${serverEnv.GEMINI_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+      }
+
+      return `Gemini retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
+    }
+
+    return `Gemini retornou resposta invalida para esta pergunta. ${fallbackSuffix}`;
+  }
+
+  if (!(error instanceof OllamaRequestError)) {
+    return `Falha ao consultar o modelo de IA neste momento. ${fallbackSuffix}`;
+  }
+
+  if (error.code === "OLLAMA_TIMEOUT") {
+    return `IA local em protecao de desempenho (timeout de ${assistantAiTimeoutMs}ms). ${fallbackSuffix}`;
+  }
+
+  if (error.code === "OLLAMA_UNREACHABLE") {
+    return `Nao foi possivel conectar ao Ollama em ${serverEnv.OLLAMA_BASE_URL}. Verifique se o servico esta ativo (ex.: ollama serve). ${fallbackSuffix}`;
+  }
+
+  if (error.code === "OLLAMA_HTTP_ERROR") {
+    if (isModelNotFoundError(error)) {
+      return `Modelo ${serverEnv.OLLAMA_MODEL} nao encontrado no Ollama. Rode 'ollama pull ${serverEnv.OLLAMA_MODEL}' e tente novamente. ${fallbackSuffix}`;
+    }
+
+    return `Ollama retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
+  }
+
+  if (
+    error.code === "OLLAMA_INVALID_RESPONSE_BODY" ||
+    error.code === "OLLAMA_INVALID_RESPONSE_PAYLOAD" ||
+    error.code === "OLLAMA_RESPONSE_JSON_INVALID" ||
+    error.code === "OLLAMA_RESPONSE_SCHEMA_INVALID"
+  ) {
+    return `A IA retornou um formato invalido para esta pergunta. ${fallbackSuffix}`;
+  }
+
+  return `Falha ao consultar o modelo de IA neste momento. ${fallbackSuffix}`;
 }
 
 function parseStoredResponse(value: Prisma.JsonValue): AnalysisAssistantResponse | null {
@@ -382,6 +844,7 @@ function parseStoredResponse(value: Prisma.JsonValue): AnalysisAssistantResponse
 
   return parsed.success
     ? {
+        mode: parsed.data.mode,
         headline: parsed.data.headline,
         summary: parsed.data.summary,
         requiredDocuments: normalizeList(parsed.data.requiredDocuments, 30),
@@ -390,6 +853,10 @@ function parseStoredResponse(value: Prisma.JsonValue): AnalysisAssistantResponse
         risks: normalizeList(parsed.data.risks, 20),
         recommendedActions: normalizeList(parsed.data.recommendedActions, 20),
         evidence: normalizeList(parsed.data.evidence, 20),
+        proposalDraft: parsed.data.proposalDraft
+          ? normalizeWhitespace(parsed.data.proposalDraft)
+          : null,
+        proposalSections: normalizeList(parsed.data.proposalSections, 20),
         confidenceNote: parsed.data.confidenceNote
       }
     : null;
@@ -446,7 +913,9 @@ function toHistoryItem(
   }
 
   const provider =
-    record.provider === "ollama" || record.provider === "deterministic"
+    record.provider === "ollama" ||
+    record.provider === "gemini" ||
+    record.provider === "deterministic"
       ? record.provider
       : "deterministic";
 
@@ -456,6 +925,7 @@ function toHistoryItem(
     model: record.model,
     generatedAt: record.createdAt.toISOString(),
     question: record.question,
+    mode: response.mode,
     response,
     warning: record.warning
   };
@@ -518,6 +988,7 @@ export async function askAnalysisAssistant(input: {
   userId: string;
   analysisId: string;
   question: string;
+  mode?: AnalysisAssistantMode;
 }): Promise<AnalysisAssistantResult> {
   const analysis = await getAnalysisDetail(input.userId, input.analysisId);
 
@@ -531,6 +1002,8 @@ export async function askAnalysisAssistant(input: {
   }
 
   const normalizedQuestion = normalizeWhitespace(input.question);
+  const normalizedMode: AnalysisAssistantMode =
+    input.mode === "proposal" ? "proposal" : "checklist";
   let assistedResult: AnalysisAssistantResult;
 
   if (!serverEnv.AI_ANALYSIS_ENABLED) {
@@ -539,38 +1012,93 @@ export async function askAnalysisAssistant(input: {
       model: null,
       generatedAt: new Date().toISOString(),
       question: normalizedQuestion,
-      response: buildDeterministicResponse(analysis, normalizedQuestion),
+      mode: normalizedMode,
+      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
       warning:
         "Assistente IA desativado no ambiente. Foi usada a resposta assistida deterministica."
     };
+  } else if (serverEnv.AI_PROVIDER === "ollama" && Date.now() < assistantAiCooldownUntil) {
+    assistedResult = {
+      provider: "deterministic",
+      model: null,
+      generatedAt: new Date().toISOString(),
+      question: normalizedQuestion,
+      mode: normalizedMode,
+      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+      warning:
+        "IA local temporariamente em modo de protecao para evitar lentidao do dispositivo. Tente novamente em alguns minutos."
+    };
+  } else if (serverEnv.AI_PROVIDER === "gemini" && Date.now() < assistantGeminiCooldownUntil) {
+    assistedResult = {
+      provider: "deterministic",
+      model: null,
+      generatedAt: new Date().toISOString(),
+      question: normalizedQuestion,
+      mode: normalizedMode,
+      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+      warning:
+        "Gemini em cooldown temporario por limite de quota (HTTP 429). Aguarde alguns minutos e tente novamente."
+    };
+  } else if (!hasAssistantAiSignal(analysis)) {
+    assistedResult = {
+      provider: "deterministic",
+      model: null,
+      generatedAt: new Date().toISOString(),
+      question: normalizedQuestion,
+      mode: normalizedMode,
+      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+      warning:
+        "Ainda nao ha dados estruturados suficientes para IA nesta analise. Foi usada resposta assistida imediata."
+    };
   } else {
     try {
-      const result = await generateOllamaJson({
-        baseUrl: serverEnv.OLLAMA_BASE_URL,
-        model: serverEnv.OLLAMA_MODEL,
-        system: [
-          "Voce e um analista assistivo de licitacoes publicas brasileiras.",
-          "Sua funcao e sintetizar documentos e requisitos do caso sem inventar dados.",
-          "Nao entregue conclusao juridica definitiva.",
-          "Foque em checklist, pendencias, prazos, riscos e proximo passo operacional."
-        ].join(" "),
-        prompt: buildPrompt(analysis, normalizedQuestion),
-        schema: assistantPayloadSchema,
-        timeoutMs: serverEnv.OLLAMA_TIMEOUT_MS,
-        keepAlive: serverEnv.OLLAMA_KEEP_ALIVE
-      });
+      const result = await generateAssistantAiResponse(analysis, normalizedQuestion, normalizedMode);
 
       assistedResult = {
-        provider: "ollama",
+        provider: result.provider,
         model: result.model,
         generatedAt: new Date().toISOString(),
         question: normalizedQuestion,
-        response: mapAiPayload(result.data),
+        mode: normalizedMode,
+        response: mapAiPayload(result.data, normalizedMode),
         warning: null
       };
+      if (serverEnv.AI_PROVIDER === "ollama") {
+        assistantAiCooldownUntil = 0;
+      }
+
+      if (serverEnv.AI_PROVIDER === "gemini") {
+        assistantGeminiCooldownUntil = 0;
+      }
     } catch (error) {
+      if (serverEnv.AI_PROVIDER === "ollama" && isAiTimeoutError(error)) {
+        assistantAiCooldownUntil = Date.now() + assistantAiCooldownMs;
+      }
+
+      const geminiError = error instanceof GeminiRequestError ? error : null;
+
+      if (serverEnv.AI_PROVIDER === "gemini" && isGeminiRateLimitError(error) && geminiError) {
+        assistantGeminiCooldownUntil =
+          Date.now() + (geminiError.retryAfterMs && geminiError.retryAfterMs > 0
+            ? geminiError.retryAfterMs
+            : assistantGeminiCooldownMs);
+      }
+
       assistantLogger.warn("Falling back to deterministic assistant response.", {
         analysisId: input.analysisId,
+        aiProvider: serverEnv.AI_PROVIDER,
+        errorCode:
+          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+            ? error.code
+            : "unknown",
+        status:
+          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+            ? error.status
+            : undefined,
+        responseBody:
+          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+            ? error.responseBody
+            : undefined,
         error
       });
 
@@ -579,9 +1107,9 @@ export async function askAnalysisAssistant(input: {
         model: null,
         generatedAt: new Date().toISOString(),
         question: normalizedQuestion,
-        response: buildDeterministicResponse(analysis, normalizedQuestion),
-        warning:
-          "Falha ao consultar o modelo de IA neste momento. Foi usada uma resposta assistida deterministica."
+        mode: normalizedMode,
+        response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+        warning: buildFallbackWarning(error)
       };
     }
   }

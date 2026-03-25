@@ -52,7 +52,8 @@ export async function POST(request: Request, { params }: Params) {
     const result = await askAnalysisAssistant({
       userId: user.id,
       analysisId: id,
-      question: payload.question
+      question: payload.question,
+      mode: payload.mode
     });
 
     return NextResponse.json(result);

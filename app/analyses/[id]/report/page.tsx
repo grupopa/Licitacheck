@@ -351,6 +351,30 @@ export default async function ReportPage({ params }: Params) {
                 />
                 <SubsectionList title="Nota de cautela" items={[aiInsight.cautionNote]} />
               </div>
+              {aiInsight.fullReport ? (
+                <div className="mt-5 report-subcard">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                      Relatorio executivo completo
+                    </p>
+                    {aiInsight.decisionSuggested ? (
+                      <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
+                        Decisao sugerida: {aiInsight.decisionSuggested}
+                      </span>
+                    ) : null}
+                    {aiInsight.difficultyLevel ? (
+                      <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
+                        Dificuldade: {aiInsight.difficultyLevel}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="mt-4 space-y-3 text-sm leading-7 text-slate-700">
+                    {splitFullReport(aiInsight.fullReport).map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </ReportSection>
           </section>
         ) : null}
@@ -635,6 +659,13 @@ function splitExecutiveSummary(summary: string) {
   }
 
   return [summary.trim()];
+}
+
+function splitFullReport(fullReport: string) {
+  return fullReport
+    .split(/\n{2,}/)
+    .map((item) => item.trim())
+    .filter(Boolean);
 }
 
 function buildMatrixStats(

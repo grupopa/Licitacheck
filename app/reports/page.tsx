@@ -1,13 +1,11 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { FileSearch2 } from "lucide-react";
+import { FileText, ExternalLink, Plus } from "lucide-react";
 
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getAnalysisKindLabel, getAnalysisReportPath } from "@/lib/analysis";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
@@ -25,125 +23,117 @@ export default async function ReportsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="hero-panel px-7 py-7">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-3xl">
-            <p className="panel-label">Relatórios</p>
-            <h2 className="mt-3 text-3xl font-semibold md:text-[38px]">
-              Relatórios gerados
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground md:text-[15px]">
-              Consulte leituras de concorrentes e oportunidades no mesmo índice, com acesso rápido à
-              versão imprimível de cada caso.
+    <div className="p-6 lg:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        {/* Header */}
+        <div className="flex items-end justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold text-[#0B0F1A]">Relatórios</h2>
+            <p className="mt-1 text-sm text-[#475467]">
+              Documentos gerados a partir das análises
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
-            {canAccessCompetitor ? (
-              <Button asChild variant="outline" size="lg">
-                <Link href="/analyses/new">Concorrente</Link>
+          <div className="flex gap-2">
+
+            {canAccessCompetitor && (
+              <Button asChild size="sm" variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
+                <Link href="/analyses/new">
+                  <Plus className="h-4 w-4" />
+                  Concorrente
+                </Link>
               </Button>
-            ) : null}
-            <Button asChild size="lg">
-              <Link href="/opportunities/new">Oportunidade</Link>
+            )}
+            <Button asChild size="sm" variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
+              <Link href="/opportunities/new">
+                <Plus className="h-4 w-4" />
+                Oportunidade
+              </Link>
             </Button>
           </div>
         </div>
-      </section>
 
-      <Card className="surface-strong">
-        <CardHeader className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="panel-label">Base consolidada</p>
-            <CardTitle className="mt-2">Lista de relatórios</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {reports.length === 0 ? (
+        {/* Content */}
+        {reports.length === 0 ? (
+          <div className="flex min-h-[400px] items-center justify-center rounded-xl border border-[#E5E7EB] bg-white">
             <EmptyState
-              icon={FileSearch2}
+              icon={FileText}
               title="Nenhum relatório encontrado"
-              description="Os relatórios aparecerão aqui após o primeiro caso ser criado e processado."
+              description="Os relatórios aparecerão aqui após a primeira análise ser processada."
             />
-          ) : (
-            <div className="overflow-hidden rounded-[30px] border border-border/80 bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
-              <Table>
-                <TableHeader className="bg-slate-50/90">
-                  <TableRow className="hover:bg-slate-50/90">
-                    <TableHead>Relatório</TableHead>
-                    <TableHead>Caso</TableHead>
-                    <TableHead>Módulo</TableHead>
-                    <TableHead>Alvo da leitura</TableHead>
-                    <TableHead>Risco</TableHead>
-                    <TableHead>Gerado em</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {reports.map((report) => (
-                    <TableRow key={report.id}>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <p className="font-semibold text-slate-900">{report.title}</p>
-                          <p className="text-xs leading-5 text-muted-foreground">
-                            {report.summary ?? "Sem resumo consolidado"}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <p className="font-medium">{report.analysis.caseName}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {report.analysis.editalNumber}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-700">
-                        {getAnalysisKindLabel(report.analysis.kind)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="space-y-1">
-                          <p className="font-medium">
-                            {report.analysis.kind === "OPPORTUNITY_SCOUT"
-                              ? report.analysis.opportunityAssessment?.procurementObject ??
-                                "Objeto ainda não estruturado"
-                              : report.analysis.companyCheck?.companyName ??
-                                "Empresa em verificação"}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {report.analysis.kind === "OPPORTUNITY_SCOUT"
-                              ? "Leitura do edital e do termo"
-                              : formatCompanyIdentifier(report.analysis.competitorCnpj)}
-                          </p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={report.analysis.overallRisk} />
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-700">
-                        {report.generatedAt ? formatDateTime(report.generatedAt) : "Pendente"}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Link
-                          href={
-                            getAnalysisReportPath(
-                              report.analysis.kind,
-                              report.analysisId
-                            ) as Route
-                          }
-                          className="text-sm font-semibold text-primary transition-colors hover:text-primary/80"
-                        >
-                          Abrir relatório
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {reports.map((report) => (
+              <ReportCard key={report.id} report={report} />
+            ))}
+          </div>
+        )}
+      </div>
     </div>
+  );
+}
+
+function ReportCard({ report }: { report: any }) {
+  const isOpportunity = report.analysis.kind === "OPPORTUNITY_SCOUT";
+  const targetLabel = isOpportunity
+    ? report.analysis.opportunityAssessment?.procurementObject ?? "Objeto não estruturado"
+    : report.analysis.companyCheck?.companyName ?? "Empresa em verificação";
+
+  const targetSubtext = isOpportunity
+    ? "Análise de oportunidade"
+    : formatCompanyIdentifier(report.analysis.competitorCnpj);
+
+  return (
+    <Link
+      href={
+        getAnalysisReportPath(report.analysis.kind, report.analysisId) as Route
+      }
+      className="block rounded-xl border border-[#E5E7EB] bg-white p-6 transition-shadow hover:shadow-md"
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0 flex-1 space-y-3">
+          {/* Title */}
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex rounded-md bg-[#EFF6FF] px-2 py-0.5 text-xs font-medium text-[#2563EB]">
+                {getAnalysisKindLabel(report.analysis.kind)}
+              </span>
+            </div>
+            <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">{report.title}</h3>
+            {report.summary && (
+              <p className="mt-1 text-sm text-[#9CA3AF]">{report.summary}</p>
+            )}
+          </div>
+
+          {/* Analysis info */}
+          <div>
+            <p className="text-sm font-medium text-[#0B0F1A]">{report.analysis.caseName}</p>
+            <p className="mt-0.5 text-sm text-[#9CA3AF]">{report.analysis.editalNumber}</p>
+          </div>
+
+          {/* Target */}
+          <div>
+            <p className="text-sm text-[#475467]">{targetLabel}</p>
+            <p className="mt-0.5 text-xs text-[#9CA3AF]">{targetSubtext}</p>
+          </div>
+
+          {/* Meta row */}
+          <div className="flex items-center gap-4 text-xs text-[#9CA3AF]">
+            <span>
+              Gerado em {report.generatedAt ? formatDateTime(report.generatedAt) : "Pendente"}
+            </span>
+          </div>
+        </div>
+
+        {/* Right side */}
+        <div className="flex shrink-0 flex-col items-end gap-3">
+          <StatusBadge status={report.analysis.overallRisk} />
+          <div className="flex items-center gap-1.5 text-sm font-medium text-[#2563EB]">
+            <span>Abrir</span>
+            <ExternalLink className="h-4 w-4" />
+          </div>
+        </div>
+      </div>
+    </Link>
   );
 }

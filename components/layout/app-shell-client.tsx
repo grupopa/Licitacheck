@@ -13,21 +13,19 @@ function isPublicPath(pathname: string) {
 
 function resolvePageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Dashboard";
-  if (pathname === "/radar") return "Radar de oportunidades";
-  if (pathname === "/analyses/new") return "Analise de concorrente";
-  if (pathname === "/opportunities/new") return "Analise de oportunidade";
-  if (pathname === "/plans") return "Planos";
-  if (pathname === "/reports") return "Relatorios";
-  if (pathname === "/account") return "Minha conta";
+  if (pathname === "/radar") return "Radar";
+  if (pathname.startsWith("/radar/detalhe")) return "Detalhe do edital";
+  if (pathname === "/analyses/new") return "Nova análise de concorrente";
+  if (pathname === "/opportunities/new") return "Nova oportunidade";
+  if (pathname === "/opportunities") return "Oportunidades";
+  if (pathname === "/reports") return "Relatórios";
+  if (pathname === "/notifications") return "Notificações";
+  if (pathname === "/account") return "Configurações";
   if (pathname === "/admin") return "Admin";
   if (pathname.startsWith("/admin/")) return "Admin";
-  if (pathname.startsWith("/analyses/")) return "Analise de concorrente";
-  if (pathname.startsWith("/opportunities/")) return "Analise de oportunidade";
-  if (pathname.startsWith("/reports/")) return "Relatorios";
-
-  const [firstSegment] = pathname.split("/").filter(Boolean);
-  if (!firstSegment) return undefined;
-  return firstSegment.charAt(0).toUpperCase() + firstSegment.slice(1);
+  if (pathname.startsWith("/analyses/")) return "Análise de concorrente";
+  if (pathname.startsWith("/opportunities/")) return "Análise de oportunidade";
+  return undefined;
 }
 
 export function AppShellClient({
@@ -46,24 +44,22 @@ export function AppShellClient({
   const pageTitle = resolvePageTitle(pathname);
 
   if (!user || isPublicPath(pathname)) {
-    return <div className="subtle-grid min-h-screen">{children}</div>;
+    return <div className="min-h-screen bg-white">{children}</div>;
   }
 
   return (
-    <div className="subtle-grid min-h-screen">
-      <div className="flex min-h-screen w-full gap-4 px-3 py-4 print:block print:max-w-none print:px-0 print:py-0 lg:px-5 lg:py-5">
-        <AppSidebar isAdmin={user.isAdmin} planName={user.planName} planKey={user.planKey} />
-        <div className="flex min-h-[calc(100vh-2rem)] flex-1 flex-col gap-4 print:min-h-0 print:gap-0">
-          <AppHeader
-            userName={user.name}
-            planKey={user.planKey}
-            isAdmin={user.isAdmin}
-            pageTitle={pageTitle}
-          />
-          <main className="flex-1 animate-fade-in pb-6 print:animate-none print:pb-0">
-            {children}
-          </main>
-        </div>
+    <div className="flex min-h-screen bg-white">
+      <AppSidebar isAdmin={user.isAdmin} planName={user.planName} planKey={user.planKey} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AppHeader
+          userName={user.name}
+          planKey={user.planKey}
+          isAdmin={user.isAdmin}
+          pageTitle={pageTitle}
+        />
+        <main className="flex-1 print:p-0">
+          {children}
+        </main>
       </div>
     </div>
   );

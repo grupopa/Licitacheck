@@ -1,4 +1,7 @@
+export type AnalysisAssistantMode = "checklist" | "proposal";
+
 export type AnalysisAssistantResponse = {
+  mode: AnalysisAssistantMode;
   headline: string;
   summary: string;
   requiredDocuments: string[];
@@ -7,14 +10,17 @@ export type AnalysisAssistantResponse = {
   risks: string[];
   recommendedActions: string[];
   evidence: string[];
+  proposalDraft: string | null;
+  proposalSections: string[];
   confidenceNote: string;
 };
 
 export type AnalysisAssistantResult = {
-  provider: "ollama" | "deterministic";
+  provider: "ollama" | "gemini" | "deterministic";
   model: string | null;
   generatedAt: string;
   question: string;
+  mode: AnalysisAssistantMode;
   response: AnalysisAssistantResponse;
   warning: string | null;
 };

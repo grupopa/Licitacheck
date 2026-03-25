@@ -1,21 +1,22 @@
 import Link from "next/link";
 import {
-  AlertTriangle,
   ArrowRight,
   BadgeCheck,
-  BriefcaseBusiness,
-  Building2,
+  CheckCircle2,
   Compass,
   FileCheck2,
   LineChart,
   SearchCheck,
+  Shield,
+  Zap,
+  Target,
+  ChevronDown,
 } from "lucide-react";
 
 import { PricingGrid } from "@/components/public/pricing-grid";
 import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCurrentUser } from "@/server/auth/session";
 import { listPlans, getSiteSettings } from "@/server/billing/plan-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
@@ -23,101 +24,139 @@ import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
 
 export const dynamic = "force-dynamic";
 
-function readHighlights(value: unknown) {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [...DEFAULT_SITE_SETTINGS.marketingHighlights];
-}
+const problems = [
+  {
+    title: "Oportunidades perdidas por falta de triagem",
+    description:
+      "Times comerciais entram em editais sem critério, desperdiçando energia em disputas sem potencial real.",
+  },
+  {
+    title: "Risco documental identificado tarde demais",
+    description:
+      "Pendências de habilitação aparecem apenas na fase final, quando o custo de correção já é alto.",
+  },
+  {
+    title: "Análise de concorrência manual e lenta",
+    description:
+      "Verificar histórico de competidores exige horas em múltiplas bases públicas sem consolidação.",
+  },
+  {
+    title: "Decisão de entrada sem contexto de mercado",
+    description:
+      "Sem referência de preço e histórico PNCP, é difícil saber se o edital vale o esforço.",
+  },
+];
 
-const tacticalStats = [
+const steps = [
   {
-    value: "14.204",
-    label: "editais rastreados em janelas recentes"
-  },
-  {
-    value: "95%",
-    label: "aderencia media na leitura por perfil"
-  },
-  {
-    value: "< 2 min",
-    label: "tempo para abrir revisao apos achar edital"
-  },
-  {
-    value: "7 dias",
-    label: "entrada gratis com Radar e 5 revisoes"
-  }
-] as const;
-
-const arsenalModules = [
-  {
+    number: "01",
     icon: Compass,
-    title: "Radar de alta frequencia",
+    title: "Encontrar",
     description:
-      "Filtre por UF, cidade e modalidade, favorite licitacoes e importe para revisao com um clique."
+      "Use o Radar tático para filtrar licitações por UF, cidade e modalidade. Favorite e importe com um clique.",
   },
   {
+    number: "02",
     icon: FileCheck2,
-    title: "Leitura de edital",
+    title: "Avaliar",
     description:
-      "Upload-first para extrair objeto, itens, lotes, habilitacao e sinais de esclarecimento sem formulario longo."
+      "Suba o edital e extraia objeto, itens, habilitação e sinais de risco em minutos, sem formulário longo.",
+  },
+  {
+    number: "03",
+    icon: Target,
+    title: "Agir",
+    description:
+      "Decida entrar, recuar ou priorizar com contexto comercial claro, histórico PNCP e trilha de justificativas.",
+  },
+];
+
+const benefits = [
+  {
+    icon: Zap,
+    title: "Decisão mais rápida",
+    description: "Reduza o ciclo de triagem de dias para minutos sem perder contexto comercial.",
+  },
+  {
+    icon: Shield,
+    title: "Menos risco documental",
+    description: "Identifique inconsistências de habilitação e sinais de alerta antes da disputa.",
   },
   {
     icon: SearchCheck,
-    title: "Diligencia de competidor",
-    description:
-      "Cruze CNPJ com PNCP, CEIS/CNEP e TCU para reduzir risco documental antes de decidir acao."
+    title: "Inteligência competitiva",
+    description: "Cruze CNPJ de concorrentes com PNCP, CEIS e TCU em um único fluxo.",
   },
   {
     icon: LineChart,
-    title: "Mercado real por PNCP",
-    description:
-      "Compare familias equivalentes, atas e homologacoes para ancorar preco e posicionamento comercial."
-  }
-] as const;
+    title: "Ancoragem de preço real",
+    description: "Compare atas e homologações para posicionar sua proposta com dados de mercado.",
+  },
+];
 
-const commandEvents = [
+const modules = [
   {
-    time: "09:07",
-    title: "Alerta de oportunidade",
-    description: "Pregao identificado no seu recorte de cidade e modalidade."
+    icon: Compass,
+    title: "Radar tático",
+    description: "Busca e recorte de licitações com importação imediata para revisão.",
   },
   {
-    time: "09:10",
-    title: "Importacao concluida",
-    description: "Analise criada com dados basicos e pronto para upload de edital."
+    icon: FileCheck2,
+    title: "Leitura comercial",
+    description: "Estrutura objeto, lotes e habilitação para decisão de entrada objetiva.",
   },
   {
-    time: "09:17",
-    title: "Leitura automatica",
-    description: "Objeto, lotes e riscos iniciais estruturados para decisao de entrada."
+    icon: LineChart,
+    title: "Mercado por PNCP",
+    description: "Referências de ata e homologação para posicionamento de preço.",
   },
   {
-    time: "09:23",
-    title: "Status executivo",
-    description: "Priorizar, entrar com cautela ou nao priorizar com trilha de justificativas."
-  }
-] as const;
+    icon: SearchCheck,
+    title: "Auditoria documental",
+    description: "Verificação de concorrentes em bases públicas para reduzir risco.",
+  },
+];
 
-const testimonials = [
+const faqs = [
   {
-    quote:
-      "Saimos do filtro manual no e-mail para um fluxo objetivo de triagem. O Radar reduziu ruído e melhorou a priorizacao da equipe.",
-    author: "Coordenacao Comercial",
-    company: "Distribuidora Setor Publico"
+    question: "O LicitaCheck substitui análise jurídica humana?",
+    answer:
+      "Não. A plataforma apoia a leitura operacional e comercial do edital. A validação jurídica final permanece com sua equipe especializada.",
   },
   {
-    quote:
-      "A combinacao de leitura de edital com historico PNCP acelerou nossa decisao de entrar ou recuar antes de gastar energia juridica.",
-    author: "Diretoria de Licitacoes",
-    company: "Grupo Tecnico Regional"
+    question: "A plataforma consulta dados públicos reais?",
+    answer:
+      "Sim. Integração direta com PNCP, CEIS, CNEP e TCU para consolidar informações em um único fluxo.",
   },
   {
-    quote:
-      "Com checkout integrado, o cliente testa rapido e ja migra para plano pago sem depender de ajuste manual no admin.",
-    author: "Operacoes de Produto",
-    company: "Equipe LicitaCheck"
-  }
-] as const;
+    question: "Posso usar para análise de concorrentes?",
+    answer:
+      "Sim. O módulo de auditoria documental cruza CNPJ de competidores com bases públicas para avaliação de risco.",
+  },
+  {
+    question: "É voltado apenas para grandes empresas?",
+    answer:
+      "Não. O LicitaCheck foi pensado para equipes de qualquer porte que participam de licitações e precisam de agilidade na triagem.",
+  },
+  {
+    question: "Como funciona o período de teste?",
+    answer:
+      "Você tem 7 dias com acesso ao Radar e até 5 revisões de oportunidade sem informar cartão de crédito.",
+  },
+  {
+    question: "O checkout é integrado à plataforma?",
+    answer:
+      "Sim. Upgrade via Mercado Pago com webhook para sincronização automática do plano sem intervenção manual.",
+  },
+];
+
+const trustSignals = [
+  "Integração com PNCP",
+  "Consulta a bases públicas",
+  "Checklist automático do edital",
+  "Histórico de atas e homologações",
+  "Camada assistida por IA",
+];
 
 export default async function LandingPage() {
   const currentUser = await getCurrentUser().catch(() => null);
@@ -129,309 +168,379 @@ export default async function LandingPage() {
         isActive: true,
         ...plan,
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
       }))
     ),
-    getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS)
+    getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
   ]);
 
-  const heroTitle =
-    typeof siteSettings.marketingHeroTitle === "string"
-      ? siteSettings.marketingHeroTitle
-      : DEFAULT_SITE_SETTINGS.marketingHeroTitle;
-  const heroSubtitle =
-    typeof siteSettings.marketingHeroSubtitle === "string"
-      ? siteSettings.marketingHeroSubtitle
-      : DEFAULT_SITE_SETTINGS.marketingHeroSubtitle;
   const pricingFootnote =
     typeof siteSettings.pricingFootnote === "string"
       ? siteSettings.pricingFootnote
       : DEFAULT_SITE_SETTINGS.pricingFootnote;
-  const marketingHighlights = readHighlights(siteSettings.marketingHighlights);
+
+  const heroCta = currentUser ? "/dashboard" : "/register";
+  const heroCtaLabel = currentUser ? "Ir para operação" : "Teste grátis por 7 dias";
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-white text-[#0B0F1A]">
       <SiteHeader isAuthenticated={Boolean(currentUser)} />
 
-      <main className="pb-14">
-        <section className="w-full px-4 pt-4 sm:px-6 lg:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-primary">
-            <div className="inline-flex items-center gap-2">
-              <BadgeCheck className="h-4 w-4" />
-              Monitor de mercado ativo com fluxo comercial de ponta a ponta
+      <main>
+        {/* ── Hero ── */}
+        <section className="w-full px-4 pb-20 pt-20 sm:px-6 lg:px-8 lg:pt-28">
+          <div className="mx-auto max-w-6xl">
+            <div className="grid gap-16 lg:grid-cols-[1fr_440px] lg:items-center">
+              {/* Left */}
+              <div className="space-y-8">
+                <div className="space-y-5">
+                  <h1 className="max-w-2xl text-5xl font-bold leading-[1.06] tracking-tight text-[#0B0F1A] sm:text-6xl">
+                    Descubra se uma licitação vale a pena{" "}
+                    <span className="text-[#2563EB]">antes de entrar</span>
+                  </h1>
+                  <p className="max-w-xl text-lg leading-8 text-[#475467]">
+                    Verifique concorrentes por CNPJ, audite documentos de habilitação e reduza risco
+                    documental em um único fluxo operacional.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    asChild
+                    size="lg"
+                    className="gap-2 bg-[#2563EB] px-6 text-white hover:bg-[#1D4ED8]"
+                  >
+                    <Link href={heroCta}>
+                      {heroCtaLabel}
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    size="lg"
+                    variant="outline"
+                    className="border-[#E5E7EB] px-6 text-[#0B0F1A] hover:bg-[#F5F7FA]"
+                  >
+                    <Link href="#fluxo">Ver como funciona</Link>
+                  </Button>
+                </div>
+
+                <ul className="space-y-2.5">
+                  {[
+                    "Decisão de entrada mais rápida",
+                    "Menos risco documental",
+                    "Pipeline comercial organizado",
+                  ].map((benefit) => (
+                    <li key={benefit} className="flex items-center gap-2.5 text-sm text-[#475467]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#22C55E]" />
+                      {benefit}
+                    </li>
+                  ))}
+                </ul>
+
+                <p className="text-xs text-[#9CA3AF]">
+                  Sem cartão no período de teste · 7 dias gratuitos
+                </p>
+              </div>
+
+              {/* Right – product preview card */}
+              <div className="rounded-2xl border border-[#E5E7EB] bg-[#F5F7FA] p-6 shadow-sm">
+                <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                  Painel operacional
+                </p>
+                <div className="space-y-3">
+                  <PreviewRow
+                    status="ok"
+                    label="Edital analisado"
+                    meta="Pregão · São Paulo · SP"
+                  />
+                  <PreviewRow
+                    status="warn"
+                    label="Sinal de risco identificado"
+                    meta="Habilitação · Verificar"
+                  />
+                  <PreviewRow
+                    status="ok"
+                    label="Concorrente auditado"
+                    meta="CNPJ cruzado com PNCP"
+                  />
+                  <PreviewRow
+                    status="ok"
+                    label="Referência de preço"
+                    meta="Ata homologada · 2024"
+                  />
+                </div>
+                <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                    Decisão
+                  </p>
+                  <p className="mt-1 text-base font-semibold text-[#0B0F1A]">
+                    Entrar com cautela
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#475467]">
+                    Risco documental moderado · Verificar habilitação antes da disputa.
+                  </p>
+                </div>
+              </div>
             </div>
-            <span className="rounded-full border border-primary/20 bg-white/70 px-3 py-1 text-xs font-semibold uppercase tracking-[0.14em]">
-              Free 7 dias disponivel
-            </span>
           </div>
         </section>
 
-        <section className="grid w-full gap-8 px-4 pb-10 pt-6 sm:px-6 lg:grid-cols-[1.06fr_0.94fr] lg:px-8 lg:pb-14 lg:pt-8">
-          <div className="space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-white/88 px-4 py-2 text-sm text-slate-700 shadow-[0_18px_50px_-36px_rgba(15,23,42,0.42)]">
-              <BadgeCheck className="h-4 w-4 text-success" />
-              Decisao de entrada, risco documental e upgrade em um unico produto
-            </div>
-
-            <div className="space-y-5">
-              <h1 className="max-w-4xl font-display text-5xl font-semibold leading-[1.02] tracking-tight text-slate-950 sm:text-6xl">
-                {heroTitle}
-              </h1>
-              <p className="max-w-3xl text-lg leading-8 text-slate-600">{heroSubtitle}</p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Button asChild size="lg" className="gap-2">
-                <Link href={currentUser ? "/dashboard" : "/register"}>
-                  {currentUser ? "Abrir painel" : "Comecar gratis agora"}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/pricing">Ver planos e precos</Link>
-              </Button>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              {marketingHighlights.slice(0, 4).map((highlight) => (
-                <div
-                  key={highlight}
-                  className="rounded-[24px] border border-border/80 bg-white/88 px-4 py-4 text-sm leading-6 text-slate-700 shadow-[0_18px_50px_-40px_rgba(15,23,42,0.35)]"
+        {/* ── Trust strip ── */}
+        <section className="border-y border-[#E5E7EB] bg-[#F5F7FA] px-4 py-5 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+              {trustSignals.map((signal) => (
+                <span
+                  key={signal}
+                  className="flex items-center gap-2 text-sm font-medium text-[#475467]"
                 >
-                  {highlight}
+                  <BadgeCheck className="h-4 w-4 text-[#2563EB]" />
+                  {signal}
+                </span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Problem ── */}
+        <section className="w-full px-4 py-20 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                O problema
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                Por que equipes comerciais perdem oportunidades
+              </h2>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {problems.map((problem) => (
+                <div
+                  key={problem.title}
+                  className="rounded-2xl border border-[#E5E7EB] bg-[#F5F7FA] p-6"
+                >
+                  <p className="mb-2 font-semibold leading-snug text-[#0B0F1A]">{problem.title}</p>
+                  <p className="text-sm leading-7 text-[#475467]">{problem.description}</p>
                 </div>
               ))}
             </div>
           </div>
+        </section>
 
-          <div className="grid gap-4 self-start">
-            <Card className="overflow-hidden bg-slate-950 text-white shadow-[0_32px_90px_-50px_rgba(15,23,42,0.85)]">
-              <CardHeader>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">
-                  Centro de comando
-                </p>
-                <CardTitle className="mt-2 text-white">
-                  Fluxo operacional para achar, avaliar e agir antes da concorrencia
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                <CommandTile
-                  icon={Compass}
-                  title="Radar tatico"
-                  description="Busca e recorte de licitacoes com importacao imediata para revisao."
-                />
-                <CommandTile
-                  icon={BriefcaseBusiness}
-                  title="Leitura comercial"
-                  description="Objeto, lotes, habilitacao e sinais de risco para decisao de entrada."
-                />
-                <CommandTile
-                  icon={LineChart}
-                  title="Mercado por PNCP"
-                  description="Ata, homologacao e familia equivalente para posicionamento de preco."
-                />
-                <CommandTile
-                  icon={BadgeCheck}
-                  title="Assinatura automatizada"
-                  description="Checkout Mercado Pago com webhook para upgrade sem retrabalho operacional."
-                />
-              </CardContent>
-            </Card>
+        {/* ── How it works ── */}
+        <section
+          id="fluxo"
+          className="w-full border-y border-[#E5E7EB] bg-[#F5F7FA] px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                Como funciona
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                Da identificação do edital à decisão em minutos
+              </h2>
+            </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {tacticalStats.map((item) => (
-                <MetricCard key={item.label} value={item.value} label={item.label} />
+            <div className="grid gap-8 lg:grid-cols-3">
+              {steps.map((step) => (
+                <div key={step.number} className="space-y-4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9CA3AF]">
+                      {step.number}
+                    </span>
+                    <div className="h-px flex-1 bg-[#E5E7EB]" />
+                  </div>
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EFF6FF]">
+                    <step.icon className="h-5 w-5 text-[#2563EB]" />
+                  </div>
+                  <p className="text-xl font-bold text-[#0B0F1A]">{step.title}</p>
+                  <p className="text-sm leading-7 text-[#475467]">{step.description}</p>
+                </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section id="produto" className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 max-w-3xl">
-            <p className="panel-label">Produto</p>
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Onde a operacao perde tempo e onde o LicitaCheck recupera margem
-            </h2>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-2">
-            <ComparisonCard
-              eyebrow="Modelo tradicional"
-              title="Fluxo lento e sem contexto unico"
-              tone="warning"
-              icon={AlertTriangle}
-              items={[
-                "Triagem manual de edital sem prioridade comercial clara.",
-                "Dependencia de conferencia espalhada em varias abas e planilhas.",
-                "Decisao de entrada tardia, com custo alto para revisar risco."
-              ]}
-            />
-            <ComparisonCard
-              eyebrow="Modelo LicitaCheck"
-              title="Radar + leitura + plano comercial integrado"
-              tone="success"
-              icon={BadgeCheck}
-              items={[
-                "Encontrar oportunidade, importar e revisar em um unico fluxo.",
-                "Leitura de edital com estrutura comercial e documental desde a entrada.",
-                "Caminho de monetizacao com checkout e upgrade automatico."
-              ]}
-            />
-          </div>
-        </section>
-
-        <section id="novidades" className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 max-w-3xl">
-            <p className="panel-label">Arsenal operacional</p>
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Modulos desenhados para conversao e produtividade diaria
-            </h2>
-          </div>
-
-          <div className="grid gap-5 xl:grid-cols-4">
-            {arsenalModules.map((module, index) => (
-              <ArsenalCard
-                key={module.title}
-                step={String(index + 1).padStart(2, "0")}
-                icon={module.icon}
-                title={module.title}
-                description={module.description}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section id="fluxo" className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 max-w-3xl">
-            <p className="panel-label">Como funciona</p>
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Da identificacao do edital ate a decisao comercial em minutos
-            </h2>
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
-            <Card className="overflow-hidden border-slate-900 bg-slate-950 text-white">
-              <CardHeader>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400">
-                  Simulacao operacional
-                </p>
-                <CardTitle className="mt-2 text-white">Trilha de eventos no command center</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {commandEvents.map((event) => (
-                  <div
-                    key={`${event.time}-${event.title}`}
-                    className="rounded-[20px] border border-white/10 bg-white/5 px-4 py-4"
-                  >
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-300">
-                      {event.time}
-                    </p>
-                    <p className="mt-2 text-base font-semibold text-white">{event.title}</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-300">{event.description}</p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-
-            <div className="grid gap-4">
-              <StepCard
-                step="01"
-                title="Ative o Radar"
-                description="Defina escopo de busca e priorize o que tem potencial real de captacao."
-              />
-              <StepCard
-                step="02"
-                title="Importe e leia"
-                description="Suba edital e termo para estruturar itens, habilitacao e riscos de forma objetiva."
-              />
-              <StepCard
-                step="03"
-                title="Decida e formalize"
-                description="Use status executivo, relatorio e historico PNCP para entrar com mais seguranca."
-              />
-              <StepCard
-                step="04"
-                title="Escalone o plano"
-                description="Converta via checkout online e sincronize upgrade do cliente no mesmo dia."
-              />
-            </div>
-          </div>
-        </section>
-
-        <section className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 max-w-3xl">
-            <p className="panel-label">Resultados</p>
-            <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-              Evidencias que o fluxo certo encurta ciclo e melhora decisao
-            </h2>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <MetricCard value="Radar" label="Entrada de oportunidade com menor friccao operacional" />
-            <MetricCard value="Revisao" label="Leitura estruturada para decidir onde investir energia" />
-            <MetricCard value="Upgrade" label="Free trial para assinatura com caminho comercial claro" />
-          </div>
-
-          <div className="mt-5 grid gap-5 lg:grid-cols-3">
-            {testimonials.map((item) => (
-              <TestimonialCard
-                key={`${item.author}-${item.company}`}
-                quote={item.quote}
-                author={item.author}
-                company={item.company}
-              />
-            ))}
-          </div>
-        </section>
-
-        <section id="precos" className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <p className="panel-label">Precos</p>
-              <h2 className="mt-2 text-4xl font-semibold tracking-tight text-slate-950">
-                Entrada gratis para validar o fluxo e planos pagos para escalar operacao
+        {/* ── Benefits ── */}
+        <section className="w-full px-4 py-20 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                Resultados
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                O que muda quando o fluxo está no lugar certo
               </h2>
             </div>
-            <Button asChild variant="outline">
-              <Link href="/pricing">Ver pagina completa de precos</Link>
-            </Button>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {benefits.map((benefit) => (
+                <div
+                  key={benefit.title}
+                  className="rounded-2xl border border-[#E5E7EB] p-6 transition-shadow hover:shadow-sm"
+                >
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF6FF]">
+                    <benefit.icon className="h-5 w-5 text-[#2563EB]" />
+                  </div>
+                  <p className="mb-2 font-semibold text-[#0B0F1A]">{benefit.title}</p>
+                  <p className="text-sm leading-7 text-[#475467]">{benefit.description}</p>
+                </div>
+              ))}
+            </div>
           </div>
-          <PricingGrid
-            plans={plans.map((plan) => ({
-              key: plan.key,
-              id: plan.id,
-              name: plan.name,
-              description: plan.description,
-              priceMonthlyCents: plan.priceMonthlyCents,
-              analysesPerMonth: plan.analysesPerMonth,
-              aiEnabled: plan.aiEnabled,
-              exportEnabled: plan.exportEnabled,
-              prioritySupport: plan.prioritySupport,
-              teamSeats: plan.teamSeats
-            }))}
-            currentPlanKey={currentUser?.subscription.plan.key ?? null}
-          />
-          <p className="mt-4 text-sm leading-6 text-muted-foreground">{pricingFootnote}</p>
         </section>
 
-        <section id="faq" className="w-full px-4 py-10 sm:px-6 lg:px-8">
-          <div className="grid gap-5 lg:grid-cols-2">
-            <FaqCard
-              question="O sistema entrega parecer juridico definitivo?"
-              answer="Nao. A linguagem foi desenhada para apoio operacional e leitura prudente. A validacao final continua com revisao humana."
+        {/* ── Modules ── */}
+        <section
+          id="produto"
+          className="w-full border-y border-[#E5E7EB] bg-[#F5F7FA] px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                Produto
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                Quatro módulos, um fluxo único
+              </h2>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {modules.map((mod, i) => (
+                <div
+                  key={mod.title}
+                  className="rounded-2xl border border-[#E5E7EB] bg-white p-6 transition-shadow hover:shadow-sm"
+                >
+                  <p className="mb-4 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                    {String(i + 1).padStart(2, "0")}
+                  </p>
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[#EFF6FF]">
+                    <mod.icon className="h-5 w-5 text-[#2563EB]" />
+                  </div>
+                  <p className="mb-1.5 font-semibold text-[#0B0F1A]">{mod.title}</p>
+                  <p className="text-sm leading-6 text-[#475467]">{mod.description}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Pricing teaser / CTA block ── */}
+        <section id="precos" className="w-full px-4 py-20 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                Planos
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                Comece grátis e escale quando precisar
+              </h2>
+              <p className="mt-4 text-lg leading-8 text-[#475467]">
+                Valide o fluxo sem cartão de crédito. Faça upgrade quando o resultado justificar.
+              </p>
+            </div>
+
+            <PricingGrid
+              plans={plans.map((plan) => ({
+                key: plan.key,
+                id: plan.id,
+                name: plan.name,
+                description: plan.description,
+                priceMonthlyCents: plan.priceMonthlyCents,
+                analysesPerMonth: plan.analysesPerMonth,
+                aiEnabled: plan.aiEnabled,
+                exportEnabled: plan.exportEnabled,
+                prioritySupport: plan.prioritySupport,
+                teamSeats: plan.teamSeats,
+              }))}
+              currentPlanKey={currentUser?.subscription.plan.key ?? null}
             />
-            <FaqCard
-              question="O plano gratis ja libera tudo?"
-              answer="Nao. O Free 7 dias libera Radar e ate 5 revisoes de oportunidade. Diligencia de concorrente fica para os planos pagos."
-            />
-            <FaqCard
-              question="A leitura usa base real de mercado?"
-              answer="Sim. Quando ha aderencia suficiente, consolidamos referencias recentes do PNCP com atas e homologacoes."
-            />
-            <FaqCard
-              question="A cobranca online ja esta ativa?"
-              answer="Sim. Checkout Mercado Pago com webhook para sincronizar upgrade de plano apos aprovacao."
-            />
+
+            {pricingFootnote && (
+              <p className="mt-4 text-sm leading-6 text-[#9CA3AF]">{pricingFootnote}</p>
+            )}
+
+            <div className="mt-6 text-center">
+              <Link
+                href="/pricing"
+                className="text-sm font-medium text-[#2563EB] underline-offset-4 hover:underline"
+              >
+                Ver página completa de planos →
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* ── FAQ ── */}
+        <section
+          id="faq"
+          className="w-full border-y border-[#E5E7EB] bg-[#F5F7FA] px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div className="mx-auto max-w-6xl">
+            <div className="mb-12 max-w-2xl">
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                FAQ
+              </p>
+              <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+                Dúvidas frequentes
+              </h2>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              {faqs.map((faq) => (
+                <div
+                  key={faq.question}
+                  className="rounded-2xl border border-[#E5E7EB] bg-white p-6"
+                >
+                  <div className="flex items-start gap-3">
+                    <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+                    <div>
+                      <p className="font-semibold text-[#0B0F1A]">{faq.question}</p>
+                      <p className="mt-2 text-sm leading-7 text-[#475467]">{faq.answer}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ── Final CTA ── */}
+        <section className="w-full px-4 py-24 sm:px-6 lg:px-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-4xl font-bold tracking-tight text-[#0B0F1A]">
+              Comece hoje. Decida melhor amanhã.
+            </h2>
+            <p className="mx-auto mt-4 max-w-lg text-lg leading-8 text-[#475467]">
+              Veja como o LicitaCheck pode reduzir leitura manual, priorizar editais e apoiar sua
+              decisão comercial em um único lugar.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Button
+                asChild
+                size="lg"
+                className="gap-2 bg-[#22C55E] px-8 text-white hover:bg-[#16A34A]"
+              >
+                <Link href={heroCta}>
+                  {currentUser ? "Ir para operação" : "Começar teste grátis"}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="border-[#E5E7EB] px-8 text-[#0B0F1A] hover:bg-[#F5F7FA]"
+              >
+                <Link href="/pricing">Ver planos</Link>
+              </Button>
+            </div>
+            <p className="mt-4 text-xs text-[#9CA3AF]">
+              Sem cartão no período de teste · Cancele quando quiser
+            </p>
           </div>
         </section>
       </main>
@@ -441,154 +550,28 @@ export default async function LandingPage() {
   );
 }
 
-function CommandTile({
-  icon: Icon,
-  title,
-  description
+/* ─── Sub-components ─── */
+
+function PreviewRow({
+  status,
+  label,
+  meta,
 }: {
-  icon: typeof SearchCheck;
-  title: string;
-  description: string;
+  status: "ok" | "warn";
+  label: string;
+  meta: string;
 }) {
   return (
-    <div className="rounded-[24px] border border-white/10 bg-white/5 px-4 py-4">
-      <div className="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-[18px] border border-white/10 bg-white/10">
-        <Icon className="h-4 w-4" />
+    <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span
+          className={`h-2 w-2 shrink-0 rounded-full ${
+            status === "ok" ? "bg-[#22C55E]" : "bg-[#F59E0B]"
+          }`}
+        />
+        <span className="text-sm font-medium text-[#0B0F1A]">{label}</span>
       </div>
-      <p className="font-semibold text-white">{title}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-300">{description}</p>
-    </div>
-  );
-}
-
-function MetricCard({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="rounded-[26px] border border-border/80 bg-white/88 px-5 py-5 shadow-[0_24px_70px_-48px_rgba(15,23,42,0.45)]">
-      <p className="text-3xl font-semibold tracking-tight text-slate-950">{value}</p>
-      <p className="mt-2 text-sm leading-6 text-slate-600">{label}</p>
-    </div>
-  );
-}
-
-function ComparisonCard({
-  eyebrow,
-  title,
-  items,
-  tone,
-  icon: Icon
-}: {
-  eyebrow: string;
-  title: string;
-  items: string[];
-  tone: "warning" | "success";
-  icon: typeof AlertTriangle;
-}) {
-  const toneClass =
-    tone === "warning"
-      ? "border-amber-300/60 bg-amber-50/70"
-      : "border-emerald-300/60 bg-emerald-50/60";
-
-  const iconClass = tone === "warning" ? "text-amber-700" : "text-emerald-700";
-
-  return (
-    <Card className={`surface-strong ${toneClass}`}>
-      <CardHeader>
-        <p className="panel-label">{eyebrow}</p>
-        <div className="mt-3 inline-flex h-12 w-12 items-center justify-center rounded-[20px] bg-white/80">
-          <Icon className={`h-5 w-5 ${iconClass}`} />
-        </div>
-        <CardTitle className="mt-4">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {items.map((item) => (
-          <div
-            key={item}
-            className="rounded-[18px] border border-border/70 bg-white/85 px-4 py-3 text-sm text-slate-700"
-          >
-            {item}
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-function ArsenalCard({
-  step,
-  icon: Icon,
-  title,
-  description
-}: {
-  step: string;
-  icon: typeof Building2;
-  title: string;
-  description: string;
-}) {
-  return (
-    <Card className="surface-strong">
-      <CardContent className="space-y-4 p-6">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-          Modulo {step}
-        </p>
-        <div className="inline-flex h-12 w-12 items-center justify-center rounded-[20px] bg-secondary/70 text-primary">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-xl font-semibold tracking-tight text-slate-950">{title}</p>
-          <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StepCard({
-  step,
-  title,
-  description
-}: {
-  step: string;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="surface-strong rounded-[28px] p-6">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">
-        {step}
-      </p>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">{title}</p>
-      <p className="mt-3 text-sm leading-7 text-slate-600">{description}</p>
-    </div>
-  );
-}
-
-function TestimonialCard({
-  quote,
-  author,
-  company
-}: {
-  quote: string;
-  author: string;
-  company: string;
-}) {
-  return (
-    <Card className="surface-strong">
-      <CardContent className="space-y-4 p-6">
-        <p className="text-sm leading-7 text-slate-700">&quot;{quote}&quot;</p>
-        <div>
-          <p className="text-sm font-semibold text-slate-950">{author}</p>
-          <p className="text-xs uppercase tracking-[0.16em] text-muted-foreground">{company}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function FaqCard({ question, answer }: { question: string; answer: string }) {
-  return (
-    <div className="surface-strong rounded-[28px] p-6">
-      <p className="text-xl font-semibold text-slate-950">{question}</p>
-      <p className="mt-3 text-sm leading-7 text-slate-600">{answer}</p>
+      <span className="text-xs text-[#9CA3AF]">{meta}</span>
     </div>
   );
 }

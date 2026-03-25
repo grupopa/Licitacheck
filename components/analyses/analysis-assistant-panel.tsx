@@ -9,125 +9,70 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { formatDateTime } from "@/lib/format";
 import type {
+  AnalysisAssistantMode,
   AnalysisAssistantHistoryItem,
   AnalysisAssistantResult
 } from "@/types/assistant";
 
-const competitorQuickPrompts = [
-  "Faca uma analise do edital e liste os documentos obrigatorios para habilitacao.",
-  "Quais pendencias documentais podem reprovar o concorrente?",
-  "Monte um plano de revisao com prioridades para envio da documentacao."
-];
-
-const opportunityQuickPrompts = [
-  "Faca uma analise do edital e gere checklist de documentos necessarios para participar.",
-  "Quais riscos e pendencias podem impedir a entrada no certame?",
-  "Me entregue os proximos passos para entrar com seguranca nesta oportunidade."
-];
+const quickPromptsByMode: Record<
+  AnalysisAssistantMode,
+  Record<"COMPETITOR_REVIEW" | "OPPORTUNITY_SCOUT", string[]>
+> = {
+  checklist: {
+    COMPETITOR_REVIEW: [
+      "Faca uma analise do edital e liste os documentos obrigatorios para habilitacao.",
+      "Quais pendencias documentais podem reprovar o concorrente?",
+      "Monte um plano de revisao com prioridades para envio da documentacao."
+    ],
+    OPPORTUNITY_SCOUT: [
+      "Faca uma analise do edital e gere checklist de documentos necessarios para participar.",
+      "Quais riscos e pendencias podem impedir a entrada no certame?",
+      "Me entregue os proximos passos para entrar com seguranca nesta oportunidade."
+    ]
+  },
+  proposal: {
+    COMPETITOR_REVIEW: [
+      "Gere uma minuta de proposta tecnica alinhada ao edital e liste lacunas para habilitacao.",
+      "Monte um plano comercial resumido para este certame com riscos e mitigacoes.",
+      "Estruture uma proposta executiva com foco em aderencia tecnica e documental."
+    ],
+    OPPORTUNITY_SCOUT: [
+      "Monte uma minuta de proposta comercial e tecnica para participar desta oportunidade.",
+      "Gere um rascunho de proposta com escopo, riscos, prazos e checklist documental.",
+      "Prepare uma estrutura de proposta pronta para revisao interna antes do envio."
+    ]
+  }
+};
 
 function providerLabel(provider: AnalysisAssistantHistoryItem["provider"]) {
-  return provider === "ollama" ? "IA local (Ollama)" : "Deterministica";
-}
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
-function toPrintableList(items: string[], emptyLabel: string) {
-  if (items.length === 0) {
-    return `<p class=\"empty\">${escapeHtml(emptyLabel)}</p>`;
+  if (provider === "ollama") {
+    return "IA local (Ollama)";
   }
 
-  return `<ul>${items
-    .map((item) => `<li>${escapeHtml(item)}</li>`)
-    .join("")}</ul>`;
+  if (provider === "gemini") {
+    return "Gemini API";
+  }
+
+  return "Deterministica";
 }
 
-function buildPrintableHtml(entry: AnalysisAssistantHistoryItem) {
-  const generatedAt = formatDateTime(entry.generatedAt);
+function modeLabel(mode: AnalysisAssistantMode) {
+  return mode === "proposal" ? "Gerar proposta" : "Checklist";
+}
 
-  return `<!doctype html>
-<html lang=\"pt-BR\">
-<head>
-  <meta charset=\"utf-8\" />
-  <title>Relatorio assistente - ${escapeHtml(entry.response.headline)}</title>
-  <style>
-    body { font-family: Arial, sans-serif; color: #111827; margin: 28px; }
-    h1 { margin: 0; font-size: 24px; }
-    h2 { margin: 20px 0 8px; font-size: 16px; }
-    p { line-height: 1.5; margin: 0; }
-    .meta { margin-top: 6px; color: #475569; font-size: 12px; }
-    .question { margin-top: 12px; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
-    ul { margin: 0; padding-left: 18px; }
-    li { margin: 6px 0; line-height: 1.45; }
-    .block { margin-top: 14px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
-    .empty { color: #64748b; font-size: 13px; }
-    .note { margin-top: 10px; font-size: 13px; color: #334155; }
-  </style>
-</head>
-<body>
-  <h1>${escapeHtml(entry.response.headline)}</h1>
-  <p class=\"meta\">Gerado em ${escapeHtml(generatedAt)} - ${escapeHtml(providerLabel(entry.provider))}${
-    entry.model ? ` - Modelo ${escapeHtml(entry.model)}` : ""
-  }</p>
+function normalizePdfText(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
 
-  <div class=\"question\">
-    <strong>Pergunta</strong>
-    <p style=\"margin-top:6px\">${escapeHtml(entry.question)}</p>
-  </div>
+function toSafePdfFileName(entry: AnalysisAssistantHistoryItem) {
+  const headlineSlug = normalizePdfText(entry.response.headline)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+  const date = new Date(entry.generatedAt).toISOString().slice(0, 10);
 
-  <div class=\"block\">
-    <h2>Resumo</h2>
-    <p>${escapeHtml(entry.response.summary)}</p>
-  </div>
-
-  <div class=\"block\">
-    <h2>Documentos necessarios</h2>
-    ${toPrintableList(
-      entry.response.requiredDocuments,
-      "Nenhum documento foi identificado com confianca suficiente."
-    )}
-  </div>
-
-  <div class=\"block\">
-    <h2>Pendencias ou pontos sem clareza</h2>
-    ${toPrintableList(
-      entry.response.missingOrUnclear,
-      "Nenhuma pendencia relevante destacada no momento."
-    )}
-  </div>
-
-  <div class=\"block\">
-    <h2>Prazos e marcos</h2>
-    ${toPrintableList(entry.response.deadlines, "Sem prazos adicionais destacados.")}
-  </div>
-
-  <div class=\"block\">
-    <h2>Riscos</h2>
-    ${toPrintableList(entry.response.risks, "Sem riscos adicionais destacados.")}
-  </div>
-
-  <div class=\"block\">
-    <h2>Acoes recomendadas</h2>
-    ${toPrintableList(entry.response.recommendedActions, "Sem acoes adicionais destacadas.")}
-  </div>
-
-  <div class=\"block\">
-    <h2>Evidencias usadas</h2>
-    ${toPrintableList(entry.response.evidence, "Sem evidencias adicionais destacadas.")}
-  </div>
-
-  <div class=\"block\">
-    <h2>Nota de confianca</h2>
-    <p class=\"note\">${escapeHtml(entry.response.confidenceNote)}</p>
-  </div>
-</body>
-</html>`;
+  return `assistente-${headlineSlug || "resposta"}-${date}.pdf`;
 }
 
 function toTemporaryHistoryItem(result: AnalysisAssistantResult): AnalysisAssistantHistoryItem {
@@ -146,14 +91,15 @@ export function AnalysisAssistantPanel({
 }) {
   const [question, setQuestion] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<AnalysisAssistantMode>("checklist");
   const [history, setHistory] = useState<AnalysisAssistantHistoryItem[]>([]);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [previewEntry, setPreviewEntry] = useState<AnalysisAssistantHistoryItem | null>(null);
+  const [exportingEntryId, setExportingEntryId] = useState<string | null>(null);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  const quickPrompts =
-    analysisKind === "OPPORTUNITY_SCOUT" ? opportunityQuickPrompts : competitorQuickPrompts;
+  const quickPrompts = quickPromptsByMode[mode][analysisKind];
 
   const selectedEntry = useMemo(() => {
     if (selectedEntryId) {
@@ -170,6 +116,14 @@ export function AnalysisAssistantPanel({
 
     return history[0] ?? previewEntry;
   }, [history, previewEntry, selectedEntryId]);
+
+  useEffect(() => {
+    if (!selectedEntry) {
+      return;
+    }
+
+    setMode(selectedEntry.mode);
+  }, [selectedEntry]);
 
   const loadHistory = useCallback(async () => {
     setIsLoadingHistory(true);
@@ -219,23 +173,207 @@ export function AnalysisAssistantPanel({
     void loadHistory();
   }, [loadHistory]);
 
-  function exportEntry(entry: AnalysisAssistantHistoryItem) {
-    const html = buildPrintableHtml(entry);
-    const popup = window.open("", "_blank", "noopener,noreferrer");
+  async function exportEntry(entry: AnalysisAssistantHistoryItem) {
+    setError(null);
+    setExportingEntryId(entry.id);
 
-    if (!popup) {
-      setError("Nao foi possivel abrir a janela de impressao. Verifique o bloqueador de pop-up.");
-      return;
+    try {
+      const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
+      const pdf = await PDFDocument.create();
+      const titleFont = await pdf.embedFont(StandardFonts.HelveticaBold);
+      const bodyFont = await pdf.embedFont(StandardFonts.Helvetica);
+      const labelFont = await pdf.embedFont(StandardFonts.HelveticaBold);
+      const pageSize: [number, number] = [595.28, 841.89];
+      const margin = 40;
+      const maxTextWidth = pageSize[0] - margin * 2;
+      const lineHeight = 15;
+      const sectionGap = 8;
+
+      let page = pdf.addPage(pageSize);
+      let cursorY = pageSize[1] - margin;
+
+      const ensureSpace = (height: number) => {
+        if (cursorY - height >= margin) {
+          return;
+        }
+
+        page = pdf.addPage(pageSize);
+        cursorY = pageSize[1] - margin;
+      };
+
+      const wrapText = (text: string, font: Awaited<typeof bodyFont>, size: number) => {
+        const normalized = normalizePdfText(text);
+        if (!normalized) {
+          return [];
+        }
+
+        const words = normalized.split(" ");
+        const lines: string[] = [];
+        let currentLine = "";
+
+        for (const word of words) {
+          const candidate = currentLine ? `${currentLine} ${word}` : word;
+          const candidateWidth = font.widthOfTextAtSize(candidate, size);
+
+          if (candidateWidth <= maxTextWidth) {
+            currentLine = candidate;
+            continue;
+          }
+
+          if (currentLine) {
+            lines.push(currentLine);
+            currentLine = word;
+            continue;
+          }
+
+          let partial = word;
+          while (partial.length > 1 && font.widthOfTextAtSize(partial, size) > maxTextWidth) {
+            partial = partial.slice(0, -1);
+          }
+          lines.push(partial);
+          currentLine = word.slice(partial.length).trim();
+        }
+
+        if (currentLine) {
+          lines.push(currentLine);
+        }
+
+        return lines;
+      };
+
+      const drawLines = (
+        lines: string[],
+        options: {
+          font: Awaited<typeof bodyFont>;
+          size: number;
+          color?: { r: number; g: number; b: number };
+          indent?: number;
+        }
+      ) => {
+        const indent = options.indent ?? 0;
+        const color = options.color ? rgb(options.color.r, options.color.g, options.color.b) : rgb(0, 0, 0);
+
+        for (const line of lines) {
+          ensureSpace(lineHeight);
+          page.drawText(line, {
+            x: margin + indent,
+            y: cursorY,
+            size: options.size,
+            font: options.font,
+            color
+          });
+          cursorY -= lineHeight;
+        }
+      };
+
+      const drawParagraph = (
+        text: string,
+        options: {
+          font: Awaited<typeof bodyFont>;
+          size: number;
+          color?: { r: number; g: number; b: number };
+          indent?: number;
+        }
+      ) => {
+        drawLines(wrapText(text, options.font, options.size), options);
+      };
+
+      const drawSection = (title: string, items: string[], emptyLabel: string) => {
+        ensureSpace(lineHeight * 2);
+        drawParagraph(title, {
+          font: labelFont,
+          size: 12,
+          color: { r: 0.1, g: 0.2, b: 0.4 }
+        });
+        cursorY -= 3;
+
+        if (items.length === 0) {
+          drawParagraph(emptyLabel, {
+            font: bodyFont,
+            size: 10.5,
+            color: { r: 0.4, g: 0.45, b: 0.5 }
+          });
+        } else {
+          for (const item of items) {
+            drawParagraph(`- ${item}`, {
+              font: bodyFont,
+              size: 10.5
+            });
+          }
+        }
+
+        cursorY -= sectionGap;
+      };
+
+      drawParagraph(entry.response.headline, {
+        font: titleFont,
+        size: 17,
+        color: { r: 0.08, g: 0.14, b: 0.26 }
+      });
+      cursorY -= 4;
+      drawParagraph(
+        `Gerado em ${formatDateTime(entry.generatedAt)} | Origem: ${providerLabel(entry.provider)}${
+          entry.model ? ` | Modelo: ${entry.model}` : ""
+        }`,
+        {
+          font: bodyFont,
+          size: 9.5,
+          color: { r: 0.4, g: 0.45, b: 0.5 }
+        }
+      );
+      cursorY -= sectionGap;
+
+      drawSection("Pergunta", [entry.question], "Pergunta nao informada.");
+      drawSection("Modo", [modeLabel(entry.mode)], "Modo nao informado.");
+      drawSection("Resumo", [entry.response.summary], "Resumo indisponivel.");
+      if (entry.response.proposalDraft) {
+        drawSection("Rascunho de proposta", [entry.response.proposalDraft], "Sem rascunho.");
+      }
+      if (entry.response.proposalSections.length > 0) {
+        drawSection(
+          "Secoes sugeridas da proposta",
+          entry.response.proposalSections,
+          "Sem secoes sugeridas."
+        );
+      }
+      drawSection(
+        "Documentos necessarios",
+        entry.response.requiredDocuments,
+        "Nenhum documento foi identificado com confianca suficiente."
+      );
+      drawSection(
+        "Pendencias ou pontos sem clareza",
+        entry.response.missingOrUnclear,
+        "Nenhuma pendencia relevante destacada no momento."
+      );
+      drawSection("Prazos e marcos", entry.response.deadlines, "Sem prazos adicionais destacados.");
+      drawSection("Riscos", entry.response.risks, "Sem riscos adicionais destacados.");
+      drawSection(
+        "Acoes recomendadas",
+        entry.response.recommendedActions,
+        "Sem acoes adicionais destacadas."
+      );
+      drawSection("Evidencias usadas", entry.response.evidence, "Sem evidencias adicionais destacadas.");
+      drawSection("Nota de confianca", [entry.response.confidenceNote], "Sem nota de confianca.");
+
+      const pdfBytes = await pdf.save();
+      const blob = new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" });
+      const downloadUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = toSafePdfFileName(entry);
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(downloadUrl);
+    } catch {
+      setError("Falha ao exportar a resposta em PDF. Tente novamente.");
+    } finally {
+      setExportingEntryId(null);
     }
-
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
-    popup.focus();
-    popup.print();
   }
 
-  function submitQuestion(nextQuestion: string) {
+  function submitQuestion(nextQuestion: string, nextMode: AnalysisAssistantMode = mode) {
     const normalized = nextQuestion.trim();
 
     if (!normalized) {
@@ -253,7 +391,8 @@ export function AnalysisAssistantPanel({
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            question: normalized
+            question: normalized,
+            mode: nextMode
           })
         });
 
@@ -293,9 +432,31 @@ export function AnalysisAssistantPanel({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant={mode === "checklist" ? "default" : "outline"}
+              size="sm"
+              disabled={isPending}
+              onClick={() => setMode("checklist")}
+            >
+              Checklist
+            </Button>
+            <Button
+              type="button"
+              variant={mode === "proposal" ? "default" : "outline"}
+              size="sm"
+              disabled={isPending}
+              onClick={() => setMode("proposal")}
+            >
+              Gerar proposta
+            </Button>
+          </div>
+
           <p className="text-sm leading-7 text-muted-foreground">
-            Exemplo: &quot;Faca uma analise desse edital e me retorne o relatorio de documentos
-            necessarios para enviar e principais pendencias.&quot;
+            {mode === "proposal"
+              ? 'Exemplo: "Monte uma proposta executiva para este edital com riscos, premissas e checklist de envio."'
+              : 'Exemplo: "Faca uma analise desse edital e me retorne o relatorio de documentos necessarios para enviar e principais pendencias."'}
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -308,7 +469,7 @@ export function AnalysisAssistantPanel({
                 disabled={isPending}
                 onClick={() => {
                   setQuestion(prompt);
-                  submitQuestion(prompt);
+                  submitQuestion(prompt, mode);
                 }}
               >
                 {prompt}
@@ -383,14 +544,20 @@ export function AnalysisAssistantPanel({
                         size="sm"
                         variant="outline"
                         className="gap-1.5"
-                        onClick={() => exportEntry(entry)}
+                        onClick={() => void exportEntry(entry)}
+                        disabled={isPending || exportingEntryId !== null}
                       >
-                        <FileDown className="h-3.5 w-3.5" />
-                        Exportar PDF
+                        {exportingEntryId === entry.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <FileDown className="h-3.5 w-3.5" />
+                        )}
+                        {exportingEntryId === entry.id ? "Exportando..." : "Exportar PDF"}
                       </Button>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {formatDateTime(entry.generatedAt)} - {providerLabel(entry.provider)}
+                      {formatDateTime(entry.generatedAt)} - {modeLabel(entry.mode)} -{" "}
+                      {providerLabel(entry.provider)}
                     </p>
                   </div>
                 ))}
@@ -411,6 +578,7 @@ export function AnalysisAssistantPanel({
                 <CardTitle className="mt-2">{selectedEntry.response.headline}</CardTitle>
               </div>
               <div className="text-right text-xs text-muted-foreground">
+                <p>Modo: {modeLabel(selectedEntry.mode)}</p>
                 <p>Origem: {providerLabel(selectedEntry.provider)}</p>
                 <p>
                   {selectedEntry.model ? `Modelo ${selectedEntry.model}` : "Sem modelo IA"} -{" "}
@@ -431,14 +599,33 @@ export function AnalysisAssistantPanel({
                 type="button"
                 variant="outline"
                 className="gap-2"
-                onClick={() => exportEntry(selectedEntry)}
+                onClick={() => void exportEntry(selectedEntry)}
+                disabled={isPending || exportingEntryId !== null}
               >
-                <FileDown className="h-4 w-4" />
-                Exportar esta resposta (PDF)
+                {exportingEntryId === selectedEntry.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileDown className="h-4 w-4" />
+                )}
+                {exportingEntryId === selectedEntry.id
+                  ? "Exportando PDF..."
+                  : "Exportar esta resposta (PDF)"}
               </Button>
             </div>
 
             <ResponseBlock title="Resumo" items={[selectedEntry.response.summary]} />
+            {selectedEntry.response.proposalDraft ? (
+              <ResponseBlock
+                title="Rascunho de proposta"
+                items={[selectedEntry.response.proposalDraft]}
+              />
+            ) : null}
+            {selectedEntry.response.proposalSections.length > 0 ? (
+              <ResponseBlock
+                title="Secoes sugeridas da proposta"
+                items={selectedEntry.response.proposalSections}
+              />
+            ) : null}
             <ResponseBlock
               title="Documentos necessarios"
               items={selectedEntry.response.requiredDocuments}

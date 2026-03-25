@@ -333,6 +333,12 @@ export const analysisAssistantPromptSchema = z.object({
     .string()
     .trim()
     .min(8, "Descreva melhor a pergunta para gerar uma resposta util.")
-    .max(2400, "Use no maximo 2.400 caracteres na pergunta.")
+    .max(2400, "Use no maximo 2.400 caracteres na pergunta."),
+  mode: z.enum(["checklist", "proposal"]).optional().default("checklist")
+});
+
+export const notificationsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(200).default(1),
+  pageSize: z.coerce.number().int().min(5).max(50).default(20)
 });
 

@@ -88,11 +88,14 @@ export type GeneratedReportView = {
   generatedAt: string | null;
   storagePath: string | null;
   aiInsight: {
-    provider: "ollama";
+    provider: "ollama" | "gemini";
     model: string;
     generatedAt: string;
     executiveHeadline?: string;
     executiveSummary: string;
+    fullReport?: string;
+    decisionSuggested?: string;
+    difficultyLevel?: "BAIXO" | "MEDIO" | "ALTO";
     riskOutlook?: string;
     recommendedAction?: string;
     evidenceHighlights?: string[];

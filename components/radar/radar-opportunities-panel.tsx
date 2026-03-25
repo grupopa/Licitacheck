@@ -1,18 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Building2,
   ExternalLink,
   Filter,
+  Gauge,
+  LayoutGrid,
   ListOrdered,
   Loader2,
   MapPin,
+  Rows3,
   Search,
+  ShieldAlert,
   SlidersHorizontal,
-  Star
+  Star,
+  Zap
 } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -74,6 +80,8 @@ type RadarSortOption =
   | "lowest_value"
   | "agency_az";
 
+type RadarViewMode = "grid" | "list";
+
 type RadarSearchSnapshot = {
   query: string;
   uf: string;
@@ -106,6 +114,7 @@ const defaultPreferences: RadarPreferences = {
 
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
+const VIEW_MODE_STORAGE_KEY = "licitacheck-radar-view-mode";
 const radarModalityOptions = [
   "Pregao Eletronico",
   "Pregao Presencial",
@@ -167,6 +176,7 @@ export function RadarOpportunitiesPanel() {
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("recent");
+  const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultState);
   const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
   const [preferences, setPreferences] = useState<RadarPreferences>(defaultPreferences);
@@ -241,6 +251,11 @@ export function RadarOpportunitiesPanel() {
       const rawFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
       if (rawFavorites) {
         setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
+      }
+
+      const rawViewMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (rawViewMode === "grid" || rawViewMode === "list") {
+        setViewMode(rawViewMode);
       }
     } catch {
       // ignore local storage errors
@@ -349,6 +364,16 @@ export function RadarOpportunitiesPanel() {
   function persistPreferencesLocally(next: RadarPreferences) {
     try {
       window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
+
+  function handleChangeViewMode(nextMode: RadarViewMode) {
+    setViewMode(nextMode);
+
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
     } catch {
       // ignore storage failures
     }
@@ -680,12 +705,6 @@ export function RadarOpportunitiesPanel() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
-                <div className="rounded-xl border border-border/60 bg-secondary/20 px-3 py-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    PNCP oficial integrado
-                  </p>
-                  <p className="mt-1 text-xs text-slate-700">Somente propostas em aberto.</p>
-                </div>
               </>
             ) : null}
 
@@ -961,6 +980,20 @@ export function RadarOpportunitiesPanel() {
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
             <p className="text-sm text-muted-foreground">{visibleTotal} itens</p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => handleChangeViewMode(viewMode === "grid" ? "list" : "grid")}
+            >
+              {viewMode === "grid" ? (
+                <Rows3 className="h-4 w-4" />
+              ) : (
+                <LayoutGrid className="h-4 w-4" />
+              )}
+              {viewMode === "grid" ? "Lista" : "Cards"}
+            </Button>
             <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white px-3 py-1.5">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <select
@@ -987,6 +1020,37 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
+          <div className="grid gap-2 rounded-[16px] border border-border/70 bg-secondary/20 p-3 md:grid-cols-2 xl:grid-cols-4">
+            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
+              <Link href="/opportunities/new">
+                <Zap className="h-3.5 w-3.5" />
+                Enviar edital rapido
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="justify-start gap-2"
+              onClick={() => handleSelectMode("preferencias")}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Aplicar preferencias
+            </Button>
+            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
+              <Link href="/opportunities">
+                <Gauge className="h-3.5 w-3.5" />
+                Pipeline de oportunidades
+              </Link>
+            </Button>
+            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
+              <Link href="/dashboard">
+                <ArrowRight className="h-3.5 w-3.5" />
+                Voltar ao dashboard
+              </Link>
+            </Button>
+          </div>
+
           {sortedVisibleItems.length === 0 && !isPending ? (
             <EmptyState
               icon={Filter}
@@ -999,10 +1063,18 @@ export function RadarOpportunitiesPanel() {
             />
           ) : null}
 
-          <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
+          <div
+            className={cn(
+              "gap-3",
+              viewMode === "grid" ? "grid lg:grid-cols-2 2xl:grid-cols-3" : "flex flex-col"
+            )}
+          >
             {sortedVisibleItems.map((item) => {
               const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
+              const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
+              const priorityScore = computeOpportunityPriorityScore(item);
+              const riskSignal = computeOpportunityRiskSignal(item);
 
               if (!safePncpUrl) {
                 return null;
@@ -1018,9 +1090,12 @@ export function RadarOpportunitiesPanel() {
                     <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                       {item.modality ?? "Modalidade nao informada"}
                     </p>
-                    <h3 className="mt-1 line-clamp-2 text-lg font-semibold text-slate-900">
+                    <a
+                      href={detailHref}
+                      className="mt-1 line-clamp-2 block text-lg font-semibold text-slate-900 transition hover:text-primary"
+                    >
                       {formatRadarEditalTitle(item)}
-                    </h3>
+                    </a>
                   </div>
 
                   <button
@@ -1049,9 +1124,33 @@ export function RadarOpportunitiesPanel() {
 
                 <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{item.agency}</p>
 
-                <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-700">
+                <p
+                  className={cn(
+                    "mt-2 text-sm leading-6 text-slate-700",
+                    viewMode === "grid" ? "line-clamp-2" : "line-clamp-3"
+                  )}
+                >
                   {item.objectSummary || item.caseName || "Objeto nao informado no retorno publico."}
                 </p>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <SignalBadge
+                    label={`Score ${priorityScore}/100`}
+                    tone={priorityScore >= 80 ? "success" : priorityScore >= 60 ? "warning" : "danger"}
+                  />
+                  <SignalBadge
+                    label={`Risco ${riskSignal.level}`}
+                    tone={
+                      riskSignal.level === "ALTO"
+                        ? "danger"
+                        : riskSignal.level === "MEDIO"
+                          ? "warning"
+                          : "success"
+                    }
+                    icon={ShieldAlert}
+                  />
+                  <SignalBadge label={riskSignal.reason} tone="neutral" />
+                </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
                   <MiniMeta label="Local" value={formatLocation(item.city, item.uf)} />
@@ -1061,6 +1160,10 @@ export function RadarOpportunitiesPanel() {
                 </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
+                    <Button asChild variant="outline" size="sm">
+                      <a href={detailHref}>Detalhes</a>
+                    </Button>
+
                     <Button asChild variant="outline" size="sm">
                       <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
                         Portal oficial
@@ -1271,6 +1374,88 @@ function compareNullableNumbersDesc(left: number | null, right: number | null) {
   return right - left;
 }
 
+type OpportunityRiskLevel = "BAIXO" | "MEDIO" | "ALTO";
+
+function computeOpportunityPriorityScore(item: RadarOpportunity) {
+  let score = 35;
+
+  if (item.modality) {
+    score += 10;
+  }
+
+  if (item.city || item.uf) {
+    score += 10;
+  }
+
+  if (typeof item.estimatedValue === "number" && item.estimatedValue > 0) {
+    score += item.estimatedValue >= 1_000_000 ? 20 : 15;
+  }
+
+  if ((item.objectSummary || item.caseName).trim().length >= 80) {
+    score += 5;
+  }
+
+  const now = Date.now();
+  const openingTimestamp = getOptionalTimestamp(item.openingAt);
+  const closingTimestamp = getOptionalTimestamp(item.closingAt);
+  const activeWindowTimestamp = closingTimestamp ?? openingTimestamp;
+
+  if (activeWindowTimestamp != null) {
+    if (activeWindowTimestamp >= now) {
+      score += 20;
+    } else {
+      score -= 15;
+    }
+  }
+
+  return Math.max(0, Math.min(100, Math.round(score)));
+}
+
+function computeOpportunityRiskSignal(item: RadarOpportunity): {
+  level: OpportunityRiskLevel;
+  reason: string;
+} {
+  const now = Date.now();
+  const openingTimestamp = getOptionalTimestamp(item.openingAt);
+  const closingTimestamp = getOptionalTimestamp(item.closingAt);
+  const activeWindowTimestamp = closingTimestamp ?? openingTimestamp;
+
+  if (activeWindowTimestamp == null) {
+    return {
+      level: "MEDIO",
+      reason: "Prazo sem data consolidada"
+    };
+  }
+
+  const diffInDays = (activeWindowTimestamp - now) / (1000 * 60 * 60 * 24);
+
+  if (diffInDays < 0) {
+    return {
+      level: "ALTO",
+      reason: "Janela possivelmente encerrada"
+    };
+  }
+
+  if (diffInDays <= 2) {
+    return {
+      level: "ALTO",
+      reason: "Janela critica (ate 2 dias)"
+    };
+  }
+
+  if (diffInDays <= 7) {
+    return {
+      level: "MEDIO",
+      reason: "Janela curta (ate 7 dias)"
+    };
+  }
+
+  return {
+    level: "BAIXO",
+    reason: "Janela operacional saudavel"
+  };
+}
+
 function MiniMeta({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[12px] border border-border/70 bg-secondary/25 px-2.5 py-2">
@@ -1279,6 +1464,37 @@ function MiniMeta({ label, value }: { label: string; value: string }) {
       </p>
       <p className="mt-1 line-clamp-1 break-all text-[13px] text-slate-800">{value}</p>
     </div>
+  );
+}
+
+function SignalBadge({
+  label,
+  tone,
+  icon: Icon
+}: {
+  label: string;
+  tone: "neutral" | "success" | "warning" | "danger";
+  icon?: typeof ShieldAlert;
+}) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-300/70 bg-emerald-50 text-emerald-700"
+      : tone === "warning"
+        ? "border-amber-300/70 bg-amber-50 text-amber-700"
+        : tone === "danger"
+          ? "border-rose-300/70 bg-rose-50 text-rose-700"
+          : "border-border/70 bg-white text-slate-700";
+
+  return (
+    <span
+      className={cn(
+        "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs",
+        toneClass
+      )}
+    >
+      {Icon ? <Icon className="h-3 w-3 shrink-0" /> : null}
+      <span className="truncate">{label}</span>
+    </span>
   );
 }
 
