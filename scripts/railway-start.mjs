@@ -52,6 +52,7 @@ const radarDigestMaxUsers =
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
+const failOnAdminBootstrapError = process.env.ADMIN_BOOTSTRAP_FAIL_ON_ERROR === "true";
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
@@ -138,8 +139,25 @@ async function bootstrapAdminIfConfigured() {
   }
 
   console.log("[railway-start] Bootstrapping admin user from environment variables.");
-  await run(npxCommand, ["tsx", "scripts/bootstrap-admin.ts"]);
-  console.log("[railway-start] Admin bootstrap completed.");
+  try {
+    await run(npxCommand, ["tsx", "scripts/bootstrap-admin.ts"], {
+      env: {
+        ...process.env,
+        PRISMA_CLIENT_ENGINE_TYPE: "library"
+      }
+    });
+    console.log("[railway-start] Admin bootstrap completed.");
+  } catch (error) {
+    console.error("[railway-start] Admin bootstrap failed.", error);
+
+    if (failOnAdminBootstrapError) {
+      throw error;
+    }
+
+    console.warn(
+      "[railway-start] Continuing startup without admin bootstrap. Set ADMIN_BOOTSTRAP_FAIL_ON_ERROR=true to make this fatal."
+    );
+  }
 }
 
 async function ensureRuntimeDirectories() {
