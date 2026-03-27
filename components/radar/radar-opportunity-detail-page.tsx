@@ -194,10 +194,19 @@ export function RadarOpportunityDetailPage() {
   const safePncpUrl = normalizeSafeExternalUrl(item?.pncpUrl ?? null);
   const safeProcessUrl = normalizeSafeExternalUrl(item?.processUrl ?? null);
 
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+      return;
+    }
+
+    router.push("/radar");
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" variant="outline" className="gap-2" onClick={() => router.push("/radar")}>
+        <Button type="button" variant="outline" className="gap-2" onClick={handleBack}>
           <ArrowLeft className="h-4 w-4" />
           Voltar para lista
         </Button>

@@ -2,24 +2,23 @@ name: Enviar Digest Semanal de Oportunidades
 
 on:
   schedule:
-    # Toda segunda-feira às 8h (horário de Brasília = 11h UTC)
-    - cron: '0 11 * * 1'
-  
-  # Permite executar manualmente pela interface do GitHub
+    # Toda segunda-feira as 11:00 UTC (08:00 America/Sao_Paulo)
+    - cron: "0 11 * * 1"
+
   workflow_dispatch:
     inputs:
       force:
-        description: 'Forçar envio mesmo se já enviou esta semana'
+        description: "Forcar envio mesmo se ja enviou nesta semana"
         required: false
         type: boolean
         default: false
       dry_run:
-        description: 'Simular envio sem enviar e-mails'
+        description: "Simular envio sem enviar e-mails"
         required: false
         type: boolean
         default: false
       user_id:
-        description: 'Enviar apenas para um usuário específico (ID)'
+        description: "Enviar apenas para um usuario especifico (ID)"
         required: false
         type: string
 
@@ -28,66 +27,64 @@ jobs:
     name: Enviar digest de oportunidades
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    
+
     steps:
       - name: Enviar digest via API
+        shell: bash
         run: |
-          # Construir URL com query params
+          set -euo pipefail
+
+          if [[ -z "${{ secrets.APP_URL }}" ]]; then
+            echo "APP_URL nao configurado nos secrets do GitHub."
+            exit 1
+          fi
+
           BASE_URL="${{ secrets.APP_URL }}"
-          
-          # Remover trailing slash se existir
           BASE_URL="${BASE_URL%/}"
-          
           URL="${BASE_URL}/api/radar/digest"
           PARAMS=""
-          
-          # Adicionar parâmetros se fornecidos
+
           if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
             PARAMS="${PARAMS}&force=true"
           fi
-          
+
           if [[ "${{ github.event.inputs.dry_run }}" == "true" ]]; then
             PARAMS="${PARAMS}&dry-run=true"
           fi
-          
+
           if [[ -n "${{ github.event.inputs.user_id }}" ]]; then
             PARAMS="${PARAMS}&user-id=${{ github.event.inputs.user_id }}"
           fi
-          
-          # Adicionar ? no início se houver parâmetros
+
           if [[ -n "$PARAMS" ]]; then
             PARAMS="?${PARAMS:1}"
           fi
-          
+
           FULL_URL="${URL}${PARAMS}"
-          
-          # Fazer chamada HTTP
-          echo "🚀 Chamando: ${FULL_URL}"
-          
+          echo "POST ${FULL_URL}"
+
           HTTP_STATUS=$(curl -X POST "${FULL_URL}" \
             -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
             -H "Content-Type: application/json" \
             -w "%{http_code}" \
             -o /tmp/response.json \
             -s)
-          
-          echo "📊 Status HTTP: $HTTP_STATUS"
-          echo "📄 Resposta:"
-          cat /tmp/response.json | jq '.' || cat /tmp/response.json
-          
-          # Verificar se foi sucesso (200 ou 201)
-          if [ "$HTTP_STATUS" -ne 200 ] && [ "$HTTP_STATUS" -ne 201 ]; then
-            echo "❌ Erro ao enviar digest. Status: $HTTP_STATUS"
+
+          echo "HTTP status: $HTTP_STATUS"
+          cat /tmp/response.json | jq "." || cat /tmp/response.json
+
+          if [[ "$HTTP_STATUS" != "200" && "$HTTP_STATUS" != "201" ]]; then
+            echo "Falha ao enviar digest. Status: $HTTP_STATUS"
             exit 1
           fi
-          
-          echo "✅ Digest enviado com sucesso!"
+
+          echo "Digest semanal enviado com sucesso."
 
       - name: Notificar resultado
         if: failure()
         run: |
-          echo "⚠️ O envio do digest falhou. Verifique os logs acima."
-          echo "Dicas de troubleshooting:"
-          echo "1. Verifique se APP_URL está configurado corretamente (sem barra final)"
-          echo "2. Verifique se CRON_SECRET está configurado no Railway"
-          echo "3. Verifique se o endpoint /api/radar/digest está acessível"
+          echo "Falha no envio do digest. Revise os logs."
+          echo "Checklist:"
+          echo "1. APP_URL configurado corretamente (sem barra final)"
+          echo "2. CRON_SECRET configurado no ambiente de deploy"
+          echo "3. Endpoint /api/radar/digest acessivel"

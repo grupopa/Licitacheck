@@ -103,6 +103,12 @@ export type GeneratedReportView = {
     manualReviewFocus: string[];
     appealSupportPoints: string[];
     nextSteps: string[];
+    sectionAnalyses?: Array<{
+      section: string;
+      confidence: number;
+      summary: string;
+      evidence: string[];
+    }>;
     cautionNote: string;
   } | null;
 };

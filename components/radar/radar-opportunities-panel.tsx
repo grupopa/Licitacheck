@@ -1,5 +1,6 @@
-﻿"use client";
+"use client";
 
+import type { Route } from "next";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1283,7 +1284,7 @@ export function RadarOpportunitiesPanel() {
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         Keywords geradas: {businessProfile.keywordHints.length}
                         {businessProfile.locationUf
-                          ? ` Â· UF base ${businessProfile.locationUf}`
+                          ? ` · UF base ${businessProfile.locationUf}`
                           : ""}
                       </p>
                       {businessProfile.warning ? (
@@ -1588,7 +1589,7 @@ export function RadarOpportunitiesPanel() {
             {renderItems.map((item) => {
               const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
-              const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
+              const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
               const riskSignal = computeOpportunityRiskSignal(item);
               const editalReference = formatRadarEditalReference(item);
               const isCardGrid = viewMode === "grid";
@@ -1664,7 +1665,7 @@ export function RadarOpportunitiesPanel() {
                     </div>
                   </div>
 
-                  <a
+                  <Link
                     href={detailHref}
                     className={cn(
                       "mt-1.5 block line-clamp-2 text-sm font-medium leading-5 transition",
@@ -1672,7 +1673,7 @@ export function RadarOpportunitiesPanel() {
                     )}
                   >
                     {formatRadarCardObject(item)}
-                  </a>
+                  </Link>
 
                   <p
                     className={cn(
@@ -1737,7 +1738,7 @@ export function RadarOpportunitiesPanel() {
                       size="sm"
                       className="h-7 text-[11px]"
                     >
-                      <a href={detailHref}>Detalhes</a>
+                      <Link href={detailHref}>Detalhes</Link>
                     </Button>
 
                     <Button
@@ -2459,5 +2460,3 @@ function extractSequencialFromControl(controlNumber: string) {
 
   return String(Number(match[1]));
 }
-
-

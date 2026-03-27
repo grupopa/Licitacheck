@@ -1,0 +1,72 @@
+name: Sincronizar Indice Radar PNCP
+
+on:
+  schedule:
+    # A cada 3 horas (UTC)
+    - cron: "0 */3 * * *"
+
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Forcar sincronizacao completa mesmo com indice fresco"
+        required: false
+        type: boolean
+        default: false
+      max_pages:
+        description: "Limite de paginas para sincronizacao (10-3000)"
+        required: false
+        type: string
+
+jobs:
+  sync-radar-index:
+    name: Sync Radar Index
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Chamar endpoint de sincronizacao
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${{ secrets.APP_URL }}" ]]; then
+            echo "APP_URL nao configurado nos secrets do GitHub."
+            exit 1
+          fi
+
+          BASE_URL="${{ secrets.APP_URL }}"
+          BASE_URL="${BASE_URL%/}"
+          URL="${BASE_URL}/api/radar/sync"
+          PARAMS=""
+
+          if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
+            PARAMS="${PARAMS}&force=true"
+          fi
+
+          if [[ -n "${{ github.event.inputs.max_pages }}" ]]; then
+            PARAMS="${PARAMS}&max-pages=${{ github.event.inputs.max_pages }}"
+          fi
+
+          PARAMS="${PARAMS}&reason=github-workflow"
+
+          if [[ -n "$PARAMS" ]]; then
+            PARAMS="?${PARAMS:1}"
+          fi
+
+          FULL_URL="${URL}${PARAMS}"
+          echo "POST ${FULL_URL}"
+
+          HTTP_STATUS=$(curl -X POST "${FULL_URL}" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -s \
+            -o /tmp/radar-sync-response.json \
+            -w "%{http_code}")
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/radar-sync-response.json
+
+          if [[ "${HTTP_STATUS}" != "200" && "${HTTP_STATUS}" != "201" ]]; then
+            echo "Falha na sincronizacao do Radar."
+            exit 1
+          fi

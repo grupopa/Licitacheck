@@ -1,0 +1,70 @@
+name: Limpar Oportunidades Rejeitadas Expiradas
+
+on:
+  schedule:
+    # Diario as 06:00 UTC (03:00 America/Sao_Paulo)
+    - cron: "0 6 * * *"
+
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Simular limpeza sem excluir registros"
+        required: false
+        type: boolean
+        default: false
+      user_id:
+        description: "Limpar apenas para um usuario especifico (ID)"
+        required: false
+        type: string
+
+jobs:
+  cleanup-opportunities:
+    name: Cleanup oportunidades rejeitadas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Chamar endpoint de cleanup
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${{ secrets.APP_URL }}" ]]; then
+            echo "APP_URL nao configurado nos secrets do GitHub."
+            exit 1
+          fi
+
+          BASE_URL="${{ secrets.APP_URL }}"
+          BASE_URL="${BASE_URL%/}"
+          URL="${BASE_URL}/api/opportunities/cleanup"
+          PARAMS=""
+
+          if [[ "${{ github.event.inputs.dry_run }}" == "true" ]]; then
+            PARAMS="${PARAMS}&dry-run=true"
+          fi
+
+          if [[ -n "${{ github.event.inputs.user_id }}" ]]; then
+            PARAMS="${PARAMS}&user-id=${{ github.event.inputs.user_id }}"
+          fi
+
+          if [[ -n "$PARAMS" ]]; then
+            PARAMS="?${PARAMS:1}"
+          fi
+
+          FULL_URL="${URL}${PARAMS}"
+          echo "POST ${FULL_URL}"
+
+          HTTP_STATUS=$(curl -X POST "${FULL_URL}" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -s \
+            -o /tmp/opportunities-cleanup-response.json \
+            -w "%{http_code}")
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/opportunities-cleanup-response.json
+
+          if [[ "${HTTP_STATUS}" != "200" && "${HTTP_STATUS}" != "201" ]]; then
+            echo "Falha no cleanup das oportunidades rejeitadas."
+            exit 1
+          fi

@@ -2,6 +2,7 @@
 
 import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 import { ArrowRight, Check, GripVertical, X } from "lucide-react";
 
@@ -49,6 +50,7 @@ export function OpportunityPipelineBoard({
 }: {
   initialItems: OpportunityPipelineBoardItem[];
 }) {
+  const router = useRouter();
   const [items, setItems] = useState<OpportunityPipelineCardState[]>(() =>
     initialItems.map((item) => ({
       ...item,
@@ -126,6 +128,8 @@ export function OpportunityPipelineBoard({
             | null;
           throw new Error(payload?.error ?? "Falha ao salvar etapa do pipeline.");
         }
+
+        router.refresh();
       } catch (error) {
         setItems(previousItems);
         setMoveError(error instanceof Error ? error.message : "Falha ao salvar etapa do pipeline.");
@@ -164,6 +168,8 @@ export function OpportunityPipelineBoard({
           | null;
         throw new Error(payload?.error ?? "Falha ao excluir oportunidade.");
       }
+
+      router.refresh();
     } catch (error) {
       setItems(previousItems);
       setMoveError(error instanceof Error ? error.message : "Falha ao excluir oportunidade.");
