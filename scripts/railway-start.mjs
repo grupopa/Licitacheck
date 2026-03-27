@@ -5,13 +5,14 @@ import path from "node:path";
 const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
 const port = process.env.PORT || "3000";
+const appRole = process.env.APP_ROLE?.trim().toLowerCase() || "web";
 const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
 const runBackgroundJobsInWeb = process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
-const shouldRunBackgroundJobs = process.env.NODE_ENV !== "production" || runBackgroundJobsInWeb;
+const shouldRunBackgroundJobs = appRole === "worker";
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
 const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "720");
 const radarPrewarmIntervalMinutes =
@@ -181,9 +182,15 @@ async function runRadarPrewarm(reason) {
 }
 
 function setupRadarPrewarmScheduler() {
+  if (runBackgroundJobsInWeb) {
+    console.warn(
+      "[railway-start] RUN_BACKGROUND_JOBS_IN_WEB is deprecated and ignored. Use APP_ROLE=worker in a dedicated service for schedulers."
+    );
+  }
+
   if (!shouldRunBackgroundJobs) {
     console.log(
-      "[railway-start] Radar prewarm scheduler skipped in production web process (set RUN_BACKGROUND_JOBS_IN_WEB=true to enable)."
+      `[railway-start] Radar prewarm scheduler skipped for APP_ROLE=${appRole}.`
     );
     return;
   }
@@ -245,7 +252,7 @@ async function runRadarDigest(reason) {
 function setupRadarDigestScheduler() {
   if (!shouldRunBackgroundJobs) {
     console.log(
-      "[railway-start] Radar digest scheduler skipped in production web process (set RUN_BACKGROUND_JOBS_IN_WEB=true to enable)."
+      `[railway-start] Radar digest scheduler skipped for APP_ROLE=${appRole}.`
     );
     return;
   }

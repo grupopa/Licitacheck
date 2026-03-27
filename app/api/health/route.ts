@@ -32,10 +32,12 @@ export async function GET() {
   checks.storage.emailOutbox = await ensureWritableDirectory(serverEnv.emailFileRoot);
 
   const ok = checks.database && checks.storage.uploads && checks.storage.ocrCache;
+  const status = ok ? "ok" : "degraded";
 
   return NextResponse.json(
     {
       ok,
+      status,
       service: "LicitaCheck",
       env: serverEnv.NODE_ENV,
       timestamp: new Date().toISOString(),
@@ -51,7 +53,7 @@ export async function GET() {
       integrations: getIntegrationsHealthSnapshot()
     },
     {
-      status: ok ? 200 : 503,
+      status: 200,
       headers: {
         "Cache-Control": "no-store"
       }
