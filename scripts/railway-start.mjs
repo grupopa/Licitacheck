@@ -119,6 +119,18 @@ async function pushSchemaWithRetry() {
   }
 }
 
+async function generatePrismaClientForRuntime() {
+  console.log("[railway-start] Generating Prisma client for runtime (engine=library).");
+  await run(npxCommand, ["prisma", "generate"], {
+    env: {
+      ...process.env,
+      PRISMA_CLIENT_ENGINE_TYPE: "library",
+      PRISMA_GENERATE_NO_ENGINE: "0"
+    }
+  });
+  console.log("[railway-start] Prisma client generated for runtime.");
+}
+
 async function bootstrapAdminIfConfigured() {
   if (!shouldBootstrapAdmin) {
     console.log("[railway-start] Admin bootstrap skipped because credentials were not provided.");
@@ -281,6 +293,7 @@ function setupRadarDigestScheduler() {
 
 async function main() {
   await ensureRuntimeDirectories();
+  await generatePrismaClientForRuntime();
 
   if (shouldPushSchema) {
     await pushSchemaWithRetry();

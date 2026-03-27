@@ -16,7 +16,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN PRISMA_GENERATE_NO_ENGINE=0 npx prisma generate && npm run build
+RUN PRISMA_GENERATE_NO_ENGINE=0 PRISMA_CLIENT_ENGINE_TYPE=library npx prisma generate && npm run build
 
 FROM node:20-bookworm-slim AS runner
 WORKDIR /app

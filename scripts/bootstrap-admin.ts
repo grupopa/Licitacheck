@@ -1,10 +1,12 @@
 import "dotenv/config";
 
 import { PrismaClient } from "@prisma/client";
+import type { Prisma } from "@prisma/client";
 
 import { getPasswordPolicyIssues } from "../lib/security/password-policy";
 import { hashPassword } from "../server/auth/password";
-import { ensureBasePlansAndSettings } from "../server/billing/plan-service";
+import { PLAN_CATALOG } from "../server/billing/plan-catalog";
+import { DEFAULT_SITE_SETTINGS } from "../server/settings/default-site-settings";
 
 const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
@@ -18,6 +20,31 @@ if (!hasPrismaProxyProtocol && configuredEngineType !== "library") {
 const prisma = new PrismaClient();
 const lgpdTermsVersion = process.env.LGPD_TERMS_VERSION?.trim() || "2026-03-27";
 const lgpdPrivacyVersion = process.env.LGPD_PRIVACY_POLICY_VERSION?.trim() || "2026-03-27";
+
+async function ensureBasePlansAndSettingsWithLocalPrisma() {
+  for (const [index, plan] of PLAN_CATALOG.entries()) {
+    await prisma.plan.upsert({
+      where: {
+        key: plan.key
+      },
+      create: {
+        ...plan,
+        displayOrder: index
+      },
+      update: {}
+    });
+  }
+
+  await Promise.all(
+    Object.entries(DEFAULT_SITE_SETTINGS).map(([key, value]) =>
+      prisma.siteSetting.upsert({
+        where: { key },
+        create: { key, value: value as Prisma.InputJsonValue },
+        update: {}
+      })
+    )
+  );
+}
 
 async function main() {
   const email = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
@@ -41,7 +68,7 @@ async function main() {
     );
   }
 
-  await ensureBasePlansAndSettings();
+  await ensureBasePlansAndSettingsWithLocalPrisma();
 
   const passwordHash = await hashPassword(password);
   const user = await prisma.user.upsert({
