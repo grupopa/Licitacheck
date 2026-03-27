@@ -2,8 +2,8 @@ name: Sincronizar Indice Radar PNCP
 
 on:
   schedule:
-    # A cada 30 minutos (UTC)
-    - cron: "*/30 * * * *"
+    # 06:00 e 18:00 America/Sao_Paulo (UTC-3) = 09:00 e 21:00 UTC
+    - cron: "0 9,21 * * *"
 
   workflow_dispatch:
     inputs:
@@ -54,7 +54,7 @@ jobs:
             PARAMS="${PARAMS}&max-pages=${{ github.event.inputs.max_pages }}"
           fi
 
-          PARAMS="${PARAMS}&reason=github-workflow-30m"
+          PARAMS="${PARAMS}&reason=github-workflow-2x-dia"
 
           if [[ -n "$PARAMS" ]]; then
             PARAMS="?${PARAMS:1}"
