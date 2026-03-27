@@ -120,7 +120,7 @@ const serverEnvSchema = z.object({
   MP_WEBHOOK_SECRET: z.string().trim().optional(),
   NEXT_PUBLIC_MP_PUBLIC_KEY: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
-  AI_PROVIDER: z.enum(["ollama", "gemini"]).default("ollama"),
+  AI_PROVIDER: z.enum(["ollama", "gemini", "groq"]).default("groq"),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:7b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
@@ -134,6 +134,10 @@ const serverEnvSchema = z.object({
   GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(15000),
   GEMINI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(2048).default(256),
+  GROQ_BASE_URL: z.string().trim().min(1).default("https://api.groq.com/openai/v1"),
+  GROQ_API_KEY: z.string().trim().optional(),
+  GROQ_MODEL: z.string().trim().min(1).default("llama-3.3-70b-versatile"),
+  GROQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
   OPENAI_BASE_URL: z.string().trim().min(1).default("https://api.openai.com/v1"),
   OPENAI_API_KEY: z.string().trim().optional(),
   OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
@@ -146,6 +150,7 @@ const serverEnvSchema = z.object({
   RADAR_AI_RERANK_ENABLED: parseBooleanEnv(true),
   RADAR_AI_RERANK_MAX_ITEMS: z.coerce.number().int().min(2).max(80).default(24),
   RADAR_AI_TIMEOUT_MS: z.coerce.number().int().min(1500).max(45000).default(6500),
+  CRON_SECRET: z.string().trim().optional(),
   OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
@@ -209,6 +214,10 @@ const parsed = serverEnvSchema.safeParse({
   GEMINI_MODEL: process.env.GEMINI_MODEL,
   GEMINI_TIMEOUT_MS: process.env.GEMINI_TIMEOUT_MS,
   GEMINI_MAX_OUTPUT_TOKENS: process.env.GEMINI_MAX_OUTPUT_TOKENS,
+  GROQ_BASE_URL: process.env.GROQ_BASE_URL,
+  GROQ_API_KEY: process.env.GROQ_API_KEY,
+  GROQ_MODEL: process.env.GROQ_MODEL,
+  GROQ_TIMEOUT_MS: process.env.GROQ_TIMEOUT_MS,
   OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   OPENAI_MODEL: process.env.OPENAI_MODEL,
@@ -221,6 +230,7 @@ const parsed = serverEnvSchema.safeParse({
   RADAR_AI_RERANK_ENABLED: process.env.RADAR_AI_RERANK_ENABLED,
   RADAR_AI_RERANK_MAX_ITEMS: process.env.RADAR_AI_RERANK_MAX_ITEMS,
   RADAR_AI_TIMEOUT_MS: process.env.RADAR_AI_TIMEOUT_MS,
+  CRON_SECRET: process.env.CRON_SECRET,
   OCR_ENABLED: process.env.OCR_ENABLED,
   OCR_LANGUAGES: process.env.OCR_LANGUAGES,
   OCR_LANG_PATH: process.env.OCR_LANG_PATH,
@@ -235,6 +245,16 @@ if (!parsed.success) {
     `Invalid server environment configuration: ${parsed.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
       .join("; ")}`
+  );
+}
+
+type ParsedServerEnv = z.infer<typeof serverEnvSchema>;
+
+const runtimeGuardIssues = collectRuntimeGuardIssues(parsed.data);
+
+if (runtimeGuardIssues.length > 0) {
+  throw new Error(
+    `Invalid runtime environment configuration: ${runtimeGuardIssues.join("; ")}`
   );
 }
 
@@ -254,7 +274,9 @@ export const serverEnv = {
   mpWebhookSecret: parsed.data.MP_WEBHOOK_SECRET || undefined,
   mpPublicKey: parsed.data.NEXT_PUBLIC_MP_PUBLIC_KEY || undefined,
   geminiApiKey: parsed.data.GEMINI_API_KEY || undefined,
+  groqApiKey: parsed.data.GROQ_API_KEY || undefined,
   openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
+  cronSecret: parsed.data.CRON_SECRET || undefined,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
   allowedUploadExtensions: new Set([...parsed.data.ALLOWED_UPLOAD_EXTENSIONS, ".docx"]),
   allowedUploadMimeTypes: new Set([
@@ -264,3 +286,85 @@ export const serverEnv = {
 };
 
 export type ServerEnv = typeof serverEnv;
+
+function collectRuntimeGuardIssues(env: ParsedServerEnv) {
+  const issues: string[] = [];
+  const isProduction = env.NODE_ENV === "production";
+
+  const isAppBaseUrlLocalhost = isLocalhostLikeUrl(env.APP_BASE_URL);
+
+  if (env.EMAIL_DELIVERY_MODE === "smtp") {
+    if (isBlank(env.EMAIL_FROM)) {
+      issues.push("EMAIL_FROM is required when EMAIL_DELIVERY_MODE=smtp.");
+    }
+    if (isBlank(env.SMTP_HOST) || isBlank(env.SMTP_USER) || isBlank(env.SMTP_PASSWORD)) {
+      issues.push(
+        "SMTP_HOST, SMTP_USER and SMTP_PASSWORD are required when EMAIL_DELIVERY_MODE=smtp."
+      );
+    }
+  }
+
+  if (env.EMAIL_DELIVERY_MODE === "brevo_api") {
+    if (isBlank(env.EMAIL_FROM)) {
+      issues.push("EMAIL_FROM is required when EMAIL_DELIVERY_MODE=brevo_api.");
+    }
+    if (isBlank(env.BREVO_API_KEY)) {
+      issues.push("BREVO_API_KEY is required when EMAIL_DELIVERY_MODE=brevo_api.");
+    }
+  }
+
+  if (env.MP_CHECKOUT_ENABLED) {
+    if (isBlank(env.MP_ACCESS_TOKEN)) {
+      issues.push("MP_ACCESS_TOKEN is required when MP_CHECKOUT_ENABLED=true.");
+    }
+    if (isBlank(env.MP_WEBHOOK_SECRET) && isBlank(env.MP_WEBHOOK_TOKEN)) {
+      issues.push(
+        "Configure MP_WEBHOOK_SECRET (preferred) or MP_WEBHOOK_TOKEN when MP_CHECKOUT_ENABLED=true."
+      );
+    }
+    if (isBlank(env.NEXT_PUBLIC_MP_PUBLIC_KEY)) {
+      issues.push("NEXT_PUBLIC_MP_PUBLIC_KEY is required when MP_CHECKOUT_ENABLED=true.");
+    }
+    if (isProduction && isAppBaseUrlLocalhost) {
+      issues.push(
+        "MP_CHECKOUT_ENABLED=true requires APP_BASE_URL with your public HTTPS domain."
+      );
+    }
+  }
+
+  if (env.AI_ANALYSIS_ENABLED) {
+    if (env.AI_PROVIDER === "gemini" && isBlank(env.GEMINI_API_KEY)) {
+      issues.push("GEMINI_API_KEY is required when AI_PROVIDER=gemini.");
+    }
+
+    if (env.AI_PROVIDER === "groq" && isBlank(env.GROQ_API_KEY)) {
+      issues.push("GROQ_API_KEY is required when AI_PROVIDER=groq.");
+    }
+
+    if (
+      env.AI_PROVIDER === "ollama" &&
+      isProduction &&
+      isLocalhostLikeUrl(env.OLLAMA_BASE_URL)
+    ) {
+      issues.push(
+        "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
+      );
+    }
+  }
+
+  return issues;
+}
+
+function isBlank(value: string | undefined | null) {
+  return !value || value.trim().length === 0;
+}
+
+function isLocalhostLikeUrl(value: string) {
+  try {
+    const parsedUrl = new URL(value);
+    const hostname = parsedUrl.hostname.toLowerCase().trim();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
+  } catch {
+    return true;
+  }
+}

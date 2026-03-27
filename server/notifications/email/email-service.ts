@@ -229,10 +229,10 @@ export async function sendEmail(input: SendEmailInput) {
       message:
         "A entrega de e-mail precisa ser configurada por SMTP ou API da Brevo antes de liberar o cadastro em producao.",
       code: "EMAIL_DELIVERY_NOT_CONFIGURED",
-      statusCode: 503
+      statusCode: 503,
+      exposeMessage: true
     });
   }
 
   await writeEmailToFile(input);
 }
-

@@ -2,6 +2,31 @@
 
 LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It combines competitor verification by CNPJ, edital requirement extraction, qualification-document auditing, deterministic compliance checks, print-friendly reports, optional local AI support through Ollama, and a basic commercial/admin layer for plans, pricing content, and user access.
 
+## Changelog
+
+### Production launch hardening
+
+- Added runtime environment guardrails for production (`server/config/env.ts`) with explicit validation for:
+  - `APP_BASE_URL` in production
+  - email delivery mode and provider credentials
+  - Mercado Pago credentials when billing is enabled
+  - AI provider credentials when AI is enabled
+- Added integration health snapshot helper (`server/config/integrations.ts`) to expose safe readiness status without secrets.
+- Hardened `/api/health` with:
+  - database ping
+  - writable storage checks (uploads, OCR cache, email outbox)
+  - integration readiness summary
+  - no-store cache header and 503 on core readiness failure
+- Hardened cron endpoints with shared secure auth helper (`server/security/cron-auth.ts`):
+  - removed secret previews and verbose credential logs
+  - added timing-safe secret comparison
+- Hardened Railway startup (`scripts/railway-start.mjs`) to ensure runtime directories before app boot.
+- Improved dashboard onboarding for first login:
+  - primary CTA: `Criar analise`
+  - secondary CTA: `Abrir radar`
+  - short next-step explanation
+- Added explicit launch playbook in [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md).
+
 ## What is included
 
 - Public marketing landing page with product positioning and pricing
@@ -198,6 +223,10 @@ This repository already includes:
 - `railway.json`
 - `/api/health`
 - startup script with `prisma db push` retry logic
+
+Before production cut-over, run the launch checklist:
+
+- [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md)
 
 ### Recommended Railway setup for a small beta
 
@@ -410,6 +439,15 @@ Or run the combined check:
 ```bash
 npm run validate
 ```
+
+## Production readiness checklist
+
+Use [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) as the source of truth for:
+
+- pre-launch checks
+- Railway setup and required env vars
+- smoke-test flow
+- rollback flow
 
 ## Development notes
 

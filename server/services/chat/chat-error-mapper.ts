@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { GeminiRequestError } from "@/server/services/ai/gemini-client";
+import { GroqRequestError } from "@/server/services/ai/groq-client";
 import { OpenAIRequestError } from "@/server/services/ai/openai-client";
 
 type ChatRouteErrorInput = {
@@ -69,6 +71,88 @@ export function handleChatApiRouteError(input: ChatRouteErrorInput) {
         : 503;
 
     routeLogger.warn("OpenAI request error in chat route.", {
+      code: input.error.code,
+      status: input.error.status
+    });
+
+    const payload: ChatErrorPayload = {
+      error: "Assistente de IA indisponivel no momento. Tente novamente em instantes.",
+      errorCode: input.error.code,
+      retryable,
+      hint: retryable
+        ? "Tente novamente em alguns segundos."
+        : "Revise configuracao do provedor de IA e limite de uso."
+    };
+
+    if (input.isAdmin) {
+      payload.debug = buildAdminDebugPayload({
+        route: input.route,
+        context: input.context,
+        error: input.error
+      });
+    }
+
+    return NextResponse.json(payload, {
+      status: statusCode
+    });
+  }
+
+  if (input.error instanceof GroqRequestError) {
+    const retryable =
+      input.error.code === "GROQ_TIMEOUT" ||
+      input.error.code === "GROQ_UNREACHABLE" ||
+      input.error.code === "GROQ_RATE_LIMIT" ||
+      (input.error.code === "GROQ_HTTP_ERROR" &&
+        (input.error.status === 429 || (input.error.status ?? 0) >= 500));
+    const statusCode =
+      input.error.code === "GROQ_RATE_LIMIT"
+        ? 429
+        : input.error.code === "GROQ_HTTP_ERROR"
+          ? 503
+          : 503;
+
+    routeLogger.warn("Groq request error in chat route.", {
+      code: input.error.code,
+      status: input.error.status
+    });
+
+    const payload: ChatErrorPayload = {
+      error: "Assistente de IA indisponivel no momento. Tente novamente em instantes.",
+      errorCode: input.error.code,
+      retryable,
+      hint: retryable
+        ? "Tente novamente em alguns segundos."
+        : "Revise configuracao do provedor de IA e limite de uso."
+    };
+
+    if (input.isAdmin) {
+      payload.debug = buildAdminDebugPayload({
+        route: input.route,
+        context: input.context,
+        error: input.error
+      });
+    }
+
+    return NextResponse.json(payload, {
+      status: statusCode
+    });
+  }
+
+  if (input.error instanceof GeminiRequestError) {
+    const retryable =
+      input.error.code === "GEMINI_TIMEOUT" ||
+      input.error.code === "GEMINI_UNREACHABLE" ||
+      input.error.code === "GEMINI_RATE_LIMIT" ||
+      (input.error.code === "GEMINI_HTTP_ERROR" &&
+        (input.error.status === 429 || (input.error.status ?? 0) >= 500));
+    const statusCode =
+      input.error.code === "GEMINI_RATE_LIMIT"
+        ? 429
+        : input.error.code === "GEMINI_HTTP_ERROR"
+          ? 503
+          : 503;
+
+    routeLogger.warn("Gemini request error in chat route.", {
       code: input.error.code,
       status: input.error.status
     });

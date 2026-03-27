@@ -153,6 +153,20 @@ export async function generateGeminiJson<T>(input: {
   timeoutMs: number;
   maxTokens?: number;
 }) {
+  if (typeof window !== "undefined") {
+    throw new GeminiRequestError({
+      code: "GEMINI_UNREACHABLE",
+      message: "Gemini client must run on server-side only."
+    });
+  }
+
+  if (!input.apiKey.trim()) {
+    throw new GeminiRequestError({
+      code: "GEMINI_UNREACHABLE",
+      message: "Gemini API key is missing."
+    });
+  }
+
   const requestUrl = resolveGenerateUrl(input.baseUrl, input.model, input.apiKey);
   let response: Response;
 

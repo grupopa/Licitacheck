@@ -1,9 +1,64 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+
 import { NextResponse } from "next/server";
 
-export function GET() {
-  return NextResponse.json({
-    ok: true,
-    service: "LicitaCheck",
-    timestamp: new Date().toISOString()
-  });
+import { getIntegrationsHealthSnapshot } from "@/server/config/integrations";
+import { serverEnv } from "@/server/config/env";
+import { prisma } from "@/server/db";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  const startedAt = Date.now();
+  const checks = {
+    database: false,
+    storage: {
+      uploads: false,
+      ocrCache: false,
+      emailOutbox: false
+    }
+  };
+
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    checks.database = true;
+  } catch {
+    checks.database = false;
+  }
+
+  checks.storage.uploads = await ensureWritableDirectory(serverEnv.localStorageRoot);
+  checks.storage.ocrCache = await ensureWritableDirectory(serverEnv.ocrCacheRoot);
+  checks.storage.emailOutbox = await ensureWritableDirectory(serverEnv.emailFileRoot);
+
+  const ok = checks.database && checks.storage.uploads && checks.storage.ocrCache;
+
+  return NextResponse.json(
+    {
+      ok,
+      service: "LicitaCheck",
+      env: serverEnv.NODE_ENV,
+      timestamp: new Date().toISOString(),
+      uptimeSeconds: Math.round(process.uptime()),
+      responseTimeMs: Date.now() - startedAt,
+      checks,
+      integrations: getIntegrationsHealthSnapshot()
+    },
+    {
+      status: ok ? 200 : 503,
+      headers: {
+        "Cache-Control": "no-store"
+      }
+    }
+  );
+}
+
+async function ensureWritableDirectory(relativeOrAbsolutePath: string) {
+  try {
+    const targetPath = path.resolve(process.cwd(), relativeOrAbsolutePath);
+    await mkdir(targetPath, { recursive: true });
+    return true;
+  } catch {
+    return false;
+  }
 }

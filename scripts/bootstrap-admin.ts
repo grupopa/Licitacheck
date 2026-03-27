@@ -59,7 +59,7 @@ async function main() {
   });
 
   const now = new Date();
-  const activeSubscription = await prisma.userSubscription.findFirst({
+  const activeSubscriptions = await prisma.userSubscription.findMany({
     where: {
       userId: user.id,
       status: {
@@ -68,10 +68,15 @@ async function main() {
       currentPeriodEnd: {
         gt: now
       }
+    },
+    orderBy: {
+      currentPeriodEnd: "desc"
     }
   });
 
-  if (!activeSubscription) {
+  const primaryActiveSubscription = activeSubscriptions[0];
+
+  if (!primaryActiveSubscription) {
     const currentPeriodEnd = new Date(now);
     currentPeriodEnd.setDate(currentPeriodEnd.getDate() + 30);
 
@@ -84,6 +89,34 @@ async function main() {
         currentPeriodEnd
       }
     });
+  } else {
+    if (primaryActiveSubscription.planId !== enterprisePlan.id) {
+      await prisma.userSubscription.update({
+        where: {
+          id: primaryActiveSubscription.id
+        },
+        data: {
+          planId: enterprisePlan.id,
+          status: "ACTIVE",
+          currentPeriodStart: now
+        }
+      });
+    }
+
+    const redundantActiveIds = activeSubscriptions.slice(1).map((subscription) => subscription.id);
+
+    if (redundantActiveIds.length > 0) {
+      await prisma.userSubscription.updateMany({
+        where: {
+          id: {
+            in: redundantActiveIds
+          }
+        },
+        data: {
+          status: "CANCELED"
+        }
+      });
+    }
   }
 
   console.log(`Admin user ready: ${email}`);

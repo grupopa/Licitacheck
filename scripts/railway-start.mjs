@@ -1,4 +1,6 @@
 import { spawn } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
 
 const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
@@ -49,6 +51,16 @@ const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
+const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
+const defaultLocalStorageDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/uploads`
+  : "./storage/uploads";
+const defaultOcrCacheDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/ocr-cache`
+  : "./storage/ocr-cache";
+const defaultEmailFileDir = railwayVolumeMountPath
+  ? `${railwayVolumeMountPath}/emails`
+  : "./storage/emails";
 
 if (configuredPrismaClientEngineType === "client" && !hasPrismaProxyProtocol) {
   process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
@@ -113,6 +125,20 @@ async function bootstrapAdminIfConfigured() {
   console.log("[railway-start] Bootstrapping admin user from environment variables.");
   await run(npxCommand, ["tsx", "scripts/bootstrap-admin.ts"]);
   console.log("[railway-start] Admin bootstrap completed.");
+}
+
+async function ensureRuntimeDirectories() {
+  const targets = [
+    process.env.LOCAL_STORAGE_DIR?.trim() || defaultLocalStorageDir,
+    process.env.OCR_CACHE_DIR?.trim() || defaultOcrCacheDir,
+    process.env.EMAIL_FILE_DIR?.trim() || defaultEmailFileDir
+  ];
+
+  for (const directory of targets) {
+    const absolutePath = path.resolve(process.cwd(), directory);
+    await mkdir(absolutePath, { recursive: true });
+    console.log(`[railway-start] Ensured runtime directory: ${absolutePath}`);
+  }
 }
 
 async function runRadarPrewarm(reason) {
@@ -231,6 +257,8 @@ function setupRadarDigestScheduler() {
 }
 
 async function main() {
+  await ensureRuntimeDirectories();
+
   if (shouldPushSchema) {
     await pushSchemaWithRetry();
   }

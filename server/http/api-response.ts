@@ -23,7 +23,8 @@ export function handleApiRouteError(input: {
 
     return NextResponse.json(
       {
-        error: "Os dados enviados não passaram na validação."
+        error: "Os dados enviados nao passaram na validacao.",
+        code: "VALIDATION_ERROR"
       },
       { status: 400 }
     );
@@ -39,7 +40,8 @@ export function handleApiRouteError(input: {
 
     return NextResponse.json(
       {
-        error: input.error.exposeMessage ? input.error.message : input.fallbackMessage
+        error: input.error.exposeMessage ? input.error.message : input.fallbackMessage,
+        code: input.error.code
       },
       { status: input.error.statusCode }
     );
@@ -51,7 +53,8 @@ export function handleApiRouteError(input: {
 
   return NextResponse.json(
     {
-      error: input.fallbackMessage
+      error: input.fallbackMessage,
+      code: "INTERNAL_SERVER_ERROR"
     },
     { status: 500 }
   );
