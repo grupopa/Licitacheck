@@ -6,6 +6,15 @@ import { getPasswordPolicyIssues } from "../lib/security/password-policy";
 import { hashPassword } from "../server/auth/password";
 import { ensureBasePlansAndSettings } from "../server/billing/plan-service";
 
+const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
+const hasPrismaProxyProtocol =
+  datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
+const configuredEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
+
+if (!hasPrismaProxyProtocol && configuredEngineType !== "library") {
+  process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
+}
+
 const prisma = new PrismaClient();
 const lgpdTermsVersion = process.env.LGPD_TERMS_VERSION?.trim() || "2026-03-27";
 const lgpdPrivacyVersion = process.env.LGPD_PRIVACY_POLICY_VERSION?.trim() || "2026-03-27";

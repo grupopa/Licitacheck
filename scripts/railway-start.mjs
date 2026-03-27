@@ -62,11 +62,11 @@ const defaultEmailFileDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/emails`
   : "./storage/emails";
 
-if (configuredPrismaClientEngineType === "client" && !hasPrismaProxyProtocol) {
+if (!hasPrismaProxyProtocol && configuredPrismaClientEngineType !== "library") {
   process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
 
   console.warn(
-    "[railway-start] PRISMA_CLIENT_ENGINE_TYPE=client requires prisma:// URL. Overriding to library for current DATABASE_URL."
+    "[railway-start] Forcing PRISMA_CLIENT_ENGINE_TYPE=library for non-proxy DATABASE_URL."
   );
 }
 

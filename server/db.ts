@@ -12,13 +12,14 @@ function normalizePrismaEngineForDatasource() {
   const configuredEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
   const usesPrismaProxyProtocol =
     datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
+  const shouldForceLibraryEngine = datasourceUrl.length > 0 && !usesPrismaProxyProtocol;
 
-  if (configuredEngineType === "client" && !usesPrismaProxyProtocol) {
+  if (shouldForceLibraryEngine && configuredEngineType !== "library") {
     process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
 
-    logger.warn("Overriding Prisma engine type to library for non-proxy datasource URL.", {
+    logger.warn("Forcing Prisma engine type to library for non-proxy datasource URL.", {
       scope: "prisma",
-      from: configuredEngineType,
+      from: configuredEngineType ?? "auto",
       to: "library"
     });
   }
