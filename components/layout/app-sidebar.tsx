@@ -2,9 +2,9 @@
 
 import type { Route } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
-  ChartColumnBig,
   Compass,
   FileSearch,
   FileText,
@@ -107,9 +107,14 @@ export function AppSidebar({
     <aside className="sticky top-0 hidden h-screen w-[276px] shrink-0 border-r border-[#E5E7EB] bg-white print:hidden lg:flex lg:flex-col">
       <div className="border-b border-[#E5E7EB] px-4 py-4">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
-            <ChartColumnBig className="h-4 w-4" />
-          </span>
+          <Image
+            src="/brand/licitacheck-mark.png"
+            alt={`${APP_NAME} logo`}
+            width={360}
+            height={500}
+            priority
+            className="h-11 w-11 rounded-xl object-contain"
+          />
           <div className="min-w-0">
             <p className="truncate text-base font-semibold text-[#0B0F1A]">{APP_NAME}</p>
             <p className="mt-0.5 truncate text-xs text-[#475467]">{planName}</p>
