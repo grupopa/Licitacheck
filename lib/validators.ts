@@ -133,7 +133,11 @@ export const registerSchema = z
     password: z
       .string()
       .min(12, PASSWORD_POLICY_HINT)
-      .max(120, "Use até 120 caracteres na senha.")
+      .max(120, "Use até 120 caracteres na senha."),
+    acceptTerms: z.boolean().default(false),
+    acceptPrivacyPolicy: z.boolean().default(false),
+    marketingEmailConsent: z.boolean().default(false),
+    radarPersonalizationConsent: z.boolean().default(false)
   })
   .superRefine((data, context) => {
     const issues = getPasswordPolicyIssues(data.password, {
@@ -146,6 +150,22 @@ export const registerSchema = z
         code: z.ZodIssueCode.custom,
         path: ["password"],
         message: issue
+      });
+    }
+
+    if (!data.acceptTerms) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["acceptTerms"],
+        message: "Voce precisa aceitar os Termos de Uso."
+      });
+    }
+
+    if (!data.acceptPrivacyPolicy) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["acceptPrivacyPolicy"],
+        message: "Voce precisa aceitar a Politica de Privacidade."
       });
     }
   });
@@ -394,6 +414,56 @@ export const chatSendMessageSchema = z.object({
 export const notificationsQuerySchema = z.object({
   page: z.coerce.number().int().min(1).max(200).default(1),
   pageSize: z.coerce.number().int().min(5).max(50).default(20)
+});
+
+export const accountPrivacyPreferencesSchema = z.object({
+  marketingEmail: z.boolean().default(false),
+  radarPersonalization: z.boolean().default(false),
+  acceptRequired: z.boolean().optional().default(false)
+});
+
+export const dataSubjectRequestCreateSchema = z.object({
+  type: z.enum([
+    "ACCESS",
+    "CORRECTION",
+    "DELETION",
+    "PORTABILITY",
+    "CONSENT_REVOCATION",
+    "OPPOSITION",
+    "INCIDENT_INFORMATION",
+    "OTHER"
+  ]),
+  requestText: z
+    .string()
+    .trim()
+    .min(12, "Descreva a solicitacao com no minimo 12 caracteres.")
+    .max(2400, "Use no maximo 2.400 caracteres na solicitacao.")
+});
+
+export const adminDataSubjectRequestQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(500).default(1),
+  pageSize: z.coerce.number().int().min(10).max(100).default(20),
+  status: z
+    .enum(["OPEN", "IN_REVIEW", "IN_PROGRESS", "COMPLETED", "REJECTED", "CANCELED"])
+    .optional()
+});
+
+export const adminUpdateDataSubjectRequestSchema = z.object({
+  status: z.enum(["OPEN", "IN_REVIEW", "IN_PROGRESS", "COMPLETED", "REJECTED", "CANCELED"]),
+  responseText: z.string().trim().max(4000).optional().or(z.literal(""))
+});
+
+export const adminCreatePrivacyIncidentSchema = z.object({
+  title: z.string().trim().min(3).max(180),
+  description: z.string().trim().max(5000).optional().or(z.literal("")),
+  severity: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]),
+  affectedSubjectsEstimate: z.coerce.number().int().min(0).max(100000000).optional(),
+  affectedDataCategories: z.array(z.string().trim().min(2).max(80)).max(20).optional().default([])
+});
+
+export const adminUpdatePrivacyIncidentSchema = z.object({
+  status: z.enum(["OPEN", "INVESTIGATING", "NOTIFIED", "CLOSED"]),
+  description: z.string().trim().max(5000).optional().or(z.literal(""))
 });
 
 

@@ -1,5 +1,6 @@
 import { AdminConsole } from "@/components/admin/admin-console";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import Link from "next/link";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
 import { requireCurrentAdmin } from "@/server/auth/session";
 import { serverEnv } from "@/server/config/env";
@@ -37,6 +38,14 @@ export default async function AdminPage() {
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
               Gerencie planos, usuarios, Radar e financeiro em um unico lugar.
             </p>
+            <div className="mt-4">
+              <Link
+                href="/admin/privacy"
+                className="inline-flex items-center rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-[#0B0F1A] transition hover:bg-[#F8FAFC]"
+              >
+                Abrir governanca LGPD
+              </Link>
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">

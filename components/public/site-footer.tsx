@@ -23,6 +23,12 @@ export function SiteFooter() {
           <Link href="/register" className="transition-colors hover:text-slate-950">
             Criar conta
           </Link>
+          <a href="/termos" className="transition-colors hover:text-slate-950">
+            Termos de uso
+          </a>
+          <a href="/privacidade" className="transition-colors hover:text-slate-950">
+            Politica de privacidade
+          </a>
           <a
             href="mailto:contato@licitacheck.local"
             className="transition-colors hover:text-slate-950"

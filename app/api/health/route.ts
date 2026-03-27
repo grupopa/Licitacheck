@@ -42,6 +42,12 @@ export async function GET() {
       uptimeSeconds: Math.round(process.uptime()),
       responseTimeMs: Date.now() - startedAt,
       checks,
+      privacy: {
+        termsVersion: serverEnv.LGPD_TERMS_VERSION,
+        privacyPolicyVersion: serverEnv.LGPD_PRIVACY_POLICY_VERSION,
+        dsrSlaDays: serverEnv.LGPD_DSR_SLA_DAYS,
+        cleanupEnabled: serverEnv.LGPD_CLEANUP_ENABLED
+      },
       integrations: getIntegrationsHealthSnapshot()
     },
     {

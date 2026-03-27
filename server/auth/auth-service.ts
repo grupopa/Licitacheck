@@ -13,6 +13,10 @@ import {
   recordFailedLoginAttempt,
   recordFailedRegistrationAttempt
 } from "@/server/security/auth-throttle";
+import {
+  ensureRegistrationConsents,
+  updateOptionalConsents
+} from "@/server/services/privacy/privacy-service";
 
 const authLogger = logger.child({
   scope: "auth-service"
@@ -26,6 +30,10 @@ export async function registerUser(input: {
   name: string;
   email: string;
   password: string;
+  acceptTerms?: boolean;
+  acceptPrivacyPolicy?: boolean;
+  marketingEmailConsent?: boolean;
+  radarPersonalizationConsent?: boolean;
   role?: "ADMIN" | "CUSTOMER";
   userAgent?: string | null;
   ipAddress?: string | null;
@@ -72,6 +80,26 @@ export async function registerUser(input: {
     });
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
+    await ensureRegistrationConsents({
+      userId: user.id,
+      acceptTerms: input.role === "ADMIN" ? true : input.acceptTerms === true,
+      acceptPrivacyPolicy: input.role === "ADMIN" ? true : input.acceptPrivacyPolicy === true,
+      source: "register",
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent
+    });
+
+    if (input.role !== "ADMIN") {
+      await updateOptionalConsents({
+        userId: user.id,
+        marketingEmail: input.marketingEmailConsent === true,
+        radarPersonalization: input.radarPersonalizationConsent === true,
+        source: "register",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent
+      });
+    }
+
     await issueEmailVerification({
       userId: user.id,
       email: user.email,
@@ -107,6 +135,25 @@ export async function registerUser(input: {
     });
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
+    await ensureRegistrationConsents({
+      userId: user.id,
+      acceptTerms: input.role === "ADMIN" ? true : input.acceptTerms === true,
+      acceptPrivacyPolicy: input.role === "ADMIN" ? true : input.acceptPrivacyPolicy === true,
+      source: "register",
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent
+    });
+
+    if (input.role !== "ADMIN") {
+      await updateOptionalConsents({
+        userId: user.id,
+        marketingEmail: input.marketingEmailConsent === true,
+        radarPersonalization: input.radarPersonalizationConsent === true,
+        source: "register",
+        ipAddress: input.ipAddress,
+        userAgent: input.userAgent
+      });
+    }
 
     if (!user.emailVerifiedAt) {
       await issueEmailVerification({

@@ -27,6 +27,18 @@ LicitaCheck is a SaaS-style MVP for Brazilian public procurement analysis. It co
   - short next-step explanation
 - Added explicit launch playbook in [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md).
 
+### LGPD operational hardening
+
+- Added LGPD data models in Prisma:
+  - consent snapshots and consent logs
+  - data subject requests (DSR)
+  - privacy incident register
+- Added mandatory Terms/Privacy acceptance on registration.
+- Added optional consent controls for marketing communication and radar personalization.
+- Added account privacy center for consent management and DSR opening/tracking.
+- Added admin privacy operations at `/admin/privacy` for DSR and incident handling.
+- Added LGPD retention cleanup for closed DSR records in the scheduled cleanup endpoint.
+
 ## What is included
 
 - Public marketing landing page with product positioning and pricing
@@ -135,6 +147,13 @@ Create `.env` from `.env.example`.
 | `OCR_MAX_PAGES_PER_DOCUMENT` | No | `0` | Max pages to OCR, `0` means all |
 | `OCR_RENDER_SCALE` | No | `1.2` | PDF render scale before OCR |
 | `OCR_TRIGGER_MIN_CHARACTERS` | No | `40` | Minimum native text length before OCR is skipped |
+| `LGPD_TERMS_VERSION` | No | `2026-03-27` | Active Terms of Use version for consent records |
+| `LGPD_PRIVACY_POLICY_VERSION` | No | `2026-03-27` | Active Privacy Policy version for consent records |
+| `LGPD_MARKETING_CONSENT_VERSION` | No | `2026-03-27` | Version label for marketing consent |
+| `LGPD_RADAR_PERSONALIZATION_VERSION` | No | `2026-03-27` | Version label for radar personalization consent |
+| `LGPD_DSR_SLA_DAYS` | No | `15` | Internal due window for DSR responses |
+| `LGPD_DSR_RETENTION_DAYS` | No | `730` | Retention for closed DSR records before cleanup |
+| `LGPD_CLEANUP_ENABLED` | No | `true` | Enables LGPD cleanup in scheduled cleanup endpoint |
 
 ## Local setup
 
@@ -275,6 +294,18 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=<smtp-user>
 SMTP_PASSWORD=<smtp-password>
+```
+
+LGPD (recommended explicit values in production):
+
+```env
+LGPD_TERMS_VERSION=2026-03-27
+LGPD_PRIVACY_POLICY_VERSION=2026-03-27
+LGPD_MARKETING_CONSENT_VERSION=2026-03-27
+LGPD_RADAR_PERSONALIZATION_VERSION=2026-03-27
+LGPD_DSR_SLA_DAYS=15
+LGPD_DSR_RETENTION_DAYS=730
+LGPD_CLEANUP_ENABLED=true
 ```
 
 ### Mercado Pago setup (subscriptions)

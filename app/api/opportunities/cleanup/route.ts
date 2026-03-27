@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { cleanupExpiredRejectedOpportunities } from "@/server/services/analysis-service";
 import { assertCronAuthorized, getCronHealthSnapshot } from "@/server/security/cron-auth";
+import { cleanupExpiredPrivacyRecords } from "@/server/services/privacy/privacy-service";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 180;
@@ -31,14 +32,20 @@ export async function POST(request: NextRequest) {
 
     const dryRun = parseBooleanFlag(request.nextUrl.searchParams.get("dry-run"));
     const userId = request.nextUrl.searchParams.get("user-id")?.trim() || undefined;
-    const result = await cleanupExpiredRejectedOpportunities({
-      userId,
-      dryRun
-    });
+    const [opportunityCleanup, lgpdCleanup] = await Promise.all([
+      cleanupExpiredRejectedOpportunities({
+        userId,
+        dryRun
+      }),
+      cleanupExpiredPrivacyRecords({
+        dryRun
+      })
+    ]);
 
     return NextResponse.json({
       success: true,
-      ...result
+      opportunities: opportunityCleanup,
+      lgpd: lgpdCleanup
     });
   } catch (error) {
     return NextResponse.json(

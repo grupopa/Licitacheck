@@ -10,8 +10,10 @@
 - [ ] `npm run build`
 - [ ] Sem chaves reais versionadas em `.env.example` ou código
 - [ ] Fluxo de cadastro + verificação de e-mail validado
+- [ ] Cadastro exige aceite de Termos de Uso e Política de Privacidade
 - [ ] Fluxo de login/logout validado
 - [ ] Usuário admin acessa `/admin` e usuário comum não acessa
+- [ ] Admin acessa `/admin/privacy` e consegue atualizar status de solicitações LGPD
 - [ ] Criar análise, upload de documento e geração de relatório testados
 - [ ] Radar carrega e falha de provedor externo exibe mensagem amigável
 - [ ] Checkout Mercado Pago desabilitado por padrão, sem quebrar UI
@@ -56,6 +58,14 @@ AI_ANALYSIS_ENABLED=false
 MP_CHECKOUT_ENABLED=false
 
 CRON_SECRET=<segredo-forte>
+
+LGPD_TERMS_VERSION=2026-03-27
+LGPD_PRIVACY_POLICY_VERSION=2026-03-27
+LGPD_MARKETING_CONSENT_VERSION=2026-03-27
+LGPD_RADAR_PERSONALIZATION_VERSION=2026-03-27
+LGPD_DSR_SLA_DAYS=15
+LGPD_DSR_RETENTION_DAYS=730
+LGPD_CLEANUP_ENABLED=true
 ```
 
 ### Se habilitar IA
@@ -81,10 +91,12 @@ CRON_SECRET=<segredo-forte>
 - [ ] Verificação de e-mail ativa a conta
 - [ ] Login funciona com conta ativada
 - [ ] Dashboard exibe CTA de onboarding no primeiro acesso
+- [ ] Conta exibe Centro LGPD com consentimentos e solicitação do titular
 - [ ] Criar análise + upload + relatório sem erro 500
 - [ ] Radar lista oportunidades
 - [ ] Falha de IA/provedor externo mostra fallback amigável
 - [ ] Admin consegue atualizar planos e configurações
+- [ ] Endpoint de cleanup retorna bloco `lgpd` sem erro
 
 ## 5. Rollback checklist
 

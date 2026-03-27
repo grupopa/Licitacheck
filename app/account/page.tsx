@@ -10,6 +10,7 @@ import {
   Users
 } from "lucide-react";
 import { AccountProfileForm } from "@/components/account/account-profile-form";
+import { AccountPrivacyCenter } from "@/components/account/account-privacy-center";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { countAnalysesInCurrentPeriod } from "@/server/billing/plan-service";
 import { prisma } from "@/server/db";
+import { getUserPrivacyOverview } from "@/server/services/privacy/privacy-service";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,7 @@ export default async function AccountPage() {
   });
 
   const usage = await countAnalysesInCurrentPeriod(user.id);
+  const privacyOverview = await getUserPrivacyOverview(user.id);
   const subscription = usage.subscription;
   const canAccessCompetitor = subscription.plan.key !== "FREE_TRIAL";
 
@@ -225,6 +228,26 @@ export default async function AccountPage() {
             </div>
           </div>
         </div>
+
+        <AccountPrivacyCenter
+          initialOverview={{
+            dsrSlaDays: privacyOverview.dsrSlaDays,
+            consentVersion: privacyOverview.consentVersion,
+            consents: privacyOverview.consents.map((consent) => ({
+              ...consent,
+              grantedAt: consent.grantedAt ? consent.grantedAt.toISOString() : null,
+              revokedAt: consent.revokedAt ? consent.revokedAt.toISOString() : null,
+              updatedAt: consent.updatedAt ? consent.updatedAt.toISOString() : null
+            })),
+            requests: privacyOverview.requests.map((request) => ({
+              ...request,
+              requestedAt: request.requestedAt.toISOString(),
+              dueAt: request.dueAt ? request.dueAt.toISOString() : null,
+              resolvedAt: request.resolvedAt ? request.resolvedAt.toISOString() : null,
+              updatedAt: request.updatedAt.toISOString()
+            }))
+          }}
+        />
       </div>
     </div>
   );
@@ -275,6 +298,4 @@ function InfoBlock({
     </div>
   );
 }
-
-
 

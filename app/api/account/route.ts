@@ -11,6 +11,7 @@ import {
   clearUserBusinessProfile,
   syncUserBusinessProfile
 } from "@/server/services/account/user-business-profile-service";
+import { hasGrantedConsent } from "@/server/services/privacy/privacy-service";
 
 function normalizeOptional(value?: string) {
   const normalized = value?.trim();
@@ -89,6 +90,16 @@ export async function PATCH(request: Request) {
     } | null = null;
 
     if (normalizedBusinessCnpj) {
+      const consentGranted = await hasGrantedConsent(currentUser.id, "RADAR_PERSONALIZATION");
+      if (!consentGranted) {
+        throw new AppError({
+          message:
+            "Ative o consentimento de personalizacao do Radar na central LGPD antes de salvar o CNPJ.",
+          code: "RADAR_PERSONALIZATION_CONSENT_REQUIRED",
+          statusCode: 403
+        });
+      }
+
       const synced = await syncUserBusinessProfile({
         userId: currentUser.id,
         cnpj: normalizedBusinessCnpj,

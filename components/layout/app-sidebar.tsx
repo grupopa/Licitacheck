@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldCheck,
   Target,
+  TriangleAlert,
   WalletCards
 } from "lucide-react";
 
@@ -93,6 +94,12 @@ export function AppSidebar({
       href: "/admin",
       label: "Admin",
       icon: ShieldCheck
+    });
+    secondaryItems.splice(1, 0, {
+      href: "/admin/privacy",
+      label: "Privacidade",
+      icon: TriangleAlert,
+      match: (value) => value === "/admin/privacy" || value.startsWith("/admin/privacy/")
     });
   }
 

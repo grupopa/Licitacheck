@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { PASSWORD_POLICY_HINT } from "@/lib/security/password-policy";
 import { registerSchema } from "@/lib/validators";
 
-type FormValues = z.infer<typeof registerSchema>;
+type FormValues = z.input<typeof registerSchema>;
 
 export function RegisterForm() {
   const router = useRouter();
@@ -26,7 +26,11 @@ export function RegisterForm() {
     defaultValues: {
       name: "",
       email: "",
-      password: ""
+      password: "",
+      acceptTerms: false,
+      acceptPrivacyPolicy: false,
+      marketingEmailConsent: false,
+      radarPersonalizationConsent: false
     }
   });
 
@@ -85,6 +89,71 @@ export function RegisterForm() {
             <Input type="password" placeholder="Crie uma senha forte" {...form.register("password")} />
             <p className="text-sm text-muted-foreground">{PASSWORD_POLICY_HINT}</p>
           </Field>
+
+          <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                {...form.register("acceptTerms")}
+              />
+              <span>
+                Li e aceito os{" "}
+                <a href="/termos" target="_blank" rel="noreferrer" className="font-semibold text-primary">
+                  Termos de Uso
+                </a>
+                .
+              </span>
+            </label>
+            {form.formState.errors.acceptTerms?.message ? (
+              <p className="text-sm text-destructive">{form.formState.errors.acceptTerms.message}</p>
+            ) : null}
+
+            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                {...form.register("acceptPrivacyPolicy")}
+              />
+              <span>
+                Li e aceito a{" "}
+                <a
+                  href="/privacidade"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-primary"
+                >
+                  Politica de Privacidade
+                </a>
+                .
+              </span>
+            </label>
+            {form.formState.errors.acceptPrivacyPolicy?.message ? (
+              <p className="text-sm text-destructive">
+                {form.formState.errors.acceptPrivacyPolicy.message}
+              </p>
+            ) : null}
+
+            <label className="flex items-start gap-3 text-sm text-[#475467]">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                {...form.register("marketingEmailConsent")}
+              />
+              <span>Aceito receber comunicacoes comerciais por e-mail (opcional).</span>
+            </label>
+
+            <label className="flex items-start gap-3 text-sm text-[#475467]">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                {...form.register("radarPersonalizationConsent")}
+              />
+              <span>
+                Permito personalizacao do Radar com base em dados empresariais (opcional).
+              </span>
+            </label>
+          </div>
 
           {submissionError ? (
             <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">

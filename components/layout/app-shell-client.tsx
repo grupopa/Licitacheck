@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 
-const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing"]);
+const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade"]);
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.has(pathname);

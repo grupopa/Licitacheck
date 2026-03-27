@@ -136,6 +136,52 @@ enum UserNotificationType {
   SYSTEM
 }
 
+enum PrivacyConsentType {
+  TERMS_OF_USE
+  PRIVACY_POLICY
+  MARKETING_EMAIL
+  RADAR_PERSONALIZATION
+}
+
+enum PrivacyConsentStatus {
+  GRANTED
+  REVOKED
+}
+
+enum DataSubjectRequestType {
+  ACCESS
+  CORRECTION
+  DELETION
+  PORTABILITY
+  CONSENT_REVOCATION
+  OPPOSITION
+  INCIDENT_INFORMATION
+  OTHER
+}
+
+enum DataSubjectRequestStatus {
+  OPEN
+  IN_REVIEW
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+  CANCELED
+}
+
+enum PrivacyIncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum PrivacyIncidentStatus {
+  OPEN
+  INVESTIGATING
+  NOTIFIED
+  CLOSED
+}
+
 enum OpportunityCompetitionLevel {
   LOW
   MEDIUM
@@ -171,45 +217,51 @@ enum ChatMessageRole {
 }
 
 model User {
-  id                      String                   @id @default(cuid())
-  name                    String
-  email                   String                   @unique
-  passwordHash            String?
-  phone                   String?
-  companyName             String?
-  jobTitle                String?
-  billingEmail            String?
-  billingDocument         String?
-  billingAddress          String?
-  role                    UserRole                 @default(CUSTOMER)
-  emailVerifiedAt         DateTime?
-  createdAt               DateTime                 @default(now())
-  updatedAt               DateTime                 @updatedAt
-  analyses                Analysis[]
-  sessions                UserSession[]
-  subscriptions           UserSubscription[]
-  checkoutSessions        BillingCheckoutSession[]
-  billingWebhookEvents    BillingWebhookEvent[]
-  radarPreference         RadarPreference?
-  businessProfile         UserBusinessProfile?
-  radarDigestLogs         RadarOpportunityDigestLog[]
-  emailVerificationTokens EmailVerificationToken[]
-  assistantMessages       AnalysisAssistantMessage[]
-  notifications           UserNotification[]
-  chatSessions            ChatSession[]
-  chatMessages            ChatMessage[]
+  id                        String                      @id @default(cuid())
+  name                      String
+  email                     String                      @unique
+  passwordHash              String?
+  phone                     String?
+  companyName               String?
+  jobTitle                  String?
+  billingEmail              String?
+  billingDocument           String?
+  billingAddress            String?
+  role                      UserRole                    @default(CUSTOMER)
+  emailVerifiedAt           DateTime?
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime                    @updatedAt
+  analyses                  Analysis[]
+  sessions                  UserSession[]
+  subscriptions             UserSubscription[]
+  checkoutSessions          BillingCheckoutSession[]
+  billingWebhookEvents      BillingWebhookEvent[]
+  radarPreference           RadarPreference?
+  businessProfile           UserBusinessProfile?
+  radarDigestLogs           RadarOpportunityDigestLog[]
+  emailVerificationTokens   EmailVerificationToken[]
+  assistantMessages         AnalysisAssistantMessage[]
+  notifications             UserNotification[]
+  chatSessions              ChatSession[]
+  chatMessages              ChatMessage[]
+  privacyConsents           UserPrivacyConsent[]
+  privacyConsentLogs        UserPrivacyConsentLog[]
+  dataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestOwner")
+  closedDataSubjectRequests DataSubjectRequest[]        @relation("DataSubjectRequestClosedBy")
+  createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
+  closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
 }
 
 model UserSession {
-  id         String   @id @default(cuid())
-  userId     String
-  tokenHash  String   @unique
-  expiresAt  DateTime
-  userAgent  String?
-  ipAddress  String?
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
@@ -265,40 +317,40 @@ model RadarPreference {
 }
 
 model RadarSearchCache {
-  id         String   @id @default(cuid())
-  cacheKey   String   @unique
-  ufScope    String
+  id            String   @id @default(cuid())
+  cacheKey      String   @unique
+  ufScope       String
   modalityScope String
-  daysBack   Int
-  itemCount  Int
-  payload    Json
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  daysBack      Int
+  itemCount     Int
+  payload       Json
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([ufScope, modalityScope, daysBack, expiresAt])
   @@index([expiresAt])
 }
 
 model RadarSearchLog {
-  id                        String   @id @default(cuid())
-  userId                    String?
-  query                     String?
-  ufScope                   String?
-  city                      String?
-  modalityScope             String?
-  daysBack                  Int?
-  page                      Int?
-  pageSize                  Int?
-  onlyOpen                  Boolean  @default(true)
-  source                    String
-  success                   Boolean  @default(true)
-  totalResults              Int?
-  returnedResults           Int?
-  durationMs                Int?
-  errorCode                 String?
-  errorMessage              String?
-  createdAt                 DateTime @default(now())
+  id              String   @id @default(cuid())
+  userId          String?
+  query           String?
+  ufScope         String?
+  city            String?
+  modalityScope   String?
+  daysBack        Int?
+  page            Int?
+  pageSize        Int?
+  onlyOpen        Boolean  @default(true)
+  source          String
+  success         Boolean  @default(true)
+  totalResults    Int?
+  returnedResults Int?
+  durationMs      Int?
+  errorCode       String?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
 
   @@index([createdAt])
   @@index([userId, createdAt])
@@ -307,24 +359,24 @@ model RadarSearchLog {
 }
 
 model UserBusinessProfile {
-  id                           String                     @id @default(cuid())
-  userId                       String                     @unique
-  cnpj                         String
-  companyName                  String?
-  tradeName                    String?
-  primaryCnaeCode              String?
-  primaryCnaeDescription       String?
-  secondaryCnaeCodes           String[]                   @default([])
-  secondaryCnaeDescriptions    String[]                   @default([])
-  keywordHints                 String[]                   @default([])
-  opportunityDigestEnabled     Boolean                    @default(false)
-  opportunityDigestEmail       String?
-  lastCnpjSyncAt               DateTime?
-  lastDigestSentAt             DateTime?
-  createdAt                    DateTime                   @default(now())
-  updatedAt                    DateTime                   @updatedAt
-  user                         User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  digestLogs                   RadarOpportunityDigestLog[]
+  id                        String                      @id @default(cuid())
+  userId                    String                      @unique
+  cnpj                      String
+  companyName               String?
+  tradeName                 String?
+  primaryCnaeCode           String?
+  primaryCnaeDescription    String?
+  secondaryCnaeCodes        String[]                    @default([])
+  secondaryCnaeDescriptions String[]                    @default([])
+  keywordHints              String[]                    @default([])
+  opportunityDigestEnabled  Boolean                     @default(false)
+  opportunityDigestEmail    String?
+  lastCnpjSyncAt            DateTime?
+  lastDigestSentAt          DateTime?
+  createdAt                 DateTime                    @default(now())
+  updatedAt                 DateTime                    @updatedAt
+  user                      User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digestLogs                RadarOpportunityDigestLog[]
 
   @@index([cnpj])
   @@index([opportunityDigestEnabled, lastDigestSentAt])
@@ -349,8 +401,8 @@ model RadarOpportunityDigestLog {
 }
 
 model RadarOpportunityIndex {
-  id                          String   @id @default(cuid())
-  numeroControlePncp          String   @unique
+  id                          String    @id @default(cuid())
+  numeroControlePncp          String    @unique
   anoCompra                   Int?
   sequencialCompra            Int?
   procurementNumber           String?
@@ -380,9 +432,9 @@ model RadarOpportunityIndex {
   linkProcessoEletronico      String?
   sourceKind                  String?
   sourceUpdatedAt             DateTime?
-  sourceCapturedAt            DateTime @default(now())
-  indexedAt                   DateTime @updatedAt
-  createdAt                   DateTime @default(now())
+  sourceCapturedAt            DateTime  @default(now())
+  indexedAt                   DateTime  @updatedAt
+  createdAt                   DateTime  @default(now())
 
   @@index([uf, dataPublicacaoPncp])
   @@index([cityNormalized])
@@ -396,47 +448,47 @@ model RadarOpportunityIndex {
 }
 
 model RadarSyncState {
-  key                 String   @id
-  status              String?
-  message             String?
-  lastFullSyncAt      DateTime?
+  key                   String    @id
+  status                String?
+  message               String?
+  lastFullSyncAt        DateTime?
   lastIncrementalSyncAt DateTime?
-  lastAttemptAt       DateTime?
-  lastSuccessAt       DateTime?
-  lastErrorAt         DateTime?
-  updatedAt           DateTime @updatedAt
-  createdAt           DateTime @default(now())
+  lastAttemptAt         DateTime?
+  lastSuccessAt         DateTime?
+  lastErrorAt           DateTime?
+  updatedAt             DateTime  @updatedAt
+  createdAt             DateTime  @default(now())
 }
 
 model Analysis {
-  id                    String                @id @default(cuid())
-  userId                String
-  kind                  AnalysisKind          @default(COMPETITOR_REVIEW)
-  caseName              String
-  agency                String
-  editalNumber          String
-  sessionDate           DateTime
+  id                       String                     @id @default(cuid())
+  userId                   String
+  kind                     AnalysisKind               @default(COMPETITOR_REVIEW)
+  caseName                 String
+  agency                   String
+  editalNumber             String
+  sessionDate              DateTime
   opportunityPipelineStage OpportunityPipelineStage?
-  opportunityRejectedAt DateTime?
-  competitorCnpj        String?
-  notes                 String?
-  sourceReferences      Json?
-  status                AnalysisStatus        @default(OPEN)
-  overallRisk           OverallRisk           @default(MEDIUM)
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  user                  User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  companyCheck          CompanyCheck?
-  opportunityAssessment OpportunityAssessment?
-  publicSourceChecks    PublicSourceCheck[]
-  uploadedDocuments     UploadedDocument[]
-  extractedRequirements ExtractedRequirement[]
-  requirementMatches    RequirementMatch[]
-  generatedReports      GeneratedReport[]
-  assistantMessages     AnalysisAssistantMessage[]
-  chatSessions          ChatSession[]
-  chatMessages          ChatMessage[]
-  documentChunks        DocumentChunk[]
+  opportunityRejectedAt    DateTime?
+  competitorCnpj           String?
+  notes                    String?
+  sourceReferences         Json?
+  status                   AnalysisStatus             @default(OPEN)
+  overallRisk              OverallRisk                @default(MEDIUM)
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  user                     User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyCheck             CompanyCheck?
+  opportunityAssessment    OpportunityAssessment?
+  publicSourceChecks       PublicSourceCheck[]
+  uploadedDocuments        UploadedDocument[]
+  extractedRequirements    ExtractedRequirement[]
+  requirementMatches       RequirementMatch[]
+  generatedReports         GeneratedReport[]
+  assistantMessages        AnalysisAssistantMessage[]
+  chatSessions             ChatSession[]
+  chatMessages             ChatMessage[]
+  documentChunks           DocumentChunk[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
@@ -584,8 +636,8 @@ model GeneratedReport {
   updatedAt       DateTime     @updatedAt
   analysis        Analysis     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
 
-  @@index([analysisId, createdAt])
   @@unique([analysisId, title])
+  @@index([analysisId, createdAt])
 }
 
 model SiteSetting {
@@ -611,27 +663,27 @@ model SecurityThrottle {
 }
 
 model EmailVerificationToken {
-  id         String   @id @default(cuid())
-  userId     String
-  tokenHash  String   @unique
-  expiresAt  DateTime
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
 }
 
 model ChatSession {
-  id        String        @id @default(cuid())
+  id         String        @id @default(cuid())
   analysisId String
-  userId    String
-  title     String?
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  analysis  Analysis      @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages  ChatMessage[]
+  userId     String
+  title      String?
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+  analysis   Analysis      @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages   ChatMessage[]
 
   @@index([analysisId, userId, createdAt])
   @@index([userId, createdAt])
@@ -658,17 +710,17 @@ model ChatMessage {
 }
 
 model DocumentChunk {
-  id               String           @id @default(cuid())
-  analysisId       String
+  id                 String           @id @default(cuid())
+  analysisId         String
   uploadedDocumentId String
-  chunkIndex       Int
-  content          String
-  normalizedContent String
-  tokenCount       Int
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  analysis         Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  uploadedDocument UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  chunkIndex         Int
+  content            String
+  normalizedContent  String
+  tokenCount         Int
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  analysis           Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
 
   @@unique([uploadedDocumentId, chunkIndex])
   @@index([analysisId, createdAt])
@@ -709,38 +761,125 @@ model UserNotification {
   @@index([userId, readAt, createdAt])
 }
 
+model UserPrivacyConsent {
+  id         String                  @id @default(cuid())
+  userId     String
+  type       PrivacyConsentType
+  status     PrivacyConsentStatus    @default(REVOKED)
+  version    String
+  legalBasis String?
+  source     String?
+  ipAddress  String?
+  userAgent  String?
+  grantedAt  DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime                @default(now())
+  updatedAt  DateTime                @updatedAt
+  user       User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events     UserPrivacyConsentLog[]
+
+  @@unique([userId, type])
+  @@index([type, status, updatedAt])
+}
+
+model UserPrivacyConsentLog {
+  id         String               @id @default(cuid())
+  userId     String
+  consentId  String?
+  type       PrivacyConsentType
+  status     PrivacyConsentStatus
+  version    String
+  legalBasis String?
+  source     String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime             @default(now())
+  user       User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  consent    UserPrivacyConsent?  @relation(fields: [consentId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+}
+
+model DataSubjectRequest {
+  id              String                   @id @default(cuid())
+  userId          String
+  type            DataSubjectRequestType
+  status          DataSubjectRequestStatus @default(OPEN)
+  subjectEmail    String?
+  requestText     String
+  responseText    String?
+  requestedAt     DateTime                 @default(now())
+  dueAt           DateTime?
+  resolvedAt      DateTime?
+  closedByAdminId String?
+  metadata        Json?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+  user            User                     @relation("DataSubjectRequestOwner", fields: [userId], references: [id], onDelete: Cascade)
+  closedByAdmin   User?                    @relation("DataSubjectRequestClosedBy", fields: [closedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([userId, requestedAt])
+  @@index([status, dueAt])
+  @@index([closedByAdminId])
+}
+
+model PrivacyIncident {
+  id                       String                  @id @default(cuid())
+  title                    String
+  description              String?
+  severity                 PrivacyIncidentSeverity @default(MEDIUM)
+  status                   PrivacyIncidentStatus   @default(OPEN)
+  occurredAt               DateTime?
+  detectedAt               DateTime                @default(now())
+  affectedSubjectsEstimate Int?
+  affectedDataCategories   String[]                @default([])
+  notifiedAnpdAt           DateTime?
+  notifiedDataSubjectsAt   DateTime?
+  createdByAdminId         String?
+  closedByAdminId          String?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  createdByAdmin           User?                   @relation("PrivacyIncidentCreatedBy", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  closedByAdmin            User?                   @relation("PrivacyIncidentClosedBy", fields: [closedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([status, severity, detectedAt])
+  @@index([createdByAdminId])
+  @@index([closedByAdminId])
+}
+
 model BillingCheckoutSession {
-  id                 String               @id @default(cuid())
+  id                 String                @id @default(cuid())
   userId             String
   provider           PaymentProvider
   planKey            PlanKey
   amountCents        Int
-  currency           String               @default("BRL")
-  externalReference  String               @unique
-  providerCheckoutId String?              @unique
+  currency           String                @default("BRL")
+  externalReference  String                @unique
+  providerCheckoutId String?               @unique
   initPoint          String?
   status             BillingCheckoutStatus @default(PENDING)
   paidAt             DateTime?
   metadata           Json?
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-  user               User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  user               User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([provider, status])
 }
 
 model BillingWebhookEvent {
-  id           String          @id @default(cuid())
-  userId       String?
-  provider     PaymentProvider
-  eventType    String
-  externalId   String?
-  payload      Json?
-  processedAt  DateTime?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  id          String          @id @default(cuid())
+  userId      String?
+  provider    PaymentProvider
+  eventType   String
+  externalId  String?
+  payload     Json?
+  processedAt DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  user        User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([provider, createdAt])
   @@index([externalId])

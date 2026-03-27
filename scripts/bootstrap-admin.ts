@@ -7,6 +7,8 @@ import { hashPassword } from "../server/auth/password";
 import { ensureBasePlansAndSettings } from "../server/billing/plan-service";
 
 const prisma = new PrismaClient();
+const lgpdTermsVersion = process.env.LGPD_TERMS_VERSION?.trim() || "2026-03-27";
+const lgpdPrivacyVersion = process.env.LGPD_PRIVACY_POLICY_VERSION?.trim() || "2026-03-27";
 
 async function main() {
   const email = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
@@ -52,13 +54,87 @@ async function main() {
     }
   });
 
+  const now = new Date();
+  await Promise.all([
+    prisma.userPrivacyConsent.upsert({
+      where: {
+        userId_type: {
+          userId: user.id,
+          type: "TERMS_OF_USE"
+        }
+      },
+      create: {
+        userId: user.id,
+        type: "TERMS_OF_USE",
+        status: "GRANTED",
+        version: lgpdTermsVersion,
+        legalBasis: "execucao_de_contrato",
+        source: "bootstrap-admin",
+        grantedAt: now
+      },
+      update: {
+        status: "GRANTED",
+        version: lgpdTermsVersion,
+        legalBasis: "execucao_de_contrato",
+        source: "bootstrap-admin",
+        grantedAt: now,
+        revokedAt: null
+      }
+    }),
+    prisma.userPrivacyConsent.upsert({
+      where: {
+        userId_type: {
+          userId: user.id,
+          type: "PRIVACY_POLICY"
+        }
+      },
+      create: {
+        userId: user.id,
+        type: "PRIVACY_POLICY",
+        status: "GRANTED",
+        version: lgpdPrivacyVersion,
+        legalBasis: "cumprimento_obrigacao_legal",
+        source: "bootstrap-admin",
+        grantedAt: now
+      },
+      update: {
+        status: "GRANTED",
+        version: lgpdPrivacyVersion,
+        legalBasis: "cumprimento_obrigacao_legal",
+        source: "bootstrap-admin",
+        grantedAt: now,
+        revokedAt: null
+      }
+    })
+  ]);
+
+  await prisma.userPrivacyConsentLog.createMany({
+    data: [
+      {
+        userId: user.id,
+        type: "TERMS_OF_USE",
+        status: "GRANTED",
+        version: lgpdTermsVersion,
+        legalBasis: "execucao_de_contrato",
+        source: "bootstrap-admin"
+      },
+      {
+        userId: user.id,
+        type: "PRIVACY_POLICY",
+        status: "GRANTED",
+        version: lgpdPrivacyVersion,
+        legalBasis: "cumprimento_obrigacao_legal",
+        source: "bootstrap-admin"
+      }
+    ]
+  });
+
   const enterprisePlan = await prisma.plan.findUniqueOrThrow({
     where: {
       key: "ENTERPRISE"
     }
   });
 
-  const now = new Date();
   const activeSubscriptions = await prisma.userSubscription.findMany({
     where: {
       userId: user.id,
