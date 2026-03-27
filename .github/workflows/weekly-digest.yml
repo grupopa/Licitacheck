@@ -1,9 +1,9 @@
-name: Enviar Digest Semanal de Oportunidades
+name: Enviar Digest de Oportunidades (2x dia)
 
 on:
   schedule:
-    # Toda segunda-feira as 11:00 UTC (08:00 America/Sao_Paulo)
-    - cron: "0 11 * * 1"
+    # 06:00 e 18:00 America/Sao_Paulo (UTC-3) = 09:00 e 21:00 UTC
+    - cron: "0 9,21 * * *"
 
   workflow_dispatch:
     inputs:
@@ -78,7 +78,7 @@ jobs:
             exit 1
           fi
 
-          echo "Digest semanal enviado com sucesso."
+          echo "Digest enviado com sucesso."
 
       - name: Notificar resultado
         if: failure()
