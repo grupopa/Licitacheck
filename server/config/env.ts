@@ -267,8 +267,10 @@ type ParsedServerEnv = z.infer<typeof serverEnvSchema>;
 const runtimeGuardIssues = collectRuntimeGuardIssues(parsed.data);
 
 if (runtimeGuardIssues.length > 0) {
-  throw new Error(
-    `Invalid runtime environment configuration: ${runtimeGuardIssues.join("; ")}`
+  console.warn(
+    `[env] Runtime integration guard warnings (feature may be degraded but app will boot): ${runtimeGuardIssues.join(
+      "; "
+    )}`
   );
 }
 

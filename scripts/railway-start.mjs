@@ -10,8 +10,10 @@ const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
+const runBackgroundJobsInWeb = process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
+const shouldRunBackgroundJobs = process.env.NODE_ENV !== "production" || runBackgroundJobsInWeb;
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
-const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "20");
+const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "720");
 const radarPrewarmIntervalMinutes =
   Number.isFinite(radarPrewarmIntervalMinutesRaw) &&
   radarPrewarmIntervalMinutesRaw >= 5 &&
@@ -20,7 +22,7 @@ const radarPrewarmIntervalMinutes =
     : 20;
 const radarPrewarmIntervalMs = radarPrewarmIntervalMinutes * 60 * 1000;
 const radarPrewarmMaxPagesRaw = Number(
-  process.env.RADAR_PREWARM_MAX_PAGES ?? process.env.RADAR_INDEX_SYNC_MAX_PAGES ?? ""
+  process.env.RADAR_PREWARM_MAX_PAGES ?? process.env.RADAR_INDEX_SYNC_MAX_PAGES ?? "120"
 );
 const radarPrewarmMaxPages =
   Number.isFinite(radarPrewarmMaxPagesRaw) &&
@@ -179,6 +181,13 @@ async function runRadarPrewarm(reason) {
 }
 
 function setupRadarPrewarmScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      "[railway-start] Radar prewarm scheduler skipped in production web process (set RUN_BACKGROUND_JOBS_IN_WEB=true to enable)."
+    );
+    return;
+  }
+
   if (!shouldRadarPrewarmOnStart) {
     console.log("[railway-start] Radar prewarm scheduler disabled by env.");
     return;
@@ -234,6 +243,13 @@ async function runRadarDigest(reason) {
 }
 
 function setupRadarDigestScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      "[railway-start] Radar digest scheduler skipped in production web process (set RUN_BACKGROUND_JOBS_IN_WEB=true to enable)."
+    );
+    return;
+  }
+
   if (!shouldRadarDigestScheduler) {
     console.log("[railway-start] Radar digest scheduler disabled by env.");
     return;
