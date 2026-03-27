@@ -10,7 +10,7 @@ const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
-const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START !== "false";
+const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
 const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "20");
 const radarPrewarmIntervalMinutes =
   Number.isFinite(radarPrewarmIntervalMinutesRaw) &&
@@ -28,8 +28,8 @@ const radarPrewarmMaxPages =
   radarPrewarmMaxPagesRaw <= 3_000
     ? Math.trunc(radarPrewarmMaxPagesRaw)
     : undefined;
-const shouldRadarDigestScheduler = process.env.RADAR_DIGEST_SCHEDULER_ENABLED !== "false";
-const shouldRadarDigestRunOnStart = process.env.RADAR_DIGEST_RUN_ON_START !== "false";
+const shouldRadarDigestScheduler = process.env.RADAR_DIGEST_SCHEDULER_ENABLED === "true";
+const shouldRadarDigestRunOnStart = process.env.RADAR_DIGEST_RUN_ON_START === "true";
 const radarDigestDryRun = process.env.RADAR_DIGEST_DRY_RUN === "true";
 const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "720");
 const radarDigestIntervalMinutes =
