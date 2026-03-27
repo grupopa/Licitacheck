@@ -3,6 +3,10 @@ import { spawn } from "node:child_process";
 const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
 const port = process.env.PORT || "3000";
+const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
+const hasPrismaProxyProtocol =
+  datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
+const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
 const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START !== "false";
 const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "20");
@@ -45,6 +49,14 @@ const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
+
+if (configuredPrismaClientEngineType === "client" && !hasPrismaProxyProtocol) {
+  process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
+
+  console.warn(
+    "[railway-start] PRISMA_CLIENT_ENGINE_TYPE=client requires prisma:// URL. Overriding to library for current DATABASE_URL."
+  );
+}
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));

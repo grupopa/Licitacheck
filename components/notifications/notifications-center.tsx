@@ -1,17 +1,20 @@
-"use client";
+﻿"use client";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BellRing, CheckCheck, Loader2, RefreshCcw } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 import type { UserNotificationItem, UserNotificationListResult } from "@/types/notifications";
 
 const pageSize = 20;
+const notificationsUpdatedEvent = "licitacheck:notifications-updated";
 
 function resolveTypeLabel(type: UserNotificationItem["type"]) {
-  if (type === "ANALYSIS_CREATED") return "Análise criada";
-  if (type === "ANALYSIS_UPDATED") return "Análise atualizada";
-  if (type === "REPORT_READY") return "Relatório pronto";
-  if (type === "RADAR_IMPORTED") return "Importação Radar";
+  if (type === "ANALYSIS_CREATED") return "Analise criada";
+  if (type === "ANALYSIS_UPDATED") return "Analise atualizada";
+  if (type === "REPORT_READY") return "Relatorio pronto";
+  if (type === "RADAR_IMPORTED") return "Importacao Radar";
   return "Sistema";
 }
 
@@ -37,21 +40,24 @@ export function NotificationsCenter() {
   const load = useCallback(async (nextPage: number) => {
     setLoading(true);
     setError(null);
+
     try {
       const response = await fetch(`/api/notifications?page=${nextPage}&pageSize=${pageSize}`, {
         method: "GET",
         cache: "no-store"
       });
+
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao carregar notificações.");
+        setError(failedPayload?.error ?? "Falha ao carregar notificacoes.");
         return;
       }
+
       const nextPayload = (await response.json()) as UserNotificationListResult;
       setPayload(nextPayload);
       setPage(nextPayload.page);
     } catch {
-      setError("Falha de comunicação ao carregar notificações.");
+      setError("Falha de comunicacao ao carregar notificacoes.");
     } finally {
       setLoading(false);
     }
@@ -64,6 +70,7 @@ export function NotificationsCenter() {
   async function markAsRead(notificationId: string) {
     setMarkingId(notificationId);
     setError(null);
+
     try {
       const response = await fetch(`/api/notifications/${notificationId}`, {
         method: "PATCH",
@@ -74,14 +81,17 @@ export function NotificationsCenter() {
           read: true
         })
       });
+
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao marcar notificação.");
+        setError(failedPayload?.error ?? "Falha ao marcar notificacao.");
         return;
       }
+
       await load(page);
+      window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
-      setError("Falha de comunicação ao marcar notificação.");
+      setError("Falha de comunicacao ao marcar notificacao.");
     } finally {
       setMarkingId(null);
     }
@@ -90,18 +100,22 @@ export function NotificationsCenter() {
   async function markAllAsRead() {
     setMarkingAll(true);
     setError(null);
+
     try {
       const response = await fetch("/api/notifications/mark-all-read", {
         method: "POST"
       });
+
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao marcar notificações.");
+        setError(failedPayload?.error ?? "Falha ao marcar notificacoes.");
         return;
       }
+
       await load(page);
+      window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
-      setError("Falha de comunicação ao marcar notificações.");
+      setError("Falha de comunicacao ao marcar notificacoes.");
     } finally {
       setMarkingAll(false);
     }
@@ -110,14 +124,14 @@ export function NotificationsCenter() {
   return (
     <div className="p-6 lg:p-8">
       <div className="mx-auto max-w-7xl space-y-6">
-        {/* Header */}
         <div className="flex items-end justify-between">
           <div>
-            <h2 className="text-2xl font-semibold text-[#0B0F1A]">Notificações</h2>
+            <h2 className="text-2xl font-semibold text-[#0B0F1A]">Notificacoes</h2>
             <p className="mt-1 text-sm text-[#475467]">
-              {payload.unreadCount} não lida(s) de {payload.total} notificação(ões)
+              {payload.unreadCount} nao lida(s) de {payload.total} notificacao(oes)
             </p>
           </div>
+
           <div className="flex gap-2">
             <Button
               type="button"
@@ -134,6 +148,7 @@ export function NotificationsCenter() {
               )}
               Atualizar
             </Button>
+
             <Button
               type="button"
               size="sm"
@@ -151,24 +166,20 @@ export function NotificationsCenter() {
           </div>
         </div>
 
-        {/* Error message */}
-        {error && (
+        {error ? (
           <div className="rounded-xl border border-[#FEE2E2] bg-[#FEF2F2] px-4 py-3 text-sm text-[#DC2626]">
             {error}
           </div>
-        )}
+        ) : null}
 
-        {/* Notifications list */}
         {payload.items.length === 0 ? (
           <div className="flex min-h-[400px] items-center justify-center rounded-xl border border-[#E5E7EB] bg-white">
             <div className="text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-[#EFF6FF]">
                 <BellRing className="h-6 w-6 text-[#2563EB]" />
               </div>
-              <h3 className="mt-4 text-lg font-semibold text-[#0B0F1A]">Nenhuma notificação</h3>
-              <p className="mt-2 text-sm text-[#475467]">
-                Você não tem notificações no momento
-              </p>
+              <h3 className="mt-4 text-lg font-semibold text-[#0B0F1A]">Nenhuma notificacao</h3>
+              <p className="mt-2 text-sm text-[#475467]">Voce nao tem notificacoes no momento</p>
             </div>
           </div>
         ) : (
@@ -177,9 +188,7 @@ export function NotificationsCenter() {
               <div
                 key={item.id}
                 className={`rounded-xl border p-4 transition-colors ${
-                  item.readAt
-                    ? "border-[#E5E7EB] bg-white"
-                    : "border-[#DBEAFE] bg-[#EFF6FF]"
+                  item.readAt ? "border-[#E5E7EB] bg-white" : "border-[#DBEAFE] bg-[#EFF6FF]"
                 }`}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -198,13 +207,15 @@ export function NotificationsCenter() {
                     <p className="text-sm leading-relaxed text-[#475467]">{item.message}</p>
                     <p className="text-xs text-[#9CA3AF]">{formatDateTime(item.createdAt)}</p>
                   </div>
+
                   <div className="flex shrink-0 gap-2">
-                    {item.linkUrl && (
+                    {item.linkUrl ? (
                       <Button asChild variant="outline" size="sm">
                         <a href={item.linkUrl}>Abrir</a>
                       </Button>
-                    )}
-                    {!item.readAt && (
+                    ) : null}
+
+                    {!item.readAt ? (
                       <Button
                         type="button"
                         size="sm"
@@ -221,7 +232,7 @@ export function NotificationsCenter() {
                           "Marcar como lida"
                         )}
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -229,11 +240,10 @@ export function NotificationsCenter() {
           </div>
         )}
 
-        {/* Pagination */}
-        {payload.total > payload.pageSize && (
+        {payload.total > payload.pageSize ? (
           <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-6 py-4">
             <p className="text-sm text-[#475467]">
-              Página {page} de {pageCount}
+              Pagina {page} de {pageCount}
             </p>
             <div className="flex gap-2">
               <Button
@@ -252,11 +262,11 @@ export function NotificationsCenter() {
                 onClick={() => void load(page + 1)}
                 disabled={page >= pageCount || loading}
               >
-                Próxima
+                Proxima
               </Button>
             </div>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

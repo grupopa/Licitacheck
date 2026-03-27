@@ -1,22 +1,31 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { ReactNode } from "react";
-import { 
-  FileText, 
-  AlertTriangle, 
-  TrendingUp, 
-  Calendar,
-  DollarSign,
-  Target,
-  RefreshCw
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CalendarClock,
+  FileSearch,
+  Scale,
+  ShieldAlert,
+  Target
 } from "lucide-react";
 
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { OpportunityDetailTabs } from "@/components/opportunities/opportunity-detail-tabs";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  RiskIndicator,
+  ScoreBadge,
+  SectionCard,
+  WorkspaceHeader,
+  WorkspacePage
+} from "@/components/workspace/ops-components";
+import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
-import type { AnalysisDetailView } from "@/types/view-models";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 
@@ -47,270 +56,390 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const opportunity = analysis.opportunityAssessment;
+  const nonCompliantCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.requirementMatch?.status === "NON_COMPLIANT"
+  ).length;
+  const manualReviewCount = analysis.extractedRequirements.filter(
+    (requirement) => requirement.requirementMatch?.status === "MANUAL_REVIEW"
+  ).length;
+  const clarificationCount = opportunity?.clarificationPoints.length ?? 0;
+  const impugnationCount = opportunity?.impugnationPoints.length ?? 0;
+  const evidenceSnippets = analysis.extractedRequirements
+    .filter((requirement) => requirement.sourceExcerpt)
+    .slice(0, 6);
+  const headerTitle = buildOpportunityHeaderTitle({
+    caseName: analysis.caseName,
+    editalNumber: analysis.editalNumber,
+    procurementObject: opportunity?.procurementObject
+  });
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA]">
-      <div className="p-6 lg:p-8">
-        <div className="mx-auto max-w-7xl space-y-6">
-          {/* Header */}
-          <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={analysis.status} />
-                  <StatusBadge status={analysis.overallRisk} />
-                </div>
-                <h1 className="mt-3 text-2xl font-semibold text-[#0B0F1A]">
-                  {analysis.caseName}
-                </h1>
-                <p className="mt-2 text-sm text-[#475467]">
-                  {analysis.agency} • Edital {analysis.editalNumber}
-                </p>
-              </div>
-              <RerunAnalysisButton analysisId={analysis.id} size="default" />
-            </div>
-          </div>
+    <WorkspacePage>
+      <WorkspaceHeader
+        eyebrow="Decidir"
+        title={headerTitle}
+        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessao ${formatDateTime(analysis.sessionDate)}`}
+        actions={
+          <>
+            <Button asChild variant="outline" className="border-[#E5E7EB]">
+              <Link href="/opportunities" className="gap-2">
+                <ArrowLeft className="h-4 w-4" />
+                Voltar ao pipeline
+              </Link>
+            </Button>
+            <GenerateAiReportButton analysisId={analysis.id} variant="outline" />
+            <RerunAnalysisButton analysisId={analysis.id} size="default" />
+          </>
+        }
+      />
 
-          {/* Two-column layout */}
-          <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
-            {/* Left column - main content */}
-            <div className="space-y-6">
-              {/* Quick facts */}
-              <div className="grid gap-4 sm:grid-cols-2">
-                <InfoCard
-                  icon={Calendar}
-                  label="Data da sessão"
-                  value={formatDateTime(analysis.sessionDate)}
-                />
-                <InfoCard
-                  icon={DollarSign}
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_360px]">
+        <div className="space-y-4">
+          <SectionCard
+            title="Resumo executivo"
+            subtitle="Leitura consolidada para decidir entrada na disputa."
+          >
+            <div className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge status={analysis.status} />
+                <StatusBadge status={analysis.overallRisk} />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-1 text-xs font-semibold text-[#475467]">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Sessao: {formatDateTime(analysis.sessionDate)}
+                </span>
+              </div>
+
+              <SummaryBlock
+                title="Objeto da contratacao"
+                value={
+                  opportunity?.procurementObject ??
+                  "Nao localizado com clareza no edital consolidado."
+                }
+              />
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <KeyValue
                   label="Valor estimado"
                   value={
-                    opportunity?.estimatedTotalValueCents
+                    opportunity?.estimatedTotalValueCents != null
                       ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
-                      : "Não informado"
+                      : "Nao informado"
                   }
                 />
-                <InfoCard
-                  icon={Target}
-                  label="Score comercial"
-                  value={
-                    typeof opportunity?.commercialScore === "number"
-                      ? `${opportunity.commercialScore}/100`
-                      : "Aguardando análise"
-                  }
+                <KeyValue
+                  label="Nível de competicao"
+                  value={mapCompetitionLevel(opportunity?.competitionLevel ?? "MANUAL_REVIEW")}
                 />
-                <InfoCard
-                  icon={FileText}
-                  label="Total de itens"
+                <KeyValue
+                  label="Status executivo"
+                  value={mapExecutiveStatus(opportunity?.executiveStatus ?? null).label}
+                />
+                <KeyValue
+                  label="Itens estruturados"
                   value={String(opportunity?.items.length ?? 0)}
                 />
               </div>
 
-              {/* Object description */}
-              {opportunity?.procurementObject && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Objeto da licitação</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#475467]">
-                    {opportunity.procurementObject}
-                  </p>
-                </div>
-              )}
+              <SummaryBlock
+                title="Compatibilidade comercial"
+                value={
+                  opportunity?.commercialRecommendation ??
+                  "Compatibilidade ainda nao consolidada automaticamente."
+                }
+              />
 
-              {/* Notes */}
-              {analysis.notes && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-[#FFF9E6] p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Observações</h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#475467]">
-                    {analysis.notes}
-                  </p>
-                </div>
-              )}
+              <SummaryBlock
+                title="Contexto de mercado"
+                value={
+                  opportunity?.marketSourceSummary ??
+                  "Sem contexto de mercado consolidado nesta rodada."
+                }
+              />
             </div>
+          </SectionCard>
 
-            {/* Right column - decision panel */}
-            <div className="space-y-6">
-              {/* Executive decision */}
-              {opportunity?.executiveStatus && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Decisão executiva</h3>
-                  <div className="mt-4">
-                    <ExecutiveStatusDisplay status={opportunity.executiveStatus} />
-                  </div>
-                  <p className="mt-4 text-sm leading-relaxed text-[#475467]">
-                    {getExecutiveStatusDescription(opportunity.executiveStatus)}
+          <SectionCard
+            title="Exigencias e pontos de atencao"
+            subtitle="Riscos documentais e obrigacoes acessorias que podem afetar a participacao."
+          >
+            <div className="space-y-4">
+              <div className="grid gap-3 md:grid-cols-2">
+                <AlertCount
+                  icon={ShieldAlert}
+                  label="Nao conformes"
+                  value={nonCompliantCount}
+                  tone="danger"
+                />
+                <AlertCount
+                  icon={FileSearch}
+                  label="Revisao manual"
+                  value={manualReviewCount}
+                  tone="warning"
+                />
+                <AlertCount
+                  icon={AlertTriangle}
+                  label="Esclarecimentos"
+                  value={clarificationCount}
+                  tone="warning"
+                />
+                <AlertCount
+                  icon={Scale}
+                  label="Impugnacao potencial"
+                  value={impugnationCount}
+                  tone="danger"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[#0B0F1A]">
+                  Documentos e acoes recomendadas
+                </p>
+                {opportunity?.requiredDocumentHighlights?.length ? (
+                  <ul className="space-y-2">
+                    {opportunity.requiredDocumentHighlights.map((item) => (
+                      <li
+                        key={item}
+                        className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                      >
+                        {item}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+                    Sem destaques de documentos nesta rodada.
                   </p>
-                </div>
-              )}
+                )}
+              </div>
 
-              {/* Commercial recommendation */}
-              {opportunity?.commercialRecommendation && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Recomendação comercial</h3>
-                  <p className="mt-4 text-sm leading-relaxed text-[#475467]">
-                    {opportunity.commercialRecommendation}
-                  </p>
-                </div>
-              )}
+              {opportunity?.technicalQualificationNote ? (
+                <SummaryBlock
+                  title="Qualificacao tecnica"
+                  value={opportunity.technicalQualificationNote}
+                />
+              ) : null}
+            </div>
+          </SectionCard>
 
-              {/* Market context */}
-              {opportunity?.marketSourceSummary && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Contexto de mercado</h3>
-                  <p className="mt-4 text-sm leading-relaxed text-[#475467]">
-                    {opportunity.marketSourceSummary}
-                  </p>
-                </div>
-              )}
+          <SectionCard
+            title="Trechos relevantes do edital"
+            subtitle="Evidencias extraidas para revisao rapida da equipe."
+          >
+            {evidenceSnippets.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+                Nenhum trecho destacado ainda. Faça upload de edital/termo para enriquecer a base.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {evidenceSnippets.map((requirement) => (
+                  <article
+                    key={requirement.id}
+                    className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3"
+                  >
+                    <p className="text-sm font-semibold text-[#0B0F1A]">{requirement.title}</p>
+                    {requirement.sourceSection ? (
+                      <p className="mt-1 text-xs font-medium text-[#2563EB]">
+                        {requirement.sourceSection}
+                      </p>
+                    ) : null}
+                    <p className="mt-2 text-sm leading-6 text-[#475467]">
+                      {requirement.sourceExcerpt}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        </div>
 
-              {/* Competition level */}
-              {opportunity && (
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                  <h3 className="text-sm font-semibold text-[#0B0F1A]">Nível de competição</h3>
-                  <div className="mt-4">
-                    <CompetitionDisplay level={opportunity.competitionLevel} />
-                  </div>
-                </div>
-              )}
-
-              {/* Risk indicators */}
-              <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-                <h3 className="text-sm font-semibold text-[#0B0F1A]">Sinais de risco</h3>
-                <div className="mt-4 space-y-3">
-                  <RiskIndicator
-                    label="Pontos de esclarecimento"
-                    count={opportunity?.clarificationPoints.length ?? 0}
-                  />
-                  <RiskIndicator
-                    label="Pontos de impugnação"
-                    count={opportunity?.impugnationPoints.length ?? 0}
-                    variant="warning"
-                  />
-                  <RiskIndicator
-                    label="Requisitos não conformes"
-                    count={
-                      analysis.extractedRequirements.filter(
-                        (r) => r.requirementMatch?.status === "NON_COMPLIANT"
-                      ).length
-                    }
-                    variant="danger"
-                  />
-                </div>
+        <div className="space-y-4">
+          <SectionCard
+            title="Cockpit de decisao"
+            subtitle="Indicadores que sustentam a decisao de entrar ou nao."
+          >
+            <div className="space-y-3">
+              <ScoreBadge score={opportunity?.commercialScore ?? null} label="Viabilidade" />
+              <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
+              <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                  Decisao executiva
+                </p>
+                <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">
+                  {mapExecutiveStatus(opportunity?.executiveStatus ?? null).label}
+                </p>
+                <p className="mt-1 text-sm text-[#475467]">
+                  {mapExecutiveStatus(opportunity?.executiveStatus ?? null).description}
+                </p>
               </div>
             </div>
-          </div>
+          </SectionCard>
 
-          {/* Detailed tabs */}
-          <OpportunityDetailTabs analysis={analysis} />
+          <SectionCard
+            title="Proxima acao recomendada"
+            subtitle="Encaminhamento pratico para o time comercial."
+          >
+            <div className="space-y-3">
+              {opportunity?.strategyActions?.length ? (
+                <ul className="space-y-2">
+                  {opportunity.strategyActions.slice(0, 5).map((action) => (
+                    <li
+                      key={action}
+                      className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                    >
+                      {action}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+                  Sem proxima acao automatica. Revisar abas de requisitos e conformidade.
+                </p>
+              )}
+
+              <Button asChild variant="outline" className="w-full border-[#E5E7EB]">
+                <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
+                  Abrir relatorio executivo
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
+          </SectionCard>
         </div>
       </div>
+
+      <SectionCard
+        title="Checklist, anexos e trilha da analise"
+        subtitle="Use as abas para documentos, requisitos, estrategia e assistente."
+      >
+        <OpportunityDetailTabs analysis={analysis} />
+      </SectionCard>
+    </WorkspacePage>
+  );
+}
+
+function SummaryBlock({
+  title,
+  value
+}: {
+  title: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-[#475467]">{value}</p>
     </div>
   );
 }
 
-function InfoCard({
-  icon: Icon,
+function KeyValue({
   label,
   value
 }: {
-  icon: typeof Calendar;
   label: string;
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-      <div className="flex items-center gap-2 text-[#9CA3AF]">
-        <Icon className="h-4 w-4" />
-        <span className="text-xs font-medium">{label}</span>
-      </div>
-      <p className="mt-2 text-base font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
+      <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{value}</p>
     </div>
   );
 }
 
-function ExecutiveStatusDisplay({
-  status
-}: {
-  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR";
-}) {
-  const config = {
-    PRIORIZAR: {
-      label: "Priorizar entrada",
-      color: "text-[#22C55E]",
-      bg: "bg-[#D1FAE5]"
-    },
-    ENTRAR_COM_CAUTELA: {
-      label: "Entrar com cautela",
-      color: "text-[#F59E0B]",
-      bg: "bg-[#FEF3C7]"
-    },
-    NAO_PRIORIZAR: {
-      label: "Não priorizar",
-      color: "text-[#EF4444]",
-      bg: "bg-[#FEE2E2]"
-    }
-  };
-
-  const item = config[status];
-
-  return (
-    <div className={`rounded-lg ${item.bg} px-4 py-3`}>
-      <p className={`text-lg font-semibold ${item.color}`}>{item.label}</p>
-    </div>
-  );
-}
-
-function CompetitionDisplay({
-  level
-}: {
-  level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW";
-}) {
-  const config = {
-    LOW: { label: "Baixa", color: "text-[#22C55E]" },
-    MEDIUM: { label: "Média", color: "text-[#F59E0B]" },
-    HIGH: { label: "Alta", color: "text-[#EF4444]" },
-    MANUAL_REVIEW: { label: "Requer revisão", color: "text-[#9CA3AF]" }
-  };
-
-  const item = config[level];
-
-  return <p className={`text-base font-semibold ${item.color}`}>{item.label}</p>;
-}
-
-function RiskIndicator({
+function AlertCount({
+  icon: Icon,
   label,
-  count,
-  variant = "default"
+  value,
+  tone
 }: {
+  icon: typeof ShieldAlert;
   label: string;
-  count: number;
-  variant?: "default" | "warning" | "danger";
+  value: number;
+  tone: "warning" | "danger";
 }) {
-  const colors = {
-    default: "text-[#2563EB]",
-    warning: "text-[#F59E0B]",
-    danger: "text-[#EF4444]"
-  };
+  const toneClass =
+    tone === "danger"
+      ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+      : "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
 
   return (
-    <div className="flex items-center justify-between text-sm">
-      <span className="text-[#475467]">{label}</span>
-      <span className={`font-semibold ${colors[variant]}`}>{count}</span>
+    <div className={`rounded-lg border px-3 py-3 ${toneClass}`}>
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4" />
+        <p className="text-xs font-semibold uppercase tracking-[0.2em]">{label}</p>
+      </div>
+      <p className="mt-2 text-xl font-semibold">{value}</p>
     </div>
   );
 }
 
-function getExecutiveStatusDescription(
-  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR"
-) {
-  const descriptions = {
-    PRIORIZAR:
-      "Oportunidade com alto potencial. Base suficiente para mobilização comercial imediata.",
-    ENTRAR_COM_CAUTELA:
-      "Oportunidade viável, mas requer fechamento antecipado de pontos sensíveis do edital.",
-    NAO_PRIORIZAR:
-      "Risco ou incerteza acima do aceitável. Recomenda-se aguardar maior clareza antes de investir."
-  };
+function mapRiskLevel(value: "LOW" | "MEDIUM" | "HIGH") {
+  if (value === "LOW") {
+    return "LOW" as const;
+  }
 
-  return descriptions[status];
+  if (value === "HIGH") {
+    return "HIGH" as const;
+  }
+
+  return "MEDIUM" as const;
+}
+
+function mapExecutiveStatus(status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null) {
+  if (status === "PRIORIZAR") {
+    return {
+      label: "Priorizar participacao",
+      description: "Cenario favoravel para seguir com estrategia comercial e habilitacao."
+    };
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return {
+      label: "Entrar com cautela",
+      description: "Oportunidade viavel, mas depende de controle mais rigido de risco e prazo."
+    };
+  }
+
+  if (status === "NAO_PRIORIZAR") {
+    return {
+      label: "Nao priorizar no momento",
+      description: "Risco atual elevado para mobilizar time e preco com seguranca."
+    };
+  }
+
+  return {
+    label: "Aguardando consolidacao",
+    description: "Ainda sem sinal executivo consolidado pela analise."
+  };
+}
+
+function mapCompetitionLevel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW") {
+  if (level === "LOW") {
+    return "Baixa";
+  }
+
+  if (level === "MEDIUM") {
+    return "Media";
+  }
+
+  if (level === "HIGH") {
+    return "Alta";
+  }
+
+  return "Revisao manual";
+}
+
+function buildOpportunityHeaderTitle(input: {
+  caseName: string;
+  editalNumber: string;
+  procurementObject: string | null | undefined;
+}) {
+  const normalizedObject = (input.procurementObject ?? "").replace(/\s+/g, " ").trim();
+
+  if (!normalizedObject) {
+    return input.caseName;
+  }
+
+  return `Oportunidade ${input.editalNumber} - ${normalizedObject}`;
 }

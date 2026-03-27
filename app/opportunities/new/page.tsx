@@ -1,23 +1,27 @@
 import { NewOpportunityWizard } from "@/components/opportunities/new-opportunity-wizard";
+import {
+  SectionCard,
+  WorkspaceHeader,
+  WorkspacePage
+} from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
 
 export default async function NewOpportunityPage() {
   await requireCurrentUser();
 
   return (
-    <div className="space-y-6">
-      <section className="hero-panel px-7 py-7">
-        <p className="panel-label">Nova oportunidade</p>
-        <h2 className="mt-3 text-3xl font-semibold md:text-[38px]">
-          Envie o edital e deixe a leitura automatica trabalhar
-        </h2>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground md:text-[15px]">
-          O fluxo agora prioriza upload primeiro. O sistema tenta preencher caso, orgao,
-          edital, sessao, itens, habilitacao, mercado, esclarecimentos e pontos de
-          impugnacao logo na entrada.
-        </p>
-      </section>
-      <NewOpportunityWizard />
-    </div>
+    <WorkspacePage>
+      <WorkspaceHeader
+        eyebrow="Encontrar"
+        title="Nova oportunidade"
+        description="Envie edital e termo de referencia para abrir a leitura automatica da oportunidade."
+      />
+      <SectionCard
+        title="Entrada de documentos"
+        subtitle="Upload inicial com preenchimento automatico de dados do caso."
+      >
+        <NewOpportunityWizard />
+      </SectionCard>
+    </WorkspacePage>
   );
 }

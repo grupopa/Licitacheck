@@ -82,17 +82,23 @@ export function hasTrustedRequestOrigin(input: {
 }
 
 export function buildContentSecurityPolicy(isProduction: boolean) {
+  const mapTileSources = [
+    "https://*.tile.openstreetmap.org",
+    "https://*.basemaps.cartocdn.com",
+    "https://server.arcgisonline.com"
+  ].join(" ");
+
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    "img-src 'self' data: blob:",
+    `img-src 'self' data: blob: ${mapTileSources}`,
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "script-src 'self' 'unsafe-inline'",
-    "connect-src 'self'",
+    `connect-src 'self' ${mapTileSources}`,
     "media-src 'self' blob:"
   ];
 

@@ -1,25 +1,9 @@
 import Link from "next/link";
-import { User, Plus, Bell } from "lucide-react";
-import { LogoutButton } from "@/components/auth/logout-button";
+import { Plus, ArrowRight, ShieldCheck } from "lucide-react";
+
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
+import { UserAccountMenu } from "@/components/layout/user-account-menu";
 import { Button } from "@/components/ui/button";
-
-function getInitials(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
-function getShortName(name: string) {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .join(" ");
-}
 
 export function AppHeader({
   userName,
@@ -36,20 +20,16 @@ export function AppHeader({
 
   return (
     <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm print:hidden">
-      <div className="flex h-16 items-center justify-between gap-4 px-6">
-        <div className="min-w-0 flex-1">
-          {pageTitle ? (
-            <h1 className="truncate text-xl font-semibold text-[#0B0F1A]">{pageTitle}</h1>
-          ) : null}
+      <div className="flex min-h-[74px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-6">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+            Operacao
+          </p>
+          <h1 className="truncate text-xl font-semibold text-[#0B0F1A]">{pageTitle ?? "Workspace"}</h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]"
-          >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild size="sm" variant="outline" className="gap-2 border-[#E5E7EB]">
             <Link href="/opportunities/new">
               <Plus className="h-4 w-4" />
               Nova oportunidade
@@ -57,26 +37,25 @@ export function AppHeader({
           </Button>
 
           {canAccessCompetitor ? (
-            <Button asChild size="sm" variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
+            <Button asChild size="sm" variant="outline" className="gap-2 border-[#E5E7EB]">
               <Link href="/analyses/new">
-                <Plus className="h-4 w-4" />
-                Concorrente
+                <ArrowRight className="h-4 w-4" />
+                Novo concorrente
+              </Link>
+            </Button>
+          ) : null}
+
+          {isAdmin ? (
+            <Button asChild size="sm" variant="outline" className="gap-2 border-[#E5E7EB]">
+              <Link href="/admin">
+                <ShieldCheck className="h-4 w-4" />
+                Admin
               </Link>
             </Button>
           ) : null}
 
           <NotificationsBellButton />
-
-          <Button asChild size="sm" variant="ghost" className="gap-2">
-            <Link href="/account">
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#EFF6FF] text-xs font-semibold text-[#2563EB]">
-                {getInitials(userName)}
-              </div>
-              <span className="hidden xl:inline">{getShortName(userName)}</span>
-            </Link>
-          </Button>
-
-          <LogoutButton className="h-9" />
+          <UserAccountMenu userName={userName} isAdmin={isAdmin} />
         </div>
       </div>
     </header>

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, ExternalLink, Loader2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,6 +24,42 @@ type RadarOpportunity = {
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
+  items: RadarOpportunityItem[];
+  summary: {
+    itemsCount: number;
+    totalEstimatedItemsValue: number | null;
+    itemsWithPublishedResult: number;
+    averageReferenceUnitValue: number | null;
+  };
+  documents: RadarOpportunityDocument[];
+  warnings: string[];
+};
+
+type RadarOpportunityItem = {
+  itemNumber: number | null;
+  description: string;
+  additionalInfo: string | null;
+  quantity: number | null;
+  unit: string | null;
+  estimatedUnitValue: number | null;
+  estimatedTotalValue: number | null;
+  judgmentCriteria: string | null;
+  status: string | null;
+  hasPublishedResult: boolean;
+  reference: {
+    resultCount: number;
+    suppliersCount: number;
+    averageUnitValue: number | null;
+    minimumUnitValue: number | null;
+    maximumUnitValue: number | null;
+    latestResultAt: string | null;
+  } | null;
+};
+
+type RadarOpportunityDocument = {
+  title: string;
+  type: string | null;
+  url: string;
 };
 
 export function RadarOpportunityDetailPage() {
@@ -62,7 +98,7 @@ export function RadarOpportunityDetailPage() {
         });
         const result = await fetch(`/api/radar/opportunity?${params.toString()}`, {
           method: "GET",
-          cache: "no-store"
+          credentials: "include"
         });
         const payload = (await result.json().catch(() => null)) as
           | (RadarOpportunity & { error?: string })
@@ -70,8 +106,17 @@ export function RadarOpportunityDetailPage() {
 
         if (!result.ok) {
           if (active) {
+            if (result.status === 401) {
+              router.push("/login");
+              return;
+            }
+
             setItem(null);
-            setError(payload?.error ?? "Falha ao carregar detalhes desta oportunidade.");
+            setError(
+              payload?.error
+                ? `${payload.error} (HTTP ${result.status})`
+                : `Falha ao carregar detalhes desta oportunidade. (HTTP ${result.status})`
+            );
           }
           return;
         }
@@ -96,7 +141,7 @@ export function RadarOpportunityDetailPage() {
     return () => {
       active = false;
     };
-  }, [controlNumber]);
+  }, [controlNumber, router]);
 
   function handleImport() {
     if (!item) {
@@ -123,10 +168,25 @@ export function RadarOpportunityDetailPage() {
         }
 
         const payload = (await result.json()) as { analysisId: string };
-        router.push(`/analyses/${payload.analysisId}`);
+        const aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
+          method: "POST"
+        });
+
+        if (!aiResult.ok) {
+          const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
+          setImportError(
+            aiPayload?.error ??
+              "Oportunidade importada, mas houve falha ao gerar o relatorio IA."
+          );
+          router.push(`/opportunities/${payload.analysisId}`);
+          router.refresh();
+          return;
+        }
+
+        router.push(`/opportunities/${payload.analysisId}/report`);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicacao ao importar oportunidade.");
+        setImportError("Falha de comunicacao ao importar e gerar relatorio IA.");
       }
     });
   }
@@ -142,7 +202,7 @@ export function RadarOpportunityDetailPage() {
           Voltar para lista
         </Button>
         {controlNumber ? (
-          <p className="text-xs font-medium text-muted-foreground">Controle: {controlNumber}</p>
+          <p className="text-sm font-medium text-muted-foreground">Controle: {controlNumber}</p>
         ) : null}
       </div>
 
@@ -153,7 +213,7 @@ export function RadarOpportunityDetailPage() {
             {item ? formatRadarEditalTitle(item) : "Detalhe da oportunidade"}
           </CardTitle>
           {item ? (
-            <p className="mt-1 text-sm text-muted-foreground">{item.modality ?? "Modalidade nao informada"}</p>
+            <p className="mt-1 text-base text-muted-foreground">{item.modality ?? "Modalidade nao informada"}</p>
           ) : null}
         </CardHeader>
 
@@ -181,7 +241,7 @@ export function RadarOpportunityDetailPage() {
             <>
               <p className="text-base font-semibold text-slate-900">{item.agency}</p>
 
-              <p className="whitespace-pre-wrap text-sm leading-7 text-slate-700">
+              <p className="whitespace-pre-wrap text-base leading-7 text-slate-700">
                 {item.objectSummary || "Objeto nao informado no retorno publico."}
               </p>
 
@@ -194,12 +254,141 @@ export function RadarOpportunityDetailPage() {
                 <MiniMeta label="Status" value={item.status ?? "Nao informado"} />
               </div>
 
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <MiniMeta label="Itens" value={formatInteger(item.summary.itemsCount)} />
+                <MiniMeta
+                  label="Valor total dos itens"
+                  value={formatCurrency(item.summary.totalEstimatedItemsValue)}
+                />
+                <MiniMeta
+                  label="Itens com resultado"
+                  value={formatInteger(item.summary.itemsWithPublishedResult)}
+                />
+                <MiniMeta
+                  label="Referencia unitaria media"
+                  value={formatCurrency(item.summary.averageReferenceUnitValue)}
+                />
+              </div>
+
+              {item.warnings.length > 0 ? (
+                <div className="space-y-1 rounded-[12px] border border-amber-300/70 bg-amber-50 px-3 py-2">
+                  {item.warnings.map((warning) => (
+                    <p key={warning} className="text-sm text-amber-800">
+                      {warning}
+                    </p>
+                  ))}
+                </div>
+              ) : null}
+
               <div className="rounded-[14px] border border-border/70 bg-secondary/15 px-3 py-3">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                   Controle PNCP
                 </p>
-                <p className="mt-1 break-all text-sm text-slate-800">{item.numeroControlePncp}</p>
+                <p className="mt-1 break-all text-base text-slate-800">{item.numeroControlePncp}</p>
               </div>
+
+              <section className="space-y-2 rounded-[14px] border border-border/70 bg-white/80 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-slate-900">Itens e valores de referencia</h3>
+                  <p className="text-sm text-muted-foreground">{item.items.length} item(ns)</p>
+                </div>
+                {item.items.length > 0 ? (
+                  <div className="overflow-x-auto rounded-[12px] border border-border/70">
+                    <table className="min-w-[980px] text-left text-sm">
+                      <thead className="bg-secondary/20 text-xs uppercase tracking-[0.08em] text-muted-foreground">
+                        <tr>
+                          <th className="px-2 py-2">Item</th>
+                          <th className="px-2 py-2">Descricao</th>
+                          <th className="px-2 py-2">Qtd</th>
+                          <th className="px-2 py-2">Unidade</th>
+                          <th className="px-2 py-2">Valor unit.</th>
+                          <th className="px-2 py-2">Valor total</th>
+                          <th className="px-2 py-2">Referencia</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {item.items.map((entry, index) => (
+                          <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-border/70 align-top">
+                            <td className="px-2 py-2 font-medium text-slate-800">
+                              {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
+                            </td>
+                            <td className="px-2 py-2 text-slate-700">
+                              <p className="line-clamp-2 max-w-[440px]">{entry.description}</p>
+                              {entry.additionalInfo ? (
+                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                  {entry.additionalInfo}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="px-2 py-2 text-slate-700">
+                              {formatDecimal(entry.quantity)}
+                            </td>
+                            <td className="px-2 py-2 text-slate-700">{entry.unit ?? "-"}</td>
+                            <td className="px-2 py-2 text-slate-700">
+                              {formatCurrency(entry.estimatedUnitValue)}
+                            </td>
+                            <td className="px-2 py-2 text-slate-700">
+                              {formatCurrency(entry.estimatedTotalValue)}
+                            </td>
+                            <td className="px-2 py-2 text-slate-700">
+                              {formatReference(entry.reference)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div className="rounded-[10px] border border-border/70 bg-secondary/15 px-3 py-2 text-sm text-muted-foreground">
+                    Nenhum item estruturado foi retornado pelo PNCP para este processo.
+                  </div>
+                )}
+              </section>
+
+              <section className="space-y-2 rounded-[14px] border border-border/70 bg-white/80 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-semibold text-slate-900">Downloads oficiais do edital</h3>
+                  <p className="text-sm text-muted-foreground">{item.documents.length} arquivo(s)</p>
+                </div>
+                {item.documents.length > 0 ? (
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {item.documents.map((document) => (
+                      <div
+                        key={document.url}
+                        className="rounded-[10px] border border-border/70 bg-secondary/10 px-3 py-2 text-sm text-slate-800"
+                      >
+                        <p className="font-medium line-clamp-1">{document.title}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {document.type ?? "Documento"}
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <a
+                            href={document.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-md border border-border/70 bg-white px-2 py-1 text-xs font-medium hover:bg-secondary/20"
+                          >
+                            Abrir
+                          </a>
+                          <a
+                            href={document.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            download
+                            className="rounded-md border border-border/70 bg-white px-2 py-1 text-xs font-medium hover:bg-secondary/20"
+                          >
+                            Baixar
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-[10px] border border-border/70 bg-secondary/15 px-3 py-2 text-sm text-muted-foreground">
+                    Nenhum link publico de arquivo foi retornado pelo PNCP para este edital.
+                  </div>
+                )}
+              </section>
 
               <div className="flex flex-wrap gap-2">
                 {safePncpUrl ? (
@@ -224,9 +413,9 @@ export function RadarOpportunityDetailPage() {
                   {isImporting ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  Analisar
+                  Gerar IA
                 </Button>
               </div>
             </>
@@ -240,10 +429,10 @@ export function RadarOpportunityDetailPage() {
 function MiniMeta({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-[12px] border border-border/70 bg-secondary/25 px-2.5 py-2">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 line-clamp-1 break-all text-[13px] text-slate-800">{value}</p>
+      <p className="mt-1 line-clamp-1 break-all text-base text-slate-800">{value}</p>
     </div>
   );
 }
@@ -258,6 +447,47 @@ function formatCurrency(value: number | null) {
     currency: "BRL",
     maximumFractionDigits: 0
   }).format(value);
+}
+
+function formatDecimal(value: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return "-";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: value % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
+function formatInteger(value: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return "0";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    maximumFractionDigits: 0
+  }).format(value);
+}
+
+function formatReference(
+  reference: RadarOpportunityItem["reference"]
+) {
+  if (!reference) {
+    return "Sem resultado publicado";
+  }
+
+  const average = formatCurrency(reference.averageUnitValue);
+  const interval =
+    reference.minimumUnitValue != null && reference.maximumUnitValue != null
+      ? ` (faixa ${formatCurrency(reference.minimumUnitValue)} a ${formatCurrency(reference.maximumUnitValue)})`
+      : "";
+
+  if (reference.averageUnitValue != null) {
+    return `${average}${interval} - ${reference.resultCount} resultado(s)`;
+  }
+
+  return `${reference.resultCount} resultado(s) sem valor unitario divulgado`;
 }
 
 function formatCompactDate(value: string | null) {
@@ -354,4 +584,3 @@ function extractSequencialFromControl(controlNumber: string) {
 
   return String(Number(match[1]));
 }
-

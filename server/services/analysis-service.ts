@@ -2,6 +2,7 @@ import type {
   AnalysisStatus,
   DocumentBucket,
   DocumentCategory,
+  OpportunityPipelineStage,
   Prisma,
   UploadedDocument
 } from "@prisma/client";
@@ -28,6 +29,7 @@ import {
   extractTextFromFile,
   hasMeaningfulExtractedText
 } from "@/server/services/extraction/pdf-text-extractor";
+import { upsertDocumentChunks } from "@/server/services/chat/document-chunk-service";
 import {
   deriveOpportunityIntakeMetadata,
   mergeOpportunityMetadataWithExisting
@@ -37,7 +39,8 @@ import { buildReportSnapshot } from "@/server/services/report-service";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import {
   assertUploadBufferAllowed,
-  resolveAllowedUploadMimeType
+  resolveAllowedUploadMimeType,
+  sanitizeUploadFileName
 } from "@/server/services/storage/upload-security";
 import type { AnalysisDetail, DashboardSnapshot } from "@/types/domain";
 
@@ -72,6 +75,8 @@ const detailInclude = {
 const analysisLogger = logger.child({
   scope: "analysis-service"
 });
+
+const OPPORTUNITY_REJECTION_RETENTION_DAYS = 7;
 
 type PreparedIncomingUpload = {
   file: File;
@@ -192,17 +197,43 @@ export async function getAnalysisDetail(
   userId: string,
   analysisId: string
 ): Promise<AnalysisDetail | null> {
-  const detail = (await prisma.analysis.findFirst({
+  const detailWithScope = await prisma.analysis.findUnique({
     where: {
-      id: analysisId,
-      userId
+      id: analysisId
     },
-    include: detailInclude
-  })) as AnalysisDetail | null;
+    include: {
+      ...detailInclude,
+      user: {
+        select: {
+          billingDocument: true,
+          businessProfile: {
+            select: {
+              cnpj: true
+            }
+          }
+        }
+      }
+    }
+  });
 
-  if (!detail) {
+  if (!detailWithScope) {
     return null;
   }
+
+  const ownerCompanyScope = normalizeCompanyScope(
+    detailWithScope.user.businessProfile?.cnpj ?? detailWithScope.user.billingDocument
+  );
+  const canAccess = await hasAnalysisAccessScope({
+    requesterUserId: userId,
+    ownerUserId: detailWithScope.userId,
+    ownerCompanyScope
+  });
+
+  if (!canAccess) {
+    return null;
+  }
+
+  const { user: _user, ...detail } = detailWithScope;
 
   if (detail.kind === "COMPETITOR_REVIEW") {
     const subscription = await ensureUserSubscription(userId);
@@ -273,6 +304,8 @@ export async function createAnalysis(
       agency: input.agency,
       editalNumber: input.editalNumber,
       sessionDate: new Date(input.sessionDate),
+      opportunityPipelineStage:
+        kind === "OPPORTUNITY_SCOUT" ? "NOVA_OPORTUNIDADE" : undefined,
       competitorCnpj: normalizedCnpj ?? undefined,
       notes: input.notes,
       sourceReferences: input.sourceReferences
@@ -327,6 +360,7 @@ export async function createOpportunityAnalysis(
       agency: input.agency,
       editalNumber: input.editalNumber,
       sessionDate: new Date(input.sessionDate),
+      opportunityPipelineStage: "NOVA_OPORTUNIDADE",
       notes: input.notes,
       status: "OPEN"
     }
@@ -420,6 +454,7 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
       agency: metadata.agency,
       editalNumber: metadata.editalNumber,
       sessionDate: new Date(metadata.sessionDate),
+      opportunityPipelineStage: "NOVA_OPORTUNIDADE",
       notes: metadata.notes,
       status: "OPEN"
     }
@@ -436,7 +471,7 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
       });
       storedPaths.push(savedFile.storagePath);
 
-      await prisma.uploadedDocument.create({
+      const createdDocument = await prisma.uploadedDocument.create({
         data: buildUploadedDocumentCreateInput({
           analysisId: analysis.id,
           originalName: item.file.name,
@@ -447,6 +482,12 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
           classification: item.classification,
           fileSizeBytes: item.buffer.byteLength
         })
+      });
+
+      await upsertDocumentChunks({
+        analysisId: analysis.id,
+        uploadedDocumentId: createdDocument.id,
+        extractedText: item.extraction.text
       });
     }
 
@@ -493,6 +534,10 @@ export async function getReportsIndex(userId: string) {
 }
 
 export async function listOpportunityAnalyses(userId: string) {
+  await cleanupExpiredRejectedOpportunities({
+    userId
+  });
+
   return prisma.analysis.findMany({
     where: {
       userId,
@@ -503,6 +548,27 @@ export async function listOpportunityAnalyses(userId: string) {
     },
     include: {
       opportunityAssessment: true,
+      generatedReports: {
+        orderBy: {
+          createdAt: "desc"
+        },
+        take: 1
+      }
+    }
+  });
+}
+
+export async function listCompetitorAnalyses(userId: string) {
+  return prisma.analysis.findMany({
+    where: {
+      userId,
+      kind: "COMPETITOR_REVIEW"
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    include: {
+      companyCheck: true,
       generatedReports: {
         orderBy: {
           createdAt: "desc"
@@ -632,13 +698,25 @@ export async function uploadDocument(input: {
   bucket: DocumentBucket;
   file: File;
 }) {
+  const safeOriginalName = sanitizeUploadFileName(input.file.name);
   const buffer = Buffer.from(await input.file.arrayBuffer());
   const mimeType = resolveAllowedUploadMimeType(input.file);
+  const uploadStartedAt = Date.now();
+
+  analysisLogger.info("Starting analysis document upload.", {
+    userId: input.userId,
+    analysisId: input.analysisId,
+    bucket: input.bucket,
+    fileName: safeOriginalName,
+    mimeType,
+    bytes: buffer.byteLength
+  });
+
   const document = await ingestDocumentFromBuffer({
     userId: input.userId,
     analysisId: input.analysisId,
     bucket: input.bucket,
-    originalName: input.file.name,
+    originalName: safeOriginalName,
     mimeType,
     buffer
   });
@@ -648,7 +726,8 @@ export async function uploadDocument(input: {
     analysisId: input.analysisId,
     documentId: document.id,
     bucket: input.bucket,
-    mimeType
+    mimeType,
+    durationMs: Date.now() - uploadStartedAt
   });
 
   return document;
@@ -663,30 +742,35 @@ export async function ingestDocumentFromBuffer(input: {
   buffer: Buffer;
 }) {
   await getAnalysisOrThrow(input.userId, input.analysisId);
+  const safeOriginalName = sanitizeUploadFileName(input.originalName);
 
-  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(input.originalName, input.mimeType);
-  assertUploadBufferAllowed(input.originalName, mimeType, input.buffer);
+  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(safeOriginalName, input.mimeType);
+  assertUploadBufferAllowed(safeOriginalName, mimeType, input.buffer);
 
   let storagePath: string | null = null;
+  const startedAt = Date.now();
 
   try {
     const savedFile = await fileStorage.save({
       analysisId: input.analysisId,
-      originalName: input.originalName,
+      originalName: safeOriginalName,
       buffer: input.buffer
     });
     storagePath = savedFile.storagePath;
 
+    const extractionStartedAt = Date.now();
     const extraction = await extractTextFromFile(input.buffer, mimeType);
+    const extractionDurationMs = Date.now() - extractionStartedAt;
+
     const classification = classifyDocument({
-      fileName: input.originalName,
+      fileName: safeOriginalName,
       extractedText: extraction.text
     });
 
-    return prisma.uploadedDocument.create({
+    const createdDocument = await prisma.uploadedDocument.create({
       data: buildUploadedDocumentCreateInput({
         analysisId: input.analysisId,
-        originalName: input.originalName,
+        originalName: safeOriginalName,
         storagePath: savedFile.storagePath,
         mimeType,
         bucket: input.bucket,
@@ -695,6 +779,31 @@ export async function ingestDocumentFromBuffer(input: {
         fileSizeBytes: input.buffer.byteLength
       })
     });
+
+    const chunkStartedAt = Date.now();
+    const chunkResult = await upsertDocumentChunks({
+      analysisId: input.analysisId,
+      uploadedDocumentId: createdDocument.id,
+      extractedText: extraction.text
+    });
+    const chunkDurationMs = Date.now() - chunkStartedAt;
+
+    analysisLogger.info("Document ingestion completed.", {
+      userId: input.userId,
+      analysisId: input.analysisId,
+      documentId: createdDocument.id,
+      fileName: safeOriginalName,
+      mimeType,
+      extractionStatus: extraction.extractionStatus,
+      extractionWarnings: extraction.warnings.length,
+      extractedChars: extraction.text.length,
+      indexedChunks: chunkResult.count,
+      extractionDurationMs,
+      chunkDurationMs,
+      durationMs: Date.now() - startedAt
+    });
+
+    return createdDocument;
   } catch (error) {
     if (storagePath) {
       await fileStorage.remove(storagePath).catch((cleanupError) => {
@@ -705,6 +814,15 @@ export async function ingestDocumentFromBuffer(input: {
         });
       });
     }
+
+    analysisLogger.warn("Document ingestion failed.", {
+      userId: input.userId,
+      analysisId: input.analysisId,
+      fileName: safeOriginalName,
+      mimeType,
+      durationMs: Date.now() - startedAt,
+      error
+    });
 
     throw error;
   }
@@ -739,6 +857,178 @@ export async function updateDocumentCategory(input: {
   }
 
   await rerunAnalysis(input.userId, input.analysisId);
+}
+
+export async function updateOpportunityPipelineStage(input: {
+  userId: string;
+  analysisId: string;
+  stage: OpportunityPipelineStage;
+}) {
+  const analysis = await getAnalysisOrThrow(input.userId, input.analysisId);
+
+  if (analysis.kind !== "OPPORTUNITY_SCOUT") {
+    throw new AppError({
+      message: "Apenas oportunidades permitem mudanca de etapa no pipeline.",
+      code: "OPPORTUNITY_PIPELINE_STAGE_INVALID_KIND",
+      statusCode: 400
+    });
+  }
+
+  await prisma.analysis.update({
+    where: {
+      id: input.analysisId
+    },
+    data: {
+      opportunityPipelineStage: input.stage,
+      opportunityRejectedAt: input.stage === "DESCARTADA" ? new Date() : null
+    }
+  });
+}
+
+export async function deleteOpportunityAnalysis(input: {
+  userId: string;
+  analysisId: string;
+}) {
+  const analysis = await prisma.analysis.findFirst({
+    where: {
+      id: input.analysisId,
+      userId: input.userId
+    },
+    include: {
+      uploadedDocuments: {
+        select: {
+          storagePath: true
+        }
+      }
+    }
+  });
+
+  if (!analysis) {
+    throw new AppError({
+      message: "Oportunidade nao localizada.",
+      code: "OPPORTUNITY_NOT_FOUND",
+      statusCode: 404
+    });
+  }
+
+  if (analysis.kind !== "OPPORTUNITY_SCOUT") {
+    throw new AppError({
+      message: "Apenas oportunidades podem ser excluidas nesta rota.",
+      code: "OPPORTUNITY_DELETE_INVALID_KIND",
+      statusCode: 400
+    });
+  }
+
+  await prisma.analysis.delete({
+    where: {
+      id: analysis.id
+    }
+  });
+
+  for (const document of analysis.uploadedDocuments) {
+    await fileStorage.remove(document.storagePath).catch((error) => {
+      analysisLogger.warn("Failed to remove file after opportunity deletion.", {
+        analysisId: analysis.id,
+        storagePath: document.storagePath,
+        error
+      });
+    });
+  }
+}
+
+export async function cleanupExpiredRejectedOpportunities(input?: {
+  userId?: string;
+  dryRun?: boolean;
+  now?: Date;
+}) {
+  const now = input?.now ?? new Date();
+  const thresholdDate = new Date(
+    now.getTime() - OPPORTUNITY_REJECTION_RETENTION_DAYS * 24 * 60 * 60 * 1000
+  );
+
+  const where: Prisma.AnalysisWhereInput = {
+    kind: "OPPORTUNITY_SCOUT",
+    opportunityPipelineStage: "DESCARTADA",
+    opportunityRejectedAt: {
+      lte: thresholdDate
+    },
+    ...(input?.userId
+      ? {
+          userId: input.userId
+        }
+      : {})
+  };
+
+  const staleAnalyses = await prisma.analysis.findMany({
+    where,
+    select: {
+      id: true,
+      userId: true,
+      uploadedDocuments: {
+        select: {
+          storagePath: true
+        }
+      }
+    }
+  });
+
+  if (staleAnalyses.length === 0) {
+    return {
+      retentionDays: OPPORTUNITY_REJECTION_RETENTION_DAYS,
+      cutoffAt: thresholdDate.toISOString(),
+      candidateCount: 0,
+      deletedCount: 0,
+      dryRun: input?.dryRun ?? false
+    };
+  }
+
+  if (input?.dryRun) {
+    analysisLogger.info("Dry-run cleanup for expired rejected opportunities.", {
+      userId: input.userId ?? null,
+      candidateCount: staleAnalyses.length
+    });
+
+    return {
+      retentionDays: OPPORTUNITY_REJECTION_RETENTION_DAYS,
+      cutoffAt: thresholdDate.toISOString(),
+      candidateCount: staleAnalyses.length,
+      deletedCount: 0,
+      dryRun: true
+    };
+  }
+
+  await prisma.analysis.deleteMany({
+    where: {
+      id: {
+        in: staleAnalyses.map((analysis) => analysis.id)
+      }
+    }
+  });
+
+  for (const analysis of staleAnalyses) {
+    for (const document of analysis.uploadedDocuments) {
+      await fileStorage.remove(document.storagePath).catch((error) => {
+        analysisLogger.warn("Failed to remove file after retention cleanup.", {
+          analysisId: analysis.id,
+          storagePath: document.storagePath,
+          error
+        });
+      });
+    }
+  }
+
+  analysisLogger.info("Removed expired rejected opportunities.", {
+    userId: input?.userId ?? null,
+    deletedCount: staleAnalyses.length
+  });
+
+  return {
+    retentionDays: OPPORTUNITY_REJECTION_RETENTION_DAYS,
+    cutoffAt: thresholdDate.toISOString(),
+    candidateCount: staleAnalyses.length,
+    deletedCount: staleAnalyses.length,
+    dryRun: false
+  };
 }
 
 export async function updateRequirement(input: {
@@ -1061,6 +1351,42 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   };
 }
 
+export async function generateAiOnlyReport(userId: string, analysisId: string) {
+  const analysis = await prisma.analysis.findFirstOrThrow({
+    where: {
+      id: analysisId,
+      userId
+    },
+    include: {
+      uploadedDocuments: true
+    }
+  });
+
+  const sourceDocuments = analysis.uploadedDocuments.filter(
+    (document) => document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
+  );
+  const hasReadableSource = sourceDocuments.some((document) =>
+    hasMeaningfulExtractedText(document.extractedText ?? "")
+  );
+
+  if (!hasReadableSource) {
+    throw new AppError({
+      message:
+        "Envie pelo menos um edital (ou termo) com texto legivel para gerar o relatorio por IA.",
+      code: "AI_REPORT_SOURCE_REQUIRED",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+
+  await refreshStoredDocumentExtractions(analysis.uploadedDocuments);
+
+  return refreshReport(userId, analysisId, {
+    aiMode: "AI_ONLY",
+    requireAiInsight: true
+  });
+}
+
 function resolveCompetitorOutcome(input: {
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   requirementCount: number;
@@ -1151,18 +1477,68 @@ function resolveOpportunityOutcome(input: {
   };
 }
 
-export async function refreshReport(userId: string, analysisId: string) {
+export async function refreshReport(
+  userId: string,
+  analysisId: string,
+  input?: {
+    aiMode?: "DEFAULT" | "AI_ONLY";
+    requireAiInsight?: boolean;
+  }
+) {
   const detail = await getAnalysisDetail(userId, analysisId);
 
   if (!detail) {
     return null;
   }
 
+  const businessProfile = await prisma.userBusinessProfile.findUnique({
+    where: {
+      userId
+    },
+    select: {
+      cnpj: true,
+      companyName: true,
+      tradeName: true,
+      primaryCnaeCode: true,
+      primaryCnaeDescription: true,
+      secondaryCnaeCodes: true,
+      secondaryCnaeDescriptions: true,
+      keywordHints: true,
+      lastCnpjSyncAt: true
+    }
+  });
+
   const snapshot = buildReportSnapshot(detail);
   const aiInsight = await generateAiReportInsight({
     analysis: detail,
-    snapshot
+    snapshot,
+    mode: input?.aiMode ?? "DEFAULT",
+    businessProfile: businessProfile
+      ? {
+          cnpj: businessProfile.cnpj,
+          companyName: businessProfile.companyName,
+          tradeName: businessProfile.tradeName,
+          primaryCnaeCode: businessProfile.primaryCnaeCode,
+          primaryCnaeDescription: businessProfile.primaryCnaeDescription,
+          secondaryCnaeCodes: businessProfile.secondaryCnaeCodes,
+          secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
+          keywordHints: businessProfile.keywordHints,
+          lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
+            ? businessProfile.lastCnpjSyncAt.toISOString()
+            : null
+        }
+      : null
   });
+
+  if (input?.requireAiInsight && !aiInsight) {
+    throw new AppError({
+      message:
+        "Nao foi possivel gerar o relatorio pela IA neste momento. Verifique chave, limite e timeout do provedor.",
+      code: "AI_REPORT_UNAVAILABLE",
+      statusCode: 503,
+      exposeMessage: true
+    });
+  }
   const contentSnapshot = aiInsight
     ? {
         ...snapshot,
@@ -1225,6 +1601,10 @@ function resolveAllowedUploadMimeTypeFromBuffer(
     return "text/plain";
   }
 
+  if (normalizedName.endsWith(".docx")) {
+    return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  }
+
   return normalizedMimeType || "application/octet-stream";
 }
 
@@ -1284,6 +1664,12 @@ async function refreshStoredDocumentExtractions(documents: UploadedDocument[]) {
         }
       });
 
+      await upsertDocumentChunks({
+        analysisId: document.analysisId,
+        uploadedDocumentId: document.id,
+        extractedText: extraction.text
+      });
+
       analysisLogger.info("Refreshed stored document extraction.", {
         documentId: document.id,
         analysisId: document.analysisId,
@@ -1316,7 +1702,11 @@ function shouldRetryExtraction(document: UploadedDocument) {
 }
 
 function isSupportedExtractionMimeType(mimeType: string) {
-  return mimeType === "application/pdf" || mimeType === "text/plain";
+  return (
+    mimeType === "application/pdf" ||
+    mimeType === "text/plain" ||
+    mimeType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  );
 }
 
 function hasManualCategoryOverride(notes: string | null) {
@@ -1350,10 +1740,21 @@ function buildDocumentNotes(input: {
 }
 
 async function getAnalysisOrThrow(userId: string, analysisId: string) {
-  const analysis = await prisma.analysis.findFirst({
+  const analysis = await prisma.analysis.findUnique({
     where: {
-      id: analysisId,
-      userId
+      id: analysisId
+    },
+    include: {
+      user: {
+        select: {
+          billingDocument: true,
+          businessProfile: {
+            select: {
+              cnpj: true
+            }
+          }
+        }
+      }
     }
   });
 
@@ -1365,11 +1766,79 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
     });
   }
 
+  if (analysis.userId !== userId) {
+    const ownerCompanyScope = normalizeCompanyScope(
+      analysis.user.businessProfile?.cnpj ?? analysis.user.billingDocument
+    );
+    const canAccess = await hasAnalysisAccessScope({
+      requesterUserId: userId,
+      ownerUserId: analysis.userId,
+      ownerCompanyScope
+    });
+
+    if (!canAccess) {
+      throw new AppError({
+        message: "Acesso negado para esta analise.",
+        code: "ANALYSIS_ACCESS_DENIED",
+        statusCode: 403,
+        exposeMessage: true
+      });
+    }
+  }
+
   if (analysis.kind === "COMPETITOR_REVIEW") {
     const subscription = await ensureUserSubscription(userId);
     assertCompetitorModuleAllowed(subscription.plan.key);
   }
 
   return analysis;
+}
+
+async function resolveUserCompanyScope(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: {
+      id: userId
+    },
+    select: {
+      billingDocument: true,
+      businessProfile: {
+        select: {
+          cnpj: true
+        }
+      }
+    }
+  });
+
+  if (!user) {
+    return null;
+  }
+
+  return normalizeCompanyScope(user.businessProfile?.cnpj ?? user.billingDocument);
+}
+
+function normalizeCompanyScope(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const digits = normalizeCnpj(value);
+  return digits.length === 14 ? digits : null;
+}
+
+async function hasAnalysisAccessScope(input: {
+  requesterUserId: string;
+  ownerUserId: string;
+  ownerCompanyScope: string | null;
+}) {
+  if (input.requesterUserId === input.ownerUserId) {
+    return true;
+  }
+
+  if (!input.ownerCompanyScope) {
+    return false;
+  }
+
+  const requesterScope = await resolveUserCompanyScope(input.requesterUserId);
+  return requesterScope === input.ownerCompanyScope;
 }
 

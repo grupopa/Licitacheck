@@ -13,19 +13,21 @@ function isPublicPath(pathname: string) {
 
 function resolvePageTitle(pathname: string) {
   if (pathname === "/dashboard") return "Dashboard";
-  if (pathname === "/radar") return "Radar";
-  if (pathname.startsWith("/radar/detalhe")) return "Detalhe do edital";
-  if (pathname === "/analyses/new") return "Nova análise de concorrente";
+  if (pathname === "/radar") return "Licitacoes";
+  if (pathname.startsWith("/radar/detalhe")) return "Detalhe da licitacao";
+  if (pathname === "/mapa") return "Mapa de licitacoes";
+  if (pathname === "/analyses") return "Analises";
+  if (pathname === "/analyses/new") return "Concorrentes";
+  if (pathname.startsWith("/analyses/")) return "Analise de concorrente";
   if (pathname === "/opportunities/new") return "Nova oportunidade";
-  if (pathname === "/opportunities") return "Oportunidades";
-  if (pathname === "/reports") return "Relatórios";
-  if (pathname === "/notifications") return "Notificações";
-  if (pathname === "/account") return "Configurações";
+  if (pathname === "/opportunities") return "Pipeline";
+  if (pathname.startsWith("/opportunities/")) return "Analise de oportunidade";
+  if (pathname === "/reports") return "Relatorios";
+  if (pathname === "/notifications") return "Notificacoes";
+  if (pathname === "/account") return "Configuracoes";
   if (pathname === "/admin") return "Admin";
   if (pathname.startsWith("/admin/")) return "Admin";
-  if (pathname.startsWith("/analyses/")) return "Análise de concorrente";
-  if (pathname.startsWith("/opportunities/")) return "Análise de oportunidade";
-  return undefined;
+  return "Workspace";
 }
 
 export function AppShellClient({
@@ -48,18 +50,18 @@ export function AppShellClient({
   }
 
   return (
-    <div className="flex min-h-screen bg-white">
-      <AppSidebar isAdmin={user.isAdmin} planName={user.planName} planKey={user.planKey} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <AppHeader
-          userName={user.name}
-          planKey={user.planKey}
-          isAdmin={user.isAdmin}
-          pageTitle={pageTitle}
-        />
-        <main className="flex-1 print:p-0">
-          {children}
-        </main>
+    <div className="min-h-screen bg-[#F5F7FA] text-[#0B0F1A]">
+      <div className="flex min-h-screen">
+        <AppSidebar isAdmin={user.isAdmin} planName={user.planName} planKey={user.planKey} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AppHeader
+            userName={user.name}
+            planKey={user.planKey}
+            isAdmin={user.isAdmin}
+            pageTitle={pageTitle}
+          />
+          <main className="flex-1 overflow-x-hidden print:p-0">{children}</main>
+        </div>
       </div>
     </div>
   );

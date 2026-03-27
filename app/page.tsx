@@ -267,7 +267,7 @@ export default async function LandingPage() {
                   <PreviewRow
                     status="ok"
                     label="Referência de preço"
-                    meta="Ata homologada · 2024"
+                    meta="Ata homologada · 2026"
                   />
                 </div>
                 <div className="mt-5 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3">

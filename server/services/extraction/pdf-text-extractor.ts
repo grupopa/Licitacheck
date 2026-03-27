@@ -2,6 +2,9 @@ import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
 import { ocrService, type PdfOcrService } from "@/server/services/extraction/ocr-service";
 
+const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
 export type ExtractedTextResult = {
   text: string;
   extractionStatus: "EXTRACTED" | "FAILED" | "MANUAL_REVIEW";
@@ -31,6 +34,44 @@ export async function extractTextFromFile(
       unreadable: !text.trim(),
       warnings: text.trim() ? [] : ["Arquivo de texto sem conteúdo legível."]
     };
+  }
+
+  if (mimeType === DOCX_MIME_TYPE) {
+    try {
+      const mammoth = await import("mammoth");
+      const result = await mammoth.extractRawText({
+        buffer
+      });
+      const text = normalizeExtractedPdfText(result.value ?? "");
+      const warnings = result.messages
+        .map((message) => message.message?.trim())
+        .filter((message): message is string => Boolean(message));
+
+      return {
+        text,
+        extractionStatus: text ? "EXTRACTED" : "FAILED",
+        unreadable: !text,
+        warnings:
+          text || warnings.length > 0
+            ? warnings
+            : ["Arquivo DOCX sem conteudo legivel."]
+      };
+    } catch (error) {
+      extractionLogger.warn("Automatic DOCX text extraction failed.", {
+        mimeType,
+        bytes: buffer.byteLength,
+        error
+      });
+
+      return {
+        text: "",
+        extractionStatus: "MANUAL_REVIEW",
+        unreadable: true,
+        warnings: [
+          "Falha na extracao textual de DOCX. Recomenda-se validacao manual do arquivo."
+        ]
+      };
+    }
   }
 
   if (mimeType !== "application/pdf") {

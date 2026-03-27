@@ -13,6 +13,8 @@ type BrasilApiCnpjResponse = {
   nome_fantasia?: string;
   cnae_fiscal?: number | string;
   cnae_fiscal_descricao?: string;
+  municipio?: string | { nome?: string };
+  uf?: string | { sigla?: string; nome?: string };
   cnaes_secundarios?: Array<{
     codigo?: number | string;
     descricao?: string;
@@ -37,6 +39,8 @@ export type BusinessProfileSnapshot = {
   secondaryCnaeCodes: string[];
   secondaryCnaeDescriptions: string[];
   keywordHints: string[];
+  locationCity: string | null;
+  locationUf: string | null;
   warning: string | null;
 };
 
@@ -135,9 +139,12 @@ export async function resolveBusinessProfileSnapshotByCnpj(
     null;
   const tradeName = sanitizeText(brasilApiProfile?.tradeName) ?? companyName;
   const keywordHints = buildCnaeKeywordHints({
+    primaryCode: primaryCnaeCode,
     primaryDescription: primaryCnaeDescription,
     secondaryDescriptions: secondaryCnaeDescriptions
   });
+  const locationCity = sanitizeText(brasilApiProfile?.city) ?? null;
+  const locationUf = sanitizeUf(brasilApiProfile?.uf) ?? null;
 
   const warning =
     primaryCnaeCode || primaryCnaeDescription
@@ -153,11 +160,14 @@ export async function resolveBusinessProfileSnapshotByCnpj(
     secondaryCnaeCodes,
     secondaryCnaeDescriptions,
     keywordHints,
+    locationCity,
+    locationUf,
     warning
   };
 }
 
 type CnaeHintsInput = {
+  primaryCode: string | null;
   primaryDescription: string | null;
   secondaryDescriptions: string[];
 };
@@ -192,15 +202,24 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
   const merged = [input.primaryDescription ?? "", ...input.secondaryDescriptions]
     .join(" ")
     .trim();
-  if (!merged) {
+  const normalized = normalizeLooseText(merged);
+  const tokens = normalized
+    .split(" ")
+    .filter((token) => token.length >= 4 && !stopWords.has(token));
+  const keywordSet = new Set<string>(tokens);
+
+  for (const term of resolveCnaeCommercialHints(input.primaryCode)) {
+    const normalizedTerm = normalizeLooseText(term);
+    if (normalizedTerm.length >= 4) {
+      keywordSet.add(normalizedTerm);
+    }
+  }
+
+  if (keywordSet.size === 0) {
     return [] as string[];
   }
 
-  const normalized = normalizeLooseText(merged);
-  const tokens = normalized.split(" ").filter((token) => token.length >= 4 && !stopWords.has(token));
-  const deduped = [...new Set(tokens)];
-
-  return deduped.slice(0, 24);
+  return [...keywordSet].slice(0, 36);
 }
 
 async function fetchFromBrasilApi(cnpj: string) {
@@ -217,6 +236,14 @@ async function fetchFromBrasilApi(cnpj: string) {
     tradeName: response.nome_fantasia ?? null,
     primaryCode: response.cnae_fiscal,
     primaryDescription: response.cnae_fiscal_descricao,
+    city:
+      typeof response.municipio === "string"
+        ? response.municipio
+        : response.municipio?.nome ?? null,
+    uf:
+      typeof response.uf === "string"
+        ? response.uf
+        : response.uf?.sigla ?? response.uf?.nome ?? null,
     secondaryEntries: Array.isArray(response.cnaes_secundarios)
       ? response.cnaes_secundarios.map((entry) => ({
           code: entry.codigo,
@@ -264,6 +291,77 @@ function sanitizeCode(value: string | number | null | undefined) {
 
   const digits = String(value).replace(/\D/g, "");
   return digits ? digits.slice(0, 12) : null;
+}
+
+function sanitizeUf(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const normalized = value.trim().toUpperCase().slice(0, 2);
+  return /^[A-Z]{2}$/.test(normalized) ? normalized : null;
+}
+
+function resolveCnaeCommercialHints(primaryCode: string | null) {
+  const code = (primaryCode ?? "").replace(/\D/g, "");
+  if (!code) {
+    return [] as string[];
+  }
+
+  const prefix2 = code.slice(0, 2);
+  const prefix4 = code.slice(0, 4);
+
+  const byPrefix4: Record<string, string[]> = {
+    "6201": ["software", "sistema", "desenvolvimento", "suporte tecnico", "tecnologia da informacao"],
+    "6202": ["consultoria em ti", "infraestrutura de ti", "servicos de tecnologia"],
+    "6203": ["gestao de ti", "servicos de hospedagem", "suporte de sistemas"],
+    "6204": ["consultoria de software", "implantacao de sistemas"],
+    "6209": ["servicos de informatica", "servicos de tecnologia", "automacao"],
+    "4321": ["instalacao eletrica", "manutencao eletrica", "infraestrutura eletrica"],
+    "4322": ["instalacao hidraulica", "manutencao predial"],
+    "4329": ["instalacao de redes", "infraestrutura de telecom", "cabos e conectividade"],
+    "8121": ["limpeza predial", "higienizacao", "conservacao"],
+    "8122": ["controle de pragas", "desinsetizacao"],
+    "8211": ["apoio administrativo", "terceirizacao administrativa"],
+    "8299": ["servicos gerais", "apoio operacional", "fornecimento de materiais", "terceirizacao"]
+  };
+
+  const byPrefix2: Record<string, string[]> = {
+    "45": ["pecas automotivas", "manutencao de veiculos", "servicos automotivos"],
+    "46": ["fornecimento", "materiais", "atacado", "insumos"],
+    "47": ["comercio varejista", "material de consumo", "equipamentos"],
+    "41": ["construcao civil", "obras", "engenharia"],
+    "42": ["infraestrutura urbana", "pavimentacao", "obras publicas"],
+    "43": ["instalacao", "manutencao predial", "servicos de engenharia"],
+    "58": ["software", "conteudo digital", "sistemas"],
+    "61": ["telecomunicacoes", "conectividade", "internet"],
+    "62": ["tecnologia da informacao", "software", "suporte tecnico", "rede"],
+    "63": ["dados", "processamento", "servicos digitais"],
+    "69": ["assessoria juridica", "consultoria juridica"],
+    "71": ["engenharia", "projetos tecnicos", "fiscalizacao"],
+    "73": ["comunicacao", "publicidade institucional"],
+    "74": ["servicos tecnicos especializados", "consultoria tecnica"],
+    "77": ["locacao de equipamentos", "locacao de veiculos", "aluguel"],
+    "78": ["terceirizacao de mao de obra", "recrutamento", "servicos de pessoal"],
+    "80": ["seguranca patrimonial", "vigilancia", "monitoramento"],
+    "81": ["limpeza", "conservacao", "servicos prediais"],
+    "82": ["apoio administrativo", "servicos empresariais", "terceirizacao"],
+    "85": ["treinamento", "capacitacao", "educacao corporativa"],
+    "86": ["servicos de saude", "equipamentos hospitalares"],
+    "95": ["manutencao de equipamentos", "assistencia tecnica", "reparo"]
+  };
+
+  const specific = byPrefix4[prefix4] ?? [];
+  const generic = byPrefix2[prefix2] ?? [];
+  const base = [
+    "pregao eletronico",
+    "licitacao",
+    "contratacao",
+    "fornecimento",
+    "servicos"
+  ];
+
+  return [...new Set([...specific, ...generic, ...base])].slice(0, 24);
 }
 
 function normalizeLooseText(value: string) {

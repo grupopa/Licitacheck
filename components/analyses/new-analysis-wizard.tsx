@@ -116,7 +116,7 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card>
+    <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -128,7 +128,7 @@ export function NewAnalysisWizard() {
               {steps[stepIndex].description}
             </CardDescription>
           </div>
-          <div className="hidden rounded-3xl bg-secondary px-4 py-3 text-sm font-semibold text-slate-800 md:block">
+          <div className="hidden rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-sm font-semibold text-[#0B0F1A] md:block">
             Etapa {stepIndex + 1} de {steps.length}
           </div>
         </div>
@@ -138,19 +138,19 @@ export function NewAnalysisWizard() {
             {steps.map((step, index) => (
               <div
                 key={step.id}
-                className={`rounded-2xl border px-4 py-3 text-sm ${
+                className={`rounded-lg border px-4 py-3 text-sm ${
                   index === stepIndex
-                    ? "border-primary bg-primary/5"
+                    ? "border-[#93C5FD] bg-[#EFF6FF]"
                     : index < stepIndex
-                      ? "border-success bg-success/5"
-                      : "border-border bg-white/70"
+                      ? "border-[#A7F3D0] bg-[#ECFDF3]"
+                      : "border-[#E5E7EB] bg-white"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold">
                   {index < stepIndex ? (
-                    <CheckCircle2 className="h-4 w-4 text-success" />
+                    <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-900 text-[10px] text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0B0F1A] text-[10px] text-white">
                       {index + 1}
                     </span>
                   )}
@@ -213,7 +213,7 @@ export function NewAnalysisWizard() {
                   }}
                 />
               </Field>
-              <div className="rounded-3xl border border-border bg-secondary/60 p-5">
+              <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   O que acontece depois
                 </p>
@@ -236,7 +236,7 @@ export function NewAnalysisWizard() {
                   {...form.register("notes")}
                 />
               </Field>
-              <div className="rounded-3xl border border-border bg-white/80 p-5">
+              <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                   Resumo
                 </p>
@@ -258,12 +258,12 @@ export function NewAnalysisWizard() {
           ) : null}
 
           {submissionError ? (
-            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               {submissionError}
             </div>
           ) : null}
 
-          <div className="flex flex-col justify-between gap-3 border-t border-border/70 pt-6 md:flex-row">
+          <div className="flex flex-col justify-between gap-3 border-t border-[#E5E7EB] pt-6 md:flex-row">
             <Button
               type="button"
               variant="outline"

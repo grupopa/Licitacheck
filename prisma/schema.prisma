@@ -149,10 +149,25 @@ enum OpportunityExecutiveStatus {
   NAO_PRIORIZAR
 }
 
+enum OpportunityPipelineStage {
+  NOVA_OPORTUNIDADE
+  EM_TRIAGEM
+  EM_ANALISE
+  APROVADA
+  DESCARTADA
+  ACOMPANHAMENTO
+}
+
 enum SecurityThrottleScope {
   LOGIN_EMAIL
   LOGIN_IP
   REGISTER_IP
+}
+
+enum ChatMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
 }
 
 model User {
@@ -181,6 +196,8 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   assistantMessages       AnalysisAssistantMessage[]
   notifications           UserNotification[]
+  chatSessions            ChatSession[]
+  chatMessages            ChatMessage[]
 }
 
 model UserSession {
@@ -261,6 +278,32 @@ model RadarSearchCache {
 
   @@index([ufScope, modalityScope, daysBack, expiresAt])
   @@index([expiresAt])
+}
+
+model RadarSearchLog {
+  id                        String   @id @default(cuid())
+  userId                    String?
+  query                     String?
+  ufScope                   String?
+  city                      String?
+  modalityScope             String?
+  daysBack                  Int?
+  page                      Int?
+  pageSize                  Int?
+  onlyOpen                  Boolean  @default(true)
+  source                    String
+  success                   Boolean  @default(true)
+  totalResults              Int?
+  returnedResults           Int?
+  durationMs                Int?
+  errorCode                 String?
+  errorMessage              String?
+  createdAt                 DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([source, createdAt])
+  @@index([success, createdAt])
 }
 
 model UserBusinessProfile {
@@ -373,6 +416,8 @@ model Analysis {
   agency                String
   editalNumber          String
   sessionDate           DateTime
+  opportunityPipelineStage OpportunityPipelineStage?
+  opportunityRejectedAt DateTime?
   competitorCnpj        String?
   notes                 String?
   sourceReferences      Json?
@@ -389,10 +434,15 @@ model Analysis {
   requirementMatches    RequirementMatch[]
   generatedReports      GeneratedReport[]
   assistantMessages     AnalysisAssistantMessage[]
+  chatSessions          ChatSession[]
+  chatMessages          ChatMessage[]
+  documentChunks        DocumentChunk[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
   @@index([userId, kind, createdAt])
+  @@index([userId, kind, opportunityPipelineStage, createdAt])
+  @@index([userId, kind, opportunityPipelineStage, opportunityRejectedAt])
 }
 
 model OpportunityAssessment {
@@ -477,6 +527,7 @@ model UploadedDocument {
   uploadedAt               DateTime         @default(now())
   updatedAt                DateTime         @updatedAt
   analysis                 Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  documentChunks           DocumentChunk[]
 
   @@index([analysisId, bucket])
   @@index([analysisId, category])
@@ -569,6 +620,58 @@ model EmailVerificationToken {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  analysisId String
+  userId    String
+  title     String?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  analysis  Analysis      @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages  ChatMessage[]
+
+  @@index([analysisId, userId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model ChatMessage {
+  id              String          @id @default(cuid())
+  sessionId       String
+  analysisId      String
+  userId          String
+  role            ChatMessageRole
+  mode            String?
+  content         String
+  contextSnapshot Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  session         ChatSession     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  analysis        Analysis        @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@index([analysisId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model DocumentChunk {
+  id               String           @id @default(cuid())
+  analysisId       String
+  uploadedDocumentId String
+  chunkIndex       Int
+  content          String
+  normalizedContent String
+  tokenCount       Int
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  analysis         Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+
+  @@unique([uploadedDocumentId, chunkIndex])
+  @@index([analysisId, createdAt])
 }
 
 model AnalysisAssistantMessage {

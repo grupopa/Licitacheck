@@ -3,6 +3,36 @@ import { serverEnv } from "@/server/config/env";
 
 type LogLevel = ServerEnv["LOG_LEVEL"];
 
+function isSensitiveKey(key: string) {
+  const normalized = key.trim().toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+
+  if (
+    normalized === "authorization" ||
+    normalized === "cookie" ||
+    normalized === "set-cookie" ||
+    normalized === "password" ||
+    normalized === "passwordhash" ||
+    normalized === "apikey" ||
+    normalized === "api_key" ||
+    normalized === "accesskey" ||
+    normalized === "access_key" ||
+    normalized === "privatekey" ||
+    normalized === "private_key" ||
+    normalized === "secret"
+  ) {
+    return true;
+  }
+
+  if (normalized.endsWith("token") || normalized.endsWith("tokenhash")) {
+    return true;
+  }
+
+  return normalized.includes("secret");
+}
+
 const levelWeight: Record<LogLevel, number> = {
   debug: 10,
   info: 20,
@@ -25,9 +55,23 @@ function serializeMeta(meta: unknown): unknown {
     return meta.map((item) => serializeMeta(item));
   }
 
+  if (typeof meta === "string") {
+    if (meta.toLowerCase().includes("bearer ")) {
+      return "[REDACTED]";
+    }
+
+    return meta;
+  }
+
   if (meta && typeof meta === "object") {
     return Object.fromEntries(
-      Object.entries(meta).map(([key, value]) => [key, serializeMeta(value)])
+      Object.entries(meta).map(([key, value]) => {
+        if (isSensitiveKey(key)) {
+          return [key, "[REDACTED]"];
+        }
+
+        return [key, serializeMeta(value)];
+      })
     );
   }
 

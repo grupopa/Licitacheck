@@ -1,0 +1,684 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  Building2,
+  Loader2,
+  MapPin,
+  Search,
+  Target
+} from "lucide-react";
+
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  MetricCard,
+  SectionCard
+} from "@/components/workspace/ops-components";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { BrazilState } from "@/lib/brazil-geo";
+import { cn } from "@/lib/utils";
+import type { RadarLeafletCityPoint } from "@/components/map/radar-leaflet-map";
+
+type MapSummary = {
+  totalOpportunities: number;
+  totalCities: number;
+  totalStates: number;
+  openSoon48h: number;
+  totalEstimatedValue: number;
+  radiusKm: number;
+  referenceUf: string | null;
+};
+
+type MapStatePoint = {
+  uf: string;
+  name: string;
+  count: number;
+  totalEstimatedValue: number;
+  openSoon48h: number;
+  lat: number | null;
+  lng: number | null;
+  x: number;
+  y: number;
+  distanceToReferenceKm: number | null;
+};
+
+type MapCityPoint = {
+  key: string;
+  uf: string;
+  city: string;
+  count: number;
+  totalEstimatedValue: number;
+  openSoon48h: number;
+  highValueCount: number;
+  topAgency: string | null;
+  nextDeadline: string | null;
+  sampleControl: string;
+  sampleObject: string | null;
+  sampleAgency: string | null;
+  opportunities: MapCityOpportunity[];
+  lat: number;
+  lng: number;
+  x: number;
+  y: number;
+  distanceToReferenceKm: number | null;
+};
+
+type MapCityOpportunity = {
+  control: string;
+  object: string | null;
+  agency: string | null;
+  openingDate: string | null;
+  closingDate: string | null;
+  estimatedValue: number | null;
+};
+
+type RadarMapResponse = {
+  generatedAt: string;
+  summary: MapSummary;
+  states: MapStatePoint[];
+  cities: MapCityPoint[];
+  topCities: MapCityPoint[];
+};
+
+const radiusOptions = [150, 300, 600, 1200];
+const daysBackOptions = [30, 90, 180, 365];
+const RadarLeafletMap = dynamic(
+  () => import("./radar-leaflet-map").then((module) => module.RadarLeafletMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[560px] items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-sm text-[#64748B]">
+        Carregando mapa...
+      </div>
+    )
+  }
+);
+
+const defaultResponse: RadarMapResponse = {
+  generatedAt: new Date(0).toISOString(),
+  summary: {
+    totalOpportunities: 0,
+    totalCities: 0,
+    totalStates: 0,
+    openSoon48h: 0,
+    totalEstimatedValue: 0,
+    radiusKm: 600,
+    referenceUf: null
+  },
+  states: [],
+  cities: [],
+  topCities: []
+};
+
+const radarPreferenceStorageKey = "licitacheck-radar-preferences";
+
+export function RadarMapPanel() {
+  const [isPending, startTransition] = useTransition();
+  const [states, setStates] = useState<BrazilState[]>([]);
+  const [query, setQuery] = useState("");
+  const [uf, setUf] = useState("");
+  const [city, setCity] = useState("");
+  const [radiusKm, setRadiusKm] = useState(600);
+  const [daysBack, setDaysBack] = useState(365);
+  const [somenteAbertas, setSomenteAbertas] = useState(true);
+  const [payload, setPayload] = useState<RadarMapResponse>(defaultResponse);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedCityKey, setSelectedCityKey] = useState<string | null>(null);
+
+  const visibleCities = useMemo(() => payload.cities.slice(0, 450), [payload.cities]);
+  const selectedCity = useMemo(
+    () => payload.cities.find((item) => item.key === selectedCityKey) ?? null,
+    [payload.cities, selectedCityKey]
+  );
+  const selectedCityOpportunities = useMemo(
+    () => (selectedCity ? resolveCityOpportunities(selectedCity) : []),
+    [selectedCity]
+  );
+
+  useEffect(() => {
+    void loadStates();
+    hydrateRadarPreferences();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    fetchMap();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function loadStates() {
+    try {
+      const response = await fetch("/api/locations/states", {
+        method: "GET",
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        return;
+      }
+
+      const data = (await response.json()) as {
+        states?: BrazilState[];
+      };
+      setStates(data.states ?? []);
+    } catch {
+      // ignore
+    }
+  }
+
+  function hydrateRadarPreferences() {
+    try {
+      const raw = window.localStorage.getItem(radarPreferenceStorageKey);
+      if (!raw) {
+        return;
+      }
+
+      const parsed = JSON.parse(raw) as {
+        city?: string;
+        ufs?: string[];
+      };
+
+      if (!city && typeof parsed.city === "string" && parsed.city.trim().length > 0) {
+        setCity(parsed.city.trim());
+      }
+
+      const firstUf =
+        Array.isArray(parsed.ufs) && parsed.ufs.length > 0 ? String(parsed.ufs[0]).toUpperCase() : "";
+      if (!uf && /^[A-Z]{2}$/.test(firstUf)) {
+        setUf(firstUf);
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  function fetchMap(next?: {
+    query?: string;
+    uf?: string;
+    city?: string;
+    radiusKm?: number;
+    daysBack?: number;
+    somenteAbertas?: boolean;
+  }) {
+    setError(null);
+
+    const effective = {
+      query: (next?.query ?? query).trim(),
+      uf: (next?.uf ?? uf).trim().toUpperCase(),
+      city: (next?.city ?? city).trim(),
+      radiusKm: next?.radiusKm ?? radiusKm,
+      daysBack: next?.daysBack ?? daysBack,
+      somenteAbertas: next?.somenteAbertas ?? somenteAbertas
+    };
+
+    const params = new URLSearchParams({
+      radiusKm: String(effective.radiusKm),
+      daysBack: String(effective.daysBack),
+      somenteAbertas: effective.somenteAbertas ? "1" : "0",
+      limit: "2800"
+    });
+
+    if (effective.query) {
+      params.set("query", effective.query);
+    }
+
+    if (effective.uf) {
+      params.set("uf", effective.uf);
+    }
+
+    if (effective.city) {
+      params.set("city", effective.city);
+    }
+
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/radar/map?${params.toString()}`, {
+          method: "GET",
+          cache: "no-store"
+        });
+
+        const data = (await response.json().catch(() => null)) as
+          | (RadarMapResponse & { error?: string })
+          | null;
+
+        if (!response.ok) {
+          setError(data?.error ?? "Falha ao carregar mapa de licitacoes.");
+          return;
+        }
+
+        setPayload(data as RadarMapResponse);
+        setSelectedCityKey((current) => {
+          if (current && (data as RadarMapResponse).cities.some((item) => item.key === current)) {
+            return current;
+          }
+
+          return (data as RadarMapResponse).topCities[0]?.key ?? null;
+        });
+      } catch {
+        setError("Falha de comunicacao ao carregar mapa de licitacoes.");
+      }
+    });
+  }
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    fetchMap();
+  }
+
+  function handleFocusUf(selectedUf: string) {
+    setUf(selectedUf);
+    fetchMap({
+      uf: selectedUf
+    });
+  }
+
+  return (
+    <div className="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)] xl:items-start">
+      <Card className="surface-strong self-start xl:sticky xl:top-4 xl:h-fit">
+        <CardContent className="space-y-3 pt-4">
+          <form className="space-y-3" onSubmit={handleSubmit}>
+            <div className="space-y-1.5">
+              <Label htmlFor="map-query" className="text-xs">
+                Palavra-chave
+              </Label>
+              <Input
+                id="map-query"
+                placeholder="Ex.: software, computador, vigilancia"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="map-uf" className="text-xs">
+                UF de referencia
+              </Label>
+              <select
+                id="map-uf"
+                className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                value={uf}
+                onChange={(event) => setUf(event.target.value)}
+              >
+                <option value="">Brasil inteiro</option>
+                {states.map((state) => (
+                  <option key={state.uf} value={state.uf}>
+                    {state.uf} - {state.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="map-city" className="text-xs">
+                Cidade preferencial (opcional)
+              </Label>
+              <Input
+                id="map-city"
+                placeholder="Ex.: Sao Paulo"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Raio tatico (aprox.)</Label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {radiusOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={cn(
+                      "rounded-lg border px-2 py-1.5 text-xs transition",
+                      radiusKm === option
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
+                    )}
+                    onClick={() => setRadiusKm(option)}
+                  >
+                    {option} km
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Janela de publicacao</Label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {daysBackOptions.map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    className={cn(
+                      "rounded-lg border px-2 py-1.5 text-xs transition",
+                      daysBack === option
+                        ? "border-primary/50 bg-primary/10 text-primary"
+                        : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
+                    )}
+                    onClick={() => setDaysBack(option)}
+                  >
+                    Ult. {option} dias
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2 rounded-xl border border-border/70 bg-secondary/20 px-3 py-2">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border-border"
+                checked={somenteAbertas}
+                onChange={(event) => setSomenteAbertas(event.target.checked)}
+              />
+              <span className="text-sm text-slate-700">
+                Apenas oportunidades em janela aberta.
+              </span>
+            </label>
+
+            <Button type="submit" className="w-full gap-2" disabled={isPending}>
+              {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              Atualizar mapa
+            </Button>
+          </form>
+
+          {error ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {error}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <div className="space-y-4">
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+          <MetricCard
+            label="Oportunidades"
+            value={String(payload.summary.totalOpportunities)}
+            hint="Base filtrada para o mapa"
+            tone="info"
+          />
+          <MetricCard
+            label="Cidades"
+            value={String(payload.summary.totalCities)}
+            hint="Municipios com oportunidades"
+            tone="neutral"
+          />
+          <MetricCard
+            label="UFs"
+            value={String(payload.summary.totalStates)}
+            hint="Cobertura geografica atual"
+            tone="neutral"
+          />
+          <MetricCard
+            label="Ate 48h"
+            value={String(payload.summary.openSoon48h)}
+            hint="Itens com janela critica"
+            tone={payload.summary.openSoon48h > 0 ? "warning" : "success"}
+          />
+          <MetricCard
+            label="Valor estimado"
+            value={formatCurrencyCompact(payload.summary.totalEstimatedValue)}
+            hint={`Raio ${payload.summary.radiusKm} km`}
+            tone="success"
+          />
+        </div>
+
+        <SectionCard
+          title="Mapa tatico de licitacoes"
+          subtitle={
+            payload.summary.referenceUf
+              ? `Proximidade aproximada a partir de ${payload.summary.referenceUf}.`
+              : "Visao nacional consolidada por cidade."
+          }
+        >
+          {isPending ? (
+            <div className="workspace-note flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Processando mapa...
+            </div>
+          ) : null}
+
+          {visibleCities.length === 0 && !isPending ? (
+            <EmptyState
+              icon={MapPin}
+              title="Sem pontos para exibir"
+              description="Ajuste os filtros para ampliar cobertura do mapa."
+            />
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_360px]">
+              <div className="space-y-3">
+                <div className="relative h-[560px] overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8FAFC]">
+                  <RadarLeafletMap
+                    cities={visibleCities as RadarLeafletCityPoint[]}
+                    selectedCityKey={selectedCityKey}
+                    onSelectCity={setSelectedCityKey}
+                  />
+                  <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm">
+                    {visibleCities.length} pontos exibidos
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <LegendItem tone="bg-cyan-400/80" label="Fluxo regular" />
+                  <LegendItem tone="bg-amber-400/80" label="Alto valor" />
+                  <LegendItem tone="bg-rose-500/80" label="Ate 48h" />
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                    Cidade em foco
+                  </p>
+                  {selectedCity ? (
+                    <div className="mt-2 space-y-2">
+                      <p className="text-base font-semibold text-[#0B0F1A]">
+                        {selectedCity.city}/{selectedCity.uf}
+                      </p>
+                      <p className="text-sm text-[#475467]">
+                        {selectedCity.count} oportunidades - {formatCurrencyCompact(selectedCity.totalEstimatedValue)}
+                      </p>
+                      <p className="text-xs text-[#64748B]">
+                        Proxima janela: {formatDeadline(selectedCity.nextDeadline)}
+                      </p>
+
+                      <div className="rounded-lg border border-[#E5E7EB] bg-white p-2.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+                          Oportunidades na cidade
+                        </p>
+                        <div className="mt-2 max-h-[230px] space-y-1.5 overflow-y-auto pr-1">
+                          {selectedCityOpportunities.map((entry) => (
+                            <Link
+                              key={entry.control}
+                              href={`/radar/detalhe?controle=${encodeURIComponent(entry.control)}`}
+                              className="block rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 transition hover:bg-white"
+                            >
+                              <p className="text-xs font-medium leading-5 text-[#0B0F1A] break-words">
+                                {entry.object ? truncateText(entry.object, 120) : `Controle ${entry.control}`}
+                              </p>
+                              <p className="mt-1 text-[11px] text-[#64748B]">
+                                {formatDeadline(entry.closingDate ?? entry.openingDate)} - {formatCurrencyCompact(entry.estimatedValue)}
+                              </p>
+                            </Link>
+                          ))}
+                        </div>
+                        {selectedCity.count > selectedCityOpportunities.length ? (
+                          <p className="mt-2 text-[11px] text-[#64748B]">
+                            Mostrando {selectedCityOpportunities.length} de {selectedCity.count} oportunidades desta cidade.
+                          </p>
+                        ) : null}
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Button asChild size="sm" variant="outline">
+                          <Link
+                            href={`/radar/detalhe?controle=${encodeURIComponent(
+                              selectedCityOpportunities[0]?.control ?? selectedCity.sampleControl
+                            )}`}
+                            className="gap-1.5"
+                          >
+                            Ver oportunidade
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleFocusUf(selectedCity.uf)}
+                        >
+                          Filtrar UF {selectedCity.uf}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-sm text-[#475467]">
+                      Clique em um ponto para abrir detalhes operacionais.
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-xl border border-[#E5E7EB] bg-white">
+                  <div className="border-b border-[#E5E7EB] px-3 py-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Top cidades
+                    </p>
+                  </div>
+                  <div className="max-h-[390px] space-y-1 overflow-y-auto p-2">
+                    {payload.topCities.map((cityPoint) => (
+                      <button
+                        key={cityPoint.key}
+                        type="button"
+                        className={cn(
+                          "w-full rounded-lg border px-2.5 py-2 text-left transition",
+                          selectedCityKey === cityPoint.key
+                            ? "border-primary/40 bg-primary/5"
+                            : "border-[#E5E7EB] bg-[#F8FAFC] hover:bg-white"
+                        )}
+                        onClick={() => setSelectedCityKey(cityPoint.key)}
+                      >
+                        <p className="text-sm font-semibold text-[#0B0F1A]">
+                          {cityPoint.city}/{cityPoint.uf}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#475467]">
+                          {cityPoint.count} oportunidades - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
+                        </p>
+                      </button>
+                    ))}
+                    {payload.topCities.length === 0 ? (
+                      <p className="px-2 py-2 text-sm text-[#64748B]">
+                        Nenhuma cidade encontrada com os filtros atuais.
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                    UFs com maior volume
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {payload.states.slice(0, 6).map((statePoint) => (
+                      <button
+                        key={statePoint.uf}
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 text-left hover:bg-white"
+                        onClick={() => handleFocusUf(statePoint.uf)}
+                      >
+                        <span className="flex items-center gap-2 text-sm text-[#0B0F1A]">
+                          <Target className="h-3.5 w-3.5 text-[#2563EB]" />
+                          {statePoint.uf}
+                        </span>
+                        <span className="text-xs font-semibold text-[#475467]">
+                          {statePoint.count} itens
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </SectionCard>
+      </div>
+    </div>
+  );
+}
+
+function truncateText(value: string, maxLength: number) {
+  const normalized = value.trim();
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, Math.max(1, maxLength - 1)).trimEnd()}...`;
+}
+
+function resolveCityOpportunities(city: MapCityPoint) {
+  if (Array.isArray(city.opportunities) && city.opportunities.length > 0) {
+    return city.opportunities;
+  }
+
+  return [
+    {
+      control: city.sampleControl,
+      object: city.sampleObject,
+      agency: city.sampleAgency,
+      openingDate: null,
+      closingDate: city.nextDeadline,
+      estimatedValue: city.totalEstimatedValue
+    }
+  ];
+}
+
+function formatCurrencyCompact(value: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value) || value <= 0) {
+    return "Sem valor";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 0,
+    notation: value >= 1_000_000 ? "compact" : "standard"
+  }).format(value);
+}
+
+function formatDeadline(value: string | null) {
+  if (!value) {
+    return "Sem data consolidada";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Sem data consolidada";
+  }
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
+}
+
+function LegendItem({
+  tone,
+  label
+}: {
+  tone: string;
+  label: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs text-[#475467]">
+      <span className={cn("inline-flex h-2.5 w-2.5 rounded-full", tone)} />
+      {label}
+    </span>
+  );
+}

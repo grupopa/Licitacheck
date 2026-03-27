@@ -1,24 +1,25 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowRight,
   Building2,
+  type LucideIcon,
   ExternalLink,
   Filter,
-  Gauge,
   LayoutGrid,
   ListOrdered,
   Loader2,
   MapPin,
+  Clock3,
   Rows3,
   Search,
-  ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
+  CheckCircle2,
   Star,
-  Zap
+  X,
 } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -27,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
+import { formatCnpj } from "@/lib/cnpj";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +55,22 @@ type RadarSearchResponse = {
   total: number;
   page: number;
   pageSize: number;
+  ai?: {
+    interpretation?: {
+      source: "deterministic" | "ai";
+      queryTerms: string | null;
+      uf: string | null;
+      city: string | null;
+      modality: string | null;
+      somenteAbertas: boolean;
+      confidence: number | null;
+      rationale: string | null;
+    } | null;
+    rerank?: {
+      source: "deterministic" | "ai";
+      topSignals: string[];
+    } | null;
+  } | null;
 };
 
 type RadarPreferences = {
@@ -61,6 +79,36 @@ type RadarPreferences = {
   modalities: string[];
   city: string;
   daysBack: number;
+};
+
+type RadarBusinessProfile = {
+  cnpj: string;
+  companyName: string | null;
+  tradeName: string | null;
+  primaryCnaeCode: string | null;
+  primaryCnaeDescription: string | null;
+  secondaryCnaeDescriptions: string[];
+  keywordHints: string[];
+  locationCity?: string | null;
+  locationUf?: string | null;
+  warning?: string | null;
+  lastCnpjSyncAt?: string | null;
+};
+
+type RadarPreferencesPayload = {
+  preferences?: Partial<RadarPreferences>;
+  businessProfile?: RadarBusinessProfile | null;
+};
+
+type RadarMagicResponse = {
+  ok?: boolean;
+  error?: string;
+  preferences?: Partial<RadarPreferences>;
+  businessProfile?: RadarBusinessProfile | null;
+  preview?: {
+    total: number;
+    count: number;
+  };
 };
 
 type FilterMode =
@@ -72,6 +120,7 @@ type FilterMode =
   | "preferencias";
 
 type RadarSortOption =
+  | "relevance"
   | "recent"
   | "oldest"
   | "opening_soon"
@@ -81,6 +130,8 @@ type RadarSortOption =
   | "agency_az";
 
 type RadarViewMode = "grid" | "list";
+type RadarResultScope = "all" | "saved" | "rejected";
+type RadarQuickPreset = "all" | "open" | "critical" | "high_value" | "without_value";
 
 type RadarSearchSnapshot = {
   query: string;
@@ -101,7 +152,7 @@ const defaultState: RadarSearchResponse = {
   items: [],
   total: 0,
   page: 1,
-  pageSize: 12
+  pageSize: 30
 };
 
 const defaultPreferences: RadarPreferences = {
@@ -113,6 +164,7 @@ const defaultPreferences: RadarPreferences = {
 };
 
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
+const REJECTED_STORAGE_KEY = "licitacheck-radar-rejected";
 const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 const VIEW_MODE_STORAGE_KEY = "licitacheck-radar-view-mode";
 const radarModalityOptions = [
@@ -145,6 +197,7 @@ const filterMenu: Array<{
 ];
 
 const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
+  { value: "relevance", label: "Relevancia da busca" },
   { value: "recent", label: "Mais recente primeiro" },
   { value: "oldest", label: "Mais antiga primeiro" },
   { value: "opening_soon", label: "Abertura mais proxima" },
@@ -157,8 +210,8 @@ const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [isImporting, startImportTransition] = useTransition();
   const [isSavingPreferences, startSavingPreferences] = useTransition();
+  const [isApplyingMagicPreferences, startApplyingMagicPreferences] = useTransition();
   const [states, setStates] = useState<BrazilState[]>([]);
   const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
   const [isLoadingCities, setIsLoadingCities] = useState(false);
@@ -175,16 +228,28 @@ export function RadarOpportunitiesPanel() {
   const daysBack = "365";
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
-  const [sortBy, setSortBy] = useState<RadarSortOption>("recent");
+  const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
   const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
+  const [resultScope, setResultScope] = useState<RadarResultScope>("all");
+  const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("all");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultState);
   const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
+  const [rejected, setRejected] = useState<Record<string, RadarOpportunity>>({});
   const [preferences, setPreferences] = useState<RadarPreferences>(defaultPreferences);
+  const [businessProfile, setBusinessProfile] = useState<RadarBusinessProfile | null>(null);
+  const [magicCnpj, setMagicCnpj] = useState("");
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [aiSearchSummary, setAiSearchSummary] = useState<string | null>(null);
+  const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
-  const [importingControl, setImportingControl] = useState<string | null>(null);
+  const [importingControls, setImportingControls] = useState<Record<string, true>>({});
+  const [rotationOffset, setRotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
+  const [bootstrapSearchCompleted, setBootstrapSearchCompleted] = useState(false);
+  const [showCnpjOnboarding, setShowCnpjOnboarding] = useState(false);
+  const [onboardingError, setOnboardingError] = useState<string | null>(null);
+  const [cnpjProgressStep, setCnpjProgressStep] = useState(0);
 
   const favoriteItems = useMemo(
     () =>
@@ -193,33 +258,89 @@ export function RadarOpportunitiesPanel() {
       ),
     [favorites]
   );
+  const rejectedItems = useMemo(
+    () =>
+      Object.values(rejected).sort(
+        (left, right) => getReferenceTimestamp(right) - getReferenceTimestamp(left)
+      ),
+    [rejected]
+  );
 
   const isTop50Mode = filterMode === "top50";
+  const searchItems = isTop50Mode ? response.items.slice(0, 50) : response.items;
+  const savedItems = useMemo(
+    () => favoriteItems.filter((item) => !rejected[item.numeroControlePncp]),
+    [favoriteItems, rejected]
+  );
+  const allItems = useMemo(
+    () =>
+      (filterMode === "favoritos" ? favoriteItems : searchItems).filter(
+        (item) => !rejected[item.numeroControlePncp]
+      ),
+    [favoriteItems, filterMode, rejected, searchItems]
+  );
   const visibleItems =
-    filterMode === "favoritos"
-      ? favoriteItems
-      : isTop50Mode
-        ? response.items.slice(0, 50)
-        : response.items;
+    resultScope === "saved" ? savedItems : resultScope === "rejected" ? rejectedItems : allItems;
+  const quickFilteredItems = useMemo(
+    () => visibleItems.filter((item) => matchQuickPreset(item, quickPreset)),
+    [quickPreset, visibleItems]
+  );
+  const allItemsTotal =
+    filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
-    filterMode === "favoritos"
-      ? favoriteItems.length
-      : isTop50Mode
-        ? visibleItems.length
-        : response.total;
+    resultScope === "all"
+      ? allItemsTotal
+      : resultScope === "saved"
+        ? savedItems.length
+        : rejectedItems.length;
   const pageSize = isTop50Mode ? 50 : response.pageSize;
   const sortedVisibleItems = useMemo(
-    () => sortRadarItems(visibleItems, sortBy),
-    [sortBy, visibleItems]
+    () =>
+      sortRadarItems(
+        quickFilteredItems,
+        sortBy,
+        resultScope === "all" && filterMode !== "favoritos" && Boolean(response.ai?.rerank)
+      ),
+    [filterMode, quickFilteredItems, response.ai?.rerank, resultScope, sortBy]
   );
+  const renderItems = useMemo(() => {
+    const shouldRotate =
+      resultScope === "all" &&
+      filterMode !== "favoritos" &&
+      quickPreset === "all" &&
+      sortBy === "relevance";
+
+    if (!shouldRotate) {
+      return sortedVisibleItems;
+    }
+
+    return rotateRadarItems(sortedVisibleItems, rotationOffset);
+  }, [filterMode, quickPreset, resultScope, rotationOffset, sortBy, sortedVisibleItems]);
+  const displayedCount = sortedVisibleItems.length;
+  const quickPresetCounts = useMemo(
+    () => ({
+      all: visibleItems.length,
+      open: visibleItems.filter((item) => matchQuickPreset(item, "open")).length,
+      critical: visibleItems.filter((item) => matchQuickPreset(item, "critical")).length,
+      high_value: visibleItems.filter((item) => matchQuickPreset(item, "high_value")).length,
+      without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length
+    }),
+    [visibleItems]
+  );
+  const canPaginateResults =
+    resultScope === "all" &&
+    filterMode !== "favoritos" &&
+    !isTop50Mode &&
+    quickPreset === "all" &&
+    allItemsTotal > pageSize;
 
   const totalPages = useMemo(() => {
     if (pageSize <= 0) {
       return 1;
     }
 
-    return Math.max(1, Math.ceil(visibleTotal / pageSize));
-  }, [pageSize, visibleTotal]);
+    return Math.max(1, Math.ceil(allItemsTotal / pageSize));
+  }, [allItemsTotal, pageSize]);
   const availablePages = useMemo(
     () => Array.from({ length: totalPages }, (_, index) => index + 1),
     [totalPages]
@@ -238,6 +359,42 @@ export function RadarOpportunitiesPanel() {
       .slice(0, 80);
   }, [city, citySuggestions]);
 
+  const hasSavedPreferenceSignal = useMemo(() => {
+    return Boolean(
+      preferences.keywords.trim() ||
+        preferences.city.trim() ||
+        preferences.ufs.length > 0 ||
+        preferences.modalities.length > 0
+    );
+  }, [preferences]);
+
+  const hasRegisteredBusinessCnpj = useMemo(() => {
+    const digits = String(businessProfile?.cnpj ?? "").replace(/\D/g, "");
+    return digits.length === 14;
+  }, [businessProfile?.cnpj]);
+
+  useEffect(() => {
+    if (!showCnpjOnboarding) {
+      setCnpjProgressStep(0);
+      return;
+    }
+
+    if (!isApplyingMagicPreferences) {
+      return;
+    }
+
+    setCnpjProgressStep(1);
+    const timer1 = window.setTimeout(() => setCnpjProgressStep(2), 550);
+    const timer2 = window.setTimeout(() => setCnpjProgressStep(3), 1250);
+    const timer3 = window.setTimeout(() => setCnpjProgressStep(4), 2150);
+
+    return () => {
+      window.clearTimeout(timer1);
+      window.clearTimeout(timer2);
+      window.clearTimeout(timer3);
+    };
+  }, [showCnpjOnboarding, isApplyingMagicPreferences]);
+
   useEffect(() => {
     void loadStates();
 
@@ -253,6 +410,11 @@ export function RadarOpportunitiesPanel() {
         setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
       }
 
+      const rawRejected = window.localStorage.getItem(REJECTED_STORAGE_KEY);
+      if (rawRejected) {
+        setRejected(JSON.parse(rawRejected) as Record<string, RadarOpportunity>);
+      }
+
       const rawViewMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
       if (rawViewMode === "grid" || rawViewMode === "list") {
         setViewMode(rawViewMode);
@@ -266,6 +428,10 @@ export function RadarOpportunitiesPanel() {
   }, []);
 
   useEffect(() => {
+    if (!bootstrapSearchCompleted) {
+      return;
+    }
+
     if (filterMode === "favoritos") {
       return;
     }
@@ -277,6 +443,32 @@ export function RadarOpportunitiesPanel() {
     fetchRadarData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filterMode, preferencesLoaded]);
+
+  useEffect(() => {
+    if (!preferencesLoaded || bootstrapSearchCompleted) {
+      return;
+    }
+
+    if (!hasRegisteredBusinessCnpj) {
+      setShowCnpjOnboarding(true);
+    }
+
+    if (hasSavedPreferenceSignal) {
+      fetchRadarData(1, {
+        filterMode: "preferencias",
+        query: preferences.keywords.trim(),
+        city: preferences.city.trim(),
+        daysBack: String(preferences.daysBack || 365),
+        ufs: preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean),
+        modalities: preferences.modalities.map((value) => value.trim()).filter(Boolean)
+      });
+    } else {
+      fetchRadarData(1);
+    }
+
+    setBootstrapSearchCompleted(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferencesLoaded, bootstrapSearchCompleted, hasRegisteredBusinessCnpj, hasSavedPreferenceSignal]);
 
   useEffect(() => {
     const shouldSearchCities = filterMode === "cidade" && /^[A-Z]{2}$/.test(uf.trim().toUpperCase());
@@ -349,11 +541,16 @@ export function RadarOpportunitiesPanel() {
         return;
       }
 
-      const payload = (await result.json()) as { preferences?: Partial<RadarPreferences> };
+      const payload = (await result.json()) as RadarPreferencesPayload;
       const data = payload.preferences;
       const normalized = normalizeRadarPreferences(data);
       setPreferences(normalized);
       persistPreferencesLocally(normalized);
+      setBusinessProfile(payload.businessProfile ?? null);
+
+      if (payload.businessProfile?.cnpj) {
+        setMagicCnpj(formatCnpj(payload.businessProfile.cnpj));
+      }
     } catch {
       // keep defaults
     } finally {
@@ -422,6 +619,8 @@ export function RadarOpportunitiesPanel() {
   ) {
     setError(null);
     setNotice(null);
+    setAiSearchSummary(null);
+    setAiSearchSignals([]);
 
     const selectedPage = customPage ?? page;
     const mode = overrides?.filterMode ?? filterMode;
@@ -478,7 +677,7 @@ export function RadarOpportunitiesPanel() {
     params.set("somenteAbertas", snapshot.somenteAbertas ? "1" : "0");
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
-    params.set("pageSize", mode === "top50" ? "50" : "12");
+    params.set("pageSize", mode === "top50" ? "50" : "30");
 
     startTransition(async () => {
       try {
@@ -490,29 +689,41 @@ export function RadarOpportunitiesPanel() {
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
           setError(payload?.error ?? "Falha ao carregar oportunidades do Radar.");
+          setAiSearchSummary(null);
+          setAiSearchSignals([]);
           return;
         }
 
         const payload = (await result.json()) as RadarSearchResponse;
         setResponse(payload);
+        setRotationOffset(Math.floor(Math.random() * 10_000));
+        const aiFeedback = summarizeRadarAiFeedback(payload.ai);
+        setAiSearchSummary(aiFeedback.summary);
+        setAiSearchSignals(aiFeedback.signals);
       } catch {
         setError("Falha de comunicacao ao buscar oportunidades na base oficial.");
+        setAiSearchSummary(null);
+        setAiSearchSignals([]);
       }
     });
   }
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setQuickPreset("all");
 
     if (filterMode === "favoritos") {
+      setResultScope("saved");
       return;
     }
 
     if (filterMode === "preferencias") {
+      setResultScope("all");
       applyPreferencesSearch();
       return;
     }
 
+    setResultScope("all");
     setPage(1);
     fetchRadarData(1);
   }
@@ -527,7 +738,21 @@ export function RadarOpportunitiesPanel() {
     }
   }
 
+  function updateRejected(next: Record<string, RadarOpportunity>) {
+    setRejected(next);
+
+    try {
+      window.localStorage.setItem(REJECTED_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage failures
+    }
+  }
+
   function toggleFavorite(item: RadarOpportunity) {
+    if (rejected[item.numeroControlePncp]) {
+      return;
+    }
+
     const next = { ...favorites };
 
     if (next[item.numeroControlePncp]) {
@@ -543,12 +768,42 @@ export function RadarOpportunitiesPanel() {
     return Boolean(favorites[control]);
   }
 
+  function toggleRejected(item: RadarOpportunity) {
+    const next = { ...rejected };
+
+    if (next[item.numeroControlePncp]) {
+      delete next[item.numeroControlePncp];
+      updateRejected(next);
+      return;
+    }
+
+    next[item.numeroControlePncp] = item;
+    updateRejected(next);
+
+    if (favorites[item.numeroControlePncp]) {
+      const nextFavorites = { ...favorites };
+      delete nextFavorites[item.numeroControlePncp];
+      updateFavorites(nextFavorites);
+    }
+  }
+
+  function isRejected(control: string) {
+    return Boolean(rejected[control]);
+  }
+
   function handleSelectMode(mode: FilterMode) {
     setImportError(null);
     setError(null);
     setNotice(null);
+    setAiSearchSummary(null);
+    setAiSearchSignals([]);
     setFilterMode(mode);
+    setQuickPreset("all");
     setPage(1);
+
+    if (mode === "favoritos") {
+      setResultScope("saved");
+    }
 
     if (mode === "preferencias") {
       if (preferencesLoaded) {
@@ -591,6 +846,8 @@ export function RadarOpportunitiesPanel() {
       return;
     }
 
+    setResultScope("all");
+    setQuickPreset("all");
     setPage(1);
     fetchRadarData(1, { filterMode: "preferencias" });
   }
@@ -634,11 +891,113 @@ export function RadarOpportunitiesPanel() {
     });
   }
 
-  function handleImport(item: RadarOpportunity) {
-    setImportError(null);
-    setImportingControl(item.numeroControlePncp);
+  function applyMagicPreferences(
+    autoSearch: boolean,
+    options?: {
+      silent?: boolean;
+      keepCurrentMode?: boolean;
+      onSuccess?: () => void;
+    }
+  ) {
+    const trimmedCnpj = magicCnpj.trim();
 
-    startImportTransition(async () => {
+    const setMagicError = (message: string) => {
+      if (showCnpjOnboarding) {
+        setOnboardingError(message);
+      }
+      setError(message);
+    };
+
+    if (!trimmedCnpj) {
+      setMagicError("Informe um CNPJ para gerar preferencias por CNAE.");
+      return;
+    }
+
+    setOnboardingError(null);
+    setError(null);
+    if (!options?.silent) {
+      setNotice(null);
+    }
+    setAiSearchSummary(null);
+    setAiSearchSignals([]);
+
+    startApplyingMagicPreferences(async () => {
+      try {
+        const result = await fetch("/api/radar/preferences/magic", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            cnpj: trimmedCnpj,
+            apply: true,
+            daysBack: preferences.daysBack
+          })
+        });
+
+        const payload = (await result.json().catch(() => null)) as RadarMagicResponse | null;
+        if (!result.ok) {
+          setMagicError(payload?.error ?? "Falha ao gerar preferencias por CNPJ.");
+          return;
+        }
+
+        const normalized = normalizeRadarPreferences(payload?.preferences ?? defaultPreferences);
+        setPreferences(normalized);
+        persistPreferencesLocally(normalized);
+        setPreferencesLoaded(true);
+        setBusinessProfile(payload?.businessProfile ?? null);
+
+        if (payload?.businessProfile?.cnpj) {
+          setMagicCnpj(formatCnpj(payload.businessProfile.cnpj));
+        }
+
+        const previewTotal = payload?.preview?.total ?? 0;
+        if (!options?.silent) {
+          setNotice(
+            previewTotal > 0
+              ? `Preferencias por CNAE aplicadas. ${previewTotal} oportunidades encontradas na base atual.`
+              : "Preferencias por CNAE aplicadas. Ajuste filtros para ampliar o resultado."
+          );
+        }
+
+        if (autoSearch) {
+          if (!options?.keepCurrentMode) {
+            setFilterMode("preferencias");
+          }
+          setResultScope("all");
+          setQuickPreset("all");
+          setPage(1);
+          fetchRadarData(1, {
+            filterMode: "preferencias",
+            query: normalized.keywords,
+            city: normalized.city,
+            daysBack: String(normalized.daysBack),
+            ufs: normalized.ufs,
+            modalities: normalized.modalities
+          });
+        }
+
+        setBootstrapSearchCompleted(true);
+        options?.onSuccess?.();
+      } catch {
+        setMagicError("Falha de comunicacao ao aplicar preferencias por CNPJ.");
+      }
+    });
+  }
+
+  function handleImport(item: RadarOpportunity) {
+    const control = item.numeroControlePncp;
+    if (importingControls[control]) {
+      return;
+    }
+
+    setImportError(null);
+    setImportingControls((current) => ({
+      ...current,
+      [control]: true
+    }));
+
+    (async () => {
       try {
         const result = await fetch("/api/radar/import", {
           method: "POST",
@@ -646,7 +1005,7 @@ export function RadarOpportunitiesPanel() {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            numeroControlePncp: item.numeroControlePncp
+            numeroControlePncp: control
           })
         });
 
@@ -657,18 +1016,67 @@ export function RadarOpportunitiesPanel() {
         }
 
         const payload = (await result.json()) as { analysisId: string };
-        router.push(`/analyses/${payload.analysisId}`);
+        const aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
+          method: "POST"
+        });
+
+        if (!aiResult.ok) {
+          const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
+          setImportError(
+            aiPayload?.error ??
+              "Oportunidade importada, mas houve falha ao gerar o relatorio IA."
+          );
+          router.push(`/opportunities/${payload.analysisId}`);
+          router.refresh();
+          return;
+        }
+
+        router.push(`/opportunities/${payload.analysisId}/report`);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicacao ao importar oportunidade.");
+        setImportError("Falha de comunicacao ao importar e gerar relatorio IA.");
       } finally {
-        setImportingControl(null);
+        setImportingControls((current) => {
+          if (!current[control]) {
+            return current;
+          }
+
+          const next = { ...current };
+          delete next[control];
+          return next;
+        });
       }
-    });
+    })();
   }
 
+  const resultScopeTabs: Array<{ key: RadarResultScope; label: string; count: number }> = [
+    { key: "all", label: "Todas", count: allItemsTotal },
+    { key: "saved", label: "Salvas", count: savedItems.length },
+    { key: "rejected", label: "Rejeitadas", count: rejectedItems.length }
+  ];
+  const quickPresetTabs: Array<{ key: RadarQuickPreset; label: string; count: number }> = [
+    { key: "all", label: "Tudo", count: quickPresetCounts.all },
+    { key: "open", label: "Em prazo", count: quickPresetCounts.open },
+    { key: "critical", label: "Ate 48h", count: quickPresetCounts.critical },
+    { key: "high_value", label: "Alto valor", count: quickPresetCounts.high_value },
+    { key: "without_value", label: "Sem valor", count: quickPresetCounts.without_value }
+  ];
+  const onboardingSteps = [
+    "Validando CNPJ",
+    "Buscando dados da empresa",
+    "Lendo CNAEs e gerando palavras-chave",
+    "Salvando preferencias automaticamente"
+  ];
+  const onboardingCompleted = cnpjProgressStep >= onboardingSteps.length + 1;
+  const onboardingProgressPercent = onboardingCompleted
+    ? 100
+    : cnpjProgressStep > 0
+      ? Math.min(92, cnpjProgressStep * 24)
+      : 0;
+
   return (
-    <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+    <>
+      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
       <Card className="surface-strong xl:sticky xl:top-20 xl:h-fit">
         <CardContent className="space-y-3 pt-4">
           <div className="space-y-1">
@@ -825,6 +1233,66 @@ export function RadarOpportunitiesPanel() {
 
             {filterMode === "preferencias" ? (
               <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
+                <div className="space-y-2 rounded-xl border border-border/70 bg-white/80 p-2.5">
+                  <Label htmlFor="pref-cnpj" className="text-xs">
+                    CNPJ da empresa (modo automatico por CNAE)
+                  </Label>
+                  <Input
+                    id="pref-cnpj"
+                    placeholder="00.000.000/0000-00"
+                    value={magicCnpj}
+                    onChange={(event) => setMagicCnpj(event.target.value)}
+                  />
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full"
+                      disabled={isApplyingMagicPreferences}
+                      onClick={() => applyMagicPreferences(false)}
+                    >
+                      {isApplyingMagicPreferences ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : null}
+                      Gerar por CNAE
+                    </Button>
+                    <Button
+                      type="button"
+                      className="w-full"
+                      disabled={isApplyingMagicPreferences}
+                      onClick={() => applyMagicPreferences(true)}
+                    >
+                      {isApplyingMagicPreferences ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : null}
+                      Aplicar e buscar
+                    </Button>
+                  </div>
+
+                  {businessProfile ? (
+                    <div className="rounded-lg border border-border/70 bg-secondary/20 px-2.5 py-2">
+                      <p className="text-xs font-semibold text-slate-800">
+                        {businessProfile.tradeName ||
+                          businessProfile.companyName ||
+                          "Empresa vinculada ao CNPJ"}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        CNAE principal:{" "}
+                        {businessProfile.primaryCnaeDescription || "Nao identificado"}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        Keywords geradas: {businessProfile.keywordHints.length}
+                        {businessProfile.locationUf
+                          ? ` Â· UF base ${businessProfile.locationUf}`
+                          : ""}
+                      </p>
+                      {businessProfile.warning ? (
+                        <p className="mt-1 text-[11px] text-amber-700">{businessProfile.warning}</p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+
                 <Label htmlFor="pref-keywords" className="text-xs">
                   Palavras-chave
                 </Label>
@@ -979,7 +1447,34 @@ export function RadarOpportunitiesPanel() {
             <CardTitle className="mt-1 truncate text-2xl">Oportunidades</CardTitle>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <p className="text-sm text-muted-foreground">{visibleTotal} itens</p>
+            <div className="inline-flex items-center rounded-full border border-border/70 bg-white p-1">
+              {resultScopeTabs.map((tab) => {
+                const active = resultScope === tab.key;
+
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition",
+                      active
+                        ? "bg-primary text-primary-foreground shadow-soft"
+                        : "text-slate-700 hover:bg-secondary/50"
+                    )}
+                    onClick={() => setResultScope(tab.key)}
+                  >
+                    {tab.label}{" "}
+                    <span className={cn("ml-1", active ? "text-primary-foreground/85" : "text-muted-foreground")}>
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {displayedCount} exibidos
+              {visibleTotal !== displayedCount ? ` de ${visibleTotal}` : ""}
+            </p>
             <Button
               type="button"
               variant="outline"
@@ -1020,45 +1515,64 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
-          <div className="grid gap-2 rounded-[16px] border border-border/70 bg-secondary/20 p-3 md:grid-cols-2 xl:grid-cols-4">
-            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
-              <Link href="/opportunities/new">
-                <Zap className="h-3.5 w-3.5" />
-                Enviar edital rapido
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="justify-start gap-2"
-              onClick={() => handleSelectMode("preferencias")}
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Aplicar preferencias
-            </Button>
-            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
-              <Link href="/opportunities">
-                <Gauge className="h-3.5 w-3.5" />
-                Pipeline de oportunidades
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="sm" className="justify-start gap-2">
-              <Link href="/dashboard">
-                <ArrowRight className="h-3.5 w-3.5" />
-                Voltar ao dashboard
-              </Link>
-            </Button>
+          {aiSearchSummary ? (
+            <div className="rounded-xl border border-blue-300/70 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+              {aiSearchSummary}
+            </div>
+          ) : null}
+
+          {aiSearchSignals.length > 0 ? (
+            <div className="rounded-xl border border-border/70 bg-white px-3 py-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Sinais de relevancia
+              </p>
+              <div className="mt-2 space-y-1">
+                {aiSearchSignals.map((signal, index) => (
+                  <p key={`${signal}-${index}`} className="text-sm text-slate-700">
+                    {signal}
+                  </p>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {quickPresetTabs.map((tab) => {
+              const active = quickPreset === tab.key;
+
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  className={cn(
+                    "inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                    active
+                      ? "border-primary/40 bg-primary/10 text-primary"
+                      : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                  )}
+                  onClick={() => setQuickPreset(tab.key)}
+                >
+                  {tab.label}
+                  <span className="ml-1 text-[11px] text-muted-foreground">{tab.count}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {sortedVisibleItems.length === 0 && !isPending ? (
+          {renderItems.length === 0 && !isPending ? (
             <EmptyState
               icon={Filter}
               title="Nenhuma oportunidade encontrada"
               description={
-                filterMode === "favoritos"
+                resultScope === "saved"
                   ? "Voce ainda nao marcou oportunidades favoritas."
-                  : "Ajuste filtros para ampliar a busca."
+                  : resultScope === "rejected"
+                    ? "Nenhuma oportunidade foi marcada como rejeitada."
+                    : quickPreset !== "all"
+                      ? "Nenhuma oportunidade corresponde ao filtro rapido selecionado."
+                    : filterMode === "favoritos"
+                      ? "Voce ainda nao marcou oportunidades favoritas."
+                      : "Ajuste filtros para ampliar a busca."
               }
             />
           ) : null}
@@ -1066,15 +1580,21 @@ export function RadarOpportunitiesPanel() {
           <div
             className={cn(
               "gap-3",
-              viewMode === "grid" ? "grid lg:grid-cols-2 2xl:grid-cols-3" : "flex flex-col"
+              viewMode === "grid"
+                ? "grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                : "flex flex-col"
             )}
           >
-            {sortedVisibleItems.map((item) => {
+            {renderItems.map((item) => {
               const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
               const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}`;
-              const priorityScore = computeOpportunityPriorityScore(item);
               const riskSignal = computeOpportunityRiskSignal(item);
+              const editalReference = formatRadarEditalReference(item);
+              const isCardGrid = viewMode === "grid";
+              const isFavoriteItem = isFavorite(item.numeroControlePncp);
+              const isRejectedItem = isRejected(item.numeroControlePncp);
+              const isCurrentImporting = Boolean(importingControls[item.numeroControlePncp]);
 
               if (!safePncpUrl) {
                 return null;
@@ -1083,115 +1603,181 @@ export function RadarOpportunitiesPanel() {
               return (
                 <article
                   key={item.numeroControlePncp}
-                  className="rounded-[18px] border border-border/70 bg-white/85 p-4"
-                >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {item.modality ?? "Modalidade nao informada"}
-                    </p>
-                    <a
-                      href={detailHref}
-                      className="mt-1 line-clamp-2 block text-lg font-semibold text-slate-900 transition hover:text-primary"
-                    >
-                      {formatRadarEditalTitle(item)}
-                    </a>
-                  </div>
-
-                  <button
-                    type="button"
-                    aria-label={
-                      isFavorite(item.numeroControlePncp)
-                        ? "Remover dos favoritos"
-                        : "Adicionar aos favoritos"
-                    }
-                    className={cn(
-                      "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition",
-                      isFavorite(item.numeroControlePncp)
-                        ? "border-amber-300 bg-amber-50 text-amber-700"
-                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
-                    )}
-                    onClick={() => toggleFavorite(item)}
-                  >
-                    <Star
-                      className={cn(
-                        "h-4 w-4",
-                        isFavorite(item.numeroControlePncp) && "fill-amber-500 text-amber-600"
-                      )}
-                    />
-                  </button>
-                </div>
-
-                <p className="mt-2 line-clamp-1 text-sm text-muted-foreground">{item.agency}</p>
-
-                <p
                   className={cn(
-                    "mt-2 text-sm leading-6 text-slate-700",
-                    viewMode === "grid" ? "line-clamp-2" : "line-clamp-3"
+                    "rounded-[14px] border p-3 transition",
+                    isCardGrid
+                      ? "min-h-[176px] border-border/70 bg-white shadow-sm"
+                      : "min-h-[198px] border-border/70 bg-white/90"
                   )}
                 >
-                  {item.objectSummary || item.caseName || "Objeto nao informado no retorno publico."}
-                </p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p
+                      className={cn(
+                        "line-clamp-1 min-w-0 text-[10px] font-semibold uppercase tracking-[0.14em]",
+                        "text-muted-foreground"
+                      )}
+                    >
+                      {(item.modality ?? "Modalidade nao informada").toUpperCase()} - {editalReference}
+                    </p>
 
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <SignalBadge
-                    label={`Score ${priorityScore}/100`}
-                    tone={priorityScore >= 80 ? "success" : priorityScore >= 60 ? "warning" : "danger"}
-                  />
-                  <SignalBadge
-                    label={`Risco ${riskSignal.level}`}
-                    tone={
-                      riskSignal.level === "ALTO"
-                        ? "danger"
-                        : riskSignal.level === "MEDIO"
-                          ? "warning"
-                          : "success"
-                    }
-                    icon={ShieldAlert}
-                  />
-                  <SignalBadge label={riskSignal.reason} tone="neutral" />
-                </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={
+                          isFavoriteItem
+                            ? "Remover dos favoritos"
+                            : "Adicionar aos favoritos"
+                        }
+                        className={cn(
+                          "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
+                          isFavoriteItem
+                            ? "border-amber-300 bg-amber-50 text-amber-700"
+                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
+                        )}
+                        onClick={() => toggleFavorite(item)}
+                        disabled={isRejectedItem}
+                      >
+                        <Star
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            isFavoriteItem && "fill-amber-500 text-amber-600"
+                          )}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={
+                          isRejectedItem
+                            ? "Remover da lista de rejeitadas"
+                            : "Marcar como rejeitada"
+                        }
+                        className={cn(
+                          "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
+                          isRejectedItem
+                            ? "border-rose-300 bg-rose-50 text-rose-700"
+                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
+                        )}
+                        onClick={() => toggleRejected(item)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2 text-sm">
-                  <MiniMeta label="Local" value={formatLocation(item.city, item.uf)} />
-                  <MiniMeta label="Abertura" value={formatCompactDate(item.openingAt)} />
-                  <MiniMeta label="Valor" value={formatCurrency(item.estimatedValue)} />
-                  <MiniMeta label="Controle" value={item.numeroControlePncp} />
-                </div>
+                  <a
+                    href={detailHref}
+                    className={cn(
+                      "mt-1.5 block line-clamp-2 text-sm font-medium leading-5 transition",
+                      "text-slate-900 hover:text-primary"
+                    )}
+                  >
+                    {formatRadarCardObject(item)}
+                  </a>
 
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button asChild variant="outline" size="sm">
+                  <p
+                    className={cn(
+                      "mt-1.5 line-clamp-1 text-sm",
+                      "text-muted-foreground"
+                    )}
+                  >
+                    {item.agency || "Orgao nao informado"}
+                  </p>
+
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 text-xs",
+                        "text-slate-700"
+                      )}
+                    >
+                      <MapPin
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          "text-muted-foreground"
+                        )}
+                      />
+                      {formatLocation(item.city, item.uf)}
+                    </span>
+                    <span className="text-[13px] font-semibold text-emerald-700">
+                      {formatCurrency(item.estimatedValue)}
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1 text-xs",
+                        "text-slate-700"
+                      )}
+                    >
+                      <Clock3
+                        className={cn(
+                          "h-3.5 w-3.5",
+                          "text-muted-foreground"
+                        )}
+                      />
+                      Disputa {formatDisputeDate(item)}
+                    </span>
+                    <SignalBadge
+                      label={`Risco ${riskSignal.level}`}
+                      tone={
+                        riskSignal.level === "ALTO"
+                          ? "danger"
+                          : riskSignal.level === "MEDIO"
+                            ? "warning"
+                            : "success"
+                      }
+                    />
+                  </div>
+
+                  <div className={cn("mt-2.5 grid gap-1.5", isCardGrid ? "grid-cols-4" : "grid-cols-2")}>
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[11px]"
+                    >
                       <a href={detailHref}>Detalhes</a>
                     </Button>
 
-                    <Button asChild variant="outline" size="sm">
-                      <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                        Portal oficial
-                        <ExternalLink className="h-3.5 w-3.5" />
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="h-7 text-[11px]"
+                    >
+                      <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1">
+                        Portal
+                        <ExternalLink className="h-3 w-3" />
                       </a>
                     </Button>
 
                     {safeProcessUrl ? (
-                      <Button asChild variant="outline" size="sm">
-                        <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="h-7 text-[11px]"
+                      >
+                        <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1">
                           Processo
-                          <ExternalLink className="h-3.5 w-3.5" />
+                          <ExternalLink className="h-3 w-3" />
                         </a>
                       </Button>
                     ) : null}
 
                     <Button
                       size="sm"
-                      className="ml-auto gap-1.5"
-                      disabled={isImporting}
+                      className={cn("h-7 gap-1 text-[11px]", isCardGrid && "col-span-1")}
+                      disabled={isCurrentImporting}
                       onClick={() => handleImport(item)}
                     >
-                      {isImporting && importingControl === item.numeroControlePncp ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      {isCurrentImporting ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
                       ) : (
-                        <ArrowRight className="h-3.5 w-3.5" />
+                        <Sparkles className="h-3 w-3" />
                       )}
-                      Analisar
+                      Analise com IA
                     </Button>
                   </div>
                 </article>
@@ -1199,7 +1785,7 @@ export function RadarOpportunitiesPanel() {
             })}
           </div>
 
-          {filterMode !== "favoritos" && !isTop50Mode && visibleTotal > pageSize ? (
+          {canPaginateResults ? (
             <div className="space-y-2 border-t border-border/70 pt-3">
               <p className="text-sm text-muted-foreground">
                 Pagina {response.page} de {totalPages}
@@ -1240,14 +1826,233 @@ export function RadarOpportunitiesPanel() {
           ) : null}
         </CardContent>
       </Card>
-    </div>
+      </div>
+
+      {showCnpjOnboarding ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-white">
+              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
+                <Sparkles className="h-3.5 w-3.5" />
+                Licitacoes inteligentes
+              </div>
+              <h3 className="mt-2 text-2xl font-semibold">
+                Configure seu CNPJ uma unica vez
+              </h3>
+              <p className="mt-1.5 text-sm leading-6 text-white/90">
+                Vamos buscar sua empresa, CNAEs e gerar palavras-chave automaticamente.
+                Depois disso, o Radar prioriza oportunidades alinhadas ao seu perfil.
+              </p>
+            </div>
+
+            <div className="space-y-4 p-5">
+              <div className="space-y-2">
+                <Label htmlFor="onboarding-cnpj" className="text-xs">
+                  CNPJ
+                </Label>
+                <Input
+                  id="onboarding-cnpj"
+                  placeholder="00.000.000/0000-00"
+                  value={magicCnpj}
+                  onChange={(event) => setMagicCnpj(event.target.value)}
+                  disabled={isApplyingMagicPreferences}
+                />
+              </div>
+
+              {(isApplyingMagicPreferences || onboardingCompleted) ? (
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                      Processando com IA
+                    </p>
+                    <p className="text-xs font-semibold text-[#2563EB]">
+                      {onboardingProgressPercent}%
+                    </p>
+                  </div>
+
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#E2E8F0]">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#22C55E] via-[#2563EB] to-[#0EA5E9] transition-all duration-500"
+                      style={{ width: `${onboardingProgressPercent}%` }}
+                    />
+                  </div>
+
+                  <div className="mt-3 space-y-1.5">
+                    {onboardingSteps.map((stepLabel, index) => {
+                      const stepNumber = index + 1;
+                      const isDone = cnpjProgressStep > stepNumber || onboardingCompleted;
+                      const isCurrent = cnpjProgressStep === stepNumber && !onboardingCompleted;
+
+                      return (
+                        <p
+                          key={stepLabel}
+                          className={cn(
+                            "flex items-center gap-2 text-sm transition",
+                            isDone ? "text-emerald-700" : isCurrent ? "text-primary" : "text-[#64748B]"
+                          )}
+                        >
+                          {isDone ? (
+                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-emerald-100">
+                              <CheckCircle2 className="h-3 w-3" />
+                            </span>
+                          ) : isCurrent ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <span className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#CBD5E1] text-[10px]">
+                              {stepNumber}
+                            </span>
+                          )}
+                          {stepLabel}
+                        </p>
+                      );
+                    })}
+                  </div>
+
+                  {onboardingCompleted ? (
+                    <div className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-sm text-emerald-700">
+                      Preferencias inteligentes salvas. Carregando oportunidades do seu perfil...
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]">
+                  Digite seu CNPJ e clique em <span className="font-semibold">Salvar e continuar</span>.
+                </div>
+              )}
+
+            {onboardingError ? (
+              <div className="mt-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                {onboardingError}
+              </div>
+            ) : null}
+
+            <div className="mt-1 flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setShowCnpjOnboarding(false);
+                  setOnboardingError(null);
+                  setCnpjProgressStep(0);
+                }}
+                disabled={isApplyingMagicPreferences || onboardingCompleted}
+              >
+                Agora nao
+              </Button>
+              <Button
+                type="button"
+                className="gap-2"
+                onClick={() =>
+                  applyMagicPreferences(true, {
+                    silent: true,
+                    keepCurrentMode: true,
+                    onSuccess: () => {
+                      setCnpjProgressStep(onboardingSteps.length + 1);
+                      window.setTimeout(() => {
+                        setShowCnpjOnboarding(false);
+                        setOnboardingError(null);
+                        setCnpjProgressStep(0);
+                      }, 900);
+                    }
+                  })
+                }
+                disabled={isApplyingMagicPreferences || onboardingCompleted}
+              >
+                {isApplyingMagicPreferences ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : null}
+                Salvar e continuar
+              </Button>
+            </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
-function sortRadarItems(items: RadarOpportunity[], sortBy: RadarSortOption) {
+function summarizeRadarAiFeedback(ai: RadarSearchResponse["ai"]) {
+  if (!ai) {
+    return {
+      summary: null,
+      signals: []
+    };
+  }
+
+  const summaryParts: string[] = [];
+  const signals: string[] = [];
+
+  if (ai.interpretation) {
+    const filters: string[] = [];
+
+    if (ai.interpretation.uf) {
+      filters.push(`UF ${ai.interpretation.uf}`);
+    }
+
+    if (ai.interpretation.city) {
+      filters.push(`cidade ${ai.interpretation.city}`);
+    }
+
+    if (ai.interpretation.modality) {
+      filters.push(`modalidade ${ai.interpretation.modality}`);
+    }
+
+    if (ai.interpretation.queryTerms) {
+      filters.push(`termos "${ai.interpretation.queryTerms}"`);
+    }
+
+    if (filters.length > 0) {
+      const sourceLabel =
+        ai.interpretation.source === "ai"
+          ? "Busca interpretada por IA"
+          : "Busca interpretada por regras";
+      summaryParts.push(`${sourceLabel}: ${filters.join(", ")}.`);
+    }
+
+    if (ai.interpretation.rationale) {
+      signals.push(ai.interpretation.rationale);
+    }
+  }
+
+  if (ai.rerank) {
+    const sourceLabel =
+      ai.rerank.source === "ai"
+        ? "Resultados reordenados por relevancia com IA."
+        : "Resultados reordenados por relevancia (motor local).";
+    summaryParts.push(sourceLabel);
+
+    for (const signal of ai.rerank.topSignals.slice(0, 3)) {
+      if (signal.trim().length > 0) {
+        signals.push(signal.trim());
+      }
+    }
+  }
+
+  return {
+    summary: summaryParts.length > 0 ? summaryParts.join(" ") : null,
+    signals
+  };
+}
+
+function sortRadarItems(
+  items: RadarOpportunity[],
+  sortBy: RadarSortOption,
+  keepApiOrderForRelevance = false
+) {
   const sorted = [...items];
 
+  if (sortBy === "relevance" && keepApiOrderForRelevance) {
+    return sorted;
+  }
+
   sorted.sort((left, right) => {
+    if (sortBy === "relevance") {
+      const leftReference = getReferenceTimestamp(left);
+      const rightReference = getReferenceTimestamp(right);
+      return rightReference - leftReference;
+    }
+
     const leftReference = getReferenceTimestamp(left);
     const rightReference = getReferenceTimestamp(right);
 
@@ -1288,6 +2093,19 @@ function sortRadarItems(items: RadarOpportunity[], sortBy: RadarSortOption) {
   });
 
   return sorted;
+}
+
+function rotateRadarItems(items: RadarOpportunity[], offsetSeed: number) {
+  if (items.length <= 1) {
+    return items;
+  }
+
+  const offset = Math.abs(Math.trunc(offsetSeed)) % items.length;
+  if (offset === 0) {
+    return items;
+  }
+
+  return [...items.slice(offset), ...items.slice(0, offset)];
 }
 
 function getReferenceTimestamp(item: RadarOpportunity) {
@@ -1376,41 +2194,6 @@ function compareNullableNumbersDesc(left: number | null, right: number | null) {
 
 type OpportunityRiskLevel = "BAIXO" | "MEDIO" | "ALTO";
 
-function computeOpportunityPriorityScore(item: RadarOpportunity) {
-  let score = 35;
-
-  if (item.modality) {
-    score += 10;
-  }
-
-  if (item.city || item.uf) {
-    score += 10;
-  }
-
-  if (typeof item.estimatedValue === "number" && item.estimatedValue > 0) {
-    score += item.estimatedValue >= 1_000_000 ? 20 : 15;
-  }
-
-  if ((item.objectSummary || item.caseName).trim().length >= 80) {
-    score += 5;
-  }
-
-  const now = Date.now();
-  const openingTimestamp = getOptionalTimestamp(item.openingAt);
-  const closingTimestamp = getOptionalTimestamp(item.closingAt);
-  const activeWindowTimestamp = closingTimestamp ?? openingTimestamp;
-
-  if (activeWindowTimestamp != null) {
-    if (activeWindowTimestamp >= now) {
-      score += 20;
-    } else {
-      score -= 15;
-    }
-  }
-
-  return Math.max(0, Math.min(100, Math.round(score)));
-}
-
 function computeOpportunityRiskSignal(item: RadarOpportunity): {
   level: OpportunityRiskLevel;
   reason: string;
@@ -1456,15 +2239,39 @@ function computeOpportunityRiskSignal(item: RadarOpportunity): {
   };
 }
 
-function MiniMeta({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[12px] border border-border/70 bg-secondary/25 px-2.5 py-2">
-      <p className="text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-1 line-clamp-1 break-all text-[13px] text-slate-800">{value}</p>
-    </div>
-  );
+function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
+  if (preset === "all") {
+    return true;
+  }
+
+  if (preset === "high_value") {
+    return typeof item.estimatedValue === "number" && item.estimatedValue >= 500_000;
+  }
+
+  if (preset === "without_value") {
+    return item.estimatedValue == null || item.estimatedValue <= 0;
+  }
+
+  const now = Date.now();
+  const openingTimestamp = getOptionalTimestamp(item.openingAt);
+  const closingTimestamp = getOptionalTimestamp(item.closingAt);
+  const activeWindowTimestamp = closingTimestamp ?? openingTimestamp;
+
+  if (activeWindowTimestamp == null) {
+    return false;
+  }
+
+  const diffMs = activeWindowTimestamp - now;
+
+  if (preset === "open") {
+    return diffMs >= 0;
+  }
+
+  if (preset === "critical") {
+    return diffMs >= 0 && diffMs <= 1000 * 60 * 60 * 48;
+  }
+
+  return true;
 }
 
 function SignalBadge({
@@ -1474,7 +2281,7 @@ function SignalBadge({
 }: {
   label: string;
   tone: "neutral" | "success" | "warning" | "danger";
-  icon?: typeof ShieldAlert;
+  icon?: LucideIcon;
 }) {
   const toneClass =
     tone === "success"
@@ -1527,6 +2334,10 @@ function formatCompactDate(value: string | null) {
   }).format(date);
 }
 
+function formatDisputeDate(item: RadarOpportunity) {
+  return formatCompactDate(item.openingAt ?? item.closingAt ?? item.publishedAt);
+}
+
 function formatLocation(city: string | null, uf: string | null) {
   if (city && uf) {
     return `${city}/${uf}`;
@@ -1576,7 +2387,19 @@ function normalizeCityText(value: string) {
     .trim();
 }
 
-function formatRadarEditalTitle(item: {
+function formatRadarCardObject(item: {
+  objectSummary: string;
+  caseName: string;
+}) {
+  const source = (item.objectSummary || item.caseName || "Objeto nao informado no retorno publico.").trim();
+  if (source.length <= 150) {
+    return source;
+  }
+
+  return `${source.slice(0, 149).trimEnd()}...`;
+}
+
+function formatRadarEditalReference(item: {
   procurementNumber: string | null;
   numeroControlePncp: string;
 }) {
@@ -1584,25 +2407,24 @@ function formatRadarEditalTitle(item: {
   const yearFromControl = extractYearFromControl(item.numeroControlePncp);
 
   if (normalizedNumber?.includes("/")) {
-    return `Edital nº ${normalizedNumber}`;
+    return `Edital ${normalizedNumber}`;
   }
 
   if (normalizedNumber && yearFromControl) {
-    return `Edital nº ${normalizedNumber}/${yearFromControl}`;
+    return `Edital ${normalizedNumber}/${yearFromControl}`;
   }
 
   if (normalizedNumber) {
-    return `Edital nº ${normalizedNumber}`;
+    return `Edital ${normalizedNumber}`;
   }
 
   const sequencialFromControl = extractSequencialFromControl(item.numeroControlePncp);
   if (sequencialFromControl && yearFromControl) {
-    return `Edital nº ${sequencialFromControl}/${yearFromControl}`;
+    return `Edital ${sequencialFromControl}/${yearFromControl}`;
   }
 
   return `Controle ${item.numeroControlePncp}`;
 }
-
 function normalizeProcurementNumber(value: string | null) {
   if (!value) {
     return null;
@@ -1637,3 +2459,5 @@ function extractSequencialFromControl(controlNumber: string) {
 
   return String(Number(match[1]));
 }
+
+

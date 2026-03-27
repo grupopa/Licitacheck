@@ -2,6 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +21,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { PLAN_KEY_LABELS, USER_ROLE_LABELS } from "@/lib/constants";
-import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import { formatCompanyIdentifier, formatCurrencyBRL, formatDateTime } from "@/lib/format";
 
 type AdminPlan = {
   id: string;
@@ -59,14 +61,101 @@ type SiteSettings = {
   marketingHighlights?: string[];
 };
 
+type RadarMetrics = {
+  windowDays: number;
+  totalSearches: number;
+  successfulSearches: number;
+  failedSearches: number;
+  errorRatePercent: number;
+  averageLatencyMs: number | null;
+  mostUsedSource: string | null;
+  sourceBreakdown: Array<{
+    source: string;
+    count: number;
+    sharePercent: number;
+  }>;
+  recentLogs: Array<{
+    id: string;
+    userId: string | null;
+    query: string | null;
+    source: string;
+    success: boolean;
+    totalResults: number | null;
+    returnedResults: number | null;
+    durationMs: number | null;
+    errorCode: string | null;
+    createdAt: string;
+  }>;
+};
+
+type RadarDigestMetrics = {
+  enabledProfiles: number;
+  withRecipientOverride: number;
+  sentThisWeek: number;
+  eligibleRecipients: Array<{
+    userId: string;
+    userName: string;
+    userEmail: string;
+    recipientEmail: string;
+    cnpj: string;
+    lastDigestSentAt: string | null;
+    lastDigestWeekKey: string | null;
+    lastDigestItemCount: number | null;
+  }>;
+  recentDispatches: Array<{
+    id: string;
+    userId: string;
+    recipientEmail: string;
+    itemCount: number;
+    weekKey: string;
+    sentAt: string;
+  }>;
+};
+
+type BillingOverview = {
+  monthLabel: string;
+  receivedCentsInMonth: number;
+  approvedTransactionsInMonth: number;
+  pendingTransactionsInMonth: number;
+  rejectedTransactionsInMonth: number;
+  canceledTransactionsInMonth: number;
+  buyersInMonth: number;
+  approvalRatePercent: number;
+  topPlansThisMonth: Array<{
+    planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
+    count: number;
+    amountCents: number;
+  }>;
+  recentTransactions: Array<{
+    id: string;
+    userId: string;
+    userName: string;
+    userEmail: string;
+    provider: "MERCADO_PAGO";
+    planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
+    amountCents: number;
+    status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELED";
+    externalReference: string;
+    providerCheckoutId: string | null;
+    createdAt: string;
+    paidAt: string | null;
+  }>;
+};
+
 export function AdminConsole({
   plans,
   users,
-  siteSettings
+  siteSettings,
+  radarMetrics,
+  radarDigest,
+  billing
 }: {
   plans: AdminPlan[];
   users: AdminUser[];
   siteSettings: SiteSettings;
+  radarMetrics: RadarMetrics;
+  radarDigest: RadarDigestMetrics;
+  billing: BillingOverview;
 }) {
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
@@ -74,6 +163,7 @@ export function AdminConsole({
   const [savingPlanId, setSavingPlanId] = useState<string | null>(null);
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const [isSavingSiteSettings, setIsSavingSiteSettings] = useState(false);
+  const [digestEmailFilter, setDigestEmailFilter] = useState("");
   const [planState, setPlanState] = useState(plans);
   const [userState, setUserState] = useState(
     users.map((user) => ({
@@ -96,6 +186,39 @@ export function AdminConsole({
 
     return { activePlans, aiPlans, admins, subscribed };
   }, [planState, userState]);
+
+  const normalizedDigestEmailFilter = digestEmailFilter.trim().toLowerCase();
+
+  const filteredDigestRecipients = useMemo(() => {
+    if (!normalizedDigestEmailFilter) {
+      return radarDigest.eligibleRecipients;
+    }
+
+    return radarDigest.eligibleRecipients.filter((recipient) =>
+      [
+        recipient.userName,
+        recipient.userEmail,
+        recipient.recipientEmail,
+        formatCompanyIdentifier(recipient.cnpj)
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedDigestEmailFilter)
+    );
+  }, [normalizedDigestEmailFilter, radarDigest.eligibleRecipients]);
+
+  const filteredDigestDispatches = useMemo(() => {
+    if (!normalizedDigestEmailFilter) {
+      return radarDigest.recentDispatches;
+    }
+
+    return radarDigest.recentDispatches.filter((dispatch) =>
+      [dispatch.recipientEmail, dispatch.userId, dispatch.weekKey]
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedDigestEmailFilter)
+    );
+  }, [normalizedDigestEmailFilter, radarDigest.recentDispatches]);
 
   const showMessage = (text: string, tone: "success" | "error") => {
     setMessage(text);
@@ -139,6 +262,46 @@ export function AdminConsole({
     } finally {
       setSavingPlanId((current) => (current === plan.id ? null : current));
     }
+  };
+
+  const exportDigestRecipientsCsv = () => {
+    const csv = toCsv(
+      [
+        "usuario",
+        "email_conta",
+        "email_destino",
+        "cnpj",
+        "ultimo_envio",
+        "ultima_semana",
+        "itens_ultimo_envio"
+      ],
+      filteredDigestRecipients.map((recipient) => [
+        recipient.userName,
+        recipient.userEmail,
+        recipient.recipientEmail,
+        formatCompanyIdentifier(recipient.cnpj),
+        recipient.lastDigestSentAt ? formatDateTime(recipient.lastDigestSentAt) : "",
+        recipient.lastDigestWeekKey ?? "",
+        recipient.lastDigestItemCount ?? ""
+      ])
+    );
+
+    downloadCsvFile("radar-digest-destinatarios.csv", csv);
+  };
+
+  const exportDigestDispatchesCsv = () => {
+    const csv = toCsv(
+      ["enviado_em", "email_destino", "user_id", "semana", "itens"],
+      filteredDigestDispatches.map((dispatch) => [
+        formatDateTime(dispatch.sentAt),
+        dispatch.recipientEmail,
+        dispatch.userId,
+        dispatch.weekKey,
+        dispatch.itemCount
+      ])
+    );
+
+    downloadCsvFile("radar-digest-historico.csv", csv);
   };
 
   const saveSiteSettings = async () => {
@@ -240,6 +403,8 @@ export function AdminConsole({
           <TabsTrigger value="plans">Planos</TabsTrigger>
           <TabsTrigger value="site">Conteúdo público</TabsTrigger>
           <TabsTrigger value="users">Usuários</TabsTrigger>
+          <TabsTrigger value="radar">Radar</TabsTrigger>
+          <TabsTrigger value="billing">Financeiro</TabsTrigger>
         </TabsList>
 
         <TabsContent value="plans" className="space-y-5">
@@ -672,6 +837,421 @@ export function AdminConsole({
             </CardContent>
           </Card>
         </TabsContent>
+
+        <TabsContent value="radar" className="space-y-5">
+          <SectionIntro
+            eyebrow="Observabilidade"
+            title="Saude das buscas do Radar"
+            description="Monitore latencia, falhas e origem das respostas para manter a busca rapida e confiavel."
+          />
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MiniMetric
+              label={`Buscas (${radarMetrics.windowDays} dias)`}
+              value={String(radarMetrics.totalSearches)}
+            />
+            <MiniMetric
+              label="Latencia media"
+              value={
+                radarMetrics.averageLatencyMs != null
+                  ? `${radarMetrics.averageLatencyMs} ms`
+                  : "Sem dados"
+              }
+            />
+            <MiniMetric
+              label="Taxa de erro"
+              value={`${radarMetrics.errorRatePercent.toFixed(2)}%`}
+            />
+            <MiniMetric
+              label="Fonte mais usada"
+              value={formatRadarSourceLabel(radarMetrics.mostUsedSource) || "Sem dados"}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            <MiniMetric
+              label="Destinos ativos no digest"
+              value={String(radarDigest.enabledProfiles)}
+            />
+            <MiniMetric
+              label="E-mails de destino customizados"
+              value={String(radarDigest.withRecipientOverride)}
+            />
+            <MiniMetric
+              label="Disparos enviados nesta semana"
+              value={String(radarDigest.sentThisWeek)}
+            />
+          </div>
+
+          <Card className="surface-strong">
+            <CardContent className="space-y-3 pt-6">
+              <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+                <Field label="Filtrar por e-mail (conta/destino)">
+                  <Input
+                    value={digestEmailFilter}
+                    onChange={(event) => setDigestEmailFilter(event.target.value)}
+                    placeholder="Ex.: cristiano@empresa.com.br"
+                    maxLength={120}
+                  />
+                </Field>
+                <div className="flex flex-wrap gap-2 xl:justify-end">
+                  <Button
+                    variant="outline"
+                    onClick={exportDigestRecipientsCsv}
+                    disabled={filteredDigestRecipients.length === 0}
+                  >
+                    Exportar destinatarios (CSV)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={exportDigestDispatchesCsv}
+                    disabled={filteredDigestDispatches.length === 0}
+                  >
+                    Exportar historico (CSV)
+                  </Button>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Destinatarios: {filteredDigestRecipients.length}/{radarDigest.eligibleRecipients.length}
+                {" | "}Historico: {filteredDigestDispatches.length}/
+                {radarDigest.recentDispatches.length}
+              </p>
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Distribuicao por fonte</p>
+                <CardTitle className="mt-2">Origem das respostas</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                {radarMetrics.sourceBreakdown.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Sem logs de busca disponiveis.</p>
+                ) : (
+                  radarMetrics.sourceBreakdown.map((item) => (
+                    <div
+                      key={item.source}
+                      className="space-y-1 rounded-[18px] border border-border/70 bg-white/90 px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-slate-900">
+                          {formatRadarSourceLabel(item.source)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {item.count} ({item.sharePercent.toFixed(1)}%)
+                        </p>
+                      </div>
+                      <div className="h-2 rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{
+                            width: `${Math.max(0, Math.min(100, item.sharePercent))}%`
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Ultimas consultas</p>
+                <CardTitle className="mt-2">Logs recentes do Radar</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                  <Table>
+                    <TableHeader className="bg-slate-50/90">
+                      <TableRow className="hover:bg-slate-50/90">
+                        <TableHead>Quando</TableHead>
+                        <TableHead>Fonte</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Latencia</TableHead>
+                        <TableHead>Resultados</TableHead>
+                        <TableHead>Filtro</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {radarMetrics.recentLogs.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center text-muted-foreground">
+                            Nenhum log disponivel.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        radarMetrics.recentLogs.slice(0, 40).map((log) => (
+                          <TableRow key={log.id}>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatDateTime(log.createdAt)}
+                            </TableCell>
+                            <TableCell className="text-xs">
+                              {formatRadarSourceLabel(log.source)}
+                            </TableCell>
+                            <TableCell>
+                              <span
+                                className={
+                                  log.success
+                                    ? "inline-flex rounded-full border border-emerald-300/70 bg-emerald-50 px-2 py-0.5 text-xs text-emerald-700"
+                                    : "inline-flex rounded-full border border-rose-300/70 bg-rose-50 px-2 py-0.5 text-xs text-rose-700"
+                                }
+                              >
+                                {log.success ? "OK" : "Erro"}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {log.durationMs != null ? `${log.durationMs} ms` : "n/d"}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {log.returnedResults ?? 0}/{log.totalResults ?? 0}
+                            </TableCell>
+                            <TableCell className="max-w-[220px] truncate text-xs text-muted-foreground">
+                              {log.query?.trim() ? log.query : "-"}
+                              {!log.success && log.errorCode ? ` (${log.errorCode})` : ""}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Digest semanal</p>
+                <CardTitle className="mt-2">Destinatarios habilitados</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                  <Table>
+                    <TableHeader className="bg-slate-50/90">
+                      <TableRow className="hover:bg-slate-50/90">
+                        <TableHead>Usuario</TableHead>
+                        <TableHead>E-mail da conta</TableHead>
+                        <TableHead>E-mail de destino</TableHead>
+                        <TableHead>CNPJ</TableHead>
+                        <TableHead>Ultimo envio</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredDigestRecipients.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground">
+                            Nenhum destinatario encontrado para este filtro.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredDigestRecipients.map((recipient) => (
+                          <TableRow key={recipient.userId}>
+                            <TableCell className="text-xs font-medium text-slate-900">
+                              {recipient.userName}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {recipient.userEmail}
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-800">
+                              {recipient.recipientEmail}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatCompanyIdentifier(recipient.cnpj)}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {recipient.lastDigestSentAt
+                                ? `${formatDateTime(recipient.lastDigestSentAt)} | ${
+                                    recipient.lastDigestItemCount ?? 0
+                                  } itens (${recipient.lastDigestWeekKey ?? "sem semana"})`
+                                : "Nunca enviado"}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Rastro operacional</p>
+                <CardTitle className="mt-2">Historico de disparos</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                  <Table>
+                    <TableHeader className="bg-slate-50/90">
+                      <TableRow className="hover:bg-slate-50/90">
+                        <TableHead>Quando</TableHead>
+                        <TableHead>Destino</TableHead>
+                        <TableHead>User ID</TableHead>
+                        <TableHead>Semana</TableHead>
+                        <TableHead>Itens</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredDigestDispatches.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center text-muted-foreground">
+                            Nenhum disparo encontrado para este filtro.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredDigestDispatches.map((dispatch) => (
+                          <TableRow key={dispatch.id}>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatDateTime(dispatch.sentAt)}
+                            </TableCell>
+                            <TableCell className="text-xs text-slate-800">
+                              {dispatch.recipientEmail}
+                            </TableCell>
+                            <TableCell className="max-w-[200px] truncate text-xs text-muted-foreground">
+                              {dispatch.userId}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {dispatch.weekKey}
+                            </TableCell>
+                            <TableCell className="text-xs font-medium text-slate-900">
+                              {dispatch.itemCount}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="billing" className="space-y-5">
+          <SectionIntro
+            eyebrow="Financeiro"
+            title="Transacoes e receita"
+            description="Acompanhe quem comprou, valores recebidos no mes e status de checkout."
+          />
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MiniMetric
+              label={`Recebido em ${billing.monthLabel}`}
+              value={formatCurrencyBRL(billing.receivedCentsInMonth)}
+            />
+            <MiniMetric
+              label="Aprovadas no mes"
+              value={String(billing.approvedTransactionsInMonth)}
+            />
+            <MiniMetric label="Compradores no mes" value={String(billing.buyersInMonth)} />
+            <MiniMetric
+              label="Taxa de aprovacao"
+              value={`${billing.approvalRatePercent.toFixed(2)}%`}
+            />
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Resumo mensal</p>
+                <CardTitle className="mt-2">Status das transacoes</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <MiniMetricRow label="Pendentes" value={String(billing.pendingTransactionsInMonth)} />
+                <MiniMetricRow label="Rejeitadas" value={String(billing.rejectedTransactionsInMonth)} />
+                <MiniMetricRow label="Canceladas" value={String(billing.canceledTransactionsInMonth)} />
+                <div className="rounded-[18px] border border-border/70 bg-white/90 px-3 py-2">
+                  <p className="panel-label">Planos vendidos no mes</p>
+                  <ul className="mt-2 space-y-2">
+                    {billing.topPlansThisMonth.length === 0 ? (
+                      <li className="text-sm text-muted-foreground">Sem vendas aprovadas neste mes.</li>
+                    ) : (
+                      billing.topPlansThisMonth.map((plan) => (
+                        <li
+                          key={plan.planKey}
+                          className="flex items-center justify-between gap-2 text-sm"
+                        >
+                          <span>{PLAN_KEY_LABELS[plan.planKey]}</span>
+                          <span className="text-muted-foreground">
+                            {plan.count} ({formatCurrencyBRL(plan.amountCents)})
+                          </span>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                </div>
+                <Button asChild variant="outline" className="w-full">
+                  <Link href={"/admin/transacoes" as Route}>
+                    Abrir pagina completa de transacoes
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="surface-strong">
+              <CardHeader>
+                <p className="panel-label">Ultimas movimentacoes</p>
+                <CardTitle className="mt-2">Transacoes recentes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                  <Table>
+                    <TableHeader className="bg-slate-50/90">
+                      <TableRow className="hover:bg-slate-50/90">
+                        <TableHead>Cliente</TableHead>
+                        <TableHead>Plano</TableHead>
+                        <TableHead>Valor</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Criada em</TableHead>
+                        <TableHead>Paga em</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {billing.recentTransactions.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={6} className="text-center text-muted-foreground">
+                            Nenhuma transacao encontrada.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        billing.recentTransactions.slice(0, 40).map((transaction) => (
+                          <TableRow key={transaction.id}>
+                            <TableCell>
+                              <div className="space-y-1">
+                                <p className="text-sm font-medium text-slate-900">{transaction.userName}</p>
+                                <p className="text-xs text-muted-foreground">{transaction.userEmail}</p>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {PLAN_KEY_LABELS[transaction.planKey]}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatCurrencyBRL(transaction.amountCents)}
+                            </TableCell>
+                            <TableCell>
+                              <span className={billingStatusBadgeClass(transaction.status)}>
+                                {formatBillingStatusLabel(transaction.status)}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {formatDateTime(transaction.createdAt)}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {transaction.paidAt ? formatDateTime(transaction.paidAt) : "-"}
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
       </Tabs>
     </div>
   );
@@ -702,6 +1282,96 @@ function MiniMetric({ label, value }: { label: string; value: string }) {
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>
   );
+}
+
+function MiniMetricRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between rounded-[14px] border border-border/70 bg-white/90 px-3 py-2">
+      <p className="text-sm text-slate-700">{label}</p>
+      <p className="text-sm font-semibold text-slate-900">{value}</p>
+    </div>
+  );
+}
+
+function formatRadarSourceLabel(source: string | null) {
+  if (!source) {
+    return null;
+  }
+
+  const labels: Record<string, string> = {
+    "index-fresh": "Indice local (fresh)",
+    "index-stale": "Indice local (stale)",
+    "pncp-live": "PNCP ao vivo",
+    "pncp-hybrid": "PNCP hibrido",
+    "pncp-search-live": "PNCP search",
+    "pncp-stale-cache": "Cache local stale",
+    "memory-cache": "Cache em memoria"
+  };
+
+  return labels[source] ?? source;
+}
+
+function formatBillingStatusLabel(status: BillingOverview["recentTransactions"][number]["status"]) {
+  const labels: Record<BillingOverview["recentTransactions"][number]["status"], string> = {
+    PENDING: "Pendente",
+    APPROVED: "Aprovada",
+    REJECTED: "Rejeitada",
+    CANCELED: "Cancelada"
+  };
+
+  return labels[status];
+}
+
+function billingStatusBadgeClass(status: BillingOverview["recentTransactions"][number]["status"]) {
+  const base = "inline-flex rounded-full border px-2 py-0.5 text-xs";
+  if (status === "APPROVED") {
+    return `${base} border-emerald-300/70 bg-emerald-50 text-emerald-700`;
+  }
+
+  if (status === "PENDING") {
+    return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
+  }
+
+  if (status === "REJECTED") {
+    return `${base} border-rose-300/70 bg-rose-50 text-rose-700`;
+  }
+
+  return `${base} border-slate-300/70 bg-slate-50 text-slate-700`;
+}
+
+function csvEscape(value: string | number | null | undefined) {
+  const text = value == null ? "" : String(value);
+  if (!/[",\n\r]/.test(text)) {
+    return text;
+  }
+
+  return `"${text.replace(/"/g, "\"\"")}"`;
+}
+
+function toCsv(
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>
+) {
+  const headerLine = headers.map((value) => csvEscape(value)).join(",");
+  const rowLines = rows.map((row) => row.map((value) => csvEscape(value)).join(","));
+  return [headerLine, ...rowLines].join("\n");
+}
+
+function downloadCsvFile(filename: string, csvContent: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const blob = new Blob([`\uFEFF${csvContent}`], { type: "text/csv;charset=utf-8" });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  URL.revokeObjectURL(objectUrl);
 }
 
 function Field({

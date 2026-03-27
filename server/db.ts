@@ -7,7 +7,26 @@ declare global {
   var prisma: PrismaClient | undefined;
 }
 
+function normalizePrismaEngineForDatasource() {
+  const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
+  const configuredEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
+  const usesPrismaProxyProtocol =
+    datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
+
+  if (configuredEngineType === "client" && !usesPrismaProxyProtocol) {
+    process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
+
+    logger.warn("Overriding Prisma engine type to library for non-proxy datasource URL.", {
+      scope: "prisma",
+      from: configuredEngineType,
+      to: "library"
+    });
+  }
+}
+
 function createPrismaClient() {
+  normalizePrismaEngineForDatasource();
+
   const client = new PrismaClient({
     log: serverEnv.NODE_ENV === "development" ? ["error", "warn"] : ["error"]
   });

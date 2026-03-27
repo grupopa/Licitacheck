@@ -1,7 +1,7 @@
 import { AdminConsole } from "@/components/admin/admin-console";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import { requireCurrentAdmin } from "@/server/auth/session";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
+import { requireCurrentAdmin } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -17,27 +17,36 @@ export default async function AdminPage() {
   const adminUsers = data.users.filter((user) => user.role === "ADMIN").length;
   const subscribedUsers = data.users.filter((user) => user.subscription).length;
   const totalAnalyses = data.users.reduce((total, user) => total + user.analysesCount, 0);
+  const monthlyRevenueLabel = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    maximumFractionDigits: 2
+  }).format(data.billing.receivedCentsInMonth / 100);
 
   return (
     <div className="space-y-5">
       <section className="hero-panel px-7 py-7">
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
           <div className="max-w-3xl">
-            <p className="panel-label">Administração</p>
+            <p className="panel-label">Administracao</p>
             <h1 className="mt-2 text-3xl font-semibold md:text-[38px]">
-              Console comercial e de acesso
+              Console comercial e operacional
             </h1>
             <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Gerencie planos, conteúdo público e acesso de usuários sem poluir a operação do
-              produto com excesso de informação na mesma tela.
+              Gerencie planos, usuarios, Radar e financeiro em um unico lugar.
             </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <SummaryCard label="Planos ativos" value={String(activePlans)} />
-            <SummaryCard label="Usuários com plano" value={String(subscribedUsers)} />
+            <SummaryCard label="Usuarios com plano" value={String(subscribedUsers)} />
             <SummaryCard label="Administradores" value={String(adminUsers)} />
-            <SummaryCard label="Análises acumuladas" value={String(totalAnalyses)} />
+            <SummaryCard label="Analises acumuladas" value={String(totalAnalyses)} />
+            <SummaryCard label="Receita no mes" value={monthlyRevenueLabel} />
+            <SummaryCard
+              label="Taxa de erro Radar"
+              value={`${data.radarMetrics.errorRatePercent.toFixed(1)}%`}
+            />
           </div>
         </div>
       </section>
@@ -86,6 +95,34 @@ export default async function AdminPage() {
               }
             : null
         }))}
+        radarMetrics={{
+          ...data.radarMetrics,
+          recentLogs: data.radarMetrics.recentLogs.map((log) => ({
+            ...log,
+            createdAt: log.createdAt.toISOString()
+          }))
+        }}
+        radarDigest={{
+          ...data.radarDigest,
+          eligibleRecipients: data.radarDigest.eligibleRecipients.map((recipient) => ({
+            ...recipient,
+            lastDigestSentAt: recipient.lastDigestSentAt
+              ? recipient.lastDigestSentAt.toISOString()
+              : null
+          })),
+          recentDispatches: data.radarDigest.recentDispatches.map((dispatch) => ({
+            ...dispatch,
+            sentAt: dispatch.sentAt.toISOString()
+          }))
+        }}
+        billing={{
+          ...data.billing,
+          recentTransactions: data.billing.recentTransactions.map((transaction) => ({
+            ...transaction,
+            createdAt: transaction.createdAt.toISOString(),
+            paidAt: transaction.paidAt ? transaction.paidAt.toISOString() : null
+          }))
+        }}
       />
     </div>
   );

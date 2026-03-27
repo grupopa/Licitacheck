@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 type UnreadPayload = {
   unreadCount?: number;
 };
+const notificationsUpdatedEvent = "licitacheck:notifications-updated";
 
 export function NotificationsBellButton() {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -45,8 +46,16 @@ export function NotificationsBellButton() {
     const intervalId = window.setInterval(() => {
       void loadUnreadCount();
     }, 45_000);
+    const onNotificationsUpdated = () => {
+      void loadUnreadCount();
+    };
 
-    return () => window.clearInterval(intervalId);
+    window.addEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+    };
   }, [loadUnreadCount]);
 
   return (

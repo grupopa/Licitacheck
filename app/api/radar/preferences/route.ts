@@ -26,11 +26,28 @@ export async function GET(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
 
-    const preference = await prisma.radarPreference.findUnique({
-      where: {
-        userId: user.id
-      }
-    });
+    const [preference, businessProfile] = await Promise.all([
+      prisma.radarPreference.findUnique({
+        where: {
+          userId: user.id
+        }
+      }),
+      prisma.userBusinessProfile.findUnique({
+        where: {
+          userId: user.id
+        },
+        select: {
+          cnpj: true,
+          companyName: true,
+          tradeName: true,
+          primaryCnaeCode: true,
+          primaryCnaeDescription: true,
+          secondaryCnaeDescriptions: true,
+          keywordHints: true,
+          lastCnpjSyncAt: true
+        }
+      })
+    ]);
 
     return NextResponse.json(
       {
@@ -40,7 +57,21 @@ export async function GET(request: Request) {
           modalities: preference?.modalities ?? [],
           city: preference?.city ?? "",
           daysBack: preference?.daysBack ?? 365
-        }
+        },
+        businessProfile: businessProfile
+          ? {
+              cnpj: businessProfile.cnpj,
+              companyName: businessProfile.companyName,
+              tradeName: businessProfile.tradeName,
+              primaryCnaeCode: businessProfile.primaryCnaeCode,
+              primaryCnaeDescription: businessProfile.primaryCnaeDescription,
+              secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
+              keywordHints: businessProfile.keywordHints,
+              lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
+                ? businessProfile.lastCnpjSyncAt.toISOString()
+                : null
+            }
+          : null
       },
       {
         headers: {

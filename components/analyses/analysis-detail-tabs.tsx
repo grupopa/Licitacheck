@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ExternalLink, FileText, ShieldAlert } from "lucide-react";
-import type { ReactNode } from "react";
+import { ExternalLink, FileText } from "lucide-react";
 
+import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
+import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
-import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { SourceModeBadge } from "@/components/shared/source-mode-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { getPublicSourceConfig } from "@/lib/public-source";
@@ -20,6 +19,9 @@ import type { AnalysisDetailView } from "@/types/view-models";
 
 export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
   const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";
+  const latestReport = analysis.generatedReports[0];
+  const latestAiInsight = latestReport?.aiInsight;
+
   const complianceCounts = analysis.extractedRequirements.reduce(
     (accumulator, requirement) => {
       const status = requirement.requirementMatch?.status;
@@ -38,8 +40,6 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     }
   );
 
-  const latestReport = analysis.generatedReports[0];
-  const latestAiInsight = latestReport?.aiInsight;
   const publicAlerts = analysis.publicSourceChecks.filter(
     (source) => source.status === "ALERT" || source.status === "RESTRICTED"
   ).length;
@@ -52,12 +52,12 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         requirement.requirementMatch?.status === "NON_COMPLIANT" ||
         requirement.requirementMatch?.status === "MANUAL_REVIEW"
     )
-    .slice(0, 4);
+    .slice(0, 6);
 
   return (
-    <Tabs defaultValue="overview" className="space-y-5">
-      <TabsList className="sticky top-[104px] z-10">
-        <TabsTrigger value="overview">Visão geral</TabsTrigger>
+    <Tabs defaultValue="overview" className="space-y-4">
+      <TabsList className="sticky top-[88px] z-10">
+        <TabsTrigger value="overview">Visao geral</TabsTrigger>
         <TabsTrigger value="cnpj">{isOpportunity ? "Fontes" : "Consulta CNPJ"}</TabsTrigger>
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
@@ -66,177 +66,129 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="overview" className="space-y-5">
-        <SectionIntro
-          eyebrow="Visão consolidada"
-          title="Leitura rápida do caso"
-          description="Priorize o que já está consistente, o que ainda depende de revisão humana e o que pede diligência adicional."
+      <TabsContent value="overview" className="space-y-4">
+        <TabHeader
+          title="Leitura operacional do caso"
+          description="Resumo rapido para identificar riscos, pendencias documentais e proximo passo."
         />
 
-        <div className="grid gap-4 xl:grid-cols-4">
-          <MetricCard
-            title="Itens conformes"
-            value={String(complianceCounts.COMPLIANT)}
-            description="Requisitos com aderência preliminar identificada."
-          />
-          <MetricCard
-            title="Ressalvas"
-            value={String(complianceCounts.PARTIALLY_COMPLIANT)}
-            description="Há documento relacionado, mas com alertas relevantes."
-          />
-          <MetricCard
-            title="Pontos críticos"
-            value={String(complianceCounts.NON_COMPLIANT)}
-            description="Possíveis inconsistências de maior prioridade."
-          />
-          <MetricCard
-            title="Pendências de leitura"
-            value={String(complianceCounts.MANUAL_REVIEW)}
-            description="Itens ainda dependentes de revisão humana."
-          />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Conformes" value={String(complianceCounts.COMPLIANT)} />
+          <StatTile label="Parciais" value={String(complianceCounts.PARTIALLY_COMPLIANT)} />
+          <StatTile label="Nao conformes" value={String(complianceCounts.NON_COMPLIANT)} />
+          <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(320px,0.92fr)]">
-          <Card className="surface-strong">
-            <CardHeader>
-              <p className="panel-label">Resumo operacional</p>
-              <CardTitle className="mt-2">Dados e contexto do caso</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <div className="grid gap-4 md:grid-cols-2">
-                <InfoItem label="Caso" value={analysis.caseName} />
-                <InfoItem label="Órgão" value={analysis.agency} />
-                <InfoItem label="Edital" value={analysis.editalNumber} />
-                <InfoItem label="Sessão" value={formatDateTime(analysis.sessionDate)} />
-                <InfoItem
-                  label="Competidor"
-                  value={formatCompanyIdentifier(analysis.competitorCnpj)}
-                />
-                <InfoItem
-                  label="Consultas públicas"
-                  value={String(analysis.publicSourceChecks.length)}
-                />
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
+          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Resumo do caso</h3>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              <InfoRow label="Caso" value={analysis.caseName} />
+              <InfoRow label="Orgao" value={analysis.agency} />
+              <InfoRow label="Edital" value={analysis.editalNumber} />
+              <InfoRow label="Sessao" value={formatDateTime(analysis.sessionDate)} />
+              <InfoRow
+                label="Competidor"
+                value={formatCompanyIdentifier(analysis.competitorCnpj)}
+              />
+              <InfoRow
+                label="Fontes consultadas"
+                value={String(analysis.publicSourceChecks.length)}
+              />
+            </div>
+
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              <TextCard
+                title="Sintese empresarial"
+                value={
+                  analysis.companyCheck?.riskSummary ??
+                  "Sintese empresarial indisponivel nesta rodada."
+                }
+              />
+              <TextCard
+                title="Observacoes internas"
+                value={analysis.notes ?? "Sem observacoes adicionais."}
+              />
+            </div>
+          </section>
+
+          <div className="space-y-4">
+            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+              <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades imediatas</h3>
+              <div className="mt-3 space-y-2">
+                <InfoRow label="Alertas em fontes publicas" value={String(publicAlerts)} />
+                <InfoRow label="Documentos com ressalva" value={String(extractionPending)} />
+                <InfoRow label="Itens criticos" value={String(priorityRequirements.length)} />
               </div>
+            </section>
 
-              <div className="grid gap-4 lg:grid-cols-2">
-                <div className="workspace-note">
-                  <p className="panel-label">Síntese empresarial</p>
-                  <p className="mt-2">
-                    {analysis.companyCheck?.riskSummary ??
-                      "A síntese empresarial será atualizada após a consulta do CNPJ e das fontes públicas."}
+            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+              <h3 className="text-base font-semibold text-[#0B0F1A]">Ultimo relatorio</h3>
+              <p className="mt-2 text-sm leading-6 text-[#475467]">
+                {latestReport?.summary ??
+                  "Ainda sem consolidacao de relatorio para este caso."}
+              </p>
+              {latestAiInsight ? (
+                <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                    Assistente
                   </p>
+                  <p className="mt-1 text-sm text-[#1D4ED8]">{latestAiInsight.executiveSummary}</p>
                 </div>
-                <div className="workspace-note">
-                  <p className="panel-label">Observações internas</p>
-                  <p className="mt-2">
-                    {analysis.notes ?? "Nenhuma observação adicional registrada."}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid gap-4">
-            <Card className="surface-strong">
-              <CardHeader>
-                <p className="panel-label">Prioridades da leitura</p>
-                <CardTitle className="mt-2">Focos imediatos</CardTitle>
-              </CardHeader>
-              <CardContent className="grid gap-3">
-                <PriorityBox
-                  label="Alertas públicos"
-                  value={String(publicAlerts)}
-                  description="Ocorrências relevantes nas fontes oficiais e assistidas."
-                />
-                <PriorityBox
-                  label="Documentos com ressalva"
-                  value={String(extractionPending)}
-                  description="Arquivos com baixa legibilidade ou extração pendente."
-                />
-                <PriorityBox
-                  label="Itens para revisão"
-                  value={String(priorityRequirements.length)}
-                  description="Requisitos que merecem leitura humana primeiro."
-                />
-              </CardContent>
-            </Card>
-
-            <Card className="surface-strong">
-              <CardHeader>
-                <p className="panel-label">Relatório executivo</p>
-                <CardTitle className="mt-2">Última leitura consolidada</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm leading-7 text-slate-700">
-                  {latestReport?.summary ??
-                    "O relatório passa a consolidar o caso assim que os requisitos e os documentos forem comparados."}
-                </p>
-
-                {latestAiInsight ? (
-                  <div className="workspace-note border-primary/15 bg-primary/5">
-                    <p className="panel-label text-primary">Apoio assistido local</p>
-                    <p className="mt-2">{latestAiInsight.executiveSummary}</p>
-                  </div>
-                ) : null}
-
-                <Button asChild variant="outline">
-                  <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-                    Abrir relatório imprimível
-                    <FileText className="h-4 w-4" />
-                  </Link>
-                </Button>
-              </CardContent>
-            </Card>
+              ) : null}
+              <Button asChild variant="outline" className="mt-3 w-full border-[#E5E7EB]">
+                <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
+                  Abrir relatorio
+                  <FileText className="h-4 w-4" />
+                </Link>
+              </Button>
+            </section>
           </div>
         </div>
       </TabsContent>
 
-      <TabsContent value="cnpj" className="space-y-5">
-        <SectionIntro
-          eyebrow="Consulta de competidor"
-          title="Leitura cadastral e fontes públicas"
-          description="Revise o perfil do CNPJ, os sinais resumidos e a leitura consolidada de cada fonte consultada."
+      <TabsContent value="cnpj" className="space-y-4">
+        <TabHeader
+          title="Consulta cadastral e fontes oficiais"
+          description="Auditoria de CNPJ, red flags e evidencias de consultas publicas."
         />
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]">
-          <Card className="surface-strong">
-            <CardHeader>
-              <p className="panel-label">Perfil cadastral</p>
-              <CardTitle className="mt-2">Empresa consultada</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 md:grid-cols-2">
-              <InfoItem
-                label="Razão social"
-                value={analysis.companyCheck?.companyName ?? "Não localizada"}
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
+          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Perfil da empresa</h3>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              <InfoRow
+                label="Razao social"
+                value={analysis.companyCheck?.companyName ?? "Nao localizada"}
               />
-              <InfoItem
+              <InfoRow
                 label="Nome fantasia"
-                value={analysis.companyCheck?.tradeName ?? "Não informado"}
+                value={analysis.companyCheck?.tradeName ?? "Nao informado"}
               />
-              <InfoItem
+              <InfoRow
                 label="CNPJ"
                 value={
                   analysis.companyCheck?.cnpj ??
                   formatCompanyIdentifier(analysis.competitorCnpj)
                 }
               />
-              <InfoItem
-                label="Situação"
-                value={analysis.companyCheck?.registrationStatus ?? "Não informada"}
+              <InfoRow
+                label="Situacao"
+                value={analysis.companyCheck?.registrationStatus ?? "Nao informada"}
               />
-              <InfoItem
-                label="Natureza jurídica"
-                value={analysis.companyCheck?.legalNature ?? "Não informada"}
+              <InfoRow
+                label="Natureza juridica"
+                value={analysis.companyCheck?.legalNature ?? "Nao informada"}
               />
-              <InfoItem
+              <InfoRow
                 label="Atividade principal"
-                value={analysis.companyCheck?.primaryActivity ?? "Não informada"}
+                value={analysis.companyCheck?.primaryActivity ?? "Nao informada"}
               />
-              <InfoItem
-                label="Endereço"
-                value={analysis.companyCheck?.address ?? "Não informado"}
+              <InfoRow
+                label="Endereco"
+                value={analysis.companyCheck?.address ?? "Nao informado"}
               />
-              <InfoItem
+              <InfoRow
                 label="Consultado em"
                 value={
                   analysis.companyCheck
@@ -244,71 +196,69 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     : "Sem consulta registrada"
                 }
               />
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card className="surface-strong">
-            <CardHeader>
-              <p className="panel-label">Sinais resumidos</p>
-              <CardTitle className="mt-2">Pontos que merecem leitura</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {analysis.companyCheck?.redFlags.length ? (
-                analysis.companyCheck.redFlags.map((flag) => (
+          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Red flags</h3>
+            {analysis.companyCheck?.redFlags.length ? (
+              <div className="mt-3 space-y-2">
+                {analysis.companyCheck.redFlags.map((flag) => (
                   <div
                     key={flag}
-                    className="rounded-[22px] border border-warning/20 bg-warning/10 px-4 py-4 text-sm leading-6 text-slate-700"
+                    className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]"
                   >
                     {flag}
                   </div>
-                ))
-              ) : (
-                <div className="workspace-note">
-                  Nenhum alerta resumido adicional foi registrado para este CNPJ.
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                ))}
+              </div>
+            ) : (
+              <EmptyPanel text="Nenhum red flag adicional registrado para este CNPJ." />
+            )}
+          </section>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-2">
-          {analysis.publicSourceChecks.map((source) => {
-            const sourceConfig = getPublicSourceConfig(source.source);
-
-            return (
-              <Card key={source.id} className="surface-strong">
-                <CardHeader>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+        {analysis.publicSourceChecks.length === 0 ? (
+          <EmptyPanel text="Nenhuma fonte publica consolidada nesta rodada." />
+        ) : (
+          <div className="grid gap-4 xl:grid-cols-2">
+            {analysis.publicSourceChecks.map((source) => {
+              const sourceConfig = getPublicSourceConfig(source.source);
+              return (
+                <article key={source.id} className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="panel-label">Fonte pública</p>
-                      <CardTitle className="mt-2">{source.source}</CardTitle>
+                      <p className="text-base font-semibold text-[#0B0F1A]">{source.source}</p>
+                      <p className="mt-1 text-sm text-[#475467]">{source.summary}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <SourceModeBadge mode={sourceConfig.mode} />
                       <StatusBadge status={source.status} />
                     </div>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <p className="text-sm leading-7 text-slate-700">{source.summary}</p>
 
                   {source.findings.length > 0 ? (
-                    <div className="space-y-2">
+                    <div className="mt-3 space-y-2">
                       {source.findings.map((finding) => (
-                        <div key={finding} className="workspace-note bg-secondary/30">
+                        <div
+                          key={finding}
+                          className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                        >
                           {finding}
                         </div>
                       ))}
                     </div>
                   ) : null}
 
-                  <div className="workspace-note">
-                    <p className="panel-label">Uso da fonte</p>
-                    <p className="mt-2">{sourceConfig.queryHint}</p>
-                    <p className="mt-2 text-muted-foreground">{sourceConfig.evidenceHint}</p>
+                  <div className="mt-3 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                      Uso da fonte
+                    </p>
+                    <p className="mt-1 text-sm text-[#475467]">{sourceConfig.queryHint}</p>
+                    <p className="mt-1 text-sm text-[#475467]">{sourceConfig.evidenceHint}</p>
                   </div>
 
-                  <div className="flex flex-wrap gap-3">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {sourceConfig.links.map((link) => (
                       <Button
                         key={link.url}
@@ -324,243 +274,185 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     ))}
                   </div>
 
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                  <p className="mt-3 text-xs text-[#9CA3AF]">
                     Consultado em {formatDateTime(source.checkedAt)}
                   </p>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </TabsContent>
 
-      <TabsContent value="documents" className="space-y-5">
-        <SectionIntro
-          eyebrow="Carga documental"
-          title="Upload e classificação"
-          description="Centralize edital, termo, habilitação e evidências complementares em uma mesma trilha de trabalho."
+      <TabsContent value="documents" className="space-y-4">
+        <TabHeader
+          title="Documentos do caso"
+          description="Upload, classificacao e evidencias usadas na auditoria."
         />
         <DocumentsPanel analysis={analysis} />
       </TabsContent>
 
-      <TabsContent value="requirements" className="space-y-5">
-        <SectionIntro
-          eyebrow="Checklist do edital"
-          title="Requisitos estruturados"
-          description="Revise os itens extraídos e ajuste a redação sempre que a interpretação do edital exigir refinamento humano."
+      <TabsContent value="requirements" className="space-y-4">
+        <TabHeader
+          title="Requisitos extraidos"
+          description="Checklist estruturado para revisar exigencias e aderencia documental."
         />
         <RequirementsPanel analysis={analysis} />
       </TabsContent>
 
-      <TabsContent value="compliance" className="space-y-5">
-        <SectionIntro
-          eyebrow="Comparação documental"
+      <TabsContent value="compliance" className="space-y-4">
+        <TabHeader
           title="Matriz de conformidade"
-          description="Veja rapidamente o que está aderente, o que ainda tem ressalvas e onde concentrar a revisão manual."
+          description="Comparacao direta entre exigencias e documentos do caso."
         />
-
-        <div className="grid gap-4 xl:grid-cols-4">
-          <MetricCard
-            title="Conformes"
-            value={String(complianceCounts.COMPLIANT)}
-            description="Atendidos com aderência preliminar."
-          />
-          <MetricCard
-            title="Parciais"
-            value={String(complianceCounts.PARTIALLY_COMPLIANT)}
-            description="Há documentação, mas com ressalvas."
-          />
-          <MetricCard
-            title="Não conformes"
-            value={String(complianceCounts.NON_COMPLIANT)}
-            description="Possíveis inconsistências mais relevantes."
-          />
-          <MetricCard
-            title="Revisão manual"
-            value={String(complianceCounts.MANUAL_REVIEW)}
-            description="Itens com incerteza de leitura ou aderência."
-          />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Conformes" value={String(complianceCounts.COMPLIANT)} />
+          <StatTile label="Parciais" value={String(complianceCounts.PARTIALLY_COMPLIANT)} />
+          <StatTile label="Nao conformes" value={String(complianceCounts.NON_COMPLIANT)} />
+          <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
-
         <CompliancePanel analysis={analysis} />
       </TabsContent>
 
-      <TabsContent value="assistant" className="space-y-5">
-        <SectionIntro
-          eyebrow="Assistente de linguagem natural"
-          title="Pergunte sobre o edital e os documentos"
-          description="Digite sua pergunta livremente para gerar checklist, pendencias e acoes recomendadas com base no caso atual."
+      <TabsContent value="assistant" className="space-y-4">
+        <TabHeader
+          title="Assistente de perguntas"
+          description="Chat com contexto dos documentos enviados e resposta orientada para decisao."
+        />
+        <AnalysisChatPanel analysisId={analysis.id} />
+        <TabHeader
+          title="Assistente estruturado"
+          description="Fluxo anterior com respostas em formato checklist/proposta."
         />
         <AnalysisAssistantPanel analysisId={analysis.id} analysisKind={analysis.kind} />
       </TabsContent>
 
-      <TabsContent value="report" className="space-y-5">
-        <SectionIntro
-          eyebrow="Leitura executiva"
-          title="Resumo e encaminhamento"
-          description="Consuma a síntese do caso aqui e abra a versão imprimível quando precisar compartilhar ou salvar em PDF."
-          action={
-            <Button asChild variant="outline">
-              <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-                Abrir versão imprimível
-                <FileText className="h-4 w-4" />
-              </Link>
-            </Button>
-          }
+      <TabsContent value="report" className="space-y-4">
+        <TabHeader
+          title="Resumo executivo"
+          description="Sintese final do caso e prioridades para fechamento da decisao."
         />
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
+          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Leitura do relatorio</h3>
+            <p className="mt-2 text-sm leading-6 text-[#475467]">
+              {latestReport?.summary ??
+                "Relatorio ainda nao consolidado para este caso."}
+            </p>
+            {latestAiInsight ? (
+              <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
+                  Assistente local
+                </p>
+                <p className="mt-1 text-sm text-[#1D4ED8]">{latestAiInsight.executiveSummary}</p>
+                <p className="mt-1 text-xs text-[#2563EB]">Modelo {latestAiInsight.model}</p>
+              </div>
+            ) : null}
+          </section>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(320px,0.92fr)]">
-          <Card className="surface-strong">
-            <CardHeader>
-              <p className="panel-label">Resumo consolidado</p>
-              <CardTitle className="mt-2">Leitura do relatório</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <p className="text-sm leading-7 text-slate-700">
-                {latestReport?.summary ??
-                  "O relatório será consolidado assim que a comparação documental for concluída."}
-              </p>
-
-              {latestAiInsight ? (
-                <div className="workspace-note border-primary/15 bg-primary/5">
-                  <p className="panel-label text-primary">Assistente local</p>
-                  <p className="mt-2">{latestAiInsight.executiveSummary}</p>
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Modelo {latestAiInsight.model}
-                  </p>
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
-
-          <Card className="surface-strong">
-            <CardHeader>
-              <p className="panel-label">Áreas de atenção</p>
-              <CardTitle className="mt-2">O que revisar primeiro</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {latestAiInsight?.manualReviewFocus.length ? (
-                <div className="workspace-note border-primary/10 bg-primary/5">
-                  <p className="panel-label text-primary">Focos sugeridos pela IA</p>
-                  <ul className="mt-3 space-y-2">
-                    {latestAiInsight.manualReviewFocus.map((item) => (
-                      <li key={item} className="rounded-[18px] bg-white px-3 py-2 text-sm leading-6">
-                        {item}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-
-              {priorityRequirements.length > 0 ? (
-                priorityRequirements.map((requirement) => (
-                  <div
-                    key={requirement.id}
-                    className="rounded-[24px] border border-border/70 bg-secondary/35 p-4"
-                  >
+          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades de revisao</h3>
+            {priorityRequirements.length > 0 ? (
+              <div className="mt-3 space-y-2">
+                {priorityRequirements.map((requirement) => (
+                  <article key={requirement.id} className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-semibold text-slate-900">{requirement.title}</p>
-                      <StatusBadge
-                        status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"}
-                      />
+                      <p className="text-sm font-semibold text-[#0B0F1A]">{requirement.title}</p>
+                      <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
                     </div>
-                    <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    <p className="mt-2 text-sm text-[#475467]">
                       {requirement.requirementMatch?.explanation ??
-                        "Item aguardando nova comparação documental."}
+                        "Aguardando nova comparacao documental."}
                     </p>
-                    <div className="mt-4">
+                    <div className="mt-2">
                       <ConfidenceIndicator
                         value={requirement.requirementMatch?.confidenceScore ?? 0.35}
                       />
                     </div>
-                  </div>
-                ))
-              ) : (
-                <div className="workspace-note">
-                  Nenhuma prioridade crítica adicional foi destacada até o momento.
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <EmptyPanel text="Nenhuma prioridade critica destacada nesta rodada." />
+            )}
+          </section>
         </div>
+
+        <Button asChild variant="outline" className="border-[#E5E7EB]">
+          <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
+            Abrir versao imprimivel
+            <FileText className="h-4 w-4" />
+          </Link>
+        </Button>
       </TabsContent>
     </Tabs>
   );
 }
 
-function SectionIntro({
-  eyebrow,
+function TabHeader({
   title,
-  description,
-  action
-}: {
-  eyebrow: string;
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
-  return (
-    <section className="workspace-intro">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-3xl">
-          <p className="panel-label">{eyebrow}</p>
-          <h3 className="mt-2 text-2xl font-semibold md:text-[32px]">{title}</h3>
-          <p className="mt-2 text-sm leading-7 text-muted-foreground">{description}</p>
-        </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
-      </div>
-    </section>
-  );
-}
-
-function MetricCard({
-  title,
-  value,
   description
 }: {
   title: string;
-  value: string;
   description: string;
 }) {
   return (
-    <div className="workspace-stat-card">
-      <p className="panel-label">{title}</p>
-      <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-900">{value}</p>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
+      <p className="text-lg font-semibold text-[#0B0F1A]">{title}</p>
+      <p className="mt-1 text-sm text-[#475467]">{description}</p>
     </div>
   );
 }
 
-function PriorityBox({
+function StatTile({
   label,
-  value,
-  description
+  value
 }: {
   label: string;
   value: string;
-  description: string;
 }) {
   return (
-    <div className="rounded-[22px] border border-border/70 bg-secondary/30 px-4 py-4">
-      <div className="flex items-center justify-between gap-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          {label}
-        </p>
-        <p className="text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-      </div>
-      <p className="mt-3 text-sm leading-6 text-slate-700">{description}</p>
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
+      <p className="mt-2 text-2xl font-semibold text-[#0B0F1A]">{value}</p>
     </div>
   );
 }
 
-function InfoItem({ label, value }: { label: string; value: string }) {
+function InfoRow({
+  label,
+  value
+}: {
+  label: string;
+  value: string;
+}) {
   return (
-    <div className="rounded-[22px] border border-border/70 bg-white/85 px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-2 text-sm leading-6 text-slate-800">{value}</p>
+    <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">{label}</p>
+      <p className="mt-1 text-sm text-[#0B0F1A]">{value}</p>
     </div>
   );
 }
 
+function TextCard({
+  title,
+  value
+}: {
+  title: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-[#475467]">{value}</p>
+    </div>
+  );
+}
+
+function EmptyPanel({ text }: { text: string }) {
+  return (
+    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+      {text}
+    </div>
+  );
+}

@@ -2,8 +2,14 @@
 .github
 .next
 node_modules
+.repo-research
+.tmp
+docs
+tests
 storage/uploads
 storage/ocr-cache
+storage/emails
+storage/*.log
 npm-debug.log
 Dockerfile*
 docker-compose.yml

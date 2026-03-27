@@ -72,7 +72,7 @@ const serverEnvSchema = z.object({
   MAX_UPLOAD_FILES_PER_REQUEST: z.coerce.number().int().min(1).max(10).default(5),
   ALLOWED_UPLOAD_EXTENSIONS: z
     .string()
-    .default(".pdf,.txt")
+    .default(".pdf,.txt,.docx")
     .transform((value) =>
       value
         .split(",")
@@ -81,7 +81,9 @@ const serverEnvSchema = z.object({
     ),
   ALLOWED_UPLOAD_MIME_TYPES: z
     .string()
-    .default("application/pdf,text/plain")
+    .default(
+      "application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
     .transform((value) =>
       value
         .split(",")
@@ -132,6 +134,18 @@ const serverEnvSchema = z.object({
   GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
   GEMINI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(15000),
   GEMINI_MAX_OUTPUT_TOKENS: z.coerce.number().int().min(64).max(2048).default(256),
+  OPENAI_BASE_URL: z.string().trim().min(1).default("https://api.openai.com/v1"),
+  OPENAI_API_KEY: z.string().trim().optional(),
+  OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
+  OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  CHAT_AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
+  CHAT_AI_RETRY_BACKOFF_MS: z.coerce.number().int().min(150).max(5000).default(600),
+  CHAT_CONTEXT_MAX_CHUNKS: z.coerce.number().int().min(2).max(16).default(8),
+  CHAT_CONTEXT_CHUNK_MAX_CHARS: z.coerce.number().int().min(500).max(4000).default(1600),
+  RADAR_AI_QUERY_PARSER_ENABLED: parseBooleanEnv(true),
+  RADAR_AI_RERANK_ENABLED: parseBooleanEnv(true),
+  RADAR_AI_RERANK_MAX_ITEMS: z.coerce.number().int().min(2).max(80).default(24),
+  RADAR_AI_TIMEOUT_MS: z.coerce.number().int().min(1500).max(45000).default(6500),
   OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
@@ -195,6 +209,18 @@ const parsed = serverEnvSchema.safeParse({
   GEMINI_MODEL: process.env.GEMINI_MODEL,
   GEMINI_TIMEOUT_MS: process.env.GEMINI_TIMEOUT_MS,
   GEMINI_MAX_OUTPUT_TOKENS: process.env.GEMINI_MAX_OUTPUT_TOKENS,
+  OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+  OPENAI_MODEL: process.env.OPENAI_MODEL,
+  OPENAI_TIMEOUT_MS: process.env.OPENAI_TIMEOUT_MS,
+  CHAT_AI_MAX_RETRIES: process.env.CHAT_AI_MAX_RETRIES,
+  CHAT_AI_RETRY_BACKOFF_MS: process.env.CHAT_AI_RETRY_BACKOFF_MS,
+  CHAT_CONTEXT_MAX_CHUNKS: process.env.CHAT_CONTEXT_MAX_CHUNKS,
+  CHAT_CONTEXT_CHUNK_MAX_CHARS: process.env.CHAT_CONTEXT_CHUNK_MAX_CHARS,
+  RADAR_AI_QUERY_PARSER_ENABLED: process.env.RADAR_AI_QUERY_PARSER_ENABLED,
+  RADAR_AI_RERANK_ENABLED: process.env.RADAR_AI_RERANK_ENABLED,
+  RADAR_AI_RERANK_MAX_ITEMS: process.env.RADAR_AI_RERANK_MAX_ITEMS,
+  RADAR_AI_TIMEOUT_MS: process.env.RADAR_AI_TIMEOUT_MS,
   OCR_ENABLED: process.env.OCR_ENABLED,
   OCR_LANGUAGES: process.env.OCR_LANGUAGES,
   OCR_LANG_PATH: process.env.OCR_LANG_PATH,
@@ -228,9 +254,13 @@ export const serverEnv = {
   mpWebhookSecret: parsed.data.MP_WEBHOOK_SECRET || undefined,
   mpPublicKey: parsed.data.NEXT_PUBLIC_MP_PUBLIC_KEY || undefined,
   geminiApiKey: parsed.data.GEMINI_API_KEY || undefined,
+  openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
-  allowedUploadExtensions: new Set(parsed.data.ALLOWED_UPLOAD_EXTENSIONS),
-  allowedUploadMimeTypes: new Set(parsed.data.ALLOWED_UPLOAD_MIME_TYPES)
+  allowedUploadExtensions: new Set([...parsed.data.ALLOWED_UPLOAD_EXTENSIONS, ".docx"]),
+  allowedUploadMimeTypes: new Set([
+    ...parsed.data.ALLOWED_UPLOAD_MIME_TYPES,
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+  ])
 };
 
 export type ServerEnv = typeof serverEnv;

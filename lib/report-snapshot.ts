@@ -17,6 +17,17 @@ export const aiReportInsightSchema = z.object({
   manualReviewFocus: z.array(z.string()),
   appealSupportPoints: z.array(z.string()),
   nextSteps: z.array(z.string()),
+  sectionAnalyses: z
+    .array(
+      z.object({
+        section: z.string().min(1),
+        confidence: z.number().min(0).max(1),
+        summary: z.string().min(1),
+        evidence: z.array(z.string())
+      })
+    )
+    .max(15)
+    .optional(),
   cautionNote: z.string().min(1)
 });
 

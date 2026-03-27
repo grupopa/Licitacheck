@@ -21,6 +21,7 @@
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "radar:prewarm": "tsx scripts/radar-prewarm-cache.ts",
     "radar:digest": "tsx scripts/send-weekly-opportunity-digest.ts",
+    "opportunities:cleanup": "tsx scripts/cleanup-rejected-opportunities.ts",
     "setup": "npm run prisma:push",
     "setup:demo": "npm run prisma:push && npm run prisma:seed"
   },
@@ -43,7 +44,9 @@
     "dotenv": "^16.5.0",
     "json5": "^2.2.3",
     "jsonrepair": "^3.13.3",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.552.0",
+    "mammoth": "^1.12.0",
     "next": "^16.1.7",
     "nodemailer": "^8.0.3",
     "pdf-lib": "^1.17.1",
@@ -52,12 +55,14 @@
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-hook-form": "^7.66.0",
+    "react-leaflet": "^5.0.0",
     "tailwind-merge": "^3.3.1",
     "tailwindcss-animate": "^1.0.7",
     "tesseract.js": "^7.0.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
+    "@types/leaflet": "^1.9.21",
     "@types/node": "^24.10.1",
     "@types/nodemailer": "^7.0.11",
     "@types/react": "^19.2.5",

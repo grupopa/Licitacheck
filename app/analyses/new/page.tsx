@@ -1,6 +1,12 @@
-import { NewAnalysisWizard } from "@/components/analyses/new-analysis-wizard";
-import { requireCurrentUser } from "@/server/auth/session";
 import { redirect } from "next/navigation";
+
+import { NewAnalysisWizard } from "@/components/analyses/new-analysis-wizard";
+import {
+  SectionCard,
+  WorkspaceHeader,
+  WorkspacePage
+} from "@/components/workspace/ops-components";
+import { requireCurrentUser } from "@/server/auth/session";
 
 export default async function NewAnalysisPage() {
   const user = await requireCurrentUser();
@@ -10,17 +16,18 @@ export default async function NewAnalysisPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="hero-panel px-7 py-7">
-        <p className="panel-label">Novo caso</p>
-        <h2 className="mt-3 text-3xl font-semibold md:text-[38px]">
-          Abrir análise de licitação
-        </h2>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground md:text-[15px]">
-          Estruture um novo caso para consultar o competidor por CNPJ, receber documentos e gerar uma leitura preliminar de conformidade.
-        </p>
-      </section>
-      <NewAnalysisWizard />
-    </div>
+    <WorkspacePage>
+      <WorkspaceHeader
+        eyebrow="Avaliar"
+        title="Novo caso de concorrente"
+        description="Cadastre o processo, informe o CNPJ e inicie a auditoria com leitura guiada."
+      />
+      <SectionCard
+        title="Fluxo de abertura"
+        subtitle="Preencha os dados essenciais para abrir o caso e seguir para evidencias."
+      >
+        <NewAnalysisWizard />
+      </SectionCard>
+    </WorkspacePage>
   );
 }

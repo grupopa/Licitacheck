@@ -218,7 +218,7 @@ function UploadZone({
           <h3 className="mt-2 text-xl font-semibold">{title}</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
           <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Aceita PDF e TXT
+            Aceita PDF, DOCX e TXT
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button
@@ -243,7 +243,7 @@ function UploadZone({
             ref={inputRef}
             type="file"
             multiple
-            accept=".pdf,.txt"
+            accept=".pdf,.docx,.txt"
             className="hidden"
             onChange={(event) => sendFiles(event.target.files)}
           />

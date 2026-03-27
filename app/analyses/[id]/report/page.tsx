@@ -94,6 +94,26 @@ export default async function ReportPage({ params }: Params) {
       (item) => `Item que requer revisão manual: ${item}`
     )
   ].slice(0, 8);
+  const beginnerDecision = mapBeginnerDecision(aiInsight?.decisionSuggested ?? null);
+  const beginnerDifficulty = mapBeginnerDifficulty(aiInsight?.difficultyLevel ?? null);
+  const beginnerActionNow =
+    aiInsight?.recommendedAction ??
+    "Comece pela conferencia dos itens nao conformes e documentos com risco de validade.";
+  const beginnerRisks = buildBeginnerRiskItems({
+    aiFindings: aiInsight?.criticalFindings ?? [],
+    snapshotFindings: snapshot.criticalFindings,
+    documentalRiskItems
+  });
+  const beginnerSteps = buildBeginnerStepItems({
+    aiNextSteps: aiInsight?.nextSteps ?? [],
+    missingDocuments: snapshot.missingDocuments,
+    manualReviewItems: snapshot.manualReviewItems
+  });
+  const beginnerSummary = buildBeginnerSummary({
+    decision: beginnerDecision,
+    difficulty: beginnerDifficulty,
+    actionNow: beginnerActionNow
+  });
 
   return (
     <ReportViewportShell
@@ -190,6 +210,21 @@ export default async function ReportPage({ params }: Params) {
             </div>
           </div>
         </header>
+
+        <section className="mt-6">
+          <ReportSection eyebrow="Leitura rapida" title="Comece por aqui (modo iniciante)">
+            <p className="text-sm leading-7 text-slate-700">{beginnerSummary}</p>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              <InfoCallout label="Decisao sugerida" value={beginnerDecision} />
+              <InfoCallout label="Dificuldade geral" value={beginnerDifficulty} />
+              <InfoCallout label="O que fazer agora" value={beginnerActionNow} />
+            </div>
+            <div className="mt-5 grid gap-4 lg:grid-cols-2">
+              <SubsectionList title="Riscos principais (agora)" items={beginnerRisks} />
+              <SubsectionList title="Passo a passo inicial" items={beginnerSteps} />
+            </div>
+          </ReportSection>
+        </section>
 
         <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.08fr_0.92fr]">
           <ReportSection eyebrow="Resumo executivo" title={executiveTitle}>
@@ -351,8 +386,14 @@ export default async function ReportPage({ params }: Params) {
                 />
                 <SubsectionList title="Nota de cautela" items={[aiInsight.cautionNote]} />
               </div>
+              {aiInsight.sectionAnalyses?.length ? (
+                <SectionAnalysesGrid items={aiInsight.sectionAnalyses} />
+              ) : null}
               {aiInsight.fullReport ? (
-                <div className="mt-5 report-subcard">
+                <details className="mt-5 report-subcard">
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                    Ver relatorio tecnico completo
+                  </summary>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                       Relatorio executivo completo
@@ -373,7 +414,7 @@ export default async function ReportPage({ params }: Params) {
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                   </div>
-                </div>
+                </details>
               ) : null}
             </ReportSection>
           </section>
@@ -617,6 +658,134 @@ function SubsectionList({
       </ul>
     </div>
   );
+}
+
+function SectionAnalysesGrid({
+  items
+}: {
+  items: Array<{
+    section: string;
+    confidence: number;
+    summary: string;
+    evidence: string[];
+  }>;
+}) {
+  return (
+    <div className="mt-5 grid gap-3 lg:grid-cols-2">
+      {items.map((item) => (
+        <div key={`${item.section}-${item.summary}`} className="report-subcard">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-slate-950">{item.section}</p>
+            <span className="rounded-full border border-border/70 bg-white px-2.5 py-1 text-xs text-slate-700">
+              Conf. {Math.round(item.confidence * 100)}%
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-700">{item.summary}</p>
+          {item.evidence.length > 0 ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {item.evidence.slice(0, 4).map((evidence) => (
+                <span
+                  key={`${item.section}-${evidence}`}
+                  className="rounded-full border border-border/70 bg-white px-2.5 py-1 text-[11px] text-slate-600"
+                >
+                  {evidence}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function mapBeginnerDecision(value: string | null | undefined) {
+  if (!value) {
+    return "Revisar antes de decidir";
+  }
+
+  if (value.includes("NAO_PARTICIPAR") || value.includes("NAO PARTICIPAR")) {
+    return "Nao participar";
+  }
+
+  if (value.includes("PEDIR_ESCLARECIMENTO")) {
+    return "Pedir esclarecimento antes";
+  }
+
+  if (value.includes("SANAR_PENDENCIAS") || value.includes("SANAR PENDENCIAS")) {
+    return "Participar apos sanar pendencias";
+  }
+
+  if (value.includes("RESSALVAS")) {
+    return "Participar com ressalvas";
+  }
+
+  return "Participar";
+}
+
+function mapBeginnerDifficulty(value: string | null | undefined) {
+  if (value === "BAIXO") {
+    return "Baixa";
+  }
+
+  if (value === "ALTO") {
+    return "Alta";
+  }
+
+  return "Media";
+}
+
+function buildBeginnerRiskItems(input: {
+  aiFindings: string[];
+  snapshotFindings: string[];
+  documentalRiskItems: string[];
+}) {
+  const merged = [...input.aiFindings, ...input.snapshotFindings, ...input.documentalRiskItems]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (merged.length === 0) {
+    return [
+      "Nao houve alerta automatico critico, mas mantenha revisao humana.",
+      "Valide todos os prazos oficiais no edital.",
+      "Confirme se os documentos exigidos estao atualizados."
+    ];
+  }
+
+  return [...new Set(merged)].slice(0, 4);
+}
+
+function buildBeginnerStepItems(input: {
+  aiNextSteps: string[];
+  missingDocuments: string[];
+  manualReviewItems: string[];
+}) {
+  const steps = [
+    ...input.aiNextSteps,
+    ...input.missingDocuments.map((item) => `Resolver documento pendente: ${item}`),
+    ...input.manualReviewItems.map((item) => `Revisar manualmente: ${item}`)
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (steps.length === 0) {
+    return [
+      "Ler resumo executivo e objeto da licitacao.",
+      "Conferir checklist documental obrigatorio.",
+      "Resolver pendencias antes de decidir participacao.",
+      "Validar tudo no edital oficial."
+    ];
+  }
+
+  return [...new Set(steps)].slice(0, 5);
+}
+
+function buildBeginnerSummary(input: {
+  decision: string;
+  difficulty: string;
+  actionNow: string;
+}) {
+  return `Leitura guiada para iniciantes: a recomendacao atual e "${input.decision}", com dificuldade "${input.difficulty}". Foque primeiro em: ${input.actionNow}`;
 }
 
 function translateWarning(warning: string) {

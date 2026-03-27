@@ -86,7 +86,7 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="surface-strong overflow-hidden">
+      <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
@@ -100,12 +100,12 @@ export function NewOpportunityWizard() {
                 pontos de esclarecimento, impugnacao e historico de mercado automaticamente.
               </p>
             </div>
-            <div className="grid gap-3 rounded-[28px] border border-border/80 bg-secondary/45 p-4 text-sm text-slate-700 lg:w-[340px]">
-              <div className="flex items-start gap-3 rounded-[22px] bg-white/85 px-4 py-3">
+            <div className="grid gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4 text-sm text-[#475467] lg:w-[340px]">
+              <div className="flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
                 <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
                 <span>Preenchimento automatico do caso e leitura comercial logo na entrada.</span>
               </div>
-              <div className="flex items-start gap-3 rounded-[22px] bg-white/85 px-4 py-3">
+              <div className="flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
                 <span>Os campos manuais ficam opcionais, apenas para ajuste fino se precisar.</span>
               </div>
@@ -131,7 +131,7 @@ export function NewOpportunityWizard() {
             />
           </div>
 
-          <div className="rounded-[28px] border border-border/80 bg-white/85 p-5">
+          <div className="rounded-lg border border-[#E5E7EB] bg-white p-5">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-4 text-left"
@@ -144,7 +144,7 @@ export function NewOpportunityWizard() {
                   Se voce nao preencher nada, vamos inferir orgao, edital, sessao e nome do caso a partir do documento.
                 </p>
               </div>
-              <span className="rounded-full border border-border/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <span className="rounded-full border border-[#E5E7EB] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 {showAdvanced ? "Ocultar" : "Mostrar"}
               </span>
             </button>
@@ -192,17 +192,17 @@ export function NewOpportunityWizard() {
 
           {message ? (
             <div
-              className={`rounded-2xl border px-4 py-3 text-sm ${
+              className={`rounded-lg border px-4 py-3 text-sm ${
                 isError
-                  ? "border-destructive/20 bg-destructive/5 text-destructive"
-                  : "border-success/20 bg-success/5 text-success"
+                  ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+                  : "border-[#A7F3D0] bg-[#ECFDF3] text-[#166534]"
               }`}
             >
               {message}
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 rounded-[28px] border border-border/80 bg-secondary/35 px-5 py-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="panel-label">Resumo da entrada</p>
               <p className="mt-2 text-sm leading-6 text-slate-700">
@@ -248,10 +248,10 @@ function UploadIntakeZone({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[30px] border-2 border-dashed px-5 py-6 transition-all duration-200 ${
+      className={`rounded-lg border-2 border-dashed px-5 py-6 transition-colors duration-200 ${
         isDragging
-          ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
-          : "border-border/80 bg-gradient-to-br from-white via-white to-secondary/35"
+          ? "border-[#2563EB] bg-[#EFF6FF]"
+          : "border-[#D0D5DD] bg-[#F8FAFC]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -264,17 +264,16 @@ function UploadIntakeZone({
         assignFiles(event.dataTransfer.files);
       }}
     >
-      <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/5 blur-2xl" />
-      <div className="relative space-y-4">
+      <div className="space-y-4">
         <div className="flex items-start gap-4">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-[22px] border border-primary/10 bg-primary/10">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF6FF]">
             <UploadCloud className="h-5 w-5 text-primary" />
           </div>
           <div className="flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <p className="panel-label">Upload</p>
               {recommended ? (
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">
+                <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#2563EB]">
                   Recomendado
                 </span>
               ) : null}
@@ -288,7 +287,7 @@ function UploadIntakeZone({
           <Button type="button" onClick={() => inputRef.current?.click()}>
             Selecionar arquivos
           </Button>
-          <Button type="button" variant="outline" onClick={() => inputRef.current?.click()}>
+          <Button type="button" variant="outline" className="border-[#E5E7EB]" onClick={() => inputRef.current?.click()}>
             Arraste ou clique
           </Button>
         </div>
@@ -297,19 +296,19 @@ function UploadIntakeZone({
           ref={inputRef}
           type="file"
           multiple
-          accept=".pdf,.txt"
+          accept=".pdf,.docx,.txt"
           className="hidden"
           onChange={(event) => assignFiles(event.target.files)}
         />
 
         {files.length > 0 ? (
-          <div className="rounded-[24px] border border-border/80 bg-white/85 px-4 py-4">
+          <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-4">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Arquivos selecionados
             </p>
             <div className="mt-3 space-y-2 text-sm text-slate-700">
               {files.map((file) => (
-                <div key={`${file.name}-${file.size}`} className="rounded-2xl bg-secondary/35 px-3 py-2">
+                <div key={`${file.name}-${file.size}`} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
                   {file.name}
                 </div>
               ))}

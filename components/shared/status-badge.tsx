@@ -1,3 +1,4 @@
+import type { AnalysisStatus, ComplianceStatus, OverallRisk, SourceStatus } from "@prisma/client";
 import {
   AlertTriangle,
   Ban,
@@ -7,7 +8,6 @@ import {
   ShieldAlert,
   type LucideIcon
 } from "lucide-react";
-import type { AnalysisStatus, ComplianceStatus, OverallRisk, SourceStatus } from "@prisma/client";
 
 type SupportedStatus = AnalysisStatus | ComplianceStatus | OverallRisk | SourceStatus;
 
@@ -19,84 +19,86 @@ const config: Record<
     icon: LucideIcon;
   }
 > = {
-  OPEN: { 
-    label: "Em andamento", 
-    className: "bg-[#EFF6FF] text-[#2563EB] border-[#DBEAFE]", 
-    icon: Clock 
+  OPEN: {
+    label: "Em andamento",
+    className: "bg-[#EFF6FF] text-[#2563EB] border-[#DBEAFE]",
+    icon: Clock
   },
-  PENDING_REVIEW: { 
-    label: "Revisão pendente", 
-    className: "bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]", 
-    icon: AlertTriangle 
+  PENDING_REVIEW: {
+    label: "Revisao pendente",
+    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    icon: AlertTriangle
   },
-  COMPLETED: { 
-    label: "Concluída", 
-    className: "bg-[#D1FAE5] text-[#16A34A] border-[#A7F3D0]", 
-    icon: CheckCircle2 
+  COMPLETED: {
+    label: "Concluida",
+    className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
+    icon: CheckCircle2
   },
-  COMPLIANT: { 
-    label: "Conforme", 
-    className: "bg-[#D1FAE5] text-[#16A34A] border-[#A7F3D0]", 
-    icon: CheckCircle2 
+  COMPLIANT: {
+    label: "Conforme",
+    className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
+    icon: CheckCircle2
   },
-  PARTIALLY_COMPLIANT: { 
-    label: "Parcial", 
-    className: "bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]", 
-    icon: ShieldAlert 
+  PARTIALLY_COMPLIANT: {
+    label: "Parcial",
+    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    icon: ShieldAlert
   },
-  NON_COMPLIANT: { 
-    label: "Não conforme", 
-    className: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]", 
-    icon: Ban 
+  NON_COMPLIANT: {
+    label: "Nao conforme",
+    className: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    icon: Ban
   },
-  MANUAL_REVIEW: { 
-    label: "Revisão manual", 
-    className: "bg-[#F5F7FA] text-[#475467] border-[#E5E7EB]", 
-    icon: AlertTriangle 
+  MANUAL_REVIEW: {
+    label: "Revisao manual",
+    className: "bg-[#F5F7FA] text-[#475467] border-[#E5E7EB]",
+    icon: AlertTriangle
   },
-  LOW: { 
-    label: "Risco baixo", 
-    className: "bg-[#D1FAE5] text-[#16A34A] border-[#A7F3D0]", 
-    icon: CheckCircle2 
+  LOW: {
+    label: "Risco baixo",
+    className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
+    icon: CheckCircle2
   },
-  MEDIUM: { 
-    label: "Risco médio", 
-    className: "bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]", 
-    icon: AlertTriangle 
+  MEDIUM: {
+    label: "Risco medio",
+    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    icon: AlertTriangle
   },
-  HIGH: { 
-    label: "Risco alto", 
-    className: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]", 
-    icon: ShieldAlert 
+  HIGH: {
+    label: "Risco alto",
+    className: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    icon: ShieldAlert
   },
-  CLEAR: { 
-    label: "Sem alertas", 
-    className: "bg-[#D1FAE5] text-[#16A34A] border-[#A7F3D0]", 
-    icon: CheckCircle2 
+  CLEAR: {
+    label: "Sem alertas",
+    className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
+    icon: CheckCircle2
   },
-  ALERT: { 
-    label: "Atenção", 
-    className: "bg-[#FEF3C7] text-[#D97706] border-[#FDE68A]", 
-    icon: AlertTriangle 
+  ALERT: {
+    label: "Atencao",
+    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    icon: AlertTriangle
   },
-  RESTRICTED: { 
-    label: "Restrição", 
-    className: "bg-[#FEE2E2] text-[#DC2626] border-[#FECACA]", 
-    icon: Ban 
+  RESTRICTED: {
+    label: "Restricao",
+    className: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
+    icon: Ban
   },
-  NOT_FOUND: { 
-    label: "Sem dados", 
-    className: "bg-[#F5F7FA] text-[#9CA3AF] border-[#E5E7EB]", 
-    icon: MinusCircle 
+  NOT_FOUND: {
+    label: "Sem dados",
+    className: "bg-[#F5F7FA] text-[#98A2B3] border-[#E5E7EB]",
+    icon: MinusCircle
   }
 };
 
 export function StatusBadge({ status }: { status: SupportedStatus }) {
   const item = config[status];
   const Icon = item.icon;
-  
+
   return (
-    <div className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${item.className}`}>
+    <div
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold ${item.className}`}
+    >
       <Icon className="h-3.5 w-3.5" />
       {item.label}
     </div>

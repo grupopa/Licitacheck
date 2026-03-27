@@ -7,18 +7,15 @@ import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { ReportViewportShell } from "@/components/report/report-viewport-shell";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { Button } from "@/components/ui/button";
-import { APP_NAME, REQUIREMENT_CATEGORY_LABELS } from "@/lib/constants";
+import { APP_NAME } from "@/lib/constants";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
-import type {
-  AnalysisDetailView,
-  OpportunityItemView,
-  PricingInsightView
-} from "@/types/view-models";
+import type { AiReportInsight } from "@/lib/report-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +27,9 @@ type Params = {
 
 const COMPETITION_LABELS = {
   LOW: "Baixa",
-  MEDIUM: "Média",
+  MEDIUM: "Media",
   HIGH: "Alta",
-  MANUAL_REVIEW: "Revisão manual"
+  MANUAL_REVIEW: "Revisao manual"
 } as const;
 
 export default async function OpportunityReportPage({ params }: Params) {
@@ -56,37 +53,62 @@ export default async function OpportunityReportPage({ params }: Params) {
   const snapshot = buildReportSnapshot(detail);
   const latestReport = analysis.generatedReports[0];
   const aiInsight = latestReport?.aiInsight ?? null;
-  const generatedAt = latestReport?.generatedAt ?? new Date().toISOString();
   const opportunity = analysis.opportunityAssessment;
-  const pricingInsights = opportunity?.pricingInsights ?? [];
-  const comparablePricingInsights = pricingInsights.filter(hasComparableMarketInsight);
-  const manualPricingInsights = pricingInsights.filter(
-    (insight) => !hasComparableMarketInsight(insight)
-  );
-  const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
-  const executiveStatusLabel = mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null);
-  const commercialRecommendation =
-    opportunity?.commercialRecommendation ?? buildCommercialRecommendation(opportunity);
-  const pricingPositioning =
-    opportunity?.pricingPositioningSummary ?? buildPricingPositioning(opportunity);
-  const marketSourceSummary =
-    opportunity?.marketSourceSummary ?? buildMarketSourceSummary(opportunity);
-  const documentMap = new Map(
-    analysis.uploadedDocuments.map((document) => [document.id, document.originalName])
-  );
+  const generatedAt = latestReport?.generatedAt ?? new Date().toISOString();
+  const score = resolveViabilityScore(opportunity?.commercialScore, aiInsight?.difficultyLevel);
+  const decision = mapDecisionLabel(aiInsight?.decisionSuggested);
+  const priority = mapPriorityLabel({
+    decision,
+    difficultyLevel: aiInsight?.difficultyLevel,
+    executiveStatus: opportunity?.executiveStatus ?? null
+  });
+  const summary = aiInsight?.executiveSummary ?? latestReport?.summary ?? snapshot.summary;
+  const technicalSummary = findSectionSummary(aiInsight, ["ANALISE TECNICA DO OBJETO"]) ??
+    opportunity?.procurementObject ??
+    "Objeto ainda nao estruturado com clareza.";
+  const compatibilitySummary =
+    findSectionSummary(aiInsight, ["COMPATIBILIDADE COM A EMPRESA", "ANALISE DE VIABILIDADE"]) ??
+    "Compatibilidade depende da aderencia ao CNPJ/CNAE configurado no perfil da conta.";
+  const qualificationSummary =
+    findSectionSummary(aiInsight, ["ANALISE DE HABILITACAO", "DOCUMENTOS DE HABILITACAO"]) ??
+    buildQualificationFallback(snapshot.statusCounts);
+  const competitivenessSummary =
+    findSectionSummary(aiInsight, ["ANALISE DE COMPETITIVIDADE"]) ??
+    buildCompetitivenessFallback(opportunity?.competitionLevel ?? null);
+  const directionSummary =
+    findSectionSummary(aiInsight, ["INDICIOS DE DIRECIONAMENTO"]) ??
+    "Nao ha base suficiente para classificar direcionamento com alta confianca.";
+  const commercialSummary =
+    findSectionSummary(aiInsight, ["ANALISE COMERCIAL"]) ??
+    (opportunity?.commercialRecommendation ??
+      "Consolidar preco, prazo e risco contratual antes de confirmar entrada.");
+  const riskItems = buildRiskItems({
+    aiCriticalFindings: aiInsight?.criticalFindings ?? [],
+    clarificationPoints: opportunity?.clarificationPoints.map((item) => item.title) ?? [],
+    impugnationPoints: opportunity?.impugnationPoints.map((item) => item.title) ?? []
+  });
+  const actionPlan = buildActionPlan({
+    aiNextSteps: aiInsight?.nextSteps ?? [],
+    strategyActions: opportunity?.strategyActions ?? [],
+    requiredDocumentHighlights: opportunity?.requiredDocumentHighlights ?? []
+  });
+  const indicators = buildIndicators({
+    competitionLevel: opportunity?.competitionLevel ?? null,
+    statusCounts: snapshot.statusCounts,
+    overallRisk: analysis.overallRisk
+  });
 
   return (
-    <ReportViewportShell className="mx-auto w-full max-w-[1180px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
+    <ReportViewportShell className="mx-auto w-full max-w-[1024px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
       <section className="workspace-intro print:hidden">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <p className="panel-label">Relatório da oportunidade</p>
+            <p className="panel-label">Relatorio da oportunidade</p>
             <h1 className="mt-2 text-2xl font-semibold md:text-[32px]">
-              Versão para impressão e decisão interna
+              Resumo executivo para decisao
             </h1>
             <p className="mt-2 text-sm leading-7 text-muted-foreground">
-              Use esta visualização para decidir entrada na disputa, organizar esclarecimentos e
-              consolidar a preparação documental.
+              Versao curta para decidir rapido: entrar, entrar com cautela ou descartar.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
@@ -96,6 +118,7 @@ export default async function OpportunityReportPage({ params }: Params) {
                 Voltar para a oportunidade
               </Link>
             </Button>
+            <GenerateAiReportButton analysisId={analysis.id} variant="outline" />
             <ReportPrintToolbar />
           </div>
         </div>
@@ -103,512 +126,157 @@ export default async function OpportunityReportPage({ params }: Params) {
 
       <article className="report-document surface rounded-[34px] p-5 sm:p-8 print:rounded-none print:border-none print:bg-white print:p-0 print:shadow-none">
         <header className="report-header-panel print-section">
-          <div className="flex flex-col gap-6 border-b border-border/80 pb-6 md:flex-row md:items-start md:justify-between">
+          <div className="flex flex-col gap-6 border-b border-border/80 pb-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-4xl">
               <p className="panel-label">{APP_NAME}</p>
-              <h1 className="mt-3 text-[32px] font-semibold leading-tight text-slate-950 md:text-[40px]">
-                Relatório de oportunidade da licitação
+              <h1 className="mt-2 text-3xl font-semibold leading-tight text-slate-950 sm:text-4xl">
+                Relatorio executivo de viabilidade
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-600">
-                Documento consolidado para leitura comercial, técnica e documental da participação
-                no certame, sem substituir revisão jurídica especializada.
+                Leitura orientada para tomada de decisao comercial, tecnica e documental.
               </p>
             </div>
-            <div className="report-subcard min-w-0 md:min-w-[290px]">
+            <div className="report-subcard min-w-[260px]">
               <MetaLine label="Gerado em" value={formatDateTime(generatedAt)} />
               <MetaLine label="Caso" value={analysis.caseName} />
-              <MetaLine label="Órgão" value={analysis.agency} />
+              <MetaLine label="Orgao" value={analysis.agency} />
+              <MetaLine label="Edital" value={analysis.editalNumber} />
+              <MetaLine label="Sessao" value={formatDateTime(analysis.sessionDate)} />
             </div>
           </div>
 
-          <div className="mt-6 grid items-start gap-4 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="mt-6 grid gap-4 md:grid-cols-[minmax(0,0.42fr)_minmax(0,0.58fr)]">
             <div className="report-subcard">
-              <p className="panel-label">Objeto e contexto</p>
-              <h2 className="mt-3 text-2xl font-semibold text-slate-950">
-                {opportunity?.procurementObject ?? "Objeto ainda não estruturado"}
-              </h2>
+              <p className="panel-label">Score de viabilidade</p>
+              <p className="mt-3 text-4xl font-semibold tracking-tight text-slate-950">{score}/100</p>
+              <div className="mt-4 space-y-2 text-sm text-slate-700">
+                <p>
+                  <span className="font-semibold">Decisao:</span> {decision}
+                </p>
+                <p>
+                  <span className="font-semibold">Prioridade:</span> {priority}
+                </p>
+                <p>
+                  <span className="font-semibold">Status da analise:</span>{" "}
+                  <span className="align-middle">
+                    <StatusBadge status={analysis.status} />
+                  </span>
+                </p>
+                <p>
+                  <span className="font-semibold">Risco geral:</span>{" "}
+                  <span className="align-middle">
+                    <StatusBadge status={analysis.overallRisk} />
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="report-subcard">
+              <p className="panel-label">Resumo executivo</p>
+              <p className="mt-3 text-sm leading-7 text-slate-700">{summary}</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <KeyValue label="Edital" value={analysis.editalNumber} />
-                <KeyValue label="Sessão" value={formatDateTime(analysis.sessionDate)} />
-                <KeyValue
+                <SmallMetric
                   label="Competitividade"
                   value={
                     opportunity
-                      ? `${COMPETITION_LABELS[opportunity.competitionLevel]}`
-                      : "Sem base"
+                      ? COMPETITION_LABELS[opportunity.competitionLevel]
+                      : "Nao classificada"
                   }
                 />
-                <KeyValue label="Status executivo" value={executiveStatusLabel} />
-                <KeyValue
+                <SmallMetric
                   label="Valor estimado"
                   value={
                     opportunity?.estimatedTotalValueCents
                       ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
-                      : "Sem total estimado"
+                      : "Nao informado"
                   }
                 />
               </div>
-              <p className="mt-4 text-sm leading-6 text-slate-600">
-                {opportunity?.procurementContext ??
-                  "Prazo, execução e contexto operacional ainda dependem de leitura mais fina do edital e do termo."}
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <MetricTile label="Status da leitura" valueNode={<StatusBadge status={analysis.status} />} />
-              <MetricTile label="Risco geral" valueNode={<StatusBadge status={analysis.overallRisk} />} />
-              <MetricTile label="Status executivo" value={executiveStatusLabel} />
-              <MetricTile
-                label="Score comercial"
-                value={
-                  typeof opportunity?.commercialScore === "number"
-                    ? `${opportunity.commercialScore}/100`
-                    : "Sem score"
-                }
-              />
-              <MetricTile label="Amostras PNCP" value={String(realPncpInsights.length)} />
-              <MetricTile label="Esclarecimentos" value={String(opportunity?.clarificationPoints.length ?? 0)} />
-              <MetricTile label="Impugnação" value={String(opportunity?.impugnationPoints.length ?? 0)} />
-              <MetricTile label="Itens extraídos" value={String(opportunity?.items.length ?? 0)} />
-              <MetricTile label="Documentos críticos" value={String(opportunity?.requiredDocumentHighlights.length ?? 0)} />
             </div>
           </div>
         </header>
 
-        <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1.08fr_0.92fr]">
-          <ReportSection eyebrow="Resumo executivo" title="Parecer preliminar de entrada">
-            <p className="text-sm leading-7 text-slate-700">
-              {aiInsight?.executiveSummary ?? latestReport?.summary ?? snapshot.summary}
-            </p>
-            <p className="mt-4 text-sm leading-7 text-slate-600">{marketSourceSummary}</p>
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <InfoCallout
-                label="Status executivo"
-                value={buildExecutiveStatusDescription(opportunity?.executiveStatus ?? null)}
-              />
-              <InfoCallout
-                label="Parecer comercial"
-                value={commercialRecommendation}
-              />
-              <InfoCallout
-                label="Posicionamento de preço"
-                value={pricingPositioning}
-              />
-            </div>
-          </ReportSection>
-
-          <ReportSection eyebrow="Síntese crítica" title="O que decidir antes de montar a proposta">
-            <SubsectionList
-              title="Perguntas que protegem a proposta"
-              items={
-                opportunity?.clarificationPoints.length
-                  ? opportunity.clarificationPoints.map((item) => item.title)
-                  : ["Nenhum ponto forte de esclarecimento foi detectado automaticamente."]
-              }
-            />
-            <div className="mt-5">
-              <SubsectionList
-                title="Pontos com potencial de impugnação"
-                items={
-                  opportunity?.impugnationPoints.length
-                    ? opportunity.impugnationPoints.map((item) => item.title)
-                    : ["Nenhum ponto crítico de impugnação automática apareceu no texto atual."]
-                }
-              />
-            </div>
-          </ReportSection>
-        </section>
-
-        {aiInsight?.fullReport ? (
-          <section className="mt-6">
-            <ReportSection
-              eyebrow="Relatorio assistido"
-              title="Relatorio executivo completo de viabilidade"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                {aiInsight.decisionSuggested ? (
-                  <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
-                    Decisao sugerida: {aiInsight.decisionSuggested}
-                  </span>
-                ) : null}
-                {aiInsight.difficultyLevel ? (
-                  <span className="rounded-full border border-border/70 bg-secondary/35 px-3 py-1 text-xs text-slate-700">
-                    Dificuldade: {aiInsight.difficultyLevel}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-4 space-y-3 text-sm leading-7 text-slate-700">
-                {splitFullReport(aiInsight.fullReport).map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
-              </div>
-            </ReportSection>
-          </section>
-        ) : null}
-
-        <section className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_1fr]">
-          <ReportSection eyebrow="Itens do objeto" title="Itens, lotes e histórico comercial">
-            {opportunity?.items.length ? (
-              <div className="space-y-3">
-                {opportunity.items.map((item) => (
-                  <div
-                    key={`${item.itemLabel}-${item.unit ?? "na"}`}
-                    className="report-subcard"
-                  >
-                    <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
-                            {buildItemBadgeLabel(item)}
-                          </span>
-                          <span className="rounded-full border border-border/70 bg-white px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-700">
-                            {item.source === "PNCP_STRUCTURED" ? "PNCP estruturado" : "Leitura do documento"}
-                          </span>
-                        </div>
-                        <p className="mt-2 font-semibold text-slate-950">{item.itemDescription}</p>
-                        <p className="mt-2 text-sm leading-6 text-slate-700">
-                          {item.quantity
-                            ? `${item.quantity} ${item.unit ?? "unidade(s)"}`
-                            : "Quantidade não estruturada com segurança."}
-                        </p>
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        Confiança {Math.round(item.confidence * 100)}%
-                      </div>
-                    </div>
-                    {item.notes.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {item.notes.map((note) => (
-                          <span
-                            key={note}
-                            className="rounded-full border border-border/70 bg-white px-3 py-1 text-xs text-slate-700"
-                          >
-                            {note}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
-                    {item.sourceReference ? (
-                      <div className="mt-3">
-                        <Button asChild variant="outline" size="sm">
-                          <a href={item.sourceReference} target="_blank" rel="noreferrer">
-                            Abrir contratacao oficial no PNCP
-                          </a>
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <SubsectionList
-                title="Itens"
-                items={["Envie edital e termo de referência para estruturar itens e quantitativos."]}
-              />
-            )}
-
-            {comparablePricingInsights.length ? (
-              <div className="mt-5 space-y-3">
-                {comparablePricingInsights.map((insight) => (
-                  <div
-                    key={`${insight.familyKey}-${insight.itemTitle}`}
-                    className="report-subcard"
-                  >
-                    <p className="font-semibold text-slate-950">{insight.itemTitle}</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-700">{insight.summary}</p>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                      <KeyValue
-                        label="Faixa unitária"
-                        value={
-                          insight.priceRangeMinCents && insight.priceRangeMaxCents
-                            ? `${formatCurrencyBRL(insight.priceRangeMinCents)} a ${formatCurrencyBRL(insight.priceRangeMaxCents)}`
-                            : insight.averageUnitPriceCents
-                              ? formatCurrencyBRL(insight.averageUnitPriceCents)
-                              : "Sem faixa"
-                        }
-                      />
-                      <KeyValue
-                        label="Fornecedores publicados"
-                        value={
-                          insight.averagePublishedSuppliers
-                            ? String(insight.averagePublishedSuppliers)
-                            : "Sem base"
-                        }
-                      />
-                      <KeyValue label="Amostras" value={String(insight.referenceCount)} />
-                      <KeyValue
-                        label="Homologacoes"
-                        value={String(insight.homologatedReferenceCount)}
-                      />
-                    </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                      <KeyValue
-                        label="Última referência"
-                        value={insight.lastReferenceDate ?? "Sem data consolidada"}
-                      />
-                      <KeyValue
-                        label="Leitura de fonte"
-                        value={
-                          insight.source === "pncp_api"
-                            ? "PNCP oficial"
-                            : "Base comparativa local"
-                        }
-                      />
-                      <KeyValue
-                        label="Comparacao"
-                        value={`${insight.contractReferenceCount} contrat. / ${insight.ataReferenceCount} atas`}
-                      />
-                    </div>
-                    {insight.matchedItemLabel ? (
-                      <p className="mt-3 text-xs leading-5 text-muted-foreground">
-                        Item comparado: {insight.matchedItemLabel}
-                      </p>
-                    ) : null}
-                    {insight.officialSourceUrl ? (
-                      <div className="mt-3">
-                        <Button asChild variant="outline" size="sm">
-                          <a href={insight.officialSourceUrl} target="_blank" rel="noreferrer">
-                            Abrir referência oficial no PNCP
-                          </a>
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : null}
-            {manualPricingInsights.length ? (
-              <div className="mt-5 report-subcard">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                  Itens sem base comparavel
-                </p>
-                <div className="mt-3 space-y-2">
-                  {manualPricingInsights.map((insight) => (
-                    <div key={`${insight.itemTitle}-manual`} className="rounded-[16px] bg-white px-3 py-2">
-                      <p className="font-medium text-slate-900">{insight.itemTitle}</p>
-                      <p className="mt-1 text-sm leading-6 text-slate-700">{insight.summary}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </ReportSection>
-
-          <ReportSection eyebrow="Plano de ação" title="Plano comercial, habilitação e resposta">
-            <SubsectionList
-              title="Documentos exigidos em destaque"
-              items={
-                opportunity?.requiredDocumentHighlights.length
-                  ? opportunity.requiredDocumentHighlights
-                  : ["Os documentos críticos aparecerão após a leitura da habilitação."]
-              }
-            />
-            <div className="mt-5">
-              <SubsectionList
-                title="Principais movimentos para ficar competitivo"
-                items={
-                  opportunity?.strategyActions.length
-                    ? opportunity.strategyActions
-                    : ["As ações sugeridas aparecerão quando edital e termo forem processados."]
-                }
-              />
-            </div>
-          </ReportSection>
-        </section>
-
-        <section className="mt-6 print-page-break">
-          <ReportSection eyebrow="Matriz" title="Requisitos de habilitação e aderência atual">
-            <div className="report-matrix-scroll rounded-[24px] border border-border/70 bg-white">
-              <table className="report-matrix-table w-full text-sm">
-                <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
+        <section className="mt-6 print-section">
+          <ReportSection eyebrow="Visao rapida" title="Indicadores principais">
+            <div className="overflow-hidden rounded-[20px] border border-border/70 bg-white">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50/90 text-left text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-4">Categoria</th>
-                    <th className="px-4 py-4">Requisito</th>
-                    <th className="px-4 py-4">Status</th>
-                    <th className="px-4 py-4">Documentos</th>
-                    <th className="px-4 py-4">Síntese</th>
+                    <th className="px-4 py-3">Indicador</th>
+                    <th className="px-4 py-3">Nivel</th>
+                    <th className="px-4 py-3">Observacao</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {analysis.extractedRequirements.map((requirement) => {
-                    const matchedDocumentIds = requirement.requirementMatch?.matchedDocumentIds ?? [];
-
-                    return (
-                      <tr key={requirement.id} className="border-t border-border/70 align-top">
-                        <td className="px-4 py-4 text-slate-700">
-                          {REQUIREMENT_CATEGORY_LABELS[requirement.category]}
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="font-semibold text-slate-950">{requirement.title}</div>
-                          <div className="mt-2 break-words text-sm leading-6 text-muted-foreground">
-                            {requirement.description}
-                          </div>
-                        </td>
-                        <td className="px-4 py-4">
-                          {requirement.requirementMatch ? (
-                            <StatusBadge status={requirement.requirementMatch.status} />
-                          ) : (
-                            <span className="text-sm text-muted-foreground">Pendente</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-4 text-slate-700">
-                          {matchedDocumentIds.length > 0 ? (
-                            <div className="space-y-2 break-words">
-                              {matchedDocumentIds.map((documentId) => (
-                                <div key={documentId}>
-                                  {documentMap.get(documentId) ?? documentId}
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">Nenhum documento relacionado</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-4">
-                          <div className="break-words text-sm leading-6 text-slate-700">
-                            {requirement.requirementMatch?.explanation ??
-                              "Comparaçao ainda não executada."}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {indicators.map((item) => (
+                    <tr key={item.label} className="border-t border-border/70">
+                      <td className="px-4 py-3 font-medium text-slate-900">{item.label}</td>
+                      <td className="px-4 py-3 text-slate-700">{item.level}</td>
+                      <td className="px-4 py-3 text-slate-700">{item.note}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           </ReportSection>
         </section>
+
+        <section className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+          <ReportSection eyebrow="Analise tecnica" title="Objeto da contratacao">
+            <p className="text-sm leading-7 text-slate-700">{technicalSummary}</p>
+          </ReportSection>
+
+          <ReportSection eyebrow="Compatibilidade" title="Empresa x edital">
+            <p className="text-sm leading-7 text-slate-700">{compatibilitySummary}</p>
+          </ReportSection>
+
+          <ReportSection eyebrow="Habilitacao" title="Exigencias documentais">
+            <p className="text-sm leading-7 text-slate-700">{qualificationSummary}</p>
+          </ReportSection>
+
+          <ReportSection eyebrow="Riscos criticos" title="Pontos de atencao">
+            <BulletList items={riskItems} />
+          </ReportSection>
+
+          <ReportSection eyebrow="Analise comercial" title="Simulacao e atratividade">
+            <p className="text-sm leading-7 text-slate-700">{commercialSummary}</p>
+          </ReportSection>
+
+          <ReportSection eyebrow="Mercado" title="Competitividade e direcionamento">
+            <p className="text-sm leading-7 text-slate-700">{competitivenessSummary}</p>
+            <p className="mt-3 text-sm leading-7 text-slate-700">{directionSummary}</p>
+          </ReportSection>
+        </section>
+
+        <section className="mt-6 grid items-start gap-6 lg:grid-cols-2 print-section">
+          <ReportSection eyebrow="Decisao final" title={decision}>
+            <p className="text-sm leading-7 text-slate-700">
+              Prioridade {priority}. {aiInsight?.recommendedAction ?? "Conduzir diligencia final antes da entrada."}
+            </p>
+          </ReportSection>
+
+          <ReportSection eyebrow="Plano de acao" title="Proximos passos">
+            <BulletList items={actionPlan} />
+          </ReportSection>
+        </section>
+
+        {aiInsight?.fullReport ? (
+          <section className="mt-6 print:hidden">
+            <details className="report-subcard">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                Ver relatorio tecnico completo (detalhado)
+              </summary>
+              <div className="mt-4 space-y-3 text-sm leading-7 text-slate-700">
+                {splitFullReport(aiInsight.fullReport).map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+            </details>
+          </section>
+        ) : null}
       </article>
     </ReportViewportShell>
   );
-}
-
-function buildCommercialRecommendation(
-  opportunity: AnalysisDetailView["opportunityAssessment"]
-) {
-  if (!opportunity) {
-    return "Ainda não há base suficiente para decisão comercial. Envie edital e termo para estruturar a leitura.";
-  }
-
-  if (opportunity.impugnationPoints.length >= 2) {
-    return "Entrada condicionada. O edital tem sinais relevantes para esclarecimento ou impugnação antes de mobilizar a proposta completa.";
-  }
-
-  if (opportunity.competitionLevel === "HIGH") {
-    return "Go seletivo. Vale entrar se houver margem controlada, documentação pronta e posicionamento claro para disputa agressiva.";
-  }
-
-  if (opportunity.competitionLevel === "MEDIUM") {
-    return "Go com disciplina comercial. O certame parece viável, mas depende de preço calibrado e documentação técnica preparada cedo.";
-  }
-
-  if (opportunity.competitionLevel === "LOW") {
-    return "Go favorável. A leitura atual indica janela comercial mais confortável, desde que a habilitação seja fechada sem lacunas.";
-  }
-
-  return "Decisão pendente. Ainda falta base histórica suficiente para afirmar atratividade comercial com segurança.";
-}
-
-function mapExecutiveStatusLabel(
-  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
-) {
-  if (status === "PRIORIZAR") {
-    return "Priorizar";
-  }
-
-  if (status === "ENTRAR_COM_CAUTELA") {
-    return "Entrar com cautela";
-  }
-
-  if (status === "NAO_PRIORIZAR") {
-    return "Não priorizar";
-  }
-
-  return "Aguardando leitura";
-}
-
-function buildExecutiveStatusDescription(
-  status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
-) {
-  if (status === "PRIORIZAR") {
-    return "A oportunidade já parece boa candidata para mobilização comercial imediata, com base de mercado suficiente para sustentar a decisão de entrada.";
-  }
-
-  if (status === "ENTRAR_COM_CAUTELA") {
-    return "A entrada segue viável, mas precisa ser condicionada ao fechamento rápido de preço, habilitação e pontos sensíveis do edital.";
-  }
-
-  if (status === "NAO_PRIORIZAR") {
-    return "A leitura atual recomenda preservar energia comercial até que os riscos do edital e a aderência real da empresa fiquem mais claras.";
-  }
-
-  return "O status executivo aparecerá quando a leitura de mercado e de habilitação estiver consolidada.";
-}
-
-function buildPricingPositioning(opportunity: AnalysisDetailView["opportunityAssessment"]) {
-  if (!opportunity?.pricingInsights.length) {
-    return "Ainda não há faixa comparável suficiente para posicionar preço com segurança.";
-  }
-
-  const realPncp = opportunity.pricingInsights.filter((insight) => insight.source === "pncp_api");
-  const bestInsight = realPncp[0] ?? opportunity.pricingInsights[0];
-
-  if (!bestInsight) {
-    return "Ainda não há faixa comparável suficiente para posicionar preço com segurança.";
-  }
-
-  const rangeLabel =
-    bestInsight.priceRangeMinCents && bestInsight.priceRangeMaxCents
-      ? `${formatCurrencyBRL(bestInsight.priceRangeMinCents)} a ${formatCurrencyBRL(bestInsight.priceRangeMaxCents)}`
-      : bestInsight.averageUnitPriceCents
-        ? formatCurrencyBRL(bestInsight.averageUnitPriceCents)
-        : "faixa não consolidada";
-
-  return `A melhor amostra atual aponta ${rangeLabel} para ${bestInsight.itemTitle.toLowerCase()}, com ${bestInsight.referenceCount} referência(s) ${bestInsight.source === "pncp_api" ? "reais no PNCP" : "comparativas locais"}.`;
-}
-
-function buildMarketSourceSummary(opportunity: AnalysisDetailView["opportunityAssessment"]) {
-  if (!opportunity?.pricingInsights.length) {
-    return "Ainda nao ha base de mercado suficiente para consolidar a origem das referencias.";
-  }
-
-  const realPncp = opportunity.pricingInsights.filter((insight) => insight.source === "pncp_api");
-
-  if (realPncp.length === 0) {
-    return "A leitura atual ainda depende de referencias comparativas locais, sem amostras oficiais suficientes do PNCP.";
-  }
-
-  const referenceCount = realPncp.reduce((total, insight) => total + insight.referenceCount, 0);
-
-  return `A leitura comercial usa ${referenceCount} referencia(s) oficiais consolidadas no PNCP em ${realPncp.length} item(ns), com complemento local apenas quando a base real ainda nao e suficiente.`;
-}
-
-function buildItemBadgeLabel(item: OpportunityItemView) {
-  if (item.itemKind !== "TRECHO" && item.itemCode) {
-    return `${mapItemKindLabel(item.itemKind)} ${item.itemCode}`;
-  }
-
-  return "Trecho identificado";
-}
-
-function mapItemKindLabel(itemKind: OpportunityItemView["itemKind"]) {
-  if (itemKind === "LOTE") {
-    return "Lote";
-  }
-
-  if (itemKind === "GRUPO") {
-    return "Grupo";
-  }
-
-  if (itemKind === "ITEM") {
-    return "Item";
-  }
-
-  return "Trecho";
-}
-
-function hasComparableMarketInsight(insight: PricingInsightView) {
-  return insight.referenceCount > 0 || insight.averageUnitPriceCents != null;
 }
 
 function ReportSection({
@@ -621,87 +289,268 @@ function ReportSection({
   children: ReactNode;
 }) {
   return (
-    <section className="report-section-card print-section self-start">
+    <section className="report-section-card self-start">
       <p className="panel-label">{eyebrow}</p>
-      <h2 className="mt-2 text-2xl font-semibold text-slate-950">{title}</h2>
-      <div className="mt-5">{children}</div>
+      <h2 className="mt-2 text-xl font-semibold text-slate-950">{title}</h2>
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
 function MetaLine({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between gap-4 text-sm">
+    <div className="flex items-start justify-between gap-4 text-sm">
       <span className="text-slate-500">{label}</span>
       <span className="text-right font-medium text-slate-900">{value}</span>
     </div>
   );
 }
 
-function KeyValue({ label, value }: { label: string; value: string }) {
+function SmallMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+    <div className="rounded-[14px] border border-border/70 bg-white px-3 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 text-sm leading-6 text-slate-700">{value}</p>
+      <p className="mt-1 text-sm text-slate-700">{value}</p>
     </div>
   );
 }
 
-function MetricTile({
-  label,
-  value,
-  valueNode
-}: {
-  label: string;
-  value?: string;
-  valueNode?: ReactNode;
+function BulletList({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-2 text-sm leading-6 text-slate-700">
+      {items.map((item) => (
+        <li key={item} className="rounded-[14px] bg-white px-3 py-2">
+          {item}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function mapDecisionLabel(value: string | null | undefined) {
+  if (!value) {
+    return "PEDIR ESCLARECIMENTO ANTES DE DECIDIR";
+  }
+
+  const normalized = normalizeLoose(value);
+  if (normalized.includes("NAO PARTICIPAR")) {
+    return "NAO PARTICIPAR";
+  }
+
+  if (normalized.includes("RESSALVAS")) {
+    return "PARTICIPAR COM RESSALVAS";
+  }
+
+  if (normalized.includes("SANAR PENDENCIAS")) {
+    return "PARTICIPAR APENAS SE SANAR PENDENCIAS";
+  }
+
+  if (normalized.includes("PEDIR ESCLARECIMENTO")) {
+    return "PEDIR ESCLARECIMENTO ANTES DE DECIDIR";
+  }
+
+  return "PARTICIPAR";
+}
+
+function mapPriorityLabel(input: {
+  decision: string;
+  difficultyLevel: "BAIXO" | "MEDIO" | "ALTO" | null | undefined;
+  executiveStatus: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null;
 }) {
-  return (
-    <div className="report-stat-card">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
-      </p>
-      <div className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">
-        {valueNode ?? value}
-      </div>
-    </div>
-  );
+  if (input.decision === "NAO PARTICIPAR") {
+    return "BAIXA";
+  }
+
+  if (input.executiveStatus === "PRIORIZAR" && input.difficultyLevel !== "ALTO") {
+    return "ALTA";
+  }
+
+  return "MEDIA";
 }
 
-function InfoCallout({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="report-subcard">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
-      </p>
-      <p className="mt-3 text-sm leading-6 text-slate-700">{value}</p>
-    </div>
-  );
+function resolveViabilityScore(
+  score: number | null | undefined,
+  difficultyLevel: "BAIXO" | "MEDIO" | "ALTO" | null | undefined
+) {
+  if (typeof score === "number" && Number.isFinite(score)) {
+    return Math.max(0, Math.min(100, Math.round(score)));
+  }
+
+  if (difficultyLevel === "BAIXO") {
+    return 82;
+  }
+
+  if (difficultyLevel === "ALTO") {
+    return 54;
+  }
+
+  return 68;
 }
 
-function SubsectionList({
-  title,
-  items
-}: {
-  title: string;
-  items: string[];
+function findSectionSummary(
+  aiInsight: AiReportInsight | null,
+  aliases: string[]
+) {
+  if (!aiInsight?.sectionAnalyses?.length) {
+    return null;
+  }
+
+  const normalizedAliases = aliases.map((alias) => normalizeLoose(alias));
+  const match = aiInsight.sectionAnalyses.find((item) => {
+    const section = normalizeLoose(item.section);
+    return normalizedAliases.some((alias) => section.includes(alias));
+  });
+
+  return match?.summary?.trim() || null;
+}
+
+function buildQualificationFallback(statusCounts: {
+  COMPLIANT: number;
+  PARTIALLY_COMPLIANT: number;
+  NON_COMPLIANT: number;
+  MANUAL_REVIEW: number;
 }) {
-  return (
-    <div className="report-subcard">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-        {title}
-      </p>
-      <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
-        {items.map((item) => (
-          <li key={item} className="rounded-[16px] bg-white px-3 py-2">
-            {item}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+  return [
+    `Conformes: ${statusCounts.COMPLIANT}`,
+    `Ajuste necessario: ${statusCounts.PARTIALLY_COMPLIANT}`,
+    `Criticos: ${statusCounts.NON_COMPLIANT}`,
+    `Revisao manual: ${statusCounts.MANUAL_REVIEW}`
+  ].join(" | ");
+}
+
+function buildCompetitivenessFallback(
+  level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW" | null
+) {
+  if (!level) {
+    return "Competitividade ainda nao consolidada.";
+  }
+
+  if (level === "HIGH") {
+    return "Concorrencia alta, ambiente de disputa com pressao forte de preco.";
+  }
+
+  if (level === "LOW") {
+    return "Concorrencia baixa, janela mais favoravel para proposta estruturada.";
+  }
+
+  if (level === "MEDIUM") {
+    return "Concorrencia media, exige estrategia de preco e habilitacao bem alinhadas.";
+  }
+
+  return "Competitividade em revisao manual.";
+}
+
+function buildIndicators(input: {
+  competitionLevel: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW" | null;
+  statusCounts: {
+    COMPLIANT: number;
+    PARTIALLY_COMPLIANT: number;
+    NON_COMPLIANT: number;
+    MANUAL_REVIEW: number;
+  };
+  overallRisk: string;
+}) {
+  const technicalLevel =
+    input.competitionLevel === "HIGH"
+      ? "ALTO"
+      : input.competitionLevel === "LOW"
+        ? "BAIXO"
+        : "MEDIO";
+
+  const documentalLevel =
+    input.statusCounts.NON_COMPLIANT > 0
+      ? "CRITICO"
+      : input.statusCounts.PARTIALLY_COMPLIANT > 0 || input.statusCounts.MANUAL_REVIEW > 0
+        ? "ATENCAO"
+        : "OK";
+
+  const riskLevel = normalizeLoose(input.overallRisk).includes("HIGH")
+    ? "ALTO"
+    : normalizeLoose(input.overallRisk).includes("LOW")
+      ? "BAIXO"
+      : "MEDIO";
+
+  const competitionLevel =
+    input.competitionLevel === "HIGH"
+      ? "ALTA"
+      : input.competitionLevel === "LOW"
+        ? "BAIXA"
+        : input.competitionLevel === "MANUAL_REVIEW"
+          ? "REVISAO"
+          : "MEDIA";
+
+  return [
+    {
+      label: "Tecnico",
+      level: technicalLevel,
+      note: "Complexidade do objeto e pressao da disputa."
+    },
+    {
+      label: "Documental",
+      level: documentalLevel,
+      note: "Leitura de conformidade da habilitacao."
+    },
+    {
+      label: "Risco",
+      level: riskLevel,
+      note: "Risco geral consolidado da oportunidade."
+    },
+    {
+      label: "Concorrencia",
+      level: competitionLevel,
+      note: "Indicador de competitividade do certame."
+    }
+  ];
+}
+
+function buildRiskItems(input: {
+  aiCriticalFindings: string[];
+  clarificationPoints: string[];
+  impugnationPoints: string[];
+}) {
+  const merged = [
+    ...input.aiCriticalFindings,
+    ...input.impugnationPoints,
+    ...input.clarificationPoints
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (merged.length === 0) {
+    return [
+      "Nao foram detectados riscos criticos automaticos com alta confianca.",
+      "Confirme prazos oficiais no edital e no portal da disputa.",
+      "Revise validade de certidoes e requisitos tecnicos antes de enviar proposta."
+    ];
+  }
+
+  return [...new Set(merged)].slice(0, 6);
+}
+
+function buildActionPlan(input: {
+  aiNextSteps: string[];
+  strategyActions: string[];
+  requiredDocumentHighlights: string[];
+}) {
+  const actions = [
+    ...input.aiNextSteps,
+    ...input.strategyActions,
+    ...input.requiredDocumentHighlights.map((item) => `Conferir documento: ${item}`)
+  ]
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+  if (actions.length === 0) {
+    return [
+      "Confirmar elegibilidade documental da empresa.",
+      "Travar estrategia de preco com margem minima.",
+      "Revisar prazos criticos e preparar pedido de esclarecimento quando necessario."
+    ];
+  }
+
+  return [...new Set(actions)].slice(0, 8);
 }
 
 function splitFullReport(fullReport: string) {
@@ -709,4 +558,14 @@ function splitFullReport(fullReport: string) {
     .split(/\n{2,}/)
     .map((item) => item.trim())
     .filter(Boolean);
+}
+
+function normalizeLoose(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
