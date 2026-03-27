@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { AiReportInsight, ReportSnapshot } from "@/lib/report-snapshot";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { getRuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
+import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
 import type { AnalysisDetail } from "@/types/domain";
 
@@ -21,6 +23,7 @@ const reportContextMaxOutputTokens = Math.min(
 );
 const reportGeminiTimeoutMs = Math.max(serverEnv.GEMINI_TIMEOUT_MS, 30000);
 const reportOllamaTimeoutMs = Math.max(serverEnv.OLLAMA_TIMEOUT_MS, 60000);
+const reportGroqTimeoutMs = Math.max(serverEnv.GROQ_TIMEOUT_MS, 30000);
 
 const decisionEnumSchema = z.enum([
   "PARTICIPAR",
@@ -619,6 +622,38 @@ async function generateInsightWithGemini(input: {
   };
 }
 
+async function generateInsightWithGroq(input: {
+  analysis: AnalysisDetail;
+  snapshot: ReportSnapshot;
+  businessProfile: ReportBusinessProfileContext | null;
+  mode: ReportAiMode;
+}) {
+  if (!serverEnv.groqApiKey) {
+    reportAiLogger.warn("Skipping AI report generation because GROQ_API_KEY is not configured.", {
+      analysisId: input.analysis.id
+    });
+
+    return null;
+  }
+
+  const result = await generateGroqJson({
+    baseUrl: serverEnv.GROQ_BASE_URL,
+    apiKey: serverEnv.groqApiKey,
+    model: serverEnv.GROQ_MODEL,
+    system: buildAiSystemPrompt(),
+    prompt: buildAiPrompt(input.analysis, input.snapshot, input.businessProfile, input.mode),
+    schema: aiPayloadSchema,
+    timeoutMs: reportGroqTimeoutMs,
+    maxTokens: reportContextMaxOutputTokens
+  });
+
+  return {
+    provider: "groq" as const,
+    model: result.model,
+    data: result.data
+  };
+}
+
 export async function generateAiReportInsight(input: {
   analysis: AnalysisDetail;
   snapshot: ReportSnapshot;
@@ -629,17 +664,24 @@ export async function generateAiReportInsight(input: {
     return null;
   }
 
+  const activeAiProvider = await getRuntimeAiProvider();
+
   try {
     const generated =
-      serverEnv.AI_PROVIDER === "gemini"
+      activeAiProvider === "gemini"
         ? await generateInsightWithGemini({
             ...input,
             mode: input.mode ?? "DEFAULT"
           })
-        : await generateInsightWithOllama({
-            ...input,
-            mode: input.mode ?? "DEFAULT"
-          });
+        : activeAiProvider === "groq"
+          ? await generateInsightWithGroq({
+              ...input,
+              mode: input.mode ?? "DEFAULT"
+            })
+          : await generateInsightWithOllama({
+              ...input,
+              mode: input.mode ?? "DEFAULT"
+            });
 
     if (!generated) {
       return null;
@@ -675,17 +717,23 @@ export async function generateAiReportInsight(input: {
   } catch (error) {
     reportAiLogger.warn("Failed to generate AI report insight.", {
       analysisId: input.analysis.id,
-      provider: serverEnv.AI_PROVIDER,
+      provider: activeAiProvider,
       errorCode:
-        error instanceof OllamaRequestError || error instanceof GeminiRequestError
+        error instanceof OllamaRequestError ||
+        error instanceof GeminiRequestError ||
+        error instanceof GroqRequestError
           ? error.code
           : "unknown",
       status:
-        error instanceof OllamaRequestError || error instanceof GeminiRequestError
+        error instanceof OllamaRequestError ||
+        error instanceof GeminiRequestError ||
+        error instanceof GroqRequestError
           ? error.status
           : undefined,
       responseBody:
-        error instanceof OllamaRequestError || error instanceof GeminiRequestError
+        error instanceof OllamaRequestError ||
+        error instanceof GeminiRequestError ||
+        error instanceof GroqRequestError
           ? error.responseBody
           : undefined,
       error

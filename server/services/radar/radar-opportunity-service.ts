@@ -1308,7 +1308,7 @@ async function getRadarIndexStatusCached(options?: { bypassCache?: boolean }): P
 }
 
 function resolveRadarIndexFreshnessMs() {
-  const rawMinutes = Number(process.env.RADAR_INDEX_STALE_MINUTES ?? "45");
+  const rawMinutes = Number(process.env.RADAR_INDEX_STALE_MINUTES ?? "20");
   if (!Number.isFinite(rawMinutes) || rawMinutes < 5 || rawMinutes > 24 * 60) {
     return radarIndexFreshnessMsDefault;
   }

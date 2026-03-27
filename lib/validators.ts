@@ -176,7 +176,8 @@ export const adminUpdateSiteSettingsSchema = z.object({
   marketingHeroTitle: z.string().trim().min(3).max(160),
   marketingHeroSubtitle: z.string().trim().min(10).max(600),
   pricingFootnote: z.string().trim().min(10).max(400),
-  marketingHighlights: z.array(z.string().trim().min(3).max(180)).min(3).max(8)
+  marketingHighlights: z.array(z.string().trim().min(3).max(180)).min(3).max(8),
+  aiProvider: z.enum(["ollama", "gemini", "groq"])
 });
 
 export const adminUpdateUserSchema = z.object({

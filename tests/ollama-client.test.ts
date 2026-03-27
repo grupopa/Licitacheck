@@ -9,15 +9,17 @@ describe("generateOllamaJson", () => {
   });
 
   it("normalizes the base URL and parses JSON payloads", async () => {
+    const payload = {
+      model: "qwen2.5:7b",
+      response: JSON.stringify({
+        executive_summary: "Resumo local."
+      }),
+      done: true
+    };
+
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({
-        model: "qwen2.5:7b",
-        response: JSON.stringify({
-          executive_summary: "Resumo local."
-        }),
-        done: true
-      })
+      text: async () => JSON.stringify(payload)
     });
 
     vi.stubGlobal("fetch", fetchMock);
@@ -44,16 +46,17 @@ describe("generateOllamaJson", () => {
   });
 
   it("extracts the first JSON object when the model wraps the payload", async () => {
+    const payload = {
+      model: "qwen2.5:7b",
+      response: '```json\n{"executive_summary":"Resumo com wrapper."}\n```',
+      done: true
+    };
+
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({
-          model: "qwen2.5:7b",
-          response:
-            '```json\n{"executive_summary":"Resumo com wrapper."}\n```',
-          done: true
-        })
+        text: async () => JSON.stringify(payload)
       })
     );
 

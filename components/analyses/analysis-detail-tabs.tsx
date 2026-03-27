@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { ExternalLink, FileText } from "lucide-react";
 
-import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
 import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
@@ -316,15 +315,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
 
       <TabsContent value="assistant" className="space-y-4">
         <TabHeader
-          title="Assistente de perguntas"
+          title="Assistente IA"
           description="Chat com contexto dos documentos enviados e resposta orientada para decisao."
         />
         <AnalysisChatPanel analysisId={analysis.id} />
-        <TabHeader
-          title="Assistente estruturado"
-          description="Fluxo anterior com respostas em formato checklist/proposta."
-        />
-        <AnalysisAssistantPanel analysisId={analysis.id} analysisKind={analysis.kind} />
       </TabsContent>
 
       <TabsContent value="report" className="space-y-4">

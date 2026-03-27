@@ -14,8 +14,10 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
+import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
+import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 
 const assistantLogger = logger.child({
   scope: "analysis-assistant-service"
@@ -25,10 +27,13 @@ const assistantOllamaFastModels = ["llama3.2:1b"];
 const assistantAiMaxOutputTokens = Math.min(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 256);
 const assistantAiTimeoutMs = Math.min(serverEnv.OLLAMA_TIMEOUT_MS, 8000);
 const assistantGeminiTimeoutMs = Math.min(serverEnv.GEMINI_TIMEOUT_MS, 20000);
+const assistantGroqTimeoutMs = Math.min(serverEnv.GROQ_TIMEOUT_MS, 20000);
 const assistantAiCooldownMs = 3 * 60 * 1000;
 const assistantGeminiCooldownMs = 5 * 60 * 1000;
+const assistantGroqCooldownMs = 3 * 60 * 1000;
 let assistantAiCooldownUntil = 0;
 let assistantGeminiCooldownUntil = 0;
+let assistantGroqCooldownUntil = 0;
 const assistantModeSchema = z.enum(["checklist", "proposal"]);
 
 const assistantListSchema = z
@@ -623,17 +628,23 @@ function mapAiPayload(
   };
 }
 
-type AssistantAiProvider = "ollama" | "gemini";
+type AssistantAiProvider = "ollama" | "gemini" | "groq";
 
 function isModelNotFoundError(error: unknown) {
-  if (!(error instanceof OllamaRequestError || error instanceof GeminiRequestError)) {
+  if (
+    !(error instanceof OllamaRequestError) &&
+    !(error instanceof GeminiRequestError) &&
+    !(error instanceof GroqRequestError)
+  ) {
     return false;
   }
 
   const body = (error.responseBody ?? "").toLowerCase();
 
   return (
-    (error.code === "OLLAMA_HTTP_ERROR" || error.code === "GEMINI_HTTP_ERROR") &&
+    (error.code === "OLLAMA_HTTP_ERROR" ||
+      error.code === "GEMINI_HTTP_ERROR" ||
+      error.code === "GROQ_HTTP_ERROR") &&
     error.status === 404 &&
     body.includes("model") &&
     (body.includes("not found") || body.includes("notfound"))
@@ -643,12 +654,17 @@ function isModelNotFoundError(error: unknown) {
 function isAiTimeoutError(error: unknown) {
   return (
     (error instanceof OllamaRequestError && error.code === "OLLAMA_TIMEOUT") ||
-    (error instanceof GeminiRequestError && error.code === "GEMINI_TIMEOUT")
+    (error instanceof GeminiRequestError && error.code === "GEMINI_TIMEOUT") ||
+    (error instanceof GroqRequestError && error.code === "GROQ_TIMEOUT")
   );
 }
 
 function isGeminiRateLimitError(error: unknown) {
   return error instanceof GeminiRequestError && error.code === "GEMINI_RATE_LIMIT";
+}
+
+function isGroqRateLimitError(error: unknown) {
+  return error instanceof GroqRequestError && error.code === "GROQ_RATE_LIMIT";
 }
 
 async function generateAssistantAiResponseWithOllama(
@@ -750,13 +766,54 @@ async function generateAssistantAiResponseWithGemini(
   };
 }
 
-async function generateAssistantAiResponse(
+async function generateAssistantAiResponseWithGroq(
   analysis: AnalysisDetail,
   question: string,
   mode: AnalysisAssistantMode
+): Promise<{
+  provider: AssistantAiProvider;
+  model: string;
+  data: z.infer<typeof assistantPayloadSchema>;
+}> {
+  if (!serverEnv.groqApiKey) {
+    throw new AppError({
+      message: "GROQ_API_KEY ausente no ambiente.",
+      statusCode: 500,
+      code: "GROQ_API_KEY_MISSING",
+      exposeMessage: false
+    });
+  }
+
+  const result = await generateGroqJson({
+    baseUrl: serverEnv.GROQ_BASE_URL,
+    apiKey: serverEnv.groqApiKey,
+    model: serverEnv.GROQ_MODEL,
+    system: buildAiSystemPrompt(mode),
+    prompt: buildPrompt(analysis, question, mode),
+    schema: assistantPayloadSchema,
+    timeoutMs: assistantGroqTimeoutMs,
+    maxTokens: assistantAiMaxOutputTokens
+  });
+
+  return {
+    provider: "groq",
+    model: result.model,
+    data: result.data
+  };
+}
+
+async function generateAssistantAiResponse(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode,
+  provider: RuntimeAiProvider
 ) {
-  if (serverEnv.AI_PROVIDER === "gemini") {
+  if (provider === "gemini") {
     return generateAssistantAiResponseWithGemini(analysis, question, mode);
+  }
+
+  if (provider === "groq") {
+    return generateAssistantAiResponseWithGroq(analysis, question, mode);
   }
 
   return generateAssistantAiResponseWithOllama(analysis, question, mode);
@@ -767,6 +824,10 @@ function buildFallbackWarning(error: unknown) {
 
   if (error instanceof AppError && error.code === "GEMINI_API_KEY_MISSING") {
     return `GEMINI_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
+  }
+
+  if (error instanceof AppError && error.code === "GROQ_API_KEY_MISSING") {
+    return `GROQ_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
   }
 
   if (error instanceof GeminiRequestError) {
@@ -805,6 +866,30 @@ function buildFallbackWarning(error: unknown) {
     }
 
     return `Gemini retornou resposta invalida para esta pergunta. ${fallbackSuffix}`;
+  }
+
+  if (error instanceof GroqRequestError) {
+    if (error.code === "GROQ_TIMEOUT") {
+      return `A resposta da IA excedeu o tempo limite (${assistantGroqTimeoutMs}ms). ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GROQ_RATE_LIMIT") {
+      return `Groq atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou ajuste plano/quota. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GROQ_UNREACHABLE") {
+      return `Nao foi possivel conectar ao Groq API. Verifique rede/chave e tente novamente. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "GROQ_HTTP_ERROR") {
+      if (isModelNotFoundError(error)) {
+        return `Modelo Groq ${serverEnv.GROQ_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+      }
+
+      return `Groq retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
+    }
+
+    return `Groq retornou resposta invalida para esta pergunta. ${fallbackSuffix}`;
   }
 
   if (!(error instanceof OllamaRequestError)) {
@@ -915,6 +1000,7 @@ function toHistoryItem(
   const provider =
     record.provider === "ollama" ||
     record.provider === "gemini" ||
+    record.provider === "groq" ||
     record.provider === "deterministic"
       ? record.provider
       : "deterministic";
@@ -1004,6 +1090,7 @@ export async function askAnalysisAssistant(input: {
   const normalizedQuestion = normalizeWhitespace(input.question);
   const normalizedMode: AnalysisAssistantMode =
     input.mode === "proposal" ? "proposal" : "checklist";
+  const activeAiProvider = await getRuntimeAiProvider();
   let assistedResult: AnalysisAssistantResult;
 
   if (!serverEnv.AI_ANALYSIS_ENABLED) {
@@ -1017,7 +1104,7 @@ export async function askAnalysisAssistant(input: {
       warning:
         "Assistente IA desativado no ambiente. Foi usada a resposta assistida deterministica."
     };
-  } else if (serverEnv.AI_PROVIDER === "ollama" && Date.now() < assistantAiCooldownUntil) {
+  } else if (activeAiProvider === "ollama" && Date.now() < assistantAiCooldownUntil) {
     assistedResult = {
       provider: "deterministic",
       model: null,
@@ -1028,7 +1115,7 @@ export async function askAnalysisAssistant(input: {
       warning:
         "IA local temporariamente em modo de protecao para evitar lentidao do dispositivo. Tente novamente em alguns minutos."
     };
-  } else if (serverEnv.AI_PROVIDER === "gemini" && Date.now() < assistantGeminiCooldownUntil) {
+  } else if (activeAiProvider === "gemini" && Date.now() < assistantGeminiCooldownUntil) {
     assistedResult = {
       provider: "deterministic",
       model: null,
@@ -1038,6 +1125,17 @@ export async function askAnalysisAssistant(input: {
       response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
       warning:
         "Gemini em cooldown temporario por limite de quota (HTTP 429). Aguarde alguns minutos e tente novamente."
+    };
+  } else if (activeAiProvider === "groq" && Date.now() < assistantGroqCooldownUntil) {
+    assistedResult = {
+      provider: "deterministic",
+      model: null,
+      generatedAt: new Date().toISOString(),
+      question: normalizedQuestion,
+      mode: normalizedMode,
+      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+      warning:
+        "Groq em cooldown temporario por limite/quota. Aguarde alguns minutos e tente novamente."
     };
   } else if (!hasAssistantAiSignal(analysis)) {
     assistedResult = {
@@ -1052,7 +1150,12 @@ export async function askAnalysisAssistant(input: {
     };
   } else {
     try {
-      const result = await generateAssistantAiResponse(analysis, normalizedQuestion, normalizedMode);
+      const result = await generateAssistantAiResponse(
+        analysis,
+        normalizedQuestion,
+        normalizedMode,
+        activeAiProvider
+      );
 
       assistedResult = {
         provider: result.provider,
@@ -1063,40 +1166,63 @@ export async function askAnalysisAssistant(input: {
         response: mapAiPayload(result.data, normalizedMode),
         warning: null
       };
-      if (serverEnv.AI_PROVIDER === "ollama") {
+      if (activeAiProvider === "ollama") {
         assistantAiCooldownUntil = 0;
       }
 
-      if (serverEnv.AI_PROVIDER === "gemini") {
+      if (activeAiProvider === "gemini") {
         assistantGeminiCooldownUntil = 0;
       }
+
+      if (activeAiProvider === "groq") {
+        assistantGroqCooldownUntil = 0;
+      }
     } catch (error) {
-      if (serverEnv.AI_PROVIDER === "ollama" && isAiTimeoutError(error)) {
+      if (activeAiProvider === "ollama" && isAiTimeoutError(error)) {
         assistantAiCooldownUntil = Date.now() + assistantAiCooldownMs;
       }
 
       const geminiError = error instanceof GeminiRequestError ? error : null;
 
-      if (serverEnv.AI_PROVIDER === "gemini" && isGeminiRateLimitError(error) && geminiError) {
+      if (activeAiProvider === "gemini" && isGeminiRateLimitError(error) && geminiError) {
         assistantGeminiCooldownUntil =
           Date.now() + (geminiError.retryAfterMs && geminiError.retryAfterMs > 0
             ? geminiError.retryAfterMs
             : assistantGeminiCooldownMs);
       }
 
+      const groqError = error instanceof GroqRequestError ? error : null;
+
+      if (activeAiProvider === "groq") {
+        if (isAiTimeoutError(error)) {
+          assistantGroqCooldownUntil = Date.now() + assistantGroqCooldownMs;
+        } else if (isGroqRateLimitError(error) && groqError) {
+          assistantGroqCooldownUntil =
+            Date.now() + (groqError.retryAfterMs && groqError.retryAfterMs > 0
+              ? groqError.retryAfterMs
+              : assistantGroqCooldownMs);
+        }
+      }
+
       assistantLogger.warn("Falling back to deterministic assistant response.", {
         analysisId: input.analysisId,
-        aiProvider: serverEnv.AI_PROVIDER,
+        aiProvider: activeAiProvider,
         errorCode:
-          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
             ? error.code
             : "unknown",
         status:
-          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
             ? error.status
             : undefined,
         responseBody:
-          error instanceof OllamaRequestError || error instanceof GeminiRequestError
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
             ? error.responseBody
             : undefined,
         error

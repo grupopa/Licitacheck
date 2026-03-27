@@ -243,64 +243,40 @@ function toApiErrorMessage(payload: ChatApiErrorPayload | null, fallbackMessage:
 
 const modeButtons: Array<{ mode: CanonicalChatMode; label: string }> = [
   { mode: "general", label: "Pergunta livre" },
-  { mode: "summary", label: "Executive summary" },
-  { mode: "participation_decision", label: "Participation decision" },
-  { mode: "checklist", label: "Document checklist" },
-  { mode: "risks", label: "Risk analysis" },
-  { mode: "qualification_analysis", label: "Qualification analysis" },
-  { mode: "competitor_analysis", label: "Competitor analysis" },
-  { mode: "appeal_analysis", label: "Appeal viability" },
-  { mode: "draft_generation", label: "Draft generation" }
+  { mode: "summary", label: "Resumo executivo" },
+  { mode: "participation_decision", label: "Decisao de participacao" },
+  { mode: "checklist", label: "Checklist documental" },
+  { mode: "risks", label: "Mapa de riscos" },
+  { mode: "qualification_analysis", label: "Analise de habilitacao" },
+  { mode: "competitor_analysis", label: "Analise de concorrente" },
+  { mode: "appeal_analysis", label: "Viabilidade de recurso" },
+  { mode: "draft_generation", label: "Gerar minuta" }
 ];
 
 const quickActions: Array<{ label: string; mode: CanonicalChatMode; prompt: string }> = [
   {
-    label: "Summarize notice",
+    label: "Resumir edital",
     mode: "summary",
     prompt:
       "Resuma este edital com foco em objeto, modalidade, prazos criticos e requisitos que impactam a decisao."
   },
   {
-    label: "Is it worth participating?",
+    label: "Vale participar?",
     mode: "participation_decision",
     prompt:
       "Vale a pena participar desta licitacao? Entregue recomendacao objetiva, riscos chave e proximas acoes."
   },
   {
-    label: "List required documents",
+    label: "Listar documentos",
     mode: "checklist",
     prompt:
       "Liste os documentos necessarios por categoria e destaque prioridade para evitar inabilitacao."
   },
   {
-    label: "Map risks",
+    label: "Mapear riscos",
     mode: "risks",
     prompt:
       "Mapeie riscos documental, tecnico, juridico, operacional e comercial, com severidade e mitigacao."
-  },
-  {
-    label: "Analyze qualification docs",
-    mode: "qualification_analysis",
-    prompt:
-      "Analise habilitacao juridica, fiscal, trabalhista, tecnica e economico-financeira e destaque nao conformidades criticas."
-  },
-  {
-    label: "Analyze competitor/winner docs",
-    mode: "competitor_analysis",
-    prompt:
-      "Analise documentos do concorrente/vencedor versus edital e indique irregularidades potenciais com forca de cada ponto."
-  },
-  {
-    label: "Check appeal viability",
-    mode: "appeal_analysis",
-    prompt:
-      "Avalie a viabilidade de recurso administrativo com pontos fortes, fragilidades e recomendacao objetiva."
-  },
-  {
-    label: "Generate procedure draft",
-    mode: "draft_generation",
-    prompt:
-      "Gere minuta profissional para procedimento licitatorio com base na evidencia disponivel e sem inventar fundamentos."
   }
 ];
 
@@ -354,14 +330,14 @@ function toDecisionLabel(value: ParticipationDecision) {
 
 function toRecommendationLabel(value: DecisionRecommendation) {
   if (value === "participate") {
-    return "Participate";
+    return "Participar";
   }
 
   if (value === "participate_with_caution") {
-    return "Participate with caution";
+    return "Participar com cautela";
   }
 
-  return "Do not participate";
+  return "Nao participar";
 }
 
 function riskClass(value: RiskSeverity) {
@@ -378,38 +354,38 @@ function riskClass(value: RiskSeverity) {
 
 function modeLabel(mode: CanonicalChatMode) {
   if (mode === "summary") {
-    return "Executive summary";
+    return "Resumo executivo";
   }
 
   if (mode === "participation_decision") {
-    return "Participation decision";
+    return "Decisao de participacao";
   }
 
   if (mode === "checklist") {
-    return "Document checklist";
+    return "Checklist documental";
   }
 
   if (mode === "risks") {
-    return "Risk analysis";
+    return "Mapa de riscos";
   }
 
   if (mode === "qualification_analysis") {
-    return "Qualification analysis";
+    return "Analise de habilitacao";
   }
 
   if (mode === "competitor_analysis") {
-    return "Competitor analysis";
+    return "Analise de concorrente";
   }
 
   if (mode === "appeal_analysis") {
-    return "Appeal viability analysis";
+    return "Viabilidade de recurso";
   }
 
   if (mode === "draft_generation") {
-    return "Draft generation";
+    return "Geracao de minuta";
   }
 
-  return "General";
+  return "Geral";
 }
 
 function processStatusLabel(status: ChatContextAnalysisView["status"]) {
@@ -486,6 +462,9 @@ function providerLabel(provider: string) {
   if (normalized === "openai") {
     return "OpenAI (IA)";
   }
+  if (normalized === "groq") {
+    return "Groq (IA)";
+  }
   if (normalized === "gemini") {
     return "Gemini (IA)";
   }
@@ -497,7 +476,12 @@ function providerLabel(provider: string) {
 
 function providerClass(provider: string) {
   const normalized = String(provider || "").trim().toLowerCase();
-  if (normalized === "openai" || normalized === "gemini" || normalized === "ollama") {
+  if (
+    normalized === "openai" ||
+    normalized === "groq" ||
+    normalized === "gemini" ||
+    normalized === "ollama"
+  ) {
     return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534]";
   }
   return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
@@ -634,7 +618,7 @@ function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
     <div className="space-y-3">
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Object summary
+          Resumo do objeto
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.object_summary}</p>
       </section>
@@ -642,23 +626,23 @@ function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Modality
+            Modalidade
           </p>
           <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.modality}</p>
         </section>
 
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Initial recommendation
+            Recomendacao inicial
           </p>
           <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.initial_recommendation}</p>
         </section>
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <ListBlock title="Key deadlines" items={payload.key_deadlines} />
-        <ListBlock title="Critical requirements" items={payload.critical_requirements} />
-        <ListBlock title="Major risks" items={payload.major_risks} />
+        <ListBlock title="Prazos criticos" items={payload.key_deadlines} />
+        <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
+        <ListBlock title="Riscos principais" items={payload.major_risks} />
       </div>
     </div>
   );
@@ -681,10 +665,10 @@ function ParticipationDecisionModeView({
       </section>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <ListBlock title="Critical requirements" items={payload.critical_requirements} />
-        <ListBlock title="Key risks" items={payload.key_risks} />
-        <ListBlock title="Pending validations" items={payload.pending_validations} />
-        <ListBlock title="Next actions" items={payload.next_actions} />
+        <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
+        <ListBlock title="Riscos-chave" items={payload.key_risks} />
+        <ListBlock title="Validacoes pendentes" items={payload.pending_validations} />
+        <ListBlock title="Proximas acoes" items={payload.next_actions} />
       </div>
     </div>
   );
@@ -693,15 +677,15 @@ function ParticipationDecisionModeView({
 function ChecklistModeView({ payload }: { payload: ChecklistPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <ListBlock title="Mandatory documents" items={payload.mandatory_documents} />
-      <ListBlock title="Technical documents" items={payload.technical_documents} />
-      <ListBlock title="Declarations" items={payload.declarations} />
+      <ListBlock title="Documentos obrigatorios" items={payload.mandatory_documents} />
+      <ListBlock title="Documentos tecnicos" items={payload.technical_documents} />
+      <ListBlock title="Declaracoes" items={payload.declarations} />
       <ListBlock
-        title="Supplier/manufacturer validations"
+        title="Validacoes de fornecedor/fabricante"
         items={payload.supplier_or_manufacturer_validations}
       />
-      <ListBlock title="Deadlines" items={payload.deadlines} />
-      <ListBlock title="Priorities" items={payload.priorities} />
+      <ListBlock title="Prazos" items={payload.deadlines} />
+      <ListBlock title="Prioridades" items={payload.priorities} />
     </div>
   );
 }
@@ -725,9 +709,9 @@ function RisksModeView({ payload }: { payload: RisksPayload }) {
               {risk.severity}
             </span>
           </div>
-          <p className="mt-2 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Reason:</span> {risk.reason}</p>
-          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Impact:</span> {risk.impact}</p>
-          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Recommended action:</span> {risk.recommended_action}</p>
+          <p className="mt-2 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Motivo:</span> {risk.reason}</p>
+          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Impacto:</span> {risk.impact}</p>
+          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Acao recomendada:</span> {risk.recommended_action}</p>
         </article>
       ))}
     </div>
@@ -739,16 +723,16 @@ function QualificationModeView({ payload }: { payload: QualificationAnalysisPayl
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Compliance overview
+          Visao de conformidade
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.compliance_overview}</p>
       </section>
-      <ListBlock title="Missing documents" items={payload.missing_documents} />
-      <ListBlock title="Doubtful documents" items={payload.doubtful_documents} />
-      <ListBlock title="Critical noncompliance" items={payload.critical_noncompliance} />
+      <ListBlock title="Documentos ausentes" items={payload.missing_documents} />
+      <ListBlock title="Documentos duvidosos" items={payload.doubtful_documents} />
+      <ListBlock title="Nao conformidades criticas" items={payload.critical_noncompliance} />
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Recommendation
+          Recomendacao
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
       </section>
@@ -761,15 +745,15 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
     <div className="space-y-3">
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Main thesis
+          Tese principal
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.main_thesis}</p>
       </section>
       <div className="grid gap-3 md:grid-cols-2">
-        <ListBlock title="Potential irregularities" items={payload.potential_irregularities} />
+        <ListBlock title="Irregularidades potenciais" items={payload.potential_irregularities} />
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Strength of each point
+            Forca de cada ponto
           </p>
           <div className="mt-2 space-y-2">
             {payload.strength_of_each_point.length === 0 ? (
@@ -790,13 +774,13 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Rationale
+            Fundamentacao
           </p>
           <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.rationale}</p>
         </section>
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Recommendation
+            Recomendacao
           </p>
           <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
         </section>
@@ -810,20 +794,20 @@ function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Appeal viability
+          Viabilidade de recurso
         </p>
         <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.appeal_viability}</p>
       </section>
-      <ListBlock title="Supporting points" items={payload.supporting_points} />
-      <ListBlock title="Fragilities" items={payload.fragilities} />
-      <ListBlock title="Evidence gaps" items={payload.evidence_gaps} />
+      <ListBlock title="Pontos de sustentacao" items={payload.supporting_points} />
+      <ListBlock title="Fragilidades" items={payload.fragilities} />
+      <ListBlock title="Lacunas de evidencia" items={payload.evidence_gaps} />
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Recommendation
+          Recomendacao
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
         <div className="mt-2">
-          <ListBlock title="Next actions" items={payload.next_actions} />
+          <ListBlock title="Proximas acoes" items={payload.next_actions} />
         </div>
       </section>
     </div>
@@ -836,25 +820,25 @@ function DraftModeView({ payload }: { payload: DraftGenerationPayload }) {
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Draft type
+            Tipo de minuta
           </p>
           <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.draft_type}</p>
         </section>
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Subject
+            Assunto
           </p>
           <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.subject}</p>
         </section>
       </div>
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">Body</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">Corpo</p>
         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0B0F1A]">{payload.body}</p>
       </section>
       <div className="grid gap-3 md:grid-cols-3">
-        <ListBlock title="Key arguments" items={payload.key_arguments} />
-        <ListBlock title="Evidence references" items={payload.evidence_references} />
-        <ListBlock title="Cautions" items={payload.cautions} />
+        <ListBlock title="Argumentos-chave" items={payload.key_arguments} />
+        <ListBlock title="Referencias de evidencia" items={payload.evidence_references} />
+        <ListBlock title="Cuidados" items={payload.cautions} />
       </div>
     </div>
   );
@@ -1326,7 +1310,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                               {item.structured.executiveSummary}
                             </p>
                             <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">
-                              <span className="font-semibold">Rationale:</span> {item.structured.decisionRationale}
+                              <span className="font-semibold">Fundamentacao:</span> {item.structured.decisionRationale}
                             </p>
                           </div>
 
@@ -1334,22 +1318,22 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
                           <div className="space-y-2">
                             <CollapsibleListSection
-                              title="Recommendations"
+                              title="Recomendacoes"
                               items={item.structured.recommendations}
                               defaultOpen
                             />
                             <CollapsibleListSection
-                              title="Evidence"
+                              title="Evidencias"
                               items={item.structured.evidence}
                             />
                             <CollapsibleListSection
-                              title="Unknowns"
+                              title="Pontos sem evidencia"
                               items={item.structured.unknowns}
                             />
                             <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
                               <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
                                 <ShieldAlert className="h-3.5 w-3.5" />
-                                Confidence note
+                                Nota de confianca
                               </p>
                               <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">
                                 {item.structured.confidenceNote}
@@ -1361,7 +1345,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                             <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
                               <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
                                 <AlertTriangle className="h-3.5 w-3.5" />
-                                Risk highlights
+                                Riscos em destaque
                               </p>
                               <div className="mt-2 space-y-2">
                                 {item.structured.riskAnalysis.slice(0, 3).map((risk, index) => (

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { FileText } from "lucide-react";
 
-import { AnalysisAssistantPanel } from "@/components/analyses/analysis-assistant-panel";
 import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
@@ -251,7 +250,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           description="Comparacao entre requisitos e documentos de habilitacao enviados."
         />
         {qualificationChecklistOnly ? (
-          <EmptyPanel text="Nenhum documento de habilitacao enviado ainda. FaÃ§a upload para liberar a matriz." />
+          <EmptyPanel text="Nenhum documento de habilitação enviado ainda. Faça upload para liberar a matriz." />
         ) : (
           <CompliancePanel analysis={analysis} />
         )}
@@ -280,15 +279,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
 
       <TabsContent value="assistant" className="space-y-4">
         <TabHeader
-          title="Perguntas assistidas"
-          description="Chat com contexto dos documentos enviados para respostas objetivas."
+          title="Assistente IA"
+          description="Faça perguntas com contexto dos documentos para resposta objetiva de decisao."
         />
         <AnalysisChatPanel analysisId={analysis.id} />
-        <TabHeader
-          title="Assistente estruturado"
-          description="Fluxo anterior com respostas em formato checklist/proposta."
-        />
-        <AnalysisAssistantPanel analysisId={analysis.id} analysisKind={analysis.kind} />
       </TabsContent>
     </Tabs>
   );

@@ -2,8 +2,8 @@ name: Sincronizar Indice Radar PNCP
 
 on:
   schedule:
-    # A cada 3 horas (UTC)
-    - cron: "0 */3 * * *"
+    # A cada 30 minutos (UTC)
+    - cron: "*/30 * * * *"
 
   workflow_dispatch:
     inputs:
@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Chamar endpoint de sincronizacao
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
 
@@ -39,6 +41,11 @@ jobs:
           URL="${BASE_URL}/api/radar/sync"
           PARAMS=""
 
+          if [[ "$EVENT_NAME" == "schedule" ]]; then
+            PARAMS="${PARAMS}&force=true"
+            PARAMS="${PARAMS}&max-pages=120"
+          fi
+
           if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
             PARAMS="${PARAMS}&force=true"
           fi
@@ -47,7 +54,7 @@ jobs:
             PARAMS="${PARAMS}&max-pages=${{ github.event.inputs.max_pages }}"
           fi
 
-          PARAMS="${PARAMS}&reason=github-workflow"
+          PARAMS="${PARAMS}&reason=github-workflow-30m"
 
           if [[ -n "$PARAMS" ]]; then
             PARAMS="?${PARAMS:1}"

@@ -24,7 +24,7 @@ const querySchema = z.object({
   city: z.string().trim().max(120).optional(),
   daysBack: z.coerce.number().int().min(1).max(3650).default(365),
   radiusKm: z.coerce.number().int().min(50).max(3000).default(600),
-  limit: z.coerce.number().int().min(100).max(5000).default(2500),
+  limit: z.coerce.number().int().min(100).max(20000).default(5000),
   somenteAbertas: z.boolean().default(true)
 });
 
@@ -167,6 +167,32 @@ function calculateDistanceToReference(
   return haversineDistanceKm(referencePoint, statePoint);
 }
 
+function resolveScopedUfs(input: z.infer<typeof querySchema>) {
+  if (!input.uf) {
+    return null;
+  }
+
+  const referencePoint = BRAZIL_STATE_CENTERS[input.uf];
+  if (!referencePoint) {
+    return [input.uf];
+  }
+
+  const scoped = BRAZIL_STATES.map((state) => state.uf).filter((uf) => {
+    const currentPoint = BRAZIL_STATE_CENTERS[uf];
+    if (!currentPoint) {
+      return false;
+    }
+
+    return haversineDistanceKm(referencePoint, currentPoint) <= input.radiusKm;
+  });
+
+  if (!scoped.includes(input.uf)) {
+    scoped.push(input.uf);
+  }
+
+  return scoped;
+}
+
 function buildRadarMapWhere(input: z.infer<typeof querySchema>) {
   const now = new Date();
   const startDate = new Date(now);
@@ -185,9 +211,12 @@ function buildRadarMapWhere(input: z.infer<typeof querySchema>) {
     }
   ];
 
-  if (input.uf) {
+  const scopedUfs = resolveScopedUfs(input);
+  if (scopedUfs && scopedUfs.length > 0) {
     whereClauses.push({
-      uf: input.uf
+      uf: {
+        in: scopedUfs
+      }
     });
   }
 
@@ -251,7 +280,8 @@ function buildRadarMapWhere(input: z.infer<typeof querySchema>) {
 
 function aggregateMapData(
   rows: RadarMapIndexRow[],
-  input: z.infer<typeof querySchema>
+  input: z.infer<typeof querySchema>,
+  totalAvailable: number
 ) {
   const referenceUf = input.uf ?? null;
   const cityBuckets = new Map<string, CityBucket>();
@@ -454,7 +484,8 @@ function aggregateMapData(
   return {
     generatedAt: new Date().toISOString(),
     summary: {
-      totalOpportunities: totalCount,
+      totalOpportunities: totalAvailable,
+      sampledOpportunities: totalCount,
       totalCities: cities.length,
       totalStates: states.length,
       openSoon48h,
@@ -483,29 +514,35 @@ export async function GET(request: Request) {
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")) ?? true
     });
 
-    const rows = await prisma.radarOpportunityIndex.findMany({
-      where: buildRadarMapWhere(parsed),
-      select: {
-        numeroControlePncp: true,
-        uf: true,
-        city: true,
-        codigoIbge: true,
-        agency: true,
-        objetoCompra: true,
-        valorTotalEstimado: true,
-        dataAberturaProposta: true,
-        dataEncerramentoProposta: true,
-        dataPublicacaoPncp: true
-      },
-      orderBy: [
-        {
-          dataPublicacaoPncp: "desc"
-        }
-      ],
-      take: parsed.limit
-    });
+    const where = buildRadarMapWhere(parsed);
+    const [totalAvailable, rows] = await Promise.all([
+      prisma.radarOpportunityIndex.count({
+        where
+      }),
+      prisma.radarOpportunityIndex.findMany({
+        where,
+        select: {
+          numeroControlePncp: true,
+          uf: true,
+          city: true,
+          codigoIbge: true,
+          agency: true,
+          objetoCompra: true,
+          valorTotalEstimado: true,
+          dataAberturaProposta: true,
+          dataEncerramentoProposta: true,
+          dataPublicacaoPncp: true
+        },
+        orderBy: [
+          {
+            dataPublicacaoPncp: "desc"
+          }
+        ],
+        take: parsed.limit
+      })
+    ]);
 
-    return NextResponse.json(aggregateMapData(rows as RadarMapIndexRow[], parsed), {
+    return NextResponse.json(aggregateMapData(rows as RadarMapIndexRow[], parsed, totalAvailable), {
       headers: {
         "Cache-Control": "no-store"
       }

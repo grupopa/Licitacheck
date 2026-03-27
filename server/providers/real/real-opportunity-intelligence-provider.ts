@@ -642,7 +642,9 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         const priceLabel = reference.unitPriceCents
           ? `preco unitario ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
-              currency: "BRL"
+              currency: "BRL",
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
             }).format(reference.unitPriceCents / 100)}`
           : "preco unitario nao publicado";
 
@@ -679,10 +681,14 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
         range.average && minObservedPrice && maxObservedPrice
           ? `Faixa unitaria observada entre ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
-              currency: "BRL"
+              currency: "BRL",
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
             }).format(minObservedPrice / 100)} e ${new Intl.NumberFormat("pt-BR", {
               style: "currency",
-              currency: "BRL"
+              currency: "BRL",
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2
             }).format(maxObservedPrice / 100)}.`
           : "Nao houve preco unitario homologado suficiente para formar faixa estatistica robusta.",
         `Sinal concorrencial estimado como ${competitionLevel === "HIGH" ? "alto" : competitionLevel === "MEDIUM" ? "moderado" : competitionLevel === "LOW" ? "mais controlado" : "dependente de revisao manual"}, com ${supplierLabel}.`

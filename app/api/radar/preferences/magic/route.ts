@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { normalizeCnpj } from "@/lib/cnpj";
+import { isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { radarPreferencesSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
@@ -11,9 +11,15 @@ import { syncUserBusinessProfile } from "@/server/services/account/user-business
 import { searchRadarOpportunities } from "@/server/services/radar/radar-opportunity-service";
 
 const magicPreferencesSchema = z.object({
-  cnpj: z.string().trim().optional().or(z.literal("")),
-  apply: z.boolean().default(true),
-  daysBack: z.coerce.number().int().min(1).max(365).optional()
+  cnpj: z.preprocess(
+    (value) => (value == null ? "" : String(value)),
+    z.string().trim().max(32).optional().or(z.literal(""))
+  ),
+  apply: z.coerce.boolean().default(true),
+  daysBack: z.preprocess(
+    (value) => (value === "" || value == null ? undefined : value),
+    z.coerce.number().int().min(1).max(365).optional()
+  )
 });
 
 function unique(values: string[]) {
@@ -63,7 +69,19 @@ function buildDefaultModalities() {
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
-    const payload = magicPreferencesSchema.parse(await request.json());
+    const rawBody = (await request.json().catch(() => ({}))) as unknown;
+    const parsedPayload = magicPreferencesSchema.safeParse(rawBody);
+
+    if (!parsedPayload.success) {
+      throw new AppError({
+        code: "INVALID_MAGIC_PREFERENCES_PAYLOAD",
+        message: "Dados invalidos para gerar preferencias automaticas. Verifique CNPJ e janela (dias).",
+        statusCode: 400,
+        exposeMessage: true,
+        details: parsedPayload.error.flatten()
+      });
+    }
+    const payload = parsedPayload.data;
 
     const [existingProfile, existingPreferences] = await Promise.all([
       prisma.userBusinessProfile.findUnique({
@@ -92,11 +110,12 @@ export async function POST(request: Request) {
 
     const fallbackCnpj = existingProfile?.cnpj ?? "";
     const normalizedCnpj = normalizeCnpj(payload.cnpj || fallbackCnpj);
-    if (normalizedCnpj.length !== 14) {
+    if (normalizedCnpj.length !== 14 || !isValidCnpj(normalizedCnpj)) {
       throw new AppError({
         code: "INVALID_CNPJ",
         message: "Informe um CNPJ valido para gerar preferencias automaticas.",
-        statusCode: 400
+        statusCode: 400,
+        exposeMessage: true
       });
     }
 

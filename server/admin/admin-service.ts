@@ -7,6 +7,10 @@ import {
   getAllPlansForAdmin,
   getSiteSettings
 } from "@/server/billing/plan-service";
+import {
+  clearRuntimeAiProviderCache,
+  type RuntimeAiProvider
+} from "@/server/services/ai/ai-provider-config";
 
 type RadarSearchSourceMetric = {
   source: string;
@@ -623,6 +627,7 @@ export async function updateAdminSiteSettings(input: {
   marketingHeroSubtitle: string;
   pricingFootnote: string;
   marketingHighlights: string[];
+  aiProvider: RuntimeAiProvider;
 }) {
   await Promise.all(
     Object.entries(input).map(([key, value]) =>
@@ -640,6 +645,8 @@ export async function updateAdminSiteSettings(input: {
       })
     )
   );
+
+  clearRuntimeAiProviderCache();
 
   return getSiteSettings();
 }

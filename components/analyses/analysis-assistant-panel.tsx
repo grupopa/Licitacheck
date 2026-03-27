@@ -53,6 +53,10 @@ function providerLabel(provider: AnalysisAssistantHistoryItem["provider"]) {
     return "Gemini API";
   }
 
+  if (provider === "groq") {
+    return "Groq API";
+  }
+
   return "Deterministica";
 }
 

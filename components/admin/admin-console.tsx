@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -59,6 +59,7 @@ type SiteSettings = {
   marketingHeroSubtitle?: string;
   pricingFootnote?: string;
   marketingHighlights?: string[];
+  aiProvider?: "ollama" | "gemini" | "groq";
 };
 
 type RadarMetrics = {
@@ -175,7 +176,13 @@ export function AdminConsole({
     marketingHeroTitle: siteSettings.marketingHeroTitle ?? "",
     marketingHeroSubtitle: siteSettings.marketingHeroSubtitle ?? "",
     pricingFootnote: siteSettings.pricingFootnote ?? "",
-    marketingHighlights: (siteSettings.marketingHighlights ?? []).join("\n")
+    marketingHighlights: (siteSettings.marketingHighlights ?? []).join("\n"),
+    aiProvider:
+      siteSettings.aiProvider === "ollama" ||
+      siteSettings.aiProvider === "gemini" ||
+      siteSettings.aiProvider === "groq"
+        ? siteSettings.aiProvider
+        : "groq"
   });
 
   const metrics = useMemo(() => {
@@ -317,6 +324,7 @@ export function AdminConsole({
           marketingHeroTitle: settingsState.marketingHeroTitle,
           marketingHeroSubtitle: settingsState.marketingHeroSubtitle,
           pricingFootnote: settingsState.pricingFootnote,
+          aiProvider: settingsState.aiProvider,
           marketingHighlights: settingsState.marketingHighlights
             .split("\n")
             .map((item) => item.trim())
@@ -665,6 +673,26 @@ export function AdminConsole({
                   />
                 </Field>
 
+
+                <Field label="Provedor de IA (global)">
+                  <select
+                    className="flex h-11 w-full rounded-[18px] border border-input/90 bg-white/90 px-3 text-sm outline-none focus-visible:border-primary/40"
+                    value={settingsState.aiProvider}
+                    onChange={(event) =>
+                      setSettingsState((current) => ({
+                        ...current,
+                        aiProvider: event.target.value as "ollama" | "gemini" | "groq"
+                      }))
+                    }
+                  >
+                    <option value="groq">Groq</option>
+                    <option value="gemini">Gemini</option>
+                    <option value="ollama">Ollama (local)</option>
+                  </select>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Esse provedor será usado no Assistente, Chat e Relatórios IA.
+                  </p>
+                </Field>
                 <Button onClick={saveSiteSettings} disabled={isSavingSiteSettings}>
                   {isSavingSiteSettings ? "Salvando..." : "Salvar conteúdo comercial"}
                 </Button>
@@ -841,7 +869,7 @@ export function AdminConsole({
         <TabsContent value="radar" className="space-y-5">
           <SectionIntro
             eyebrow="Observabilidade"
-            title="Saude das buscas do Radar"
+            title="Saúde das buscas do Radar"
             description="Monitore latencia, falhas e origem das respostas para manter a busca rapida e confiavel."
           />
 
@@ -1410,4 +1438,6 @@ function ToggleField({
     </label>
   );
 }
+
+
 

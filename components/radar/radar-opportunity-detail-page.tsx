@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ExternalLink, Loader2, Sparkles } from "lucide-react";
 
+import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
@@ -62,6 +63,24 @@ type RadarOpportunityDocument = {
   url: string;
 };
 
+type DetailImportStage =
+  | "importing"
+  | "preparing"
+  | "generating"
+  | "finalizing"
+  | "success"
+  | "error";
+
+const detailImportSteps: Array<{
+  stage: Exclude<DetailImportStage, "error" | "success">;
+  label: string;
+}> = [
+  { stage: "importing", label: "Importando oportunidade para o pipeline" },
+  { stage: "preparing", label: "Consolidando metadados e documentos" },
+  { stage: "generating", label: "Gerando analise com IA" },
+  { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
+];
+
 export function RadarOpportunityDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -70,6 +89,10 @@ export function RadarOpportunityDetailPage() {
   const [item, setItem] = useState<RadarOpportunity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [importExperience, setImportExperience] = useState<{
+    title: string;
+    stage: DetailImportStage;
+  } | null>(null);
 
   const controlNumber = useMemo(
     () => (searchParams.get("controle") ?? "").trim(),
@@ -149,6 +172,10 @@ export function RadarOpportunityDetailPage() {
     }
 
     setImportError(null);
+    setImportExperience({
+      title: formatRadarEditalTitle(item),
+      stage: "importing"
+    });
     startImportTransition(async () => {
       try {
         const result = await fetch("/api/radar/import", {
@@ -164,10 +191,35 @@ export function RadarOpportunityDetailPage() {
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
           setImportError(payload?.error ?? "Falha ao importar oportunidade.");
+          setImportExperience((current) =>
+            current
+              ? {
+                  ...current,
+                  stage: "error"
+                }
+              : null
+          );
           return;
         }
 
         const payload = (await result.json()) as { analysisId: string };
+        setImportExperience((current) =>
+          current
+            ? {
+                ...current,
+                stage: "preparing"
+              }
+            : null
+        );
+        await pause(280);
+        setImportExperience((current) =>
+          current
+            ? {
+                ...current,
+                stage: "generating"
+              }
+            : null
+        );
         const aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
           method: "POST"
         });
@@ -178,15 +230,48 @@ export function RadarOpportunityDetailPage() {
             aiPayload?.error ??
               "Oportunidade importada, mas houve falha ao gerar o relatorio IA."
           );
+          setImportExperience((current) =>
+            current
+              ? {
+                  ...current,
+                  stage: "error"
+                }
+              : null
+          );
           router.push(`/opportunities/${payload.analysisId}`);
           router.refresh();
           return;
         }
 
+        setImportExperience((current) =>
+          current
+            ? {
+                ...current,
+                stage: "finalizing"
+              }
+            : null
+        );
+        await pause(260);
+        setImportExperience((current) =>
+          current
+            ? {
+                ...current,
+                stage: "success"
+              }
+            : null
+        );
         router.push(`/opportunities/${payload.analysisId}/report`);
         router.refresh();
       } catch {
         setImportError("Falha de comunicacao ao importar e gerar relatorio IA.");
+        setImportExperience((current) =>
+          current
+            ? {
+                ...current,
+                stage: "error"
+              }
+            : null
+        );
       }
     });
   }
@@ -431,6 +516,33 @@ export function RadarOpportunityDetailPage() {
           ) : null}
         </CardContent>
       </Card>
+      {importExperience ? (
+        <AnalysisProgressModal
+          open
+          title={
+            importExperience.stage === "error"
+              ? "Falha ao processar esta oportunidade"
+              : importExperience.stage === "success"
+                ? "Relatorio pronto"
+                : "Processando oportunidade com IA"
+          }
+          subtitle={importExperience.title}
+          steps={detailImportSteps.map((step) => step.label)}
+          activeStep={resolveDetailImportStepIndex(importExperience.stage)}
+          status={
+            importExperience.stage === "error"
+              ? "error"
+              : importExperience.stage === "success"
+                ? "success"
+                : "running"
+          }
+          progressPercent={resolveDetailImportProgress(importExperience.stage)}
+          errorMessage="Nao foi possivel concluir a analise agora. Tente novamente."
+          successMessage="Analise concluida com sucesso. Abrindo relatorio..."
+          onClose={() => setImportExperience(null)}
+          zIndexClassName="z-[90]"
+        />
+      ) : null}
     </div>
   );
 }
@@ -454,7 +566,8 @@ function formatCurrency(value: number | null) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-    maximumFractionDigits: 0
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 
@@ -592,4 +705,33 @@ function extractSequencialFromControl(controlNumber: string) {
   }
 
   return String(Number(match[1]));
+}
+
+function resolveDetailImportStepIndex(stage: DetailImportStage) {
+  if (stage === "error") {
+    return detailImportSteps.length - 1;
+  }
+
+  if (stage === "success") {
+    return detailImportSteps.length;
+  }
+
+  const index = detailImportSteps.findIndex((step) => step.stage === stage);
+  return index < 0 ? 0 : index;
+}
+
+function resolveDetailImportProgress(stage: DetailImportStage) {
+  if (stage === "error" || stage === "success") {
+    return 100;
+  }
+
+  const index = resolveDetailImportStepIndex(stage);
+  const progressByIndex = [18, 42, 76, 100];
+  return progressByIndex[index] ?? 18;
+}
+
+function pause(ms: number) {
+  return new Promise<void>((resolve) => {
+    window.setTimeout(resolve, ms);
+  });
 }

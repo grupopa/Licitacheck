@@ -2,6 +2,7 @@ import { AdminConsole } from "@/components/admin/admin-console";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
 import { requireCurrentAdmin } from "@/server/auth/session";
+import { serverEnv } from "@/server/config/env";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,7 @@ export default async function AdminPage() {
   const monthlyRevenueLabel = new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(data.billing.receivedCentsInMonth / 100);
 
@@ -83,7 +85,13 @@ export default async function AdminPage() {
             ? data.siteSettings.marketingHighlights.filter(
                 (item): item is string => typeof item === "string"
               )
-            : []
+            : [],
+          aiProvider:
+            data.siteSettings.aiProvider === "ollama" ||
+            data.siteSettings.aiProvider === "gemini" ||
+            data.siteSettings.aiProvider === "groq"
+              ? data.siteSettings.aiProvider
+              : serverEnv.AI_PROVIDER
         }}
         users={data.users.map((user) => ({
           ...user,

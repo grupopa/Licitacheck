@@ -165,7 +165,7 @@ export async function authenticateUser(input: {
     });
 
     throw new AppError({
-      message: "E-mail ou senha invÃ¡lidos.",
+      message: "E-mail ou senha inválidos.",
       code: "INVALID_CREDENTIALS",
       statusCode: 401
     });
@@ -180,7 +180,7 @@ export async function authenticateUser(input: {
     });
 
     throw new AppError({
-      message: "E-mail ou senha invÃ¡lidos.",
+      message: "E-mail ou senha inválidos.",
       code: "INVALID_CREDENTIALS",
       statusCode: 401
     });
@@ -189,7 +189,7 @@ export async function authenticateUser(input: {
   if (!user.emailVerifiedAt) {
     throw new AppError({
       message:
-        "Sua conta ainda nÃ£o foi ativada. Verifique o e-mail cadastrado antes de entrar.",
+        "Sua conta ainda não foi ativada. Verifique o e-mail cadastrado antes de entrar.",
       code: "EMAIL_NOT_VERIFIED",
       statusCode: 403
     });

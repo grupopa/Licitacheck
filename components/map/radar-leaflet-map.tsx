@@ -233,8 +233,8 @@ function formatCurrencyCompact(value: number | null) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-    maximumFractionDigits: 0,
-    notation: value >= 1_000_000 ? "compact" : "standard"
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 

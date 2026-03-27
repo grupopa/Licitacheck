@@ -2,6 +2,8 @@ import { jsonrepair } from "jsonrepair";
 
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { getRuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import { GroqRequestError } from "@/server/services/ai/groq-client";
 import {
   OpenAIRequestError,
   type OpenAiChatMessage
@@ -11,6 +13,8 @@ import {
   sanitizeChatQuestion,
   sanitizePromptDocumentChunk
 } from "@/server/services/chat/chat-security";
+import type { ChatAiProvider } from "@/server/services/chat/providers/chat-ai-provider";
+import { GroqChatAiProvider } from "@/server/services/chat/providers/groq-chat-ai-provider";
 import { OpenAiChatAiProvider } from "@/server/services/chat/providers/openai-chat-ai-provider";
 import {
   buildProcurementAssistantSystemPrompt,
@@ -31,6 +35,32 @@ const chatOpenAiProvider = serverEnv.openaiApiKey
       retryBackoffMs: serverEnv.CHAT_AI_RETRY_BACKOFF_MS
     })
   : null;
+
+const chatGroqProvider = serverEnv.groqApiKey
+  ? new GroqChatAiProvider({
+      baseUrl: serverEnv.GROQ_BASE_URL,
+      apiKey: serverEnv.groqApiKey,
+      model: serverEnv.GROQ_MODEL,
+      defaultTimeoutMs: serverEnv.GROQ_TIMEOUT_MS,
+      maxRetries: serverEnv.CHAT_AI_MAX_RETRIES,
+      retryBackoffMs: serverEnv.CHAT_AI_RETRY_BACKOFF_MS
+    })
+  : null;
+
+function buildChatProviders(preferGroq: boolean): ChatAiProvider[] {
+  const providers: ChatAiProvider[] = [];
+  const preferredFirst = preferGroq
+    ? [chatGroqProvider, chatOpenAiProvider]
+    : [chatOpenAiProvider, chatGroqProvider];
+
+  for (const provider of preferredFirst) {
+    if (provider) {
+      providers.push(provider);
+    }
+  }
+
+  return providers;
+}
 
 export type ChatRiskSeverity = "BAIXO" | "MEDIO" | "ALTO";
 export type ChatParticipationDecision = "PARTICIPAR" | "CAUTELA" | "NAO_PARTICIPAR";
@@ -194,7 +224,7 @@ export type ChatAnalysisContext = {
 };
 
 export type ChatAnalysisResult = {
-  provider: "openai" | "deterministic";
+  provider: "openai" | "groq" | "deterministic";
   model: string | null;
   warning: string | null;
   rawResponse: string | null;
@@ -698,6 +728,19 @@ function buildOutputContractPrompt(mode: CanonicalMode) {
   ].join("\n");
 }
 
+function providerFailureWarning(provider: ChatAiProvider["provider"], error: unknown) {
+  if (error instanceof OpenAIRequestError) {
+    return `Falha ao consultar OpenAI (${error.code}).`;
+  }
+
+  if (error instanceof GroqRequestError) {
+    return `Falha ao consultar Groq (${error.code}).`;
+  }
+
+  const providerLabel = provider === "openai" ? "OpenAI" : "Groq";
+  return `Falha inesperada no provedor ${providerLabel}.`;
+}
+
 function normalizeFromModel(input: {
   mode: CanonicalMode;
   source: Record<string, unknown> | null;
@@ -880,12 +923,15 @@ export async function runProcurementChatAnalysis(input: {
     context: input.context,
     chunks: input.chunks
   });
+  const activeAiProvider = await getRuntimeAiProvider();
+  const chatProviders = buildChatProviders(activeAiProvider === "groq");
 
-  if (!chatOpenAiProvider) {
+  if (chatProviders.length === 0) {
     return {
       provider: "deterministic" as const,
       model: null,
-      warning: "OPENAI_API_KEY nao configurada no ambiente. Resposta fallback gerada localmente.",
+      warning:
+        "Nenhum provedor de IA configurado (OPENAI_API_KEY/GROQ_API_KEY). Resposta fallback gerada localmente.",
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
@@ -902,23 +948,58 @@ export async function runProcurementChatAnalysis(input: {
     buildOutputContractPrompt(mode)
   ].join("\n");
 
-  try {
-    const response = await chatOpenAiProvider.generate({
-      mode,
-      traceId: input.traceId,
-      systemPrompt,
-      history: input.history,
-      userPrompt: buildQuestionWithContext({
-        mode,
-        question: input.question,
-        context: input.context,
-        chunks: input.chunks
-      }),
-      timeoutMs: serverEnv.OPENAI_TIMEOUT_MS,
-      maxTokens: 1800,
-      temperature: 0.1,
-    });
+  let response: Awaited<ReturnType<ChatAiProvider["generate"]>> | null = null;
+  const providerWarnings: string[] = [];
 
+  for (const provider of chatProviders) {
+    try {
+      response = await provider.generate({
+        mode,
+        traceId: input.traceId,
+        systemPrompt,
+        history: input.history,
+        userPrompt: buildQuestionWithContext({
+          mode,
+          question: input.question,
+          context: input.context,
+          chunks: input.chunks
+        }),
+        timeoutMs:
+          provider.provider === "groq" ? serverEnv.GROQ_TIMEOUT_MS : serverEnv.OPENAI_TIMEOUT_MS,
+        maxTokens: 1800,
+        temperature: 0.1
+      });
+      break;
+    } catch (error) {
+      providerWarnings.push(providerFailureWarning(provider.provider, error));
+      chatAnalysisLogger.warn("Chat provider attempt failed.", {
+        traceId: input.traceId,
+        mode,
+        provider: provider.provider,
+        error
+      });
+    }
+  }
+
+  if (!response) {
+    const warning =
+      providerWarnings.length > 0
+        ? `${providerWarnings.join(" ")} Resposta fallback gerada localmente.`
+        : "Falha inesperada em todos os provedores de IA. Resposta fallback gerada localmente.";
+
+    return {
+      provider: "deterministic" as const,
+      model: null,
+      warning,
+      rawResponse: null,
+      attempts: 0,
+      latencyMs: null,
+      structured: fallback,
+      formattedText: formatStructuredAnalysis(fallback)
+    } satisfies ChatAnalysisResult;
+  }
+
+  try {
     const parsed = parseRawJson(response.content);
     const structured = normalizeFromModel({
       mode,
@@ -939,12 +1020,16 @@ export async function runProcurementChatAnalysis(input: {
     });
 
     return {
-      provider: "openai" as const,
+      provider: response.provider,
       model: response.model,
-      warning:
+      warning: [
         parsed === null
           ? "Modelo retornou resposta fora do JSON esperado. Estrutura foi normalizada localmente."
           : null,
+        ...providerWarnings
+      ]
+        .filter((item): item is string => Boolean(item))
+        .join(" "),
       rawResponse: response.content,
       attempts: response.attempts,
       latencyMs: response.latencyMs,
@@ -954,10 +1039,12 @@ export async function runProcurementChatAnalysis(input: {
   } catch (error) {
     const warning =
       error instanceof OpenAIRequestError
-        ? `Falha ao consultar OpenAI (${error.code}). Resposta fallback gerada localmente.`
-        : "Falha inesperada no provedor OpenAI. Resposta fallback gerada localmente.";
+        ? `Falha ao normalizar resposta OpenAI (${error.code}). Resposta fallback gerada localmente.`
+        : error instanceof GroqRequestError
+          ? `Falha ao normalizar resposta Groq (${error.code}). Resposta fallback gerada localmente.`
+          : "Falha inesperada ao processar resposta do provedor de IA. Resposta fallback gerada localmente.";
 
-    chatAnalysisLogger.warn("OpenAI structured analysis fallback to deterministic.", {
+    chatAnalysisLogger.warn("Structured analysis fallback to deterministic.", {
       traceId: input.traceId,
       mode,
       latencyMs: Date.now() - startedAt,

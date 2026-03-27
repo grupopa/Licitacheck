@@ -27,6 +27,7 @@ import type { RadarLeafletCityPoint } from "@/components/map/radar-leaflet-map";
 
 type MapSummary = {
   totalOpportunities: number;
+  sampledOpportunities: number;
   totalCities: number;
   totalStates: number;
   openSoon48h: number;
@@ -86,6 +87,12 @@ type RadarMapResponse = {
   topCities: MapCityPoint[];
 };
 
+type IpLocationResponse = {
+  uf?: string | null;
+  city?: string | null;
+  source?: "header" | "ip" | "none";
+};
+
 const radiusOptions = [150, 300, 600, 1200];
 const daysBackOptions = [30, 90, 180, 365];
 const RadarLeafletMap = dynamic(
@@ -104,6 +111,7 @@ const defaultResponse: RadarMapResponse = {
   generatedAt: new Date(0).toISOString(),
   summary: {
     totalOpportunities: 0,
+    sampledOpportunities: 0,
     totalCities: 0,
     totalStates: 0,
     openSoon48h: 0,
@@ -142,13 +150,7 @@ export function RadarMapPanel() {
   );
 
   useEffect(() => {
-    void loadStates();
-    hydrateRadarPreferences();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    fetchMap();
+    void bootstrapInitialMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -173,10 +175,16 @@ export function RadarMapPanel() {
   }
 
   function hydrateRadarPreferences() {
+    let nextCity = "";
+    let nextUf = "";
+
     try {
       const raw = window.localStorage.getItem(radarPreferenceStorageKey);
       if (!raw) {
-        return;
+        return {
+          city: nextCity,
+          uf: nextUf
+        };
       }
 
       const parsed = JSON.parse(raw) as {
@@ -184,18 +192,90 @@ export function RadarMapPanel() {
         ufs?: string[];
       };
 
-      if (!city && typeof parsed.city === "string" && parsed.city.trim().length > 0) {
-        setCity(parsed.city.trim());
+      if (typeof parsed.city === "string" && parsed.city.trim().length > 0) {
+        nextCity = parsed.city.trim();
+        if (!city) {
+          setCity(nextCity);
+        }
       }
 
       const firstUf =
         Array.isArray(parsed.ufs) && parsed.ufs.length > 0 ? String(parsed.ufs[0]).toUpperCase() : "";
-      if (!uf && /^[A-Z]{2}$/.test(firstUf)) {
-        setUf(firstUf);
+      if (/^[A-Z]{2}$/.test(firstUf)) {
+        nextUf = firstUf;
+        if (!uf) {
+          setUf(nextUf);
+        }
       }
     } catch {
       // ignore
     }
+
+    return {
+      city: nextCity,
+      uf: nextUf
+    };
+  }
+
+  async function resolveIpLocation() {
+    try {
+      const response = await fetch("/api/locations/ip", {
+        method: "GET",
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        return null;
+      }
+
+      const data = (await response.json().catch(() => null)) as IpLocationResponse | null;
+      if (!data) {
+        return null;
+      }
+
+      const nextUf = typeof data.uf === "string" && /^[A-Z]{2}$/.test(data.uf) ? data.uf : "";
+      const nextCity = typeof data.city === "string" ? data.city.trim().slice(0, 120) : "";
+
+      if (!nextUf && !nextCity) {
+        return null;
+      }
+
+      return {
+        uf: nextUf,
+        city: nextCity
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async function bootstrapInitialMap() {
+    await loadStates();
+
+    const fromPreferences = hydrateRadarPreferences();
+    let nextUf = fromPreferences.uf;
+    let nextCity = fromPreferences.city;
+
+    if (!nextUf && !nextCity) {
+      const fromIp = await resolveIpLocation();
+      if (fromIp) {
+        nextUf = fromIp.uf;
+        nextCity = fromIp.city;
+      }
+    }
+
+    if (nextUf) {
+      setUf(nextUf);
+    }
+
+    if (nextCity) {
+      setCity(nextCity);
+    }
+
+    fetchMap({
+      uf: nextUf,
+      city: nextCity
+    });
   }
 
   function fetchMap(next?: {
@@ -221,7 +301,7 @@ export function RadarMapPanel() {
       radiusKm: String(effective.radiusKm),
       daysBack: String(effective.daysBack),
       somenteAbertas: effective.somenteAbertas ? "1" : "0",
-      limit: "2800"
+      limit: "5000"
     });
 
     if (effective.query) {
@@ -399,7 +479,11 @@ export function RadarMapPanel() {
           <MetricCard
             label="Oportunidades"
             value={String(payload.summary.totalOpportunities)}
-            hint="Base filtrada para o mapa"
+            hint={
+              payload.summary.sampledOpportunities < payload.summary.totalOpportunities
+                ? `${payload.summary.sampledOpportunities} carregadas no mapa`
+                : "Base filtrada para o mapa"
+            }
             tone="info"
           />
           <MetricCard
@@ -644,8 +728,8 @@ function formatCurrencyCompact(value: number | null) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-    maximumFractionDigits: 0,
-    notation: value >= 1_000_000 ? "compact" : "standard"
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 

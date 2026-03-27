@@ -2,7 +2,9 @@
 
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
+import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
 
 const radarAiLogger = logger.child({
@@ -26,48 +28,48 @@ const supportedModalities = [
 ] as const;
 
 const modalityMatchers: Array<{ tokens: string[]; modality: (typeof supportedModalities)[number] }> = [
-  { tokens: ["pregao eletronico", "pregao eletrÃ´nico"], modality: "Pregao Eletronico" },
+  { tokens: ["pregao eletronico", "pregao eletrônico"], modality: "Pregao Eletronico" },
   { tokens: ["pregao presencial"], modality: "Pregao Presencial" },
   { tokens: ["pregao"], modality: "Pregao Eletronico" },
-  { tokens: ["concorrencia", "concorrÃªncia"], modality: "Concorrencia" },
+  { tokens: ["concorrencia", "concorrência"], modality: "Concorrencia" },
   { tokens: ["dispensa"], modality: "Dispensa" },
   { tokens: ["inexigibilidade"], modality: "Inexigibilidade" },
   { tokens: ["credenciamento"], modality: "Credenciamento" },
-  { tokens: ["manifestacao de interesse", "manifestaÃ§Ã£o de interesse"], modality: "Manifestacao de Interesse" },
-  { tokens: ["pre-qualificacao", "pre qualificacao", "prÃ©-qualificaÃ§Ã£o"], modality: "Pre-qualificacao" },
-  { tokens: ["leilao eletronico", "leilÃ£o eletrÃ´nico"], modality: "Leilao Eletronico" },
-  { tokens: ["leilao presencial", "leilÃ£o presencial"], modality: "Leilao Presencial" },
-  { tokens: ["leilao", "leilÃ£o"], modality: "Leilao" },
+  { tokens: ["manifestacao de interesse", "manifestação de interesse"], modality: "Manifestacao de Interesse" },
+  { tokens: ["pre-qualificacao", "pre qualificacao", "pré-qualificação"], modality: "Pre-qualificacao" },
+  { tokens: ["leilao eletronico", "leilão eletrônico"], modality: "Leilao Eletronico" },
+  { tokens: ["leilao presencial", "leilão presencial"], modality: "Leilao Presencial" },
+  { tokens: ["leilao", "leilão"], modality: "Leilao" },
   { tokens: ["concurso"], modality: "Concurso" },
-  { tokens: ["dialogo competitivo", "diÃ¡logo competitivo"], modality: "Dialogo Competitivo" }
+  { tokens: ["dialogo competitivo", "diálogo competitivo"], modality: "Dialogo Competitivo" }
 ];
 
 const stateAliases: Array<{ uf: string; aliases: string[] }> = [
   { uf: "AC", aliases: ["ac", "acre"] },
   { uf: "AL", aliases: ["al", "alagoas"] },
-  { uf: "AP", aliases: ["ap", "amapa", "amapÃ¡"] },
+  { uf: "AP", aliases: ["ap", "amapa", "amapá"] },
   { uf: "AM", aliases: ["am", "amazonas"] },
   { uf: "BA", aliases: ["ba", "bahia"] },
-  { uf: "CE", aliases: ["ce", "ceara", "cearÃ¡"] },
-  { uf: "DF", aliases: ["df", "distrito federal", "brasilia", "brasÃ­lia"] },
-  { uf: "ES", aliases: ["es", "espirito santo", "espÃ­rito santo"] },
-  { uf: "GO", aliases: ["go", "goias", "goiÃ¡s"] },
-  { uf: "MA", aliases: ["ma", "maranhao", "maranhÃ£o"] },
+  { uf: "CE", aliases: ["ce", "ceara", "ceará"] },
+  { uf: "DF", aliases: ["df", "distrito federal", "brasilia", "brasília"] },
+  { uf: "ES", aliases: ["es", "espirito santo", "espírito santo"] },
+  { uf: "GO", aliases: ["go", "goias", "goiás"] },
+  { uf: "MA", aliases: ["ma", "maranhao", "maranhão"] },
   { uf: "MT", aliases: ["mt", "mato grosso"] },
   { uf: "MS", aliases: ["ms", "mato grosso do sul"] },
   { uf: "MG", aliases: ["mg", "minas gerais"] },
-  { uf: "PA", aliases: ["pa", "para", "parÃ¡"] },
-  { uf: "PB", aliases: ["pb", "paraiba", "paraÃ­ba"] },
-  { uf: "PR", aliases: ["pr", "parana", "paranÃ¡"] },
+  { uf: "PA", aliases: ["pa", "para", "pará"] },
+  { uf: "PB", aliases: ["pb", "paraiba", "paraíba"] },
+  { uf: "PR", aliases: ["pr", "parana", "paraná"] },
   { uf: "PE", aliases: ["pe", "pernambuco"] },
-  { uf: "PI", aliases: ["pi", "piaui", "piauÃ­"] },
+  { uf: "PI", aliases: ["pi", "piaui", "piauí"] },
   { uf: "RJ", aliases: ["rj", "rio de janeiro"] },
   { uf: "RN", aliases: ["rn", "rio grande do norte"] },
   { uf: "RS", aliases: ["rs", "rio grande do sul"] },
-  { uf: "RO", aliases: ["ro", "rondonia", "rondÃ´nia"] },
+  { uf: "RO", aliases: ["ro", "rondonia", "rondônia"] },
   { uf: "RR", aliases: ["rr", "roraima"] },
   { uf: "SC", aliases: ["sc", "santa catarina"] },
-  { uf: "SP", aliases: ["sp", "sao paulo", "sÃ£o paulo"] },
+  { uf: "SP", aliases: ["sp", "sao paulo", "são paulo"] },
   { uf: "SE", aliases: ["se", "sergipe"] },
   { uf: "TO", aliases: ["to", "tocantins"] }
 ];
@@ -321,7 +323,7 @@ function normalizeModality(value: string | null | undefined) {
   return matched ?? null;
 }
 
-async function aiInterpretation(query: string) {
+async function aiInterpretation(query: string, provider: RuntimeAiProvider) {
   const systemPrompt =
     "Voce interpreta buscas em linguagem natural para filtros de licitacoes publicas no Brasil.";
   const prompt = [
@@ -340,7 +342,7 @@ async function aiInterpretation(query: string) {
     `Consulta: ${query}`
   ].join("\n");
 
-  if (serverEnv.AI_PROVIDER === "gemini") {
+  if (provider === "gemini") {
     if (!serverEnv.geminiApiKey) {
       throw new Error("GEMINI_API_KEY ausente para interpretacao IA no radar.");
     }
@@ -349,6 +351,25 @@ async function aiInterpretation(query: string) {
       baseUrl: serverEnv.GEMINI_BASE_URL,
       apiKey: serverEnv.geminiApiKey,
       model: serverEnv.GEMINI_MODEL,
+      system: systemPrompt,
+      prompt,
+      schema: queryInterpretationSchema,
+      timeoutMs: serverEnv.RADAR_AI_TIMEOUT_MS,
+      maxTokens: 220
+    });
+
+    return result.data;
+  }
+
+  if (provider === "groq") {
+    if (!serverEnv.groqApiKey) {
+      throw new Error("GROQ_API_KEY ausente para interpretacao IA no radar.");
+    }
+
+    const result = await generateGroqJson({
+      baseUrl: serverEnv.GROQ_BASE_URL,
+      apiKey: serverEnv.groqApiKey,
+      model: serverEnv.GROQ_MODEL,
       system: systemPrompt,
       prompt,
       schema: queryInterpretationSchema,
@@ -400,8 +421,10 @@ export async function interpretRadarSearchQuery(input: {
     return byRules;
   }
 
+  const activeAiProvider = await getRuntimeAiProvider();
+
   try {
-    const parsed = await aiInterpretation(query);
+    const parsed = await aiInterpretation(query, activeAiProvider);
     const modality = normalizeModality(parsed.modality);
     const queryTerms = cleanQueryTerms(parsed.query_terms || query, parsed.uf ?? null, modality);
     const applied = Boolean(parsed.uf || parsed.city || modality || parsed.somente_abertas !== null || queryTerms);
@@ -420,13 +443,17 @@ export async function interpretRadarSearchQuery(input: {
     };
   } catch (error) {
     radarAiLogger.warn("Radar query interpretation fallback to deterministic mode.", {
-      provider: serverEnv.AI_PROVIDER,
+      provider: activeAiProvider,
       errorCode:
-        error instanceof GeminiRequestError || error instanceof OllamaRequestError
+        error instanceof GeminiRequestError ||
+        error instanceof OllamaRequestError ||
+        error instanceof GroqRequestError
           ? error.code
           : "unknown",
       status:
-        error instanceof GeminiRequestError || error instanceof OllamaRequestError
+        error instanceof GeminiRequestError ||
+        error instanceof OllamaRequestError ||
+        error instanceof GroqRequestError
           ? error.status
           : undefined,
       error
@@ -480,7 +507,10 @@ function lexicalScore(item: RadarOpportunityForRerank, query: string) {
   return Math.max(0, Math.min(10, Number(score.toFixed(2))));
 }
 
-async function aiRerank(input: { query: string; items: RadarOpportunityForRerank[] }) {
+async function aiRerank(
+  input: { query: string; items: RadarOpportunityForRerank[] },
+  provider: RuntimeAiProvider
+) {
   const compactList = input.items.map((item) => ({
     id: item.numeroControlePncp,
     titulo: item.caseName,
@@ -508,7 +538,7 @@ async function aiRerank(input: { query: string; items: RadarOpportunityForRerank
   const systemPrompt =
     "Voce ranqueia oportunidades de licitacao por relevancia para uma busca comercial.";
 
-  if (serverEnv.AI_PROVIDER === "gemini") {
+  if (provider === "gemini") {
     if (!serverEnv.geminiApiKey) {
       throw new Error("GEMINI_API_KEY ausente para rerank IA no radar.");
     }
@@ -517,6 +547,25 @@ async function aiRerank(input: { query: string; items: RadarOpportunityForRerank
       baseUrl: serverEnv.GEMINI_BASE_URL,
       apiKey: serverEnv.geminiApiKey,
       model: serverEnv.GEMINI_MODEL,
+      system: systemPrompt,
+      prompt,
+      schema: rerankSchema,
+      timeoutMs: serverEnv.RADAR_AI_TIMEOUT_MS,
+      maxTokens: 420
+    });
+
+    return result.data;
+  }
+
+  if (provider === "groq") {
+    if (!serverEnv.groqApiKey) {
+      throw new Error("GROQ_API_KEY ausente para rerank IA no radar.");
+    }
+
+    const result = await generateGroqJson({
+      baseUrl: serverEnv.GROQ_BASE_URL,
+      apiKey: serverEnv.groqApiKey,
+      model: serverEnv.GROQ_MODEL,
       system: systemPrompt,
       prompt,
       schema: rerankSchema,
@@ -605,11 +654,13 @@ export async function rerankRadarOpportunities(input: {
     };
   }
 
+  const activeAiProvider = await getRuntimeAiProvider();
+
   try {
     const aiScoresPayload = await aiRerank({
       query,
       items: limitedItems
-    });
+    }, activeAiProvider);
     const aiScores = new Map<string, number>();
     const justifications = new Map<string, string>();
 
@@ -640,13 +691,17 @@ export async function rerankRadarOpportunities(input: {
     };
   } catch (error) {
     radarAiLogger.warn("Radar rerank fallback to deterministic mode.", {
-      provider: serverEnv.AI_PROVIDER,
+      provider: activeAiProvider,
       errorCode:
-        error instanceof GeminiRequestError || error instanceof OllamaRequestError
+        error instanceof GeminiRequestError ||
+        error instanceof OllamaRequestError ||
+        error instanceof GroqRequestError
           ? error.code
           : "unknown",
       status:
-        error instanceof GeminiRequestError || error instanceof OllamaRequestError
+        error instanceof GeminiRequestError ||
+        error instanceof OllamaRequestError ||
+        error instanceof GroqRequestError
           ? error.status
           : undefined,
       error

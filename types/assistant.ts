@@ -16,7 +16,7 @@ export type AnalysisAssistantResponse = {
 };
 
 export type AnalysisAssistantResult = {
-  provider: "ollama" | "gemini" | "deterministic";
+  provider: "ollama" | "gemini" | "groq" | "deterministic";
   model: string | null;
   generatedAt: string;
   question: string;
