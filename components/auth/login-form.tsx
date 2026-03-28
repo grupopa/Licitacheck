@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import type { Route } from "next";
@@ -47,14 +47,14 @@ export function LoginForm() {
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "NÃ£o foi possÃ­vel entrar.");
+          setSubmissionError(payload?.error ?? "Não foi possível entrar.");
           return;
         }
 
         router.push("/dashboard");
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunicaÃ§Ã£o ao entrar.");
+        setSubmissionError("Falha de comunicação ao entrar.");
       }
     });
   });
@@ -81,7 +81,7 @@ export function LoginForm() {
           ) : null}
 
           <p className="text-sm text-muted-foreground">
-            O acesso sÃ³ Ã© liberado apÃ³s a ativaÃ§Ã£o da conta pelo e-mail cadastrado.
+            O acesso só é liberado após a ativação da conta pelo e-mail cadastrado.
           </p>
 
           <Button type="submit" className="w-full" disabled={isPending}>
@@ -90,7 +90,7 @@ export function LoginForm() {
 
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
-              Ainda nÃ£o tem conta?{" "}
+              Ainda não tem conta?{" "}
               <Link href="/register" className="font-semibold text-primary">
                 Criar conta
               </Link>
@@ -104,7 +104,7 @@ export function LoginForm() {
             <p>
               Precisa de um novo link?{" "}
               <Link href="/verify-email/pending" className="font-semibold text-primary">
-                Reenviar ativaÃ§Ã£o
+                Reenviar ativação
               </Link>
             </p>
           </div>

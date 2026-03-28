@@ -1,4 +1,4 @@
-﻿import { redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { SiteHeader } from "@/components/public/site-header";
@@ -20,11 +20,11 @@ export default async function LoginPage() {
         <div className="space-y-5 self-center">
           <p className="panel-label">Plataforma</p>
           <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-            Entre para acompanhar anÃ¡lises, relatÃ³rios e planos
+            Entre para acompanhar análises, relatórios e planos
           </h1>
           <p className="max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            O acesso autenticado libera o painel operacional, a gestÃ£o dos casos e o console
-            administrativo para quem tiver permissÃ£o e conta ativada.
+            O acesso autenticado libera o painel operacional, a gestão dos casos e o console
+            administrativo para quem tiver permissão e conta ativada.
           </p>
         </div>
         <div className="flex items-center justify-center">

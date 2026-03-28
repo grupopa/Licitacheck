@@ -1,4 +1,4 @@
-﻿import "dotenv/config";
+import "dotenv/config";
 
 import { PrismaClient, type PlanKey, type UserRole } from "@prisma/client";
 
@@ -119,7 +119,7 @@ async function main() {
   });
 
   const operationsUser = await createSeedUser({
-    name: "OperaÃ§Ãµes Grupo PA",
+    name: "Operações Grupo PA",
     email: "cliente@licitacheck.local",
     password: customerPassword,
     role: "CUSTOMER",
@@ -258,7 +258,7 @@ async function main() {
     await prisma.generatedReport.create({
       data: {
         analysisId: analysis.id,
-        title: `RelatÃ³rio - ${analysisSeed.caseName}`,
+        title: `Relatório - ${analysisSeed.caseName}`,
         status: "READY",
         summary: analysisSeed.reportSummary,
         storagePath: `/analyses/${analysis.id}/report`,
@@ -273,7 +273,7 @@ async function main() {
     });
   }
 
-  console.log("Seed concluÃ­do.");
+  console.log("Seed concluído.");
   console.log("Admin:", adminUser.email, "(password from SEED_ADMIN_PASSWORD or secure default)");
   console.log("Demo:", demoUser.email, "(password from SEED_DEMO_PASSWORD or secure default)");
   console.log(
