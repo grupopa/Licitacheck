@@ -1,10 +1,11 @@
 ﻿import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { ensureUserSubscription } from "@/server/billing/plan-service";
+import { ensureBasePlansAndSettings, ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
 import { issueEmailVerification } from "@/server/auth/email-verification";
+import { getPasswordPolicyIssues } from "@/lib/security/password-policy";
 import {
   assertLoginAttemptAllowed,
   assertRegistrationAttemptAllowed,
@@ -24,6 +25,77 @@ const authLogger = logger.child({
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+async function tryRecoverBootstrapAdminUser(input: {
+  email: string;
+  password: string;
+  userAgent?: string | null;
+  ipAddress?: string | null;
+}) {
+  const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+  const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
+  const bootstrapName = process.env.ADMIN_BOOTSTRAP_NAME?.trim() || "Administrador LicitaCheck";
+
+  if (!bootstrapEmail || !bootstrapPassword) {
+    return false;
+  }
+
+  if (normalizeEmail(input.email) !== bootstrapEmail || input.password !== bootstrapPassword) {
+    return false;
+  }
+
+  const passwordIssues = getPasswordPolicyIssues(bootstrapPassword, {
+    email: bootstrapEmail,
+    name: bootstrapName
+  });
+
+  if (passwordIssues.length > 0) {
+    authLogger.warn("Skipped bootstrap admin login recovery due invalid password policy.", {
+      email: bootstrapEmail,
+      issues: passwordIssues
+    });
+    return false;
+  }
+
+  await ensureBasePlansAndSettings();
+
+  const passwordHash = await hashPassword(bootstrapPassword);
+  const user = await prisma.user.upsert({
+    where: {
+      email: bootstrapEmail
+    },
+    update: {
+      name: bootstrapName,
+      role: "ADMIN",
+      passwordHash,
+      emailVerifiedAt: new Date()
+    },
+    create: {
+      name: bootstrapName,
+      email: bootstrapEmail,
+      role: "ADMIN",
+      passwordHash,
+      emailVerifiedAt: new Date()
+    }
+  });
+
+  await ensureUserSubscription(user.id, "ENTERPRISE");
+  await ensureRegistrationConsents({
+    userId: user.id,
+    acceptTerms: true,
+    acceptPrivacyPolicy: true,
+    source: "bootstrap-login-recovery",
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent
+  });
+
+  authLogger.warn("Recovered bootstrap admin user during login flow.", {
+    userId: user.id,
+    email: user.email
+  });
+
+  return true;
 }
 
 export async function registerUser(input: {
@@ -199,11 +271,23 @@ export async function authenticateUser(input: {
     ipAddress: input.ipAddress
   });
 
-  const user = await prisma.user.findUnique({
+  let user = await prisma.user.findUnique({
     where: {
       email
     }
   });
+
+  if (!user?.passwordHash) {
+    const recovered = await tryRecoverBootstrapAdminUser(input);
+
+    if (recovered) {
+      user = await prisma.user.findUnique({
+        where: {
+          email
+        }
+      });
+    }
+  }
 
   if (!user?.passwordHash) {
     await recordFailedLoginAttempt({
@@ -218,7 +302,28 @@ export async function authenticateUser(input: {
     });
   }
 
-  const isPasswordValid = await verifyPassword(input.password, user.passwordHash);
+  let isPasswordValid = await verifyPassword(input.password, user.passwordHash);
+
+  if (!isPasswordValid) {
+    const recovered = await tryRecoverBootstrapAdminUser(input);
+
+    if (recovered) {
+      const refreshedUser = await prisma.user.findUnique({
+        where: {
+          email
+        }
+      });
+
+      if (refreshedUser?.passwordHash) {
+        const refreshedPasswordValid = await verifyPassword(input.password, refreshedUser.passwordHash);
+
+        if (refreshedPasswordValid) {
+          user = refreshedUser;
+          isPasswordValid = true;
+        }
+      }
+    }
+  }
 
   if (!isPasswordValid) {
     await recordFailedLoginAttempt({

@@ -119,6 +119,31 @@ function buildResendThrottleKeys(input: { email?: string | null; ipAddress?: str
   return keys;
 }
 
+function buildPasswordResetThrottleKeys(input: { email?: string | null; ipAddress?: string | null }) {
+  const emailKey = normalizeKey(input.email);
+  const ipKey = normalizeKey(input.ipAddress);
+  const keys: Array<{
+    scope: SecurityThrottleScope;
+    key: string;
+  }> = [];
+
+  if (emailKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `pwd-reset:email:${emailKey}`
+    });
+  }
+
+  if (ipKey) {
+    keys.push({
+      scope: SecurityThrottleScope.REGISTER_IP,
+      key: `pwd-reset:ip:${ipKey}`
+    });
+  }
+
+  return keys;
+}
+
 async function assertNotBlocked(
   entries: Array<{
     scope: SecurityThrottleScope;
@@ -278,4 +303,25 @@ export async function clearVerificationResendThrottle(input: {
   ipAddress?: string | null;
 }) {
   await clearThrottle(buildResendThrottleKeys(input));
+}
+
+export async function assertPasswordResetRequestAllowed(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await assertNotBlocked(buildPasswordResetThrottleKeys(input));
+}
+
+export async function recordFailedPasswordResetRequestAttempt(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await recordFailure(buildPasswordResetThrottleKeys(input));
+}
+
+export async function clearPasswordResetRequestThrottle(input: {
+  email?: string | null;
+  ipAddress?: string | null;
+}) {
+  await clearThrottle(buildPasswordResetThrottleKeys(input));
 }

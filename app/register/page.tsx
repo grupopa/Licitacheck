@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+﻿import { redirect } from "next/navigation";
 
 import { RegisterForm } from "@/components/auth/register-form";
 import { SiteHeader } from "@/components/public/site-header";
@@ -19,12 +19,12 @@ export default async function RegisterPage() {
       <main className="mx-auto grid min-h-[calc(100vh-100px)] max-w-[1240px] gap-8 px-4 pb-12 pt-8 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
         <div className="space-y-5 self-center">
           <p className="panel-label">SaaS</p>
-          <h1 className="text-5xl font-semibold tracking-tight text-slate-950">
-            Crie sua conta com ativação por e-mail
+          <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+            Crie sua conta com ativaÃ§Ã£o por e-mail
           </h1>
-          <p className="max-w-xl text-lg leading-8 text-slate-600">
-            Depois do cadastro, a plataforma envia um link de ativação. O acesso só é liberado após
-            a confirmação do e-mail.
+          <p className="max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
+            Depois do cadastro, a plataforma envia um link de ativaÃ§Ã£o. O acesso sÃ³ Ã© liberado apÃ³s
+            a confirmaÃ§Ã£o do e-mail.
           </p>
         </div>
         <div className="flex items-center justify-center">
@@ -34,3 +34,4 @@ export default async function RegisterPage() {
     </div>
   );
 }
+

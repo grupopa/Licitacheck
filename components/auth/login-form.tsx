@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
+import type { Route } from "next";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -46,14 +47,14 @@ export function LoginForm() {
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "Não foi possível entrar.");
+          setSubmissionError(payload?.error ?? "NÃ£o foi possÃ­vel entrar.");
           return;
         }
 
         router.push("/dashboard");
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunicação ao entrar.");
+        setSubmissionError("Falha de comunicaÃ§Ã£o ao entrar.");
       }
     });
   });
@@ -80,7 +81,7 @@ export function LoginForm() {
           ) : null}
 
           <p className="text-sm text-muted-foreground">
-            O acesso só é liberado após a ativação da conta pelo e-mail cadastrado.
+            O acesso sÃ³ Ã© liberado apÃ³s a ativaÃ§Ã£o da conta pelo e-mail cadastrado.
           </p>
 
           <Button type="submit" className="w-full" disabled={isPending}>
@@ -89,15 +90,21 @@ export function LoginForm() {
 
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
-              Ainda não tem conta?{" "}
+              Ainda nÃ£o tem conta?{" "}
               <Link href="/register" className="font-semibold text-primary">
                 Criar conta
               </Link>
             </p>
             <p>
+              Esqueceu sua senha?{" "}
+              <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
+                Recuperar acesso
+              </Link>
+            </p>
+            <p>
               Precisa de um novo link?{" "}
               <Link href="/verify-email/pending" className="font-semibold text-primary">
-                Reenviar ativação
+                Reenviar ativaÃ§Ã£o
               </Link>
             </p>
           </div>
@@ -124,3 +131,4 @@ function Field({
     </div>
   );
 }
+
