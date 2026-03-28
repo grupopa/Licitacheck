@@ -1,7 +1,19 @@
-import { SecurityThrottleScope } from "@prisma/client";
+import { Prisma, SecurityThrottleScope } from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
+
+const authThrottleLogger = logger.child({
+  scope: "auth-throttle"
+});
+
+function isThrottleStorageUnavailable(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+}
 
 const AUTH_MAX_FAILED_ATTEMPTS = 5;
 const AUTH_WINDOW_MINUTES = 30;
@@ -155,14 +167,25 @@ async function assertNotBlocked(
   }
 
   const now = new Date();
-  const records = await prisma.securityThrottle.findMany({
-    where: {
-      OR: entries.map((entry) => ({
-        scope: entry.scope,
-        key: entry.key
-      }))
-    }
-  });
+  const records = await prisma.securityThrottle
+    .findMany({
+      where: {
+        OR: entries.map((entry) => ({
+          scope: entry.scope,
+          key: entry.key
+        }))
+      }
+    })
+    .catch((error) => {
+      if (isThrottleStorageUnavailable(error)) {
+        authThrottleLogger.warn("Throttle table unavailable while checking auth lockout.", {
+          error
+        });
+        return [];
+      }
+
+      throw error;
+    });
 
   const blockedRecord = records
     .filter((record) => record.blockedUntil && record.blockedUntil > now)
@@ -191,34 +214,56 @@ async function recordFailure(
   const now = new Date();
 
   for (const entry of entries) {
-    const existing = await prisma.securityThrottle.findUnique({
-      where: {
-        scope_key: {
-          scope: entry.scope,
-          key: entry.key
+    const existing = await prisma.securityThrottle
+      .findUnique({
+        where: {
+          scope_key: {
+            scope: entry.scope,
+            key: entry.key
+          }
         }
-      }
-    });
+      })
+      .catch((error) => {
+        if (isThrottleStorageUnavailable(error)) {
+          authThrottleLogger.warn("Throttle table unavailable while reading auth failures.", {
+            error
+          });
+          return null;
+        }
+
+        throw error;
+      });
 
     const next = calculateThrottleUpdate({
       existing,
       now
     });
 
-    await prisma.securityThrottle.upsert({
-      where: {
-        scope_key: {
+    await prisma.securityThrottle
+      .upsert({
+        where: {
+          scope_key: {
+            scope: entry.scope,
+            key: entry.key
+          }
+        },
+        update: next,
+        create: {
           scope: entry.scope,
-          key: entry.key
+          key: entry.key,
+          ...next
         }
-      },
-      update: next,
-      create: {
-        scope: entry.scope,
-        key: entry.key,
-        ...next
-      }
-    });
+      })
+      .catch((error) => {
+        if (isThrottleStorageUnavailable(error)) {
+          authThrottleLogger.warn("Throttle table unavailable while recording auth failure.", {
+            error
+          });
+          return null;
+        }
+
+        throw error;
+      });
   }
 }
 
@@ -232,14 +277,25 @@ async function clearThrottle(
     return;
   }
 
-  await prisma.securityThrottle.deleteMany({
-    where: {
-      OR: entries.map((entry) => ({
-        scope: entry.scope,
-        key: entry.key
-      }))
-    }
-  });
+  await prisma.securityThrottle
+    .deleteMany({
+      where: {
+        OR: entries.map((entry) => ({
+          scope: entry.scope,
+          key: entry.key
+        }))
+      }
+    })
+    .catch((error) => {
+      if (isThrottleStorageUnavailable(error)) {
+        authThrottleLogger.warn("Throttle table unavailable while clearing auth failures.", {
+          error
+        });
+        return null;
+      }
+
+      throw error;
+    });
 }
 
 export async function assertLoginAttemptAllowed(input: {

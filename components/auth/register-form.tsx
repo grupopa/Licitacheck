@@ -52,7 +52,7 @@ export function RegisterForm() {
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "Não foi possível criar a conta.");
+          setSubmissionError(payload?.error ?? "N?o foi poss?vel criar a conta.");
           return;
         }
 
@@ -66,7 +66,7 @@ export function RegisterForm() {
         router.push("/verify-email/pending");
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunicação ao criar a conta.");
+        setSubmissionError("Falha de comunica??o ao criar a conta.");
       }
     });
   });
@@ -138,15 +138,6 @@ export function RegisterForm() {
               <input
                 type="checkbox"
                 className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
-                {...form.register("marketingEmailConsent")}
-              />
-              <span>Aceito receber comunicacoes comerciais por e-mail (opcional).</span>
-            </label>
-
-            <label className="flex items-start gap-3 text-sm text-[#475467]">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
                 {...form.register("radarPersonalizationConsent")}
               />
               <span>
@@ -166,7 +157,7 @@ export function RegisterForm() {
           </Button>
 
           <p className="text-sm text-muted-foreground">
-            Já possui acesso?{" "}
+            J? possui acesso?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Entrar
             </Link>

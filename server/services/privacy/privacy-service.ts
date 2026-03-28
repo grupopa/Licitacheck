@@ -1,10 +1,11 @@
-import type {
-  DataSubjectRequestStatus,
-  DataSubjectRequestType,
-  PrivacyConsentStatus,
-  PrivacyConsentType,
-  PrivacyIncidentSeverity,
-  PrivacyIncidentStatus
+import {
+  Prisma,
+  type DataSubjectRequestStatus,
+  type DataSubjectRequestType,
+  type PrivacyConsentStatus,
+  type PrivacyConsentType,
+  type PrivacyIncidentSeverity,
+  type PrivacyIncidentStatus
 } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
@@ -16,6 +17,13 @@ import { logger } from "@/server/logging/logger";
 const privacyLogger = logger.child({
   scope: "privacy-service"
 });
+
+function isPrivacyStorageUnavailable(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+}
 
 const OPTIONAL_CONSENT_TYPES: PrivacyConsentType[] = ["MARKETING_EMAIL", "RADAR_PERSONALIZATION"];
 const REQUIRED_CONSENT_TYPES: PrivacyConsentType[] = ["TERMS_OF_USE", "PRIVACY_POLICY"];
@@ -136,54 +144,67 @@ async function setConsentStatus(input: SetConsentStatusInput) {
   const status: PrivacyConsentStatus = input.granted ? "GRANTED" : "REVOKED";
   const now = new Date();
 
-  return prisma.$transaction(async (tx) => {
-    const consent = await tx.userPrivacyConsent.upsert({
-      where: {
-        userId_type: {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const consent = await tx.userPrivacyConsent.upsert({
+        where: {
+          userId_type: {
+            userId: input.userId,
+            type: input.type
+          }
+        },
+        create: {
           userId: input.userId,
-          type: input.type
+          type: input.type,
+          status,
+          version: definition.version,
+          legalBasis: definition.legalBasis,
+          source: input.source ?? null,
+          ipAddress: input.ipAddress ?? null,
+          userAgent: input.userAgent ?? null,
+          grantedAt: input.granted ? now : null,
+          revokedAt: input.granted ? null : now
+        },
+        update: {
+          status,
+          version: definition.version,
+          legalBasis: definition.legalBasis,
+          source: input.source ?? null,
+          ipAddress: input.ipAddress ?? null,
+          userAgent: input.userAgent ?? null,
+          grantedAt: input.granted ? now : null,
+          revokedAt: input.granted ? null : now
         }
-      },
-      create: {
+      });
+
+      await tx.userPrivacyConsentLog.create({
+        data: {
+          userId: input.userId,
+          consentId: consent.id,
+          type: input.type,
+          status,
+          version: definition.version,
+          legalBasis: definition.legalBasis,
+          source: input.source ?? null,
+          ipAddress: input.ipAddress ?? null,
+          userAgent: input.userAgent ?? null
+        }
+      });
+
+      return consent;
+    });
+  } catch (error) {
+    if (isPrivacyStorageUnavailable(error)) {
+      privacyLogger.warn("Privacy consent tables unavailable. Skipping consent persistence.", {
         userId: input.userId,
         type: input.type,
-        status,
-        version: definition.version,
-        legalBasis: definition.legalBasis,
-        source: input.source ?? null,
-        ipAddress: input.ipAddress ?? null,
-        userAgent: input.userAgent ?? null,
-        grantedAt: input.granted ? now : null,
-        revokedAt: input.granted ? null : now
-      },
-      update: {
-        status,
-        version: definition.version,
-        legalBasis: definition.legalBasis,
-        source: input.source ?? null,
-        ipAddress: input.ipAddress ?? null,
-        userAgent: input.userAgent ?? null,
-        grantedAt: input.granted ? now : null,
-        revokedAt: input.granted ? null : now
-      }
-    });
+        error
+      });
+      return null;
+    }
 
-    await tx.userPrivacyConsentLog.create({
-      data: {
-        userId: input.userId,
-        consentId: consent.id,
-        type: input.type,
-        status,
-        version: definition.version,
-        legalBasis: definition.legalBasis,
-        source: input.source ?? null,
-        ipAddress: input.ipAddress ?? null,
-        userAgent: input.userAgent ?? null
-      }
-    });
-
-    return consent;
-  });
+    throw error;
+  }
 }
 
 function toConsentView(
@@ -275,11 +296,23 @@ export async function updateOptionalConsents(input: {
   ]);
 
   if (!input.radarPersonalization) {
-    const removed = await prisma.userBusinessProfile.deleteMany({
-      where: {
-        userId: input.userId
-      }
-    });
+    const removed = await prisma.userBusinessProfile
+      .deleteMany({
+        where: {
+          userId: input.userId
+        }
+      })
+      .catch((error) => {
+        if (isPrivacyStorageUnavailable(error)) {
+          privacyLogger.warn("Business profile table unavailable while revoking personalization.", {
+            userId: input.userId,
+            error
+          });
+          return { count: 0 };
+        }
+
+        throw error;
+      });
 
     if (removed.count > 0) {
       privacyLogger.info("Removed business profile after radar personalization consent revocation.", {
@@ -311,39 +344,63 @@ export async function acceptRequiredConsents(input: {
 
 export async function getUserPrivacyOverview(userId: string): Promise<UserPrivacyOverview> {
   const [consents, requests] = await Promise.all([
-    prisma.userPrivacyConsent.findMany({
-      where: {
-        userId
-      },
-      select: {
-        type: true,
-        status: true,
-        version: true,
-        grantedAt: true,
-        revokedAt: true,
-        updatedAt: true
-      }
-    }),
-    prisma.dataSubjectRequest.findMany({
-      where: {
-        userId
-      },
-      orderBy: {
-        requestedAt: "desc"
-      },
-      take: 40,
-      select: {
-        id: true,
-        type: true,
-        status: true,
-        requestText: true,
-        responseText: true,
-        requestedAt: true,
-        dueAt: true,
-        resolvedAt: true,
-        updatedAt: true
-      }
-    })
+    prisma.userPrivacyConsent
+      .findMany({
+        where: {
+          userId
+        },
+        select: {
+          type: true,
+          status: true,
+          version: true,
+          grantedAt: true,
+          revokedAt: true,
+          updatedAt: true
+        }
+      })
+      .catch((error) => {
+        if (isPrivacyStorageUnavailable(error)) {
+          privacyLogger.warn("Privacy consent table unavailable while loading user overview.", {
+            userId,
+            error
+          });
+          return [];
+        }
+
+        throw error;
+      }),
+    prisma.dataSubjectRequest
+      .findMany({
+        where: {
+          userId
+        },
+        orderBy: {
+          requestedAt: "desc"
+        },
+        take: 40,
+        select: {
+          id: true,
+          type: true,
+          status: true,
+          requestText: true,
+          responseText: true,
+          requestedAt: true,
+          dueAt: true,
+          resolvedAt: true,
+          updatedAt: true
+        }
+      })
+      .catch((error) => {
+        if (isPrivacyStorageUnavailable(error)) {
+          privacyLogger.warn("Data subject request table unavailable while loading user overview.", {
+            userId,
+            error
+          });
+          return [];
+        }
+
+        throw error;
+      })
   ]);
 
   const mapped = new Map(consents.map((item) => [item.type, item]));
@@ -643,17 +700,30 @@ export function getPrivacyConsentTypes() {
 }
 
 export async function hasGrantedConsent(userId: string, type: PrivacyConsentType) {
-  const consent = await prisma.userPrivacyConsent.findUnique({
-    where: {
-      userId_type: {
-        userId,
-        type
+  const consent = await prisma.userPrivacyConsent
+    .findUnique({
+      where: {
+        userId_type: {
+          userId,
+          type
+        }
+      },
+      select: {
+        status: true
       }
-    },
-    select: {
-      status: true
-    }
-  });
+    })
+    .catch((error) => {
+      if (isPrivacyStorageUnavailable(error)) {
+        privacyLogger.warn("Privacy consent table unavailable while checking consent status.", {
+          userId,
+          type,
+          error
+        });
+        return null;
+      }
+
+      throw error;
+    });
 
   return consent?.status === "GRANTED";
 }
