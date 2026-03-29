@@ -1,6 +1,7 @@
 ﻿import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { Prisma } from "@prisma/client";
 import { ensureBasePlansAndSettings, ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
@@ -22,6 +23,15 @@ import {
 const authLogger = logger.child({
   scope: "auth-service"
 });
+
+const AUTO_VERIFY_ON_EMAIL_FAILURE = process.env.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE !== "false";
+
+function isSchemaStorageUnavailable(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    (error.code === "P2021" || error.code === "P2022")
+  );
+}
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
@@ -98,6 +108,56 @@ async function tryRecoverBootstrapAdminUser(input: {
   return true;
 }
 
+async function ensureVerificationChannelOrAutoVerify(input: {
+  userId: string;
+  email: string;
+  name: string;
+}) {
+  try {
+    await issueEmailVerification({
+      userId: input.userId,
+      email: input.email,
+      name: input.name
+    });
+
+    return {
+      userWasAutoVerified: false
+    };
+  } catch (error) {
+    authLogger.error("Failed to issue verification e-mail during registration flow.", {
+      userId: input.userId,
+      email: input.email,
+      error
+    });
+
+    if (!AUTO_VERIFY_ON_EMAIL_FAILURE) {
+      throw error;
+    }
+
+    if (!isSchemaStorageUnavailable(error) && !(error instanceof AppError)) {
+      throw error;
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: {
+        id: input.userId
+      },
+      data: {
+        emailVerifiedAt: new Date()
+      }
+    });
+
+    authLogger.warn("Auto-verified account due verification channel failure.", {
+      userId: updatedUser.id,
+      email: updatedUser.email
+    });
+
+    return {
+      userWasAutoVerified: true
+    };
+  }
+}
+
 export async function registerUser(input: {
   name: string;
   email: string;
@@ -136,7 +196,8 @@ export async function registerUser(input: {
 
       // Return a generic success-like flow to avoid account enumeration via API response.
       return {
-        user: existingUser
+        user: existingUser,
+        emailVerificationRequired: false
       };
     }
 
@@ -172,7 +233,7 @@ export async function registerUser(input: {
       });
     }
 
-    await issueEmailVerification({
+    const verificationResult = await ensureVerificationChannelOrAutoVerify({
       userId: user.id,
       email: user.email,
       name: user.name
@@ -189,7 +250,8 @@ export async function registerUser(input: {
     });
 
     return {
-      user
+      user,
+      emailVerificationRequired: !verificationResult.userWasAutoVerified
     };
   }
 
@@ -227,12 +289,14 @@ export async function registerUser(input: {
       });
     }
 
+    let emailVerificationRequired = false;
     if (!user.emailVerifiedAt) {
-      await issueEmailVerification({
+      const verificationResult = await ensureVerificationChannelOrAutoVerify({
         userId: user.id,
         email: user.email,
         name: user.name
       });
+      emailVerificationRequired = !verificationResult.userWasAutoVerified;
     }
 
     await clearRegistrationThrottle({
@@ -246,7 +310,8 @@ export async function registerUser(input: {
     });
 
     return {
-      user
+      user,
+      emailVerificationRequired
     };
   } catch (error) {
     await recordFailedRegistrationAttempt({

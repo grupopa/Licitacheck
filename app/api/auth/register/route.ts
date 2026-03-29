@@ -14,11 +14,14 @@ export async function POST(request: Request) {
       userAgent: metadata.userAgent,
       ipAddress: metadata.ipAddress
     });
+    const redirectTo = result.emailVerificationRequired
+      ? `/verify-email/pending?email=${encodeURIComponent(result.user.email)}`
+      : "/login?registered=1";
 
     return NextResponse.json(
       {
         ok: true,
-        redirectTo: `/verify-email/pending?email=${encodeURIComponent(result.user.email)}`
+        redirectTo
       },
       {
         headers: {
