@@ -101,17 +101,24 @@ const decisionEnumSchema = z.enum([
 ]);
 
 const difficultyEnumSchema = z.enum(["BAIXO", "MEDIO", "ALTO"]);
+const scoreClassificationEnumSchema = z.enum([
+  "PARTICIPAR",
+  "PARTICIPAR_COM_CAUTELA",
+  "ARRISCADO",
+  "NAO_PARTICIPAR"
+]);
 const reportSectionLabels = [
-  "RESUMO EXECUTIVO",
-  "ANALISE TECNICA DO OBJETO",
-  "COMPATIBILIDADE COM A EMPRESA",
-  "ANALISE DE HABILITACAO",
-  "ANALISE DE RISCOS",
-  "ANALISE DE COMPETITIVIDADE",
-  "INDICIOS DE DIRECIONAMENTO",
-  "ANALISE COMERCIAL",
-  "DECISAO FINAL",
-  "PLANO DE ACAO"
+  "INFORMACOES GERAIS",
+  "RESUMO INTELIGENTE",
+  "SCORE FINAL",
+  "DECISAO",
+  "ALERTAS CRITICOS",
+  "PONTOS DE ATENCAO",
+  "ANALISE TECNICA",
+  "VIABILIDADE COMERCIAL",
+  "ESTRATEGIA",
+  "MOTIVOS PARA NAO PARTICIPAR",
+  "CONCLUSAO FINAL"
 ] as const;
 
 type ReportBusinessProfileContext = {
@@ -138,6 +145,16 @@ const sectionAnalysisSchema = z.object({
     .max(600)
     .catch("Secao com baixa evidencia estruturada no material atual."),
   evidence: z.array(z.string().trim().min(1).max(280)).max(8).catch([])
+});
+
+const scoreBreakdownSchema = z.object({
+  compatibilidade: z.number().min(0).max(20).catch(10),
+  complexidade: z.number().min(0).max(15).catch(8),
+  habilitacao: z.number().min(0).max(15).catch(8),
+  margem: z.number().min(0).max(20).catch(10),
+  concorrencia: z.number().min(0).max(10).catch(5),
+  risco_juridico: z.number().min(0).max(10).catch(5),
+  operacional: z.number().min(0).max(10).catch(5)
 });
 
 const aiPayloadSchema = z.object({
@@ -168,6 +185,59 @@ const aiPayloadSchema = z.object({
   appeal_support_points: z.array(z.string().trim().min(1)).max(10).catch([]),
   next_steps: z.array(z.string().trim().min(1)).max(10).catch([]),
   section_analyses: z.array(sectionAnalysisSchema).max(15).catch([]),
+  general_info: z
+    .object({
+      objeto: z.string().trim().min(1).max(800).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
+      orgao: z.string().trim().min(1).max(220).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
+      modalidade: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
+      data: z.string().trim().min(1).max(120).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
+      valor_estimado: z
+        .string()
+        .trim()
+        .min(1)
+        .max(120)
+        .catch("NAO LOCALIZADO COM CLAREZA NO EDITAL")
+    })
+    .catch({
+      objeto: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+      orgao: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+      modalidade: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+      data: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+      valor_estimado: "NAO LOCALIZADO COM CLAREZA NO EDITAL"
+    }),
+  final_score: z.number().min(0).max(100).catch(50),
+  score_breakdown: scoreBreakdownSchema.catch({
+    compatibilidade: 10,
+    complexidade: 8,
+    habilitacao: 8,
+    margem: 10,
+    concorrencia: 5,
+    risco_juridico: 5,
+    operacional: 5
+  }),
+  score_classification: scoreClassificationEnumSchema.catch("PARTICIPAR_COM_CAUTELA"),
+  critical_alerts: z.array(z.string().trim().min(1)).max(12).catch([]),
+  points_of_attention: z.array(z.string().trim().min(1)).max(12).catch([]),
+  technical_analysis: z.string().trim().min(1).max(1200).catch("Sem base tecnica suficiente."),
+  commercial_viability: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1200)
+    .catch("Sem base comercial suficiente."),
+  strategy: z.string().trim().min(1).max(1200).catch("Sem estrategia definida com seguranca."),
+  non_participation_reasons: z.array(z.string().trim().min(1)).max(12).catch([]),
+  final_conclusion: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .catch("PEDIR ESCLARECIMENTO ANTES DE DECIDIR."),
   caution_note: z
     .string()
     .trim()
@@ -618,64 +688,115 @@ function buildAiPrompt(
   const isAiOnly = mode === "AI_ONLY";
 
   return [
-    "Voce e especialista senior em licitacoes publicas brasileiras (Lei 14.133/2021), com foco em decisao comercial, tecnica, juridica e operacional.",
-    "Sua tarefa e gerar um RELATORIO EXECUTIVO DE VIABILIDADE claro, direto e pratico para decisao rapida.",
-    "Fale em linguagem simples para time comercial iniciante, sem juridiques desnecessario.",
-    "NAO invente dados. Use apenas o contexto estruturado enviado.",
-    "Quando alguma informacao nao estiver clara, escreva exatamente: NAO LOCALIZADO COM CLAREZA NO EDITAL.",
-    "Quando houver divergencia entre itens do contexto (edital, termo, anexos), destaque explicitamente.",
-    "Use o businessProfile (quando presente) como perfil oficial da empresa via CNPJ para classificar compatibilidade, risco de aderencia e prioridade.",
-    "Se businessProfile estiver ausente, sinalize no relatorio: PERFIL EMPRESARIAL POR CNPJ NAO CONFIGURADO.",
-    isAiOnly
-      ? "MODO AI_ONLY: priorize o texto dos documentos (EDITAL/TERMO/ANEXOS). Se nao houver texto legivel suficiente, use contexto estruturado oficial (PNCP, itens, valores e snapshot) sem inventar dados. Em conflito, destaque a divergencia e priorize fonte oficial com evidencia."
-      : "MODO DEFAULT: use todo o contexto estruturado disponivel.",
-    "Se houver valor estimado ou referencia no contexto estruturado, NAO declarar 'sem valor' sem explicar a divergencia.",
-    "Seja extremamente objetivo: cada secao com no maximo 4 frases curtas.",
-    "Mostre riscos, exigencias e acoes imediatas em bullets objetivos.",
-    "Responda SOMENTE JSON valido, sem markdown fora dos campos JSON.",
+    "SYSTEM ROLE:",
+    "Voce e um motor avancado de analise de licitacoes publicas brasileiras, especialista na Lei 14.133/2021, com foco em decisao empresarial, viabilidade e reducao de riscos.",
+    "Voce atua como analista tecnico, consultor comercial, auditor de habilitacao e especialista em estrategia de participacao.",
     "",
-    "Estrutura obrigatoria dentro do campo full_report (usar titulos numerados de 1 a 10):",
-    "1. RESUMO EXECUTIVO",
-    "2. ANALISE TECNICA DO OBJETO",
-    "3. COMPATIBILIDADE COM A EMPRESA (CNPJ/CNAE)",
-    "4. ANALISE DE HABILITACAO",
-    "5. ANALISE DE RISCOS",
-    "6. ANALISE DE COMPETITIVIDADE",
-    "7. INDICIOS DE DIRECIONAMENTO",
-    "8. ANALISE COMERCIAL",
-    "9. DECISAO FINAL",
-    "10. PLANO DE ACAO (SE PARTICIPAR)",
+    "OBJETIVO:",
+    "Analisar o edital e determinar se vale a pena participar ou nao, sob otica empresarial.",
     "",
-    "Formato JSON obrigatorio:",
+    "REGRAS GERAIS:",
+    "- NAO invente informacoes. Use somente o contexto enviado.",
+    "- Se faltarem dados, escreva exatamente: NAO LOCALIZADO COM CLAREZA NO EDITAL.",
+    "- Se houver divergencia entre fontes, destacar explicitamente na analise.",
+    "- Foco em decisao pratica, objetiva e acionavel.",
+    "- Responda SOMENTE JSON valido.",
+    "",
+    "PERSONALIZACAO:",
+    "- Considere businessProfile quando existir (cnpj/cnae/palavras-chave) como preferencias oficiais.",
+    "- Se businessProfile estiver ausente, assumir analise generica de mercado.",
+    "- Nao assumir nicho do usuario sem evidencia em businessProfile.",
+    "",
+    "LOGICA DE SCORE (0 a 100):",
+    "- Compatibilidade com o objeto (0-20)",
+    "- Complexidade tecnica (0-15)",
+    "- Exigencias de habilitacao (0-15)",
+    "- Margem potencial (0-20)",
+    "- Concorrencia estimada (0-10)",
+    "- Risco juridico (0-10)",
+    "- Viabilidade operacional/logistica (0-10)",
+    "",
+    "INTERPRETACAO DO SCORE:",
+    "- 80-100 => PARTICIPAR",
+    "- 60-79 => PARTICIPAR_COM_CAUTELA",
+    "- 40-59 => ARRISCADO",
+    "- 0-39 => NAO_PARTICIPAR",
+    "",
+    "DETECCAO AUTOMATICA DE RISCOS (quando houver evidencia):",
+    "- Proposta via e-mail",
+    "- Pregao presencial",
+    "- Exigencias restritivas",
+    "- Possivel direcionamento",
+    "- Falta de clareza no edital",
+    "- Prazos inviaveis",
+    "- Alto risco de inabilitacao",
+    "",
+    "FORMATO OBRIGATORIO DO CAMPO full_report (11 secoes):",
+    "1. INFORMACOES GERAIS",
+    "2. RESUMO INTELIGENTE",
+    "3. SCORE FINAL",
+    "4. DECISAO",
+    "5. ALERTAS CRITICOS",
+    "6. PONTOS DE ATENCAO",
+    "7. ANALISE TECNICA",
+    "8. VIABILIDADE COMERCIAL",
+    "9. ESTRATEGIA",
+    "10. MOTIVOS PARA NAO PARTICIPAR",
+    "11. CONCLUSAO FINAL",
+    "",
+    "JSON OBRIGATORIO:",
     "{",
-    '  "executive_headline": "manchete executiva curta",',
-    '  "executive_summary": "resumo executivo consolidado",',
+    '  "executive_headline": "titulo curto",',
+    '  "executive_summary": "resumo em ate 5 linhas",',
     '  "decision_suggested": "PARTICIPAR | PARTICIPAR_COM_RESSALVAS | PARTICIPAR_APENAS_SE_SANAR_PENDENCIAS | PEDIR_ESCLARECIMENTO_ANTES_DE_DECIDIR | NAO_PARTICIPAR",',
     '  "difficulty_level": "BAIXO | MEDIO | ALTO",',
-    '  "risk_outlook": "frase objetiva de risco",',
-    '  "recommended_action": "frase objetiva de acao",',
-    '  "evidence_highlights": ["ate 8 evidencias curtas"],',
-    '  "critical_findings": ["ate 10 achados prioritarios"],',
-    '  "manual_review_focus": ["ate 10 focos de revisao humana"],',
-    '  "appeal_support_points": ["ate 10 fundamentos para esclarecimento/impugnacao"],',
-    '  "next_steps": ["ate 10 proximos passos praticos"],',
+    '  "risk_outlook": "leitura objetiva de risco",',
+    '  "recommended_action": "acao imediata recomendada",',
+    '  "general_info": {',
+    '    "objeto": "texto",',
+    '    "orgao": "texto",',
+    '    "modalidade": "texto",',
+    '    "data": "texto",',
+    '    "valor_estimado": "texto"',
+    "  },",
+    '  "final_score": 0,',
+    '  "score_breakdown": {',
+    '    "compatibilidade": 0,',
+    '    "complexidade": 0,',
+    '    "habilitacao": 0,',
+    '    "margem": 0,',
+    '    "concorrencia": 0,',
+    '    "risco_juridico": 0,',
+    '    "operacional": 0',
+    "  },",
+    '  "score_classification": "PARTICIPAR | PARTICIPAR_COM_CAUTELA | ARRISCADO | NAO_PARTICIPAR",',
+    '  "critical_alerts": ["riscos reais"],',
+    '  "points_of_attention": ["itens objetivos"],',
+    '  "technical_analysis": "texto curto",',
+    '  "commercial_viability": "texto curto",',
+    '  "strategy": "texto curto",',
+    '  "non_participation_reasons": ["somente quando aplicavel"],',
+    '  "final_conclusion": "conclusao objetiva final",',
+    '  "evidence_highlights": ["ate 8 evidencias"],',
+    '  "critical_findings": ["ate 10 achados"],',
+    '  "manual_review_focus": ["ate 10 focos"],',
+    '  "appeal_support_points": ["ate 10 fundamentos"],',
+    '  "next_steps": ["ate 10 proximos passos"],',
     '  "section_analyses": [',
-    '    {',
-    '      "section": "nome da secao (uma das 10 obrigatorias)",',
+    "    {",
+    '      "section": "nome da secao",',
     '      "confidence": 0.0,',
-    '      "summary": "sintese objetiva da secao",',
-    '      "evidence": ["E1", "E2", "ou trecho curto com fonte"]',
+    '      "summary": "sintese",',
+    '      "evidence": ["E1", "E2"]',
     "    }",
     "  ],",
-    '  "caution_note": "nota de cautela assistiva",',
-    '  "full_report": "relatorio completo em texto organizado, com as 10 secoes"',
+    '  "caution_note": "nota de cautela",',
+    '  "full_report": "texto final completo com as 11 secoes obrigatorias"',
     "}",
     "",
-    "Regras para section_analyses:",
-    "- Preencha as 10 secoes sempre que houver base.",
-    "- confidence entre 0 e 1 conforme qualidade da evidencia.",
-    "- evidence deve priorizar IDs do evidenceCatalog (E1, E2, ...).",
-    "- Se faltar base, mantenha confidence baixo e explicite NAO LOCALIZADO COM CLAREZA NO EDITAL.",
+    isAiOnly
+      ? "MODO AI_ONLY: priorize texto de EDITAL/TERMO/ANEXOS; se faltar texto legivel, use contexto estruturado oficial sem inventar dados."
+      : "MODO DEFAULT: use todo contexto estruturado disponivel.",
     "",
     `Contexto do caso (${analysis.kind}):`,
     context
@@ -684,10 +805,10 @@ function buildAiPrompt(
 
 function buildAiSystemPrompt() {
   return [
-    "Voce e um analista senior de licitacoes publicas brasileiras.",
-    "Seu papel e consolidar dados estruturados em relatorio executivo para decisao empresarial.",
-    "Nao invente fatos, nao omita riscos e mantenha linguagem objetiva.",
-    "Sempre mantenha postura cautelosa quando faltar evidencia documental."
+    "Voce e um especialista senior em licitacoes publicas brasileiras.",
+    "Seu papel e gerar relatorio estrategico orientado a decisao empresarial.",
+    "Nao invente fatos, seja objetivo e priorize risco, viabilidade e proxima acao.",
+    "Quando faltar evidencia, sinalize incerteza explicitamente."
   ].join(" ");
 }
 
@@ -851,6 +972,31 @@ export async function generateAiReportInsight(input: {
         difficultyLevel: generated.data.difficulty_level,
         riskOutlook: generated.data.risk_outlook.trim(),
         recommendedAction: generated.data.recommended_action.trim(),
+        generalInfo: {
+          objeto: generated.data.general_info.objeto.trim(),
+          orgao: generated.data.general_info.orgao.trim(),
+          modalidade: generated.data.general_info.modalidade.trim(),
+          data: generated.data.general_info.data.trim(),
+          valorEstimado: generated.data.general_info.valor_estimado.trim()
+        },
+        finalScore: Math.max(0, Math.min(100, Math.round(generated.data.final_score))),
+        scoreBreakdown: {
+          compatibilidade: generated.data.score_breakdown.compatibilidade,
+          complexidade: generated.data.score_breakdown.complexidade,
+          habilitacao: generated.data.score_breakdown.habilitacao,
+          margem: generated.data.score_breakdown.margem,
+          concorrencia: generated.data.score_breakdown.concorrencia,
+          riscoJuridico: generated.data.score_breakdown.risco_juridico,
+          operacional: generated.data.score_breakdown.operacional
+        },
+        scoreClassification: generated.data.score_classification,
+        criticalAlerts: normalizeItems(generated.data.critical_alerts, 12),
+        pointsOfAttention: normalizeItems(generated.data.points_of_attention, 12),
+        technicalAnalysis: generated.data.technical_analysis.trim(),
+        commercialViability: generated.data.commercial_viability.trim(),
+        strategy: generated.data.strategy.trim(),
+        nonParticipationReasons: normalizeItems(generated.data.non_participation_reasons, 12),
+        finalConclusion: generated.data.final_conclusion.trim(),
         evidenceHighlights: normalizeItems(generated.data.evidence_highlights, 8),
         criticalFindings: normalizeItems(generated.data.critical_findings, 10),
         manualReviewFocus: normalizeItems(generated.data.manual_review_focus, 10),

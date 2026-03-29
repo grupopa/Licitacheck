@@ -506,7 +506,7 @@ export function RadarMapPanel() {
           />
           <MetricCard
             label="Valor estimado"
-            value={formatCurrencyCompact(payload.summary.totalEstimatedValue)}
+            value={formatCurrencyAbbreviated(payload.summary.totalEstimatedValue)}
             hint={`Raio ${payload.summary.radiusKm} km`}
             tone="success"
           />
@@ -731,6 +731,35 @@ function formatCurrencyCompact(value: number | null) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
+}
+
+function formatCurrencyAbbreviated(value: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value) || value <= 0) {
+    return "Sem valor";
+  }
+
+  const units = [
+    { threshold: 1_000_000_000_000, suffix: "tri" },
+    { threshold: 1_000_000_000, suffix: "bi" },
+    { threshold: 1_000_000, suffix: "mi" }
+  ] as const;
+
+  for (const unit of units) {
+    if (value >= unit.threshold) {
+      const scaled = value / unit.threshold;
+      const rounded =
+        scaled >= 100 ? Math.round(scaled) : Number(scaled.toFixed(scaled >= 10 ? 1 : 2));
+      const label = new Intl.NumberFormat("pt-BR", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2
+      }).format(rounded);
+      return `${label} ${unit.suffix}`;
+    }
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    maximumFractionDigits: 0
+  }).format(Math.round(value));
 }
 
 function formatDeadline(value: string | null) {

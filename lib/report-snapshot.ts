@@ -28,7 +28,38 @@ export const aiReportInsightSchema = z.object({
     )
     .max(15)
     .optional(),
-  cautionNote: z.string().min(1)
+  cautionNote: z.string().min(1),
+  generalInfo: z
+    .object({
+      objeto: z.string().min(1),
+      orgao: z.string().min(1),
+      modalidade: z.string().min(1),
+      data: z.string().min(1),
+      valorEstimado: z.string().min(1)
+    })
+    .optional(),
+  finalScore: z.number().min(0).max(100).optional(),
+  scoreBreakdown: z
+    .object({
+      compatibilidade: z.number().min(0).max(20),
+      complexidade: z.number().min(0).max(15),
+      habilitacao: z.number().min(0).max(15),
+      margem: z.number().min(0).max(20),
+      concorrencia: z.number().min(0).max(10),
+      riscoJuridico: z.number().min(0).max(10),
+      operacional: z.number().min(0).max(10)
+    })
+    .optional(),
+  scoreClassification: z
+    .enum(["PARTICIPAR", "PARTICIPAR_COM_CAUTELA", "ARRISCADO", "NAO_PARTICIPAR"])
+    .optional(),
+  criticalAlerts: z.array(z.string()).optional(),
+  pointsOfAttention: z.array(z.string()).optional(),
+  technicalAnalysis: z.string().min(1).optional(),
+  commercialViability: z.string().min(1).optional(),
+  strategy: z.string().min(1).optional(),
+  nonParticipationReasons: z.array(z.string()).optional(),
+  finalConclusion: z.string().min(1).optional()
 });
 
 export const reportSnapshotSchema = z.object({
