@@ -10,7 +10,10 @@ const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
-const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldPushSchema =
+  process.env.NODE_ENV === "production"
+    ? true
+    : process.env.RUN_DB_PUSH_ON_START !== "false";
 const runBackgroundJobsInWeb = process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
 const shouldRunBackgroundJobs = appRole === "worker";
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
@@ -74,6 +77,14 @@ if (!hasPrismaProxyProtocol && configuredPrismaClientEngineType !== "library") {
   );
 }
 
+if (process.env.PRISMA_GENERATE_NO_ENGINE !== undefined) {
+  delete process.env.PRISMA_GENERATE_NO_ENGINE;
+
+  console.warn(
+    "[railway-start] Ignoring PRISMA_GENERATE_NO_ENGINE to avoid generating Prisma client with engine=none."
+  );
+}
+
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -125,8 +136,7 @@ async function generatePrismaClientForRuntime() {
   await run(npxCommand, ["prisma", "generate"], {
     env: {
       ...process.env,
-      PRISMA_CLIENT_ENGINE_TYPE: "library",
-      PRISMA_GENERATE_NO_ENGINE: "0"
+      PRISMA_CLIENT_ENGINE_TYPE: "library"
     }
   });
   console.log("[railway-start] Prisma client generated for runtime.");
