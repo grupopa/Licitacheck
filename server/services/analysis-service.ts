@@ -1358,7 +1358,17 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
       userId
     },
     include: {
-      uploadedDocuments: true
+      uploadedDocuments: true,
+      opportunityAssessment: {
+        select: {
+          procurementObject: true,
+          procurementContext: true,
+          estimatedTotalValueCents: true,
+          itemsSnapshot: true,
+          pricingInsights: true,
+          competitionSummary: true
+        }
+      }
     }
   });
 
@@ -1368,21 +1378,35 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
   const hasReadableSource = sourceDocuments.some((document) =>
     hasMeaningfulExtractedText(document.extractedText ?? "")
   );
+  const hasStructuredOpportunityContext = Boolean(
+    analysis.opportunityAssessment &&
+      ((analysis.opportunityAssessment.procurementObject ?? "").trim().length > 0 ||
+        (analysis.opportunityAssessment.procurementContext ?? "").trim().length > 0 ||
+        (typeof analysis.opportunityAssessment.estimatedTotalValueCents === "number" &&
+          analysis.opportunityAssessment.estimatedTotalValueCents > 0) ||
+        (Array.isArray(analysis.opportunityAssessment.itemsSnapshot) &&
+          analysis.opportunityAssessment.itemsSnapshot.length > 0) ||
+        (Array.isArray(analysis.opportunityAssessment.pricingInsights) &&
+          analysis.opportunityAssessment.pricingInsights.length > 0) ||
+        (analysis.opportunityAssessment.competitionSummary ?? "").trim().length > 0)
+  );
 
-  if (!hasReadableSource) {
+  if (!hasReadableSource && !hasStructuredOpportunityContext) {
     throw new AppError({
       message:
-        "Envie pelo menos um edital (ou termo) com texto legivel para gerar o relatorio por IA.",
+        "Nao ha base suficiente para IA. Envie edital/termo com texto legivel ou importe oportunidade com dados estruturados do PNCP (itens/valores).",
       code: "AI_REPORT_SOURCE_REQUIRED",
       statusCode: 400,
       exposeMessage: true
     });
   }
 
-  await refreshStoredDocumentExtractions(analysis.uploadedDocuments);
+  if (analysis.uploadedDocuments.length > 0) {
+    await refreshStoredDocumentExtractions(analysis.uploadedDocuments);
+  }
 
   return refreshReport(userId, analysisId, {
-    aiMode: "AI_ONLY",
+    aiMode: hasReadableSource ? "AI_ONLY" : "DEFAULT",
     requireAiInsight: true
   });
 }

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { AiReportInsight, ReportSnapshot } from "@/lib/report-snapshot";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
-import { getRuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
 import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
@@ -273,6 +273,56 @@ function readJsonFindingTitles(value: unknown) {
     .filter(Boolean);
 }
 
+const brlCurrencyFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function formatBrlFromCents(value: unknown) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+
+  return brlCurrencyFormatter.format(value / 100);
+}
+
+function readItemSnapshotHighlights(value: unknown, maxItems = 16) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return "";
+      }
+
+      const record = item as Record<string, unknown>;
+      const label = typeof record.itemLabel === "string" ? record.itemLabel.trim() : "Item";
+      const description =
+        typeof record.itemDescription === "string" ? record.itemDescription.trim() : "";
+      const quantity =
+        typeof record.quantity === "number" && Number.isFinite(record.quantity)
+          ? record.quantity
+          : null;
+      const unit = typeof record.unit === "string" ? record.unit.trim() : "";
+      const source = typeof record.source === "string" ? record.source.trim() : "";
+      const details = [quantity != null ? `${quantity}${unit ? ` ${unit}` : ""}` : "", source]
+        .filter(Boolean)
+        .join(" | ");
+
+      const composed = details
+        ? `${label}: ${description || "Descricao nao detalhada"} (${details})`
+        : `${label}: ${description || "Descricao nao detalhada"}`;
+
+      return composed.length > 240 ? `${composed.slice(0, 237)}...` : composed;
+    })
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
 function mapDecisionLabel(decision: z.infer<typeof decisionEnumSchema>) {
   if (decision === "PARTICIPAR_COM_RESSALVAS") {
     return "PARTICIPAR COM RESSALVAS";
@@ -336,6 +386,9 @@ function buildAiContext(
         notes: limitText(document.notes, 240),
         extractedExcerpt: limitText(document.extractedText, reportSnippetMaxChars)
       }));
+  const hasReadableDocumentSource = documentInventory.some((document) =>
+    Boolean(document.extractedExcerpt)
+  );
   const sourceReferences = readSourceReferences(analysis.sourceReferences).slice(0, 12);
   const evidenceCatalog: Array<{ id: string; source: string; detail: string }> = [];
   let evidenceIndex = 1;
@@ -409,6 +462,17 @@ function buildAiContext(
           340
         ),
         marketSourceSummary: limitText(analysis.opportunityAssessment.marketSourceSummary, 340),
+        estimatedTotalValueCents:
+          typeof analysis.opportunityAssessment.estimatedTotalValueCents === "number"
+            ? analysis.opportunityAssessment.estimatedTotalValueCents
+            : null,
+        estimatedTotalValueLabel: formatBrlFromCents(
+          analysis.opportunityAssessment.estimatedTotalValueCents
+        ),
+        itemsCount: Array.isArray(analysis.opportunityAssessment.itemsSnapshot)
+          ? analysis.opportunityAssessment.itemsSnapshot.length
+          : null,
+        itemHighlights: readItemSnapshotHighlights(analysis.opportunityAssessment.itemsSnapshot),
         technicalQualificationNote: limitText(
           analysis.opportunityAssessment.technicalQualificationNote,
           340
@@ -430,28 +494,16 @@ function buildAiContext(
       }
     : null;
 
-  const reportSnapshotContext =
-    mode === "AI_ONLY"
-      ? {
-          reportKind: snapshot.reportKind,
-          summary: snapshot.summary,
-          statusCounts: snapshot.statusCounts,
-          criticalFindings: snapshot.criticalFindings.slice(0, 12),
-          missingDocuments: snapshot.missingDocuments.slice(0, 12),
-          manualReviewItems: snapshot.manualReviewItems.slice(0, 12),
-          expiredItems: snapshot.expiredItems.slice(0, 12),
-          opportunity: null
-        }
-      : {
-          reportKind: snapshot.reportKind,
-          summary: snapshot.summary,
-          statusCounts: snapshot.statusCounts,
-          criticalFindings: snapshot.criticalFindings.slice(0, 20),
-          missingDocuments: snapshot.missingDocuments.slice(0, 20),
-          manualReviewItems: snapshot.manualReviewItems.slice(0, 20),
-          expiredItems: snapshot.expiredItems.slice(0, 20),
-          opportunity: snapshot.opportunity
-        };
+  const reportSnapshotContext = {
+    reportKind: snapshot.reportKind,
+    summary: snapshot.summary,
+    statusCounts: snapshot.statusCounts,
+    criticalFindings: snapshot.criticalFindings.slice(0, mode === "AI_ONLY" ? 12 : 20),
+    missingDocuments: snapshot.missingDocuments.slice(0, mode === "AI_ONLY" ? 12 : 20),
+    manualReviewItems: snapshot.manualReviewItems.slice(0, mode === "AI_ONLY" ? 12 : 20),
+    expiredItems: snapshot.expiredItems.slice(0, mode === "AI_ONLY" ? 12 : 20),
+    opportunity: snapshot.opportunity
+  };
 
   return {
     analysis: {
@@ -475,7 +527,12 @@ function buildAiContext(
       : null,
     reportSnapshot: reportSnapshotContext,
     businessProfile,
-    opportunityContext: mode === "AI_ONLY" ? null : opportunityContext,
+    opportunityContext,
+    analysisSignals: {
+      mode,
+      hasReadableDocumentSource,
+      hasStructuredOpportunityContext: Boolean(opportunityContext)
+    },
     publicFindings,
     highlightedRequirements,
     documentInventory,
@@ -503,8 +560,9 @@ function buildAiPrompt(
     "Use o businessProfile (quando presente) como perfil oficial da empresa via CNPJ para classificar compatibilidade, risco de aderencia e prioridade.",
     "Se businessProfile estiver ausente, sinalize no relatorio: PERFIL EMPRESARIAL POR CNPJ NAO CONFIGURADO.",
     isAiOnly
-      ? "MODO AI_ONLY: analise priorizando exclusivamente o texto dos documentos (EDITAL/TERMO/ANEXOS). Ignore inferencias internas quando houver conflito."
+      ? "MODO AI_ONLY: priorize o texto dos documentos (EDITAL/TERMO/ANEXOS). Se nao houver texto legivel suficiente, use contexto estruturado oficial (PNCP, itens, valores e snapshot) sem inventar dados. Em conflito, destaque a divergencia e priorize fonte oficial com evidencia."
       : "MODO DEFAULT: use todo o contexto estruturado disponivel.",
+    "Se houver valor estimado ou referencia no contexto estruturado, NAO declarar 'sem valor' sem explicar a divergencia.",
     "Seja extremamente objetivo: cada secao com no maximo 4 frases curtas.",
     "Mostre riscos, exigencias e acoes imediatas em bullets objetivos.",
     "Responda SOMENTE JSON valido, sem markdown fora dos campos JSON.",
@@ -665,80 +723,86 @@ export async function generateAiReportInsight(input: {
   }
 
   const activeAiProvider = await getRuntimeAiProvider();
+  const providerOrder = [activeAiProvider, "groq", "gemini", "ollama"].filter(
+    (provider, index, list) => list.indexOf(provider) === index
+  ) as RuntimeAiProvider[];
 
-  try {
-    const generated =
-      activeAiProvider === "gemini"
-        ? await generateInsightWithGemini({
-            ...input,
-            mode: input.mode ?? "DEFAULT"
-          })
-        : activeAiProvider === "groq"
-          ? await generateInsightWithGroq({
+  for (const provider of providerOrder) {
+    try {
+      const generated =
+        provider === "gemini"
+          ? await generateInsightWithGemini({
               ...input,
               mode: input.mode ?? "DEFAULT"
             })
-          : await generateInsightWithOllama({
-              ...input,
-              mode: input.mode ?? "DEFAULT"
-            });
+          : provider === "groq"
+            ? await generateInsightWithGroq({
+                ...input,
+                mode: input.mode ?? "DEFAULT"
+              })
+            : await generateInsightWithOllama({
+                ...input,
+                mode: input.mode ?? "DEFAULT"
+              });
 
-    if (!generated) {
-      return null;
+      if (!generated) {
+        continue;
+      }
+
+      const sectionAnalyses = normalizeSectionAnalyses(generated.data.section_analyses);
+
+      return {
+        provider: generated.provider,
+        model: generated.model,
+        generatedAt: new Date().toISOString(),
+        executiveHeadline: generated.data.executive_headline.trim(),
+        executiveSummary: generated.data.executive_summary.trim(),
+        fullReport: generated.data.full_report.trim(),
+        decisionSuggested: mapDecisionLabel(generated.data.decision_suggested),
+        difficultyLevel: generated.data.difficulty_level,
+        riskOutlook: generated.data.risk_outlook.trim(),
+        recommendedAction: generated.data.recommended_action.trim(),
+        evidenceHighlights: normalizeItems(generated.data.evidence_highlights, 8),
+        criticalFindings: normalizeItems(generated.data.critical_findings, 10),
+        manualReviewFocus: normalizeItems(generated.data.manual_review_focus, 10),
+        appealSupportPoints: normalizeItems(generated.data.appeal_support_points, 10),
+        nextSteps: normalizeItems(generated.data.next_steps, 10),
+        sectionAnalyses:
+          sectionAnalyses.length > 0
+            ? sectionAnalyses
+            : buildFallbackSectionAnalyses({
+                fullReport: generated.data.full_report.trim(),
+                evidenceHighlights: generated.data.evidence_highlights
+              }),
+        cautionNote: generated.data.caution_note.trim()
+      };
+    } catch (error) {
+      reportAiLogger.warn("Failed to generate AI report insight with provider attempt.", {
+        analysisId: input.analysis.id,
+        provider,
+        runtimeProvider: activeAiProvider,
+        errorCode:
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
+            ? error.code
+            : "unknown",
+        status:
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
+            ? error.status
+            : undefined,
+        responseBody:
+          error instanceof OllamaRequestError ||
+          error instanceof GeminiRequestError ||
+          error instanceof GroqRequestError
+            ? error.responseBody
+            : undefined,
+        error
+      });
     }
-
-    const sectionAnalyses = normalizeSectionAnalyses(generated.data.section_analyses);
-
-    return {
-      provider: generated.provider,
-      model: generated.model,
-      generatedAt: new Date().toISOString(),
-      executiveHeadline: generated.data.executive_headline.trim(),
-      executiveSummary: generated.data.executive_summary.trim(),
-      fullReport: generated.data.full_report.trim(),
-      decisionSuggested: mapDecisionLabel(generated.data.decision_suggested),
-      difficultyLevel: generated.data.difficulty_level,
-      riskOutlook: generated.data.risk_outlook.trim(),
-      recommendedAction: generated.data.recommended_action.trim(),
-      evidenceHighlights: normalizeItems(generated.data.evidence_highlights, 8),
-      criticalFindings: normalizeItems(generated.data.critical_findings, 10),
-      manualReviewFocus: normalizeItems(generated.data.manual_review_focus, 10),
-      appealSupportPoints: normalizeItems(generated.data.appeal_support_points, 10),
-      nextSteps: normalizeItems(generated.data.next_steps, 10),
-      sectionAnalyses:
-        sectionAnalyses.length > 0
-          ? sectionAnalyses
-          : buildFallbackSectionAnalyses({
-              fullReport: generated.data.full_report.trim(),
-              evidenceHighlights: generated.data.evidence_highlights
-            }),
-      cautionNote: generated.data.caution_note.trim()
-    };
-  } catch (error) {
-    reportAiLogger.warn("Failed to generate AI report insight.", {
-      analysisId: input.analysis.id,
-      provider: activeAiProvider,
-      errorCode:
-        error instanceof OllamaRequestError ||
-        error instanceof GeminiRequestError ||
-        error instanceof GroqRequestError
-          ? error.code
-          : "unknown",
-      status:
-        error instanceof OllamaRequestError ||
-        error instanceof GeminiRequestError ||
-        error instanceof GroqRequestError
-          ? error.status
-          : undefined,
-      responseBody:
-        error instanceof OllamaRequestError ||
-        error instanceof GeminiRequestError ||
-        error instanceof GroqRequestError
-          ? error.responseBody
-          : undefined,
-      error
-    });
-
-    return null;
   }
+
+  return null;
 }

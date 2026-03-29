@@ -72,6 +72,50 @@ function readStringList(value: unknown) {
     .filter(Boolean);
 }
 
+const brlFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function formatBrlFromCents(value: number | null | undefined) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return null;
+  }
+
+  return brlFormatter.format(value / 100);
+}
+
+function readItemHighlights(value: unknown, maxItems = 12) {
+  return readJsonArray(value)
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return "";
+      }
+
+      const itemLabel = "itemLabel" in item ? String(item.itemLabel).trim() : "";
+      const itemDescription = "itemDescription" in item ? String(item.itemDescription).trim() : "";
+      const quantity =
+        "quantity" in item && typeof item.quantity === "number" && Number.isFinite(item.quantity)
+          ? item.quantity
+          : null;
+      const unit = "unit" in item ? String(item.unit ?? "").trim() : "";
+      const source = "source" in item ? String(item.source ?? "").trim() : "";
+
+      const title = itemLabel || "Item";
+      const description = itemDescription || "Descricao nao detalhada";
+      const qtyPart = quantity != null ? `${quantity}${unit ? ` ${unit}` : ""}` : "";
+      const sourcePart = source ? `fonte ${source}` : "";
+      const detail = [qtyPart, sourcePart].filter(Boolean).join(" | ");
+      const merged = detail ? `${title}: ${description} (${detail})` : `${title}: ${description}`;
+
+      return merged.length > 220 ? `${merged.slice(0, 217)}...` : merged;
+    })
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
 export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
   const statusCounts = countStatuses(analysis);
   const hasQualificationUploads = analysis.uploadedDocuments.some(
@@ -123,6 +167,11 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       ...impugnationTitles,
       ...clarificationTitles.filter((item) => !impugnationTitles.includes(item))
     ];
+    const itemHighlights = opportunity ? readItemHighlights(opportunity.itemsSnapshot) : [];
+    const itemsCount = opportunity ? readJsonArray(opportunity.itemsSnapshot).length : 0;
+    const estimatedTotalValueLabel = opportunity
+      ? formatBrlFromCents(opportunity.estimatedTotalValueCents)
+      : null;
     const summary = opportunity
       ? [
           opportunity.procurementObject
@@ -140,6 +189,12 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             "A origem da leitura de mercado ainda depende de consolidacao adicional.",
           opportunity.competitionSummary ??
             "A competitividade ainda depende de leitura complementar do mercado.",
+          estimatedTotalValueLabel
+            ? `Valor estimado consolidado: ${estimatedTotalValueLabel}.`
+            : "Valor estimado consolidado ainda depende de validacao manual.",
+          itemsCount > 0
+            ? `${itemsCount} item(ns) estruturados para apoio da decisao.`
+            : "Itens estruturados ainda nao consolidados.",
           clarificationTitles.length > 0
             ? `${clarificationTitles.length} ponto(s) merecem pedido de esclarecimento antes de fechar a proposta.`
             : "Nao surgiram pontos fortes de esclarecimento alem da revisao operacional padrao.",
@@ -175,6 +230,12 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             commercialRecommendation: opportunity.commercialRecommendation ?? null,
             pricingPositioningSummary: opportunity.pricingPositioningSummary ?? null,
             marketSourceSummary: opportunity.marketSourceSummary ?? null,
+            estimatedTotalValueCents:
+              typeof opportunity.estimatedTotalValueCents === "number"
+                ? opportunity.estimatedTotalValueCents
+                : null,
+            itemsCount,
+            itemHighlights,
             pricingHighlights: readPricingHighlights(opportunity.pricingInsights),
             clarificationTitles,
             impugnationTitles,
@@ -192,6 +253,9 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             commercialRecommendation: null,
             pricingPositioningSummary: null,
             marketSourceSummary: null,
+            estimatedTotalValueCents: null,
+            itemsCount: null,
+            itemHighlights: [],
             pricingHighlights: [],
             clarificationTitles: [],
             impugnationTitles: [],
