@@ -1537,6 +1537,7 @@ export async function refreshReport(
     analysis: detail,
     snapshot,
     mode: input?.aiMode ?? "DEFAULT",
+    throwOnFailure: Boolean(input?.requireAiInsight),
     businessProfile: businessProfile
       ? {
           cnpj: businessProfile.cnpj,

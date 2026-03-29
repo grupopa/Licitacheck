@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { AiReportInsight, ReportSnapshot } from "@/lib/report-snapshot";
 import { serverEnv } from "@/server/config/env";
+import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
@@ -13,9 +14,9 @@ const reportAiLogger = logger.child({
   scope: "report-ai-service"
 });
 
-const reportSnippetMaxChars = 2400;
-const reportContextMaxDocuments = 6;
-const reportContextMaxRequirements = 20;
+const reportSnippetMaxChars = 1400;
+const reportContextMaxDocuments = 4;
+const reportContextMaxRequirements = 14;
 const reportContextMaxPublicFindings = 12;
 const reportContextMaxOutputTokens = Math.min(
   Math.max(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 1400),
@@ -24,6 +25,72 @@ const reportContextMaxOutputTokens = Math.min(
 const reportGeminiTimeoutMs = Math.max(serverEnv.GEMINI_TIMEOUT_MS, 30000);
 const reportOllamaTimeoutMs = Math.max(serverEnv.OLLAMA_TIMEOUT_MS, 60000);
 const reportGroqTimeoutMs = Math.max(serverEnv.GROQ_TIMEOUT_MS, 30000);
+
+function isBlank(value: string | undefined) {
+  return !value || value.trim().length === 0;
+}
+
+function isLocalhostLikeUrl(value: string) {
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.toLowerCase().trim();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
+  } catch {
+    return true;
+  }
+}
+
+function isProviderRunnable(provider: RuntimeAiProvider) {
+  if (provider === "groq") {
+    return !isBlank(serverEnv.groqApiKey);
+  }
+
+  if (provider === "gemini") {
+    return !isBlank(serverEnv.geminiApiKey);
+  }
+
+  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OLLAMA_BASE_URL)) {
+    return false;
+  }
+
+  return !isBlank(serverEnv.OLLAMA_BASE_URL);
+}
+
+function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
+  if (error instanceof GroqRequestError) {
+    if (error.code === "GROQ_RATE_LIMIT") {
+      return "Groq atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou ajuste quota/plano.";
+    }
+
+    if (error.code === "GROQ_TIMEOUT") {
+      return `Groq excedeu o tempo limite (${reportGroqTimeoutMs}ms).`;
+    }
+
+    if (error.status === 401 || error.status === 403) {
+      return "GROQ_API_KEY invalida ou sem permissao para o modelo configurado.";
+    }
+
+    if (error.code === "GROQ_RESPONSE_SCHEMA_INVALID" || error.code === "GROQ_RESPONSE_JSON_INVALID") {
+      return "Groq retornou resposta fora do formato esperado para este relatorio. Tente novamente com menos contexto.";
+    }
+
+    return `Groq retornou erro (${error.code}${error.status ? ` / HTTP ${error.status}` : ""}).`;
+  }
+
+  if (error instanceof GeminiRequestError) {
+    return `Gemini retornou erro (${error.code}${error.status ? ` / HTTP ${error.status}` : ""}).`;
+  }
+
+  if (error instanceof OllamaRequestError) {
+    if (error.code === "OLLAMA_UNREACHABLE") {
+      return "Ollama indisponivel no ambiente atual.";
+    }
+
+    return `Ollama retornou erro (${error.code}${error.status ? ` / HTTP ${error.status}` : ""}).`;
+  }
+
+  return `Falha ao gerar relatorio via ${provider}.`;
+}
 
 const decisionEnumSchema = z.enum([
   "PARTICIPAR",
@@ -717,17 +784,39 @@ export async function generateAiReportInsight(input: {
   snapshot: ReportSnapshot;
   businessProfile: ReportBusinessProfileContext | null;
   mode?: ReportAiMode;
+  throwOnFailure?: boolean;
 }): Promise<AiReportInsight | null> {
   if (!serverEnv.AI_ANALYSIS_ENABLED) {
     return null;
   }
 
   const activeAiProvider = await getRuntimeAiProvider();
-  const providerOrder = [activeAiProvider, "groq", "gemini", "ollama"].filter(
+  const providerCandidates: RuntimeAiProvider[] = [activeAiProvider, "groq", "gemini", "ollama"];
+  const providerOrder = providerCandidates
+    .filter((provider, index, list) => list.indexOf(provider) === index)
+    .filter((provider) => isProviderRunnable(provider));
+
+  if (providerOrder.length === 0) {
+    if (input.throwOnFailure) {
+      throw new AppError({
+        message:
+          "Nenhum provedor de IA disponivel. Configure GROQ_API_KEY (recomendado) ou habilite outro provedor valido.",
+        code: "AI_REPORT_UNAVAILABLE",
+        statusCode: 503,
+        exposeMessage: true
+      });
+    }
+
+    return null;
+  }
+
+  const attemptErrors: Array<{ provider: RuntimeAiProvider; error: unknown }> = [];
+
+  const uniqueProviderOrder = providerOrder.filter(
     (provider, index, list) => list.indexOf(provider) === index
   ) as RuntimeAiProvider[];
 
-  for (const provider of providerOrder) {
+  for (const provider of uniqueProviderOrder) {
     try {
       const generated =
         provider === "gemini"
@@ -777,6 +866,7 @@ export async function generateAiReportInsight(input: {
         cautionNote: generated.data.caution_note.trim()
       };
     } catch (error) {
+      attemptErrors.push({ provider, error });
       reportAiLogger.warn("Failed to generate AI report insight with provider attempt.", {
         analysisId: input.analysis.id,
         provider,
@@ -802,6 +892,20 @@ export async function generateAiReportInsight(input: {
         error
       });
     }
+  }
+
+  if (input.throwOnFailure) {
+    const lastAttempt = attemptErrors[attemptErrors.length - 1];
+    const message = lastAttempt
+      ? buildAiFailureMessage(lastAttempt.error, lastAttempt.provider)
+      : "Nao foi possivel gerar o relatorio pela IA neste momento.";
+
+    throw new AppError({
+      message,
+      code: "AI_REPORT_UNAVAILABLE",
+      statusCode: 503,
+      exposeMessage: true
+    });
   }
 
   return null;
