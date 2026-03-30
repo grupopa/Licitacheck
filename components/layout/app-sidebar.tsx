@@ -106,7 +106,10 @@ export function AppSidebar({
   return (
     <aside className="sticky top-0 hidden h-screen w-[276px] shrink-0 border-r border-[#E5E7EB] bg-white print:hidden lg:flex lg:flex-col">
       <div className="border-b border-[#E5E7EB] px-4 py-4">
-        <div className="flex items-center gap-3">
+        <Link
+          href={"/dashboard" as Route}
+          className="group -m-1 flex items-center gap-3 rounded-xl p-1 transition-colors hover:bg-[#F5F7FA]"
+        >
           <Image
             src="/brand/licitacheck-mark.png"
             alt={`${APP_NAME} logo`}
@@ -116,10 +119,12 @@ export function AppSidebar({
             className="h-11 w-11 rounded-xl object-contain"
           />
           <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-[#0B0F1A]">{APP_NAME}</p>
+            <p className="truncate text-base font-semibold text-[#0B0F1A] group-hover:text-[#2563EB]">
+              {APP_NAME}
+            </p>
             <p className="mt-0.5 truncate text-xs text-[#475467]">{planName}</p>
           </div>
-        </div>
+        </Link>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-4">

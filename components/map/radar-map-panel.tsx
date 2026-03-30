@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
+import { BRAZIL_STATE_CENTERS, haversineDistanceKm } from "@/lib/brazil-state-centers";
 import { cn } from "@/lib/utils";
 import type { RadarLeafletCityPoint } from "@/components/map/radar-leaflet-map";
 
@@ -128,6 +129,7 @@ const radarPreferenceStorageKey = "licitacheck-radar-preferences";
 
 export function RadarMapPanel() {
   const [isPending, startTransition] = useTransition();
+  const [isLocating, setIsLocating] = useState(false);
   const [states, setStates] = useState<BrazilState[]>([]);
   const [query, setQuery] = useState("");
   const [uf, setUf] = useState("");
@@ -138,6 +140,9 @@ export function RadarMapPanel() {
   const [payload, setPayload] = useState<RadarMapResponse>(defaultResponse);
   const [error, setError] = useState<string | null>(null);
   const [selectedCityKey, setSelectedCityKey] = useState<string | null>(null);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const visibleCities = useMemo(() => payload.cities.slice(0, 450), [payload.cities]);
   const selectedCity = useMemo(
@@ -285,6 +290,7 @@ export function RadarMapPanel() {
     radiusKm?: number;
     daysBack?: number;
     somenteAbertas?: boolean;
+    focusPoint?: { lat: number; lng: number } | null;
   }) {
     setError(null);
 
@@ -332,18 +338,71 @@ export function RadarMapPanel() {
           return;
         }
 
-        setPayload(data as RadarMapResponse);
+        const mapResponse = data as RadarMapResponse;
+        setPayload(mapResponse);
         setSelectedCityKey((current) => {
-          if (current && (data as RadarMapResponse).cities.some((item) => item.key === current)) {
+          const nearestKey = findNearestCityKey(
+            mapResponse.cities,
+            next?.focusPoint ?? userLocation
+          );
+          if (nearestKey) {
+            return nearestKey;
+          }
+
+          if (current && mapResponse.cities.some((item) => item.key === current)) {
             return current;
           }
 
-          return (data as RadarMapResponse).topCities[0]?.key ?? null;
+          return mapResponse.topCities[0]?.key ?? null;
         });
       } catch {
         setError("Falha de comunicacao ao carregar mapa de licitacoes.");
       }
     });
+  }
+
+  function handleUseCurrentLocation() {
+    setLocationError(null);
+    setLocationNotice(null);
+
+    if (typeof window === "undefined" || !("geolocation" in navigator)) {
+      setLocationError("Seu navegador nao suporta geolocalizacao.");
+      return;
+    }
+
+    setIsLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const point = {
+          lat: Number(position.coords.latitude.toFixed(6)),
+          lng: Number(position.coords.longitude.toFixed(6))
+        };
+        const nearestUf = resolveNearestUfForCoordinates(point);
+
+        setUserLocation(point);
+        setUf(nearestUf);
+        setCity("");
+        setLocationNotice(
+          `Localizacao aplicada. Radar focado em ${nearestUf} (ajuste manualmente se desejar).`
+        );
+        setIsLocating(false);
+
+        fetchMap({
+          uf: nearestUf,
+          city: "",
+          focusPoint: point
+        });
+      },
+      (reason) => {
+        setIsLocating(false);
+        setLocationError(resolveGeolocationErrorMessage(reason));
+      },
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 300000
+      }
+    );
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -404,6 +463,27 @@ export function RadarMapPanel() {
                 value={city}
                 onChange={(event) => setCity(event.target.value)}
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full gap-2"
+                onClick={handleUseCurrentLocation}
+                disabled={isPending || isLocating}
+              >
+                {isLocating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <MapPin className="h-4 w-4" />
+                )}
+                {isLocating ? "Solicitando localizacao..." : "Usar minha localizacao"}
+              </Button>
+              {locationNotice ? (
+                <p className="text-xs text-emerald-700">{locationNotice}</p>
+              ) : null}
+              {locationError ? <p className="text-xs text-destructive">{locationError}</p> : null}
             </div>
 
             <div className="space-y-1.5">
@@ -541,6 +621,7 @@ export function RadarMapPanel() {
                     cities={visibleCities as RadarLeafletCityPoint[]}
                     selectedCityKey={selectedCityKey}
                     onSelectCity={setSelectedCityKey}
+                    userCenter={userLocation}
                   />
                   <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm">
                     {visibleCities.length} pontos exibidos
@@ -779,6 +860,64 @@ function formatDeadline(value: string | null) {
     hour: "2-digit",
     minute: "2-digit"
   }).format(date);
+}
+
+function resolveNearestUfForCoordinates(point: { lat: number; lng: number }) {
+  const entries = Object.entries(BRAZIL_STATE_CENTERS);
+  if (entries.length === 0) {
+    return "SP";
+  }
+
+  let nearestUf = entries[0][0];
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  for (const [uf, center] of entries) {
+    const distance = haversineDistanceKm(point, center);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestUf = uf;
+    }
+  }
+
+  return nearestUf;
+}
+
+function findNearestCityKey(
+  cities: MapCityPoint[],
+  point: { lat: number; lng: number } | null | undefined
+) {
+  if (!point || cities.length === 0) {
+    return null;
+  }
+
+  let nearestKey = cities[0].key;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  for (const city of cities) {
+    const distance = haversineDistanceKm(point, {
+      lat: city.lat,
+      lng: city.lng
+    });
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearestKey = city.key;
+    }
+  }
+
+  return nearestKey;
+}
+
+function resolveGeolocationErrorMessage(error: GeolocationPositionError) {
+  switch (error.code) {
+    case error.PERMISSION_DENIED:
+      return "Permissao negada. Clique no cadeado do navegador e permita localizacao para este site.";
+    case error.POSITION_UNAVAILABLE:
+      return "Nao foi possivel determinar sua localizacao agora. Tente novamente em instantes.";
+    case error.TIMEOUT:
+      return "Tempo limite excedido ao obter sua localizacao. Tente novamente.";
+    default:
+      return "Falha ao obter sua localizacao.";
+  }
 }
 
 function LegendItem({

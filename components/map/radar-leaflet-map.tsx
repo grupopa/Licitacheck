@@ -65,11 +65,13 @@ const TILE_PROVIDERS: TileProvider[] = [
 export function RadarLeafletMap({
   cities,
   selectedCityKey,
-  onSelectCity
+  onSelectCity,
+  userCenter
 }: {
   cities: RadarLeafletCityPoint[];
   selectedCityKey: string | null;
   onSelectCity: (key: string) => void;
+  userCenter?: { lat: number; lng: number } | null;
 }) {
   const [tileProviderIndex, setTileProviderIndex] = useState(0);
   const tileErrorCountRef = useRef(0);
@@ -96,7 +98,11 @@ export function RadarLeafletMap({
         width: "100%"
       }}
     >
-      <MapViewportController cities={cities} selectedPoint={selectedPoint} />
+      <MapViewportController
+        cities={cities}
+        selectedPoint={selectedPoint}
+        userCenter={userCenter ?? null}
+      />
       <ZoomControl position="topright" />
       <TileLayer
         key={tileProvider.key}
@@ -187,24 +193,27 @@ export function RadarLeafletMap({
 
 function MapViewportController({
   cities,
-  selectedPoint
+  selectedPoint,
+  userCenter
 }: {
   cities: RadarLeafletCityPoint[];
   selectedPoint: RadarLeafletCityPoint | null;
+  userCenter: { lat: number; lng: number } | null;
 }) {
   const map = useMap();
   const boundsKey = useMemo(() => cities.map((item) => item.key).join("|"), [cities]);
   const selectedKey = selectedPoint?.key ?? null;
+  const userCenterKey = userCenter ? `${userCenter.lat}:${userCenter.lng}` : null;
 
   useEffect(() => {
     if (selectedPoint) {
       return;
     }
 
-    map.setView(BRAZIL_CENTER, 4, {
+    map.setView(userCenter ? [userCenter.lat, userCenter.lng] : BRAZIL_CENTER, userCenter ? 8 : 4, {
       animate: true
     });
-  }, [boundsKey, map, selectedPoint]);
+  }, [boundsKey, map, selectedPoint, userCenterKey, userCenter]);
 
   useEffect(() => {
     if (!selectedPoint) {
