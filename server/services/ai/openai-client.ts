@@ -1,8 +1,21 @@
 type OpenAiMessageRole = "system" | "user" | "assistant";
 
+export type OpenAiChatContentPart =
+  | {
+      type: "text";
+      text: string;
+    }
+  | {
+      type: "image_url";
+      image_url: {
+        url: string;
+        detail?: "low" | "high" | "auto";
+      };
+    };
+
 export type OpenAiChatMessage = {
   role: OpenAiMessageRole;
-  content: string;
+  content: string | OpenAiChatContentPart[];
 };
 
 export type OpenAIRequestErrorCode =

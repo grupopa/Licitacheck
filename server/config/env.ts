@@ -142,6 +142,11 @@ const serverEnvSchema = z.object({
   OPENAI_API_KEY: z.string().trim().optional(),
   OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
   OPENAI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
+  OPENAI_DOCUMENT_READER_ENABLED: parseBooleanEnv(true),
+  OPENAI_DOCUMENT_READER_MAX_PAGES: z.coerce.number().int().min(1).max(40).default(12),
+  OPENAI_DOCUMENT_READER_RENDER_SCALE: z.coerce.number().min(1).max(3).default(1.4),
+  OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1024 * 256).max(1024 * 1024 * 64).default(20 * 1024 * 1024),
+  OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
   CHAT_AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
   CHAT_AI_RETRY_BACKOFF_MS: z.coerce.number().int().min(150).max(5000).default(600),
   CHAT_CONTEXT_MAX_CHUNKS: z.coerce.number().int().min(2).max(16).default(8),
@@ -158,6 +163,17 @@ const serverEnvSchema = z.object({
   RADAR_AI_RERANK_MAX_ITEMS: z.coerce.number().int().min(2).max(80).default(24),
   RADAR_AI_TIMEOUT_MS: z.coerce.number().int().min(1500).max(45000).default(6500),
   CRON_SECRET: z.string().trim().optional(),
+  MONITORING_V2_ENABLED: parseBooleanEnv(true),
+  MONITORING_SECRET_KEY: z.string().trim().optional(),
+  MONITORING_WEBHOOK_SECRET: z.string().trim().optional(),
+  MONITORING_ORCHESTRATOR_MAX_EVENTS: z.coerce.number().int().min(1).max(1000).default(200),
+  MONITORING_API_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
+  MONITORING_ALERT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  MONITORING_EMAIL_FETCH_MAX: z.coerce.number().int().min(1).max(200).default(50),
+  MONITORING_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+  MONITORING_WHATSAPP_ENABLED: parseBooleanEnv(false),
+  MONITORING_WHATSAPP_WEBHOOK_URL: z.string().trim().optional(),
+  MONITORING_WHATSAPP_WEBHOOK_TOKEN: z.string().trim().optional(),
   OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
@@ -229,6 +245,11 @@ const parsed = serverEnvSchema.safeParse({
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
   OPENAI_MODEL: process.env.OPENAI_MODEL,
   OPENAI_TIMEOUT_MS: process.env.OPENAI_TIMEOUT_MS,
+  OPENAI_DOCUMENT_READER_ENABLED: process.env.OPENAI_DOCUMENT_READER_ENABLED,
+  OPENAI_DOCUMENT_READER_MAX_PAGES: process.env.OPENAI_DOCUMENT_READER_MAX_PAGES,
+  OPENAI_DOCUMENT_READER_RENDER_SCALE: process.env.OPENAI_DOCUMENT_READER_RENDER_SCALE,
+  OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: process.env.OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES,
+  OPENAI_DOCUMENT_READER_MIN_CHARACTERS: process.env.OPENAI_DOCUMENT_READER_MIN_CHARACTERS,
   CHAT_AI_MAX_RETRIES: process.env.CHAT_AI_MAX_RETRIES,
   CHAT_AI_RETRY_BACKOFF_MS: process.env.CHAT_AI_RETRY_BACKOFF_MS,
   CHAT_CONTEXT_MAX_CHUNKS: process.env.CHAT_CONTEXT_MAX_CHUNKS,
@@ -245,6 +266,17 @@ const parsed = serverEnvSchema.safeParse({
   RADAR_AI_RERANK_MAX_ITEMS: process.env.RADAR_AI_RERANK_MAX_ITEMS,
   RADAR_AI_TIMEOUT_MS: process.env.RADAR_AI_TIMEOUT_MS,
   CRON_SECRET: process.env.CRON_SECRET,
+  MONITORING_V2_ENABLED: process.env.MONITORING_V2_ENABLED,
+  MONITORING_SECRET_KEY: process.env.MONITORING_SECRET_KEY,
+  MONITORING_WEBHOOK_SECRET: process.env.MONITORING_WEBHOOK_SECRET,
+  MONITORING_ORCHESTRATOR_MAX_EVENTS: process.env.MONITORING_ORCHESTRATOR_MAX_EVENTS,
+  MONITORING_API_POLL_INTERVAL_MS: process.env.MONITORING_API_POLL_INTERVAL_MS,
+  MONITORING_ALERT_TIMEOUT_MS: process.env.MONITORING_ALERT_TIMEOUT_MS,
+  MONITORING_EMAIL_FETCH_MAX: process.env.MONITORING_EMAIL_FETCH_MAX,
+  MONITORING_EVENT_RETENTION_DAYS: process.env.MONITORING_EVENT_RETENTION_DAYS,
+  MONITORING_WHATSAPP_ENABLED: process.env.MONITORING_WHATSAPP_ENABLED,
+  MONITORING_WHATSAPP_WEBHOOK_URL: process.env.MONITORING_WHATSAPP_WEBHOOK_URL,
+  MONITORING_WHATSAPP_WEBHOOK_TOKEN: process.env.MONITORING_WHATSAPP_WEBHOOK_TOKEN,
   OCR_ENABLED: process.env.OCR_ENABLED,
   OCR_LANGUAGES: process.env.OCR_LANGUAGES,
   OCR_LANG_PATH: process.env.OCR_LANG_PATH,
@@ -293,6 +325,10 @@ export const serverEnv = {
   groqApiKey: parsed.data.GROQ_API_KEY || undefined,
   openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
   cronSecret: parsed.data.CRON_SECRET || undefined,
+  monitoringSecretKey: parsed.data.MONITORING_SECRET_KEY || undefined,
+  monitoringWebhookSecret: parsed.data.MONITORING_WEBHOOK_SECRET || undefined,
+  monitoringWhatsappWebhookUrl: parsed.data.MONITORING_WHATSAPP_WEBHOOK_URL || undefined,
+  monitoringWhatsappWebhookToken: parsed.data.MONITORING_WHATSAPP_WEBHOOK_TOKEN || undefined,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
   allowedUploadExtensions: new Set([...parsed.data.ALLOWED_UPLOAD_EXTENSIONS, ".docx"]),
   allowedUploadMimeTypes: new Set([
@@ -364,6 +400,24 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     ) {
       issues.push(
         "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
+      );
+    }
+  }
+
+  if (env.OPENAI_DOCUMENT_READER_ENABLED && isBlank(env.OPENAI_API_KEY)) {
+    issues.push(
+      "OPENAI_API_KEY is required when OPENAI_DOCUMENT_READER_ENABLED=true."
+    );
+  }
+
+  if (env.MONITORING_V2_ENABLED) {
+    if (isBlank(env.MONITORING_SECRET_KEY)) {
+      issues.push("MONITORING_SECRET_KEY is recommended to encrypt monitoring credentials.");
+    }
+
+    if (env.MONITORING_WHATSAPP_ENABLED && isBlank(env.MONITORING_WHATSAPP_WEBHOOK_URL)) {
+      issues.push(
+        "MONITORING_WHATSAPP_WEBHOOK_URL is required when MONITORING_WHATSAPP_ENABLED=true."
       );
     }
   }

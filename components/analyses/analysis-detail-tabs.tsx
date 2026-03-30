@@ -54,14 +54,14 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     .slice(0, 6);
 
   return (
-    <Tabs defaultValue="overview" className="space-y-4">
+    <Tabs defaultValue="assistant" className="space-y-4">
       <TabsList className="sticky top-[88px] z-10">
+        <TabsTrigger value="assistant">Assistente</TabsTrigger>
         <TabsTrigger value="overview">Visao geral</TabsTrigger>
         <TabsTrigger value="cnpj">{isOpportunity ? "Fontes" : "Consulta CNPJ"}</TabsTrigger>
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
         <TabsTrigger value="compliance">Conformidade</TabsTrigger>
-        <TabsTrigger value="assistant">Assistente</TabsTrigger>
         <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 

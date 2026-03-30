@@ -2,7 +2,6 @@
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
-import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { Button } from "@/components/ui/button";
@@ -158,7 +157,6 @@ export default async function ReportPage({ params }: Params) {
                 Voltar
               </Link>
             </Button>
-            <GenerateAiReportButton analysisId={analysis.id} variant="outline" />
             <ReportPrintToolbar />
           </div>
         </div>
@@ -169,8 +167,8 @@ export default async function ReportPage({ params }: Params) {
           <div className="min-h-[360px] rounded-[16px] border border-dashed border-border bg-white/70 p-6">
             <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhum relatorio IA gerado</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Clique em <span className="font-semibold">Gerar relatorio IA</span> para montar o
-              relatorio no formato novo.
+              Clique em <span className="font-semibold">Reprocessar analise</span> na tela da
+              oportunidade para montar o relatorio no formato novo.
             </p>
           </div>
         ) : (
@@ -330,3 +328,4 @@ export default async function ReportPage({ params }: Params) {
     </div>
   );
 }
+

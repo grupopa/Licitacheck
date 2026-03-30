@@ -60,14 +60,14 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   );
 
   return (
-    <Tabs defaultValue="overview" className="space-y-4">
+    <Tabs defaultValue="assistant" className="space-y-4">
       <TabsList className="sticky top-[88px] z-10">
+        <TabsTrigger value="assistant">Assistente</TabsTrigger>
         <TabsTrigger value="overview">Visao geral</TabsTrigger>
         <TabsTrigger value="documents">Documentos</TabsTrigger>
         <TabsTrigger value="requirements">Requisitos</TabsTrigger>
         <TabsTrigger value="qualification">Habilitacao</TabsTrigger>
         <TabsTrigger value="strategy">Estrategia</TabsTrigger>
-        <TabsTrigger value="assistant">Assistente</TabsTrigger>
       </TabsList>
 
       <TabsContent value="overview" className="space-y-4">

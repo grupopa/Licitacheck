@@ -1176,9 +1176,9 @@ export function RadarOpportunitiesPanel() {
 
   return (
     <>
-      <div className="grid items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <Card className="surface-strong self-start xl:sticky xl:top-20 xl:h-fit">
-        <CardContent className="space-y-3 pt-2">
+      <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
+        <Card className="surface-strong self-start lg:sticky lg:top-[96px] lg:max-h-[calc(100vh-112px)] lg:overflow-y-auto">
+          <CardContent className="space-y-3 pt-2">
           <div className="space-y-1">
             {filterMenu.map((item) => {
               const Icon = item.icon;

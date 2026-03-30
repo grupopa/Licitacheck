@@ -16,13 +16,24 @@ export type OcrPdfResult = {
   engine: "tesseract";
 };
 
+export type OcrExtractOptions = {
+  renderScale?: number;
+  maxPages?: number;
+};
+
 export interface PdfOcrService {
-  extractTextFromPdf(buffer: Buffer): Promise<OcrPdfResult>;
+  extractTextFromPdf(buffer: Buffer, options?: OcrExtractOptions): Promise<OcrPdfResult>;
 }
 
-type RenderedPdfPage = {
+export type RenderedPdfPage = {
   pageNumber: number;
   imageBuffer: Buffer;
+};
+
+export type RenderedPdfPagesResult = {
+  pages: RenderedPdfPage[];
+  warnings: string[];
+  renderScale: number;
 };
 
 const ocrLogger = logger.child({
@@ -35,8 +46,11 @@ let pdfWorkerConfigured = false;
 class TesseractPdfOcrService implements PdfOcrService {
   private workerPromise: Promise<Tesseract.Worker> | null = null;
 
-  async extractTextFromPdf(buffer: Buffer): Promise<OcrPdfResult> {
-    const rendered = await renderPdfPages(buffer);
+  async extractTextFromPdf(
+    buffer: Buffer,
+    options: OcrExtractOptions = {}
+  ): Promise<OcrPdfResult> {
+    const rendered = await renderPdfPages(buffer, options);
     const worker = await this.getWorker();
     const pageTexts: string[] = [];
     const confidences: number[] = [];
@@ -44,7 +58,7 @@ class TesseractPdfOcrService implements PdfOcrService {
 
     await worker.setParameters({
       preserve_interword_spaces: "1",
-      user_defined_dpi: String(Math.round(72 * serverEnv.OCR_RENDER_SCALE))
+      user_defined_dpi: String(Math.round(72 * rendered.renderScale))
     });
 
     for (const page of rendered.pages) {
@@ -123,7 +137,10 @@ class TesseractPdfOcrService implements PdfOcrService {
 
 export const ocrService: PdfOcrService = new TesseractPdfOcrService();
 
-async function renderPdfPages(buffer: Buffer) {
+export async function renderPdfPages(
+  buffer: Buffer,
+  options: OcrExtractOptions = {}
+): Promise<RenderedPdfPagesResult> {
   const [{ getDocument, GlobalWorkerOptions }, { createCanvas }] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("@napi-rs/canvas")
@@ -144,10 +161,18 @@ async function renderPdfPages(buffer: Buffer) {
 
   const document = await loadingTask.promise;
   const totalPages = document.numPages;
-  const maxPages =
-    serverEnv.OCR_MAX_PAGES_PER_DOCUMENT > 0
-      ? Math.min(totalPages, serverEnv.OCR_MAX_PAGES_PER_DOCUMENT)
-      : totalPages;
+  const requestedMaxPages =
+    typeof options.maxPages === "number" && Number.isFinite(options.maxPages)
+      ? Math.max(0, Math.floor(options.maxPages))
+      : serverEnv.OCR_MAX_PAGES_PER_DOCUMENT;
+  const maxPages = requestedMaxPages > 0 ? Math.min(totalPages, requestedMaxPages) : totalPages;
+
+  const requestedScale =
+    typeof options.renderScale === "number" && Number.isFinite(options.renderScale)
+      ? options.renderScale
+      : serverEnv.OCR_RENDER_SCALE;
+  const renderScale = Math.min(4, Math.max(1, requestedScale));
+
   const renderedPages: RenderedPdfPage[] = [];
 
   if (maxPages < totalPages) {
@@ -160,7 +185,7 @@ async function renderPdfPages(buffer: Buffer) {
     for (let pageNumber = 1; pageNumber <= maxPages; pageNumber += 1) {
       const page = await document.getPage(pageNumber);
       const viewport = page.getViewport({
-        scale: serverEnv.OCR_RENDER_SCALE
+        scale: renderScale
       });
       const canvas = createCanvas(
         Math.max(1, Math.ceil(viewport.width)),
@@ -189,7 +214,8 @@ async function renderPdfPages(buffer: Buffer) {
 
   return {
     pages: renderedPages,
-    warnings
+    warnings,
+    renderScale
   };
 }
 
@@ -215,3 +241,4 @@ function normalizeOcrText(text: string) {
     .join("\n")
     .trim();
 }
+

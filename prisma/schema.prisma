@@ -217,6 +217,45 @@ enum ChatMessageRole {
   SYSTEM
 }
 
+enum MonitoringEventSource {
+  API
+  EMAIL
+  SESSION
+}
+
+enum MonitoringEventType {
+  CHAT
+  STATUS
+  NOTIFICATION
+  EMAIL
+}
+
+enum MonitoringDetectionType {
+  CNPJ
+  NAME
+  KEYWORD
+  UNKNOWN
+}
+
+enum MonitoringSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum MonitoringConnectionProvider {
+  API
+  EMAIL
+  SESSION
+}
+
+enum MonitoringConnectionStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
 model User {
   id                        String                      @id @default(cuid())
   name                      String
@@ -246,6 +285,8 @@ model User {
   notifications             UserNotification[]
   chatSessions              ChatSession[]
   chatMessages              ChatMessage[]
+  monitoringConnections     MonitoringConnection[]
+  monitoringEvents          MonitoringEvent[]
   privacyConsents           UserPrivacyConsent[]
   privacyConsentLogs        UserPrivacyConsentLog[]
   dataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestOwner")
@@ -897,4 +938,51 @@ model BillingWebhookEvent {
 
   @@index([provider, createdAt])
   @@index([externalId])
+}
+
+model MonitoringConnection {
+  id              String                      @id @default(cuid())
+  userId          String
+  portal          String
+  provider        MonitoringConnectionProvider
+  status          MonitoringConnectionStatus  @default(ACTIVE)
+  configEncrypted String?
+  lastSyncAt      DateTime?
+  lastError       String?
+  createdAt       DateTime                    @default(now())
+  updatedAt       DateTime                    @updatedAt
+  user            User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, portal, provider])
+  @@index([userId, provider, status])
+  @@index([portal, status])
+}
+
+model MonitoringEvent {
+  id                 String                  @id @default(cuid())
+  userId             String
+  source             MonitoringEventSource
+  portal             String
+  eventType          MonitoringEventType
+  message            String
+  normalizedMessage  String
+  messageHash        String
+  detectedCompany    Boolean                 @default(false)
+  detectedBy         MonitoringDetectionType @default(UNKNOWN)
+  severity           MonitoringSeverity      @default(MEDIUM)
+  processId          String?
+  item               String?
+  eventTimestamp     DateTime
+  providerEventId    String?
+  rawData            Json?
+  whatsappSentAt     DateTime?
+  notificationSentAt DateTime?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, eventTimestamp])
+  @@index([userId, severity, eventTimestamp])
+  @@index([portal, eventTimestamp])
+  @@index([messageHash, eventTimestamp])
 }

@@ -29,6 +29,7 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   }
   if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitacao" };
   if (pathname === "/mapa") return { title: "Mapa de licitacoes" };
+  if (pathname === "/monitoring") return { title: "Monitoramento hibrido" };
   if (pathname === "/analyses") return { title: "Analises" };
   if (pathname === "/analyses/new") return { title: "Concorrentes" };
   if (pathname.startsWith("/analyses/")) return { title: "Analise de concorrente" };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Compass,
   FileSearch,
   FileText,
@@ -56,6 +57,12 @@ export function AppSidebar({
       label: "Mapa",
       icon: Map,
       match: (value) => value === "/mapa" || value.startsWith("/mapa/")
+    },
+    {
+      href: "/monitoring",
+      label: "Monitoramento",
+      icon: Activity,
+      match: (value) => value === "/monitoring" || value.startsWith("/monitoring/")
     },
     {
       href: "/analyses",

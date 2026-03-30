@@ -115,6 +115,17 @@ export function getIntegrationsHealthSnapshot() {
     ai: getAiIntegrationStatus(),
     email: getEmailIntegrationStatus(),
     mercadoPago: getMercadoPagoIntegrationStatus(),
+    monitoring: {
+      enabled: serverEnv.MONITORING_V2_ENABLED,
+      configured:
+        !serverEnv.MONITORING_V2_ENABLED ||
+        Boolean(serverEnv.MONITORING_SECRET_KEY && serverEnv.MONITORING_SECRET_KEY.trim().length > 0),
+      mode: "hybrid",
+      reason:
+        serverEnv.MONITORING_V2_ENABLED && !hasValue(serverEnv.MONITORING_SECRET_KEY)
+          ? "Configure MONITORING_SECRET_KEY para criptografar credenciais."
+          : undefined
+    },
     providers: {
       ollama: isAiProviderConfigured("ollama"),
       gemini: isAiProviderConfigured("gemini"),

@@ -220,6 +220,8 @@ const genericFillerPatterns = [
   /\brevisao humana\b/i,
   /\bsem base suficiente\b/i
 ];
+const englishSignalPattern =
+  /\b(the|and|or|with|without|recommended|participation|competition|need|manual|review|critical|requirements|estimated|margin|entry|avoid|risk|due|because|should|must|opportunity|summary|decision|high|medium|low)\b/gi;
 
 function normalizeToken(value: string) {
   return value
@@ -242,6 +244,16 @@ function isGenericOrLowValueText(value: string) {
   }
 
   return genericFillerPatterns.some((pattern) => pattern.test(normalized));
+}
+
+function hasStrongEnglishSignal(value: string) {
+  const normalized = value.trim();
+  if (!normalized) {
+    return false;
+  }
+
+  const matches = normalized.match(englishSignalPattern);
+  return (matches?.length ?? 0) >= 3;
 }
 
 function dedupeByMeaning(items: string[], maxItems: number, maxChars = 220) {
@@ -792,6 +804,7 @@ function buildExtractionPrompt(
     "Do not generate user-facing analysis.",
     "Do not explain.",
     "Do not summarize extensively.",
+    "Write extracted text values in Brazilian Portuguese (pt-BR).",
     "Return internal JSON only:",
     "{",
     '  "object_summary": "",',
@@ -820,6 +833,7 @@ function buildExtractionSystemPrompt(strictness: PromptStrictness = "STANDARD") 
     "You are an internal extraction engine for Brazilian public procurement.",
     "Return only structured extraction signals in JSON.",
     "No commentary, no markdown, no prose outside JSON.",
+    "Output text fields in Brazilian Portuguese (pt-BR).",
     strictness === "STRICT_RETRY"
       ? "Strict mode: keep only high-impact and non-generic signals."
       : "Default mode: concise extraction."
@@ -874,6 +888,7 @@ function buildDecisionPrompt(input: {
     "Only include information that changes the participation decision.",
     "If more than 10 relevant findings exist, select only the top 5 by business impact.",
     "Precision is more important than completeness.",
+    "All user-facing fields MUST be in Brazilian Portuguese (pt-BR). English output is invalid.",
     "Do not invent legal grounds.",
     "If uncertain, use conservative and practical judgment.",
     "",
@@ -902,6 +917,7 @@ function buildDecisionPrompt(input: {
     "- No markdown, no comments, no extra keys.",
     "- key_factors max 5.",
     "- No repeated points.",
+    "- Portuguese only (pt-BR) for main_reason, key_factors, critical_risks and final_summary.",
     strictRetry
       ? "- STRICT RETRY: shorten fields aggressively, remove all low-value details."
       : "- Keep answer concise and decision-focused.",
@@ -917,6 +933,7 @@ function buildDecisionSystemPrompt(strictness: PromptStrictness = "STANDARD") {
     "You are not a summarizer and not a general assistant.",
     "Prioritize decision quality over completeness.",
     "Use only high-impact evidence for participation decision.",
+    "All user-facing output must be in Brazilian Portuguese (pt-BR).",
     strictness === "STRICT_RETRY"
       ? "Ultra-compact mode enabled: keep only decisive and high-impact findings."
       : "Compact decision mode enabled."
@@ -967,6 +984,17 @@ function validateDecisionPayload(payload: z.infer<typeof decisionOutputSchema>) 
     return { valid: false, reason: "Texto generico detectado." };
   }
 
+  const userFacingTexts = [
+    payload.main_reason,
+    payload.final_summary,
+    ...payload.key_factors.flatMap((factor) => [factor.factor, factor.effect_on_decision]),
+    ...payload.critical_risks
+  ];
+  const hasEnglishOutput = userFacingTexts.some((text) => hasStrongEnglishSignal(text));
+  if (hasEnglishOutput) {
+    return { valid: false, reason: "Idioma invalido detectado (ingles)." };
+  }
+
   return { valid: true as const };
 }
 
@@ -991,6 +1019,25 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     })
     .slice(0, 5);
 
+  keyFactors = keyFactors.map((factor, index) => {
+    if (!hasStrongEnglishSignal(`${factor.factor} ${factor.effect_on_decision}`)) {
+      return factor;
+    }
+
+    const fallbackFactor =
+      extractedSignals.critical_requirements[index] ??
+      extractedSignals.qualification_risks[index] ??
+      extractedSignals.operational_risks[index] ??
+      extractedSignals.legal_risks[index] ??
+      `Ponto critico ${index + 1}`;
+
+    return {
+      factor: limitText(fallbackFactor, 140),
+      impact: factor.impact,
+      effect_on_decision: "Validar este ponto antes da decisao final."
+    };
+  });
+
   if (keyFactors.length === 0) {
     const fallbackFactorCandidates = dedupeByMeaning(
       [
@@ -1009,7 +1056,7 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     }));
   }
 
-  const criticalRisks = dedupeByMeaning(
+  const criticalRisksRaw = dedupeByMeaning(
     [
       ...payload.critical_risks,
       ...extractedSignals.qualification_risks,
@@ -1020,10 +1067,11 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     8,
     200
   );
+  const criticalRisks = criticalRisksRaw.filter((risk) => !hasStrongEnglishSignal(risk)).slice(0, 8);
   let mainReason = limitText(payload.main_reason, 300);
   let finalSummary = limitText(payload.final_summary, 500);
 
-  if (isGenericOrLowValueText(mainReason)) {
+  if (isGenericOrLowValueText(mainReason) || hasStrongEnglishSignal(mainReason)) {
     mainReason = limitText(
       [
         extractedSignals.object_summary,
@@ -1036,12 +1084,26 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     );
   }
 
-  if (isGenericOrLowValueText(finalSummary)) {
+  if (isGenericOrLowValueText(finalSummary) || hasStrongEnglishSignal(finalSummary)) {
     finalSummary = limitText(
-      `${mainReason}. Acao recomendada: ${payload.recommended_action}.`,
+      `${mainReason}. Acao recomendada: ${mapRecommendedActionLabel(payload.recommended_action)}.`,
       500
     );
   }
+
+  const fallbackCriticalRisks =
+    criticalRisks.length > 0
+      ? criticalRisks
+      : dedupeByMeaning(
+          [
+            ...extractedSignals.qualification_risks,
+            ...extractedSignals.operational_risks,
+            ...extractedSignals.legal_risks,
+            ...extractedSignals.targeting_signals
+          ],
+          5,
+          200
+        );
 
   const cleanedSummary = isMeaningfullyDifferent(mainReason, finalSummary)
     ? finalSummary
@@ -1051,7 +1113,7 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     decision: payload.decision,
     main_reason: mainReason,
     key_factors: keyFactors,
-    critical_risks: criticalRisks,
+    critical_risks: fallbackCriticalRisks,
     opportunity: payload.opportunity,
     recommended_action: payload.recommended_action,
     final_summary: cleanedSummary

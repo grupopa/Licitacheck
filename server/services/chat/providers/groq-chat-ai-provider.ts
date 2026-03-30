@@ -3,6 +3,7 @@ import {
   generateGroqChatCompletion,
   GroqRequestError
 } from "@/server/services/ai/groq-client";
+import type { OpenAiChatContentPart } from "@/server/services/ai/openai-client";
 import type {
   ChatAiProvider,
   ChatAiProviderRequest,
@@ -49,6 +50,17 @@ function wait(ms: number) {
   });
 }
 
+function toTextMessageContent(value: string | OpenAiChatContentPart[]) {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return value
+    .map((part) => (part.type === "text" ? part.text : ""))
+    .join("\n")
+    .trim();
+}
+
 type GroqChatAiProviderOptions = {
   baseUrl: string;
   apiKey: string;
@@ -91,7 +103,10 @@ export class GroqChatAiProvider implements ChatAiProvider {
               role: "system",
               content: input.systemPrompt
             },
-            ...input.history.slice(-8),
+            ...input.history.slice(-8).map((message) => ({
+              role: message.role,
+              content: toTextMessageContent(message.content)
+            })),
             {
               role: "user",
               content: input.userPrompt

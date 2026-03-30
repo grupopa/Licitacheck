@@ -1,0 +1,125 @@
+import { createHash, randomUUID } from "node:crypto";
+
+export type UnifiedEventSource = "api" | "email" | "session";
+
+export type UnifiedEventType = "chat" | "status" | "notification" | "email";
+
+export type UnifiedDetectionType = "cnpj" | "name" | "keyword" | "unknown";
+
+export type UnifiedSeverity = "critical" | "high" | "medium" | "low";
+
+export type UnifiedEvent = {
+  id: string;
+  source: UnifiedEventSource;
+  portal: string;
+  eventType: UnifiedEventType;
+  message: string;
+  normalizedMessage: string;
+  detectedCompany: boolean;
+  detectedBy: UnifiedDetectionType;
+  severity: UnifiedSeverity;
+  processId?: string;
+  item?: string;
+  timestamp: string;
+  rawData?: unknown;
+};
+
+export type MonitoringUserContext = {
+  userId: string;
+  userName?: string;
+  companyName?: string;
+  cnpj?: string;
+  matchKeywords: string[];
+};
+
+export const criticalKeywordList = [
+  "convocado",
+  "convocacao",
+  "anexar",
+  "anexo",
+  "documentos",
+  "prazo",
+  "diligencia",
+  "habilitacao",
+  "negociacao"
+];
+
+export function normalizeMonitoringText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function shortMessage(value: string, maxLength = 320) {
+  const compact = value.trim().replace(/\s+/g, " ");
+  if (compact.length <= maxLength) {
+    return compact;
+  }
+
+  return `${compact.slice(0, maxLength - 3).trim()}...`;
+}
+
+export function parseDateToIso(value: unknown, fallbackDate = new Date()) {
+  if (value instanceof Date) {
+    return value.toISOString();
+  }
+
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return new Date(value).toISOString();
+  }
+
+  if (typeof value === "string" && value.trim().length > 0) {
+    const parsed = new Date(value);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed.toISOString();
+    }
+  }
+
+  return fallbackDate.toISOString();
+}
+
+export function computeEventHash(input: {
+  portal: string;
+  eventType: UnifiedEventType;
+  normalizedMessage: string;
+  processId?: string;
+}) {
+  const value = `${input.portal}|${input.eventType}|${input.processId ?? ""}|${input.normalizedMessage}`;
+  return createHash("sha256").update(value).digest("hex");
+}
+
+export function buildUnifiedEvent(input: {
+  source: UnifiedEventSource;
+  portal: string;
+  eventType: UnifiedEventType;
+  message: string;
+  normalizedMessage?: string;
+  detectedCompany?: boolean;
+  detectedBy?: UnifiedDetectionType;
+  severity?: UnifiedSeverity;
+  processId?: string;
+  item?: string;
+  timestamp?: string;
+  rawData?: unknown;
+}): UnifiedEvent {
+  const normalizedMessage = normalizeMonitoringText(input.normalizedMessage ?? input.message);
+
+  return {
+    id: randomUUID(),
+    source: input.source,
+    portal: input.portal.trim().toLowerCase() || "desconhecido",
+    eventType: input.eventType,
+    message: shortMessage(input.message, 600),
+    normalizedMessage,
+    detectedCompany: input.detectedCompany ?? false,
+    detectedBy: input.detectedBy ?? "unknown",
+    severity: input.severity ?? "medium",
+    processId: input.processId?.trim() || undefined,
+    item: input.item?.trim() || undefined,
+    timestamp: parseDateToIso(input.timestamp),
+    rawData: input.rawData
+  };
+}

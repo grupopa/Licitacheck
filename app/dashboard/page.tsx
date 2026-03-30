@@ -71,30 +71,6 @@ export default async function DashboardPage() {
         }
       />
 
-      {snapshot.totalAnalyses === 0 ? (
-        <SectionCard
-          title="Comece pela primeira analise"
-          subtitle="Passo 1: abra um caso e envie edital/documentos. Em seguida, use o Radar para encontrar novas oportunidades."
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
-                <Link href="/analyses/new" className="gap-2">
-                  Criar analise
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild variant="outline" className="border-[#E5E7EB]">
-                <Link href="/radar">Abrir radar</Link>
-              </Button>
-            </div>
-          }
-        >
-          <p className="text-sm text-[#475467]">
-            Fluxo sugerido: criar analise, revisar checklist e decidir entrada na disputa.
-          </p>
-        </SectionCard>
-      ) : null}
-
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <MetricCard
           label="Novas oportunidades"
