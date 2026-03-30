@@ -1681,7 +1681,7 @@ export function RadarOpportunitiesPanel() {
             className={cn(
               "gap-3",
               viewMode === "grid"
-                ? "grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+                ? "grid sm:grid-cols-2 xl:grid-cols-3"
                 : "flex flex-col"
             )}
           >
@@ -1706,19 +1706,24 @@ export function RadarOpportunitiesPanel() {
                   className={cn(
                     "rounded-[14px] border p-3 transition",
                     isCardGrid
-                      ? "min-h-[176px] border-border/70 bg-white shadow-sm"
+                      ? "min-h-[220px] border-border/70 bg-white p-4 shadow-sm"
                       : "min-h-[198px] border-border/70 bg-white/90"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p
-                      className={cn(
-                        "line-clamp-1 min-w-0 text-[10px] font-semibold uppercase tracking-[0.14em]",
-                        "text-muted-foreground"
-                      )}
-                    >
-                      {(item.modality ?? "Modalidade nao informada").toUpperCase()} - {editalReference}
-                    </p>
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.14em]",
+                          "text-muted-foreground"
+                        )}
+                      >
+                        {(item.modality ?? "Modalidade nao informada").toUpperCase()}
+                      </p>
+                      <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-slate-600">
+                        {editalReference}
+                      </p>
+                    </div>
 
                     <div className="flex shrink-0 items-center gap-1">
                       <button
@@ -1767,7 +1772,7 @@ export function RadarOpportunitiesPanel() {
                   <Link
                     href={detailHref}
                     className={cn(
-                      "mt-1.5 block line-clamp-2 text-sm font-medium leading-5 transition",
+                      "mt-2 block line-clamp-3 text-[17px] font-medium leading-6 transition",
                       "text-slate-900 hover:text-primary"
                     )}
                   >
@@ -1776,8 +1781,8 @@ export function RadarOpportunitiesPanel() {
 
                   <p
                     className={cn(
-                      "mt-1.5 line-clamp-1 text-sm",
-                      "text-muted-foreground"
+                      "mt-2 line-clamp-1 text-xs uppercase tracking-[0.08em]",
+                      "text-slate-500"
                     )}
                   >
                     {item.agency || "Orgao nao informado"}
@@ -1786,7 +1791,7 @@ export function RadarOpportunitiesPanel() {
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs",
+                        "inline-flex items-center gap-1 text-[12px]",
                         "text-slate-700"
                       )}
                     >
@@ -1806,7 +1811,7 @@ export function RadarOpportunitiesPanel() {
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs",
+                        "inline-flex items-center gap-1 text-[12px]",
                         "text-slate-700"
                       )}
                     >

@@ -11,23 +11,36 @@ function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.has(pathname);
 }
 
-function resolvePageTitle(pathname: string) {
-  if (pathname === "/dashboard") return "Dashboard";
-  if (pathname === "/radar") return "Licitacoes";
-  if (pathname.startsWith("/radar/detalhe")) return "Detalhe da licitacao";
-  if (pathname === "/mapa") return "Mapa de licitacoes";
-  if (pathname === "/analyses") return "Analises";
-  if (pathname === "/analyses/new") return "Concorrentes";
-  if (pathname.startsWith("/analyses/")) return "Analise de concorrente";
-  if (pathname === "/opportunities/new") return "Nova oportunidade";
-  if (pathname === "/opportunities") return "Pipeline";
-  if (pathname.startsWith("/opportunities/")) return "Analise de oportunidade";
-  if (pathname === "/reports") return "Relatorios";
-  if (pathname === "/notifications") return "Notificacoes";
-  if (pathname === "/account") return "Configuracoes";
-  if (pathname === "/admin") return "Admin";
-  if (pathname.startsWith("/admin/")) return "Admin";
-  return "Workspace";
+type PageHeaderMeta = {
+  title: string;
+  eyebrow?: string;
+  description?: string;
+};
+
+function resolvePageHeader(pathname: string): PageHeaderMeta {
+  if (pathname === "/dashboard") return { title: "Dashboard" };
+  if (pathname === "/radar") {
+    return {
+      eyebrow: "Radar de licitacoes",
+      title: "Radar de licitacoes",
+      description:
+        "Filtre por estado, cidade, modalidade e palavra-chave para priorizar oportunidades com rapidez."
+    };
+  }
+  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitacao" };
+  if (pathname === "/mapa") return { title: "Mapa de licitacoes" };
+  if (pathname === "/analyses") return { title: "Analises" };
+  if (pathname === "/analyses/new") return { title: "Concorrentes" };
+  if (pathname.startsWith("/analyses/")) return { title: "Analise de concorrente" };
+  if (pathname === "/opportunities/new") return { title: "Nova oportunidade" };
+  if (pathname === "/opportunities") return { title: "Pipeline" };
+  if (pathname.startsWith("/opportunities/")) return { title: "Analise de oportunidade" };
+  if (pathname === "/reports") return { title: "Relatorios" };
+  if (pathname === "/notifications") return { title: "Notificacoes" };
+  if (pathname === "/account") return { title: "Configuracoes" };
+  if (pathname === "/admin") return { title: "Admin" };
+  if (pathname.startsWith("/admin/")) return { title: "Admin" };
+  return { title: "Workspace" };
 }
 
 export function AppShellClient({
@@ -43,7 +56,7 @@ export function AppShellClient({
   } | null;
 }) {
   const pathname = usePathname();
-  const pageTitle = resolvePageTitle(pathname);
+  const pageHeader = resolvePageHeader(pathname);
 
   if (!user || isPublicPath(pathname)) {
     return <div className="min-h-screen bg-white">{children}</div>;
@@ -58,7 +71,9 @@ export function AppShellClient({
             userName={user.name}
             planKey={user.planKey}
             isAdmin={user.isAdmin}
-            pageTitle={pageTitle}
+            pageTitle={pageHeader.title}
+            pageEyebrow={pageHeader.eyebrow}
+            pageDescription={pageHeader.description}
           />
           <main className="flex-1 overflow-x-hidden print:p-0">{children}</main>
         </div>

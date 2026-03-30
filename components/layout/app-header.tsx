@@ -9,12 +9,16 @@ export function AppHeader({
   userName,
   planKey,
   isAdmin,
-  pageTitle
+  pageTitle,
+  pageEyebrow,
+  pageDescription
 }: {
   userName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   isAdmin: boolean;
   pageTitle?: string;
+  pageEyebrow?: string;
+  pageDescription?: string;
 }) {
   const canAccessCompetitor = planKey !== "FREE_TRIAL";
 
@@ -23,9 +27,12 @@ export function AppHeader({
       <div className="flex min-h-[74px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-6">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
-            Operacao
+            {pageEyebrow ?? "Operacao"}
           </p>
-          <h1 className="truncate text-xl font-semibold text-[#0B0F1A]">{pageTitle ?? "Workspace"}</h1>
+          <h1 className="text-xl font-semibold text-[#0B0F1A]">{pageTitle ?? "Workspace"}</h1>
+          {pageDescription ? (
+            <p className="mt-1 text-sm leading-6 text-[#475467]">{pageDescription}</p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
