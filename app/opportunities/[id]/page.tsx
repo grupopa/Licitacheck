@@ -386,9 +386,43 @@ function summarizeObject(value: string | null | undefined, maxLength = 280) {
     return "Nao localizado com clareza no edital consolidado.";
   }
 
-  if (normalized.length <= maxLength) {
-    return normalized;
+  const sentenceCandidates = normalized
+    .split(/(?<=[.;:])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  const preferredSentence =
+    sentenceCandidates.find((sentence) =>
+      /(aquisi[cç][aã]o|contrata[cç][aã]o|loca[cç][aã]o|fornecimento|presta[cç][aã]o|credenciamento|registro de pre[cç]os|obra|servi[cç]o)/i.test(
+        sentence
+      )
+    ) ?? sentenceCandidates[0] ?? normalized;
+
+  const simplified = preferredSentence
+    .replace(/^da licita[cç][aã]o[,:\-]?\s*/i, "")
+    .replace(/^cujo objeto [ée]\s*/i, "")
+    .replace(/^objeto\s*[:\-]?\s*/i, "")
+    .replace(/\belaborado com base[^.;:]{15,260}/gi, "")
+    .replace(/\bque assegure[^.;:]{15,260}/gi, "")
+    .replace(/\bque possibilite[^.;:]{15,260}/gi, "")
+    .replace(/\badequado tratamento[^.;:]{10,260}/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .trim();
+
+  const readable =
+    simplified.length >= 24
+      ? simplified
+      : preferredSentence.length >= 24
+        ? preferredSentence
+        : normalized;
+
+  const normalizedReadable =
+    readable.charAt(0).toUpperCase() + readable.slice(1).replace(/\s+/g, " ").trim();
+
+  if (normalizedReadable.length <= maxLength) {
+    return normalizedReadable;
   }
 
-  return `${normalized.slice(0, maxLength - 1).trim()}...`;
+  return `${normalizedReadable.slice(0, maxLength - 1).trim()}...`;
 }
