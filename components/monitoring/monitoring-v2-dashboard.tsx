@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, Bot, Link2, Loader2, RefreshCw, ShieldAlert, Volume2, VolumeX } from "lucide-react";
+import { AlertTriangle, Bell, Bot, Link2, Loader2, Plus, RefreshCw, ShieldAlert, Volume2, VolumeX, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
@@ -68,6 +68,15 @@ const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string 
   { value: "low", label: "Baixo" }
 ];
 
+const quickPortalOptions = [
+  { value: "compras.gov", label: "Compras.gov" },
+  { value: "bll", label: "BLL" },
+  { value: "bnc", label: "BNC" },
+  { value: "bbmnet", label: "BBM" },
+  { value: "licitar-digital", label: "Licitar Digital" },
+  { value: "outro", label: "Outro portal" }
+] as const;
+
 export function MonitoringV2Dashboard() {
   const [events, setEvents] = useState<MonitoringEvent[]>([]);
   const [total, setTotal] = useState(0);
@@ -78,6 +87,13 @@ export function MonitoringV2Dashboard() {
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
   const [connections, setConnections] = useState<MonitoringConnection[]>([]);
+  const [showQuickAddModal, setShowQuickAddModal] = useState(false);
+  const [showAdvancedConfig, setShowAdvancedConfig] = useState(false);
+  const [quickAddPortal, setQuickAddPortal] = useState<(typeof quickPortalOptions)[number]["value"]>("compras.gov");
+  const [quickAddCustomPortal, setQuickAddCustomPortal] = useState("");
+  const [quickAddItemUrl, setQuickAddItemUrl] = useState("");
+  const [quickAddError, setQuickAddError] = useState<string | null>(null);
+  const [isSavingQuickConnection, setIsSavingQuickConnection] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionForm, setConnectionForm] = useState<MonitoringConnectionFormState>({
     provider: "SESSION",
@@ -245,6 +261,56 @@ export function MonitoringV2Dashboard() {
     }
   }
 
+  async function saveQuickConnection() {
+    setIsSavingQuickConnection(true);
+    setQuickAddError(null);
+    setError(null);
+
+    try {
+      const portal = (quickAddPortal === "outro" ? quickAddCustomPortal : quickAddPortal).trim().toLowerCase();
+      const itemUrl = quickAddItemUrl.trim();
+
+      if (!portal) {
+        throw new Error("Informe o portal para monitorar.");
+      }
+
+      if (!itemUrl || !/^https?:\/\//i.test(itemUrl)) {
+        throw new Error("Informe um link valido (http:// ou https://).");
+      }
+
+      const response = await fetch("/api/monitoring-v2/connections", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          provider: "SESSION",
+          portal,
+          status: "ACTIVE",
+          config: {
+            itemUrl
+          }
+        })
+      });
+
+      if (!response.ok) {
+        const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(failedPayload?.error ?? "Falha ao salvar item monitorado.");
+      }
+
+      setShowQuickAddModal(false);
+      setQuickAddItemUrl("");
+      setQuickAddCustomPortal("");
+      setQuickAddPortal("compras.gov");
+      await loadConnections();
+      await loadEvents();
+    } catch (error) {
+      setQuickAddError(error instanceof Error ? error.message : "Falha ao salvar item monitorado.");
+    } finally {
+      setIsSavingQuickConnection(false);
+    }
+  }
+
   async function deleteConnection(id: string) {
     await fetch("/api/monitoring-v2/connections", {
       method: "DELETE",
@@ -282,6 +348,18 @@ export function MonitoringV2Dashboard() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2 border-[#E5E7EB]"
+                onClick={() => {
+                  setQuickAddError(null);
+                  setShowQuickAddModal(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Cadastrar item
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -384,12 +462,46 @@ export function MonitoringV2Dashboard() {
 
           <section className="space-y-4">
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <h3 className="text-lg font-semibold text-[#0B0F1A]">Conectar fontes</h3>
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rapido de monitoramento</h3>
               <p className="mt-1 text-sm text-[#475467]">
-                Configuracao guiada para API, e-mail IMAP e sessao conectada. Sem JSON manual.
+                Adicione o link do item e receba alertas em tempo real. Funciona para Compras.gov, BLL, BNC e outros portais.
               </p>
+              <Button
+                type="button"
+                className="mt-4 w-full gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]"
+                onClick={() => {
+                  setQuickAddError(null);
+                  setShowQuickAddModal(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+                Cadastrar item para monitoramento
+              </Button>
+            </div>
 
-              <div className="mt-4 space-y-2">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <button
+                type="button"
+                className="flex w-full items-center justify-between text-left"
+                onClick={() => setShowAdvancedConfig((current) => !current)}
+              >
+                <span className="text-sm font-semibold text-[#0B0F1A]">Conectar fontes (avancado)</span>
+                <span className="text-xs text-[#2563EB]">{showAdvancedConfig ? "Ocultar" : "Mostrar"}</span>
+              </button>
+
+              {!showAdvancedConfig ? (
+                <p className="mt-2 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475467]">
+                  Use apenas se precisar integrar API direta ou caixa de e-mail IMAP.
+                </p>
+              ) : null}
+
+              {showAdvancedConfig ? (
+                <>
+                  <p className="mt-2 text-sm text-[#475467]">
+                    Configuracao guiada para API, e-mail IMAP e sessao conectada. Sem JSON manual.
+                  </p>
+
+                  <div className="mt-4 space-y-2">
                 <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Provedor</label>
                 <select
                   value={connectionForm.provider}
@@ -649,6 +761,8 @@ export function MonitoringV2Dashboard() {
                 {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
                 Salvar conexao
               </Button>
+                </>
+              ) : null}
             </div>
 
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
@@ -684,6 +798,93 @@ export function MonitoringV2Dashboard() {
             </div>
           </section>
         </div>
+
+        {showQuickAddModal ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div className="w-full max-w-2xl rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-3xl font-semibold text-[#0B0F1A]">Cadastrar item para monitoramento</h3>
+                  <p className="mt-2 text-sm text-[#475467]">
+                    Informe o portal e cole o link do item que deseja acompanhar em tempo real.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowQuickAddModal(false)}
+                  className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
+                  aria-label="Fechar"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 grid gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Portal</label>
+                  <select
+                    value={quickAddPortal}
+                    onChange={(event) =>
+                      setQuickAddPortal(event.target.value as (typeof quickPortalOptions)[number]["value"])
+                    }
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                  >
+                    {quickPortalOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {quickAddPortal === "outro" ? (
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Nome do portal
+                    </label>
+                    <input
+                      value={quickAddCustomPortal}
+                      onChange={(event) => setQuickAddCustomPortal(event.target.value)}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="ex: portal-compras-x"
+                    />
+                  </div>
+                ) : null}
+
+                <div className="space-y-2">
+                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Link do item</label>
+                  <input
+                    value={quickAddItemUrl}
+                    onChange={(event) => setQuickAddItemUrl(event.target.value)}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-3 text-base outline-none ring-[#93C5FD] focus:ring-2"
+                    placeholder={buildQuickPortalPlaceholder(quickAddPortal)}
+                  />
+                </div>
+
+                {quickAddError ? (
+                  <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                    {quickAddError}
+                  </div>
+                ) : null}
+              </div>
+
+              <div className="mt-6 flex items-center justify-end gap-2">
+                <Button type="button" variant="outline" onClick={() => setShowQuickAddModal(false)}>
+                  Cancelar
+                </Button>
+                <Button
+                  type="button"
+                  className="bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  disabled={isSavingQuickConnection}
+                  onClick={() => void saveQuickConnection()}
+                >
+                  {isSavingQuickConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                  Salvar
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -757,6 +958,25 @@ function buildConnectionConfig(form: MonitoringConnectionFormState) {
   }
 
   return config;
+}
+
+function buildQuickPortalPlaceholder(portal: (typeof quickPortalOptions)[number]["value"]) {
+  if (portal === "compras.gov") {
+    return "https://cnetmobile.estaleiro.serpro.gov.br/.../acompanhamento-compra/item/...";
+  }
+  if (portal === "bll") {
+    return "https://bllcompras.com/.../processo/item...";
+  }
+  if (portal === "bnc") {
+    return "https://bnc.org.br/.../lote/item...";
+  }
+  if (portal === "bbmnet") {
+    return "https://www.novobbmnet.com.br/.../detalhes...";
+  }
+  if (portal === "licitar-digital") {
+    return "https://.../licitar-digital/.../item...";
+  }
+  return "https://portal-do-orgao/.../item...";
 }
 
 function playAlertTone() {
