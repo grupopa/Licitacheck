@@ -1,12 +1,10 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   CalendarClock,
-  FileSearch,
-  Scale,
   ShieldAlert,
   Target
 } from "lucide-react";
@@ -56,6 +54,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const opportunity = analysis.opportunityAssessment;
+
   const nonCompliantCount = analysis.extractedRequirements.filter(
     (requirement) => requirement.requirementMatch?.status === "NON_COMPLIANT"
   ).length;
@@ -63,21 +62,17 @@ export default async function OpportunityDetailPage({ params }: Params) {
     (requirement) => requirement.requirementMatch?.status === "MANUAL_REVIEW"
   ).length;
   const clarificationCount = opportunity?.clarificationPoints.length ?? 0;
-  const impugnationCount = opportunity?.impugnationPoints.length ?? 0;
-  const evidenceSnippets = analysis.extractedRequirements
-    .filter((requirement) => requirement.sourceExcerpt)
-    .slice(0, 6);
-  const headerTitle = buildOpportunityHeaderTitle({
-    caseName: analysis.caseName,
-    editalNumber: analysis.editalNumber,
-    procurementObject: opportunity?.procurementObject
-  });
+
+  const executiveStatus = mapExecutiveStatus(opportunity?.executiveStatus ?? null);
 
   return (
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Decidir"
-        title={headerTitle}
+        title={buildCompactHeaderTitle({
+          caseName: analysis.caseName,
+          editalNumber: analysis.editalNumber
+        })}
         description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessao ${formatDateTime(analysis.sessionDate)}`}
         actions={
           <>
@@ -96,8 +91,8 @@ export default async function OpportunityDetailPage({ params }: Params) {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_360px]">
         <div className="space-y-4">
           <SectionCard
-            title="Resumo executivo"
-            subtitle="Leitura consolidada para decidir entrada na disputa."
+            title="Resumo rapido para decisao"
+            subtitle="Somente os sinais essenciais para decidir entrada na disputa."
           >
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -110,11 +105,8 @@ export default async function OpportunityDetailPage({ params }: Params) {
               </div>
 
               <SummaryBlock
-                title="Objeto da contratacao"
-                value={
-                  opportunity?.procurementObject ??
-                  "Nao localizado com clareza no edital consolidado."
-                }
+                title="Objeto (resumo)"
+                value={summarizeObject(opportunity?.procurementObject)}
               />
 
               <div className="grid gap-3 md:grid-cols-2">
@@ -127,40 +119,25 @@ export default async function OpportunityDetailPage({ params }: Params) {
                   }
                 />
                 <KeyValue
-                  label="Nível de competicao"
+                  label="Nivel de competicao"
                   value={mapCompetitionLevel(opportunity?.competitionLevel ?? "MANUAL_REVIEW")}
                 />
                 <KeyValue
-                  label="Status executivo"
-                  value={mapExecutiveStatus(opportunity?.executiveStatus ?? null).label}
+                  label="Viabilidade"
+                  value={
+                    opportunity?.commercialScore != null
+                      ? `${opportunity.commercialScore}/100`
+                      : "Sem score"
+                  }
                 />
-                <KeyValue
-                  label="Itens estruturados"
-                  value={String(opportunity?.items.length ?? 0)}
-                />
+                <KeyValue label="Decisao executiva" value={executiveStatus.label} />
               </div>
-
-              <SummaryBlock
-                title="Compatibilidade comercial"
-                value={
-                  opportunity?.commercialRecommendation ??
-                  "Compatibilidade ainda nao consolidada automaticamente."
-                }
-              />
-
-              <SummaryBlock
-                title="Contexto de mercado"
-                value={
-                  opportunity?.marketSourceSummary ??
-                  "Sem contexto de mercado consolidado nesta rodada."
-                }
-              />
             </div>
           </SectionCard>
 
           <SectionCard
-            title="Exigencias e pontos de atencao"
-            subtitle="Riscos documentais e obrigacoes acessorias que podem afetar a participacao."
+            title="Riscos prioritarios"
+            subtitle="O que pode impedir ou atrasar a participacao."
           >
             <div className="space-y-4">
               <div className="grid gap-3 md:grid-cols-2">
@@ -171,32 +148,24 @@ export default async function OpportunityDetailPage({ params }: Params) {
                   tone="danger"
                 />
                 <AlertCount
-                  icon={FileSearch}
+                  icon={AlertTriangle}
                   label="Revisao manual"
                   value={manualReviewCount}
                   tone="warning"
                 />
                 <AlertCount
-                  icon={AlertTriangle}
+                  icon={Target}
                   label="Esclarecimentos"
                   value={clarificationCount}
                   tone="warning"
                 />
-                <AlertCount
-                  icon={Scale}
-                  label="Impugnacao potencial"
-                  value={impugnationCount}
-                  tone="danger"
-                />
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[#0B0F1A]">
-                  Documentos e acoes recomendadas
-                </p>
+                <p className="text-sm font-semibold text-[#0B0F1A]">Checklist prioritario</p>
                 {opportunity?.requiredDocumentHighlights?.length ? (
                   <ul className="space-y-2">
-                    {opportunity.requiredDocumentHighlights.map((item) => (
+                    {opportunity.requiredDocumentHighlights.slice(0, 4).map((item) => (
                       <li
                         key={item}
                         className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
@@ -212,50 +181,21 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 )}
               </div>
 
-              {opportunity?.technicalQualificationNote ? (
-                <SummaryBlock
-                  title="Qualificacao tecnica"
-                  value={opportunity.technicalQualificationNote}
-                />
-              ) : null}
+              <SummaryBlock
+                title="Leitura comercial"
+                value={
+                  opportunity?.commercialRecommendation ??
+                  "Sem recomendacao comercial consolidada nesta rodada."
+                }
+              />
             </div>
-          </SectionCard>
-
-          <SectionCard
-            title="Trechos relevantes do edital"
-            subtitle="Evidencias extraidas para revisao rapida da equipe."
-          >
-            {evidenceSnippets.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
-                Nenhum trecho destacado ainda. Faça upload de edital/termo para enriquecer a base.
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {evidenceSnippets.map((requirement) => (
-                  <article
-                    key={requirement.id}
-                    className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3"
-                  >
-                    <p className="text-sm font-semibold text-[#0B0F1A]">{requirement.title}</p>
-                    {requirement.sourceSection ? (
-                      <p className="mt-1 text-xs font-medium text-[#2563EB]">
-                        {requirement.sourceSection}
-                      </p>
-                    ) : null}
-                    <p className="mt-2 text-sm leading-6 text-[#475467]">
-                      {requirement.sourceExcerpt}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            )}
           </SectionCard>
         </div>
 
         <div className="space-y-4">
           <SectionCard
             title="Cockpit de decisao"
-            subtitle="Indicadores que sustentam a decisao de entrar ou nao."
+            subtitle="Indicadores para entrada ou descarte rapido."
           >
             <div className="space-y-3">
               <ScoreBadge score={opportunity?.commercialScore ?? null} label="Viabilidade" />
@@ -264,24 +204,20 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
                   Decisao executiva
                 </p>
-                <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">
-                  {mapExecutiveStatus(opportunity?.executiveStatus ?? null).label}
-                </p>
-                <p className="mt-1 text-sm text-[#475467]">
-                  {mapExecutiveStatus(opportunity?.executiveStatus ?? null).description}
-                </p>
+                <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{executiveStatus.label}</p>
+                <p className="mt-1 text-sm text-[#475467]">{executiveStatus.description}</p>
               </div>
             </div>
           </SectionCard>
 
           <SectionCard
             title="Proxima acao recomendada"
-            subtitle="Encaminhamento pratico para o time comercial."
+            subtitle="Encaminhamento objetivo para o comercial."
           >
             <div className="space-y-3">
               {opportunity?.strategyActions?.length ? (
                 <ul className="space-y-2">
-                  {opportunity.strategyActions.slice(0, 5).map((action) => (
+                  {opportunity.strategyActions.slice(0, 4).map((action) => (
                     <li
                       key={action}
                       className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
@@ -292,13 +228,13 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 </ul>
               ) : (
                 <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
-                  Sem proxima acao automatica. Revisar abas de requisitos e conformidade.
+                  Sem proxima acao automatica. Revisar checklist e gerar relatorio IA.
                 </p>
               )}
 
               <Button asChild variant="outline" className="w-full border-[#E5E7EB]">
                 <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
-                  Abrir relatorio executivo
+                  Abrir relatorio IA
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -309,7 +245,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
       <SectionCard
         title="Checklist, anexos e trilha da analise"
-        subtitle="Use as abas para documentos, requisitos, estrategia e assistente."
+        subtitle="Detalhes completos ficam nas abas para quando precisar aprofundar."
       >
         <OpportunityDetailTabs analysis={analysis} />
       </SectionCard>
@@ -430,16 +366,29 @@ function mapCompetitionLevel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW")
   return "Revisao manual";
 }
 
-function buildOpportunityHeaderTitle(input: {
+function buildCompactHeaderTitle(input: {
   caseName: string;
   editalNumber: string;
-  procurementObject: string | null | undefined;
 }) {
-  const normalizedObject = (input.procurementObject ?? "").replace(/\s+/g, " ").trim();
+  const normalizedCaseName = input.caseName.replace(/\s+/g, " ").trim();
 
-  if (!normalizedObject) {
-    return input.caseName;
+  if (normalizedCaseName.length > 0 && normalizedCaseName.length <= 72) {
+    return normalizedCaseName;
   }
 
-  return `Oportunidade ${input.editalNumber} - ${normalizedObject}`;
+  return `Oportunidade ${input.editalNumber}`;
+}
+
+function summarizeObject(value: string | null | undefined, maxLength = 280) {
+  const normalized = (value ?? "").replace(/\s+/g, " ").trim();
+
+  if (!normalized) {
+    return "Nao localizado com clareza no edital consolidado.";
+  }
+
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, maxLength - 1).trim()}...`;
 }
