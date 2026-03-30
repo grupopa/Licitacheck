@@ -41,6 +41,25 @@ type MonitoringConnection = {
   hasConfig: boolean;
 };
 
+type MonitoringProvider = MonitoringConnection["provider"];
+
+type MonitoringConnectionFormState = {
+  provider: MonitoringProvider;
+  portal: string;
+  sessionItemUrl: string;
+  sessionProcessId: string;
+  apiPollUrl: string;
+  apiBearerToken: string;
+  apiApiKey: string;
+  emailHost: string;
+  emailPort: string;
+  emailSecure: boolean;
+  emailUser: string;
+  emailPassword: string;
+  emailMailbox: string;
+  emailFromAllowList: string;
+};
+
 const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string }> = [
   { value: "all", label: "Todas" },
   { value: "critical", label: "Critico" },
@@ -60,10 +79,21 @@ export function MonitoringV2Dashboard() {
   const [isRunning, setIsRunning] = useState(false);
   const [connections, setConnections] = useState<MonitoringConnection[]>([]);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
-  const [connectionForm, setConnectionForm] = useState({
-    provider: "SESSION" as "API" | "EMAIL" | "SESSION",
+  const [connectionForm, setConnectionForm] = useState<MonitoringConnectionFormState>({
+    provider: "SESSION",
     portal: "compras.gov",
-    configJson: "{}"
+    sessionItemUrl: "",
+    sessionProcessId: "",
+    apiPollUrl: "",
+    apiBearerToken: "",
+    apiApiKey: "",
+    emailHost: "",
+    emailPort: "993",
+    emailSecure: true,
+    emailUser: "",
+    emailPassword: "",
+    emailMailbox: "INBOX",
+    emailFromAllowList: "compras.gov;gov.br"
   });
 
   const lastAlertSignatureRef = useRef<string | null>(null);
@@ -186,7 +216,7 @@ export function MonitoringV2Dashboard() {
     setError(null);
 
     try {
-      const config = parseConfigJson(connectionForm.configJson);
+      const config = buildConnectionConfig(connectionForm);
 
       const response = await fetch("/api/monitoring-v2/connections", {
         method: "POST",
@@ -209,7 +239,7 @@ export function MonitoringV2Dashboard() {
 
       await loadConnections();
     } catch (error) {
-      setError(error instanceof Error ? error.message : "JSON de configuracao invalido.");
+      setError(error instanceof Error ? error.message : "Dados invalidos para salvar conexao.");
     } finally {
       setIsSavingConnection(false);
     }
@@ -356,7 +386,7 @@ export function MonitoringV2Dashboard() {
             <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
               <h3 className="text-lg font-semibold text-[#0B0F1A]">Conectar fontes</h3>
               <p className="mt-1 text-sm text-[#475467]">
-                Configure API, e-mail IMAP e sessao do navegador para cobertura completa.
+                Configuracao guiada para API, e-mail IMAP e sessao conectada. Sem JSON manual.
               </p>
 
               <div className="mt-4 space-y-2">
@@ -366,7 +396,11 @@ export function MonitoringV2Dashboard() {
                   onChange={(event) =>
                     setConnectionForm((current) => ({
                       ...current,
-                      provider: event.target.value as "API" | "EMAIL" | "SESSION"
+                      provider: event.target.value as MonitoringProvider,
+                      portal:
+                        current.portal.trim().length > 0
+                          ? current.portal
+                          : defaultPortalByProvider(event.target.value as MonitoringProvider)
                     }))
                   }
                   className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
@@ -392,19 +426,219 @@ export function MonitoringV2Dashboard() {
                 />
               </div>
 
-              <div className="mt-3 space-y-2">
-                <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Config JSON</label>
-                <textarea
-                  value={connectionForm.configJson}
-                  onChange={(event) =>
-                    setConnectionForm((current) => ({
-                      ...current,
-                      configJson: event.target.value
-                    }))
-                  }
-                  className="h-28 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 font-mono text-xs outline-none ring-[#93C5FD] focus:ring-2"
-                />
-              </div>
+              {connectionForm.provider === "SESSION" ? (
+                <div className="mt-3 space-y-3">
+                  <p className="rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E40AF]">
+                    Opcional: cole o link de acompanhamento do item no portal (como no Compras.gov).
+                  </p>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Link do item (opcional)
+                    </label>
+                    <input
+                      value={connectionForm.sessionItemUrl}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          sessionItemUrl: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="https://.../acompanhamento-compra/item/..."
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Processo (opcional)
+                    </label>
+                    <input
+                      value={connectionForm.sessionProcessId}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          sessionProcessId: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="ex: 90037/2026"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {connectionForm.provider === "API" ? (
+                <div className="mt-3 space-y-3">
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      URL de consulta
+                    </label>
+                    <input
+                      value={connectionForm.apiPollUrl}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          apiPollUrl: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="https://api.portal.com/eventos"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Token Bearer (opcional)
+                    </label>
+                    <input
+                      value={connectionForm.apiBearerToken}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          apiBearerToken: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="eyJ..."
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Chave API (opcional)
+                    </label>
+                    <input
+                      value={connectionForm.apiApiKey}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          apiApiKey: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="sua-chave-api"
+                    />
+                  </div>
+                </div>
+              ) : null}
+
+              {connectionForm.provider === "EMAIL" ? (
+                <div className="mt-3 space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                        Host IMAP
+                      </label>
+                      <input
+                        value={connectionForm.emailHost}
+                        onChange={(event) =>
+                          setConnectionForm((current) => ({
+                            ...current,
+                            emailHost: event.target.value
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                        placeholder="imap.gmail.com"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                        Porta
+                      </label>
+                      <input
+                        value={connectionForm.emailPort}
+                        onChange={(event) =>
+                          setConnectionForm((current) => ({
+                            ...current,
+                            emailPort: event.target.value
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                        placeholder="993"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Usuario
+                    </label>
+                    <input
+                      value={connectionForm.emailUser}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          emailUser: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="seu-email@empresa.com"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Senha / app password
+                    </label>
+                    <input
+                      type="password"
+                      value={connectionForm.emailPassword}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          emailPassword: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="********"
+                    />
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                        Caixa postal
+                      </label>
+                      <input
+                        value={connectionForm.emailMailbox}
+                        onChange={(event) =>
+                          setConnectionForm((current) => ({
+                            ...current,
+                            emailMailbox: event.target.value
+                          }))
+                        }
+                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                        placeholder="INBOX"
+                      />
+                    </div>
+                    <div className="flex items-end">
+                      <label className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#475467]">
+                        <input
+                          type="checkbox"
+                          checked={connectionForm.emailSecure}
+                          onChange={(event) =>
+                            setConnectionForm((current) => ({
+                              ...current,
+                              emailSecure: event.target.checked
+                            }))
+                          }
+                        />
+                        IMAP seguro (SSL/TLS)
+                      </label>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                      Remetentes monitorados (opcional)
+                    </label>
+                    <input
+                      value={connectionForm.emailFromAllowList}
+                      onChange={(event) =>
+                        setConnectionForm((current) => ({
+                          ...current,
+                          emailFromAllowList: event.target.value
+                        }))
+                      }
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                      placeholder="compras.gov;pncp.gov.br"
+                    />
+                  </div>
+                </div>
+              ) : null}
 
               <Button
                 type="button"
@@ -455,17 +689,74 @@ export function MonitoringV2Dashboard() {
   );
 }
 
-function parseConfigJson(value: string) {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return undefined;
+function defaultPortalByProvider(provider: MonitoringProvider) {
+  if (provider === "EMAIL" || provider === "SESSION") {
+    return "compras.gov";
+  }
+  return "licitar-digital";
+}
+
+function buildConnectionConfig(form: MonitoringConnectionFormState) {
+  if (form.provider === "SESSION") {
+    const config: Record<string, unknown> = {};
+    const itemUrl = form.sessionItemUrl.trim();
+    const processId = form.sessionProcessId.trim();
+    if (itemUrl) {
+      config.itemUrl = itemUrl;
+    }
+    if (processId) {
+      config.processId = processId;
+    }
+    return Object.keys(config).length > 0 ? config : undefined;
   }
 
-  try {
-    return JSON.parse(trimmed) as Record<string, unknown>;
-  } catch {
-    throw new Error("Config JSON invalido.");
+  if (form.provider === "API") {
+    const pollUrl = form.apiPollUrl.trim();
+    if (!pollUrl) {
+      throw new Error("Informe a URL de consulta da API.");
+    }
+    const config: Record<string, unknown> = {
+      pollUrl
+    };
+    if (form.apiBearerToken.trim()) {
+      config.bearerToken = form.apiBearerToken.trim();
+    }
+    if (form.apiApiKey.trim()) {
+      config.apiKey = form.apiApiKey.trim();
+    }
+    return config;
   }
+
+  const emailHost = form.emailHost.trim();
+  const emailUser = form.emailUser.trim();
+  const emailPassword = form.emailPassword;
+  if (!emailHost || !emailUser || !emailPassword) {
+    throw new Error("Preencha host, usuario e senha do IMAP.");
+  }
+
+  const port = Number(form.emailPort);
+  if (!Number.isFinite(port) || port <= 0) {
+    throw new Error("Porta IMAP invalida.");
+  }
+
+  const config: Record<string, unknown> = {
+    host: emailHost,
+    port,
+    secure: form.emailSecure,
+    user: emailUser,
+    password: emailPassword,
+    mailbox: form.emailMailbox.trim() || "INBOX"
+  };
+
+  const allowList = form.emailFromAllowList
+    .split(/[;,]/g)
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (allowList.length > 0) {
+    config.fromAllowList = allowList;
+  }
+
+  return config;
 }
 
 function playAlertTone() {
