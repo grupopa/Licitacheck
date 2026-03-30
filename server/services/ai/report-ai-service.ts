@@ -14,13 +14,13 @@ const reportAiLogger = logger.child({
   scope: "report-ai-service"
 });
 
-const reportSnippetMaxChars = 1400;
-const reportContextMaxDocuments = 4;
-const reportContextMaxRequirements = 14;
-const reportContextMaxPublicFindings = 12;
+const reportSnippetMaxChars = 520;
+const reportContextMaxDocuments = 3;
+const reportContextMaxRequirements = 10;
+const reportContextMaxPublicFindings = 8;
 const reportContextMaxOutputTokens = Math.min(
-  Math.max(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 1400),
-  2048
+  Math.max(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 900),
+  1536
 );
 const reportGeminiTimeoutMs = Math.max(serverEnv.GEMINI_TIMEOUT_MS, 30000);
 const reportOllamaTimeoutMs = Math.max(serverEnv.OLLAMA_TIMEOUT_MS, 60000);
@@ -92,34 +92,21 @@ function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
   return `Falha ao gerar relatorio via ${provider}.`;
 }
 
-const decisionEnumSchema = z.enum([
-  "PARTICIPAR",
-  "PARTICIPAR_COM_RESSALVAS",
-  "PARTICIPAR_APENAS_SE_SANAR_PENDENCIAS",
-  "PEDIR_ESCLARECIMENTO_ANTES_DE_DECIDIR",
-  "NAO_PARTICIPAR"
+const decisionEnumSchema = z.enum(["PARTICIPATE", "CAUTION", "DO_NOT_PARTICIPATE"]);
+const impactEnumSchema = z.enum(["low", "medium", "high"]);
+const opportunityLevelEnumSchema = z.enum(["high", "medium", "low"]);
+const recommendedActionEnumSchema = z.enum([
+  "STRONG_ENTRY",
+  "CAUTIOUS_ENTRY",
+  "ONLY_IF_ADVANTAGE",
+  "AVOID"
 ]);
-
-const difficultyEnumSchema = z.enum(["BAIXO", "MEDIO", "ALTO"]);
 const scoreClassificationEnumSchema = z.enum([
   "PARTICIPAR",
   "PARTICIPAR_COM_CAUTELA",
   "ARRISCADO",
   "NAO_PARTICIPAR"
 ]);
-const reportSectionLabels = [
-  "INFORMACOES GERAIS",
-  "RESUMO INTELIGENTE",
-  "SCORE FINAL",
-  "DECISAO",
-  "ALERTAS CRITICOS",
-  "PONTOS DE ATENCAO",
-  "ANALISE TECNICA",
-  "VIABILIDADE COMERCIAL",
-  "ESTRATEGIA",
-  "MOTIVOS PARA NAO PARTICIPAR",
-  "CONCLUSAO FINAL"
-] as const;
 
 type ReportBusinessProfileContext = {
   cnpj: string;
@@ -134,118 +121,55 @@ type ReportBusinessProfileContext = {
 };
 
 type ReportAiMode = "DEFAULT" | "AI_ONLY";
+type PromptStrictness = "STANDARD" | "STRICT_RETRY";
+const keyFactorSchema = z
+  .object({
+    factor: z.string().trim().min(1).max(140),
+    impact: impactEnumSchema,
+    effect_on_decision: z.string().trim().min(1).max(220)
+  })
+  .strict();
 
-const sectionAnalysisSchema = z.object({
-  section: z.string().trim().min(1).max(140),
-  confidence: z.number().min(0).max(1).catch(0.55),
-  summary: z
-    .string()
-    .trim()
-    .min(1)
-    .max(600)
-    .catch("Secao com baixa evidencia estruturada no material atual."),
-  evidence: z.array(z.string().trim().min(1).max(280)).max(8).catch([])
-});
+const extractionSignalsSchema = z
+  .object({
+    object_summary: z.string().trim().min(1).max(420),
+    technical_complexity: opportunityLevelEnumSchema,
+    critical_requirements: z.array(z.string().trim().min(1).max(220)).max(20).catch([]),
+    deadlines: z.array(z.string().trim().min(1).max(180)).max(20).catch([]),
+    qualification_risks: z.array(z.string().trim().min(1).max(220)).max(20).catch([]),
+    operational_risks: z.array(z.string().trim().min(1).max(220)).max(20).catch([]),
+    legal_risks: z.array(z.string().trim().min(1).max(220)).max(20).catch([]),
+    targeting_signals: z.array(z.string().trim().min(1).max(220)).max(20).catch([]),
+    estimated_margin: opportunityLevelEnumSchema,
+    estimated_competition: opportunityLevelEnumSchema
+  })
+  .strict();
 
-const scoreBreakdownSchema = z.object({
-  compatibilidade: z.number().min(0).max(20).catch(10),
-  complexidade: z.number().min(0).max(15).catch(8),
-  habilitacao: z.number().min(0).max(15).catch(8),
-  margem: z.number().min(0).max(20).catch(10),
-  concorrencia: z.number().min(0).max(10).catch(5),
-  risco_juridico: z.number().min(0).max(10).catch(5),
-  operacional: z.number().min(0).max(10).catch(5)
-});
+const decisionOutputSchema = z
+  .object({
+    decision: decisionEnumSchema,
+    main_reason: z.string().trim().min(1).max(300),
+    key_factors: z.array(keyFactorSchema).min(1).max(5),
+    critical_risks: z.array(z.string().trim().min(1).max(200)).max(12).catch([]),
+    opportunity: z
+      .object({
+        margin: opportunityLevelEnumSchema,
+        competition: opportunityLevelEnumSchema,
+        attractiveness: opportunityLevelEnumSchema
+      })
+      .strict(),
+    recommended_action: recommendedActionEnumSchema,
+    final_summary: z.string().trim().min(1).max(500)
+  })
+  .strict();
 
-const aiPayloadSchema = z.object({
-  executive_headline: z.string().trim().min(1).max(180).catch("Leitura executiva do edital"),
-  executive_summary: z
-    .string()
-    .trim()
-    .min(1)
-    .max(2200)
-    .catch("Nao foi possivel consolidar um resumo executivo com seguranca neste momento."),
-  decision_suggested: decisionEnumSchema.catch("PEDIR_ESCLARECIMENTO_ANTES_DE_DECIDIR"),
-  difficulty_level: difficultyEnumSchema.catch("MEDIO"),
-  risk_outlook: z
-    .string()
-    .trim()
-    .min(1)
-    .max(420)
-    .catch("Risco ainda depende de revisao humana de edital, anexos e minuta."),
-  recommended_action: z
-    .string()
-    .trim()
-    .min(1)
-    .max(420)
-    .catch("Conferir prazos, habilitacao e anexos antes de decidir entrada no certame."),
-  evidence_highlights: z.array(z.string().trim().min(1)).max(8).catch([]),
-  critical_findings: z.array(z.string().trim().min(1)).max(10).catch([]),
-  manual_review_focus: z.array(z.string().trim().min(1)).max(10).catch([]),
-  appeal_support_points: z.array(z.string().trim().min(1)).max(10).catch([]),
-  next_steps: z.array(z.string().trim().min(1)).max(10).catch([]),
-  section_analyses: z.array(sectionAnalysisSchema).max(15).catch([]),
-  general_info: z
-    .object({
-      objeto: z.string().trim().min(1).max(800).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
-      orgao: z.string().trim().min(1).max(220).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
-      modalidade: z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
-      data: z.string().trim().min(1).max(120).catch("NAO LOCALIZADO COM CLAREZA NO EDITAL"),
-      valor_estimado: z
-        .string()
-        .trim()
-        .min(1)
-        .max(120)
-        .catch("NAO LOCALIZADO COM CLAREZA NO EDITAL")
-    })
-    .catch({
-      objeto: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
-      orgao: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
-      modalidade: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
-      data: "NAO LOCALIZADO COM CLAREZA NO EDITAL",
-      valor_estimado: "NAO LOCALIZADO COM CLAREZA NO EDITAL"
-    }),
-  final_score: z.number().min(0).max(100).catch(50),
-  score_breakdown: scoreBreakdownSchema.catch({
-    compatibilidade: 10,
-    complexidade: 8,
-    habilitacao: 8,
-    margem: 10,
-    concorrencia: 5,
-    risco_juridico: 5,
-    operacional: 5
-  }),
-  score_classification: scoreClassificationEnumSchema.catch("PARTICIPAR_COM_CAUTELA"),
-  critical_alerts: z.array(z.string().trim().min(1)).max(12).catch([]),
-  points_of_attention: z.array(z.string().trim().min(1)).max(12).catch([]),
-  technical_analysis: z.string().trim().min(1).max(1200).catch("Sem base tecnica suficiente."),
-  commercial_viability: z
-    .string()
-    .trim()
-    .min(1)
-    .max(1200)
-    .catch("Sem base comercial suficiente."),
-  strategy: z.string().trim().min(1).max(1200).catch("Sem estrategia definida com seguranca."),
-  non_participation_reasons: z.array(z.string().trim().min(1)).max(12).catch([]),
-  final_conclusion: z
-    .string()
-    .trim()
-    .min(1)
-    .max(1000)
-    .catch("PEDIR ESCLARECIMENTO ANTES DE DECIDIR."),
-  caution_note: z
-    .string()
-    .trim()
-    .min(1)
-    .max(500)
-    .catch("Leitura assistiva. Validar no edital oficial e anexos antes de protocolar proposta."),
-  full_report: z.string().trim().min(1).max(45000).catch("Relatorio completo nao retornado pela IA.")
-});
+type ExtractionSignals = z.infer<typeof extractionSignalsSchema>;
+type DecisionOutput = z.infer<typeof decisionOutputSchema>;
+type GeneratedProviderResult<T> = {
+  provider: RuntimeAiProvider;
+  model: string;
+  data: T;
+};
 
 function limitText(value: string | null | undefined, maxLength: number) {
   if (!value) {
@@ -261,8 +185,15 @@ function limitText(value: string | null | undefined, maxLength: number) {
   return `${normalized.slice(0, maxLength - 1).trim()}...`;
 }
 
-function normalizeItems(items: string[], maxItems: number) {
-  return [...new Set(items.map((item) => item.trim()).filter(Boolean))].slice(0, maxItems);
+function normalizeItems(items: string[], maxItems: number, maxChars = 220) {
+  return [
+    ...new Set(
+      items
+        .map((item) => limitText(item, maxChars))
+        .map((item) => item.trim())
+        .filter(Boolean)
+    )
+  ].slice(0, maxItems);
 }
 
 function readSourceReferences(value: unknown) {
@@ -282,106 +213,65 @@ function readSourceReferences(value: unknown) {
     .filter((item) => item.label || item.url);
 }
 
-function normalizeSectionLabel(value: string) {
+const genericFillerPatterns = [
+  /\bdepende de analise\b/i,
+  /\banalise adicional\b/i,
+  /\bavaliar com cautela\b/i,
+  /\brevisao humana\b/i,
+  /\bsem base suficiente\b/i
+];
+
+function normalizeToken(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s]/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function normalizeSectionAnalyses(items: z.infer<typeof sectionAnalysisSchema>[]) {
-  const deduped = new Map<
-    string,
-    {
-      section: string;
-      confidence: number;
-      summary: string;
-      evidence: string[];
-    }
-  >();
+function isGenericOrLowValueText(value: string) {
+  const normalized = normalizeToken(value);
+  if (!normalized) {
+    return true;
+  }
+
+  if (normalized.split(" ").length < 4) {
+    return true;
+  }
+
+  return genericFillerPatterns.some((pattern) => pattern.test(normalized));
+}
+
+function dedupeByMeaning(items: string[], maxItems: number, maxChars = 220) {
+  const seen = new Set<string>();
+  const result: string[] = [];
 
   for (const item of items) {
-    const section = item.section.trim();
-    const normalizedSection = normalizeSectionLabel(section);
-    if (!normalizedSection) {
+    const trimmed = limitText(item, maxChars).trim();
+    if (!trimmed || isGenericOrLowValueText(trimmed)) {
       continue;
     }
 
-    const canonicalSection =
-      reportSectionLabels.find((label) => normalizeSectionLabel(label) === normalizedSection) ??
-      section;
-    const current = deduped.get(normalizedSection);
+    const fingerprint = normalizeToken(trimmed)
+      .split(" ")
+      .slice(0, 9)
+      .join(" ");
 
-    if (!current || item.confidence >= current.confidence) {
-      deduped.set(normalizedSection, {
-        section: canonicalSection,
-        confidence: Math.max(0, Math.min(1, Number(item.confidence.toFixed(2)))),
-        summary: item.summary.trim(),
-        evidence: normalizeItems(item.evidence.map((entry) => entry.trim()), 8)
-      });
+    if (!fingerprint || seen.has(fingerprint)) {
+      continue;
+    }
+
+    seen.add(fingerprint);
+    result.push(trimmed);
+
+    if (result.length >= maxItems) {
+      break;
     }
   }
 
-  const ordered = [...deduped.values()].sort((left, right) => {
-    const leftIndex = reportSectionLabels.findIndex(
-      (label) => normalizeSectionLabel(label) === normalizeSectionLabel(left.section)
-    );
-    const rightIndex = reportSectionLabels.findIndex(
-      (label) => normalizeSectionLabel(label) === normalizeSectionLabel(right.section)
-    );
-
-    if (leftIndex >= 0 && rightIndex >= 0) {
-      return leftIndex - rightIndex;
-    }
-
-    if (leftIndex >= 0) {
-      return -1;
-    }
-
-    if (rightIndex >= 0) {
-      return 1;
-    }
-
-    return left.section.localeCompare(right.section, "pt-BR");
-  });
-
-  return ordered.slice(0, 15);
-}
-
-function buildFallbackSectionAnalyses(input: {
-  fullReport: string;
-  evidenceHighlights: string[];
-}) {
-  const blocks = input.fullReport
-    .split(/\n(?=\d{1,2}\.\s+)/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-
-  if (blocks.length === 0) {
-    return [];
-  }
-
-  return blocks.slice(0, 15).map((block, index) => {
-    const headingMatch = block.match(/^(\d{1,2})\.\s+([^\n]+)/);
-    const heading = headingMatch?.[2]?.trim() || `Secao ${index + 1}`;
-    const summary = block
-      .replace(/^\d{1,2}\.\s+[^\n]+/, "")
-      .replace(/\s+/g, " ")
-      .trim();
-
-    return {
-      section: heading,
-      confidence: 0.52,
-      summary:
-        summary.length > 0
-          ? limitText(summary, 320)
-          : "Secao resumida automaticamente a partir do relatorio completo.",
-      evidence: normalizeItems(input.evidenceHighlights, 4)
-    };
-  });
+  return result;
 }
 
 function readJsonStringArray(value: unknown) {
@@ -461,23 +351,161 @@ function readItemSnapshotHighlights(value: unknown, maxItems = 16) {
 }
 
 function mapDecisionLabel(decision: z.infer<typeof decisionEnumSchema>) {
-  if (decision === "PARTICIPAR_COM_RESSALVAS") {
+  if (decision === "PARTICIPATE") {
+    return "PARTICIPAR";
+  }
+
+  if (decision === "CAUTION") {
     return "PARTICIPAR COM RESSALVAS";
   }
 
-  if (decision === "PARTICIPAR_APENAS_SE_SANAR_PENDENCIAS") {
-    return "PARTICIPAR APENAS SE SANAR PENDENCIAS";
+  return "NAO PARTICIPAR";
+}
+
+function mapRecommendedActionLabel(action: z.infer<typeof recommendedActionEnumSchema>) {
+  if (action === "STRONG_ENTRY") {
+    return "Entrada forte";
   }
 
-  if (decision === "PEDIR_ESCLARECIMENTO_ANTES_DE_DECIDIR") {
-    return "PEDIR ESCLARECIMENTO ANTES DE DECIDIR";
+  if (action === "CAUTIOUS_ENTRY") {
+    return "Entrada cautelosa";
   }
 
-  if (decision === "NAO_PARTICIPAR") {
-    return "NAO PARTICIPAR";
+  if (action === "ONLY_IF_ADVANTAGE") {
+    return "Entrar apenas com vantagem clara";
   }
 
-  return "PARTICIPAR";
+  return "Evitar entrada";
+}
+
+function mapOpportunityLevelLabel(level: z.infer<typeof opportunityLevelEnumSchema>) {
+  if (level === "high") {
+    return "alto";
+  }
+
+  if (level === "medium") {
+    return "medio";
+  }
+
+  return "baixo";
+}
+
+function classifyScore(input: {
+  decision: z.infer<typeof decisionEnumSchema>;
+  opportunity: {
+    margin: z.infer<typeof opportunityLevelEnumSchema>;
+    competition: z.infer<typeof opportunityLevelEnumSchema>;
+    attractiveness: z.infer<typeof opportunityLevelEnumSchema>;
+  };
+  highImpactFactors: number;
+  criticalRisks: number;
+}) {
+  const baseByDecision: Record<z.infer<typeof decisionEnumSchema>, number> = {
+    PARTICIPATE: 82,
+    CAUTION: 63,
+    DO_NOT_PARTICIPATE: 28
+  };
+
+  const levelWeight: Record<z.infer<typeof opportunityLevelEnumSchema>, number> = {
+    high: 8,
+    medium: 0,
+    low: -8
+  };
+
+  const opportunityBalance =
+    levelWeight[input.opportunity.margin] +
+    levelWeight[input.opportunity.attractiveness] -
+    levelWeight[input.opportunity.competition];
+  const impactAdjustment = Math.min(input.highImpactFactors * 2, 8);
+  const riskPenalty = Math.min(input.criticalRisks * 4, 16);
+
+  const finalScore = Math.max(
+    0,
+    Math.min(100, Math.round(baseByDecision[input.decision] + opportunityBalance + impactAdjustment - riskPenalty))
+  );
+
+  let scoreClassification: z.infer<typeof scoreClassificationEnumSchema> = "NAO_PARTICIPAR";
+  if (finalScore >= 80) {
+    scoreClassification = "PARTICIPAR";
+  } else if (finalScore >= 60) {
+    scoreClassification = "PARTICIPAR_COM_CAUTELA";
+  } else if (finalScore >= 40) {
+    scoreClassification = "ARRISCADO";
+  }
+
+  return { finalScore, scoreClassification };
+}
+
+function buildCompactSection(title: string, lines: string[]) {
+  const validLines = normalizeItems(lines, 3, 240);
+  if (validLines.length === 0) {
+    return `${title}\n- NAO LOCALIZADO COM CLAREZA NO EDITAL`;
+  }
+
+  return `${title}\n${validLines.map((line) => `- ${line}`).join("\n")}`;
+}
+
+function buildCompactFullReport(input: {
+  decisionLabel: string;
+  mainReason: string;
+  keyFactors: Array<{
+    factor: string;
+    impact: z.infer<typeof impactEnumSchema>;
+    effectOnDecision: string;
+  }>;
+  criticalRisks: string[];
+  opportunity: {
+    margin: z.infer<typeof opportunityLevelEnumSchema>;
+    competition: z.infer<typeof opportunityLevelEnumSchema>;
+    attractiveness: z.infer<typeof opportunityLevelEnumSchema>;
+  };
+  recommendedAction: string;
+  generalInfo: {
+    objeto: string;
+    orgao: string;
+    modalidade: string;
+    data: string;
+    valorEstimado: string;
+  };
+  executiveSummary: string;
+  finalScore: number;
+  scoreClassification: z.infer<typeof scoreClassificationEnumSchema>;
+  finalSummary: string;
+}) {
+  const scoreLabel =
+    input.scoreClassification === "PARTICIPAR_COM_CAUTELA"
+      ? "PARTICIPAR COM CAUTELA"
+      : input.scoreClassification;
+
+  return [
+    buildCompactSection("1. INFORMACOES GERAIS", [
+      `Objeto: ${input.generalInfo.objeto}`,
+      `Orgao: ${input.generalInfo.orgao}`,
+      `Modalidade/Data: ${input.generalInfo.modalidade} | ${input.generalInfo.data}`,
+      `Valor estimado: ${input.generalInfo.valorEstimado}`
+    ]),
+    buildCompactSection("2. RESUMO INTELIGENTE", [input.executiveSummary]),
+    buildCompactSection("3. SCORE FINAL", [
+      `${input.finalScore}/100`,
+      `Classificacao: ${scoreLabel}`
+    ]),
+    buildCompactSection("4. DECISAO", [
+      `Classificacao: ${input.decisionLabel}`,
+      `Motivo principal: ${input.mainReason}`
+    ]),
+    buildCompactSection(
+      "5. FATORES CHAVE",
+      input.keyFactors.map((item) => `${item.factor} (${item.impact}): ${item.effectOnDecision}`)
+    ),
+    buildCompactSection("6. ALERTAS CRITICOS", input.criticalRisks),
+    buildCompactSection("7. OPORTUNIDADE", [
+      `Margem: ${mapOpportunityLevelLabel(input.opportunity.margin)}`,
+      `Concorrencia: ${mapOpportunityLevelLabel(input.opportunity.competition)}`,
+      `Atratividade: ${mapOpportunityLevelLabel(input.opportunity.attractiveness)}`
+    ]),
+    buildCompactSection("8. ACAO RECOMENDADA", [input.recommendedAction]),
+    buildCompactSection("9. CONCLUSAO FINAL", [input.finalSummary])
+  ].join("\n\n");
 }
 
 function buildAiContext(
@@ -642,6 +670,55 @@ function buildAiContext(
     opportunity: snapshot.opportunity
   };
 
+  const decisionSignalCandidates = [
+    ...highlightedRequirements.map((requirement) => {
+      if (requirement.required && requirement.status === "NOT_MATCHED") {
+        return `Exigencia obrigatoria sem comprovacao: ${requirement.title}`;
+      }
+
+      if (requirement.required && requirement.status === "PENDING") {
+        return `Exigencia obrigatoria pendente de validacao: ${requirement.title}`;
+      }
+
+      if (requirement.warnings.length > 0) {
+        return `Alerta documental: ${requirement.warnings[0]}`;
+      }
+
+      return "";
+    }),
+    ...publicFindings.map((finding) => {
+      if (finding.status === "ALERT") {
+        return `Risco em fonte publica (${finding.source}): ${finding.summary}`;
+      }
+
+      return "";
+    }),
+    ...(snapshot.missingDocuments ?? []).map((item) => `Documento faltante: ${item}`),
+    ...(snapshot.manualReviewItems ?? []).map((item) => `Revisao humana necessaria: ${item}`),
+    opportunityContext
+      ? `Competicao ${opportunityContext.competitionLevel}; recomendacao comercial ${opportunityContext.executiveStatus ?? "manual_review"}`
+      : "",
+    snapshot.opportunity?.estimatedTotalValueCents
+      ? `Valor estimado consolidado: ${formatBrlFromCents(snapshot.opportunity.estimatedTotalValueCents) ?? "nao informado"}`
+      : ""
+  ];
+
+  const decisionSignals = dedupeByMeaning(decisionSignalCandidates, 10, 180).map((signal) => {
+    const normalized = normalizeToken(signal);
+    const highRisk =
+      normalized.includes("faltante") ||
+      normalized.includes("sem comprovacao") ||
+      normalized.includes("alerta") ||
+      normalized.includes("risco");
+    const mediumRisk =
+      normalized.includes("pendente") || normalized.includes("revisao") || normalized.includes("competicao");
+
+    return {
+      signal,
+      impact: highRisk ? "high" : mediumRisk ? "medium" : "low"
+    };
+  });
+
   return {
     analysis: {
       id: analysis.id,
@@ -674,227 +751,385 @@ function buildAiContext(
     highlightedRequirements,
     documentInventory,
     sourceReferences,
-    evidenceCatalog
+    evidenceCatalog,
+    decisionSignals
   };
 }
 
-function buildAiPrompt(
+function normalizeExtractionSignals(payload: ExtractionSignals): ExtractionSignals {
+  return {
+    object_summary: limitText(payload.object_summary, 420) || "Objeto nao localizado com clareza.",
+    technical_complexity: payload.technical_complexity,
+    critical_requirements: dedupeByMeaning(payload.critical_requirements, 12, 220),
+    deadlines: dedupeByMeaning(payload.deadlines, 10, 180),
+    qualification_risks: dedupeByMeaning(payload.qualification_risks, 10, 220),
+    operational_risks: dedupeByMeaning(payload.operational_risks, 10, 220),
+    legal_risks: dedupeByMeaning(payload.legal_risks, 10, 220),
+    targeting_signals: dedupeByMeaning(payload.targeting_signals, 8, 220),
+    estimated_margin: payload.estimated_margin,
+    estimated_competition: payload.estimated_competition
+  };
+}
+
+function buildExtractionPrompt(
   analysis: AnalysisDetail,
   snapshot: ReportSnapshot,
   businessProfile: ReportBusinessProfileContext | null,
-  mode: ReportAiMode
+  mode: ReportAiMode,
+  strictness: PromptStrictness = "STANDARD"
 ) {
-  const context = JSON.stringify(buildAiContext(analysis, snapshot, businessProfile, mode), null, 2);
-  const isAiOnly = mode === "AI_ONLY";
+  const contextData = buildAiContext(analysis, snapshot, businessProfile, mode);
+  const context = JSON.stringify(contextData, null, 2);
+  const strictRetry = strictness === "STRICT_RETRY";
+  const modeLabel =
+    mode === "AI_ONLY"
+      ? "MODE=AI_ONLY: prioritize editable/document evidence; use structured metadata only when needed."
+      : "MODE=DEFAULT: use full structured evidence set.";
 
   return [
-    "SYSTEM ROLE:",
-    "Voce e um motor avancado de analise de licitacoes publicas brasileiras, especialista na Lei 14.133/2021, com foco em decisao empresarial, viabilidade e reducao de riscos.",
-    "Voce atua como analista tecnico, consultor comercial, auditor de habilitacao e especialista em estrategia de participacao.",
-    "",
-    "OBJETIVO:",
-    "Analisar o edital e determinar se vale a pena participar ou nao, sob otica empresarial.",
-    "",
-    "REGRAS GERAIS:",
-    "- NAO invente informacoes. Use somente o contexto enviado.",
-    "- Se faltarem dados, escreva exatamente: NAO LOCALIZADO COM CLAREZA NO EDITAL.",
-    "- Se houver divergencia entre fontes, destacar explicitamente na analise.",
-    "- Foco em decisao pratica, objetiva e acionavel.",
-    "- Responda SOMENTE JSON valido.",
-    "",
-    "PERSONALIZACAO:",
-    "- Considere businessProfile quando existir (cnpj/cnae/palavras-chave) como preferencias oficiais.",
-    "- Se businessProfile estiver ausente, assumir analise generica de mercado.",
-    "- Nao assumir nicho do usuario sem evidencia em businessProfile.",
-    "",
-    "LOGICA DE SCORE (0 a 100):",
-    "- Compatibilidade com o objeto (0-20)",
-    "- Complexidade tecnica (0-15)",
-    "- Exigencias de habilitacao (0-15)",
-    "- Margem potencial (0-20)",
-    "- Concorrencia estimada (0-10)",
-    "- Risco juridico (0-10)",
-    "- Viabilidade operacional/logistica (0-10)",
-    "",
-    "INTERPRETACAO DO SCORE:",
-    "- 80-100 => PARTICIPAR",
-    "- 60-79 => PARTICIPAR_COM_CAUTELA",
-    "- 40-59 => ARRISCADO",
-    "- 0-39 => NAO_PARTICIPAR",
-    "",
-    "DETECCAO AUTOMATICA DE RISCOS (quando houver evidencia):",
-    "- Proposta via e-mail",
-    "- Pregao presencial",
-    "- Exigencias restritivas",
-    "- Possivel direcionamento",
-    "- Falta de clareza no edital",
-    "- Prazos inviaveis",
-    "- Alto risco de inabilitacao",
-    "",
-    "FORMATO OBRIGATORIO DO CAMPO full_report (11 secoes):",
-    "1. INFORMACOES GERAIS",
-    "2. RESUMO INTELIGENTE",
-    "3. SCORE FINAL",
-    "4. DECISAO",
-    "5. ALERTAS CRITICOS",
-    "6. PONTOS DE ATENCAO",
-    "7. ANALISE TECNICA",
-    "8. VIABILIDADE COMERCIAL",
-    "9. ESTRATEGIA",
-    "10. MOTIVOS PARA NAO PARTICIPAR",
-    "11. CONCLUSAO FINAL",
-    "",
-    "JSON OBRIGATORIO:",
+    "You are an internal extraction engine.",
+    "Read the tender content and extract only structured decision-relevant signals.",
+    "Do not generate user-facing analysis.",
+    "Do not explain.",
+    "Do not summarize extensively.",
+    "Return internal JSON only:",
     "{",
-    '  "executive_headline": "titulo curto",',
-    '  "executive_summary": "resumo em ate 5 linhas",',
-    '  "decision_suggested": "PARTICIPAR | PARTICIPAR_COM_RESSALVAS | PARTICIPAR_APENAS_SE_SANAR_PENDENCIAS | PEDIR_ESCLARECIMENTO_ANTES_DE_DECIDIR | NAO_PARTICIPAR",',
-    '  "difficulty_level": "BAIXO | MEDIO | ALTO",',
-    '  "risk_outlook": "leitura objetiva de risco",',
-    '  "recommended_action": "acao imediata recomendada",',
-    '  "general_info": {',
-    '    "objeto": "texto",',
-    '    "orgao": "texto",',
-    '    "modalidade": "texto",',
-    '    "data": "texto",',
-    '    "valor_estimado": "texto"',
-    "  },",
-    '  "final_score": 0,',
-    '  "score_breakdown": {',
-    '    "compatibilidade": 0,',
-    '    "complexidade": 0,',
-    '    "habilitacao": 0,',
-    '    "margem": 0,',
-    '    "concorrencia": 0,',
-    '    "risco_juridico": 0,',
-    '    "operacional": 0',
-    "  },",
-    '  "score_classification": "PARTICIPAR | PARTICIPAR_COM_CAUTELA | ARRISCADO | NAO_PARTICIPAR",',
-    '  "critical_alerts": ["riscos reais"],',
-    '  "points_of_attention": ["itens objetivos"],',
-    '  "technical_analysis": "texto curto",',
-    '  "commercial_viability": "texto curto",',
-    '  "strategy": "texto curto",',
-    '  "non_participation_reasons": ["somente quando aplicavel"],',
-    '  "final_conclusion": "conclusao objetiva final",',
-    '  "evidence_highlights": ["ate 8 evidencias"],',
-    '  "critical_findings": ["ate 10 achados"],',
-    '  "manual_review_focus": ["ate 10 focos"],',
-    '  "appeal_support_points": ["ate 10 fundamentos"],',
-    '  "next_steps": ["ate 10 proximos passos"],',
-    '  "section_analyses": [',
-    "    {",
-    '      "section": "nome da secao",',
-    '      "confidence": 0.0,',
-    '      "summary": "sintese",',
-    '      "evidence": ["E1", "E2"]',
-    "    }",
-    "  ],",
-    '  "caution_note": "nota de cautela",',
-    '  "full_report": "texto final completo com as 11 secoes obrigatorias"',
+    '  "object_summary": "",',
+    '  "technical_complexity": "low | medium | high",',
+    '  "critical_requirements": [],',
+    '  "deadlines": [],',
+    '  "qualification_risks": [],',
+    '  "operational_risks": [],',
+    '  "legal_risks": [],',
+    '  "targeting_signals": [],',
+    '  "estimated_margin": "low | medium | high",',
+    '  "estimated_competition": "low | medium | high"',
     "}",
+    modeLabel,
+    strictRetry
+      ? "STRICT RETRY MODE: remove weak signals, keep only high-impact extraction signals."
+      : "STANDARD MODE: concise extraction.",
     "",
-    isAiOnly
-      ? "MODO AI_ONLY: priorize texto de EDITAL/TERMO/ANEXOS; se faltar texto legivel, use contexto estruturado oficial sem inventar dados."
-      : "MODO DEFAULT: use todo contexto estruturado disponivel.",
-    "",
-    `Contexto do caso (${analysis.kind}):`,
+    `Case context (${analysis.kind}):`,
     context
   ].join("\n");
 }
 
-function buildAiSystemPrompt() {
+function buildExtractionSystemPrompt(strictness: PromptStrictness = "STANDARD") {
   return [
-    "Voce e um especialista senior em licitacoes publicas brasileiras.",
-    "Seu papel e gerar relatorio estrategico orientado a decisao empresarial.",
-    "Nao invente fatos, seja objetivo e priorize risco, viabilidade e proxima acao.",
-    "Quando faltar evidencia, sinalize incerteza explicitamente."
+    "You are an internal extraction engine for Brazilian public procurement.",
+    "Return only structured extraction signals in JSON.",
+    "No commentary, no markdown, no prose outside JSON.",
+    strictness === "STRICT_RETRY"
+      ? "Strict mode: keep only high-impact and non-generic signals."
+      : "Default mode: concise extraction."
   ].join(" ");
 }
 
-async function generateInsightWithOllama(input: {
+function buildDecisionPrompt(input: {
   analysis: AnalysisDetail;
   snapshot: ReportSnapshot;
   businessProfile: ReportBusinessProfileContext | null;
   mode: ReportAiMode;
+  extractedSignals: ExtractionSignals;
+  strictness?: PromptStrictness;
 }) {
+  const strictRetry = input.strictness === "STRICT_RETRY";
+  const decisionContext = {
+    analysis: {
+      id: input.analysis.id,
+      kind: input.analysis.kind,
+      caseName: limitText(input.analysis.caseName, 220),
+      agency: limitText(input.analysis.agency, 180),
+      editalNumber: limitText(input.analysis.editalNumber, 80),
+      sessionDate: input.analysis.sessionDate.toISOString()
+    },
+    mode: input.mode,
+    businessProfile: input.businessProfile
+      ? {
+          cnpj: input.businessProfile.cnpj,
+          companyName: input.businessProfile.companyName,
+          primaryCnaeCode: input.businessProfile.primaryCnaeCode,
+          keywordHints: input.businessProfile.keywordHints.slice(0, 20)
+        }
+      : null,
+    opportunitySignals: {
+      competitionLevel: input.snapshot.opportunity?.competitionLevel ?? null,
+      executiveStatus: input.snapshot.opportunity?.executiveStatus ?? null,
+      estimatedTotalValueLabel: formatBrlFromCents(input.snapshot.opportunity?.estimatedTotalValueCents),
+      missingDocuments: input.snapshot.missingDocuments.slice(0, 12),
+      manualReviewItems: input.snapshot.manualReviewItems.slice(0, 12),
+      criticalFindings: input.snapshot.criticalFindings.slice(0, 12)
+    },
+    extractedSignals: input.extractedSignals
+  };
+
+  return [
+    "You are an executive bid decision engine specialized in Brazilian public procurement.",
+    "You are not a summarizer.",
+    "You are not a general assistant.",
+    "You are evaluated by decision quality.",
+    "Prioritize decision over explanation.",
+    "Too much information is considered an error.",
+    "Only include information that changes the participation decision.",
+    "If more than 10 relevant findings exist, select only the top 5 by business impact.",
+    "Precision is more important than completeness.",
+    "Do not invent legal grounds.",
+    "If uncertain, use conservative and practical judgment.",
+    "",
+    "Return valid JSON only with this exact shape:",
+    "{",
+    '  "decision": "PARTICIPATE | CAUTION | DO_NOT_PARTICIPATE",',
+    '  "main_reason": "string, max 300 chars",',
+    '  "key_factors": [',
+    '    {',
+    '      "factor": "string",',
+    '      "impact": "low | medium | high",',
+    '      "effect_on_decision": "string"',
+    "    }",
+    "  ],",
+    '  "critical_risks": ["string"],',
+    '  "opportunity": {',
+    '    "margin": "high | medium | low",',
+    '    "competition": "high | medium | low",',
+    '    "attractiveness": "high | medium | low"',
+    "  },",
+    '  "recommended_action": "STRONG_ENTRY | CAUTIOUS_ENTRY | ONLY_IF_ADVANTAGE | AVOID",',
+    '  "final_summary": "string, max 500 chars"',
+    "}",
+    "",
+    "Rules:",
+    "- No markdown, no comments, no extra keys.",
+    "- key_factors max 5.",
+    "- No repeated points.",
+    strictRetry
+      ? "- STRICT RETRY: shorten fields aggressively, remove all low-value details."
+      : "- Keep answer concise and decision-focused.",
+    "",
+    "Decision context JSON:",
+    JSON.stringify(decisionContext, null, 2)
+  ].join("\n");
+}
+
+function buildDecisionSystemPrompt(strictness: PromptStrictness = "STANDARD") {
+  return [
+    "You are an executive bid decision engine specialized in Brazilian public procurement.",
+    "You are not a summarizer and not a general assistant.",
+    "Prioritize decision quality over completeness.",
+    "Use only high-impact evidence for participation decision.",
+    strictness === "STRICT_RETRY"
+      ? "Ultra-compact mode enabled: keep only decisive and high-impact findings."
+      : "Compact decision mode enabled."
+  ].join(" ");
+}
+
+function isMeaningfullyDifferent(a: string, b: string) {
+  const na = normalizeToken(a);
+  const nb = normalizeToken(b);
+  if (!na || !nb) {
+    return false;
+  }
+
+  if (na === nb) {
+    return false;
+  }
+
+  const aTokens = new Set(na.split(" ").filter(Boolean));
+  const bTokens = new Set(nb.split(" ").filter(Boolean));
+  const overlap = [...aTokens].filter((token) => bTokens.has(token)).length;
+  const unionSize = new Set([...aTokens, ...bTokens]).size;
+
+  return unionSize > 0 ? overlap / unionSize < 0.78 : false;
+}
+
+function validateDecisionPayload(payload: z.infer<typeof decisionOutputSchema>) {
+  if (!payload.decision) {
+    return { valid: false, reason: "Decision ausente." };
+  }
+
+  if (!Array.isArray(payload.key_factors) || payload.key_factors.length === 0) {
+    return { valid: false, reason: "key_factors vazio." };
+  }
+
+  if (payload.key_factors.length > 5) {
+    return { valid: false, reason: "key_factors excede limite." };
+  }
+
+  if (payload.main_reason.trim().length > 300 || payload.main_reason.trim().length < 20) {
+    return { valid: false, reason: "main_reason fora do tamanho esperado." };
+  }
+
+  if (payload.final_summary.trim().length > 500 || payload.final_summary.trim().length < 30) {
+    return { valid: false, reason: "final_summary fora do tamanho esperado." };
+  }
+
+  if (isGenericOrLowValueText(payload.main_reason) || isGenericOrLowValueText(payload.final_summary)) {
+    return { valid: false, reason: "Texto generico detectado." };
+  }
+
+  return { valid: true as const };
+}
+
+function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: ExtractionSignals) {
+  let keyFactors = payload.key_factors
+    .map((factor) => ({
+      factor: limitText(factor.factor, 140),
+      impact: factor.impact,
+      effect_on_decision: limitText(factor.effect_on_decision, 220)
+    }))
+    .filter(
+      (factor) =>
+        !isGenericOrLowValueText(factor.factor) && !isGenericOrLowValueText(factor.effect_on_decision)
+    )
+    .filter((factor, index, list) => {
+      const normalized = normalizeToken(`${factor.factor} ${factor.effect_on_decision}`);
+      return (
+        normalized.length > 0 &&
+        list.findIndex((item) => normalizeToken(`${item.factor} ${item.effect_on_decision}`) === normalized) ===
+          index
+      );
+    })
+    .slice(0, 5);
+
+  if (keyFactors.length === 0) {
+    const fallbackFactorCandidates = dedupeByMeaning(
+      [
+        ...extractedSignals.critical_requirements,
+        ...extractedSignals.qualification_risks,
+        ...extractedSignals.operational_risks,
+        ...extractedSignals.legal_risks
+      ],
+      5,
+      200
+    );
+    keyFactors = fallbackFactorCandidates.map((factor) => ({
+      factor: limitText(factor, 140),
+      impact: "medium" as const,
+      effect_on_decision: "Validar este ponto antes de confirmar participacao."
+    }));
+  }
+
+  const criticalRisks = dedupeByMeaning(
+    [
+      ...payload.critical_risks,
+      ...extractedSignals.qualification_risks,
+      ...extractedSignals.operational_risks,
+      ...extractedSignals.legal_risks,
+      ...extractedSignals.targeting_signals
+    ],
+    8,
+    200
+  );
+  let mainReason = limitText(payload.main_reason, 300);
+  let finalSummary = limitText(payload.final_summary, 500);
+
+  if (isGenericOrLowValueText(mainReason)) {
+    mainReason = limitText(
+      [
+        extractedSignals.object_summary,
+        extractedSignals.critical_requirements[0],
+        extractedSignals.qualification_risks[0] ?? extractedSignals.operational_risks[0]
+      ]
+        .filter(Boolean)
+        .join(" | "),
+      300
+    );
+  }
+
+  if (isGenericOrLowValueText(finalSummary)) {
+    finalSummary = limitText(
+      `${mainReason}. Acao recomendada: ${payload.recommended_action}.`,
+      500
+    );
+  }
+
+  const cleanedSummary = isMeaningfullyDifferent(mainReason, finalSummary)
+    ? finalSummary
+    : `${finalSummary}. Foco na decisao: ${mainReason}`.slice(0, 500);
+
+  return {
+    decision: payload.decision,
+    main_reason: mainReason,
+    key_factors: keyFactors,
+    critical_risks: criticalRisks,
+    opportunity: payload.opportunity,
+    recommended_action: payload.recommended_action,
+    final_summary: cleanedSummary
+  };
+}
+
+async function runProviderJson<T>(input: {
+  provider: RuntimeAiProvider;
+  analysisId: string;
+  system: string;
+  prompt: string;
+  schema: z.ZodType<T>;
+}): Promise<GeneratedProviderResult<T> | null> {
+  if (input.provider === "gemini") {
+    if (!serverEnv.geminiApiKey) {
+      reportAiLogger.warn("Skipping AI report generation because GEMINI_API_KEY is not configured.", {
+        analysisId: input.analysisId
+      });
+      return null;
+    }
+
+    const result = await generateGeminiJson({
+      baseUrl: serverEnv.GEMINI_BASE_URL,
+      apiKey: serverEnv.geminiApiKey,
+      model: serverEnv.GEMINI_MODEL,
+      system: input.system,
+      prompt: input.prompt,
+      schema: input.schema,
+      timeoutMs: reportGeminiTimeoutMs,
+      maxTokens: reportContextMaxOutputTokens
+    });
+
+    return {
+      provider: "gemini",
+      model: result.model,
+      data: result.data
+    };
+  }
+
+  if (input.provider === "groq") {
+    if (!serverEnv.groqApiKey) {
+      reportAiLogger.warn("Skipping AI report generation because GROQ_API_KEY is not configured.", {
+        analysisId: input.analysisId
+      });
+      return null;
+    }
+
+    const result = await generateGroqJson({
+      baseUrl: serverEnv.GROQ_BASE_URL,
+      apiKey: serverEnv.groqApiKey,
+      model: serverEnv.GROQ_MODEL,
+      system: input.system,
+      prompt: input.prompt,
+      schema: input.schema,
+      timeoutMs: reportGroqTimeoutMs,
+      maxTokens: reportContextMaxOutputTokens
+    });
+
+    return {
+      provider: "groq",
+      model: result.model,
+      data: result.data
+    };
+  }
+
   const result = await generateOllamaJson({
     baseUrl: serverEnv.OLLAMA_BASE_URL,
     model: serverEnv.OLLAMA_MODEL,
-    system: buildAiSystemPrompt(),
-    prompt: buildAiPrompt(input.analysis, input.snapshot, input.businessProfile, input.mode),
-    schema: aiPayloadSchema,
+    system: input.system,
+    prompt: input.prompt,
+    schema: input.schema,
     timeoutMs: reportOllamaTimeoutMs,
     keepAlive: serverEnv.OLLAMA_KEEP_ALIVE,
     maxTokens: reportContextMaxOutputTokens
   });
 
   return {
-    provider: "ollama" as const,
-    model: result.model,
-    data: result.data
-  };
-}
-
-async function generateInsightWithGemini(input: {
-  analysis: AnalysisDetail;
-  snapshot: ReportSnapshot;
-  businessProfile: ReportBusinessProfileContext | null;
-  mode: ReportAiMode;
-}) {
-  if (!serverEnv.geminiApiKey) {
-    reportAiLogger.warn("Skipping AI report generation because GEMINI_API_KEY is not configured.", {
-      analysisId: input.analysis.id
-    });
-
-    return null;
-  }
-
-  const result = await generateGeminiJson({
-    baseUrl: serverEnv.GEMINI_BASE_URL,
-    apiKey: serverEnv.geminiApiKey,
-    model: serverEnv.GEMINI_MODEL,
-    system: buildAiSystemPrompt(),
-    prompt: buildAiPrompt(input.analysis, input.snapshot, input.businessProfile, input.mode),
-    schema: aiPayloadSchema,
-    timeoutMs: reportGeminiTimeoutMs,
-    maxTokens: reportContextMaxOutputTokens
-  });
-
-  return {
-    provider: "gemini" as const,
-    model: result.model,
-    data: result.data
-  };
-}
-
-async function generateInsightWithGroq(input: {
-  analysis: AnalysisDetail;
-  snapshot: ReportSnapshot;
-  businessProfile: ReportBusinessProfileContext | null;
-  mode: ReportAiMode;
-}) {
-  if (!serverEnv.groqApiKey) {
-    reportAiLogger.warn("Skipping AI report generation because GROQ_API_KEY is not configured.", {
-      analysisId: input.analysis.id
-    });
-
-    return null;
-  }
-
-  const result = await generateGroqJson({
-    baseUrl: serverEnv.GROQ_BASE_URL,
-    apiKey: serverEnv.groqApiKey,
-    model: serverEnv.GROQ_MODEL,
-    system: buildAiSystemPrompt(),
-    prompt: buildAiPrompt(input.analysis, input.snapshot, input.businessProfile, input.mode),
-    schema: aiPayloadSchema,
-    timeoutMs: reportGroqTimeoutMs,
-    maxTokens: reportContextMaxOutputTokens
-  });
-
-  return {
-    provider: "groq" as const,
+    provider: "ollama",
     model: result.model,
     data: result.data
   };
@@ -939,78 +1174,288 @@ export async function generateAiReportInsight(input: {
 
   for (const provider of uniqueProviderOrder) {
     try {
-      const generated =
-        provider === "gemini"
-          ? await generateInsightWithGemini({
-              ...input,
-              mode: input.mode ?? "DEFAULT"
-            })
-          : provider === "groq"
-            ? await generateInsightWithGroq({
-                ...input,
-                mode: input.mode ?? "DEFAULT"
-              })
-            : await generateInsightWithOllama({
-                ...input,
-                mode: input.mode ?? "DEFAULT"
-              });
+      const strictnessOrder: PromptStrictness[] = ["STANDARD", "STRICT_RETRY"];
 
-      if (!generated) {
-        continue;
+      for (const strictness of strictnessOrder) {
+        const mode = input.mode ?? "DEFAULT";
+
+        const extracted = await runProviderJson({
+          provider,
+          analysisId: input.analysis.id,
+          system: buildExtractionSystemPrompt(strictness),
+          prompt: buildExtractionPrompt(
+            input.analysis,
+            input.snapshot,
+            input.businessProfile,
+            mode,
+            strictness
+          ),
+          schema: extractionSignalsSchema
+        });
+
+        if (!extracted) {
+          continue;
+        }
+
+        const extractedSignals = normalizeExtractionSignals(extracted.data);
+
+        const generated = await runProviderJson({
+          provider,
+          analysisId: input.analysis.id,
+          system: buildDecisionSystemPrompt(strictness),
+          prompt: buildDecisionPrompt({
+            analysis: input.analysis,
+            snapshot: input.snapshot,
+            businessProfile: input.businessProfile,
+            mode,
+            extractedSignals,
+            strictness
+          }),
+          schema: decisionOutputSchema
+        });
+
+        if (!generated) {
+          continue;
+        }
+
+        const normalizedPayload = normalizeDecisionPayload(generated.data, extractedSignals);
+        const quality = validateDecisionPayload(normalizedPayload);
+
+        if (!quality.valid) {
+          reportAiLogger.warn("AI decision payload failed quality validation.", {
+            analysisId: input.analysis.id,
+            provider,
+            strictness,
+            reason: quality.reason
+          });
+
+          if (strictness === "STRICT_RETRY") {
+            throw new AppError({
+              message: "A resposta da IA voltou generica ou fora do padrao decisorio.",
+              code: "AI_REPORT_INVALID_PAYLOAD",
+              statusCode: 502,
+              exposeMessage: true
+            });
+          }
+
+          continue;
+        }
+
+        const decisionSuggested = mapDecisionLabel(normalizedPayload.decision);
+        const recommendedAction = mapRecommendedActionLabel(normalizedPayload.recommended_action);
+        const highImpactFactors = normalizedPayload.key_factors.filter(
+          (factor) => factor.impact === "high"
+        ).length;
+        const scoreMeta = classifyScore({
+          decision: normalizedPayload.decision,
+          opportunity: normalizedPayload.opportunity,
+          highImpactFactors,
+          criticalRisks: normalizedPayload.critical_risks.length
+        });
+        const finalScore = scoreMeta.finalScore;
+        const scoreClassification = scoreMeta.scoreClassification;
+        const objectSummary =
+          limitText(extractedSignals.object_summary, 420) ||
+          limitText(input.snapshot.opportunity?.procurementObject, 420) ||
+          limitText(input.analysis.caseName, 420);
+        const valueLabel =
+          formatBrlFromCents(input.snapshot.opportunity?.estimatedTotalValueCents) ??
+          "NAO LOCALIZADO COM CLAREZA NO EDITAL";
+        const generalInfo = {
+          objeto: objectSummary || "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+          orgao: limitText(input.analysis.agency, 180) || "NAO LOCALIZADO COM CLAREZA NO EDITAL",
+          modalidade:
+            input.analysis.kind === "OPPORTUNITY_SCOUT" ? "Oportunidade" : "Analise documental",
+          data: input.analysis.sessionDate.toLocaleString("pt-BR"),
+          valorEstimado: valueLabel
+        };
+
+        const criticalAlerts = dedupeByMeaning(normalizedPayload.critical_risks, 8, 200);
+        const pointsOfAttention = dedupeByMeaning(
+          normalizedPayload.key_factors.map(
+            (factor) => `${factor.factor}: ${factor.effect_on_decision}`
+          ),
+          5,
+          220
+        );
+        const executiveHeadline = limitText(
+          `${decisionSuggested} | ${recommendedAction}`,
+          110
+        );
+        const executiveSummary = limitText(normalizedPayload.final_summary, 500);
+        const riskOutlook = limitText(normalizedPayload.main_reason, 240);
+        const technicalAnalysis = limitText(
+          normalizedPayload.key_factors
+            .filter((factor) => factor.impact !== "low")
+            .map((factor) => `${factor.factor}: ${factor.effect_on_decision}`)
+            .join(" | "),
+          520
+        );
+        const commercialViability = limitText(
+          `Margem ${mapOpportunityLevelLabel(normalizedPayload.opportunity.margin)}, atratividade ${mapOpportunityLevelLabel(normalizedPayload.opportunity.attractiveness)}, concorrencia ${mapOpportunityLevelLabel(normalizedPayload.opportunity.competition)}.`,
+          520
+        );
+        const strategy = limitText(recommendedAction, 520);
+        const nonParticipationReasons =
+          normalizedPayload.decision === "DO_NOT_PARTICIPATE"
+            ? dedupeByMeaning(
+                [
+                  ...normalizedPayload.critical_risks,
+                  ...normalizedPayload.key_factors.map((factor) => factor.effect_on_decision)
+                ],
+                5,
+                220
+              )
+            : [];
+        const finalConclusion = limitText(normalizedPayload.final_summary, 420);
+        const evidenceHighlights = dedupeByMeaning(
+          normalizedPayload.key_factors.map((factor) => factor.factor),
+          5,
+          180
+        );
+        const criticalFindings = criticalAlerts;
+        const manualReviewFocus = dedupeByMeaning(
+          normalizedPayload.key_factors
+            .filter((factor) => factor.impact !== "low")
+            .map((factor) => factor.factor),
+          5,
+          180
+        );
+        const appealSupportPoints = dedupeByMeaning(
+          normalizedPayload.critical_risks,
+          5,
+          180
+        );
+        const nextSteps = dedupeByMeaning(
+          [recommendedAction, ...normalizedPayload.key_factors.map((factor) => factor.effect_on_decision)],
+          5,
+          180
+        );
+
+        const scoreBreakdown = {
+          compatibilidade:
+            normalizedPayload.decision === "PARTICIPATE"
+              ? 18
+              : normalizedPayload.decision === "CAUTION"
+                ? 12
+                : 6,
+          complexidade:
+            normalizedPayload.opportunity.competition === "high"
+              ? 6
+              : normalizedPayload.opportunity.competition === "medium"
+                ? 9
+                : 12,
+          habilitacao: Math.max(3, 15 - Math.min(criticalAlerts.length, 6) * 2),
+          margem:
+            normalizedPayload.opportunity.margin === "high"
+              ? 18
+              : normalizedPayload.opportunity.margin === "medium"
+                ? 12
+                : 6,
+          concorrencia:
+            normalizedPayload.opportunity.competition === "high"
+              ? 3
+              : normalizedPayload.opportunity.competition === "medium"
+                ? 6
+                : 9,
+          riscoJuridico: Math.max(2, 10 - Math.min(criticalAlerts.length, 4) * 2),
+          operacional:
+            normalizedPayload.opportunity.attractiveness === "high"
+              ? 8
+              : normalizedPayload.opportunity.attractiveness === "medium"
+                ? 6
+                : 4
+        };
+
+        const sectionAnalyses = normalizedPayload.key_factors.map((factor, index) => ({
+          section: `Fator ${index + 1}`,
+          confidence: factor.impact === "high" ? 0.82 : factor.impact === "medium" ? 0.7 : 0.58,
+          summary: factor.effect_on_decision,
+          evidence: [factor.factor]
+        }));
+
+        const compactFullReport = buildCompactFullReport({
+          decisionLabel: decisionSuggested,
+          mainReason: normalizedPayload.main_reason,
+          keyFactors: normalizedPayload.key_factors.map((factor) => ({
+            factor: factor.factor,
+            impact: factor.impact,
+            effectOnDecision: factor.effect_on_decision
+          })),
+          criticalRisks: criticalAlerts,
+          opportunity: normalizedPayload.opportunity,
+          recommendedAction,
+          generalInfo,
+          executiveSummary,
+          finalScore,
+          scoreClassification,
+          finalSummary: normalizedPayload.final_summary
+        });
+
+        const difficultyLevel =
+          normalizedPayload.opportunity.competition === "high" || criticalAlerts.length >= 4
+            ? "ALTO"
+            : normalizedPayload.opportunity.competition === "medium" || criticalAlerts.length >= 2
+              ? "MEDIO"
+              : "BAIXO";
+
+        return {
+          provider: generated.provider,
+          model: generated.model,
+          generatedAt: new Date().toISOString(),
+          executiveHeadline,
+          executiveSummary,
+          fullReport: compactFullReport,
+          decisionSuggested,
+          difficultyLevel,
+          riskOutlook,
+          recommendedAction,
+          generalInfo,
+          finalScore,
+          scoreBreakdown,
+          scoreClassification,
+          criticalAlerts,
+          pointsOfAttention,
+          technicalAnalysis,
+          commercialViability,
+          strategy,
+          nonParticipationReasons,
+          finalConclusion,
+          evidenceHighlights,
+          criticalFindings,
+          manualReviewFocus,
+          appealSupportPoints,
+          nextSteps,
+          sectionAnalyses,
+          cautionNote:
+            "Analise sintetica para decisao rapida. Confirmar anexos e edital oficial antes de protocolar proposta.",
+          decisionEngine: {
+            decision: normalizedPayload.decision,
+            mainReason: normalizedPayload.main_reason,
+            keyFactors: normalizedPayload.key_factors.map((factor) => ({
+              factor: factor.factor,
+              impact: factor.impact,
+              effectOnDecision: factor.effect_on_decision
+            })),
+            criticalRisks: normalizedPayload.critical_risks,
+            opportunity: normalizedPayload.opportunity,
+            recommendedAction: normalizedPayload.recommended_action,
+            finalSummary: normalizedPayload.final_summary
+          },
+          extractedSignals: {
+            objectSummary: extractedSignals.object_summary,
+            technicalComplexity: extractedSignals.technical_complexity,
+            criticalRequirements: extractedSignals.critical_requirements,
+            deadlines: extractedSignals.deadlines,
+            qualificationRisks: extractedSignals.qualification_risks,
+            operationalRisks: extractedSignals.operational_risks,
+            legalRisks: extractedSignals.legal_risks,
+            targetingSignals: extractedSignals.targeting_signals,
+            estimatedMargin: extractedSignals.estimated_margin,
+            estimatedCompetition: extractedSignals.estimated_competition
+          }
+        };
       }
-
-      const sectionAnalyses = normalizeSectionAnalyses(generated.data.section_analyses);
-
-      return {
-        provider: generated.provider,
-        model: generated.model,
-        generatedAt: new Date().toISOString(),
-        executiveHeadline: generated.data.executive_headline.trim(),
-        executiveSummary: generated.data.executive_summary.trim(),
-        fullReport: generated.data.full_report.trim(),
-        decisionSuggested: mapDecisionLabel(generated.data.decision_suggested),
-        difficultyLevel: generated.data.difficulty_level,
-        riskOutlook: generated.data.risk_outlook.trim(),
-        recommendedAction: generated.data.recommended_action.trim(),
-        generalInfo: {
-          objeto: generated.data.general_info.objeto.trim(),
-          orgao: generated.data.general_info.orgao.trim(),
-          modalidade: generated.data.general_info.modalidade.trim(),
-          data: generated.data.general_info.data.trim(),
-          valorEstimado: generated.data.general_info.valor_estimado.trim()
-        },
-        finalScore: Math.max(0, Math.min(100, Math.round(generated.data.final_score))),
-        scoreBreakdown: {
-          compatibilidade: generated.data.score_breakdown.compatibilidade,
-          complexidade: generated.data.score_breakdown.complexidade,
-          habilitacao: generated.data.score_breakdown.habilitacao,
-          margem: generated.data.score_breakdown.margem,
-          concorrencia: generated.data.score_breakdown.concorrencia,
-          riscoJuridico: generated.data.score_breakdown.risco_juridico,
-          operacional: generated.data.score_breakdown.operacional
-        },
-        scoreClassification: generated.data.score_classification,
-        criticalAlerts: normalizeItems(generated.data.critical_alerts, 12),
-        pointsOfAttention: normalizeItems(generated.data.points_of_attention, 12),
-        technicalAnalysis: generated.data.technical_analysis.trim(),
-        commercialViability: generated.data.commercial_viability.trim(),
-        strategy: generated.data.strategy.trim(),
-        nonParticipationReasons: normalizeItems(generated.data.non_participation_reasons, 12),
-        finalConclusion: generated.data.final_conclusion.trim(),
-        evidenceHighlights: normalizeItems(generated.data.evidence_highlights, 8),
-        criticalFindings: normalizeItems(generated.data.critical_findings, 10),
-        manualReviewFocus: normalizeItems(generated.data.manual_review_focus, 10),
-        appealSupportPoints: normalizeItems(generated.data.appeal_support_points, 10),
-        nextSteps: normalizeItems(generated.data.next_steps, 10),
-        sectionAnalyses:
-          sectionAnalyses.length > 0
-            ? sectionAnalyses
-            : buildFallbackSectionAnalyses({
-                fullReport: generated.data.full_report.trim(),
-                evidenceHighlights: generated.data.evidence_highlights
-              }),
-        cautionNote: generated.data.caution_note.trim()
-      };
     } catch (error) {
       attemptErrors.push({ provider, error });
       reportAiLogger.warn("Failed to generate AI report insight with provider attempt.", {

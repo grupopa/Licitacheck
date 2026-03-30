@@ -1176,9 +1176,9 @@ export function RadarOpportunitiesPanel() {
 
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-      <Card className="surface-strong xl:sticky xl:top-20 xl:h-fit">
-        <CardContent className="space-y-3 pt-4">
+      <div className="grid items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+      <Card className="surface-strong self-start xl:sticky xl:top-20 xl:h-fit">
+        <CardContent className="space-y-3 pt-2">
           <div className="space-y-1">
             {filterMenu.map((item) => {
               const Icon = item.icon;
@@ -1779,19 +1779,10 @@ export function RadarOpportunitiesPanel() {
                     {formatRadarCardObject(item)}
                   </Link>
 
-                  <p
-                    className={cn(
-                      "mt-2 line-clamp-1 text-xs uppercase tracking-[0.08em]",
-                      "text-slate-500"
-                    )}
-                  >
-                    {item.agency || "Orgao nao informado"}
-                  </p>
-
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 text-[12px]",
+                        "inline-flex items-center gap-1 text-sm font-medium",
                         "text-slate-700"
                       )}
                     >

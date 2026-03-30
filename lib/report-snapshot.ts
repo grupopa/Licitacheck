@@ -59,7 +59,44 @@ export const aiReportInsightSchema = z.object({
   commercialViability: z.string().min(1).optional(),
   strategy: z.string().min(1).optional(),
   nonParticipationReasons: z.array(z.string()).optional(),
-  finalConclusion: z.string().min(1).optional()
+  finalConclusion: z.string().min(1).optional(),
+  decisionEngine: z
+    .object({
+      decision: z.enum(["PARTICIPATE", "CAUTION", "DO_NOT_PARTICIPATE"]),
+      mainReason: z.string().min(1),
+      keyFactors: z
+        .array(
+          z.object({
+            factor: z.string().min(1),
+            impact: z.enum(["low", "medium", "high"]),
+            effectOnDecision: z.string().min(1)
+          })
+        )
+        .max(5),
+      criticalRisks: z.array(z.string()),
+      opportunity: z.object({
+        margin: z.enum(["high", "medium", "low"]),
+        competition: z.enum(["high", "medium", "low"]),
+        attractiveness: z.enum(["high", "medium", "low"])
+      }),
+      recommendedAction: z.enum(["STRONG_ENTRY", "CAUTIOUS_ENTRY", "ONLY_IF_ADVANTAGE", "AVOID"]),
+      finalSummary: z.string().min(1)
+    })
+    .optional(),
+  extractedSignals: z
+    .object({
+      objectSummary: z.string().min(1),
+      technicalComplexity: z.enum(["high", "medium", "low"]),
+      criticalRequirements: z.array(z.string()),
+      deadlines: z.array(z.string()),
+      qualificationRisks: z.array(z.string()),
+      operationalRisks: z.array(z.string()),
+      legalRisks: z.array(z.string()),
+      targetingSignals: z.array(z.string()),
+      estimatedMargin: z.enum(["high", "medium", "low"]),
+      estimatedCompetition: z.enum(["high", "medium", "low"])
+    })
+    .optional()
 });
 
 export const reportSnapshotSchema = z.object({
