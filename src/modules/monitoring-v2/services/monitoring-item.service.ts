@@ -1,4 +1,4 @@
-import type { MonitoringAlertChannel, MonitoringItemPriority, MonitoringItemStatus } from "@prisma/client";
+import { Prisma, type MonitoringAlertChannel, type MonitoringItemPriority, type MonitoringItemStatus } from "@prisma/client";
 
 import { getPortalById, portalCatalog } from "@/src/config/portal-catalog";
 import { detectPortalFromUrl } from "@/src/modules/monitoring-v2/engine/portal-detection";
@@ -10,9 +10,7 @@ import { AppError } from "@/server/errors/app-error";
 
 export async function listPortalCards(userId: string) {
   const connections = await prisma.monitoringConnection.findMany({
-    where: {
-      userId
-    },
+    where: { userId },
     select: {
       id: true,
       portal: true,
@@ -28,19 +26,16 @@ export async function listPortalCards(userId: string) {
     by: ["portal"],
     where: {
       userId,
-      status: {
-        in: ["ACTIVE", "PAUSED", "ERROR", "EXPIRED"]
-      }
+      status: { in: ["ACTIVE", "PAUSED", "ERROR", "EXPIRED"] }
     },
-    _count: {
-      _all: true
-    }
+    _count: { _all: true }
   });
 
   const itemMap = new Map(itemsByPortal.map((row) => [row.portal, row._count._all]));
 
   return portalCatalog.map((portal) => {
     const connection = connections.find((entry) => entry.portal === portal.id);
+
     return {
       portal,
       connection: connection
@@ -63,7 +58,7 @@ export async function listMonitoringItems(input: {
   status?: MonitoringItemStatus | "ALL";
   portal?: string;
 }) {
-  const where: Parameters<typeof prisma.monitoringItem.findMany>[0]["where"] = {
+  const where: Prisma.MonitoringItemWhereInput = {
     userId: input.userId
   };
 
@@ -118,6 +113,7 @@ export async function listMonitoringItems(input: {
 
 export async function detectPortalForMonitoringUrl(url: string) {
   const detection = detectPortalFromUrl(url);
+
   return {
     portal: detection.portal,
     confidence: detection.confidence,
@@ -136,6 +132,7 @@ export async function createMonitoringItem(input: {
   userContext: MonitoringUserContext;
 }) {
   const sourceUrl = input.sourceUrl.trim();
+
   if (!sourceUrl) {
     throw new AppError({
       message: "Informe um link valido para monitoramento.",
@@ -153,13 +150,9 @@ export async function createMonitoringItem(input: {
     where: {
       userId: input.userId,
       portal: portal.id,
-      status: {
-        in: ["ACTIVE", "PAUSED"]
-      }
+      status: { in: ["ACTIVE", "PAUSED"] }
     },
-    orderBy: {
-      updatedAt: "desc"
-    },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       portal: true,
@@ -179,6 +172,7 @@ export async function createMonitoringItem(input: {
   }
 
   const strategy = resolvePortalMonitoringStrategy(portal);
+
   const bootstrap = await strategy.bootstrapFromUrl({
     portal,
     sourceUrl,
@@ -206,7 +200,7 @@ export async function createMonitoringItem(input: {
           : ["INAPP"],
       lastCursor: bootstrap.cursor,
       fingerprint: bootstrap.fingerprint,
-      metadataJson: bootstrap.metadata ?? undefined,
+      metadataJson: bootstrap.metadata ? (bootstrap.metadata as Prisma.InputJsonValue) : undefined,
       nextPollAt: new Date()
     },
     select: {
@@ -224,10 +218,11 @@ export async function patchMonitoringItem(input: {
   priority?: MonitoringItemPriority;
   alertChannels?: MonitoringAlertChannel[];
 }) {
-  const data: Parameters<typeof prisma.monitoringItem.updateMany>[0]["data"] = {};
+  const data: Prisma.MonitoringItemUpdateManyMutationInput = {};
 
   if (input.status) {
     data.status = input.status;
+
     if (input.status === "ACTIVE") {
       data.nextPollAt = new Date();
     }
@@ -261,4 +256,3 @@ export async function removeMonitoringItem(input: {
     }
   });
 }
-

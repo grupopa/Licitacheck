@@ -589,9 +589,19 @@ async function collectByProvider(input: {
     const config = decryptMonitoringConfig(connection.configEncrypted);
 
     try {
+      const safeConnection = {
+        ...connection,
+        status:
+          connection.status === "ACTIVE" ||
+          connection.status === "PAUSED" ||
+          connection.status === "ERROR"
+            ? connection.status
+            : "ERROR"
+      };
+
       const collected = await provider.collect({
         user: input.user,
-        connection,
+        connection: safeConnection,
         config,
         options: {
           maxEvents: input.maxEvents,
