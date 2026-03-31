@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  CircleAlert,
   FileSearch,
   ShieldAlert,
   TriangleAlert
@@ -53,28 +54,41 @@ export default async function AnalysisDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const company = analysis.companyCheck;
+
   const warningSources = analysis.publicSourceChecks.filter(
     (source) => source.status === "ALERT" || source.status === "RESTRICTED"
   );
+
   const pendingDocumentRead = analysis.uploadedDocuments.filter(
     (document) => document.extractionStatus !== "EXTRACTED" || document.unreadable
   ).length;
+
   const nonCompliantCount = analysis.extractedRequirements.filter(
     (requirement) => requirement.requirementMatch?.status === "NON_COMPLIANT"
   ).length;
 
+  const redFlagsCount = company?.redFlags.length ?? 0;
+
+  const decisionSummary = buildDecisionSummary({
+    risk: analysis.overallRisk,
+    warningSources: warningSources.length,
+    pendingDocumentRead,
+    nonCompliantCount,
+    redFlagsCount
+  });
+
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Avaliar"
+        eyebrow="Avaliar concorrente"
         title={analysis.caseName}
-        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessao ${formatDateTime(analysis.sessionDate)}`}
+        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${formatDateTime(analysis.sessionDate)}`}
         actions={
           <>
             <Button asChild variant="outline" className="border-[#E5E7EB]">
               <Link href={"/analyses" as Route} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
-                Voltar para analises
+                Voltar para análises
               </Link>
             </Button>
             <RerunAnalysisButton analysisId={analysis.id} size="default" />
@@ -82,11 +96,11 @@ export default async function AnalysisDetailPage({ params }: Params) {
         }
       />
 
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_360px]">
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_380px]">
         <div className="space-y-4">
           <SectionCard
-            title="Visao forense do concorrente"
-            subtitle="Leitura cadastral e sinais para auditoria de CNPJ."
+            title="Resumo executivo"
+            subtitle="Leitura rápida para decidir o próximo passo."
           >
             <div className="space-y-4">
               <div className="flex flex-wrap gap-2">
@@ -94,11 +108,47 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 <StatusBadge status={analysis.overallRisk} />
               </div>
 
+              <DecisionPanel
+                title={decisionSummary.title}
+                description={decisionSummary.description}
+                tone={decisionSummary.tone}
+              />
+
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                <KpiTile
+                  label="Fontes com alerta"
+                  value={String(warningSources.length)}
+                  tone={warningSources.length > 0 ? "warn" : "neutral"}
+                />
+                <KpiTile
+                  label="Leitura pendente"
+                  value={String(pendingDocumentRead)}
+                  tone={pendingDocumentRead > 0 ? "warn" : "neutral"}
+                />
+                <KpiTile
+                  label="Não conformes"
+                  value={String(nonCompliantCount)}
+                  tone={nonCompliantCount > 0 ? "danger" : "neutral"}
+                />
+                <KpiTile
+                  label="Red flags"
+                  value={String(redFlagsCount)}
+                  tone={redFlagsCount > 0 ? "danger" : "neutral"}
+                />
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Visão forense do concorrente"
+            subtitle="Leitura cadastral e sinais para auditoria de CNPJ."
+          >
+            <div className="space-y-4">
               <div className="grid gap-3 md:grid-cols-2">
                 <InfoBlock
                   icon={Building2}
-                  label="Razao social"
-                  value={company?.companyName ?? "Nao localizado"}
+                  label="Razão social"
+                  value={company?.companyName ?? "Não localizado"}
                 />
                 <InfoBlock
                   icon={FileSearch}
@@ -107,8 +157,8 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 />
                 <InfoBlock
                   icon={ShieldAlert}
-                  label="Situacao cadastral"
-                  value={company?.registrationStatus ?? "Nao informada"}
+                  label="Situação cadastral"
+                  value={company?.registrationStatus ?? "Não informada"}
                 />
                 <InfoBlock
                   icon={TriangleAlert}
@@ -121,46 +171,48 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 title="Resumo empresarial"
                 value={
                   company?.riskSummary ??
-                  "Nao ha resumo consolidado. Reexecute a consulta para atualizar sinais do CNPJ."
+                  "Não há resumo consolidado. Reexecute a consulta para atualizar sinais do CNPJ."
                 }
               />
 
               <TextBlock
-                title="Observacoes do caso"
-                value={analysis.notes ?? "Sem observacoes adicionais registradas."}
+                title="Observações do caso"
+                value={analysis.notes ?? "Sem observações adicionais registradas."}
               />
             </div>
           </SectionCard>
 
           <SectionCard
-            title="Sinais encontrados na documentacao"
-            subtitle="Alertas relevantes para challenge, diligencia e tomada de decisao."
+            title="Sinais encontrados na documentação"
+            subtitle="Alertas relevantes para challenge, diligência e tomada de decisão."
           >
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-[#0B0F1A]">Red flags</p>
+
                 {company?.redFlags.length ? (
                   <ul className="space-y-2">
                     {company.redFlags.map((flag) => (
                       <li
                         key={flag}
-                        className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]"
+                        className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm leading-6 text-[#991B1B]"
                       >
                         {flag}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
-                    Nenhum red flag adicional registrado ate agora.
+                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-sm text-[#475467]">
+                    Nenhum red flag adicional registrado até agora.
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[#0B0F1A]">Fontes publicas consultadas</p>
+                <p className="text-sm font-semibold text-[#0B0F1A]">Fontes públicas consultadas</p>
+
                 {analysis.publicSourceChecks.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-sm text-[#475467]">
                     Nenhuma fonte consolidada nesta rodada.
                   </p>
                 ) : (
@@ -168,12 +220,16 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     {analysis.publicSourceChecks.map((source) => (
                       <article
                         key={source.id}
-                        className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3"
+                        className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#0B0F1A]">{source.source}</p>
-                            <p className="mt-1 text-sm text-[#475467]">{source.summary}</p>
+                            <p className="text-sm font-semibold text-[#0B0F1A]">
+                              {source.source}
+                            </p>
+                            <p className="mt-1 text-sm leading-6 text-[#475467]">
+                              {source.summary}
+                            </p>
                           </div>
                           <StatusBadge status={source.status} />
                         </div>
@@ -189,43 +245,96 @@ export default async function AnalysisDetailPage({ params }: Params) {
         <div className="space-y-4">
           <SectionCard
             title="Painel de risco"
-            subtitle="Indicadores para revisar o caso como auditoria."
+            subtitle="Indicadores centrais para revisar o caso."
           >
             <div className="space-y-3">
               <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
-              <KpiTile label="Fontes com alerta/restricao" value={String(warningSources.length)} />
-              <KpiTile label="Leitura documental pendente" value={String(pendingDocumentRead)} />
-              <KpiTile label="Requisitos nao conformes" value={String(nonCompliantCount)} />
+              <QuickMetric
+                label="Fontes com alerta/restrição"
+                value={String(warningSources.length)}
+              />
+              <QuickMetric
+                label="Leitura documental pendente"
+                value={String(pendingDocumentRead)}
+              />
+              <QuickMetric
+                label="Requisitos não conformes"
+                value={String(nonCompliantCount)}
+              />
+              <QuickMetric label="Red flags" value={String(redFlagsCount)} />
             </div>
           </SectionCard>
 
           <SectionCard
-            title="Encaminhamento"
-            subtitle="Proxima acao recomendada para o time."
+            title="Próxima ação recomendada"
+            subtitle="Encaminhamento operacional do caso."
           >
             <div className="space-y-3">
-              <p className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
-                Priorize a revisao dos itens nao conformes, valide red flags em fontes oficiais e
-                consolide notas antes de emitir recomendacao final.
+              <p className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4 text-sm leading-6 text-[#475467]">
+                {decisionSummary.nextAction}
               </p>
+
               <Button asChild variant="outline" className="w-full border-[#E5E7EB]">
                 <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-                  Abrir relatorio executivo
+                  Abrir relatório executivo
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
+            </div>
+          </SectionCard>
+
+          <SectionCard
+            title="Leitura rápida"
+            subtitle="Contexto resumido do caso."
+          >
+            <div className="space-y-3">
+              <QuickMetric label="Órgão" value={analysis.agency} />
+              <QuickMetric label="Edital" value={analysis.editalNumber} />
+              <QuickMetric
+                label="Sessão"
+                value={formatDateTime(analysis.sessionDate)}
+              />
             </div>
           </SectionCard>
         </div>
       </div>
 
       <SectionCard
-        title="Evidencias, checklist e trilha de auditoria"
-        subtitle="Use as abas para documentos, requisitos, conformidade, assistente e relatorio."
+        title="Evidências, checklist e trilha de auditoria"
+        subtitle="Use as abas para documentos, requisitos, conformidade, assistente e relatório."
       >
         <AnalysisDetailTabs analysis={analysis} />
       </SectionCard>
     </WorkspacePage>
+  );
+}
+
+function DecisionPanel({
+  title,
+  description,
+  tone
+}: {
+  title: string;
+  description: string;
+  tone: "good" | "warn" | "danger";
+}) {
+  const toneClasses =
+    tone === "good"
+      ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+      : tone === "warn"
+        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+        : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
+
+  return (
+    <div className={`rounded-2xl border px-4 py-4 ${toneClasses}`}>
+      <div className="flex items-start gap-3">
+        <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
+        <div>
+          <p className="text-sm font-semibold">{title}</p>
+          <p className="mt-1 text-sm leading-6">{description}</p>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -239,10 +348,12 @@ function InfoBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3">
+    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4">
       <div className="flex items-center gap-2 text-[#475467]">
         <Icon className="h-4 w-4 text-[#2563EB]" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+          {label}
+        </p>
       </div>
       <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{value}</p>
     </div>
@@ -257,8 +368,10 @@ function TextBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{title}</p>
+    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+        {title}
+      </p>
       <p className="mt-2 text-sm leading-6 text-[#475467]">{value}</p>
     </div>
   );
@@ -266,15 +379,43 @@ function TextBlock({
 
 function KpiTile({
   label,
+  value,
+  tone = "neutral"
+}: {
+  label: string;
+  value: string;
+  tone?: "neutral" | "warn" | "danger";
+}) {
+  const valueClass =
+    tone === "danger"
+      ? "text-[#DC2626]"
+      : tone === "warn"
+        ? "text-[#D97706]"
+        : "text-[#0B0F1A]";
+
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
+        {label}
+      </p>
+      <p className={`mt-2 text-2xl font-semibold ${valueClass}`}>{value}</p>
+    </div>
+  );
+}
+
+function QuickMetric({
+  label,
   value
 }: {
   label: string;
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
-      <p className="mt-2 text-xl font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#98A2B3]">
+        {label}
+      </p>
+      <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">{value}</p>
     </div>
   );
 }
@@ -289,4 +430,46 @@ function mapRiskLevel(value: "LOW" | "MEDIUM" | "HIGH") {
   }
 
   return "MEDIUM" as const;
+}
+
+function buildDecisionSummary(input: {
+  risk: "LOW" | "MEDIUM" | "HIGH";
+  warningSources: number;
+  pendingDocumentRead: number;
+  nonCompliantCount: number;
+  redFlagsCount: number;
+}) {
+  const criticalSignals =
+    input.warningSources + input.nonCompliantCount + input.redFlagsCount;
+
+  if (input.risk === "HIGH" || criticalSignals >= 3) {
+    return {
+      tone: "danger" as const,
+      title: "Atenção: risco elevado para seguir sem revisão",
+      description:
+        "O caso apresenta sinais suficientes para exigir leitura aprofundada antes de qualquer validação final.",
+      nextAction:
+        "Suspenda a decisão final por enquanto. Revise fontes públicas com alerta, valide as não conformidades e consolide evidências antes de avançar."
+    };
+  }
+
+  if (input.pendingDocumentRead > 0 || input.warningSources > 0 || input.nonCompliantCount > 0) {
+    return {
+      tone: "warn" as const,
+      title: "Caso viável, mas ainda pede validação complementar",
+      description:
+        "Há pontos pendentes que podem alterar a percepção de risco e precisam ser confirmados antes da conclusão.",
+      nextAction:
+        "Priorize leitura documental pendente, confirme alertas em bases oficiais e reavalie a conclusão após a revisão."
+    };
+  }
+
+  return {
+    tone: "good" as const,
+    title: "Caso sob controle para conclusão",
+    description:
+      "Não há sinais críticos relevantes nesta etapa e a leitura está mais consistente para encaminhamento.",
+    nextAction:
+      "Consolide a recomendação final, registre as evidências principais e siga para o relatório executivo."
+  };
 }

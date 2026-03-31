@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 
 import { OpportunityPipelineBoard } from "@/components/opportunities/opportunity-pipeline-board";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
@@ -26,11 +26,16 @@ export default async function OpportunitiesPage() {
   }
 
   const total = analyses.length;
-  const highRisk = analyses.filter((analysis) => analysis.overallRisk === "HIGH").length;
+
+  const highRisk = analyses.filter((a) => a.overallRisk === "HIGH").length;
+
   const approved = analyses.filter(
-    (analysis) => normalizeOpportunityPipelineStage(analysis.opportunityPipelineStage) === "APROVADA"
+    (a) => normalizeOpportunityPipelineStage(a.opportunityPipelineStage) === "APROVADA"
   ).length;
-  const pendingReview = analyses.filter((analysis) => analysis.status === "PENDING_REVIEW").length;
+
+  const pendingReview = analyses.filter(
+    (a) => a.status === "PENDING_REVIEW"
+  ).length;
 
   const boardItems = analyses.map((analysis) => ({
     id: analysis.id,
@@ -42,16 +47,17 @@ export default async function OpportunitiesPage() {
     opportunityPipelineStage: analysis.opportunityPipelineStage,
     opportunityAssessment: {
       commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
-      estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null
+      estimatedTotalValueCents:
+        analysis.opportunityAssessment?.estimatedTotalValueCents ?? null
     }
   }));
 
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Agir"
-        title="Pipeline de oportunidades"
-        description="Organize a esteira comercial da licitacao da triagem inicial ate a decisao."
+        eyebrow="Pipeline comercial"
+        title="Onde vale a pena entrar agora"
+        description="Priorize oportunidades com potencial real, evite risco alto e avance só no que faz sentido comercial."
         actions={
           <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
             <Link href="/opportunities/new" className="gap-2">
@@ -62,42 +68,96 @@ export default async function OpportunitiesPage() {
         }
       />
 
+      {/* KPIs MAIS ESTRATÉGICOS */}
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Itens no pipeline" value={String(total)} hint="Total consolidado" />
         <MetricCard
-          label="Pendentes de revisao"
+          label="Pipeline total"
+          value={String(total)}
+          hint="Oportunidades em análise"
+        />
+
+        <MetricCard
+          label="Ação necessária"
           value={String(pendingReview)}
-          hint="Aguardando leitura humana"
+          hint="Itens aguardando decisão"
           tone={pendingReview > 0 ? "warning" : "neutral"}
         />
+
         <MetricCard
           label="Risco alto"
           value={String(highRisk)}
-          hint="Precisam de decisao rapida"
+          hint="Evitar ou revisar"
           tone={highRisk > 0 ? "danger" : "neutral"}
         />
+
         <MetricCard
-          label="Aprovadas"
+          label="Boas oportunidades"
           value={String(approved)}
-          hint="Prontas para acao comercial"
+          hint="Prontas para avançar"
           tone={approved > 0 ? "success" : "neutral"}
         />
       </div>
 
+      {/* CONTEXTO (IMPORTANTE PRA VALOR PERCEBIDO) */}
       <SectionCard
-        title="Fluxo comercial"
-        subtitle="Arraste os cards para mover cada oportunidade entre as etapas."
+        title="Como usar este pipeline"
+        subtitle="Use o board para tomar decisão, não só organizar tarefas."
+      >
+        <div className="grid gap-3 md:grid-cols-3">
+          <InfoTip
+            icon={TrendingUp}
+            title="Priorize retorno"
+            text="Avance apenas oportunidades com potencial comercial claro."
+          />
+          <InfoTip
+            icon={AlertTriangle}
+            title="Evite risco oculto"
+            text="Revise itens com alerta antes de avançar no pipeline."
+          />
+          <InfoTip
+            icon={CheckCircle2}
+            title="Entre com segurança"
+            text="Leve para aprovação apenas casos bem validados."
+          />
+        </div>
+      </SectionCard>
+
+      {/* BOARD */}
+      <SectionCard
+        title="Fluxo de decisão"
+        subtitle="Arraste as oportunidades conforme sua análise evolui."
       >
         {analyses.length === 0 ? (
           <EmptyState
             icon={Search}
-            title="Nenhuma oportunidade no pipeline"
-            description="Inicie a primeira analise para organizar seu fluxo comercial."
+            title="Nenhuma oportunidade ainda"
+            description="Inicie uma análise para começar a organizar seu pipeline."
           />
         ) : (
           <OpportunityPipelineBoard initialItems={boardItems} />
         )}
       </SectionCard>
     </WorkspacePage>
+  );
+}
+
+/* COMPONENTE AUXILIAR */
+function InfoTip({
+  icon: Icon,
+  title,
+  text
+}: {
+  icon: any;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+      <div className="flex items-center gap-2">
+        <Icon className="h-4 w-4 text-[#2563EB]" />
+        <p className="font-semibold text-sm text-[#0B0F1A]">{title}</p>
+      </div>
+      <p className="mt-2 text-sm text-[#475467] leading-6">{text}</p>
+    </div>
   );
 }

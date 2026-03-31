@@ -6,8 +6,8 @@
 
 @layer base {
   :root {
-    --font-sans: "Manrope", sans-serif;
-    --font-display: "Space Grotesk", sans-serif;
+    --font-sans: "Roboto", system-ui, sans-serif;
+    --font-display: "Roboto", system-ui, sans-serif;
     --background: 0 0% 100%;
     --foreground: 214 39% 15%;
     --card: 0 0% 100%;
@@ -50,15 +50,15 @@
   }
 
   body {
-    @apply bg-white text-foreground antialiased;
+    @apply bg-white text-foreground antialiased font-sans;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
-
+  
   h1,
   h2,
   h3,
   h4 {
-    @apply font-display tracking-tight;
+    @apply font-sans font-semibold tracking-tight;
   }
 
   ::selection {

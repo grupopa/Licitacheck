@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import { Manrope, Space_Grotesk } from "next/font/google";
+import { Roboto } from "next/font/google";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { APP_NAME } from "@/lib/constants";
 
-const manrope = Manrope({
+const roboto = Roboto({
   subsets: ["latin"],
-  variable: "--font-sans"
-});
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-display"
+  weight: ["400", "500", "700"],
+  variable: "--font-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -28,7 +25,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={`${manrope.variable} ${spaceGrotesk.variable}`}>
+      <body className={roboto.variable}>
         <AppShell>{children}</AppShell>
       </body>
     </html>

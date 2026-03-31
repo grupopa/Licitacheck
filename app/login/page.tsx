@@ -10,7 +10,7 @@ export default async function LoginPage() {
   const currentUser = await getCurrentUser().catch(() => null);
 
   if (currentUser) {
-    redirect("/dashboard");
+    redirect("/onboarding");
   }
 
   return (
