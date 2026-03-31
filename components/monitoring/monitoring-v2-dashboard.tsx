@@ -1,63 +1,99 @@
-﻿"use client";
+"use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Bell, Bot, Link2, Loader2, Plus, RefreshCw, ShieldAlert, Volume2, VolumeX, X } from "lucide-react";
+import Image from "next/image";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Bell, Loader2, Plus, RefreshCw, TestTube2, Volume2, VolumeX, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 
-const REFRESH_INTERVAL_MS = 5000;
+const REFRESH_INTERVAL_MS = 8000;
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
+type MonitoringProvider = "API" | "EMAIL" | "SESSION";
+type MonitoringConnectionStatus =
+  | "ACTIVE"
+  | "PAUSED"
+  | "ERROR"
+  | "EXPIRED"
+  | "DISCONNECTED"
+  | "ATTENTION_REQUIRED";
+
+type PortalMeta = {
+  id: string;
+  name: string;
+  slug: string;
+  logoUrl: string;
+  brandColor: string;
+};
+
+type PortalCardItem = {
+  portal: PortalMeta;
+  connection: {
+    id: string;
+    provider: MonitoringProvider;
+    status: MonitoringConnectionStatus;
+    lastSyncAt: string | null;
+    lastError: string | null;
+  } | null;
+  monitoredItems: number;
+};
+
+type MonitoringItem = {
+  id: string;
+  portalMeta: PortalMeta;
+  sourceUrl: string;
+  title: string | null;
+  status: "ACTIVE" | "PAUSED" | "ERROR" | "EXPIRED" | "ARCHIVED";
+  priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  failureCount: number;
+  nextPollAt: string | null;
+};
 
 type MonitoringEvent = {
   id: string;
-  source: "api" | "email" | "session";
   portal: string;
+  portalMeta?: PortalMeta;
   eventType: "chat" | "status" | "notification" | "email";
+  title?: string;
+  description?: string;
   message: string;
   severity: MonitoringSeverity;
-  detectedCompany: boolean;
-  detectedBy: "cnpj" | "name" | "keyword" | "unknown";
-  processId?: string;
-  item?: string;
   timestamp: string;
 };
 
-type MonitoringEventsResponse = {
-  page: number;
-  pageSize: number;
-  total: number;
-  items: MonitoringEvent[];
+type DetectResponse = {
+  portal: PortalMeta;
+  confidence: "high" | "medium" | "low";
+  reason: string;
 };
 
-type MonitoringConnection = {
-  id: string;
-  portal: string;
-  provider: "API" | "EMAIL" | "SESSION";
-  status: "ACTIVE" | "PAUSED" | "ERROR";
-  lastSyncAt: string | null;
-  lastError: string | null;
-  hasConfig: boolean;
-};
-
-type MonitoringProvider = MonitoringConnection["provider"];
-
-type MonitoringConnectionFormState = {
+type ConnectionFormState = {
   provider: MonitoringProvider;
-  portal: string;
+  portalId: string;
   sessionItemUrl: string;
   sessionProcessId: string;
   apiPollUrl: string;
   apiBearerToken: string;
-  apiApiKey: string;
   emailHost: string;
   emailPort: string;
   emailSecure: boolean;
   emailUser: string;
   emailPassword: string;
-  emailMailbox: string;
-  emailFromAllowList: string;
+};
+
+const defaultConnectionForm: ConnectionFormState = {
+  provider: "SESSION",
+  portalId: "comprasgov",
+  sessionItemUrl: "",
+  sessionProcessId: "",
+  apiPollUrl: "",
+  apiBearerToken: "",
+  emailHost: "",
+  emailPort: "993",
+  emailSecure: true,
+  emailUser: "",
+  emailPassword: ""
 };
 
 const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string }> = [
@@ -68,270 +104,246 @@ const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string 
   { value: "low", label: "Baixo" }
 ];
 
-const quickPortalOptions = [
-  { value: "compras.gov", label: "Compras.gov" },
-  { value: "bll", label: "BLL" },
-  { value: "bnc", label: "BNC" },
-  { value: "bbmnet", label: "BBM" },
-  { value: "licitar-digital", label: "Licitar Digital" },
-  { value: "outro", label: "Outro portal" }
-] as const;
+const priorityOptions: Array<{
+  value: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  label: string;
+}> = [
+  { value: "LOW", label: "Baixa" },
+  { value: "MEDIUM", label: "Media" },
+  { value: "HIGH", label: "Alta" },
+  { value: "CRITICAL", label: "Critica" }
+];
 
 export function MonitoringV2Dashboard() {
   const [events, setEvents] = useState<MonitoringEvent[]>([]);
-  const [total, setTotal] = useState(0);
+  const [totalEvents, setTotalEvents] = useState(0);
+  const [items, setItems] = useState<MonitoringItem[]>([]);
+  const [portalCards, setPortalCards] = useState<PortalCardItem[]>([]);
   const [severity, setSeverity] = useState<"all" | MonitoringSeverity>("all");
   const [portalFilter, setPortalFilter] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
-  const [connections, setConnections] = useState<MonitoringConnection[]>([]);
-  const [showQuickAddModal, setShowQuickAddModal] = useState(false);
-  const [showAdvancedConfig, setShowAdvancedConfig] = useState(false);
-  const [quickAddPortal, setQuickAddPortal] = useState<(typeof quickPortalOptions)[number]["value"]>("compras.gov");
-  const [quickAddCustomPortal, setQuickAddCustomPortal] = useState("");
-  const [quickAddItemUrl, setQuickAddItemUrl] = useState("");
-  const [quickAddError, setQuickAddError] = useState<string | null>(null);
-  const [isSavingQuickConnection, setIsSavingQuickConnection] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [quickUrl, setQuickUrl] = useState("");
+  const [quickDetecting, setQuickDetecting] = useState(false);
+  const [quickDetection, setQuickDetection] = useState<DetectResponse | null>(null);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const [quickPriority, setQuickPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL">("HIGH");
+  const [isCreatingItem, setIsCreatingItem] = useState(false);
+
+  const [showConnectionModal, setShowConnectionModal] = useState(false);
+  const [connectionModalTitle, setConnectionModalTitle] = useState("Conectar portal");
+  const [connectionForm, setConnectionForm] = useState<ConnectionFormState>(defaultConnectionForm);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
-  const [connectionForm, setConnectionForm] = useState<MonitoringConnectionFormState>({
-    provider: "SESSION",
-    portal: "compras.gov",
-    sessionItemUrl: "",
-    sessionProcessId: "",
-    apiPollUrl: "",
-    apiBearerToken: "",
-    apiApiKey: "",
-    emailHost: "",
-    emailPort: "993",
-    emailSecure: true,
-    emailUser: "",
-    emailPassword: "",
-    emailMailbox: "INBOX",
-    emailFromAllowList: "compras.gov;gov.br"
-  });
 
   const lastAlertSignatureRef = useRef<string | null>(null);
 
-  const loadConnections = useCallback(async () => {
-    const response = await fetch("/api/monitoring-v2/connections", {
-      method: "GET",
-      cache: "no-store"
-    });
-
-    if (!response.ok) {
-      return;
-    }
-
-    const payload = (await response.json()) as { items?: MonitoringConnection[] };
-    setConnections(payload.items ?? []);
-  }, []);
-
-  const loadEvents = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-
+  const loadAll = useCallback(async () => {
+    setIsLoading(true);
     try {
-      const search = new URLSearchParams();
-      search.set("page", "1");
-      search.set("pageSize", "80");
-      if (severity !== "all") {
-        search.set("severity", severity);
-      }
-      if (portalFilter.trim()) {
-        search.set("portal", portalFilter.trim());
-      }
+      const [eventsRes, itemsRes, portalsRes] = await Promise.all([
+        fetch(`/api/monitoring-v2/events?page=1&pageSize=80${severity === "all" ? "" : `&severity=${severity}`}${portalFilter.trim() ? `&portal=${portalFilter.trim().toLowerCase()}` : ""}`, {
+          method: "GET",
+          cache: "no-store"
+        }),
+        fetch(`/api/monitoring-v2/items?status=ALL${portalFilter.trim() ? `&portal=${portalFilter.trim().toLowerCase()}` : ""}`, {
+          method: "GET",
+          cache: "no-store"
+        }),
+        fetch("/api/monitoring-v2/portals", {
+          method: "GET",
+          cache: "no-store"
+        })
+      ]);
 
-      const response = await fetch(`/api/monitoring-v2/events?${search.toString()}`, {
-        method: "GET",
-        cache: "no-store"
-      });
-
-      if (!response.ok) {
-        const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao carregar eventos de monitoramento.");
-        return;
+      if (eventsRes.ok) {
+        const payload = (await eventsRes.json()) as { total?: number; items?: MonitoringEvent[] };
+        setEvents(payload.items ?? []);
+        setTotalEvents(payload.total ?? 0);
       }
-
-      const payload = (await response.json()) as MonitoringEventsResponse;
-      setEvents(payload.items ?? []);
-      setTotal(payload.total ?? 0);
+      if (itemsRes.ok) {
+        const payload = (await itemsRes.json()) as { items?: MonitoringItem[] };
+        setItems(payload.items ?? []);
+      }
+      if (portalsRes.ok) {
+        const payload = (await portalsRes.json()) as { items?: PortalCardItem[] };
+        setPortalCards(payload.items ?? []);
+      }
     } catch {
-      setError("Falha de comunicacao com o monitoramento em tempo real.");
+      setError("Falha ao carregar monitoramento.");
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   }, [portalFilter, severity]);
 
   useEffect(() => {
-    void loadEvents();
-    void loadConnections();
-  }, [loadEvents, loadConnections]);
+    void loadAll();
+  }, [loadAll]);
 
   useEffect(() => {
     const timer = setInterval(() => {
-      void loadEvents();
+      void loadAll();
     }, REFRESH_INTERVAL_MS);
-
     return () => clearInterval(timer);
-  }, [loadEvents]);
+  }, [loadAll]);
 
   useEffect(() => {
-    if (!soundEnabled || events.length === 0) {
-      return;
-    }
-
+    if (!soundEnabled || events.length === 0) return;
     const candidate = events.find((event) => event.severity === "critical" || event.severity === "high");
-    if (!candidate) {
-      return;
-    }
-
+    if (!candidate) return;
     const signature = `${candidate.id}:${candidate.timestamp}`;
-    if (lastAlertSignatureRef.current === signature) {
-      return;
-    }
-
+    if (lastAlertSignatureRef.current === signature) return;
     lastAlertSignatureRef.current = signature;
     playAlertTone();
   }, [events, soundEnabled]);
 
+  useEffect(() => {
+    const url = quickUrl.trim();
+    if (url.length < 12) {
+      setQuickDetection(null);
+      setQuickError(null);
+      return;
+    }
+
+    const timeout = setTimeout(async () => {
+      setQuickDetecting(true);
+      try {
+        const response = await fetch("/api/monitoring-v2/detect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+          setQuickError(payload?.error ?? "Nao foi possivel detectar o portal.");
+          return;
+        }
+        const payload = (await response.json()) as { detection: DetectResponse };
+        setQuickDetection(payload.detection);
+        setQuickError(null);
+      } catch {
+        setQuickError("Falha ao detectar portal.");
+      } finally {
+        setQuickDetecting(false);
+      }
+    }, 450);
+
+    return () => clearTimeout(timeout);
+  }, [quickUrl]);
+
+  const hasConnectedDetectedPortal = useMemo(() => {
+    if (!quickDetection) return false;
+    return portalCards.some(
+      (entry) =>
+        entry.portal.id === quickDetection.portal.id &&
+        entry.connection &&
+        ["ACTIVE", "PAUSED"].includes(entry.connection.status)
+    );
+  }, [portalCards, quickDetection]);
+
+  const criticalCount = useMemo(() => events.filter((event) => event.severity === "critical").length, [events]);
+  const highCount = useMemo(() => events.filter((event) => event.severity === "high").length, [events]);
+  const activeConnections = useMemo(() => portalCards.filter((entry) => entry.connection?.status === "ACTIVE").length, [portalCards]);
+
   async function runMonitoringNow() {
     setIsRunning(true);
-    setError(null);
-
     try {
-      const response = await fetch("/api/monitoring-v2/run", {
+      await fetch("/api/monitoring-v2/run", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           portal: portalFilter.trim() || undefined,
           maxEvents: 200
         })
       });
-
-      if (!response.ok) {
-        const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao executar monitoramento agora.");
-        return;
-      }
-
-      await loadEvents();
-      await loadConnections();
-    } catch {
-      setError("Falha de comunicacao ao executar monitoramento.");
+      await loadAll();
     } finally {
       setIsRunning(false);
     }
   }
 
-  async function saveConnection() {
-    setIsSavingConnection(true);
-    setError(null);
+  async function runItemNow(itemId: string) {
+    await fetch("/api/monitoring-v2/items/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemId, maxEvents: 80 })
+    });
+    await loadAll();
+  }
 
+  async function createMonitoringItem() {
+    if (!quickDetection) return;
+    setIsCreatingItem(true);
     try {
-      const config = buildConnectionConfig(connectionForm);
-
-      const response = await fetch("/api/monitoring-v2/connections", {
+      const response = await fetch("/api/monitoring-v2/items", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          provider: connectionForm.provider,
-          portal: connectionForm.portal.trim(),
-          status: "ACTIVE",
-          config
+          sourceUrl: quickUrl.trim(),
+          portalId: quickDetection.portal.id,
+          priority: quickPriority,
+          alertChannels: ["INAPP", "EMAIL"]
         })
       });
-
       if (!response.ok) {
-        const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao salvar conexao.");
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setQuickError(payload?.error ?? "Falha ao cadastrar monitoramento.");
         return;
       }
+      setQuickUrl("");
+      setQuickDetection(null);
+      setQuickError(null);
+      await loadAll();
+    } finally {
+      setIsCreatingItem(false);
+    }
+  }
 
-      await loadConnections();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Dados invalidos para salvar conexao.");
+  async function saveConnection() {
+    setIsSavingConnection(true);
+    try {
+      const response = await fetch("/api/monitoring-v2/connections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: connectionForm.provider,
+          portal: connectionForm.portalId,
+          status: "ACTIVE",
+          config: buildConnectionConfig(connectionForm)
+        })
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(payload?.error ?? "Falha ao salvar conexao.");
+        return;
+      }
+      setShowConnectionModal(false);
+      setConnectionForm(defaultConnectionForm);
+      await loadAll();
     } finally {
       setIsSavingConnection(false);
     }
   }
 
-  async function saveQuickConnection() {
-    setIsSavingQuickConnection(true);
-    setQuickAddError(null);
-    setError(null);
-
-    try {
-      const portal = (quickAddPortal === "outro" ? quickAddCustomPortal : quickAddPortal).trim().toLowerCase();
-      const itemUrl = quickAddItemUrl.trim();
-
-      if (!portal) {
-        throw new Error("Informe o portal para monitorar.");
-      }
-
-      if (!itemUrl || !/^https?:\/\//i.test(itemUrl)) {
-        throw new Error("Informe um link valido (http:// ou https://).");
-      }
-
-      const response = await fetch("/api/monitoring-v2/connections", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          provider: "SESSION",
-          portal,
-          status: "ACTIVE",
-          config: {
-            itemUrl
-          }
-        })
-      });
-
-      if (!response.ok) {
-        const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(failedPayload?.error ?? "Falha ao salvar item monitorado.");
-      }
-
-      setShowQuickAddModal(false);
-      setQuickAddItemUrl("");
-      setQuickAddCustomPortal("");
-      setQuickAddPortal("compras.gov");
-      await loadConnections();
-      await loadEvents();
-    } catch (error) {
-      setQuickAddError(error instanceof Error ? error.message : "Falha ao salvar item monitorado.");
-    } finally {
-      setIsSavingQuickConnection(false);
-    }
-  }
-
-  async function deleteConnection(id: string) {
+  async function removeConnection(connectionId: string) {
     await fetch("/api/monitoring-v2/connections", {
       method: "DELETE",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ id })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: connectionId })
     });
-
-    await loadConnections();
+    await loadAll();
   }
 
-  const criticalCount = useMemo(
-    () => events.filter((event) => event.severity === "critical").length,
-    [events]
-  );
-
-  const highCount = useMemo(
-    () => events.filter((event) => event.severity === "high").length,
-    [events]
-  );
+  async function removeItem(itemId: string) {
+    await fetch("/api/monitoring-v2/items", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: itemId })
+    });
+    await loadAll();
+  }
 
   return (
     <div className="p-6 lg:p-8">
@@ -339,644 +351,360 @@ export function MonitoringV2Dashboard() {
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
-                Monitoramento hibrido
-              </p>
-              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo unificado de eventos</h2>
-              <p className="mt-2 text-sm text-[#475467]">
-                API oficial, e-mail IMAP e sessao conectada em um unico stream para alerta imediato.
-              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">Monitoramento unificado v2</p>
+              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo hibrido de eventos</h2>
+              <p className="mt-2 text-sm text-[#475467]">API oficial, sessao validada e IMAP no mesmo feed operacional.</p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="gap-2 border-[#E5E7EB]"
-                onClick={() => {
-                  setQuickAddError(null);
-                  setShowQuickAddModal(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Cadastrar item
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="gap-2 border-[#E5E7EB]"
-                onClick={() => setSoundEnabled((value) => !value)}
-              >
+              <Button type="button" variant="outline" className="gap-2" onClick={() => setSoundEnabled((v) => !v)}>
                 {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
                 Som {soundEnabled ? "ativo" : "mudo"}
               </Button>
-              <Button type="button" variant="outline" className="gap-2" onClick={() => void loadEvents()}>
+              <Button type="button" variant="outline" className="gap-2" onClick={() => void loadAll()}>
                 <RefreshCw className="h-4 w-4" />
                 Atualizar
               </Button>
               <Button type="button" className="gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]" onClick={() => void runMonitoringNow()} disabled={isRunning}>
-                {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
+                {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
                 Executar agora
               </Button>
             </div>
           </div>
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
-            <MetricCard label="Eventos" value={String(total)} tone="neutral" />
-            <MetricCard label="Criticos" value={String(criticalCount)} tone="danger" />
-            <MetricCard label="Altos" value={String(highCount)} tone="warning" />
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <MetricCard label="Eventos" value={String(totalEvents)} />
+            <MetricCard label="Criticos" value={String(criticalCount)} tone="text-[#DC2626]" />
+            <MetricCard label="Altos" value={String(highCount)} tone="text-[#D97706]" />
+            <MetricCard label="Conexoes ativas" value={String(activeConnections)} tone="text-[#059669]" />
           </div>
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(330px,0.9fr)]">
-          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-            <div className="flex flex-wrap gap-2">
-              {severityOptions.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setSeverity(option.value)}
-                  className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-                    severity === option.value
-                      ? "border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]"
-                      : "border-[#E5E7EB] text-[#475467] hover:bg-[#F5F7FA]"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-              <input
-                value={portalFilter}
-                onChange={(event) => setPortalFilter(event.target.value)}
-                placeholder="Filtrar portal (ex: compras.gov)"
-                className="ml-auto min-w-[220px] rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm text-[#0B0F1A] outline-none ring-[#93C5FD] focus:ring-2"
-              />
-            </div>
-
-            {error ? (
-              <div className="mt-4 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
-                {error}
-              </div>
-            ) : null}
-
-            <div className="mt-4 max-h-[640px] space-y-3 overflow-y-auto pr-1">
-              {loading ? (
-                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-4 text-sm text-[#475467]">
-                  Carregando eventos...
-                </div>
-              ) : null}
-
-              {!loading && events.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] p-6 text-center text-sm text-[#475467]">
-                  Nenhum evento encontrado com os filtros atuais.
-                </div>
-              ) : null}
-
-              {events.map((event) => (
-                <article key={event.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <SeverityPill severity={event.severity} />
-                      <span className="rounded-full border border-[#E5E7EB] px-2 py-0.5 text-xs text-[#475467]">
-                        {event.portal}
-                      </span>
-                      <span className="rounded-full border border-[#E5E7EB] px-2 py-0.5 text-xs text-[#475467]">
-                        {event.source}
-                      </span>
+        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="text-lg font-semibold text-[#0B0F1A]">Portais conectados</h3>
+            <span className="text-xs text-[#6B7280]">{isLoading ? "Atualizando..." : `${portalCards.length} portais`}</span>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {portalCards.map((card) => (
+              <article key={card.portal.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <PortalLogo portal={card.portal} />
+                    <div>
+                      <p className="font-medium text-[#0B0F1A]">{card.portal.name}</p>
+                      <p className="text-xs text-[#6B7280]">{card.monitoredItems} item(ns)</p>
                     </div>
-                    <span className="text-xs text-[#9CA3AF]">{formatDateTime(event.timestamp)}</span>
                   </div>
-
-                  <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{event.message}</p>
-
-                  <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#475467]">
-                    {event.processId ? <Tag icon={<Link2 className="h-3.5 w-3.5" />} text={`Processo ${event.processId}`} /> : null}
-                    {event.detectedCompany ? (
-                      <Tag icon={<ShieldAlert className="h-3.5 w-3.5" />} text={`Match ${event.detectedBy}`} />
-                    ) : null}
-                    <Tag icon={<Bell className="h-3.5 w-3.5" />} text={event.eventType} />
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section className="space-y-4">
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rapido de monitoramento</h3>
-              <p className="mt-1 text-sm text-[#475467]">
-                Adicione o link do item e receba alertas em tempo real. Funciona para Compras.gov, BLL, BNC e outros portais.
-              </p>
-              <Button
-                type="button"
-                className="mt-4 w-full gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]"
-                onClick={() => {
-                  setQuickAddError(null);
-                  setShowQuickAddModal(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Cadastrar item para monitoramento
-              </Button>
-            </div>
-
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <button
-                type="button"
-                className="flex w-full items-center justify-between text-left"
-                onClick={() => setShowAdvancedConfig((current) => !current)}
-              >
-                <span className="text-sm font-semibold text-[#0B0F1A]">Conectar fontes (avancado)</span>
-                <span className="text-xs text-[#2563EB]">{showAdvancedConfig ? "Ocultar" : "Mostrar"}</span>
-              </button>
-
-              {!showAdvancedConfig ? (
-                <p className="mt-2 rounded-lg border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475467]">
-                  Use apenas se precisar integrar API direta ou caixa de e-mail IMAP.
+                  <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
+                </div>
+                <p className="mt-2 text-xs text-[#6B7280]">
+                  {card.connection?.lastSyncAt ? `Ultimo sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronizacao recente"}
                 </p>
-              ) : null}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {!card.connection ? (
+                    <Button size="sm" onClick={() => { setConnectionModalTitle(`Conectar ${card.portal.name}`); setConnectionForm((v) => ({ ...v, portalId: card.portal.id })); setShowConnectionModal(true); }}>
+                      Conectar
+                    </Button>
+                  ) : (
+                    <>
+                      <Button size="sm" variant="outline" onClick={() => { setConnectionModalTitle(`Reconectar ${card.portal.name}`); setConnectionForm((v) => ({ ...v, portalId: card.portal.id })); setShowConnectionModal(true); }}>
+                        Reconectar
+                      </Button>
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => { setPortalFilter(card.portal.id); void runMonitoringNow(); }}>
+                        <TestTube2 className="h-3.5 w-3.5" />
+                        Testar
+                      </Button>
+                      <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeConnection(card.connection!.id)}>
+                        Remover
+                      </Button>
+                    </>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
 
-              {showAdvancedConfig ? (
-                <>
-                  <p className="mt-2 text-sm text-[#475467]">
-                    Configuracao guiada para API, e-mail IMAP e sessao conectada. Sem JSON manual.
-                  </p>
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]">
+          <section className="space-y-6">
+            <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rapido por link</h3>
+              <p className="mt-1 text-sm text-[#475467]">
+                Cole o link do item/processo. O sistema detecta o portal automaticamente e inicia o monitoramento.
+              </p>
 
-                  <div className="mt-4 space-y-2">
-                <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Provedor</label>
-                <select
-                  value={connectionForm.provider}
-                  onChange={(event) =>
-                    setConnectionForm((current) => ({
-                      ...current,
-                      provider: event.target.value as MonitoringProvider,
-                      portal:
-                        current.portal.trim().length > 0
-                          ? current.portal
-                          : defaultPortalByProvider(event.target.value as MonitoringProvider)
-                    }))
-                  }
-                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                >
-                  <option value="SESSION">Sessao (browser conectado)</option>
-                  <option value="EMAIL">Email (IMAP)</option>
-                  <option value="API">API/Webhook</option>
-                </select>
-              </div>
-
-              <div className="mt-3 space-y-2">
-                <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Portal</label>
+              <div className="mt-4 space-y-3">
                 <input
-                  value={connectionForm.portal}
-                  onChange={(event) =>
-                    setConnectionForm((current) => ({
-                      ...current,
-                      portal: event.target.value
-                    }))
-                  }
-                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                  placeholder="ex: compras.gov"
+                  value={quickUrl}
+                  onChange={(event) => setQuickUrl(event.target.value)}
+                  className="w-full rounded-xl border border-[#E5E7EB] px-3 py-3 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                  placeholder="https://portal.../item"
+                />
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Prioridade</label>
+                    <select
+                      value={quickPriority}
+                      onChange={(event) =>
+                        setQuickPriority(event.target.value as "LOW" | "MEDIUM" | "HIGH" | "CRITICAL")
+                      }
+                      className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                    >
+                      {priorityOptions.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm">
+                    {quickDetecting ? (
+                      <p className="inline-flex items-center gap-2 text-[#1D4ED8]">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Detectando portal...
+                      </p>
+                    ) : quickDetection ? (
+                      <p className="font-medium text-[#0B0F1A]">
+                        Portal: {quickDetection.portal.name}
+                        <span className="ml-2 text-xs text-[#6B7280]">
+                          ({quickDetection.confidence}) - {quickDetection.reason}
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="text-[#6B7280]">Cole um link para detectar o portal.</p>
+                    )}
+                  </div>
+                </div>
+
+                {quickError ? (
+                  <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                    {quickError}
+                  </div>
+                ) : null}
+
+                {!hasConnectedDetectedPortal && quickDetection ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => {
+                      setConnectionModalTitle(`Conectar ${quickDetection.portal.name}`);
+                      setConnectionForm((v) => ({ ...v, portalId: quickDetection.portal.id }));
+                      setShowConnectionModal(true);
+                    }}
+                  >
+                    Conectar portal primeiro
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  disabled={isCreatingItem || !quickDetection || !hasConnectedDetectedPortal}
+                  onClick={() => void createMonitoringItem()}
+                >
+                  {isCreatingItem ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  Iniciar monitoramento
+                </Button>
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <div className="mb-3 flex flex-wrap gap-2">
+                {severityOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setSeverity(option.value)}
+                    className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+                      severity === option.value
+                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]"
+                        : "border-[#E5E7EB] text-[#475467] hover:bg-[#F5F7FA]"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+                <input
+                  value={portalFilter}
+                  onChange={(event) => setPortalFilter(event.target.value)}
+                  placeholder="Portal (ex: bll, comprasgov)"
+                  className="ml-auto min-w-[220px] rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm text-[#0B0F1A] outline-none ring-[#93C5FD] focus:ring-2"
                 />
               </div>
 
-              {connectionForm.provider === "SESSION" ? (
-                <div className="mt-3 space-y-3">
-                  <p className="rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2 text-xs text-[#1E40AF]">
-                    Opcional: cole o link de acompanhamento do item no portal (como no Compras.gov).
-                  </p>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Link do item (opcional)
-                    </label>
-                    <input
-                      value={connectionForm.sessionItemUrl}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          sessionItemUrl: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="https://.../acompanhamento-compra/item/..."
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Processo (opcional)
-                    </label>
-                    <input
-                      value={connectionForm.sessionProcessId}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          sessionProcessId: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="ex: 90037/2026"
-                    />
-                  </div>
+              {error ? (
+                <div className="mb-4 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                  {error}
                 </div>
               ) : null}
 
-              {connectionForm.provider === "API" ? (
-                <div className="mt-3 space-y-3">
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      URL de consulta
-                    </label>
-                    <input
-                      value={connectionForm.apiPollUrl}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          apiPollUrl: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="https://api.portal.com/eventos"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Token Bearer (opcional)
-                    </label>
-                    <input
-                      value={connectionForm.apiBearerToken}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          apiBearerToken: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="eyJ..."
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Chave API (opcional)
-                    </label>
-                    <input
-                      value={connectionForm.apiApiKey}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          apiApiKey: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="sua-chave-api"
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              {connectionForm.provider === "EMAIL" ? (
-                <div className="mt-3 space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                        Host IMAP
-                      </label>
-                      <input
-                        value={connectionForm.emailHost}
-                        onChange={(event) =>
-                          setConnectionForm((current) => ({
-                            ...current,
-                            emailHost: event.target.value
-                          }))
-                        }
-                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                        placeholder="imap.gmail.com"
-                      />
+              <div className="max-h-[640px] space-y-3 overflow-y-auto pr-1">
+                {events.map((event) => (
+                  <article key={event.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#6B7280]">
+                        {event.portalMeta?.name ?? event.portal}
+                      </p>
+                      <span className="text-xs text-[#9CA3AF]">{formatDateTime(event.timestamp)}</span>
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                        Porta
-                      </label>
-                      <input
-                        value={connectionForm.emailPort}
-                        onChange={(event) =>
-                          setConnectionForm((current) => ({
-                            ...current,
-                            emailPort: event.target.value
-                          }))
-                        }
-                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                        placeholder="993"
-                      />
-                    </div>
+                    <p className="mt-1 text-sm font-medium text-[#0B0F1A]">{event.title || event.message}</p>
+                    <p className="mt-1 text-sm text-[#475467]">{event.description || event.message}</p>
+                    <span className="mt-2 inline-flex rounded-full border border-[#E5E7EB] px-2 py-0.5 text-xs text-[#475467]">
+                      {event.eventType}
+                    </span>
+                  </article>
+                ))}
+                {events.length === 0 && !isLoading ? (
+                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] p-6 text-center text-sm text-[#475467]">
+                    Sem eventos para os filtros atuais.
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Usuario
-                    </label>
-                    <input
-                      value={connectionForm.emailUser}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          emailUser: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="seu-email@empresa.com"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Senha / app password
-                    </label>
-                    <input
-                      type="password"
-                      value={connectionForm.emailPassword}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          emailPassword: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="********"
-                    />
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                        Caixa postal
-                      </label>
-                      <input
-                        value={connectionForm.emailMailbox}
-                        onChange={(event) =>
-                          setConnectionForm((current) => ({
-                            ...current,
-                            emailMailbox: event.target.value
-                          }))
-                        }
-                        className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                        placeholder="INBOX"
-                      />
-                    </div>
-                    <div className="flex items-end">
-                      <label className="inline-flex items-center gap-2 rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm text-[#475467]">
-                        <input
-                          type="checkbox"
-                          checked={connectionForm.emailSecure}
-                          onChange={(event) =>
-                            setConnectionForm((current) => ({
-                              ...current,
-                              emailSecure: event.target.checked
-                            }))
-                          }
-                        />
-                        IMAP seguro (SSL/TLS)
-                      </label>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Remetentes monitorados (opcional)
-                    </label>
-                    <input
-                      value={connectionForm.emailFromAllowList}
-                      onChange={(event) =>
-                        setConnectionForm((current) => ({
-                          ...current,
-                          emailFromAllowList: event.target.value
-                        }))
-                      }
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="compras.gov;pncp.gov.br"
-                    />
-                  </div>
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                className="mt-3 w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
-                disabled={isSavingConnection}
-                onClick={() => void saveConnection()}
-              >
-                {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <AlertTriangle className="h-4 w-4" />}
-                Salvar conexao
-              </Button>
-                </>
-              ) : null}
-            </div>
-
-            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <h3 className="text-sm font-semibold text-[#0B0F1A]">Conexoes ativas</h3>
-              <div className="mt-3 space-y-2">
-                {connections.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-[#D1D5DB] px-3 py-4 text-xs text-[#475467]">
-                    Nenhuma conexao cadastrada ainda.
-                  </p>
-                ) : (
-                  connections.map((connection) => (
-                    <div key={connection.id} className="rounded-lg border border-[#E5E7EB] px-3 py-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-sm font-medium text-[#0B0F1A]">
-                            {connection.portal} - {connection.provider}
-                          </p>
-                          <p className="text-xs text-[#475467]">
-                            {connection.status} {connection.lastSyncAt ? `| sync ${formatDateTime(connection.lastSyncAt)}` : ""}
-                          </p>
-                          {connection.lastError ? (
-                            <p className="mt-1 text-xs text-[#DC2626]">{connection.lastError}</p>
-                          ) : null}
-                        </div>
-                        <Button type="button" variant="outline" size="sm" onClick={() => void deleteConnection(connection.id)}>
-                          Remover
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
+                ) : null}
               </div>
+            </section>
+          </section>
+
+          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+            <h3 className="text-lg font-semibold text-[#0B0F1A]">Itens monitorados</h3>
+            <div className="mt-3 space-y-2">
+              {items.map((item) => (
+                <article key={item.id} className="rounded-xl border border-[#E5E7EB] bg-white p-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">{item.portalMeta.name}</p>
+                      <p className="text-sm font-medium text-[#0B0F1A]">{item.title || "Item monitorado"}</p>
+                    </div>
+                    <StatusBadge status={item.status === "ACTIVE" ? "ACTIVE" : item.status === "PAUSED" ? "PAUSED" : item.status === "EXPIRED" ? "EXPIRED" : item.status === "ERROR" ? "ERROR" : "DISCONNECTED"} />
+                  </div>
+                  <p className="mt-2 line-clamp-2 text-xs text-[#475467]">{item.sourceUrl}</p>
+                  <div className="mt-2 text-xs text-[#6B7280]">
+                    Falhas: {item.failureCount} {item.nextPollAt ? `| Prox: ${formatDateTime(item.nextPollAt)}` : ""}
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" variant="outline" onClick={() => void runItemNow(item.id)}>
+                      Rodar agora
+                    </Button>
+                    <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeItem(item.id)}>
+                      Remover
+                    </Button>
+                  </div>
+                </article>
+              ))}
+              {items.length === 0 && !isLoading ? (
+                <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                  Nenhum item monitorado ainda.
+                </div>
+              ) : null}
             </div>
           </section>
         </div>
+      </div>
 
-        {showQuickAddModal ? (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-            <div className="w-full max-w-2xl rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-3xl font-semibold text-[#0B0F1A]">Cadastrar item para monitoramento</h3>
-                  <p className="mt-2 text-sm text-[#475467]">
-                    Informe o portal e cole o link do item que deseja acompanhar em tempo real.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowQuickAddModal(false)}
-                  className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
-                  aria-label="Fechar"
+      {showConnectionModal ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-xl rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-2xl font-semibold text-[#0B0F1A]">{connectionModalTitle}</h3>
+                <p className="mt-1 text-sm text-[#475467]">Fluxo guiado sem JSON para o cliente final.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowConnectionModal(false)}
+                className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
+                aria-label="Fechar"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <select
+                  value={connectionForm.portalId}
+                  onChange={(event) => setConnectionForm((v) => ({ ...v, portalId: event.target.value }))}
+                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="mt-5 grid gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Portal</label>
-                  <select
-                    value={quickAddPortal}
-                    onChange={(event) =>
-                      setQuickAddPortal(event.target.value as (typeof quickPortalOptions)[number]["value"])
-                    }
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                  >
-                    {quickPortalOptions.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {quickAddPortal === "outro" ? (
-                  <div className="space-y-2">
-                    <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
-                      Nome do portal
-                    </label>
-                    <input
-                      value={quickAddCustomPortal}
-                      onChange={(event) => setQuickAddCustomPortal(event.target.value)}
-                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                      placeholder="ex: portal-compras-x"
-                    />
-                  </div>
-                ) : null}
-
-                <div className="space-y-2">
-                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Link do item</label>
-                  <input
-                    value={quickAddItemUrl}
-                    onChange={(event) => setQuickAddItemUrl(event.target.value)}
-                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-3 text-base outline-none ring-[#93C5FD] focus:ring-2"
-                    placeholder={buildQuickPortalPlaceholder(quickAddPortal)}
-                  />
-                </div>
-
-                {quickAddError ? (
-                  <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
-                    {quickAddError}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="mt-6 flex items-center justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setShowQuickAddModal(false)}>
-                  Cancelar
-                </Button>
-                <Button
-                  type="button"
-                  className="bg-[#2563EB] hover:bg-[#1D4ED8]"
-                  disabled={isSavingQuickConnection}
-                  onClick={() => void saveQuickConnection()}
+                  {portalCards.map((card) => (
+                    <option key={card.portal.id} value={card.portal.id}>
+                      {card.portal.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={connectionForm.provider}
+                  onChange={(event) => setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }))}
+                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
-                  {isSavingQuickConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  Salvar
-                </Button>
+                  <option value="SESSION">Sessao do portal</option>
+                  <option value="API">API oficial</option>
+                  <option value="EMAIL">E-mail IMAP</option>
+                </select>
               </div>
+              <Button type="button" className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]" disabled={isSavingConnection} onClick={() => void saveConnection()}>
+                {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Salvar conexao
+              </Button>
             </div>
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function defaultPortalByProvider(provider: MonitoringProvider) {
-  if (provider === "EMAIL" || provider === "SESSION") {
-    return "compras.gov";
-  }
-  return "licitar-digital";
-}
-
-function buildConnectionConfig(form: MonitoringConnectionFormState) {
+function buildConnectionConfig(form: ConnectionFormState) {
   if (form.provider === "SESSION") {
     const config: Record<string, unknown> = {};
-    const itemUrl = form.sessionItemUrl.trim();
-    const processId = form.sessionProcessId.trim();
-    if (itemUrl) {
-      config.itemUrl = itemUrl;
-    }
-    if (processId) {
-      config.processId = processId;
-    }
+    if (form.sessionItemUrl.trim()) config.itemUrl = form.sessionItemUrl.trim();
+    if (form.sessionProcessId.trim()) config.processId = form.sessionProcessId.trim();
     return Object.keys(config).length > 0 ? config : undefined;
   }
-
   if (form.provider === "API") {
-    const pollUrl = form.apiPollUrl.trim();
-    if (!pollUrl) {
-      throw new Error("Informe a URL de consulta da API.");
-    }
-    const config: Record<string, unknown> = {
-      pollUrl
-    };
-    if (form.apiBearerToken.trim()) {
-      config.bearerToken = form.apiBearerToken.trim();
-    }
-    if (form.apiApiKey.trim()) {
-      config.apiKey = form.apiApiKey.trim();
-    }
+    if (!form.apiPollUrl.trim()) throw new Error("Informe a URL da API.");
+    const config: Record<string, unknown> = { pollUrl: form.apiPollUrl.trim() };
+    if (form.apiBearerToken.trim()) config.bearerToken = form.apiBearerToken.trim();
     return config;
   }
-
-  const emailHost = form.emailHost.trim();
-  const emailUser = form.emailUser.trim();
-  const emailPassword = form.emailPassword;
-  if (!emailHost || !emailUser || !emailPassword) {
-    throw new Error("Preencha host, usuario e senha do IMAP.");
+  if (!form.emailHost.trim() || !form.emailUser.trim() || !form.emailPassword) {
+    throw new Error("Preencha host, usuario e senha IMAP.");
   }
-
-  const port = Number(form.emailPort);
-  if (!Number.isFinite(port) || port <= 0) {
-    throw new Error("Porta IMAP invalida.");
-  }
-
-  const config: Record<string, unknown> = {
-    host: emailHost,
-    port,
+  return {
+    host: form.emailHost.trim(),
+    port: Number(form.emailPort || "993"),
     secure: form.emailSecure,
-    user: emailUser,
-    password: emailPassword,
-    mailbox: form.emailMailbox.trim() || "INBOX"
+    user: form.emailUser.trim(),
+    password: form.emailPassword
   };
-
-  const allowList = form.emailFromAllowList
-    .split(/[;,]/g)
-    .map((value) => value.trim())
-    .filter(Boolean);
-  if (allowList.length > 0) {
-    config.fromAllowList = allowList;
-  }
-
-  return config;
 }
 
-function buildQuickPortalPlaceholder(portal: (typeof quickPortalOptions)[number]["value"]) {
-  if (portal === "compras.gov") {
-    return "https://cnetmobile.estaleiro.serpro.gov.br/.../acompanhamento-compra/item/...";
-  }
-  if (portal === "bll") {
-    return "https://bllcompras.com/.../processo/item...";
-  }
-  if (portal === "bnc") {
-    return "https://bnc.org.br/.../lote/item...";
-  }
-  if (portal === "bbmnet") {
-    return "https://www.novobbmnet.com.br/.../detalhes...";
-  }
-  if (portal === "licitar-digital") {
-    return "https://.../licitar-digital/.../item...";
-  }
-  return "https://portal-do-orgao/.../item...";
+function MetricCard({ label, value, tone = "text-[#0B0F1A]" }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+      <p className="text-xs uppercase tracking-[0.18em] text-[#9CA3AF]">{label}</p>
+      <p className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</p>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONNECTED" }) {
+  const map: Record<string, string> = {
+    ACTIVE: "border-[#D1FAE5] bg-[#ECFDF5] text-[#047857]",
+    PAUSED: "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]",
+    ERROR: "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]",
+    EXPIRED: "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]",
+    ATTENTION_REQUIRED: "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]",
+    DISCONNECTED: "border-[#E5E7EB] bg-[#F8FAFC] text-[#6B7280]"
+  };
+  return <span className={`rounded-full border px-2 py-0.5 text-xs ${map[status]}`}>{status.toLowerCase()}</span>;
+}
+
+function PortalLogo({ portal }: { portal: PortalMeta }) {
+  return (
+    <span className="relative h-8 w-8 overflow-hidden rounded-md border border-[#E5E7EB] bg-white">
+      <Image src={portal.logoUrl} alt={portal.name} fill className="object-contain p-1" />
+    </span>
+  );
 }
 
 function playAlertTone() {
@@ -991,66 +719,8 @@ function playAlertTone() {
     gainNode.connect(audioContext.destination);
     oscillator.start();
     oscillator.stop(audioContext.currentTime + 0.2);
-    oscillator.onended = () => {
-      void audioContext.close();
-    };
+    oscillator.onended = () => void audioContext.close();
   } catch {
-    // silent fallback
+    // no-op
   }
 }
-
-function MetricCard({
-  label,
-  value,
-  tone
-}: {
-  label: string;
-  value: string;
-  tone: "neutral" | "warning" | "danger";
-}) {
-  const colorClass =
-    tone === "danger"
-      ? "text-[#DC2626]"
-      : tone === "warning"
-        ? "text-[#D97706]"
-        : "text-[#0B0F1A]";
-
-  return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
-      <p className="text-xs uppercase tracking-[0.18em] text-[#9CA3AF]">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold ${colorClass}`}>{value}</p>
-    </div>
-  );
-}
-
-function SeverityPill({ severity }: { severity: MonitoringSeverity }) {
-  const palette =
-    severity === "critical"
-      ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
-      : severity === "high"
-        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#B45309]"
-        : severity === "medium"
-          ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
-          : "border-[#D1FAE5] bg-[#ECFDF5] text-[#047857]";
-
-  const label =
-    severity === "critical"
-      ? "Critico"
-      : severity === "high"
-        ? "Alto"
-        : severity === "medium"
-          ? "Medio"
-          : "Baixo";
-
-  return <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${palette}`}>{label}</span>;
-}
-
-function Tag({ icon, text }: { icon: ReactNode; text: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-[#E5E7EB] px-2 py-0.5">
-      {icon}
-      {text}
-    </span>
-  );
-}
-

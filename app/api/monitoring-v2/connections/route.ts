@@ -13,7 +13,16 @@ import {
 const upsertSchema = z.object({
   portal: z.string().trim().min(1),
   provider: z.enum(["API", "EMAIL", "SESSION"]),
-  status: z.enum(["ACTIVE", "PAUSED", "ERROR"]).default("ACTIVE"),
+  status: z
+    .enum([
+      "ACTIVE",
+      "PAUSED",
+      "ERROR",
+      "EXPIRED",
+      "DISCONNECTED",
+      "ATTENTION_REQUIRED"
+    ])
+    .default("ACTIVE"),
   config: z.record(z.string(), z.unknown()).optional()
 });
 

@@ -13,13 +13,18 @@ export type UnifiedEvent = {
   source: UnifiedEventSource;
   portal: string;
   eventType: UnifiedEventType;
+  title?: string;
+  description?: string;
   message: string;
   normalizedMessage: string;
   detectedCompany: boolean;
   detectedBy: UnifiedDetectionType;
   severity: UnifiedSeverity;
+  monitoringItemId?: string;
   processId?: string;
   item?: string;
+  sourceUrl?: string;
+  externalEventId?: string;
   timestamp: string;
   rawData?: unknown;
 };
@@ -95,13 +100,18 @@ export function buildUnifiedEvent(input: {
   source: UnifiedEventSource;
   portal: string;
   eventType: UnifiedEventType;
+  title?: string;
+  description?: string;
   message: string;
   normalizedMessage?: string;
   detectedCompany?: boolean;
   detectedBy?: UnifiedDetectionType;
   severity?: UnifiedSeverity;
+  monitoringItemId?: string;
   processId?: string;
   item?: string;
+  sourceUrl?: string;
+  externalEventId?: string;
   timestamp?: string;
   rawData?: unknown;
 }): UnifiedEvent {
@@ -112,13 +122,18 @@ export function buildUnifiedEvent(input: {
     source: input.source,
     portal: input.portal.trim().toLowerCase() || "desconhecido",
     eventType: input.eventType,
+    title: input.title?.trim() || undefined,
+    description: input.description?.trim() || undefined,
     message: shortMessage(input.message, 600),
     normalizedMessage,
     detectedCompany: input.detectedCompany ?? false,
     detectedBy: input.detectedBy ?? "unknown",
     severity: input.severity ?? "medium",
+    monitoringItemId: input.monitoringItemId?.trim() || undefined,
     processId: input.processId?.trim() || undefined,
     item: input.item?.trim() || undefined,
+    sourceUrl: input.sourceUrl?.trim() || undefined,
+    externalEventId: input.externalEventId?.trim() || undefined,
     timestamp: parseDateToIso(input.timestamp),
     rawData: input.rawData
   };

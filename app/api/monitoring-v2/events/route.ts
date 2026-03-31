@@ -21,6 +21,9 @@ const ingestEventSchema = z.object({
   source: z.enum(["api", "email", "session"]),
   portal: z.string().trim().min(1),
   eventType: z.enum(["chat", "status", "notification", "email"]),
+  monitoringItemId: z.string().trim().optional(),
+  title: z.string().trim().optional(),
+  description: z.string().trim().optional(),
   message: z.string().trim().min(1),
   normalizedMessage: z.string().trim().optional(),
   detectedCompany: z.boolean().optional(),
@@ -28,6 +31,8 @@ const ingestEventSchema = z.object({
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
   processId: z.string().trim().optional(),
   item: z.string().trim().optional(),
+  sourceUrl: z.string().trim().optional(),
+  externalEventId: z.string().trim().optional(),
   timestamp: z.string().trim().optional(),
   rawData: z.unknown().optional()
 });

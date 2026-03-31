@@ -4,6 +4,7 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { getPortalById } from "@/src/config/portal-catalog";
 import { classifyUnifiedEvent } from "@/src/modules/monitoring-v2/engine/classification-engine";
 import { applyMatchEngine } from "@/src/modules/monitoring-v2/engine/match-engine";
 import { unifyEvents } from "@/src/modules/monitoring-v2/engine/event-unifier";
@@ -19,6 +20,7 @@ import { emailMonitoringProvider } from "@/src/modules/monitoring-v2/providers/e
 import { sessionMonitoringProvider } from "@/src/modules/monitoring-v2/providers/session.provider";
 import { decryptMonitoringConfig, encryptMonitoringConfig } from "@/src/modules/monitoring-v2/security/connection-crypto";
 import { dispatchMonitoringAlerts } from "@/src/modules/monitoring-v2/services/alert.service";
+import { resolvePortalMonitoringStrategy } from "@/src/modules/monitoring-v2/strategies/registry";
 
 const orchestratorLogger = logger.child({
   scope: "monitoring-v2-orchestrator"
@@ -51,7 +53,7 @@ function splitKeywords(value: string | null | undefined) {
     .filter(Boolean);
 }
 
-async function loadUserContext(userId: string): Promise<MonitoringUserContext> {
+export async function loadUserContext(userId: string): Promise<MonitoringUserContext> {
   const user = await prisma.user.findUnique({
     where: {
       id: userId
@@ -207,31 +209,51 @@ function mapPrismaEventTypeToUnified(
 }
 
 export async function listMonitoringConnections(userId: string) {
-  const connections = await prisma.monitoringConnection.findMany({
-    where: {
-      userId
-    },
-    orderBy: {
-      updatedAt: "desc"
-    },
-    select: {
-      id: true,
-      portal: true,
-      provider: true,
-      status: true,
-      lastSyncAt: true,
-      lastError: true,
-      configEncrypted: true
-    }
-  });
+  const [connections, itemCounts] = await Promise.all([
+    prisma.monitoringConnection.findMany({
+      where: {
+        userId
+      },
+      orderBy: {
+        updatedAt: "desc"
+      },
+      select: {
+        id: true,
+        portal: true,
+        provider: true,
+        status: true,
+        lastSyncAt: true,
+        lastError: true,
+        expiresAt: true,
+        configEncrypted: true
+      }
+    }),
+    prisma.monitoringItem.groupBy({
+      by: ["portalConnectionId"],
+      where: {
+        userId,
+        status: {
+          in: ["ACTIVE", "PAUSED", "ERROR", "EXPIRED"]
+        }
+      },
+      _count: {
+        _all: true
+      }
+    })
+  ]);
+
+  const countByConnectionId = new Map(itemCounts.map((row) => [row.portalConnectionId, row._count._all]));
 
   return connections.map((connection) => ({
     id: connection.id,
     portal: connection.portal,
+    portalMeta: getPortalById(connection.portal),
     provider: connection.provider,
     status: connection.status,
     lastSyncAt: connection.lastSyncAt ? connection.lastSyncAt.toISOString() : null,
+    expiresAt: connection.expiresAt ? connection.expiresAt.toISOString() : null,
     lastError: connection.lastError,
+    monitoredItems: countByConnectionId.get(connection.id) ?? 0,
     hasConfig: Boolean(connection.configEncrypted)
   }));
 }
@@ -240,7 +262,13 @@ export async function upsertMonitoringConnection(input: {
   userId: string;
   portal: string;
   provider: "API" | "EMAIL" | "SESSION";
-  status: "ACTIVE" | "PAUSED" | "ERROR";
+  status:
+    | "ACTIVE"
+    | "PAUSED"
+    | "ERROR"
+    | "EXPIRED"
+    | "DISCONNECTED"
+    | "ATTENTION_REQUIRED";
   config?: Record<string, unknown>;
 }) {
   const portal = input.portal.trim().toLowerCase();
@@ -268,14 +296,17 @@ export async function upsertMonitoringConnection(input: {
     update: {
       status: input.status,
       configEncrypted: encryptedConfig,
-      lastError: null
+      lastError: null,
+      lastValidatedAt: new Date()
     },
     create: {
       userId: input.userId,
       portal,
       provider: input.provider,
       status: input.status,
-      configEncrypted: encryptedConfig
+      configEncrypted: encryptedConfig,
+      lastValidatedAt: new Date(),
+      displayName: `${portal.toUpperCase()} ${input.provider}`
     },
     select: {
       id: true,
@@ -283,6 +314,7 @@ export async function upsertMonitoringConnection(input: {
       provider: true,
       status: true,
       lastSyncAt: true,
+      expiresAt: true,
       lastError: true,
       configEncrypted: true
     }
@@ -291,9 +323,11 @@ export async function upsertMonitoringConnection(input: {
   return {
     id: connection.id,
     portal: connection.portal,
+    portalMeta: getPortalById(connection.portal),
     provider: connection.provider,
     status: connection.status,
     lastSyncAt: connection.lastSyncAt ? connection.lastSyncAt.toISOString() : null,
+    expiresAt: connection.expiresAt ? connection.expiresAt.toISOString() : null,
     lastError: connection.lastError,
     hasConfig: Boolean(connection.configEncrypted)
   };
@@ -341,15 +375,22 @@ export async function listMonitoringEvents(input: {
       take: input.pageSize,
       select: {
         id: true,
+        monitoringItemId: true,
         source: true,
         portal: true,
         eventType: true,
+        title: true,
+        description: true,
         message: true,
         detectedCompany: true,
         detectedBy: true,
         severity: true,
         processId: true,
         item: true,
+        sourceUrl: true,
+        externalEventId: true,
+        notificationSentAt: true,
+        whatsappSentAt: true,
         eventTimestamp: true
       }
     })
@@ -361,15 +402,23 @@ export async function listMonitoringEvents(input: {
     total,
     items: rows.map((row) => ({
       id: row.id,
+      monitoringItemId: row.monitoringItemId ?? undefined,
       source: mapPrismaSourceToUnified(row.source),
       portal: row.portal,
+      portalMeta: getPortalById(row.portal),
       eventType: mapPrismaEventTypeToUnified(row.eventType),
+      title: row.title ?? undefined,
+      description: row.description ?? undefined,
       message: row.message,
       severity: mapPrismaSeverityToUnified(row.severity),
       detectedCompany: row.detectedCompany,
       detectedBy: mapPrismaDetectionToUnified(row.detectedBy),
       processId: row.processId ?? undefined,
       item: row.item ?? undefined,
+      sourceUrl: row.sourceUrl ?? undefined,
+      externalEventId: row.externalEventId ?? undefined,
+      notificationSent: Boolean(row.notificationSentAt),
+      whatsappSent: Boolean(row.whatsappSentAt),
       timestamp: row.eventTimestamp.toISOString()
     }))
   };
@@ -378,6 +427,7 @@ export async function listMonitoringEvents(input: {
 async function existsAsDuplicate(input: {
   userId: string;
   portal: string;
+  monitoringItemId?: string;
   processId?: string;
   messageHash: string;
   timestamp: Date;
@@ -389,6 +439,7 @@ async function existsAsDuplicate(input: {
     where: {
       userId: input.userId,
       portal: input.portal,
+      monitoringItemId: input.monitoringItemId ?? null,
       processId: input.processId ?? null,
       messageHash: input.messageHash,
       eventTimestamp: {
@@ -444,6 +495,7 @@ export async function ingestMonitoringEvents(input: {
       const duplicate = await existsAsDuplicate({
         userId: input.userId,
         portal: event.portal,
+        monitoringItemId: event.monitoringItemId,
         processId: event.processId,
         messageHash,
         timestamp
@@ -457,17 +509,23 @@ export async function ingestMonitoringEvents(input: {
       const created = await prisma.monitoringEvent.create({
         data: {
           userId: input.userId,
+          monitoringItemId: event.monitoringItemId,
           source: sourceToPrisma(event.source),
           portal: event.portal,
           eventType: typeToPrisma(event.eventType),
+          title: event.title,
+          description: event.description,
           message: event.message,
           normalizedMessage,
           messageHash,
+          dedupHash: messageHash,
           detectedCompany: event.detectedCompany,
           detectedBy: detectedByToPrisma(event.detectedBy),
           severity: severityToPrisma(event.severity),
           processId: event.processId,
           item: event.item,
+          sourceUrl: event.sourceUrl,
+          externalEventId: event.externalEventId,
           eventTimestamp: timestamp,
           rawData: event.rawData as Prisma.InputJsonValue
         },
@@ -507,7 +565,13 @@ async function collectByProvider(input: {
     userId: string;
     portal: string;
     provider: "API" | "EMAIL" | "SESSION";
-    status: "ACTIVE" | "PAUSED" | "ERROR";
+    status:
+      | "ACTIVE"
+      | "PAUSED"
+      | "ERROR"
+      | "EXPIRED"
+      | "DISCONNECTED"
+      | "ATTENTION_REQUIRED";
     configEncrypted: string | null;
   }>;
   maxEvents: number;
@@ -586,6 +650,260 @@ async function cleanupOldMonitoringEvents(userId: string) {
   });
 }
 
+function adaptivePollDelayMs(input: {
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+  failureCount: number;
+  noChangeCycles: number;
+}) {
+  if (input.failureCount >= 3) {
+    return 5 * 60 * 1000;
+  }
+
+  if (input.severity === "CRITICAL") {
+    return 8_000;
+  }
+
+  if (input.severity === "HIGH") {
+    return 20_000;
+  }
+
+  if (input.noChangeCycles >= 8) {
+    return 2 * 60 * 1000;
+  }
+
+  return 45_000;
+}
+
+async function pollActiveMonitoringItems(input: {
+  userId: string;
+  userContext: MonitoringUserContext;
+  maxEvents: number;
+  portal?: string;
+  itemId?: string;
+}) {
+  const now = new Date();
+  const items = await prisma.monitoringItem.findMany({
+    where: {
+      userId: input.userId,
+      status: "ACTIVE",
+      ...(input.portal ? { portal: input.portal.trim().toLowerCase() } : {}),
+      ...(input.itemId ? { id: input.itemId } : {}),
+      OR: [
+        {
+          nextPollAt: null
+        },
+        {
+          nextPollAt: {
+            lte: now
+          }
+        }
+      ]
+    },
+    orderBy: [{ priority: "desc" }, { updatedAt: "asc" }],
+    take: 40,
+    select: {
+      id: true,
+      portal: true,
+      portalConnectionId: true,
+      sourceUrl: true,
+      normalizedExternalId: true,
+      normalizedProcessId: true,
+      normalizedBatchId: true,
+      status: true,
+      severity: true,
+      monitoringMode: true,
+      lastCursor: true,
+      fingerprint: true,
+      metadataJson: true,
+      failureCount: true,
+      noChangeCycles: true
+    }
+  });
+
+  let scannedItems = 0;
+  let generatedEvents = 0;
+
+  for (const item of items) {
+    scannedItems += 1;
+    const startedAt = new Date();
+    const runLog = await prisma.monitoringRunLog.create({
+      data: {
+        userId: input.userId,
+        monitoringItemId: item.id,
+        portal: item.portal,
+        workerType: "MONITORING_POLL",
+        status: "running",
+        startedAt
+      },
+      select: { id: true }
+    });
+
+    try {
+      const connection = await prisma.monitoringConnection.findFirst({
+        where: {
+          id: item.portalConnectionId,
+          userId: input.userId
+        },
+        select: {
+          id: true,
+          portal: true,
+          provider: true,
+          status: true,
+          configEncrypted: true
+        }
+      });
+
+      if (!connection || connection.status !== "ACTIVE") {
+        await prisma.monitoringItem.update({
+          where: { id: item.id },
+          data: {
+            status: "EXPIRED",
+            renewalRequired: true,
+            failureCount: {
+              increment: 1
+            },
+            nextPollAt: new Date(Date.now() + 10 * 60 * 1000)
+          }
+        });
+
+        await prisma.monitoringRunLog.update({
+          where: { id: runLog.id },
+          data: {
+            status: "expired_connection",
+            finishedAt: new Date(),
+            durationMs: Date.now() - startedAt.getTime(),
+            errorCode: "CONNECTION_EXPIRED",
+            errorMessage: "Conexao ativa nao encontrada para o item monitorado."
+          }
+        });
+        continue;
+      }
+
+      const portal = getPortalById(item.portal);
+      const strategy = resolvePortalMonitoringStrategy(portal);
+      const pollResult = await strategy.poll({
+        portal,
+        item: {
+          id: item.id,
+          portal: item.portal,
+          sourceUrl: item.sourceUrl,
+          normalizedExternalId: item.normalizedExternalId,
+          normalizedProcessId: item.normalizedProcessId,
+          normalizedBatchId: item.normalizedBatchId,
+          status: item.status,
+          lastCursor: item.lastCursor,
+          fingerprint: item.fingerprint,
+          metadataJson: item.metadataJson
+        },
+        connection: {
+          id: connection.id,
+          portal: connection.portal,
+          provider: connection.provider,
+          status: connection.status,
+          configEncrypted: connection.configEncrypted
+        },
+        connectionConfig: decryptMonitoringConfig(connection.configEncrypted),
+        user: input.userContext,
+        timeoutMs: serverEnv.MONITORING_ALERT_TIMEOUT_MS,
+        maxEvents: input.maxEvents
+      });
+
+      const events = pollResult.events.map((event) => ({
+        ...event,
+        portal: portal.id,
+        monitoringItemId: item.id,
+        sourceUrl: event.sourceUrl ?? item.sourceUrl,
+        processId: event.processId ?? item.normalizedProcessId ?? undefined,
+        item: event.item ?? item.normalizedBatchId ?? undefined
+      }));
+
+      let createdEvents = 0;
+      if (events.length > 0) {
+        const ingest = await ingestMonitoringEvents({
+          userId: input.userId,
+          events
+        });
+        createdEvents = ingest.created;
+        generatedEvents += ingest.created;
+      }
+
+      const nextDelayMs = adaptivePollDelayMs({
+        severity: item.severity,
+        failureCount: pollResult.sessionExpired ? item.failureCount + 1 : 0,
+        noChangeCycles: createdEvents === 0 ? item.noChangeCycles + 1 : 0
+      });
+
+      await prisma.monitoringItem.update({
+        where: {
+          id: item.id
+        },
+        data: {
+          lastCheckedAt: new Date(),
+          lastSuccessAt: new Date(),
+          lastEventAt: createdEvents > 0 ? new Date() : undefined,
+          failureCount: pollResult.sessionExpired
+            ? {
+                increment: 1
+              }
+            : 0,
+          noChangeCycles: createdEvents > 0 ? 0 : { increment: 1 },
+          renewalRequired: pollResult.sessionExpired,
+          lastCursor: pollResult.nextCursor ?? item.lastCursor,
+          fingerprint: pollResult.nextFingerprint ?? item.fingerprint,
+          nextPollAt: new Date(Date.now() + nextDelayMs)
+        }
+      });
+
+      if (pollResult.sessionExpired) {
+        await prisma.monitoringConnection.update({
+          where: { id: connection.id },
+          data: {
+            status: "EXPIRED",
+            lastError: "Sessao expirada durante monitoramento do item."
+          }
+        });
+      }
+
+      await prisma.monitoringRunLog.update({
+        where: { id: runLog.id },
+        data: {
+          status: pollResult.sessionExpired ? "session_expired" : "ok",
+          finishedAt: new Date(),
+          durationMs: Date.now() - startedAt.getTime(),
+          diagnosticsJson: (pollResult.diagnostics ?? undefined) as Prisma.InputJsonValue
+        }
+      });
+    } catch (error) {
+      await prisma.monitoringItem.update({
+        where: { id: item.id },
+        data: {
+          lastCheckedAt: new Date(),
+          failureCount: {
+            increment: 1
+          },
+          nextPollAt: new Date(Date.now() + 5 * 60 * 1000)
+        }
+      });
+
+      await prisma.monitoringRunLog.update({
+        where: { id: runLog.id },
+        data: {
+          status: "error",
+          finishedAt: new Date(),
+          durationMs: Date.now() - startedAt.getTime(),
+          errorCode: "POLL_ERROR",
+          errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Falha desconhecida"
+        }
+      });
+    }
+  }
+
+  return {
+    scannedItems,
+    generatedEvents
+  };
+}
+
 export async function runMonitoringOrchestrator(input: {
   userId: string;
   portal?: string;
@@ -653,6 +971,12 @@ export async function runMonitoringOrchestrator(input: {
       userId: input.userId,
       events: merged
     });
+    const itemPollingResult = await pollActiveMonitoringItems({
+      userId: input.userId,
+      userContext,
+      maxEvents,
+      portal: input.portal
+    });
 
     await cleanupOldMonitoringEvents(input.userId);
 
@@ -663,7 +987,8 @@ export async function runMonitoringOrchestrator(input: {
         email: emailEvents.length,
         session: sessionEvents.length
       },
-      ingestResult
+      ingestResult,
+      itemPollingResult
     });
 
     return {
@@ -674,7 +999,54 @@ export async function runMonitoringOrchestrator(input: {
         email: emailEvents.length,
         session: sessionEvents.length
       },
-      ingestResult
+      ingestResult,
+      itemPollingResult
+    };
+  });
+}
+
+export async function runMonitoringItemNow(input: {
+  userId: string;
+  itemId: string;
+  maxEvents?: number;
+}) {
+  if (!serverEnv.MONITORING_V2_ENABLED) {
+    throw new AppError({
+      message: "Monitoramento v2 desabilitado.",
+      code: "MONITORING_V2_DISABLED",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+
+  return runInUserQueue(input.userId, async () => {
+    const userContext = await loadUserContext(input.userId);
+    const maxEvents = Math.min(
+      Math.max(input.maxEvents ?? 80, 1),
+      serverEnv.MONITORING_ORCHESTRATOR_MAX_EVENTS
+    );
+
+    await prisma.monitoringItem.updateMany({
+      where: {
+        id: input.itemId,
+        userId: input.userId
+      },
+      data: {
+        status: "ACTIVE",
+        nextPollAt: new Date()
+      }
+    });
+
+    const itemPollingResult = await pollActiveMonitoringItems({
+      userId: input.userId,
+      userContext,
+      maxEvents,
+      itemId: input.itemId
+    });
+
+    return {
+      ok: true,
+      itemPollingResult
     };
   });
 }
