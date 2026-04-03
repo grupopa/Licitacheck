@@ -77,7 +77,7 @@ export function NewAnalysisWizard() {
     setStepIndex((current) => Math.max(current - 1, 0));
   };
 
-  const handleSubmit = form.handleSubmit((values) => {
+  const submitAnalysis = form.handleSubmit((values) => {
     setSubmissionError(null);
 
     startTransition(async () => {
@@ -162,7 +162,17 @@ export function NewAnalysisWizard() {
         </div>
       </CardHeader>
       <CardContent>
-        <form className="space-y-6" onSubmit={handleSubmit}>
+        <form
+          className="space-y-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (stepIndex < steps.length - 1) {
+              void nextStep();
+              return;
+            }
+            void submitAnalysis();
+          }}
+        >
           {stepIndex === 0 ? (
             <div className="grid gap-5 md:grid-cols-2">
               <Field
@@ -274,17 +284,14 @@ export function NewAnalysisWizard() {
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </Button>
-            {stepIndex < steps.length - 1 ? (
-              <Button type="button" onClick={nextStep} className="gap-2">
-                Próxima etapa
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            ) : (
-              <Button type="submit" disabled={isPending} className="gap-2">
-                {isPending ? "Criando análise..." : "Criar análise"}
-                <ArrowRight className="h-4 w-4" />
-              </Button>
-            )}
+            <Button type="submit" disabled={isPending} className="gap-2">
+              {stepIndex < steps.length - 1
+                ? "Próxima etapa"
+                : isPending
+                  ? "Criando análise..."
+                  : "Criar análise"}
+              <ArrowRight className="h-4 w-4" />
+            </Button>
           </div>
         </form>
       </CardContent>

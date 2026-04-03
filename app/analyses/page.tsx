@@ -20,6 +20,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AnalysesPage() {
   const user = await requireCurrentUser();
+  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
   const analyses = await listCompetitorAnalyses(user.id).catch(() => undefined);
 
   if (analyses === undefined) {
@@ -35,12 +36,12 @@ export default async function AnalysesPage() {
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Avaliar"
-        title="Analises de concorrentes"
-        description="Auditoria por CNPJ com evidencias documentais, sinais de risco e recomendacao operacional."
+        title="Análises de concorrentes"
+        description="Auditoria por CNPJ com evidências documentais, sinais de risco e recomendação operacional."
         actions={
           <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
-            <Link href="/analyses/new" className="gap-2">
-              Novo concorrente
+            <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
+              {canAccessCompetitor ? "Novo concorrente" : "Nova oportunidade"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -52,19 +53,19 @@ export default async function AnalysesPage() {
         <MetricCard
           label="Risco alto"
           value={String(highRisk)}
-          hint="Demandam validacao imediata"
+          hint="Demandam validação imediata"
           tone={highRisk > 0 ? "danger" : "neutral"}
         />
         <MetricCard
           label="Pendentes"
           value={String(pending)}
-          hint="Esperando revisao"
+          hint="Esperando revisão"
           tone={pending > 0 ? "warning" : "neutral"}
         />
         <MetricCard
-          label="Com relatorio"
+          label="Com relatório"
           value={String(withReports)}
-          hint="Prontos para decisao executiva"
+          hint="Prontos para decisão executiva"
           tone={withReports > 0 ? "success" : "neutral"}
         />
       </div>
@@ -76,8 +77,8 @@ export default async function AnalysesPage() {
         {analyses.length === 0 ? (
           <EmptyState
             icon={Search}
-            title="Nenhuma analise de concorrente encontrada"
-            description="Abra um novo caso para iniciar auditoria de CNPJ com evidencias."
+            title="Nenhuma análise de concorrente encontrada"
+            description="Abra um novo caso para iniciar auditoria de CNPJ com evidências."
           />
         ) : (
           <div className="space-y-3">
@@ -94,11 +95,11 @@ export default async function AnalysesPage() {
                       {analysis.agency} | Edital {analysis.editalNumber}
                     </p>
                     <p className="text-sm text-[#475467]">
-                      {analysis.companyCheck?.companyName ?? "Empresa nao consolidada"} |{" "}
+                      {analysis.companyCheck?.companyName ?? "Empresa não consolidada"} |{" "}
                       {formatCompanyIdentifier(analysis.competitorCnpj)}
                     </p>
                     <p className="text-xs text-[#9CA3AF]">
-                      Sessao {formatDateTime(analysis.sessionDate)}
+                      Sessão {formatDateTime(analysis.sessionDate)}
                     </p>
                   </div>
 
@@ -107,7 +108,7 @@ export default async function AnalysesPage() {
                     <StatusBadge status={analysis.overallRisk} />
                     <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-semibold text-[#92400E]">
                       <ShieldAlert className="h-3.5 w-3.5" />
-                      {analysis.generatedReports.length > 0 ? "Com relatorio" : "Sem relatorio"}
+                      {analysis.generatedReports.length > 0 ? "Com relatório" : "Sem relatório"}
                     </span>
                   </div>
                 </div>

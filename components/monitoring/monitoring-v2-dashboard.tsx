@@ -98,9 +98,9 @@ const defaultConnectionForm: ConnectionFormState = {
 
 const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string }> = [
   { value: "all", label: "Todas" },
-  { value: "critical", label: "Critico" },
+  { value: "critical", label: "Crítico" },
   { value: "high", label: "Alto" },
-  { value: "medium", label: "Medio" },
+  { value: "medium", label: "Médio" },
   { value: "low", label: "Baixo" }
 ];
 
@@ -109,9 +109,9 @@ const priorityOptions: Array<{
   label: string;
 }> = [
   { value: "LOW", label: "Baixa" },
-  { value: "MEDIUM", label: "Media" },
+  { value: "MEDIUM", label: "Média" },
   { value: "HIGH", label: "Alta" },
-  { value: "CRITICAL", label: "Critica" }
+  { value: "CRITICAL", label: "Crítica" }
 ];
 
 export function MonitoringV2Dashboard() {
@@ -137,6 +137,7 @@ export function MonitoringV2Dashboard() {
   const [connectionModalTitle, setConnectionModalTitle] = useState("Conectar portal");
   const [connectionForm, setConnectionForm] = useState<ConnectionFormState>(defaultConnectionForm);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
 
   const lastAlertSignatureRef = useRef<string | null>(null);
 
@@ -217,7 +218,7 @@ export function MonitoringV2Dashboard() {
         });
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          setQuickError(payload?.error ?? "Nao foi possivel detectar o portal.");
+          setQuickError(payload?.error ?? "Não foi possível detectar o portal.");
           return;
         }
         const payload = (await response.json()) as { detection: DetectResponse };
@@ -246,6 +247,32 @@ export function MonitoringV2Dashboard() {
   const criticalCount = useMemo(() => events.filter((event) => event.severity === "critical").length, [events]);
   const highCount = useMemo(() => events.filter((event) => event.severity === "high").length, [events]);
   const activeConnections = useMemo(() => portalCards.filter((entry) => entry.connection?.status === "ACTIVE").length, [portalCards]);
+  const isConnectionFormInvalid = useMemo(() => {
+    if (connectionForm.provider === "API") {
+      return connectionForm.apiPollUrl.trim().length === 0;
+    }
+
+    if (connectionForm.provider === "EMAIL") {
+      return (
+        connectionForm.emailHost.trim().length === 0 ||
+        connectionForm.emailUser.trim().length === 0 ||
+        connectionForm.emailPassword.trim().length === 0
+      );
+    }
+
+    return false;
+  }, [connectionForm]);
+
+  function openConnectionModal(title: string, portalId: string) {
+    setConnectionModalTitle(title);
+    setConnectionError(null);
+    setConnectionForm((current) => ({
+      ...defaultConnectionForm,
+      provider: current.provider,
+      portalId
+    }));
+    setShowConnectionModal(true);
+  }
 
   async function runMonitoringNow() {
     setIsRunning(true);
@@ -303,7 +330,16 @@ export function MonitoringV2Dashboard() {
 
   async function saveConnection() {
     setIsSavingConnection(true);
+    setConnectionError(null);
     try {
+      let config: Record<string, unknown> | undefined;
+      try {
+        config = buildConnectionConfig(connectionForm);
+      } catch (error) {
+        setConnectionError(error instanceof Error ? error.message : "Revise os dados da conexão.");
+        return;
+      }
+
       const response = await fetch("/api/monitoring-v2/connections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -311,15 +347,16 @@ export function MonitoringV2Dashboard() {
           provider: connectionForm.provider,
           portal: connectionForm.portalId,
           status: "ACTIVE",
-          config: buildConnectionConfig(connectionForm)
+          config
         })
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(payload?.error ?? "Falha ao salvar conexao.");
+        setConnectionError(payload?.error ?? "Falha ao salvar conexão.");
         return;
       }
       setShowConnectionModal(false);
+      setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
       await loadAll();
     } finally {
@@ -328,6 +365,11 @@ export function MonitoringV2Dashboard() {
   }
 
   async function removeConnection(connectionId: string) {
+    const confirmed = window.confirm("Remover esta conexão? Você pode cadastrar novamente depois.");
+    if (!confirmed) {
+      return;
+    }
+
     await fetch("/api/monitoring-v2/connections", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -337,6 +379,11 @@ export function MonitoringV2Dashboard() {
   }
 
   async function removeItem(itemId: string) {
+    const confirmed = window.confirm("Remover este item monitorado? Esta ação não pode ser desfeita.");
+    if (!confirmed) {
+      return;
+    }
+
     await fetch("/api/monitoring-v2/items", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
@@ -352,8 +399,8 @@ export function MonitoringV2Dashboard() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">Monitoramento unificado v2</p>
-              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo hibrido de eventos</h2>
-              <p className="mt-2 text-sm text-[#475467]">API oficial, sessao validada e IMAP no mesmo feed operacional.</p>
+              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo híbrido de eventos</h2>
+              <p className="mt-2 text-sm text-[#475467]">API oficial, sessão validada e IMAP no mesmo feed operacional.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="gap-2" onClick={() => setSoundEnabled((v) => !v)}>
@@ -373,9 +420,9 @@ export function MonitoringV2Dashboard() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Eventos" value={String(totalEvents)} />
-            <MetricCard label="Criticos" value={String(criticalCount)} tone="text-[#DC2626]" />
+            <MetricCard label="Críticos" value={String(criticalCount)} tone="text-[#DC2626]" />
             <MetricCard label="Altos" value={String(highCount)} tone="text-[#D97706]" />
-            <MetricCard label="Conexoes ativas" value={String(activeConnections)} tone="text-[#059669]" />
+            <MetricCard label="Conexões ativas" value={String(activeConnections)} tone="text-[#059669]" />
           </div>
         </section>
 
@@ -398,16 +445,16 @@ export function MonitoringV2Dashboard() {
                   <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-2 text-xs text-[#6B7280]">
-                  {card.connection?.lastSyncAt ? `Ultimo sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronizacao recente"}
+                  {card.connection?.lastSyncAt ? `Último sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronização recente"}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {!card.connection ? (
-                    <Button size="sm" onClick={() => { setConnectionModalTitle(`Conectar ${card.portal.name}`); setConnectionForm((v) => ({ ...v, portalId: card.portal.id })); setShowConnectionModal(true); }}>
+                    <Button size="sm" onClick={() => openConnectionModal(`Conectar ${card.portal.name}`, card.portal.id)}>
                       Conectar
                     </Button>
                   ) : (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => { setConnectionModalTitle(`Reconectar ${card.portal.name}`); setConnectionForm((v) => ({ ...v, portalId: card.portal.id })); setShowConnectionModal(true); }}>
+                      <Button size="sm" variant="outline" onClick={() => openConnectionModal(`Reconectar ${card.portal.name}`, card.portal.id)}>
                         Reconectar
                       </Button>
                       <Button size="sm" variant="outline" className="gap-1" onClick={() => { setPortalFilter(card.portal.id); void runMonitoringNow(); }}>
@@ -428,7 +475,7 @@ export function MonitoringV2Dashboard() {
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]">
           <section className="space-y-6">
             <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rapido por link</h3>
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rápido por link</h3>
               <p className="mt-1 text-sm text-[#475467]">
                 Cole o link do item/processo. O sistema detecta o portal automaticamente e inicia o monitoramento.
               </p>
@@ -489,9 +536,7 @@ export function MonitoringV2Dashboard() {
                     variant="outline"
                     className="w-full"
                     onClick={() => {
-                      setConnectionModalTitle(`Conectar ${quickDetection.portal.name}`);
-                      setConnectionForm((v) => ({ ...v, portalId: quickDetection.portal.id }));
-                      setShowConnectionModal(true);
+                      openConnectionModal(`Conectar ${quickDetection.portal.name}`, quickDetection.portal.id);
                     }}
                   >
                     Conectar portal primeiro
@@ -579,7 +624,7 @@ export function MonitoringV2Dashboard() {
                   </div>
                   <p className="mt-2 line-clamp-2 text-xs text-[#475467]">{item.sourceUrl}</p>
                   <div className="mt-2 text-xs text-[#6B7280]">
-                    Falhas: {item.failureCount} {item.nextPollAt ? `| Prox: ${formatDateTime(item.nextPollAt)}` : ""}
+                    Falhas: {item.failureCount} {item.nextPollAt ? `| Próx.: ${formatDateTime(item.nextPollAt)}` : ""}
                   </div>
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => void runItemNow(item.id)}>
@@ -611,7 +656,10 @@ export function MonitoringV2Dashboard() {
               </div>
               <button
                 type="button"
-                onClick={() => setShowConnectionModal(false)}
+                onClick={() => {
+                  setShowConnectionModal(false);
+                  setConnectionError(null);
+                }}
                 className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
                 aria-label="Fechar"
               >
@@ -622,7 +670,10 @@ export function MonitoringV2Dashboard() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <select
                   value={connectionForm.portalId}
-                  onChange={(event) => setConnectionForm((v) => ({ ...v, portalId: event.target.value }))}
+                  onChange={(event) => {
+                    setConnectionError(null);
+                    setConnectionForm((v) => ({ ...v, portalId: event.target.value }));
+                  }}
                   className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
                   {portalCards.map((card) => (
@@ -633,17 +684,132 @@ export function MonitoringV2Dashboard() {
                 </select>
                 <select
                   value={connectionForm.provider}
-                  onChange={(event) => setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }))}
+                  onChange={(event) => {
+                    setConnectionError(null);
+                    setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }));
+                  }}
                   className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
-                  <option value="SESSION">Sessao do portal</option>
+                  <option value="SESSION">Sessão do portal</option>
                   <option value="API">API oficial</option>
                   <option value="EMAIL">E-mail IMAP</option>
                 </select>
               </div>
-              <Button type="button" className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]" disabled={isSavingConnection} onClick={() => void saveConnection()}>
+              {connectionForm.provider === "SESSION" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    type="url"
+                    value={connectionForm.sessionItemUrl}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, sessionItemUrl: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                    placeholder="URL do item (opcional)"
+                  />
+                  <input
+                    value={connectionForm.sessionProcessId}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, sessionProcessId: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                    placeholder="ID do processo (opcional)"
+                  />
+                </div>
+              ) : null}
+
+              {connectionForm.provider === "API" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    type="url"
+                    value={connectionForm.apiPollUrl}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, apiPollUrl: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                    placeholder="URL da API (obrigatória)"
+                  />
+                  <input
+                    value={connectionForm.apiBearerToken}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, apiBearerToken: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                    placeholder="Bearer token (opcional)"
+                  />
+                </div>
+              ) : null}
+
+              {connectionForm.provider === "EMAIL" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    value={connectionForm.emailHost}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, emailHost: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                    placeholder="Host IMAP (obrigatório)"
+                  />
+                  <input
+                    value={connectionForm.emailPort}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, emailPort: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                    placeholder="Porta (ex.: 993)"
+                  />
+                  <input
+                    value={connectionForm.emailUser}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, emailUser: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                    placeholder="Usuário IMAP (obrigatório)"
+                  />
+                  <input
+                    type="password"
+                    value={connectionForm.emailPassword}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, emailPassword: event.target.value }));
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                    placeholder="Senha IMAP (obrigatória)"
+                  />
+                  <label className="inline-flex items-center gap-2 text-sm text-[#475467] sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={connectionForm.emailSecure}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, emailSecure: event.target.checked }));
+                      }}
+                    />
+                    Usar conexão segura (SSL/TLS)
+                  </label>
+                </div>
+              ) : null}
+
+              {connectionError ? (
+                <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
+                  {connectionError}
+                </div>
+              ) : null}
+
+              <Button
+                type="button"
+                className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
+                disabled={isSavingConnection || isConnectionFormInvalid}
+                onClick={() => void saveConnection()}
+              >
                 {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                Salvar conexao
+                Salvar conexão
               </Button>
             </div>
           </div>
@@ -667,7 +833,7 @@ function buildConnectionConfig(form: ConnectionFormState) {
     return config;
   }
   if (!form.emailHost.trim() || !form.emailUser.trim() || !form.emailPassword) {
-    throw new Error("Preencha host, usuario e senha IMAP.");
+    throw new Error("Preencha host, usuário e senha IMAP.");
   }
   return {
     host: form.emailHost.trim(),

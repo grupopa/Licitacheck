@@ -48,7 +48,7 @@ export function AppSidebar({
     },
     {
       href: "/radar",
-      label: "Licitacoes",
+      label: "Licitações",
       icon: Compass,
       match: (value) => value === "/radar" || value.startsWith("/radar/")
     },
@@ -66,7 +66,7 @@ export function AppSidebar({
     },
     {
       href: "/analyses",
-      label: "Analise seu concorrente",
+      label: "Análise de concorrentes",
       icon: FileSearch,
       match: (value) => value === "/analyses" || value.startsWith("/analyses/")
     },
@@ -78,7 +78,7 @@ export function AppSidebar({
     },
     {
       href: "/reports",
-      label: "Relatorios",
+      label: "Relatórios",
       icon: FileText
     }
   ];
@@ -86,7 +86,7 @@ export function AppSidebar({
   const secondaryItems: NavItem[] = [
     {
       href: "/account",
-      label: "Configuracoes",
+      label: "Configurações",
       icon: Settings
     },
     {
@@ -135,7 +135,7 @@ export function AppSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        <SidebarGroup label="Operacao">
+        <SidebarGroup label="Operação">
           {primaryItems.map((item) => (
             <SidebarLink key={item.label} item={item} pathname={pathname} />
           ))}

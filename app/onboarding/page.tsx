@@ -10,7 +10,8 @@ import {
 import { requireCurrentUser } from "@/server/auth/session";
 
 export default async function OnboardingPage() {
-  await requireCurrentUser();
+  const user = await requireCurrentUser();
+  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
 
   return (
     <WorkspacePage>
@@ -49,7 +50,9 @@ export default async function OnboardingPage() {
       >
         <div className="flex flex-col items-center justify-center gap-4 py-6">
           <p className="text-sm text-[#475467] text-center max-w-md">
-            Vamos rodar uma primeira análise para você ver como o sistema funciona na prática.
+            {canAccessCompetitor
+              ? "Vamos rodar uma primeira análise para você ver como o sistema funciona na prática."
+              : "Vamos iniciar sua primeira oportunidade para mostrar o fluxo prático da plataforma."}
           </p>
 
           <Button
@@ -57,8 +60,8 @@ export default async function OnboardingPage() {
             size="lg"
             className="bg-[#2563EB] text-white hover:bg-[#1D4ED8] gap-2"
           >
-            <Link href="/analyses/new">
-              Começar primeira análise
+            <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"}>
+              {canAccessCompetitor ? "Começar primeira análise" : "Começar primeira oportunidade"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>

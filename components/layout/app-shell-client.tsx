@@ -18,27 +18,34 @@ type PageHeaderMeta = {
 };
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
+  if (pathname === "/onboarding") {
+    return {
+      eyebrow: "Primeiros passos",
+      title: "Onboarding",
+      description: "Configure seu fluxo inicial e comece com segurança operacional."
+    };
+  }
   if (pathname === "/dashboard") return { title: "Dashboard" };
   if (pathname === "/radar") {
     return {
-      eyebrow: "Radar de licitacoes",
-      title: "Radar de licitacoes",
+      eyebrow: "Radar de licitações",
+      title: "Radar de licitações",
       description:
         "Filtre por estado, cidade, modalidade e palavra-chave para priorizar oportunidades com rapidez."
     };
   }
-  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitacao" };
-  if (pathname === "/mapa") return { title: "Mapa de licitacoes" };
-  if (pathname === "/monitoring") return { title: "Monitoramento hibrido" };
-  if (pathname === "/analyses") return { title: "Analises" };
+  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
+  if (pathname === "/mapa") return { title: "Mapa de licitações" };
+  if (pathname === "/monitoring") return { title: "Monitoramento híbrido" };
+  if (pathname === "/analyses") return { title: "Análises" };
   if (pathname === "/analyses/new") return { title: "Concorrentes" };
-  if (pathname.startsWith("/analyses/")) return { title: "Analise de concorrente" };
+  if (pathname.startsWith("/analyses/")) return { title: "Análise de concorrente" };
   if (pathname === "/opportunities/new") return { title: "Nova oportunidade" };
   if (pathname === "/opportunities") return { title: "Pipeline" };
-  if (pathname.startsWith("/opportunities/")) return { title: "Analise de oportunidade" };
-  if (pathname === "/reports") return { title: "Relatorios" };
-  if (pathname === "/notifications") return { title: "Notificacoes" };
-  if (pathname === "/account") return { title: "Configuracoes" };
+  if (pathname.startsWith("/opportunities/")) return { title: "Análise de oportunidade" };
+  if (pathname === "/reports") return { title: "Relatórios" };
+  if (pathname === "/notifications") return { title: "Notificações" };
+  if (pathname === "/account") return { title: "Configurações" };
   if (pathname === "/admin") return { title: "Admin" };
   if (pathname.startsWith("/admin/")) return { title: "Admin" };
   return { title: "Workspace" };

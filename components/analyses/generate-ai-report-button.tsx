@@ -19,14 +19,14 @@ type GenerateAiReportButtonProps = {
 const reportGenerationSteps = [
   "Importando oportunidade para o pipeline",
   "Consolidando metadados e documentos",
-  "Gerando analise com IA",
-  "Finalizando e abrindo relatorio"
+  "Gerando análise com IA",
+  "Finalizando e abrindo relatório"
 ] as const;
 
 export function GenerateAiReportButton({
   analysisId,
-  idleLabel = "Gerar relatorio IA",
-  pendingLabel = "Gerando relatorio IA...",
+  idleLabel = "Gerar relatório IA",
+  pendingLabel = "Gerando relatório IA...",
   className,
   errorClassName,
   showProgressModal = true,
@@ -35,6 +35,7 @@ export function GenerateAiReportButton({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [modalStatus, setModalStatus] = useState<"running" | "success" | "error">("running");
@@ -42,6 +43,7 @@ export function GenerateAiReportButton({
   const generate = () => {
     startTransition(async () => {
       setError(null);
+      setNotice(null);
       if (showProgressModal) {
         setShowModal(true);
         setActiveStep(0);
@@ -61,13 +63,20 @@ export function GenerateAiReportButton({
           const payload = (await response.json().catch(() => null)) as
             | { error?: string }
             | null;
-          setError(payload?.error ?? "Falha ao gerar relatorio IA.");
+          setError(payload?.error ?? "Falha ao gerar relatório IA.");
           if (showProgressModal) {
             setModalStatus("error");
             setActiveStep(reportGenerationSteps.length - 1);
           }
           window.clearInterval(progressInterval);
           return;
+        }
+
+        const payload = (await response.json().catch(() => null)) as
+          | { warning?: string; degraded?: boolean }
+          | null;
+        if (payload?.degraded && payload.warning) {
+          setNotice(payload.warning);
         }
 
         if (showProgressModal) {
@@ -79,7 +88,7 @@ export function GenerateAiReportButton({
           setShowModal(false);
         }, 1200);
       } catch {
-        setError("Falha de comunicacao ao gerar relatorio IA.");
+        setError("Falha de comunicação ao gerar relatório IA.");
         if (showProgressModal) {
           setModalStatus("error");
           setActiveStep(reportGenerationSteps.length - 1);
@@ -99,16 +108,16 @@ export function GenerateAiReportButton({
             modalStatus === "running"
               ? "Processando oportunidade com IA"
               : modalStatus === "success"
-                ? "Relatorio pronto"
+                ? "Relatório pronto"
                 : "Falha ao processar esta oportunidade"
           }
-          subtitle="Atualizando relatorio desta oportunidade."
+          subtitle="Atualizando relatório desta oportunidade."
           steps={[...reportGenerationSteps]}
           activeStep={activeStep}
           status={modalStatus}
           progressPercent={Math.round(((activeStep + 1) / reportGenerationSteps.length) * 100)}
-          errorMessage="Nao foi possivel concluir a analise agora. Tente novamente."
-          successMessage="Analise concluida com sucesso. Abrindo relatorio..."
+          errorMessage="Não foi possível concluir a análise agora. Tente novamente."
+          successMessage="Análise concluída com sucesso. Abrindo relatório..."
           onClose={() => setShowModal(false)}
           zIndexClassName="z-[90]"
         />
@@ -124,6 +133,7 @@ export function GenerateAiReportButton({
         {isPending ? pendingLabel : idleLabel}
       </Button>
       {error ? <p className={cn("text-xs text-destructive", errorClassName)}>{error}</p> : null}
+      {notice ? <p className="text-xs text-amber-700">{notice}</p> : null}
     </div>
   );
 }

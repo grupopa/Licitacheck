@@ -13,7 +13,7 @@ export default async function NewAnalysisPage() {
   const user = await requireCurrentUser();
 
   if (user.subscription.plan.key === "FREE_TRIAL") {
-    redirect("/radar");
+    redirect("/opportunities/new");
   }
 
   return (

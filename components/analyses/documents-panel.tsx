@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileUp, RefreshCcw } from "lucide-react";
+import { FileUp } from "lucide-react";
 
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -228,17 +228,8 @@ function UploadZone({
             >
               {isPending ? "Enviando..." : "Selecionar arquivos"}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="gap-2"
-              disabled={isPending}
-              onClick={() => inputRef.current?.click()}
-            >
-              <RefreshCcw className="h-4 w-4" />
-              Arraste ou clique
-            </Button>
           </div>
+          <p className="mt-2 text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
           <input
             ref={inputRef}
             type="file"

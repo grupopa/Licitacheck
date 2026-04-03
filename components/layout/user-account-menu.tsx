@@ -106,7 +106,7 @@ export function UserAccountMenu({
               onClick={() => setOpen(false)}
             >
               <Bell className="h-4 w-4 text-[#64748B]" />
-              Notificacoes
+              Notificações
             </Link>
 
             {isAdmin ? (

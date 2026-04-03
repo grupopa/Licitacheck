@@ -40,6 +40,7 @@ export default async function DashboardPage() {
     return <DatabaseUnavailableState />;
   }
 
+  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
   const newOpportunities = opportunityAnalyses.slice(0, 7).length;
   const pendingAnalyses = snapshot.pendingReviews;
   const highRiskItems = opportunityAnalyses.filter((a) => a.overallRisk === "HIGH").length;
@@ -68,8 +69,8 @@ export default async function DashboardPage() {
               <Link href="/radar">Abrir radar</Link>
             </Button>
             <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
-              <Link href="/analyses/new" className="gap-2">
-                Nova análise
+              <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
+                {canAccessCompetitor ? "Nova análise" : "Nova oportunidade"}
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>

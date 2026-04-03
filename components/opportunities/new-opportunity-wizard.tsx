@@ -287,10 +287,8 @@ function UploadIntakeZone({
           <Button type="button" onClick={() => inputRef.current?.click()}>
             Selecionar arquivos
           </Button>
-          <Button type="button" variant="outline" className="border-[#E5E7EB]" onClick={() => inputRef.current?.click()}>
-            Arraste ou clique
-          </Button>
         </div>
+        <p className="text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
 
         <input
           ref={inputRef}

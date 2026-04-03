@@ -88,7 +88,7 @@ function getConsentDefinitions(): ConsentDefinition[] {
       required: true,
       version: serverEnv.LGPD_PRIVACY_POLICY_VERSION,
       legalBasis: "cumprimento_obrigacao_legal",
-      label: "Politica de privacidade",
+      label: "Política de privacidade",
       description: "Necessario para transparência sobre tratamento de dados pessoais."
     },
     {
@@ -96,7 +96,7 @@ function getConsentDefinitions(): ConsentDefinition[] {
       required: false,
       version: serverEnv.LGPD_MARKETING_CONSENT_VERSION,
       legalBasis: "consentimento",
-      label: "Comunicacoes comerciais",
+      label: "Comunicações comerciais",
       description: "Permite envio de novidades, conteudos e campanhas da plataforma por e-mail."
     },
     {
@@ -104,7 +104,7 @@ function getConsentDefinitions(): ConsentDefinition[] {
       required: false,
       version: serverEnv.LGPD_RADAR_PERSONALIZATION_VERSION,
       legalBasis: "consentimento",
-      label: "Personalizacao por perfil empresarial",
+      label: "Personalização por perfil empresarial",
       description:
         "Permite usar CNPJ/CNAE para priorizar oportunidades no Radar conforme o perfil da empresa."
     }
@@ -242,7 +242,7 @@ export async function ensureRegistrationConsents(input: {
 }) {
   if (!input.acceptTerms || !input.acceptPrivacyPolicy) {
     throw new AppError({
-      message: "Aceite dos Termos de Uso e da Politica de Privacidade e obrigatorio.",
+      message: "Aceite dos Termos de Uso e da Política de Privacidade é obrigatório.",
       code: "CONSENT_REQUIRED",
       statusCode: 400
     });
@@ -441,7 +441,7 @@ export async function createDataSubjectRequest(input: {
   if (existingOpenCount >= 3) {
     throw new AppError({
       message:
-        "Voce ja possui varias solicitacoes deste tipo em andamento. Aguarde o retorno antes de abrir novas.",
+        "Você já possui várias solicitações deste tipo em andamento. Aguarde o retorno antes de abrir novas.",
       code: "TOO_MANY_OPEN_PRIVACY_REQUESTS",
       statusCode: 429
     });

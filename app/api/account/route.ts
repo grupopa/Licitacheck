@@ -94,7 +94,7 @@ export async function PATCH(request: Request) {
       if (!consentGranted) {
         throw new AppError({
           message:
-            "Ative o consentimento de personalizacao do Radar na central LGPD antes de salvar o CNPJ.",
+            "Ative o consentimento de personalização do Radar na central LGPD antes de salvar o CNPJ.",
           code: "RADAR_PERSONALIZATION_CONSENT_REQUIRED",
           statusCode: 403
         });

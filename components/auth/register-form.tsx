@@ -52,7 +52,7 @@ export function RegisterForm() {
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "N?o foi poss?vel criar a conta.");
+          setSubmissionError(payload?.error ?? "Não foi possível criar a conta.");
           return;
         }
 
@@ -66,7 +66,7 @@ export function RegisterForm() {
         router.push("/verify-email/pending");
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunica??o ao criar a conta.");
+        setSubmissionError("Falha de comunicação ao criar a conta.");
       }
     });
   });
@@ -123,7 +123,7 @@ export function RegisterForm() {
                   rel="noreferrer"
                   className="font-semibold text-primary"
                 >
-                  Politica de Privacidade
+                  Política de Privacidade
                 </a>
                 .
               </span>
@@ -141,7 +141,7 @@ export function RegisterForm() {
                 {...form.register("radarPersonalizationConsent")}
               />
               <span>
-                Permito personalizacao do Radar com base em dados empresariais (opcional).
+                Permito personalização do Radar com base em dados empresariais (opcional).
               </span>
             </label>
           </div>
@@ -157,7 +157,7 @@ export function RegisterForm() {
           </Button>
 
           <p className="text-sm text-muted-foreground">
-            J? possui acesso?{" "}
+            Já possui acesso?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Entrar
             </Link>

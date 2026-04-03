@@ -87,6 +87,8 @@ export const portalCatalog: PortalCatalogEntry[] = [
     brandColor: "#0F766E",
     detectionPatterns: [
       "compras.gov.br",
+      "comprasnet.gov.br",
+      "www.comprasnet.gov.br",
       "gov.br/compras",
       "cnetmobile.estaleiro.serpro.gov.br"
     ],
@@ -171,7 +173,7 @@ export const portalCatalog: PortalCatalogEntry[] = [
 
 export const genericPortalCatalogEntry: PortalCatalogEntry = {
   id: "generic",
-  name: "Portal generico",
+  name: "Portal genérico",
   slug: "generic",
   logoUrl: "/portals/generic.svg",
   brandColor: "#64748B",
@@ -202,4 +204,3 @@ export function getPortalById(portalId: string | null | undefined) {
     genericPortalCatalogEntry
   );
 }
-
