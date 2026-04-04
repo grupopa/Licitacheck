@@ -17,6 +17,7 @@ const createSchema = z.object({
   portalId: z.string().trim().optional(),
   priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
   alertChannels: z.array(z.enum(["INAPP", "EMAIL", "WHATSAPP"])).max(3).optional(),
+  matchKeywords: z.array(z.string().trim().min(2).max(120)).max(30).optional(),
   title: z.string().trim().optional(),
   description: z.string().trim().optional()
 });
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
       portalId: body.portalId,
       priority: body.priority,
       alertChannels: body.alertChannels,
+      matchKeywords: body.matchKeywords,
       title: body.title,
       description: body.description,
       userContext
@@ -185,4 +187,3 @@ export async function DELETE(request: Request) {
     });
   }
 }
-

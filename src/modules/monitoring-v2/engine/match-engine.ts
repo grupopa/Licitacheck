@@ -15,9 +15,10 @@ export function detectEventRelevance(input: {
   user: MonitoringUserContext;
 }): MatchResult {
   const normalized = input.event.normalizedMessage || normalizeMonitoringText(input.event.message);
+  const normalizedDigits = onlyDigits(normalized);
   const cnpjDigits = onlyDigits(input.user.cnpj);
 
-  if (cnpjDigits && normalized.includes(cnpjDigits)) {
+  if (cnpjDigits && normalizedDigits.includes(cnpjDigits)) {
     return {
       detectedCompany: true,
       detectedBy: "cnpj"
@@ -32,7 +33,7 @@ export function detectEventRelevance(input: {
     };
   }
 
-  for (const keyword of input.user.matchKeywords) {
+  for (const keyword of mergeKeywords(input)) {
     const normalizedKeyword = normalizeMonitoringText(keyword);
     if (normalizedKeyword && normalized.includes(normalizedKeyword)) {
       return {
@@ -73,4 +74,29 @@ function onlyDigits(value: string | undefined) {
   }
 
   return value.replace(/\D+/g, "");
+}
+
+function mergeKeywords(input: {
+  event: UnifiedEvent;
+  user: MonitoringUserContext;
+}) {
+  const extraKeywords = readRawMatchKeywords(input.event.rawData);
+  return Array.from(new Set([...input.user.matchKeywords, ...extraKeywords]));
+}
+
+function readRawMatchKeywords(rawData: unknown) {
+  if (!rawData || typeof rawData !== "object") {
+    return [] as string[];
+  }
+
+  const matchKeywords = (rawData as { matchKeywords?: unknown }).matchKeywords;
+  if (!Array.isArray(matchKeywords)) {
+    return [];
+  }
+
+  return matchKeywords
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 30);
 }

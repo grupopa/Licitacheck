@@ -1,0 +1,54 @@
+# Monitoramento Completo de Portais e WhatsApp
+
+## Objetivo
+Implementar monitoramento operacional de portais de licitação com detecção de menções por **CNPJ**, **nome da empresa** e **palavras-chave**, com alertas em tempo real no sistema e no WhatsApp.
+
+## Estratégia Recomendada (em produção)
+1. **API oficial / webhook do portal** (quando existir): mais estável e com menor risco de bloqueio.
+2. **Sessão autenticada assistida**: cookie/token do usuário para endpoints internos do portal.
+3. **Fallback por e-mail (IMAP)**: captura de notificações operacionais quando API/sessão estiver indisponível.
+
+## O que já foi implementado no LicitaCheck
+- Catálogo de portais com logos reais (`public/portals/*.png`).
+- Estratégia de polling híbrida (`src/modules/monitoring-v2/strategies/**`).
+- Motor de relevância por:
+  - CNPJ do cliente
+  - Nome da empresa
+  - Palavras-chave (Radar + adicionais por item)
+- Criação de itens com:
+  - `alertChannels` (`INAPP`, `EMAIL`, `WHATSAPP`)
+  - `matchKeywords` adicionais por item
+- Alertas:
+  - Notificação in-app
+  - WhatsApp via webhook configurável
+  - Rastreio de entrega em `MonitoringAlertDelivery`
+
+## Configuração de WhatsApp
+Defina no ambiente:
+- `MONITORING_WHATSAPP_ENABLED=true`
+- `MONITORING_WHATSAPP_WEBHOOK_URL=https://seu-endpoint/bot/whatsapp`
+- `MONITORING_WHATSAPP_WEBHOOK_TOKEN=seu-token`
+
+Payload enviado pelo LicitaCheck:
+- `message`
+- `portal`
+- `severity`
+- `detectedBy`
+- `sourceUrl`
+- `processId`
+- `item`
+
+## Como operar para monitoramento de cliente (CNPJ/nome)
+1. Garantir CNPJ e nome da empresa no perfil da conta.
+2. Conectar portal (API/sessão/e-mail) na página `/monitoring`.
+3. Criar item com link do processo/lote.
+4. Informar palavras-chave adicionais do cliente (razão social, nome fantasia, siglas).
+5. Habilitar canal WhatsApp no item.
+6. Executar monitoramento e validar eventos/entregas.
+
+## Próximos passos de hardening
+1. Agendar `POST /api/monitoring-v2/run` via cron interno.
+2. Implementar conector Playwright por portal para login/renovação automática de sessão.
+3. Adicionar retry/backoff e fila dedicada para entrega WhatsApp.
+4. Adicionar dashboard de SLA (tempo de detecção e taxa de entrega).
+5. Revisar requisitos legais e termos de uso de cada portal antes de scraping avançado.

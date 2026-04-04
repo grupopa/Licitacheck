@@ -46,6 +46,8 @@ type MonitoringItem = {
   title: string | null;
   status: "ACTIVE" | "PAUSED" | "ERROR" | "EXPIRED" | "ARCHIVED";
   priority: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  alertChannels: Array<"INAPP" | "EMAIL" | "WHATSAPP">;
+  matchKeywords: string[];
   failureCount: number;
   nextPollAt: string | null;
 };
@@ -131,6 +133,11 @@ export function MonitoringV2Dashboard() {
   const [quickDetection, setQuickDetection] = useState<DetectResponse | null>(null);
   const [quickError, setQuickError] = useState<string | null>(null);
   const [quickPriority, setQuickPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL">("HIGH");
+  const [quickMatchKeywords, setQuickMatchKeywords] = useState("");
+  const [quickAlertChannels, setQuickAlertChannels] = useState<Array<"INAPP" | "EMAIL" | "WHATSAPP">>([
+    "INAPP",
+    "WHATSAPP"
+  ]);
   const [isCreatingItem, setIsCreatingItem] = useState(false);
 
   const [showConnectionModal, setShowConnectionModal] = useState(false);
@@ -304,6 +311,7 @@ export function MonitoringV2Dashboard() {
     if (!quickDetection) return;
     setIsCreatingItem(true);
     try {
+      const matchKeywords = parseKeywordTokens(quickMatchKeywords);
       const response = await fetch("/api/monitoring-v2/items", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -311,7 +319,8 @@ export function MonitoringV2Dashboard() {
           sourceUrl: quickUrl.trim(),
           portalId: quickDetection.portal.id,
           priority: quickPriority,
-          alertChannels: ["INAPP", "EMAIL"]
+          alertChannels: quickAlertChannels,
+          matchKeywords
         })
       });
       if (!response.ok) {
@@ -322,10 +331,23 @@ export function MonitoringV2Dashboard() {
       setQuickUrl("");
       setQuickDetection(null);
       setQuickError(null);
+      setQuickMatchKeywords("");
       await loadAll();
     } finally {
       setIsCreatingItem(false);
     }
+  }
+
+  function toggleQuickAlertChannel(channel: "INAPP" | "EMAIL" | "WHATSAPP") {
+    setQuickAlertChannels((current) => {
+      if (current.includes(channel)) {
+        if (channel === "INAPP" || current.length === 1) {
+          return current;
+        }
+        return current.filter((item) => item !== channel);
+      }
+      return [...current, channel];
+    });
   }
 
   async function saveConnection() {
@@ -524,6 +546,51 @@ export function MonitoringV2Dashboard() {
                   </div>
                 </div>
 
+                <div className="space-y-2 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
+                  <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">Alertas</p>
+                  <div className="flex flex-wrap gap-3 text-sm text-[#334155]">
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={quickAlertChannels.includes("INAPP")}
+                        onChange={() => toggleQuickAlertChannel("INAPP")}
+                      />
+                      In-app
+                    </label>
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={quickAlertChannels.includes("WHATSAPP")}
+                        onChange={() => toggleQuickAlertChannel("WHATSAPP")}
+                      />
+                      WhatsApp
+                    </label>
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={quickAlertChannels.includes("EMAIL")}
+                        onChange={() => toggleQuickAlertChannel("EMAIL")}
+                      />
+                      E-mail
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-medium uppercase tracking-[0.18em] text-[#9CA3AF]">
+                    Palavras-chave adicionais
+                  </label>
+                  <textarea
+                    value={quickMatchKeywords}
+                    onChange={(event) => setQuickMatchKeywords(event.target.value)}
+                    className="mt-1 min-h-[72px] w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
+                    placeholder="Ex.: 12.345.678/0001-90, Nome Fantasia, Razão Social"
+                  />
+                  <p className="mt-1 text-xs text-[#6B7280]">
+                    Use vírgula, ponto e vírgula ou quebra de linha para separar termos.
+                  </p>
+                </div>
+
                 {quickError ? (
                   <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-sm text-[#B91C1C]">
                     {quickError}
@@ -625,6 +692,21 @@ export function MonitoringV2Dashboard() {
                   <p className="mt-2 line-clamp-2 text-xs text-[#475467]">{item.sourceUrl}</p>
                   <div className="mt-2 text-xs text-[#6B7280]">
                     Falhas: {item.failureCount} {item.nextPollAt ? `| Próx.: ${formatDateTime(item.nextPollAt)}` : ""}
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {item.alertChannels.map((channel) => (
+                      <span
+                        key={`${item.id}-${channel}`}
+                        className="rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-0.5 text-[10px] font-medium text-[#475467]"
+                      >
+                        {channel}
+                      </span>
+                    ))}
+                    {item.matchKeywords.length > 0 ? (
+                      <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
+                        {item.matchKeywords.length} termo(s)
+                      </span>
+                    ) : null}
                   </div>
                   <div className="mt-3 flex gap-2">
                     <Button size="sm" variant="outline" onClick={() => void runItemNow(item.id)}>
@@ -867,9 +949,21 @@ function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONN
 
 function PortalLogo({ portal }: { portal: PortalMeta }) {
   return (
-    <span className="relative h-8 w-8 overflow-hidden rounded-md border border-[#E5E7EB] bg-white">
+    <span className="relative h-10 w-28 overflow-hidden rounded-md border border-[#E5E7EB] bg-white">
       <Image src={portal.logoUrl} alt={portal.name} fill className="object-contain p-1" />
     </span>
+  );
+}
+
+function parseKeywordTokens(value: string) {
+  return Array.from(
+    new Set(
+      value
+        .split(/[,;\n]+/g)
+        .map((item) => item.trim())
+        .filter((item) => item.length >= 2)
+        .slice(0, 30)
+    )
   );
 }
 

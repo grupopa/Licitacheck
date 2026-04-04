@@ -96,6 +96,7 @@ export async function listMonitoringItems(input: {
       nextPollAt: true,
       failureCount: true,
       renewalRequired: true,
+      metadataJson: true,
       updatedAt: true
     }
   });
@@ -107,6 +108,7 @@ export async function listMonitoringItems(input: {
     lastCheckedAt: item.lastCheckedAt?.toISOString() ?? null,
     lastSuccessAt: item.lastSuccessAt?.toISOString() ?? null,
     nextPollAt: item.nextPollAt?.toISOString() ?? null,
+    matchKeywords: extractMatchKeywords(item.metadataJson),
     updatedAt: item.updatedAt.toISOString()
   }));
 }
@@ -127,6 +129,7 @@ export async function createMonitoringItem(input: {
   portalId?: string;
   priority?: MonitoringItemPriority;
   alertChannels?: MonitoringAlertChannel[];
+  matchKeywords?: string[];
   title?: string;
   description?: string;
   userContext: MonitoringUserContext;
@@ -172,6 +175,7 @@ export async function createMonitoringItem(input: {
   }
 
   const strategy = resolvePortalMonitoringStrategy(portal);
+  const extraMatchKeywords = normalizeMatchKeywords(input.matchKeywords);
 
   const bootstrap = await strategy.bootstrapFromUrl({
     portal,
@@ -200,7 +204,10 @@ export async function createMonitoringItem(input: {
           : ["INAPP"],
       lastCursor: bootstrap.cursor,
       fingerprint: bootstrap.fingerprint,
-      metadataJson: bootstrap.metadata ? (bootstrap.metadata as Prisma.InputJsonValue) : undefined,
+      metadataJson: {
+        ...(bootstrap.metadata ?? {}),
+        ...(extraMatchKeywords.length > 0 ? { matchKeywords: extraMatchKeywords } : {})
+      } as Prisma.InputJsonValue,
       nextPollAt: new Date()
     },
     select: {
@@ -255,4 +262,36 @@ export async function removeMonitoringItem(input: {
       userId: input.userId
     }
   });
+}
+
+function normalizeMatchKeywords(values: string[] | undefined) {
+  if (!values || values.length === 0) {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      values
+        .map((value) => value.trim())
+        .filter((value) => value.length >= 2)
+        .slice(0, 30)
+    )
+  );
+}
+
+function extractMatchKeywords(metadata: unknown) {
+  if (!metadata || typeof metadata !== "object") {
+    return [] as string[];
+  }
+
+  const value = (metadata as { matchKeywords?: unknown }).matchKeywords;
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 30);
 }

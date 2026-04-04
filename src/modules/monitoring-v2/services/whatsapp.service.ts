@@ -14,6 +14,10 @@ function isWhatsappConfigured() {
 }
 
 function suggestedAction(event: UnifiedEvent) {
+  if (event.detectedCompany) {
+    return "Evento com menção direta ao cliente. Validar imediatamente no portal.";
+  }
+
   if (event.severity === "critical") {
     return "Acessar portal e responder imediatamente.";
   }
@@ -39,9 +43,12 @@ export async function sendWhatsappMonitoringAlert(input: {
 
 Portal: ${input.event.portal}
 Severidade: ${input.event.severity}
+Detecção: ${input.event.detectedBy}
 
 Mensagem:
 ${input.event.message}
+
+${input.event.sourceUrl ? `Link: ${input.event.sourceUrl}\n` : ""}${input.event.processId ? `Processo: ${input.event.processId}\n` : ""}
 
 Ação sugerida:
 ${suggestedAction(input.event)}`;
@@ -60,7 +67,11 @@ ${suggestedAction(input.event)}`;
       body: JSON.stringify({
         message,
         portal: input.event.portal,
-        severity: input.event.severity
+        severity: input.event.severity,
+        detectedBy: input.event.detectedBy,
+        sourceUrl: input.event.sourceUrl,
+        processId: input.event.processId,
+        item: input.event.item
       })
     });
 

@@ -53,6 +53,39 @@ function splitKeywords(value: string | null | undefined) {
     .filter(Boolean);
 }
 
+function readItemMatchKeywords(metadata: unknown) {
+  if (!metadata || typeof metadata !== "object") {
+    return [] as string[];
+  }
+
+  const rawKeywords = (metadata as { matchKeywords?: unknown }).matchKeywords;
+  if (!Array.isArray(rawKeywords)) {
+    return [];
+  }
+
+  return rawKeywords
+    .filter((item): item is string => typeof item === "string")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 30);
+}
+
+function mergeRawDataWithKeywords(rawData: unknown, matchKeywords: string[]) {
+  if (matchKeywords.length === 0) {
+    return rawData;
+  }
+
+  const base =
+    rawData && typeof rawData === "object" && !Array.isArray(rawData)
+      ? (rawData as Record<string, unknown>)
+      : {};
+
+  return {
+    ...base,
+    matchKeywords
+  };
+}
+
 export async function loadUserContext(userId: string): Promise<MonitoringUserContext> {
   const user = await prisma.user.findUnique({
     where: {
@@ -824,7 +857,8 @@ async function pollActiveMonitoringItems(input: {
         monitoringItemId: item.id,
         sourceUrl: event.sourceUrl ?? item.sourceUrl,
         processId: event.processId ?? item.normalizedProcessId ?? undefined,
-        item: event.item ?? item.normalizedBatchId ?? undefined
+        item: event.item ?? item.normalizedBatchId ?? undefined,
+        rawData: mergeRawDataWithKeywords(event.rawData, readItemMatchKeywords(item.metadataJson))
       }));
 
       let createdEvents = 0;
