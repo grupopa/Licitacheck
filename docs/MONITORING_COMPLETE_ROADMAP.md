@@ -24,10 +24,29 @@ Implementar monitoramento operacional de portais de licitação com detecção d
   - Rastreio de entrega em `MonitoringAlertDelivery`
 
 ## Configuração de WhatsApp
-Defina no ambiente:
+### Opção A - Webhook (compatível com bot externo)
 - `MONITORING_WHATSAPP_ENABLED=true`
+- `MONITORING_WHATSAPP_PROVIDER=webhook`
 - `MONITORING_WHATSAPP_WEBHOOK_URL=https://seu-endpoint/bot/whatsapp`
 - `MONITORING_WHATSAPP_WEBHOOK_TOKEN=seu-token`
+
+### Opção B - Twilio (direto no backend)
+- `MONITORING_WHATSAPP_ENABLED=true`
+- `MONITORING_WHATSAPP_PROVIDER=twilio`
+- `MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID=AC...`
+- `MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN=...`
+- `MONITORING_WHATSAPP_TWILIO_FROM=whatsapp:+55...`
+
+### Opção C - Evolution API (direto no backend)
+- `MONITORING_WHATSAPP_ENABLED=true`
+- `MONITORING_WHATSAPP_PROVIDER=evolution`
+- `MONITORING_WHATSAPP_EVOLUTION_BASE_URL=https://seu-evolution`
+- `MONITORING_WHATSAPP_EVOLUTION_APIKEY=...`
+- `MONITORING_WHATSAPP_EVOLUTION_INSTANCE=nome-da-instancia`
+
+### Destinatários
+- `MONITORING_WHATSAPP_RECIPIENTS=+55119..., +55319...` (fallback global)
+- Se vazio, o sistema tenta usar o telefone do usuário logado.
 
 Payload enviado pelo LicitaCheck:
 - `message`

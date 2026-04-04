@@ -48,6 +48,14 @@ export async function dispatchMonitoringAlerts(input: {
     : [];
 
   const channelMap = new Map(items.map((item) => [item.id, item.alertChannels]));
+  const user = await prisma.user.findUnique({
+    where: {
+      id: input.userId
+    },
+    select: {
+      phone: true
+    }
+  });
 
   for (const event of input.events) {
     const channels =
@@ -98,7 +106,8 @@ export async function dispatchMonitoringAlerts(input: {
       (event.detectedCompany || event.severity === "critical" || event.severity === "high")
     ) {
       const whatsappResult = await sendWhatsappMonitoringAlert({
-        event
+        event,
+        userPhone: user?.phone
       });
 
       await prisma.monitoringAlertDelivery.create({
