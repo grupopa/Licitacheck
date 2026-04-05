@@ -2464,7 +2464,7 @@ function formatOpportunityDateLabel(item: RadarOpportunity) {
   }
 
   if (item.closingAt) {
-    return `Encerramento ${formatCompactDate(item.closingAt)}`;
+    return `Prazo ${formatCompactDate(item.closingAt)}`;
   }
 
   if (item.publishedAt) {
