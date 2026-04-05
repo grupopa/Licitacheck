@@ -20,8 +20,14 @@ Implementar monitoramento operacional de portais de licitação com detecção d
   - `matchKeywords` adicionais por item
 - Alertas:
   - Notificação in-app
+  - E-mail operacional
   - WhatsApp via webhook configurável
   - Rastreio de entrega em `MonitoringAlertDelivery`
+- Execução contínua:
+  - Script `npm run monitoring:run`
+  - Scheduler no `scripts/railway-start.mjs` (worker) via:
+    - `MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED=true`
+    - `MONITORING_ORCHESTRATOR_INTERVAL_SECONDS=120`
 
 ## Configuração de WhatsApp
 ### Opção A - Webhook (compatível com bot externo)
@@ -66,8 +72,7 @@ Payload enviado pelo LicitaCheck:
 6. Executar monitoramento e validar eventos/entregas.
 
 ## Próximos passos de hardening
-1. Agendar `POST /api/monitoring-v2/run` via cron interno.
-2. Implementar conector Playwright por portal para login/renovação automática de sessão.
-3. Adicionar retry/backoff e fila dedicada para entrega WhatsApp.
-4. Adicionar dashboard de SLA (tempo de detecção e taxa de entrega).
-5. Revisar requisitos legais e termos de uso de cada portal antes de scraping avançado.
+1. Implementar conector Playwright por portal para login/renovação automática de sessão.
+2. Adicionar retry/backoff e fila dedicada para entrega WhatsApp.
+3. Adicionar dashboard de SLA (tempo de detecção e taxa de entrega).
+4. Revisar requisitos legais e termos de uso de cada portal antes de scraping avançado.

@@ -157,6 +157,12 @@ Create `.env` from `.env.example`.
 | `MONITORING_V2_ENABLED` | No | `true` | Enables monitoring module |
 | `MONITORING_SECRET_KEY` | No | empty | Encrypts monitoring connection credentials |
 | `MONITORING_WEBHOOK_SECRET` | No | empty | Shared secret for `/api/monitoring-v2/webhook` ingestion |
+| `MONITORING_ORCHESTRATOR_MAX_EVENTS` | No | `200` | Max events processed per orchestrator execution |
+| `MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED` | No | `false` | Enables periodic monitoring sweep in worker startup |
+| `MONITORING_ORCHESTRATOR_RUN_ON_START` | No | `false` | Runs one sweep at worker startup |
+| `MONITORING_ORCHESTRATOR_INTERVAL_SECONDS` | No | `120` | Interval between monitoring sweeps in worker mode |
+| `MONITORING_ORCHESTRATOR_MAX_USERS` | No | `200` | Max monitored users processed per sweep |
+| `MONITORING_ORCHESTRATOR_PORTAL` | No | empty | Optional portal filter for sweeps (`bll`, `bnc`, `comprasgov`...) |
 | `MONITORING_WHATSAPP_ENABLED` | No | `false` | Enables WhatsApp alert delivery |
 | `MONITORING_WHATSAPP_PROVIDER` | No | `webhook` | WhatsApp provider: `webhook`, `twilio`, or `evolution` |
 | `MONITORING_WHATSAPP_TIMEOUT_MS` | No | `15000` | Timeout for WhatsApp delivery requests |
@@ -515,7 +521,7 @@ Use [LAUNCH_CHECKLIST.md](./LAUNCH_CHECKLIST.md) as the source of truth for:
 - Mercado Pago flow is focused on plan upgrades and basic webhook sync (no advanced dunning/invoice retries yet)
 - Password reset still does not exist yet
 - No tenant/team isolation beyond per-user ownership exists yet
-- Background jobs are not implemented
+- Generic queue workers are still limited; only configured schedulers (Radar/Monitoring) run in worker mode
 - Very poor scans can still require manual review after OCR
 - Local Ollama is not part of the recommended first public beta deployment
 

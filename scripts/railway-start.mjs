@@ -52,12 +52,40 @@ const radarDigestMaxUsers =
   radarDigestMaxUsersRaw <= 2_000
     ? Math.trunc(radarDigestMaxUsersRaw)
     : 200;
+const shouldMonitoringScheduler = process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === "true";
+const shouldMonitoringRunOnStart = process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === "true";
+const monitoringIntervalSecondsRaw = Number(
+  process.env.MONITORING_ORCHESTRATOR_INTERVAL_SECONDS ?? "120"
+);
+const monitoringIntervalSeconds =
+  Number.isFinite(monitoringIntervalSecondsRaw) &&
+  monitoringIntervalSecondsRaw >= 20 &&
+  monitoringIntervalSecondsRaw <= 3600
+    ? Math.trunc(monitoringIntervalSecondsRaw)
+    : 120;
+const monitoringIntervalMs = monitoringIntervalSeconds * 1000;
+const monitoringMaxUsersRaw = Number(process.env.MONITORING_ORCHESTRATOR_MAX_USERS ?? "200");
+const monitoringMaxUsers =
+  Number.isFinite(monitoringMaxUsersRaw) &&
+  monitoringMaxUsersRaw >= 1 &&
+  monitoringMaxUsersRaw <= 5_000
+    ? Math.trunc(monitoringMaxUsersRaw)
+    : 200;
+const monitoringMaxEventsRaw = Number(process.env.MONITORING_ORCHESTRATOR_MAX_EVENTS ?? "");
+const monitoringMaxEvents =
+  Number.isFinite(monitoringMaxEventsRaw) &&
+  monitoringMaxEventsRaw >= 1 &&
+  monitoringMaxEventsRaw <= 500
+    ? Math.trunc(monitoringMaxEventsRaw)
+    : undefined;
+const monitoringPortal = process.env.MONITORING_ORCHESTRATOR_PORTAL?.trim().toLowerCase() || "";
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
 const failOnAdminBootstrapError = process.env.ADMIN_BOOTSTRAP_FAIL_ON_ERROR === "true";
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
+let monitoringSweepInFlight = false;
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
 const defaultLocalStorageDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/uploads`
@@ -319,6 +347,74 @@ function setupRadarDigestScheduler() {
   }
 }
 
+async function runMonitoringSweep(reason) {
+  if (monitoringSweepInFlight) {
+    console.log(`[railway-start] Monitoring sweep skipped (${reason}): already running.`);
+    return;
+  }
+
+  monitoringSweepInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Monitoring sweep started (${reason}) maxUsers=${monitoringMaxUsers} intervalSeconds=${monitoringIntervalSeconds} at=${startedAtIso}.`
+  );
+
+  const args = [
+    "tsx",
+    "scripts/run-monitoring-orchestrator.ts",
+    `--max-users=${monitoringMaxUsers}`
+  ];
+
+  if (monitoringMaxEvents) {
+    args.push(`--max-events=${monitoringMaxEvents}`);
+  }
+
+  if (monitoringPortal) {
+    args.push(`--portal=${monitoringPortal}`);
+  }
+
+  try {
+    await run(npxCommand, args);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(`[railway-start] Monitoring sweep completed (${reason}) elapsedMs=${elapsedMs}.`);
+  } catch (error) {
+    console.error(`[railway-start] Monitoring sweep failed (${reason}).`, error);
+  } finally {
+    monitoringSweepInFlight = false;
+  }
+}
+
+function setupMonitoringScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Monitoring scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldMonitoringScheduler) {
+    console.log("[railway-start] Monitoring scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Monitoring scheduler enabled: every ${monitoringIntervalSeconds} second(s), maxUsers=${monitoringMaxUsers}${monitoringPortal ? `, portal=${monitoringPortal}` : ""}.`
+  );
+
+  if (shouldMonitoringRunOnStart) {
+    void runMonitoringSweep("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runMonitoringSweep("interval");
+  }, monitoringIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
@@ -342,6 +438,7 @@ async function main() {
 
   setupRadarPrewarmScheduler();
   setupRadarDigestScheduler();
+  setupMonitoringScheduler();
 
   nextServer.on("exit", (code) => {
     process.exit(code ?? 1);
