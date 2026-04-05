@@ -76,7 +76,7 @@ export default async function AccountPage() {
               </Button>
               <Button asChild variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
                 <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"}>
-                  {canAccessCompetitor ? "Nova análise" : "Nova revisão"}
+                  {canAccessCompetitor ? "Nova análise" : "Nova oportunidade"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -298,4 +298,3 @@ function InfoBlock({
     </div>
   );
 }
-

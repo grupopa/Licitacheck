@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
@@ -46,7 +46,10 @@ export function NewAnalysisWizard() {
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
   const [isPending, startTransition] = useTransition();
+  const [isAdvancingStep, setIsAdvancingStep] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const stepAdvanceLock = useRef(false);
+  const stepAdvanceTimer = useRef<number | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(newAnalysisSchema),
@@ -60,16 +63,46 @@ export function NewAnalysisWizard() {
     }
   });
 
+  useEffect(() => {
+    return () => {
+      if (stepAdvanceTimer.current !== null) {
+        window.clearTimeout(stepAdvanceTimer.current);
+      }
+    };
+  }, []);
+
+  const releaseStepAdvanceLock = () => {
+    if (stepAdvanceTimer.current !== null) {
+      window.clearTimeout(stepAdvanceTimer.current);
+    }
+
+    stepAdvanceTimer.current = window.setTimeout(() => {
+      stepAdvanceLock.current = false;
+      setIsAdvancingStep(false);
+    }, 320);
+  };
+
   const nextStep = async () => {
+    if (stepAdvanceLock.current || isPending) {
+      return;
+    }
+
+    stepAdvanceLock.current = true;
+    setIsAdvancingStep(true);
+
     const fields =
       stepIndex === 0
         ? ["caseName", "agency", "editalNumber", "sessionDate"]
         : ["competitorCnpj"];
 
-    const isValid = await form.trigger(fields as Array<keyof FormValues>);
+    try {
+      const isValid = await form.trigger(fields as Array<keyof FormValues>);
 
-    if (isValid) {
-      setStepIndex((current) => Math.min(current + 1, steps.length - 1));
+      if (isValid) {
+        setStepIndex((current) => Math.min(current + 1, steps.length - 1));
+      }
+    } finally {
+      releaseStepAdvanceLock();
     }
   };
 
@@ -78,6 +111,10 @@ export function NewAnalysisWizard() {
   };
 
   const submitAnalysis = form.handleSubmit((values) => {
+    if (stepAdvanceLock.current || stepIndex < steps.length - 1) {
+      return;
+    }
+
     setSubmissionError(null);
 
     startTransition(async () => {
@@ -164,13 +201,12 @@ export function NewAnalysisWizard() {
       <CardContent>
         <form
           className="space-y-6"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (stepIndex < steps.length - 1) {
+          onSubmit={submitAnalysis}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && stepIndex < steps.length - 1) {
+              event.preventDefault();
               void nextStep();
-              return;
             }
-            void submitAnalysis();
           }}
         >
           {stepIndex === 0 ? (
@@ -278,20 +314,30 @@ export function NewAnalysisWizard() {
               type="button"
               variant="outline"
               onClick={previousStep}
-              disabled={stepIndex === 0 || isPending}
+              disabled={stepIndex === 0 || isPending || isAdvancingStep}
               className="gap-2"
             >
               <ArrowLeft className="h-4 w-4" />
               Voltar
             </Button>
-            <Button type="submit" disabled={isPending} className="gap-2">
-              {stepIndex < steps.length - 1
-                ? "Próxima etapa"
-                : isPending
-                  ? "Criando análise..."
-                  : "Criar análise"}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
+            {stepIndex < steps.length - 1 ? (
+              <Button
+                type="button"
+                onClick={() => {
+                  void nextStep();
+                }}
+                disabled={isPending || isAdvancingStep}
+                className="gap-2"
+              >
+                Próxima etapa
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            ) : (
+              <Button type="submit" disabled={isPending || isAdvancingStep} className="gap-2">
+                {isPending ? "Criando análise..." : "Criar análise"}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </form>
       </CardContent>

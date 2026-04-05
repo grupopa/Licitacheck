@@ -3,10 +3,10 @@
 | Login | `Entrar` | Autentica e redireciona para dashboard | Manter | Working | Sem ajuste funcional. |
 | Login | `Recuperar acesso` | Leva para recuperação de senha | Manter | Working | Sem ajuste funcional. |
 | Register | `Criar conta` | Cadastro funciona, mas mensagens podem aparecer corrompidas | Cadastro + feedback textual íntegro | Partially Working | Corrigir strings corrompidas no formulário. |
-| Onboarding | `Começar primeira análise` | Vai para `/analyses/new` | Deve respeitar plano e ir para fluxo permitido | Misleading | Tornar CTA condicional por plano. |
-| Dashboard | `Nova análise` | Acessa `/analyses/new` (free trial é redirecionado) | Não prometer ação bloqueada | Misleading | Exibir `Nova oportunidade` para free trial. |
-| Análises (wizard) | `Próxima etapa` (etapa CNPJ) | Em vários casos cria análise direto e pula etapa final | Sempre avançar para etapa `Observações` | Broken | Corrigir race de transição de botão/submit no wizard. |
-| Análises (wizard) | `Criar análise` | Nem sempre aparece antes da criação | Deve ser o único gatilho de criação | Broken | Exigir submit explícito apenas na última etapa. |
+| Onboarding | `Começar primeira análise` | CTA muda por plano (`FREE_TRIAL` vai para oportunidade) | Deve respeitar plano e ir para fluxo permitido | Working | Ajuste já aplicado com roteamento condicional. |
+| Dashboard | `Nova análise` | CTA muda por plano (`FREE_TRIAL` recebe `Nova oportunidade`) | Não prometer ação bloqueada | Working | Ajuste já aplicado com label/rota condicional. |
+| Análises (wizard) | `Próxima etapa` (etapa CNPJ) | Avança etapa sem criar análise automaticamente | Sempre avançar para etapa `Observações` | Working | CTA intermediário agora é `type=button` com trava anti-race. |
+| Análises (wizard) | `Criar análise` | Só aparece na etapa final e executa submit explícito | Deve ser o único gatilho de criação | Working | Submit restrito à última etapa, com proteção contra clique duplo. |
 | Análise > Documentos | `Selecionar arquivos` | Abre seletor de arquivo | Manter | Working | Sem ajuste funcional. |
 | Análise > Documentos | `Arraste ou clique` | Executa exatamente a mesma ação do botão anterior | Ação complementar, não duplicada | Redundant | Manter 1 CTA principal + texto de suporte. |
 | Oportunidades > Novo | `Gerar leitura automatica` | Habilita após upload e cria oportunidade | Manter | Working | Exibir confirmação mais explícita de próximo passo. |
@@ -33,13 +33,10 @@
 - Não foi identificado botão totalmente morto nas rotas principais testadas.
 
 ## Misleading Buttons
-- `Começar primeira análise` no onboarding e `Nova análise` em telas com possível usuário free trial:
-  - Sugerem ação disponível, mas podem redirecionar para outro módulo.
 - `Gerar relatorio IA`:
   - Rótulo sugere entrega imediata, mas falha sem alternativa quando provedor IA indisponível.
 
 ## Redundant Flows
-- Várias entradas para análise de concorrente em contexto de plano que pode não permitir criação.
 - Upload com duas CTAs equivalentes na mesma zona visual.
 
 ## Buttons That Perform the Same Thing
