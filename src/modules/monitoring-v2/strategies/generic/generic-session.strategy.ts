@@ -17,6 +17,9 @@ type MatchCandidate = {
   detectedBy: "cnpj" | "name" | "keyword";
 };
 
+const corporateSuffixPattern =
+  /\b(ltda|limitada|s\.?a\.?|sa|eireli|mei|me|epp|s\/a|s\/l|sltda|sociedade anonima)\b/g;
+
 function firstMatch(value: string, pattern: RegExp) {
   const match = value.match(pattern);
   if (!match) {
@@ -73,6 +76,22 @@ function onlyDigits(value: string) {
   return value.replace(/\D+/g, "");
 }
 
+function simplifyCorporateName(value: string) {
+  return value.replace(corporateSuffixPattern, "").replace(/\s+/g, " ").trim();
+}
+
+function readCompanyAliases(user: MonitoringUserContext) {
+  const aliases = [user.companyName ?? "", ...(user.companyAliases ?? [])];
+  return Array.from(
+    new Set(
+      aliases
+        .map((value) => value.trim())
+        .filter((value) => value.length >= 2)
+        .slice(0, 20)
+    )
+  );
+}
+
 function readMatchKeywordsFromMetadata(metadata: unknown) {
   if (!metadata || typeof metadata !== "object") {
     return [] as string[];
@@ -104,13 +123,24 @@ function buildMatchCandidates(input: {
     });
   }
 
-  const companyName = (input.user.companyName ?? "").trim();
-  if (companyName) {
-    candidates.push({
-      raw: companyName,
-      normalized: normalizeMonitoringText(companyName),
-      detectedBy: "name"
-    });
+  for (const companyAlias of readCompanyAliases(input.user)) {
+    const normalizedCompanyAlias = normalizeMonitoringText(companyAlias);
+    if (normalizedCompanyAlias) {
+      candidates.push({
+        raw: companyAlias,
+        normalized: normalizedCompanyAlias,
+        detectedBy: "name"
+      });
+    }
+
+    const simplifiedAlias = simplifyCorporateName(normalizedCompanyAlias);
+    if (simplifiedAlias && simplifiedAlias.length >= 5) {
+      candidates.push({
+        raw: companyAlias,
+        normalized: simplifiedAlias,
+        detectedBy: "name"
+      });
+    }
   }
 
   const keywords = [

@@ -33,6 +33,7 @@ export type MonitoringUserContext = {
   userId: string;
   userName?: string;
   companyName?: string;
+  companyAliases?: string[];
   cnpj?: string;
   matchKeywords: string[];
 };

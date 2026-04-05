@@ -104,6 +104,7 @@ export async function loadUserContext(userId: string): Promise<MonitoringUserCon
         select: {
           cnpj: true,
           companyName: true,
+          tradeName: true,
           keywordHints: true
         }
       }
@@ -129,11 +130,26 @@ export async function loadUserContext(userId: string): Promise<MonitoringUserCon
         .slice(0, 80)
     )
   );
+  const companyAliases = Array.from(
+    new Set(
+      [
+        user.businessProfile?.companyName,
+        user.businessProfile?.tradeName,
+        user.companyName
+      ]
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter((value) => value.length >= 2)
+        .slice(0, 20)
+    )
+  );
+  const primaryCompanyName = companyAliases[0];
 
   return {
     userId: user.id,
     userName: user.name,
-    companyName: user.businessProfile?.companyName || user.companyName || undefined,
+    companyName: primaryCompanyName,
+    companyAliases: companyAliases.length > 0 ? companyAliases : undefined,
     cnpj: user.businessProfile?.cnpj || undefined,
     matchKeywords
   };

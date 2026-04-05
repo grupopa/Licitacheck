@@ -10,6 +10,9 @@ type MatchResult = {
   detectedBy: UnifiedDetectionType;
 };
 
+const corporateSuffixPattern =
+  /\b(ltda|limitada|s\.?a\.?|sa|eireli|mei|me|epp|s\/a|s\/l|sltda|sociedade anonima)\b/g;
+
 export function detectEventRelevance(input: {
   event: UnifiedEvent;
   user: MonitoringUserContext;
@@ -25,12 +28,13 @@ export function detectEventRelevance(input: {
     };
   }
 
-  const normalizedCompany = normalizeMonitoringText(input.user.companyName ?? "");
-  if (normalizedCompany && normalized.includes(normalizedCompany)) {
-    return {
-      detectedCompany: true,
-      detectedBy: "name"
-    };
+  for (const companyAlias of mergeCompanyAliases(input.user)) {
+    if (isCompanyAliasMentioned(normalized, companyAlias)) {
+      return {
+        detectedCompany: true,
+        detectedBy: "name"
+      };
+    }
   }
 
   for (const keyword of mergeKeywords(input)) {
@@ -74,6 +78,40 @@ function onlyDigits(value: string | undefined) {
   }
 
   return value.replace(/\D+/g, "");
+}
+
+function mergeCompanyAliases(user: MonitoringUserContext) {
+  const aliases = [user.companyName ?? "", ...(user.companyAliases ?? [])];
+  return Array.from(
+    new Set(
+      aliases
+        .map((value) => value.trim())
+        .filter((value) => value.length >= 2)
+        .slice(0, 20)
+    )
+  );
+}
+
+function simplifyCorporateName(value: string) {
+  return value.replace(corporateSuffixPattern, "").replace(/\s+/g, " ").trim();
+}
+
+function isCompanyAliasMentioned(normalizedText: string, rawAlias: string) {
+  const normalizedAlias = normalizeMonitoringText(rawAlias);
+  if (!normalizedAlias) {
+    return false;
+  }
+
+  if (normalizedText.includes(normalizedAlias)) {
+    return true;
+  }
+
+  const simplifiedAlias = simplifyCorporateName(normalizedAlias);
+  if (simplifiedAlias.length >= 5 && normalizedText.includes(simplifiedAlias)) {
+    return true;
+  }
+
+  return false;
 }
 
 function mergeKeywords(input: {

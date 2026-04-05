@@ -949,8 +949,15 @@ function StatusBadge({ status }: { status: MonitoringConnectionStatus | "DISCONN
 
 function PortalLogo({ portal }: { portal: PortalMeta }) {
   return (
-    <span className="relative h-10 w-28 overflow-hidden rounded-md border border-[#E5E7EB] bg-white">
-      <Image src={portal.logoUrl} alt={portal.name} fill className="object-contain p-1" />
+    <span className="relative h-11 w-32 overflow-hidden rounded-md border border-[#E5E7EB] bg-white">
+      <Image
+        src={portal.logoUrl}
+        alt={portal.name}
+        fill
+        unoptimized
+        sizes="128px"
+        className="object-contain p-1.5"
+      />
     </span>
   );
 }

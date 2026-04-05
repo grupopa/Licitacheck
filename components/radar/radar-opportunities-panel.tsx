@@ -2459,16 +2459,16 @@ function formatCompactDate(value: string | null) {
 }
 
 function formatOpportunityDateLabel(item: RadarOpportunity) {
-  if (item.openingAt) {
-    return `Disputa ${formatCompactDate(item.openingAt)}`;
-  }
-
   if (item.closingAt) {
     return `Prazo ${formatCompactDate(item.closingAt)}`;
   }
 
+  if (item.openingAt) {
+    return `Inicio ${formatCompactDate(item.openingAt)}`;
+  }
+
   if (item.publishedAt) {
-    return `Publicacao PNCP ${formatCompactDate(item.publishedAt)}`;
+    return `Publicacao ${formatCompactDate(item.publishedAt)}`;
   }
 
   return "Data nao informada";
