@@ -2442,7 +2442,14 @@ export async function importRadarOpportunity(input: {
     detail.unidadeOrgao?.nomeUnidade ??
     "Órgão não informado";
   const editalNumber = detail.numeroCompra || detail.processo || control;
-  const sessionDate = pickSessionDate(detail);
+  const sessionDateResolution = pickSessionDate(detail);
+  const sessionDate = sessionDateResolution.value;
+
+  if (sessionDateResolution.source === "fallback") {
+    warnings.push(
+      "PNCP nao informou data de disputa/abertura; a sessao foi registrada como data aproximada para permitir o cadastro."
+    );
+  }
 
   const sourceReferences = buildSourceReferences(detail, files);
   const analysis = await createAnalysis(input.userId, {
@@ -3183,10 +3190,28 @@ function buildOpportunityCaseName(item: {
   return `${base} - ${objectSnippet}`;
 }
 
-function pickSessionDate(detail: PncpPurchaseDetail) {
-  const sourceDate =
-    detail.dataAberturaProposta ?? detail.dataEncerramentoProposta ?? detail.dataPublicacaoPncp;
-  return sourceDate ? new Date(sourceDate).toISOString() : new Date().toISOString();
+function pickSessionDate(detail: PncpPurchaseDetail): {
+  value: string;
+  source: "opening" | "closing" | "fallback";
+} {
+  if (detail.dataAberturaProposta) {
+    return {
+      value: new Date(detail.dataAberturaProposta).toISOString(),
+      source: "opening"
+    };
+  }
+
+  if (detail.dataEncerramentoProposta) {
+    return {
+      value: new Date(detail.dataEncerramentoProposta).toISOString(),
+      source: "closing"
+    };
+  }
+
+  return {
+    value: new Date().toISOString(),
+    source: "fallback"
+  };
 }
 
 function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileReference[]) {

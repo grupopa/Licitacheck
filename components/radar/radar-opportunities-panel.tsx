@@ -1812,7 +1812,7 @@ export function RadarOpportunitiesPanel() {
                           "text-muted-foreground"
                         )}
                       />
-                      Disputa {formatDisputeDate(item)}
+                      {formatOpportunityDateLabel(item)}
                     </span>
                     <SignalBadge
                       label={`Risco ${riskSignal.level}`}
@@ -2458,8 +2458,20 @@ function formatCompactDate(value: string | null) {
   }).format(date);
 }
 
-function formatDisputeDate(item: RadarOpportunity) {
-  return formatCompactDate(item.openingAt ?? item.closingAt ?? item.publishedAt);
+function formatOpportunityDateLabel(item: RadarOpportunity) {
+  if (item.openingAt) {
+    return `Disputa ${formatCompactDate(item.openingAt)}`;
+  }
+
+  if (item.closingAt) {
+    return `Encerramento ${formatCompactDate(item.closingAt)}`;
+  }
+
+  if (item.publishedAt) {
+    return `Publicacao PNCP ${formatCompactDate(item.publishedAt)}`;
+  }
+
+  return "Data nao informada";
 }
 
 function formatLocation(city: string | null, uf: string | null) {
