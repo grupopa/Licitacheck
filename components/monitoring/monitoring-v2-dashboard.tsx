@@ -10,6 +10,8 @@ import { formatDateTime } from "@/lib/format";
 const REFRESH_INTERVAL_MS = 8000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
+const COMPRAS_GOV_LOGIN_URL =
+  "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras?compra=";
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
 type MonitoringProvider = "API" | "EMAIL" | "SESSION";
@@ -370,7 +372,7 @@ export function MonitoringV2Dashboard() {
   async function runMonitoringNow() {
     setIsRunning(true);
     try {
-      await fetch("/api/monitoring-v2/run", {
+      const response = await fetch("/api/monitoring-v2/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -378,6 +380,36 @@ export function MonitoringV2Dashboard() {
           maxEvents: 200
         })
       });
+
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+            result?: {
+              itemPollingResult?: {
+                scannedItems?: number;
+                generatedEvents?: number;
+              };
+            };
+          }
+        | null;
+
+      if (!response.ok) {
+        setConnectionError(payload?.error ?? "Falha ao executar monitoramento.");
+        return;
+      }
+
+      const scannedItems = payload?.result?.itemPollingResult?.scannedItems;
+      const generatedEvents = payload?.result?.itemPollingResult?.generatedEvents;
+      if (
+        typeof scannedItems === "number" &&
+        typeof generatedEvents === "number" &&
+        COMPRAS_GOV_ONLY_MODE
+      ) {
+        setConnectionNotice(
+          `Varredura concluída: ${scannedItems} pregão(ões) verificado(s), ${generatedEvents} evento(s) novo(s).`
+        );
+      }
+      setConnectionError(null);
       await loadAll();
     } finally {
       setIsRunning(false);
@@ -952,36 +984,47 @@ export function MonitoringV2Dashboard() {
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <select
-                  value={connectionForm.portalId}
-                  onChange={(event) => {
-                    setConnectionError(null);
-                    setConnectionForm((v) => ({ ...v, portalId: event.target.value }));
-                    setShowAdvancedConnectionFields(false);
-                  }}
-                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                >
-                  {portalCards.map((card) => (
-                    <option key={card.portal.id} value={card.portal.id}>
-                      {card.portal.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={connectionForm.provider}
-                  onChange={(event) => {
-                    setConnectionError(null);
-                    setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }));
-                    setShowAdvancedConnectionFields(false);
-                  }}
-                  className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                >
-                  <option value="SESSION">Login do portal</option>
-                  <option value="API">Integração automática</option>
-                  <option value="EMAIL">E-mail IMAP</option>
-                </select>
-              </div>
+              {COMPRAS_GOV_ONLY_MODE && isComprasGovPortalSelected ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0B0F1A]">
+                    Portal: Compras.gov
+                  </div>
+                  <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0B0F1A]">
+                    Conexão: Login do portal
+                  </div>
+                </div>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <select
+                    value={connectionForm.portalId}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, portalId: event.target.value }));
+                      setShowAdvancedConnectionFields(false);
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                  >
+                    {portalCards.map((card) => (
+                      <option key={card.portal.id} value={card.portal.id}>
+                        {card.portal.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={connectionForm.provider}
+                    onChange={(event) => {
+                      setConnectionError(null);
+                      setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }));
+                      setShowAdvancedConnectionFields(false);
+                    }}
+                    className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                  >
+                    <option value="SESSION">Login do portal</option>
+                    <option value="API">Integração automática</option>
+                    <option value="EMAIL">E-mail IMAP</option>
+                  </select>
+                </div>
+              )}
               {isComprasGovPortalSelected && connectionForm.provider !== "EMAIL" ? (
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
@@ -993,7 +1036,7 @@ export function MonitoringV2Dashboard() {
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <a
-                      href="https://www.gov.br/compras/pt-br"
+                      href={COMPRAS_GOV_LOGIN_URL}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
@@ -1004,9 +1047,13 @@ export function MonitoringV2Dashboard() {
                       {showAdvancedConnectionFields ? "Ocultar opções avançadas" : "Mostrar opções avançadas"}
                     </Button>
                   </div>
+                  <p className="mt-2 text-xs text-[#047857]">
+                    Depois do login, clique em <strong>Salvar conexão</strong>. O monitoramento roda em segundo plano.
+                  </p>
                 </div>
               ) : null}
-              {connectionForm.provider === "SESSION" ? (
+              {connectionForm.provider === "SESSION" &&
+              (!COMPRAS_GOV_ONLY_MODE || !isComprasGovPortalSelected || showAdvancedConnectionFields) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
                     type="url"
