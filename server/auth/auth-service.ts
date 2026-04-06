@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
 import { issueEmailVerification } from "@/server/auth/email-verification";
 import { getPasswordPolicyIssues } from "@/lib/security/password-policy";
+import { normalizeCnpj } from "@/lib/cnpj";
 import {
   assertLoginAttemptAllowed,
   assertRegistrationAttemptAllowed,
@@ -35,6 +36,35 @@ function isSchemaStorageUnavailable(error: unknown) {
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+function normalizeCompanyName(companyName: string) {
+  return companyName.trim();
+}
+
+async function upsertRegistrationBusinessProfile(input: {
+  userId: string;
+  companyName: string;
+  businessCnpj: string;
+}) {
+  const normalizedCompanyName = normalizeCompanyName(input.companyName);
+  const normalizedBusinessCnpj = normalizeCnpj(input.businessCnpj);
+
+  await prisma.userBusinessProfile.upsert({
+    where: {
+      userId: input.userId
+    },
+    update: {
+      cnpj: normalizedBusinessCnpj,
+      companyName: normalizedCompanyName
+    },
+    create: {
+      userId: input.userId,
+      cnpj: normalizedBusinessCnpj,
+      companyName: normalizedCompanyName,
+      tradeName: normalizedCompanyName
+    }
+  });
 }
 
 async function tryRecoverBootstrapAdminUser(input: {
@@ -160,6 +190,8 @@ async function ensureVerificationChannelOrAutoVerify(input: {
 
 export async function registerUser(input: {
   name: string;
+  companyName: string;
+  businessCnpj: string;
   email: string;
   password: string;
   acceptTerms?: boolean;
@@ -208,8 +240,15 @@ export async function registerUser(input: {
       },
       data: {
         name: input.name.trim(),
+        companyName: normalizeCompanyName(input.companyName),
         passwordHash
       }
+    });
+
+    await upsertRegistrationBusinessProfile({
+      userId: user.id,
+      companyName: input.companyName,
+      businessCnpj: input.businessCnpj
     });
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
@@ -261,11 +300,18 @@ export async function registerUser(input: {
     const user = await prisma.user.create({
       data: {
         name: input.name.trim(),
+        companyName: normalizeCompanyName(input.companyName),
         email,
         passwordHash,
         role: input.role ?? "CUSTOMER",
         emailVerifiedAt: input.role === "ADMIN" ? new Date() : null
       }
+    });
+
+    await upsertRegistrationBusinessProfile({
+      userId: user.id,
+      companyName: input.companyName,
+      businessCnpj: input.businessCnpj
     });
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");

@@ -140,6 +140,17 @@ export const registerSchema = z
       .trim()
       .min(3, "Informe seu nome.")
       .max(120, "Use até 120 caracteres no nome."),
+    companyName: z
+      .string()
+      .trim()
+      .min(2, "Informe o nome da empresa.")
+      .max(160, "Use até 160 caracteres no nome da empresa."),
+    businessCnpj: z
+      .string()
+      .trim()
+      .min(14, "Informe um CNPJ válido.")
+      .max(18, "Informe um CNPJ válido.")
+      .refine((value) => isValidCnpj(value), "Informe um CNPJ válido."),
     email: z.string().trim().email("Informe um e-mail válido."),
     password: z
       .string()

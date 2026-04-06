@@ -25,6 +25,8 @@ export function RegisterForm() {
     resolver: zodResolver(registerSchema),
     defaultValues: {
       name: "",
+      companyName: "",
+      businessCnpj: "",
       email: "",
       password: "",
       acceptTerms: false,
@@ -79,8 +81,14 @@ export function RegisterForm() {
       </CardHeader>
       <CardContent>
         <form className="space-y-5" onSubmit={onSubmit}>
-          <Field label="Nome" error={form.formState.errors.name?.message}>
+          <Field label="Nome do responsável" error={form.formState.errors.name?.message}>
             <Input placeholder="Seu nome" {...form.register("name")} />
+          </Field>
+          <Field label="Nome da empresa" error={form.formState.errors.companyName?.message}>
+            <Input placeholder="Empresa LTDA" {...form.register("companyName")} />
+          </Field>
+          <Field label="CNPJ" error={form.formState.errors.businessCnpj?.message}>
+            <Input placeholder="00.000.000/0000-00" {...form.register("businessCnpj")} />
           </Field>
           <Field label="E-mail" error={form.formState.errors.email?.message}>
             <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
