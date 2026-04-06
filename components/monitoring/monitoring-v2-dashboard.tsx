@@ -213,6 +213,19 @@ export function MonitoringV2Dashboard() {
     }
   }
 
+  function closeLoginPopup() {
+    stopLoginPopupWatcher();
+    if (loginPopupRef.current && !loginPopupRef.current.closed) {
+      try {
+        loginPopupRef.current.close();
+      } catch {
+        // ignore browser restrictions
+      }
+    }
+    loginPopupRef.current = null;
+    setIsLoginPopupOpen(false);
+  }
+
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
@@ -525,7 +538,9 @@ export function MonitoringV2Dashboard() {
     }
 
     setConnectionError(null);
-    setConnectionNotice("Janela de login aberta. Após concluir o login, feche a janela para continuar.");
+    setConnectionNotice(
+      "Janela de login aberta. Após concluir o login, clique em Salvar conexão. A janela será fechada automaticamente."
+    );
     setIsLoginPopupOpen(true);
     loginPopupRef.current = popup;
     popup.focus();
@@ -536,9 +551,9 @@ export function MonitoringV2Dashboard() {
         stopLoginPopupWatcher();
         loginPopupRef.current = null;
         setIsLoginPopupOpen(false);
-        setConnectionNotice(
-          "Login finalizado. Agora clique em Salvar conexão para ativar o monitoramento."
-        );
+      setConnectionNotice(
+        "Login finalizado. Agora clique em Salvar conexão para ativar o monitoramento."
+      );
         void loadAll();
       }
     }, 800);
@@ -741,6 +756,7 @@ export function MonitoringV2Dashboard() {
       }
       const shouldAutoRunNow =
         COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID;
+      closeLoginPopup();
       setConnectionNotice(
         COMPRAS_GOV_ONLY_MODE
           ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
