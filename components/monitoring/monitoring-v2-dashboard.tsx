@@ -756,17 +756,52 @@ export function MonitoringV2Dashboard() {
       }
       const shouldAutoRunNow =
         COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID;
+      let shouldRunAfterSave = shouldAutoRunNow;
+      let postSaveNotice = COMPRAS_GOV_ONLY_MODE
+        ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
+        : "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento.";
+
+      if (shouldAutoRunNow) {
+        try {
+          const validationResponse = await fetchWithTimeout("/api/monitoring-v2/comprasgov/processes", {
+            method: "GET",
+            cache: "no-store"
+          }, 15_000);
+
+          if (validationResponse.ok) {
+            const validationPayload = (await validationResponse.json()) as {
+              sessionExpired?: boolean;
+              sessionHint?: string | null;
+              items?: Array<unknown>;
+            };
+
+            if (validationPayload.sessionExpired) {
+              shouldRunAfterSave = false;
+              postSaveNotice =
+                validationPayload.sessionHint ??
+                "Sessão do Compras.gov não validada. Abra o login novamente e clique em Salvar conexão.";
+            } else {
+              const processCount = Array.isArray(validationPayload.items)
+                ? validationPayload.items.length
+                : 0;
+              postSaveNotice =
+                processCount > 0
+                  ? `Conexão validada. ${processCount} processo(s) ativo(s) em seleção encontrado(s).`
+                  : "Conexão validada. O monitoramento automático do Compras.gov está ativo.";
+            }
+          }
+        } catch {
+          // fallback to default notice
+        }
+      }
+
       closeLoginPopup();
-      setConnectionNotice(
-        COMPRAS_GOV_ONLY_MODE
-          ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
-          : "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento."
-      );
+      setConnectionNotice(postSaveNotice);
       setShowConnectionModal(false);
       setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
       void loadAll();
-      if (shouldAutoRunNow) {
+      if (shouldRunAfterSave) {
         void runMonitoringNow();
       }
     } catch (error) {
