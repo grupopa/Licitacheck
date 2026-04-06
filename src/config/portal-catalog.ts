@@ -64,7 +64,7 @@ export const portalCatalog: PortalCatalogEntry[] = [
     slug: "bnc",
     logoUrl: "/portals/bnc.png",
     brandColor: "#0EA5E9",
-    detectionPatterns: ["bnc.org.br", "bncompras.com"],
+    detectionPatterns: ["bnc.org.br", "bncompras.com", "bnccompras.com"],
     supportedModes: ["session_ajax", "hybrid"],
     supportsApi: false,
     supportsSessionMonitoring: true,
