@@ -9,8 +9,16 @@ import { formatDateTime } from "@/lib/format";
 
 const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
-const COMPRAS_GOV_ONLY_MODE = false;
+const COMPRAS_GOV_ONLY_MODE = true;
+const FOCUSED_PORTAL_IDS = [COMPRAS_GOV_PORTAL_ID, "bll", "bnc"] as const;
 const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+const LOGIN_POPUP_FEATURES = (width: number, height: number, left: number, top: number) =>
+  `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
+
+function isFocusedPortalId(portalId: string | undefined) {
+  const normalized = (portalId ?? "").trim().toLowerCase();
+  return FOCUSED_PORTAL_IDS.includes(normalized as (typeof FOCUSED_PORTAL_IDS)[number]);
+}
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_000) {
   const controller = new AbortController();
@@ -230,6 +238,8 @@ export function MonitoringV2Dashboard() {
   const loginPopupWatcherRef = useRef<number | null>(null);
   const cloudSessionIdRef = useRef<string | null>(null);
   const cloudSessionPollRef = useRef<number | null>(null);
+  const cloudSessionEndpointRef = useRef<string | null>(null);
+  const cloudSessionPortalRef = useRef<string | null>(null);
 
   function stopLoginPopupWatcher() {
     if (loginPopupWatcherRef.current) {
@@ -259,20 +269,34 @@ export function MonitoringV2Dashboard() {
   }
 
   async function cancelCloudSession(sessionId: string) {
-    await fetch(`/api/monitoring-v2/comprasgov/cloud-session?id=${encodeURIComponent(sessionId)}`, {
+    const endpoint = cloudSessionEndpointRef.current ?? "/api/monitoring-v2/comprasgov/cloud-session";
+    const portal = cloudSessionPortalRef.current;
+    const query = new URLSearchParams({
+      id: sessionId
+    });
+    if (endpoint.includes("/portals/cloud-session") && portal) {
+      query.set("portal", portal);
+    }
+
+    await fetch(`${endpoint}?${query.toString()}`, {
       method: "DELETE",
       cache: "no-store"
     }).catch(() => null);
   }
 
   async function pollCloudSessionStatus(sessionId: string) {
-    const response = await fetch(
-      `/api/monitoring-v2/comprasgov/cloud-session?id=${encodeURIComponent(sessionId)}`,
-      {
-        method: "GET",
-        cache: "no-store"
-      }
-    );
+    const endpoint = cloudSessionEndpointRef.current ?? "/api/monitoring-v2/comprasgov/cloud-session";
+    const portal = cloudSessionPortalRef.current;
+    const query = new URLSearchParams({
+      id: sessionId
+    });
+    if (endpoint.includes("/portals/cloud-session") && portal) {
+      query.set("portal", portal);
+    }
+    const response = await fetch(`${endpoint}?${query.toString()}`, {
+      method: "GET",
+      cache: "no-store"
+    });
 
     const payload = (await response.json().catch(() => null)) as
       | { error?: string; session?: ComprasGovCloudSession }
@@ -280,7 +304,7 @@ export function MonitoringV2Dashboard() {
 
     if (!response.ok || !payload?.session) {
       setConnectionError(
-        toFriendlyCloudLoginError(payload?.error, "Falha ao validar sessão em nuvem do Compras.gov.")
+        toFriendlyCloudLoginError(payload?.error, "Falha ao validar sessão em nuvem do portal.")
       );
       stopCloudSessionPolling();
       return;
@@ -290,6 +314,8 @@ export function MonitoringV2Dashboard() {
     if (session.status === "CAPTURED") {
       stopCloudSessionPolling();
       cloudSessionIdRef.current = null;
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
       closeLoginPopup();
       setShowConnectionModal(false);
       setConnectionError(null);
@@ -304,9 +330,11 @@ export function MonitoringV2Dashboard() {
     if (session.status === "FAILED" || session.status === "EXPIRED" || session.status === "CANCELED") {
       stopCloudSessionPolling();
       cloudSessionIdRef.current = null;
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
       closeLoginPopup();
       setConnectionError(
-        toFriendlyCloudLoginError(session.error, "Falha ao validar login do Compras.gov em nuvem.")
+        toFriendlyCloudLoginError(session.error, "Falha ao validar login do portal em nuvem.")
       );
       return;
     }
@@ -315,7 +343,7 @@ export function MonitoringV2Dashboard() {
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
-      const targetPortal = COMPRAS_GOV_ONLY_MODE ? COMPRAS_GOV_PORTAL_ID : portalFilter.trim().toLowerCase();
+      const targetPortal = portalFilter.trim().toLowerCase();
       const severityQuery =
         COMPRAS_GOV_ONLY_MODE || severity === "all" ? "" : `&severity=${severity}`;
       const portalQuery = targetPortal ? `&portal=${targetPortal}` : "";
@@ -343,16 +371,25 @@ export function MonitoringV2Dashboard() {
 
       if (eventsRes.ok) {
         const payload = (await eventsRes.json()) as { total?: number; items?: MonitoringEvent[] };
-        setEvents(payload.items ?? []);
-        setTotalEvents(payload.total ?? 0);
+        const filteredEvents = (payload.items ?? []).filter(
+          (event) => !COMPRAS_GOV_ONLY_MODE || isFocusedPortalId(event.portal)
+        );
+        setEvents(filteredEvents);
+        setTotalEvents(filteredEvents.length);
       }
       if (itemsRes.ok) {
         const payload = (await itemsRes.json()) as { items?: MonitoringItem[] };
-        setItems(payload.items ?? []);
+        const filteredItems = (payload.items ?? []).filter(
+          (item) => !COMPRAS_GOV_ONLY_MODE || isFocusedPortalId(item.portalMeta?.id)
+        );
+        setItems(filteredItems);
       }
       if (portalsRes.ok) {
         const payload = (await portalsRes.json()) as { items?: PortalCardItem[] };
-        setPortalCards(payload.items ?? []);
+        const filteredPortalCards = (payload.items ?? []).filter(
+          (entry) => !COMPRAS_GOV_ONLY_MODE || isFocusedPortalId(entry.portal.id)
+        );
+        setPortalCards(filteredPortalCards);
       }
       if (COMPRAS_GOV_ONLY_MODE && processesRes) {
         if (processesRes.ok) {
@@ -457,7 +494,7 @@ export function MonitoringV2Dashboard() {
     () =>
       portalCards.filter(
         (entry) =>
-          (!COMPRAS_GOV_ONLY_MODE || entry.portal.id === COMPRAS_GOV_PORTAL_ID) &&
+          (!COMPRAS_GOV_ONLY_MODE || isFocusedPortalId(entry.portal.id)) &&
           entry.connection?.status === "ACTIVE"
       ).length,
     [portalCards]
@@ -466,7 +503,7 @@ export function MonitoringV2Dashboard() {
     () =>
       portalCards.some(
         (entry) =>
-          (!COMPRAS_GOV_ONLY_MODE || entry.portal.id === COMPRAS_GOV_PORTAL_ID) &&
+          (!COMPRAS_GOV_ONLY_MODE || isFocusedPortalId(entry.portal.id)) &&
           entry.connection?.status === "ACTIVE" &&
           entry.monitoredItems === 0
       ),
@@ -477,13 +514,18 @@ export function MonitoringV2Dashboard() {
     [connectionForm.portalId]
   );
   const connectionModalSubtitle = useMemo(() => {
+    const portalId = connectionForm.portalId.trim().toLowerCase();
+    const isBatchListPortal = portalId === "bll" || portalId === "bnc";
     if (isComprasGovPortalSelected && connectionForm.provider !== "EMAIL") {
       return COMPRAS_GOV_ONLY_MODE
         ? "Conecte o Compras.gov. O sistema passa a monitorar automaticamente suas participações."
         : "Passo 1 de 2: salve a conexão. Depois cadastre o link da licitação em Cadastro rápido por link.";
     }
+    if (isBatchListPortal && connectionForm.provider !== "EMAIL") {
+      return "Conecte o portal. O sistema passa a monitorar automaticamente as mensagens dos processos ativos.";
+    }
     return "Fluxo guiado sem JSON para o cliente final.";
-  }, [connectionForm.provider, isComprasGovPortalSelected]);
+  }, [connectionForm.portalId, connectionForm.provider, isComprasGovPortalSelected]);
   const isConnectionFormInvalid = useMemo(() => {
     if (connectionForm.provider === "API") {
       if (isComprasGovPortalSelected) {
@@ -505,10 +547,24 @@ export function MonitoringV2Dashboard() {
   }, [connectionForm, isComprasGovPortalSelected]);
   const focusedPortalCards = useMemo(() => {
     if (COMPRAS_GOV_ONLY_MODE) {
-      return portalCards.filter((entry) => entry.portal.id === COMPRAS_GOV_PORTAL_ID);
+      return portalCards.filter((entry) => isFocusedPortalId(entry.portal.id));
     }
     return portalCards;
   }, [portalCards]);
+  const selectablePortalCards = useMemo(() => {
+    if (COMPRAS_GOV_ONLY_MODE) {
+      return portalCards.filter((entry) => isFocusedPortalId(entry.portal.id));
+    }
+    return portalCards;
+  }, [portalCards]);
+  const isBatchListPortalSelected = useMemo(
+    () => {
+      const portalId = connectionForm.portalId.trim().toLowerCase();
+      return portalId === "bll" || portalId === "bnc";
+    },
+    [connectionForm.portalId]
+  );
+  const isFocusedPortalSelected = isComprasGovPortalSelected || isBatchListPortalSelected;
   const comprasGovEvents = useMemo(
     () =>
       events
@@ -588,6 +644,8 @@ export function MonitoringV2Dashboard() {
         void cancelCloudSession(cloudSessionIdRef.current);
         cloudSessionIdRef.current = null;
       }
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
       if (loginPopupRef.current && !loginPopupRef.current.closed) {
         loginPopupRef.current.close();
       }
@@ -600,17 +658,36 @@ export function MonitoringV2Dashboard() {
     setConnectionError(null);
     setConnectionForm((current) => ({
       ...defaultConnectionForm,
-      provider: normalizedPortalId === "comprasgov" ? "SESSION" : current.provider,
+      provider:
+        COMPRAS_GOV_ONLY_MODE && isFocusedPortalId(normalizedPortalId)
+          ? "SESSION"
+          : normalizedPortalId === "comprasgov"
+            ? "SESSION"
+            : current.provider,
       portalId
     }));
     setShowAdvancedConnectionFields(false);
     setShowConnectionModal(true);
   }
 
-  async function openComprasGovLoginPopup() {
+  async function openPortalLoginPopup(portalId: string) {
     if (typeof window === "undefined") {
       return;
     }
+
+    const normalizedPortalId = portalId.trim().toLowerCase();
+    const isBatchListPortal = normalizedPortalId === "bll" || normalizedPortalId === "bnc";
+    const portalLabel =
+      normalizedPortalId === COMPRAS_GOV_PORTAL_ID
+        ? "Compras.gov"
+        : normalizedPortalId === "bll"
+          ? "BLL Compras"
+          : normalizedPortalId === "bnc"
+            ? "BNC Compras"
+            : "portal";
+    const endpoint = isBatchListPortal
+      ? "/api/monitoring-v2/portals/cloud-session"
+      : "/api/monitoring-v2/comprasgov/cloud-session";
 
     setIsStartingCloudLogin(true);
     setConnectionError(null);
@@ -618,18 +695,15 @@ export function MonitoringV2Dashboard() {
     const width = 980;
     const height = 760;
     const left = Math.max(0, window.screenX + Math.round((window.outerWidth - width) / 2));
-    const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
+      const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
     try {
-      const sessionResponse = await fetchWithTimeout(
-        "/api/monitoring-v2/comprasgov/cloud-session",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          }
+      const sessionResponse = await fetchWithTimeout(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
         },
-        20_000
-      );
+        body: isBatchListPortal ? JSON.stringify({ portal: normalizedPortalId }) : undefined
+      }, 20_000);
 
       const sessionPayload = (await sessionResponse.json().catch(() => null)) as
         | {
@@ -642,7 +716,7 @@ export function MonitoringV2Dashboard() {
         setConnectionError(
           toFriendlyCloudLoginError(
             sessionPayload?.error,
-            "Não foi possível iniciar o login em nuvem do Compras.gov."
+            `Não foi possível iniciar o login em nuvem de ${portalLabel}.`
           )
         );
         return;
@@ -650,22 +724,28 @@ export function MonitoringV2Dashboard() {
 
       const sessionId = sessionPayload.session.id;
       cloudSessionIdRef.current = sessionId;
+      cloudSessionEndpointRef.current = endpoint;
+      cloudSessionPortalRef.current = isBatchListPortal ? normalizedPortalId : null;
 
       const popup = window.open(
         sessionPayload.session.loginUrl || COMPRAS_GOV_LOGIN_URL,
         "comprasgov-login",
-        `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+        LOGIN_POPUP_FEATURES(width, height, left, top)
       );
 
       if (!popup) {
         await cancelCloudSession(sessionId);
         cloudSessionIdRef.current = null;
+        cloudSessionEndpointRef.current = null;
+        cloudSessionPortalRef.current = null;
         setConnectionError("Seu navegador bloqueou o pop-up. Libere pop-ups e tente novamente.");
         return;
       }
 
       setConnectionNotice(
-        "Janela de login aberta. Faça login no Gov.br. A conexão será validada automaticamente."
+        isBatchListPortal
+          ? "Janela de login aberta. Faça login no portal e entre na tela de mensagens/processo para validar a conexão."
+          : "Janela de login aberta. Faça login no Gov.br. A conexão será validada automaticamente."
       );
       setIsLoginPopupOpen(true);
       loginPopupRef.current = popup;
@@ -690,6 +770,8 @@ export function MonitoringV2Dashboard() {
           if (cloudSessionIdRef.current) {
             void cancelCloudSession(cloudSessionIdRef.current);
             cloudSessionIdRef.current = null;
+            cloudSessionEndpointRef.current = null;
+            cloudSessionPortalRef.current = null;
             setConnectionError("Login em nuvem encerrado antes da validação. Abra o login novamente.");
           }
           stopCloudSessionPolling();
@@ -699,7 +781,7 @@ export function MonitoringV2Dashboard() {
       setConnectionError(
         toFriendlyCloudLoginError(
           error instanceof Error ? error.message : "",
-          "Falha ao abrir login em nuvem do Compras.gov."
+          `Falha ao abrir login em nuvem de ${portalLabel}.`
         )
       );
     } finally {
@@ -1037,7 +1119,7 @@ export function MonitoringV2Dashboard() {
           {!connectionNotice && hasActiveConnectionWithoutItems ? (
             <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
               {COMPRAS_GOV_ONLY_MODE
-                ? "Conexão ativa. A carteira automática do Compras.gov é atualizada em background."
+                ? "Conexão ativa. O monitoramento automático roda em segundo plano."
                 : "Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento."}
             </div>
           ) : null}
@@ -1046,13 +1128,13 @@ export function MonitoringV2Dashboard() {
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-[#0B0F1A]">
-              {COMPRAS_GOV_ONLY_MODE ? "Conexão Compras.gov" : "Portais conectados"}
+              {COMPRAS_GOV_ONLY_MODE ? "Portais conectados" : "Portais conectados"}
             </h3>
             <span className="text-xs text-[#6B7280]">
               {isLoading
                 ? "Atualizando..."
                 : COMPRAS_GOV_ONLY_MODE
-                  ? "Foco exclusivo em Compras.gov"
+                  ? "Foco: Compras.gov, BLL e BNC"
                   : `${focusedPortalCards.length} portais`}
             </span>
           </div>
@@ -1074,7 +1156,7 @@ export function MonitoringV2Dashboard() {
                 </p>
                 {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
                   <p className="mt-1 text-xs text-[#B45309]">
-                    Conectado. O monitoramento automático do Compras.gov acompanha suas participações.
+                    Conectado. O monitoramento automático deste portal está ativo.
                   </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -1103,7 +1185,7 @@ export function MonitoringV2Dashboard() {
             ))}
             {focusedPortalCards.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
-                Compras.gov indisponível na lista de portais no momento.
+                Nenhum portal focal disponível no momento.
               </div>
             ) : null}
           </div>
@@ -1567,6 +1649,8 @@ export function MonitoringV2Dashboard() {
                     cloudSessionIdRef.current = null;
                     stopCloudSessionPolling();
                   }
+                  cloudSessionEndpointRef.current = null;
+                  cloudSessionPortalRef.current = null;
                   closeLoginPopup();
                 }}
                 className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
@@ -1576,10 +1660,10 @@ export function MonitoringV2Dashboard() {
               </button>
             </div>
             <div className="mt-4 space-y-3">
-              {COMPRAS_GOV_ONLY_MODE && isComprasGovPortalSelected ? (
+              {COMPRAS_GOV_ONLY_MODE && isFocusedPortalSelected ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0B0F1A]">
-                    Portal: Compras.gov
+                    Portal: {selectablePortalCards.find((card) => card.portal.id === connectionForm.portalId)?.portal.name ?? connectionForm.portalId}
                   </div>
                   <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0B0F1A]">
                     Conexão: Login do portal
@@ -1596,7 +1680,7 @@ export function MonitoringV2Dashboard() {
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                   >
-                    {portalCards.map((card) => (
+                    {selectablePortalCards.map((card) => (
                       <option key={card.portal.id} value={card.portal.id}>
                         {card.portal.name}
                       </option>
@@ -1617,6 +1701,36 @@ export function MonitoringV2Dashboard() {
                   </select>
                 </div>
               )}
+              {isBatchListPortalSelected && connectionForm.provider !== "EMAIL" ? (
+                <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">
+                    Conexão portal (1 vez)
+                  </p>
+                  <p className="mt-1 text-sm text-[#065F46]">
+                    Abra o pop-up, faça login no portal e entre na tela de mensagens do processo.
+                  </p>
+                  <p className="mt-1 text-xs text-[#047857]">
+                    Nenhuma senha é salva. Somente dados mínimos de sessão são usados para monitoramento.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
+                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={isLoginPopupOpen || isStartingCloudLogin}
+                    >
+                      {isStartingCloudLogin
+                        ? "Preparando sessão..."
+                        : isLoginPopupOpen
+                          ? "Sessão aberta..."
+                          : "Abrir login do portal"}
+                    </button>
+                  </div>
+                  <p className="mt-2 text-xs text-[#047857]">
+                    Depois do login, aguarde a validação automática e retorne para esta tela.
+                  </p>
+                </div>
+              ) : null}
               {isComprasGovPortalSelected && connectionForm.provider !== "EMAIL" ? (
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
@@ -1632,7 +1746,7 @@ export function MonitoringV2Dashboard() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={() => void openComprasGovLoginPopup()}
+                      onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
                       className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={isLoginPopupOpen || isStartingCloudLogin}
                     >
@@ -1649,7 +1763,7 @@ export function MonitoringV2Dashboard() {
                 </div>
               ) : null}
               {connectionForm.provider === "SESSION" &&
-              (!COMPRAS_GOV_ONLY_MODE || !isComprasGovPortalSelected || showAdvancedConnectionFields) ? (
+              (!COMPRAS_GOV_ONLY_MODE || !isFocusedPortalSelected || showAdvancedConnectionFields) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
                     type="url"
@@ -1837,7 +1951,7 @@ export function MonitoringV2Dashboard() {
                 </div>
               ) : null}
 
-              {!isComprasGovPortalSelected || connectionForm.provider === "EMAIL" ? (
+              {!isFocusedPortalSelected || connectionForm.provider === "EMAIL" ? (
                 <Button
                   type="button"
                   className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
