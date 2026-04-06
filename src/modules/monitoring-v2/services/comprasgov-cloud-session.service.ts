@@ -71,6 +71,11 @@ type CdpSendLike = {
   send: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
 };
 
+type CloudBrowserConfig = {
+  baseUrl: string;
+  token: string;
+};
+
 const sessionsById = new Map<string, CloudSessionInternalState>();
 const sessionIdByUserId = new Map<string, string>();
 
@@ -112,6 +117,122 @@ function ensureCloudSessionEnabled() {
   }
 
   if (!serverEnv.monitoringComprasGovCloudToken) {
+    throw new AppError({
+      message: "Configuração ausente: token do navegador em nuvem não foi definido.",
+      code: "COMPRASGOV_CLOUD_TOKEN_MISSING",
+      statusCode: 503,
+      exposeMessage: true
+    });
+  }
+}
+
+function parseTokenFromUnknown(rawValue: string) {
+  let value = rawValue.trim();
+  if (!value) {
+    return "";
+  }
+
+  if (/^bearer\s+/i.test(value)) {
+    value = value.replace(/^bearer\s+/i, "").trim();
+  }
+
+  const queryTokenMatch = value.match(/[?&](token|apiKey|apikey|key)=([^&]+)/i);
+  if (queryTokenMatch?.[2]) {
+    try {
+      return decodeURIComponent(queryTokenMatch[2]).trim();
+    } catch {
+      return queryTokenMatch[2].trim();
+    }
+  }
+
+  if (/^(https?|wss?):\/\//i.test(value)) {
+    try {
+      const parsed = new URL(value);
+      const tokenFromUrl =
+        parsed.searchParams.get("token") ||
+        parsed.searchParams.get("apiKey") ||
+        parsed.searchParams.get("apikey") ||
+        parsed.searchParams.get("key") ||
+        "";
+      if (tokenFromUrl.trim()) {
+        return tokenFromUrl.trim();
+      }
+    } catch {
+      // fallback to raw value
+    }
+  }
+
+  return value;
+}
+
+function normalizeCloudBaseUrl(rawBaseUrl: string) {
+  const value = rawBaseUrl.trim();
+  if (!value) {
+    return null as null | { baseUrl: string; tokenFromUrl?: string };
+  }
+
+  try {
+    const parsed = new URL(value);
+    const tokenFromUrl =
+      parsed.searchParams.get("token") ||
+      parsed.searchParams.get("apiKey") ||
+      parsed.searchParams.get("apikey") ||
+      parsed.searchParams.get("key") ||
+      "";
+    parsed.search = "";
+    parsed.hash = "";
+    return {
+      baseUrl: parsed.toString(),
+      tokenFromUrl: tokenFromUrl.trim() || undefined
+    };
+  } catch {
+    return null;
+  }
+}
+
+function resolveCloudBrowserConfig() {
+  const baseCandidates = [
+    serverEnv.monitoringComprasGovCloudRestBaseUrl,
+    process.env.BROWSERLESS_WS_ENDPOINT,
+    process.env.BROWSERLESS_WS_URL,
+    process.env.BROWSERLESS_URL,
+    process.env.BROWSERLESS_ENDPOINT
+  ]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .map((value) => value.trim());
+
+  let normalizedBase = normalizeCloudBaseUrl(
+    baseCandidates[0] ?? "https://production-sfo.browserless.io"
+  );
+  for (const candidate of baseCandidates) {
+    const normalized = normalizeCloudBaseUrl(candidate);
+    if (normalized) {
+      normalizedBase = normalized;
+      break;
+    }
+  }
+
+  const tokenCandidates = [
+    serverEnv.monitoringComprasGovCloudToken,
+    process.env.BROWSERLESS_TOKEN,
+    process.env.BROWSERLESS_API_KEY,
+    process.env.BROWSERLESS_KEY
+  ].filter((value): value is string => typeof value === "string" && value.trim().length > 0);
+
+  const token =
+    tokenCandidates
+      .map((candidate) => parseTokenFromUnknown(candidate))
+      .find((candidate) => candidate.trim().length > 0) ||
+    (normalizedBase?.tokenFromUrl ? parseTokenFromUnknown(normalizedBase.tokenFromUrl) : "");
+
+  return {
+    baseUrl: normalizedBase?.baseUrl ?? "https://production-sfo.browserless.io",
+    token
+  } satisfies CloudBrowserConfig;
+}
+
+function ensureCloudTokenAvailable(config: CloudBrowserConfig) {
+  if (!config.token) {
     throw new AppError({
       message: "Configuração ausente: token do navegador em nuvem não foi definido.",
       code: "COMPRASGOV_CLOUD_TOKEN_MISSING",
@@ -204,8 +325,9 @@ function publicStateFromInternal(session: CloudSessionInternalState): CloudSessi
 async function requestBrowserlessSession(input: {
   userId: string;
   ttlMs: number;
+  cloudConfig: CloudBrowserConfig;
 }) {
-  const baseUrl = serverEnv.monitoringComprasGovCloudRestBaseUrl.replace(/\/+$/, "");
+  const baseUrl = input.cloudConfig.baseUrl.replace(/\/+$/, "");
   let parsedBase: URL;
 
   try {
@@ -219,13 +341,29 @@ async function requestBrowserlessSession(input: {
     });
   }
 
-  const wsProtocol = parsedBase.protocol === "https:" ? "wss:" : "ws:";
-  const token = encodeURIComponent(serverEnv.monitoringComprasGovCloudToken!);
+  const wsProtocol =
+    parsedBase.protocol === "https:" || parsedBase.protocol === "wss:" ? "wss:" : "ws:";
+  const token = encodeURIComponent(input.cloudConfig.token);
+  const parsedPath = parsedBase.pathname.replace(/\/+$/, "");
+  const normalizedPath = parsedPath && parsedPath !== "/" ? parsedPath : "";
+  const hostPrefix = `${wsProtocol}//${parsedBase.host}`;
+
+  const candidateBases = Array.from(
+    new Set(
+      [
+        normalizedPath,
+        normalizedPath ? `${normalizedPath}/chromium` : "/chromium",
+        normalizedPath ? `${normalizedPath}/chrome` : "/chrome",
+        "/",
+        ""
+      ].map((path) => `${hostPrefix}${path}`)
+    )
+  );
+
   const connectCandidates = Array.from(
     new Set([
-      `${wsProtocol}//${parsedBase.host}/chromium?token=${token}`,
-      `${wsProtocol}//${parsedBase.host}/?token=${token}`,
-      `${wsProtocol}//${parsedBase.host}?token=${token}`
+      ...candidateBases.map((base) => `${base}?token=${token}`),
+      ...candidateBases.map((base) => `${base}/?token=${token}`)
     ])
   );
 
@@ -233,6 +371,7 @@ async function requestBrowserlessSession(input: {
     userId: input.userId,
     ttlMs: input.ttlMs,
     host: parsedBase.host,
+    basePath: normalizedPath || "/",
     candidates: connectCandidates.length
   });
 
@@ -628,6 +767,8 @@ export async function startComprasGovCloudSession(input: {
   userId: string;
 }) {
   ensureCloudSessionEnabled();
+  const cloudConfig = resolveCloudBrowserConfig();
+  ensureCloudTokenAvailable(cloudConfig);
   ensureGcTimer();
 
   const currentSession = getSessionForUser({ userId: input.userId });
@@ -660,7 +801,8 @@ export async function startComprasGovCloudSession(input: {
   try {
     const remote = await requestBrowserlessSession({
       userId: input.userId,
-      ttlMs
+      ttlMs,
+      cloudConfig
     });
 
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);

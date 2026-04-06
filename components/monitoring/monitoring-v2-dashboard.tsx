@@ -279,7 +279,9 @@ export function MonitoringV2Dashboard() {
       | null;
 
     if (!response.ok || !payload?.session) {
-      setConnectionError(payload?.error ?? "Falha ao validar sessão em nuvem do Compras.gov.");
+      setConnectionError(
+        toFriendlyCloudLoginError(payload?.error, "Falha ao validar sessão em nuvem do Compras.gov.")
+      );
       stopCloudSessionPolling();
       return;
     }
@@ -303,7 +305,9 @@ export function MonitoringV2Dashboard() {
       stopCloudSessionPolling();
       cloudSessionIdRef.current = null;
       closeLoginPopup();
-      setConnectionError(session.error ?? "Falha ao validar login do Compras.gov em nuvem.");
+      setConnectionError(
+        toFriendlyCloudLoginError(session.error, "Falha ao validar login do Compras.gov em nuvem.")
+      );
       return;
     }
   }
@@ -636,8 +640,10 @@ export function MonitoringV2Dashboard() {
 
       if (!sessionResponse.ok || !sessionPayload?.session?.loginUrl) {
         setConnectionError(
-          sessionPayload?.error ??
+          toFriendlyCloudLoginError(
+            sessionPayload?.error,
             "Não foi possível iniciar o login em nuvem do Compras.gov."
+          )
         );
         return;
       }
@@ -691,9 +697,10 @@ export function MonitoringV2Dashboard() {
       }, 800);
     } catch (error) {
       setConnectionError(
-        error instanceof Error
-          ? error.message
-          : "Falha ao abrir login em nuvem do Compras.gov."
+        toFriendlyCloudLoginError(
+          error instanceof Error ? error.message : "",
+          "Falha ao abrir login em nuvem do Compras.gov."
+        )
       );
     } finally {
       setIsStartingCloudLogin(false);
@@ -1918,6 +1925,27 @@ function readUnknownAsText(value: unknown) {
     return String(value);
   }
   return "";
+}
+
+function toFriendlyCloudLoginError(rawMessage: string | undefined, fallbackMessage: string) {
+  const normalized = (rawMessage ?? "").trim().toLowerCase();
+  if (!normalized) {
+    return fallbackMessage;
+  }
+
+  if (
+    normalized.includes("token do navegador em nuvem") ||
+    normalized.includes("(401)") ||
+    normalized.includes("sem permissão")
+  ) {
+    return "Conexão segura em preparação. Tente novamente em instantes.";
+  }
+
+  if (normalized.includes("limite de sessões") || normalized.includes("(429)")) {
+    return "Muitas tentativas no momento. Aguarde alguns segundos e tente novamente.";
+  }
+
+  return rawMessage!.trim();
 }
 
 function buildConnectionConfig(form: ConnectionFormState) {
