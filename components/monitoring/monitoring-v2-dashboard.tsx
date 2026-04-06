@@ -10,8 +10,7 @@ import { formatDateTime } from "@/lib/format";
 const REFRESH_INTERVAL_MS = 8000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
-const COMPRAS_GOV_LOGIN_URL =
-  "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras?compra=";
+const COMPRAS_GOV_LOGIN_URL = "https://www.gov.br/compras/pt-br";
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
 type MonitoringProvider = "API" | "EMAIL" | "SESSION";
@@ -371,9 +370,12 @@ export function MonitoringV2Dashboard() {
 
   async function runMonitoringNow() {
     setIsRunning(true);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20_000);
     try {
       const response = await fetch("/api/monitoring-v2/run", {
         method: "POST",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           portal: COMPRAS_GOV_ONLY_MODE ? COMPRAS_GOV_PORTAL_ID : portalFilter.trim() || undefined,
@@ -411,7 +413,19 @@ export function MonitoringV2Dashboard() {
       }
       setConnectionError(null);
       await loadAll();
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") {
+        setConnectionError(null);
+        setConnectionNotice(
+          "Execução iniciada em segundo plano. A atualização pode levar alguns segundos para aparecer."
+        );
+        return;
+      }
+      setConnectionError(
+        error instanceof Error ? error.message : "Falha ao executar monitoramento."
+      );
     } finally {
+      clearTimeout(timeout);
       setIsRunning(false);
     }
   }
@@ -500,9 +514,8 @@ export function MonitoringV2Dashboard() {
         setConnectionError(payload?.error ?? "Falha ao salvar conexão.");
         return;
       }
-      if (COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID) {
-        await runMonitoringNow();
-      }
+      const shouldAutoRunNow =
+        COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID;
       setConnectionNotice(
         COMPRAS_GOV_ONLY_MODE
           ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
@@ -512,6 +525,9 @@ export function MonitoringV2Dashboard() {
       setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
       await loadAll();
+      if (shouldAutoRunNow) {
+        void runMonitoringNow();
+      }
     } finally {
       setIsSavingConnection(false);
     }
@@ -1029,7 +1045,7 @@ export function MonitoringV2Dashboard() {
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Peça para o cliente entrar com o Gov.br uma única vez e depois voltar para esta tela.
+                    Abra o Compras.gov, faça o login Gov.br e depois volte para esta tela.
                   </p>
                   <p className="mt-1 text-xs text-[#047857]">
                     A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
@@ -1041,7 +1057,7 @@ export function MonitoringV2Dashboard() {
                       rel="noreferrer"
                       className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
                     >
-                      Abrir login Gov.br
+                      Abrir Compras.gov
                     </a>
                     <Button type="button" size="sm" variant="outline" onClick={() => setShowAdvancedConnectionFields((v) => !v)}>
                       {showAdvancedConnectionFields ? "Ocultar opções avançadas" : "Mostrar opções avançadas"}
