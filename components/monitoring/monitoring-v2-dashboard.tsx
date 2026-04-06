@@ -686,6 +686,9 @@ export function MonitoringV2Dashboard() {
             <p className="mt-1 text-sm text-[#475467]">
               Clique em uma linha para ver a mensagem completa.
             </p>
+            <p className="mt-1 text-xs text-[#047857]">
+              Palavras-chave automáticas: CNPJ e nome da empresa do cadastro.
+            </p>
 
             {error ? (
               <div className="mt-3 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
@@ -1049,6 +1052,9 @@ export function MonitoringV2Dashboard() {
                   </p>
                   <p className="mt-1 text-xs text-[#047857]">
                     A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
+                  </p>
+                  <p className="mt-1 text-xs text-[#047857]">
+                    Palavras-chave padrão já ativas: CNPJ e nome da empresa.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <a
