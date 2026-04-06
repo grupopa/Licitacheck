@@ -1,0 +1,678 @@
+import { randomUUID } from "node:crypto";
+
+import type { CDPSession, Browser, HTTPRequest, Page } from "puppeteer-core";
+
+import { serverEnv } from "@/server/config/env";
+import { AppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
+import {
+  runMonitoringOrchestrator,
+  saveComprasGovSessionCapture
+} from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
+
+const cloudSessionLogger = logger.child({
+  scope: "monitoring-v2-comprasgov-cloud-session"
+});
+
+const DEFAULT_COMPRAS_GOV_BASE_URL = "https://cnetmobile.estaleiro.serpro.gov.br";
+const DEFAULT_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+const STATUS_RETENTION_MS = 15 * 60 * 1000;
+
+type CloudSessionStatus = "PENDING_LOGIN" | "CAPTURED" | "FAILED" | "EXPIRED" | "CANCELED";
+
+type CapturedSessionData = {
+  captchaToken: string;
+  baseUrl: string;
+  referer?: string;
+  xVersionNumber?: string;
+  xDevicePlatform?: string;
+  cookie?: string;
+  sourceUrl?: string;
+  capturedAt: string;
+};
+
+type CloudSessionPublicState = {
+  id: string;
+  status: CloudSessionStatus;
+  loginUrl: string;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  error?: string;
+  capture?: Omit<CapturedSessionData, "captchaToken" | "cookie"> & {
+    hasCaptchaToken: boolean;
+    hasCookie: boolean;
+  };
+};
+
+type CloudSessionInternalState = {
+  id: string;
+  userId: string;
+  status: CloudSessionStatus;
+  loginUrl: string;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  error?: string;
+  capture?: CapturedSessionData;
+  stopUrl?: string;
+  liveURLId?: string;
+  baseUrl: string;
+  browser?: Browser;
+  page?: Page;
+  cdp?: CDPSession;
+  timeoutHandle?: ReturnType<typeof setTimeout>;
+  navigationHandle?: ReturnType<typeof setInterval>;
+  cleanupAt?: number;
+  finalizing?: boolean;
+};
+
+type CdpSendLike = {
+  send: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
+};
+
+const sessionsById = new Map<string, CloudSessionInternalState>();
+const sessionIdByUserId = new Map<string, string>();
+
+let gcTimer: ReturnType<typeof setInterval> | null = null;
+
+function ensureGcTimer() {
+  if (gcTimer) {
+    return;
+  }
+
+  gcTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [sessionId, session] of sessionsById.entries()) {
+      if (!session.cleanupAt) {
+        continue;
+      }
+      if (session.cleanupAt <= now) {
+        sessionsById.delete(sessionId);
+        if (sessionIdByUserId.get(session.userId) === sessionId) {
+          sessionIdByUserId.delete(session.userId);
+        }
+      }
+    }
+  }, 60_000);
+
+  if (typeof gcTimer.unref === "function") {
+    gcTimer.unref();
+  }
+}
+
+function ensureCloudSessionEnabled() {
+  if (!serverEnv.monitoringComprasGovCloudEnabled) {
+    throw new AppError({
+      message: "Login em nuvem do Compras.gov desabilitado no ambiente.",
+      code: "COMPRASGOV_CLOUD_DISABLED",
+      statusCode: 503,
+      exposeMessage: true
+    });
+  }
+
+  if (!serverEnv.monitoringComprasGovCloudToken) {
+    throw new AppError({
+      message: "Configuração ausente: token do navegador em nuvem não foi definido.",
+      code: "COMPRASGOV_CLOUD_TOKEN_MISSING",
+      statusCode: 503,
+      exposeMessage: true
+    });
+  }
+}
+
+function jsonHeaders() {
+  return {
+    Accept: "application/json",
+    "Content-Type": "application/json"
+  };
+}
+
+function withTimeoutSignal(timeoutMs: number) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  return {
+    signal: controller.signal,
+    cleanup: () => clearTimeout(timeout)
+  };
+}
+
+function normalizeOrigin(url: string) {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return DEFAULT_COMPRAS_GOV_BASE_URL;
+  }
+}
+
+function readString(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+  return "";
+}
+
+function isCaptureUrl(url: string) {
+  return (
+    url.includes("/comprasnet-fase-externa/v1/compras/participacoes") ||
+    url.includes("/comprasnet-mensagem/v2/chat/")
+  );
+}
+
+function shouldAttemptNavigation(url: string) {
+  const normalized = url.toLowerCase();
+  if (!normalized) {
+    return false;
+  }
+
+  if (normalized.includes("sso.acesso.gov.br") || normalized.includes("acesso.gov.br/login")) {
+    return false;
+  }
+
+  if (normalized.includes("/loginportalfornecedor.asp")) {
+    return false;
+  }
+
+  if (!normalized.includes("comprasnet-web/seguro/fornecedor")) {
+    return false;
+  }
+
+  return true;
+}
+
+function publicStateFromInternal(session: CloudSessionInternalState): CloudSessionPublicState {
+  return {
+    id: session.id,
+    status: session.status,
+    loginUrl: session.loginUrl,
+    createdAt: session.createdAt,
+    expiresAt: session.expiresAt,
+    completedAt: session.completedAt,
+    error: session.error,
+    capture: session.capture
+      ? {
+          baseUrl: session.capture.baseUrl,
+          referer: session.capture.referer,
+          xVersionNumber: session.capture.xVersionNumber,
+          xDevicePlatform: session.capture.xDevicePlatform,
+          sourceUrl: session.capture.sourceUrl,
+          capturedAt: session.capture.capturedAt,
+          hasCaptchaToken: Boolean(session.capture.captchaToken),
+          hasCookie: Boolean(session.capture.cookie)
+        }
+      : undefined
+  };
+}
+
+async function requestBrowserlessSession(input: {
+  userId: string;
+  ttlMs: number;
+}) {
+  const baseUrl = serverEnv.monitoringComprasGovCloudRestBaseUrl.replace(/\/+$/, "");
+  const endpoint = new URL(`${baseUrl}/session`);
+  endpoint.searchParams.set("token", serverEnv.monitoringComprasGovCloudToken!);
+
+  const { signal, cleanup } = withTimeoutSignal(15_000);
+  try {
+    const response = await fetch(endpoint.toString(), {
+      method: "POST",
+      headers: jsonHeaders(),
+      signal,
+      body: JSON.stringify({
+        ttl: input.ttlMs,
+        keepalive: true,
+        launch: {
+          headless: true,
+          stealth: true,
+          args: ["--disable-dev-shm-usage", "--no-sandbox"]
+        }
+      })
+    });
+
+    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+
+    if (!response.ok || !payload) {
+      throw new AppError({
+        message: "Falha ao preparar sessão de navegador em nuvem.",
+        code: "COMPRASGOV_CLOUD_SESSION_CREATE_FAILED",
+        statusCode: 502,
+        exposeMessage: true,
+        details: {
+          status: response.status,
+          payload
+        }
+      });
+    }
+
+    const connectUrl = readString(payload, ["connect", "browserWSEndpoint", "wsEndpoint"]);
+    const stopUrl = readString(payload, ["stop", "stopUrl"]);
+
+    if (!connectUrl) {
+      throw new AppError({
+        message: "Sessão em nuvem retornou sem endpoint de conexão.",
+        code: "COMPRASGOV_CLOUD_SESSION_CONNECT_URL_MISSING",
+        statusCode: 502,
+        exposeMessage: true,
+        details: payload
+      });
+    }
+
+    return {
+      connectUrl,
+      stopUrl
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+async function stopRemoteSession(session: CloudSessionInternalState) {
+  if (!session.stopUrl) {
+    return;
+  }
+
+  const { signal, cleanup } = withTimeoutSignal(6_000);
+  try {
+    await fetch(session.stopUrl, {
+      method: "DELETE",
+      headers: {
+        Accept: "application/json"
+      },
+      signal
+    }).catch(() => null);
+  } finally {
+    cleanup();
+  }
+}
+
+async function finalizeSession(session: CloudSessionInternalState, reason: string) {
+  if (session.finalizing) {
+    return;
+  }
+
+  session.finalizing = true;
+
+  if (session.timeoutHandle) {
+    clearTimeout(session.timeoutHandle);
+    session.timeoutHandle = undefined;
+  }
+
+  if (session.navigationHandle) {
+    clearInterval(session.navigationHandle);
+    session.navigationHandle = undefined;
+  }
+
+  try {
+    if (session.cdp && session.liveURLId) {
+      const cdp = session.cdp as unknown as CdpSendLike;
+      await cdp.send("Browserless.closeLiveURL", {
+        liveURLId: session.liveURLId
+      }).catch(() => null);
+    }
+  } catch {
+    // ignore closeLiveURL failures
+  }
+
+  try {
+    if (session.browser) {
+      await session.browser.close().catch(() => null);
+    }
+  } catch {
+    // ignore browser close failures
+  }
+
+  await stopRemoteSession(session);
+
+  session.browser = undefined;
+  session.page = undefined;
+  session.cdp = undefined;
+  session.liveURLId = undefined;
+  session.finalizing = false;
+  session.completedAt = new Date().toISOString();
+  session.cleanupAt = Date.now() + STATUS_RETENTION_MS;
+
+  cloudSessionLogger.info("Compras.gov cloud session finalized.", {
+    sessionId: session.id,
+    userId: session.userId,
+    reason,
+    status: session.status
+  });
+}
+
+async function markSessionFailed(session: CloudSessionInternalState, input: {
+  status: Extract<CloudSessionStatus, "FAILED" | "EXPIRED" | "CANCELED">;
+  error?: string;
+  reason: string;
+}) {
+  session.status = input.status;
+  session.error = input.error;
+  await finalizeSession(session, input.reason);
+}
+
+function buildCaptureData(input: {
+  requestUrl: string;
+  headers: Record<string, string>;
+  sourceUrl: string;
+}) {
+  let parsed: URL;
+  try {
+    parsed = new URL(input.requestUrl);
+  } catch {
+    return null;
+  }
+
+  const captchaToken = parsed.searchParams.get("captcha")?.trim() || "";
+  if (!captchaToken) {
+    return null;
+  }
+
+  const baseUrl = `${parsed.protocol}//${parsed.host}`;
+
+  return {
+    captchaToken,
+    baseUrl,
+    referer: input.headers.referer?.trim() || undefined,
+    xVersionNumber: input.headers["x-version-number"]?.trim() || undefined,
+    xDevicePlatform: input.headers["x-device-platform"]?.trim() || undefined,
+    cookie: input.headers.cookie?.trim() || undefined,
+    sourceUrl: input.sourceUrl,
+    capturedAt: new Date().toISOString()
+  } satisfies CapturedSessionData;
+}
+
+async function persistCapturedSession(input: {
+  session: CloudSessionInternalState;
+  capture: CapturedSessionData;
+}) {
+  await saveComprasGovSessionCapture({
+    userId: input.session.userId,
+    captchaToken: input.capture.captchaToken,
+    baseUrl: input.capture.baseUrl,
+    referer: input.capture.referer,
+    xVersionNumber: input.capture.xVersionNumber,
+    xDevicePlatform: input.capture.xDevicePlatform,
+    sourceUrl: input.capture.sourceUrl,
+    cookie: input.capture.cookie
+  });
+
+  await runMonitoringOrchestrator({
+    userId: input.session.userId,
+    portal: "comprasgov",
+    maxEvents: 200
+  }).catch(() => null);
+}
+
+async function tryCaptureFromRequest(input: {
+  session: CloudSessionInternalState;
+  request: HTTPRequest;
+}) {
+  if (input.session.status !== "PENDING_LOGIN") {
+    return;
+  }
+
+  const requestUrl = input.request.url();
+  if (!isCaptureUrl(requestUrl)) {
+    return;
+  }
+
+  const headers = input.request.headers();
+  const capture = buildCaptureData({
+    requestUrl,
+    headers,
+    sourceUrl: input.session.page?.url() || DEFAULT_LOGIN_URL
+  });
+
+  if (!capture) {
+    return;
+  }
+
+  try {
+    await persistCapturedSession({
+      session: input.session,
+      capture
+    });
+
+    input.session.status = "CAPTURED";
+    input.session.capture = capture;
+    input.session.error = undefined;
+
+    await finalizeSession(input.session, "capture-success");
+  } catch (error) {
+    await markSessionFailed(input.session, {
+      status: "FAILED",
+      reason: "capture-persist-error",
+      error: error instanceof Error ? error.message : "Falha ao salvar sessão do Compras.gov."
+    });
+  }
+}
+
+async function attachSessionAutomation(session: CloudSessionInternalState) {
+  const page = session.page;
+  if (!page) {
+    return;
+  }
+
+  const onRequest = (request: HTTPRequest) => {
+    void tryCaptureFromRequest({
+      session,
+      request
+    });
+  };
+
+  page.on("request", onRequest);
+
+  session.navigationHandle = setInterval(() => {
+    if (session.status !== "PENDING_LOGIN" || !session.page) {
+      return;
+    }
+
+    const currentUrl = session.page.url();
+    if (!shouldAttemptNavigation(currentUrl)) {
+      return;
+    }
+
+    void session.page
+      .goto(`${session.baseUrl}/comprasnet-web/seguro/fornecedor/compras`, {
+        waitUntil: "domcontentloaded",
+        timeout: 30_000
+      })
+      .catch(() => null);
+  }, 12_000);
+
+  if (typeof session.navigationHandle.unref === "function") {
+    session.navigationHandle.unref();
+  }
+
+  await page.goto(DEFAULT_LOGIN_URL, {
+    waitUntil: "domcontentloaded",
+    timeout: 30_000
+  });
+}
+
+function parseSessionTtlMs() {
+  return serverEnv.monitoringComprasGovCloudSessionTtlMs;
+}
+
+function getSessionForUser(input: { userId: string; id?: string }) {
+  if (input.id) {
+    const session = sessionsById.get(input.id);
+    if (!session || session.userId !== input.userId) {
+      return null;
+    }
+    return session;
+  }
+
+  const currentId = sessionIdByUserId.get(input.userId);
+  if (!currentId) {
+    return null;
+  }
+
+  const session = sessionsById.get(currentId);
+  if (!session) {
+    sessionIdByUserId.delete(input.userId);
+    return null;
+  }
+
+  return session;
+}
+
+async function connectToRemoteBrowser(connectUrl: string) {
+  const puppeteer = await import("puppeteer-core");
+  return puppeteer.connect({
+    browserWSEndpoint: connectUrl,
+    defaultViewport: null
+  });
+}
+
+export async function startComprasGovCloudSession(input: {
+  userId: string;
+}) {
+  ensureCloudSessionEnabled();
+  ensureGcTimer();
+
+  const currentSession = getSessionForUser({ userId: input.userId });
+  if (currentSession && currentSession.status === "PENDING_LOGIN") {
+    await markSessionFailed(currentSession, {
+      status: "CANCELED",
+      reason: "superseded-by-new-session",
+      error: "Sessão anterior substituída por nova tentativa."
+    });
+  }
+
+  const ttlMs = parseSessionTtlMs();
+  const createdAt = new Date();
+  const expiresAt = new Date(createdAt.getTime() + ttlMs);
+  const sessionId = randomUUID();
+
+  const state: CloudSessionInternalState = {
+    id: sessionId,
+    userId: input.userId,
+    status: "PENDING_LOGIN",
+    loginUrl: "",
+    createdAt: createdAt.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    baseUrl: DEFAULT_COMPRAS_GOV_BASE_URL
+  };
+
+  sessionsById.set(state.id, state);
+  sessionIdByUserId.set(input.userId, state.id);
+
+  try {
+    const remote = await requestBrowserlessSession({
+      userId: input.userId,
+      ttlMs
+    });
+
+    const browser = await connectToRemoteBrowser(remote.connectUrl);
+    const existingPages = await browser.pages();
+    const page = existingPages[0] ?? (await browser.newPage());
+    const cdp = await page.createCDPSession();
+
+    const browserlessCdp = cdp as unknown as CdpSendLike;
+    const liveResult = (await browserlessCdp.send("Browserless.liveURL", {
+      interactive: true
+    })) as Record<string, unknown>;
+
+    const liveURL = readString(liveResult, ["liveURL", "url"]);
+    const liveURLId = readString(liveResult, ["liveURLId", "id"]);
+
+    if (!liveURL) {
+      throw new AppError({
+        message: "Falha ao abrir visualização da sessão em nuvem.",
+        code: "COMPRASGOV_CLOUD_LIVE_URL_MISSING",
+        statusCode: 502,
+        exposeMessage: true
+      });
+    }
+
+    state.loginUrl = liveURL;
+    state.liveURLId = liveURLId || undefined;
+    state.stopUrl = remote.stopUrl || undefined;
+    state.browser = browser;
+    state.page = page;
+    state.cdp = cdp;
+
+    state.timeoutHandle = setTimeout(() => {
+      void markSessionFailed(state, {
+        status: "EXPIRED",
+        reason: "session-timeout",
+        error: "Tempo de login expirado. Abra o login novamente."
+      });
+    }, ttlMs + 2_000);
+
+    if (typeof state.timeoutHandle.unref === "function") {
+      state.timeoutHandle.unref();
+    }
+
+    await attachSessionAutomation(state);
+
+    cloudSessionLogger.info("Compras.gov cloud session started.", {
+      sessionId: state.id,
+      userId: state.userId,
+      expiresAt: state.expiresAt
+    });
+
+    return {
+      session: publicStateFromInternal(state)
+    };
+  } catch (error) {
+    state.status = "FAILED";
+    state.error = error instanceof Error ? error.message : "Falha ao iniciar sessão em nuvem.";
+    await finalizeSession(state, "start-failed");
+    throw error;
+  }
+}
+
+export function getComprasGovCloudSessionStatus(input: {
+  userId: string;
+  sessionId?: string;
+}) {
+  const session = getSessionForUser({
+    userId: input.userId,
+    id: input.sessionId
+  });
+
+  if (!session) {
+    throw new AppError({
+      message: "Sessão de login em nuvem não encontrada.",
+      code: "COMPRASGOV_CLOUD_SESSION_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  return {
+    session: publicStateFromInternal(session)
+  };
+}
+
+export async function cancelComprasGovCloudSession(input: {
+  userId: string;
+  sessionId?: string;
+}) {
+  const session = getSessionForUser({
+    userId: input.userId,
+    id: input.sessionId
+  });
+
+  if (!session) {
+    return {
+      ok: true
+    };
+  }
+
+  await markSessionFailed(session, {
+    status: "CANCELED",
+    reason: "manual-cancel",
+    error: "Sessão de login encerrada pelo usuário."
+  });
+
+  return {
+    ok: true,
+    session: publicStateFromInternal(session)
+  };
+}

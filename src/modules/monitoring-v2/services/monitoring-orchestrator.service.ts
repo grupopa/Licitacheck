@@ -473,6 +473,7 @@ export async function saveComprasGovSessionCapture(input: {
   xVersionNumber?: string;
   xDevicePlatform?: string;
   sourceUrl?: string;
+  cookie?: string;
 }) {
   const captchaToken = input.captchaToken.trim();
   if (!captchaToken) {
@@ -525,6 +526,11 @@ export async function saveComprasGovSessionCapture(input: {
       "web",
     sessionCapturedAt: new Date().toISOString()
   };
+
+  if (input.cookie?.trim()) {
+    mergedConfig.cookie = input.cookie.trim();
+    mergedConfig.cookieJar = input.cookie.trim();
+  }
 
   if (input.sourceUrl?.trim()) {
     mergedConfig.captureSourceUrl = input.sourceUrl.trim();

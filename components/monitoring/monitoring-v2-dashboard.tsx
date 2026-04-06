@@ -102,6 +102,28 @@ type DetectResponse = {
   reason: string;
 };
 
+type ComprasGovCloudSessionStatus =
+  | "PENDING_LOGIN"
+  | "CAPTURED"
+  | "FAILED"
+  | "EXPIRED"
+  | "CANCELED";
+
+type ComprasGovCloudSession = {
+  id: string;
+  status: ComprasGovCloudSessionStatus;
+  loginUrl: string;
+  createdAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  error?: string;
+  capture?: {
+    capturedAt?: string;
+    hasCaptchaToken?: boolean;
+    hasCookie?: boolean;
+  };
+};
+
 type ConnectionFormState = {
   provider: MonitoringProvider;
   portalId: string;
@@ -195,6 +217,7 @@ export function MonitoringV2Dashboard() {
   const [connectionForm, setConnectionForm] = useState<ConnectionFormState>(defaultConnectionForm);
   const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
   const [isLoginPopupOpen, setIsLoginPopupOpen] = useState(false);
+  const [isStartingCloudLogin, setIsStartingCloudLogin] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
@@ -205,11 +228,20 @@ export function MonitoringV2Dashboard() {
   const lastAlertSignatureRef = useRef<string | null>(null);
   const loginPopupRef = useRef<Window | null>(null);
   const loginPopupWatcherRef = useRef<number | null>(null);
+  const cloudSessionIdRef = useRef<string | null>(null);
+  const cloudSessionPollRef = useRef<number | null>(null);
 
   function stopLoginPopupWatcher() {
     if (loginPopupWatcherRef.current) {
       window.clearInterval(loginPopupWatcherRef.current);
       loginPopupWatcherRef.current = null;
+    }
+  }
+
+  function stopCloudSessionPolling() {
+    if (cloudSessionPollRef.current) {
+      window.clearInterval(cloudSessionPollRef.current);
+      cloudSessionPollRef.current = null;
     }
   }
 
@@ -224,6 +256,56 @@ export function MonitoringV2Dashboard() {
     }
     loginPopupRef.current = null;
     setIsLoginPopupOpen(false);
+  }
+
+  async function cancelCloudSession(sessionId: string) {
+    await fetch(`/api/monitoring-v2/comprasgov/cloud-session?id=${encodeURIComponent(sessionId)}`, {
+      method: "DELETE",
+      cache: "no-store"
+    }).catch(() => null);
+  }
+
+  async function pollCloudSessionStatus(sessionId: string) {
+    const response = await fetch(
+      `/api/monitoring-v2/comprasgov/cloud-session?id=${encodeURIComponent(sessionId)}`,
+      {
+        method: "GET",
+        cache: "no-store"
+      }
+    );
+
+    const payload = (await response.json().catch(() => null)) as
+      | { error?: string; session?: ComprasGovCloudSession }
+      | null;
+
+    if (!response.ok || !payload?.session) {
+      setConnectionError(payload?.error ?? "Falha ao validar sessão em nuvem do Compras.gov.");
+      stopCloudSessionPolling();
+      return;
+    }
+
+    const session = payload.session;
+    if (session.status === "CAPTURED") {
+      stopCloudSessionPolling();
+      cloudSessionIdRef.current = null;
+      closeLoginPopup();
+      setShowConnectionModal(false);
+      setConnectionError(null);
+      setConnectionForm(defaultConnectionForm);
+      setConnectionNotice(
+        "Conexão validada. O monitoramento do Compras.gov foi ativado automaticamente em segundo plano."
+      );
+      void loadAll();
+      return;
+    }
+
+    if (session.status === "FAILED" || session.status === "EXPIRED" || session.status === "CANCELED") {
+      stopCloudSessionPolling();
+      cloudSessionIdRef.current = null;
+      closeLoginPopup();
+      setConnectionError(session.error ?? "Falha ao validar login do Compras.gov em nuvem.");
+      return;
+    }
   }
 
   const loadAll = useCallback(async () => {
@@ -496,7 +578,12 @@ export function MonitoringV2Dashboard() {
 
   useEffect(() => {
     return () => {
+      stopCloudSessionPolling();
       stopLoginPopupWatcher();
+      if (cloudSessionIdRef.current) {
+        void cancelCloudSession(cloudSessionIdRef.current);
+        cloudSessionIdRef.current = null;
+      }
       if (loginPopupRef.current && !loginPopupRef.current.closed) {
         loginPopupRef.current.close();
       }
@@ -516,47 +603,101 @@ export function MonitoringV2Dashboard() {
     setShowConnectionModal(true);
   }
 
-  function openComprasGovLoginPopup() {
+  async function openComprasGovLoginPopup() {
     if (typeof window === "undefined") {
       return;
     }
+
+    setIsStartingCloudLogin(true);
+    setConnectionError(null);
 
     const width = 980;
     const height = 760;
     const left = Math.max(0, window.screenX + Math.round((window.outerWidth - width) / 2));
     const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
-
-    const popup = window.open(
-      COMPRAS_GOV_LOGIN_URL,
-      "comprasgov-login",
-      `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
-    );
-
-    if (!popup) {
-      setConnectionError("Seu navegador bloqueou o pop-up. Libere pop-ups e tente novamente.");
-      return;
-    }
-
-    setConnectionError(null);
-    setConnectionNotice(
-      "Janela de login aberta. Após concluir o login, clique em Salvar conexão. A janela será fechada automaticamente."
-    );
-    setIsLoginPopupOpen(true);
-    loginPopupRef.current = popup;
-    popup.focus();
-
-    stopLoginPopupWatcher();
-    loginPopupWatcherRef.current = window.setInterval(() => {
-      if (!loginPopupRef.current || loginPopupRef.current.closed) {
-        stopLoginPopupWatcher();
-        loginPopupRef.current = null;
-        setIsLoginPopupOpen(false);
-      setConnectionNotice(
-        "Login finalizado. Agora clique em Salvar conexão para ativar o monitoramento."
+    try {
+      const sessionResponse = await fetchWithTimeout(
+        "/api/monitoring-v2/comprasgov/cloud-session",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          }
+        },
+        20_000
       );
-        void loadAll();
+
+      const sessionPayload = (await sessionResponse.json().catch(() => null)) as
+        | {
+            error?: string;
+            session?: ComprasGovCloudSession;
+          }
+        | null;
+
+      if (!sessionResponse.ok || !sessionPayload?.session?.loginUrl) {
+        setConnectionError(
+          sessionPayload?.error ??
+            "Não foi possível iniciar o login em nuvem do Compras.gov."
+        );
+        return;
       }
-    }, 800);
+
+      const sessionId = sessionPayload.session.id;
+      cloudSessionIdRef.current = sessionId;
+
+      const popup = window.open(
+        sessionPayload.session.loginUrl || COMPRAS_GOV_LOGIN_URL,
+        "comprasgov-login",
+        `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+      );
+
+      if (!popup) {
+        await cancelCloudSession(sessionId);
+        cloudSessionIdRef.current = null;
+        setConnectionError("Seu navegador bloqueou o pop-up. Libere pop-ups e tente novamente.");
+        return;
+      }
+
+      setConnectionNotice(
+        "Janela de login aberta. Faça login no Gov.br. A conexão será validada automaticamente."
+      );
+      setIsLoginPopupOpen(true);
+      loginPopupRef.current = popup;
+      popup.focus();
+
+      stopCloudSessionPolling();
+      cloudSessionPollRef.current = window.setInterval(() => {
+        if (!cloudSessionIdRef.current) {
+          stopCloudSessionPolling();
+          return;
+        }
+
+        void pollCloudSessionStatus(cloudSessionIdRef.current);
+      }, 2_500);
+
+      stopLoginPopupWatcher();
+      loginPopupWatcherRef.current = window.setInterval(() => {
+        if (!loginPopupRef.current || loginPopupRef.current.closed) {
+          stopLoginPopupWatcher();
+          loginPopupRef.current = null;
+          setIsLoginPopupOpen(false);
+          if (cloudSessionIdRef.current) {
+            void cancelCloudSession(cloudSessionIdRef.current);
+            cloudSessionIdRef.current = null;
+            setConnectionError("Login em nuvem encerrado antes da validação. Abra o login novamente.");
+          }
+          stopCloudSessionPolling();
+        }
+      }, 800);
+    } catch (error) {
+      setConnectionError(
+        error instanceof Error
+          ? error.message
+          : "Falha ao abrir login em nuvem do Compras.gov."
+      );
+    } finally {
+      setIsStartingCloudLogin(false);
+    }
   }
 
   async function runMonitoringNow() {
@@ -1414,6 +1555,12 @@ export function MonitoringV2Dashboard() {
                 onClick={() => {
                   setShowConnectionModal(false);
                   setConnectionError(null);
+                  if (cloudSessionIdRef.current) {
+                    void cancelCloudSession(cloudSessionIdRef.current);
+                    cloudSessionIdRef.current = null;
+                    stopCloudSessionPolling();
+                  }
+                  closeLoginPopup();
                 }}
                 className="rounded-full border border-[#E5E7EB] p-2 text-[#475467] hover:bg-[#F5F7FA]"
                 aria-label="Fechar"
@@ -1467,7 +1614,7 @@ export function MonitoringV2Dashboard() {
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Abra o pop-up, faça o login Gov.br e volte para esta tela.
+                    Abra o pop-up e faça o login Gov.br. A conexão será validada automaticamente.
                   </p>
                   <p className="mt-1 text-xs text-[#047857]">
                     A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
@@ -1478,15 +1625,19 @@ export function MonitoringV2Dashboard() {
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
-                      onClick={openComprasGovLoginPopup}
+                      onClick={() => void openComprasGovLoginPopup()}
                       className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={isLoginPopupOpen}
+                      disabled={isLoginPopupOpen || isStartingCloudLogin}
                     >
-                      {isLoginPopupOpen ? "Pop-up aberto..." : "Abrir login em pop-up"}
+                      {isStartingCloudLogin
+                        ? "Preparando sessão..."
+                        : isLoginPopupOpen
+                          ? "Sessão aberta..."
+                          : "Abrir login Gov.br"}
                     </button>
                   </div>
                   <p className="mt-2 text-xs text-[#047857]">
-                    Depois do login, volte aqui e clique em <strong>Salvar conexão</strong>. O monitoramento continua em segundo plano.
+                    Depois do login, a janela fecha sozinha e o monitoramento segue ativo em segundo plano.
                   </p>
                 </div>
               ) : null}
@@ -1679,15 +1830,17 @@ export function MonitoringV2Dashboard() {
                 </div>
               ) : null}
 
-              <Button
-                type="button"
-                className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
-                disabled={isSavingConnection || isConnectionFormInvalid}
-                onClick={() => void saveConnection()}
-              >
-                {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                Salvar conexão
-              </Button>
+              {!isComprasGovPortalSelected || connectionForm.provider === "EMAIL" ? (
+                <Button
+                  type="button"
+                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  disabled={isSavingConnection || isConnectionFormInvalid}
+                  onClick={() => void saveConnection()}
+                >
+                  {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                  Salvar conexão
+                </Button>
+              ) : null}
             </div>
           </div>
         </div>
