@@ -160,7 +160,7 @@ Create `.env` from `.env.example`.
 | `MONITORING_ORCHESTRATOR_MAX_EVENTS` | No | `200` | Max events processed per orchestrator execution |
 | `MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED` | No | `false` | Enables periodic monitoring sweep in worker startup |
 | `MONITORING_ORCHESTRATOR_RUN_ON_START` | No | `false` | Runs one sweep at worker startup |
-| `MONITORING_ORCHESTRATOR_INTERVAL_SECONDS` | No | `120` | Interval between monitoring sweeps in worker mode |
+| `MONITORING_ORCHESTRATOR_INTERVAL_SECONDS` | No | `120` | Interval between monitoring sweeps in worker mode (for `comprasgov`, prefer `<=90`, ideal `60`) |
 | `MONITORING_ORCHESTRATOR_MAX_USERS` | No | `200` | Max monitored users processed per sweep |
 | `MONITORING_ORCHESTRATOR_PORTAL` | No | empty | Optional portal filter for sweeps (`bll`, `bnc`, `comprasgov`...) |
 | `MONITORING_WHATSAPP_ENABLED` | No | `false` | Enables WhatsApp alert delivery |

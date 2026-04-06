@@ -77,6 +77,13 @@ type ConnectionFormState = {
   sessionProcessId: string;
   apiPollUrl: string;
   apiBearerToken: string;
+  comprasGovProcessId: string;
+  comprasGovCaptchaToken: string;
+  comprasGovCookie: string;
+  comprasGovBaseUrl: string;
+  comprasGovReferer: string;
+  comprasGovPageCount: string;
+  comprasGovPageSize: string;
   emailHost: string;
   emailPort: string;
   emailSecure: boolean;
@@ -91,6 +98,13 @@ const defaultConnectionForm: ConnectionFormState = {
   sessionProcessId: "",
   apiPollUrl: "",
   apiBearerToken: "",
+  comprasGovProcessId: "",
+  comprasGovCaptchaToken: "",
+  comprasGovCookie: "",
+  comprasGovBaseUrl: "",
+  comprasGovReferer: "",
+  comprasGovPageCount: "2",
+  comprasGovPageSize: "20",
   emailHost: "",
   emailPort: "993",
   emailSecure: true,
@@ -136,13 +150,15 @@ export function MonitoringV2Dashboard() {
   const [quickMatchKeywords, setQuickMatchKeywords] = useState("");
   const [quickAlertChannels, setQuickAlertChannels] = useState<Array<"INAPP" | "EMAIL" | "WHATSAPP">>([
     "INAPP",
-    "WHATSAPP"
+    "WHATSAPP",
+    "EMAIL"
   ]);
   const [isCreatingItem, setIsCreatingItem] = useState(false);
 
   const [showConnectionModal, setShowConnectionModal] = useState(false);
   const [connectionModalTitle, setConnectionModalTitle] = useState("Conectar portal");
   const [connectionForm, setConnectionForm] = useState<ConnectionFormState>(defaultConnectionForm);
+  const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
 
@@ -199,7 +215,7 @@ export function MonitoringV2Dashboard() {
 
   useEffect(() => {
     if (!soundEnabled || events.length === 0) return;
-    const candidate = events.find((event) => event.severity === "critical" || event.severity === "high");
+    const candidate = events[0];
     if (!candidate) return;
     const signature = `${candidate.id}:${candidate.timestamp}`;
     if (lastAlertSignatureRef.current === signature) return;
@@ -254,8 +270,16 @@ export function MonitoringV2Dashboard() {
   const criticalCount = useMemo(() => events.filter((event) => event.severity === "critical").length, [events]);
   const highCount = useMemo(() => events.filter((event) => event.severity === "high").length, [events]);
   const activeConnections = useMemo(() => portalCards.filter((entry) => entry.connection?.status === "ACTIVE").length, [portalCards]);
+  const isComprasGovPortalSelected = useMemo(
+    () => connectionForm.portalId.trim().toLowerCase() === "comprasgov",
+    [connectionForm.portalId]
+  );
   const isConnectionFormInvalid = useMemo(() => {
     if (connectionForm.provider === "API") {
+      if (isComprasGovPortalSelected) {
+        return false;
+      }
+
       return connectionForm.apiPollUrl.trim().length === 0;
     }
 
@@ -268,16 +292,18 @@ export function MonitoringV2Dashboard() {
     }
 
     return false;
-  }, [connectionForm]);
+  }, [connectionForm, isComprasGovPortalSelected]);
 
   function openConnectionModal(title: string, portalId: string) {
+    const normalizedPortalId = portalId.trim().toLowerCase();
     setConnectionModalTitle(title);
     setConnectionError(null);
     setConnectionForm((current) => ({
       ...defaultConnectionForm,
-      provider: current.provider,
+      provider: normalizedPortalId === "comprasgov" ? "SESSION" : current.provider,
       portalId
     }));
+    setShowAdvancedConnectionFields(false);
     setShowConnectionModal(true);
   }
 
@@ -755,6 +781,7 @@ export function MonitoringV2Dashboard() {
                   onChange={(event) => {
                     setConnectionError(null);
                     setConnectionForm((v) => ({ ...v, portalId: event.target.value }));
+                    setShowAdvancedConnectionFields(false);
                   }}
                   className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
@@ -769,14 +796,39 @@ export function MonitoringV2Dashboard() {
                   onChange={(event) => {
                     setConnectionError(null);
                     setConnectionForm((v) => ({ ...v, provider: event.target.value as MonitoringProvider }));
+                    setShowAdvancedConnectionFields(false);
                   }}
                   className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                 >
-                  <option value="SESSION">Sessão do portal</option>
-                  <option value="API">API oficial</option>
+                  <option value="SESSION">Login do portal</option>
+                  <option value="API">Integração automática</option>
                   <option value="EMAIL">E-mail IMAP</option>
                 </select>
               </div>
+              {isComprasGovPortalSelected && connectionForm.provider !== "EMAIL" ? (
+                <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
+                  <p className="mt-1 text-sm text-[#065F46]">
+                    Peça para o cliente entrar com o Gov.br uma única vez e depois voltar para esta tela.
+                  </p>
+                  <p className="mt-1 text-xs text-[#047857]">
+                    A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <a
+                      href="https://www.gov.br/compras/pt-br"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
+                    >
+                      Abrir login Gov.br
+                    </a>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setShowAdvancedConnectionFields((v) => !v)}>
+                      {showAdvancedConnectionFields ? "Ocultar opções avançadas" : "Mostrar opções avançadas"}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
               {connectionForm.provider === "SESSION" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
@@ -787,7 +839,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, sessionItemUrl: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="URL do item (opcional)"
+                    placeholder={isComprasGovPortalSelected ? "Link do pregão (opcional)" : "URL do item (opcional)"}
                   />
                   <input
                     value={connectionForm.sessionProcessId}
@@ -796,12 +848,13 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, sessionProcessId: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="ID do processo (opcional)"
+                    placeholder={isComprasGovPortalSelected ? "Número da compra (opcional)" : "ID do processo (opcional)"}
                   />
                 </div>
               ) : null}
 
-              {connectionForm.provider === "API" ? (
+              {connectionForm.provider === "API" &&
+              (!isComprasGovPortalSelected || showAdvancedConnectionFields) ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
                     type="url"
@@ -811,7 +864,11 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, apiPollUrl: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
-                    placeholder="URL da API (obrigatória)"
+                    placeholder={
+                      isComprasGovPortalSelected
+                        ? "URL/template de polling (opcional no Comprasnet)"
+                        : "URL da API (obrigatória)"
+                    }
                   />
                   <input
                     value={connectionForm.apiBearerToken}
@@ -822,6 +879,82 @@ export function MonitoringV2Dashboard() {
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
                     placeholder="Bearer token (opcional)"
                   />
+                </div>
+              ) : null}
+
+              {isComprasGovPortalSelected &&
+              connectionForm.provider !== "EMAIL" &&
+              showAdvancedConnectionFields ? (
+                <div className="rounded-xl border border-[#D6E4FF] bg-[#F5F9FF] p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1D4ED8]">
+                    Ajustes técnicos (opcional)
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <input
+                      value={connectionForm.comprasGovProcessId}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovProcessId: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                      placeholder="ID da compra/processo"
+                    />
+                    <input
+                      value={connectionForm.comprasGovCaptchaToken}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovCaptchaToken: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                      placeholder="Token captcha"
+                    />
+                    <input
+                      value={connectionForm.comprasGovPageCount}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovPageCount: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                      placeholder="Páginas por varredura (1-5)"
+                    />
+                    <input
+                      value={connectionForm.comprasGovPageSize}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovPageSize: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
+                      placeholder="Itens por página (1-100)"
+                    />
+                    <input
+                      type="url"
+                      value={connectionForm.comprasGovBaseUrl}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovBaseUrl: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                      placeholder="Base URL (ex.: https://cnetmobile.estaleiro.serpro.gov.br)"
+                    />
+                    <input
+                      value={connectionForm.comprasGovReferer}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovReferer: event.target.value }));
+                      }}
+                      className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                      placeholder="Referer (opcional)"
+                    />
+                    <textarea
+                      value={connectionForm.comprasGovCookie}
+                      onChange={(event) => {
+                        setConnectionError(null);
+                        setConnectionForm((v) => ({ ...v, comprasGovCookie: event.target.value }));
+                      }}
+                      className="min-h-[82px] w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
+                      placeholder="Cookie de sessão (opcional)"
+                    />
+                  </div>
                 </div>
               ) : null}
 
@@ -902,17 +1035,27 @@ export function MonitoringV2Dashboard() {
 }
 
 function buildConnectionConfig(form: ConnectionFormState) {
+  const portalId = form.portalId.trim().toLowerCase();
+  const isComprasGovPortal = portalId === "comprasgov";
+
   if (form.provider === "SESSION") {
     const config: Record<string, unknown> = {};
     if (form.sessionItemUrl.trim()) config.itemUrl = form.sessionItemUrl.trim();
     if (form.sessionProcessId.trim()) config.processId = form.sessionProcessId.trim();
+    if (isComprasGovPortal) {
+      applyComprasGovApiConfig(config, form);
+    }
     return Object.keys(config).length > 0 ? config : undefined;
   }
   if (form.provider === "API") {
-    if (!form.apiPollUrl.trim()) throw new Error("Informe a URL da API.");
-    const config: Record<string, unknown> = { pollUrl: form.apiPollUrl.trim() };
+    if (!form.apiPollUrl.trim() && !isComprasGovPortal) throw new Error("Informe a URL da API.");
+    const config: Record<string, unknown> = {};
+    if (form.apiPollUrl.trim()) config.pollUrl = form.apiPollUrl.trim();
     if (form.apiBearerToken.trim()) config.bearerToken = form.apiBearerToken.trim();
-    return config;
+    if (isComprasGovPortal) {
+      applyComprasGovApiConfig(config, form);
+    }
+    return Object.keys(config).length > 0 ? config : undefined;
   }
   if (!form.emailHost.trim() || !form.emailUser.trim() || !form.emailPassword) {
     throw new Error("Preencha host, usuário e senha IMAP.");
@@ -924,6 +1067,38 @@ function buildConnectionConfig(form: ConnectionFormState) {
     user: form.emailUser.trim(),
     password: form.emailPassword
   };
+}
+
+function applyComprasGovApiConfig(config: Record<string, unknown>, form: ConnectionFormState) {
+  if (form.comprasGovProcessId.trim()) {
+    config.processId = form.comprasGovProcessId.trim();
+  }
+  if (form.comprasGovCaptchaToken.trim()) {
+    config.captchaToken = form.comprasGovCaptchaToken.trim();
+  }
+  if (form.comprasGovCookie.trim()) {
+    config.cookie = form.comprasGovCookie.trim();
+  }
+  if (form.comprasGovBaseUrl.trim()) {
+    config.comprasGovBaseUrl = form.comprasGovBaseUrl.trim();
+  }
+  if (form.comprasGovReferer.trim()) {
+    config.referer = form.comprasGovReferer.trim();
+  }
+  if (form.comprasGovPageCount.trim()) {
+    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "páginas por varredura", 1, 5);
+  }
+  if (form.comprasGovPageSize.trim()) {
+    config.pageSize = parsePositiveIntegerInRange(form.comprasGovPageSize, "itens por página", 1, 100);
+  }
+}
+
+function parsePositiveIntegerInRange(value: string, fieldName: string, min: number, max: number) {
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
+    throw new Error(`Valor inválido para ${fieldName}. Use um inteiro entre ${min} e ${max}.`);
+  }
+  return parsed;
 }
 
 function MetricCard({ label, value, tone = "text-[#0B0F1A]" }: { label: string; value: string; tone?: string }) {

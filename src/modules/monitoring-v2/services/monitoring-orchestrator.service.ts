@@ -710,12 +710,19 @@ async function cleanupOldMonitoringEvents(userId: string) {
 }
 
 function adaptivePollDelayMs(input: {
+  portal: string;
   severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
   failureCount: number;
   noChangeCycles: number;
 }) {
+  const normalizedPortal = input.portal.trim().toLowerCase();
+  const isSessionSensitivePortal = normalizedPortal === "comprasgov";
+
+  const maxSessionSensitiveDelayMs = 90 * 1000;
+
   if (input.failureCount >= 3) {
-    return 5 * 60 * 1000;
+    const base = 5 * 60 * 1000;
+    return isSessionSensitivePortal ? Math.min(base, maxSessionSensitiveDelayMs) : base;
   }
 
   if (input.severity === "CRITICAL") {
@@ -727,10 +734,12 @@ function adaptivePollDelayMs(input: {
   }
 
   if (input.noChangeCycles >= 8) {
-    return 2 * 60 * 1000;
+    const base = 2 * 60 * 1000;
+    return isSessionSensitivePortal ? Math.min(base, maxSessionSensitiveDelayMs) : base;
   }
 
-  return 45_000;
+  const base = 45_000;
+  return isSessionSensitivePortal ? Math.min(base, maxSessionSensitiveDelayMs) : base;
 }
 
 async function pollActiveMonitoringItems(input: {
@@ -888,6 +897,7 @@ async function pollActiveMonitoringItems(input: {
       }
 
       const nextDelayMs = adaptivePollDelayMs({
+        portal: item.portal,
         severity: item.severity,
         failureCount: pollResult.sessionExpired ? item.failureCount + 1 : 0,
         noChangeCycles: createdEvents === 0 ? item.noChangeCycles + 1 : 0
