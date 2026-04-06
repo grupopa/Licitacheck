@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/format";
 
 const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
-const COMPRAS_GOV_ONLY_MODE = true;
+const COMPRAS_GOV_ONLY_MODE = false;
 const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_000) {
