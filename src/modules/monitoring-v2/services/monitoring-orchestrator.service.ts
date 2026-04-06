@@ -686,9 +686,28 @@ export async function upsertMonitoringConnection(input: {
     });
   }
 
-  const config = input.config ?? {};
-  const encryptedConfig =
-    Object.keys(config).length > 0 ? encryptMonitoringConfig(config) : null;
+  const existingConnection = await prisma.monitoringConnection.findUnique({
+    where: {
+      userId_portal_provider: {
+        userId: input.userId,
+        portal,
+        provider: input.provider
+      }
+    },
+    select: {
+      configEncrypted: true
+    }
+  });
+
+  const configWasProvided = typeof input.config !== "undefined";
+  const config = configWasProvided
+    ? input.config ?? {}
+    : decryptMonitoringConfig(existingConnection?.configEncrypted ?? null);
+  const encryptedConfig = configWasProvided
+    ? Object.keys(config).length > 0
+      ? encryptMonitoringConfig(config)
+      : null
+    : existingConnection?.configEncrypted ?? null;
 
   const connection = await prisma.monitoringConnection.upsert({
     where: {
