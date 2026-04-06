@@ -10,7 +10,7 @@ import { formatDateTime } from "@/lib/format";
 const REFRESH_INTERVAL_MS = 8000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
-const COMPRAS_GOV_LOGIN_URL = "https://www.gov.br/compras/pt-br";
+const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
 type MonitoringProvider = "API" | "EMAIL" | "SESSION";
@@ -181,6 +181,7 @@ export function MonitoringV2Dashboard() {
   const [connectionModalTitle, setConnectionModalTitle] = useState("Conectar portal");
   const [connectionForm, setConnectionForm] = useState<ConnectionFormState>(defaultConnectionForm);
   const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
+  const [isLoginPopupOpen, setIsLoginPopupOpen] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
@@ -189,6 +190,15 @@ export function MonitoringV2Dashboard() {
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
   const lastAlertSignatureRef = useRef<string | null>(null);
+  const loginPopupRef = useRef<Window | null>(null);
+  const loginPopupWatcherRef = useRef<number | null>(null);
+
+  function stopLoginPopupWatcher() {
+    if (loginPopupWatcherRef.current) {
+      window.clearInterval(loginPopupWatcherRef.current);
+      loginPopupWatcherRef.current = null;
+    }
+  }
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
@@ -455,6 +465,15 @@ export function MonitoringV2Dashboard() {
     }
   }, [comprasGovProcesses, selectedProcessId]);
 
+  useEffect(() => {
+    return () => {
+      stopLoginPopupWatcher();
+      if (loginPopupRef.current && !loginPopupRef.current.closed) {
+        loginPopupRef.current.close();
+      }
+    };
+  }, []);
+
   function openConnectionModal(title: string, portalId: string) {
     const normalizedPortalId = portalId.trim().toLowerCase();
     setConnectionModalTitle(title);
@@ -466,6 +485,47 @@ export function MonitoringV2Dashboard() {
     }));
     setShowAdvancedConnectionFields(false);
     setShowConnectionModal(true);
+  }
+
+  function openComprasGovLoginPopup() {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const width = 980;
+    const height = 760;
+    const left = Math.max(0, window.screenX + Math.round((window.outerWidth - width) / 2));
+    const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
+
+    const popup = window.open(
+      COMPRAS_GOV_LOGIN_URL,
+      "comprasgov-login",
+      `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`
+    );
+
+    if (!popup) {
+      setConnectionError("Seu navegador bloqueou o pop-up. Libere pop-ups e tente novamente.");
+      return;
+    }
+
+    setConnectionError(null);
+    setConnectionNotice("Janela de login aberta. Após concluir o login, feche a janela para continuar.");
+    setIsLoginPopupOpen(true);
+    loginPopupRef.current = popup;
+    popup.focus();
+
+    stopLoginPopupWatcher();
+    loginPopupWatcherRef.current = window.setInterval(() => {
+      if (!loginPopupRef.current || loginPopupRef.current.closed) {
+        stopLoginPopupWatcher();
+        loginPopupRef.current = null;
+        setIsLoginPopupOpen(false);
+        setConnectionNotice(
+          "Login finalizado. Agora clique em Salvar conexão para ativar o monitoramento."
+        );
+        void loadAll();
+      }
+    }, 800);
   }
 
   async function runMonitoringNow() {
@@ -1326,7 +1386,7 @@ export function MonitoringV2Dashboard() {
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Abra o Compras.gov, faça o login Gov.br e depois volte para esta tela.
+                    Abra o pop-up, faça o login Gov.br e depois feche a janela para voltar.
                   </p>
                   <p className="mt-1 text-xs text-[#047857]">
                     A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
@@ -1335,14 +1395,14 @@ export function MonitoringV2Dashboard() {
                     Palavras-chave padrão já ativas: CNPJ e nome da empresa.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <a
-                      href={COMPRAS_GOV_LOGIN_URL}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
+                    <button
+                      type="button"
+                      onClick={openComprasGovLoginPopup}
+                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={isLoginPopupOpen}
                     >
-                      Abrir Compras.gov
-                    </a>
+                      {isLoginPopupOpen ? "Pop-up aberto..." : "Abrir login em pop-up"}
+                    </button>
                     <Button type="button" size="sm" variant="outline" onClick={() => setShowAdvancedConnectionFields((v) => !v)}>
                       {showAdvancedConnectionFields ? "Ocultar opções avançadas" : "Mostrar opções avançadas"}
                     </Button>
