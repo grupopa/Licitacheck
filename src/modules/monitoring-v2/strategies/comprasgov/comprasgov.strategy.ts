@@ -74,6 +74,10 @@ type ParsedChatMessage = {
   rawData: Record<string, unknown>;
 };
 
+function isSessionOrCaptchaFailureStatus(status: number) {
+  return status === 400 || status === 401 || status === 403 || status === 412;
+}
+
 function readConfigString(config: Record<string, unknown>, keys: string[]) {
   for (const key of keys) {
     const value = config[key];
@@ -666,7 +670,7 @@ async function collectChatMessagesForProcess(input: {
         cache: "no-store"
       });
 
-      if (response.status === 401 || response.status === 403) {
+      if (isSessionOrCaptchaFailureStatus(response.status)) {
         return {
           messages: [],
           sessionExpired: true,
@@ -770,7 +774,7 @@ async function discoverParticipatingProcesses(input: {
         cache: "no-store"
       });
 
-      if (response.status === 401 || response.status === 403) {
+      if (isSessionOrCaptchaFailureStatus(response.status)) {
         return {
           processes: [] as DiscoveredProcess[],
           sessionExpired: true,

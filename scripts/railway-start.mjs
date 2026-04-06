@@ -14,8 +14,11 @@ const shouldPushSchema =
   process.env.NODE_ENV === "production"
     ? true
     : process.env.RUN_DB_PUSH_ON_START !== "false";
-const runBackgroundJobsInWeb = process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
-const shouldRunBackgroundJobs = appRole === "worker";
+const runBackgroundJobsInWeb =
+  process.env.RUN_BACKGROUND_JOBS_IN_WEB === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
+const shouldRunBackgroundJobs = appRole === "worker" || (appRole === "web" && runBackgroundJobsInWeb);
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
 const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "720");
 const radarPrewarmIntervalMinutes =
@@ -250,9 +253,9 @@ async function runRadarPrewarm(reason) {
 }
 
 function setupRadarPrewarmScheduler() {
-  if (runBackgroundJobsInWeb) {
+  if (appRole === "web" && runBackgroundJobsInWeb) {
     console.warn(
-      "[railway-start] RUN_BACKGROUND_JOBS_IN_WEB is deprecated and ignored. Use APP_ROLE=worker in a dedicated service for schedulers."
+      "[railway-start] Background schedulers are running in WEB role. Prefer APP_ROLE=worker or set RUN_BACKGROUND_JOBS_IN_WEB=false to disable on web."
     );
   }
 

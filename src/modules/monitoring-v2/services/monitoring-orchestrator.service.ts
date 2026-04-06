@@ -586,7 +586,8 @@ export async function listMonitoringEvents(input: {
         externalEventId: true,
         notificationSentAt: true,
         whatsappSentAt: true,
-        eventTimestamp: true
+        eventTimestamp: true,
+        rawData: true
       }
     })
   ]);
@@ -614,7 +615,8 @@ export async function listMonitoringEvents(input: {
       externalEventId: row.externalEventId ?? undefined,
       notificationSent: Boolean(row.notificationSentAt),
       whatsappSent: Boolean(row.whatsappSentAt),
-      timestamp: row.eventTimestamp.toISOString()
+      timestamp: row.eventTimestamp.toISOString(),
+      rawData: row.rawData ?? undefined
     }))
   };
 }

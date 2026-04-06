@@ -1,13 +1,15 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Loader2, Plus, RefreshCw, TestTube2, Volume2, VolumeX, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 
 const REFRESH_INTERVAL_MS = 8000;
+const COMPRAS_GOV_PORTAL_ID = "comprasgov";
+const COMPRAS_GOV_ONLY_MODE = true;
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
 type MonitoringProvider = "API" | "EMAIL" | "SESSION";
@@ -61,7 +63,9 @@ type MonitoringEvent = {
   description?: string;
   message: string;
   severity: MonitoringSeverity;
+  processId?: string;
   timestamp: string;
+  rawData?: unknown;
 };
 
 type DetectResponse = {
@@ -162,18 +166,24 @@ export function MonitoringV2Dashboard() {
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
+  const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
 
   const lastAlertSignatureRef = useRef<string | null>(null);
 
   const loadAll = useCallback(async () => {
     setIsLoading(true);
     try {
+      const targetPortal = COMPRAS_GOV_ONLY_MODE ? COMPRAS_GOV_PORTAL_ID : portalFilter.trim().toLowerCase();
+      const severityQuery =
+        COMPRAS_GOV_ONLY_MODE || severity === "all" ? "" : `&severity=${severity}`;
+      const portalQuery = targetPortal ? `&portal=${targetPortal}` : "";
+
       const [eventsRes, itemsRes, portalsRes] = await Promise.all([
-        fetch(`/api/monitoring-v2/events?page=1&pageSize=80${severity === "all" ? "" : `&severity=${severity}`}${portalFilter.trim() ? `&portal=${portalFilter.trim().toLowerCase()}` : ""}`, {
+        fetch(`/api/monitoring-v2/events?page=1&pageSize=120${severityQuery}${portalQuery}`, {
           method: "GET",
           cache: "no-store"
         }),
-        fetch(`/api/monitoring-v2/items?status=ALL${portalFilter.trim() ? `&portal=${portalFilter.trim().toLowerCase()}` : ""}`, {
+        fetch(`/api/monitoring-v2/items?status=ALL${portalQuery}`, {
           method: "GET",
           cache: "no-store"
         }),
@@ -270,9 +280,23 @@ export function MonitoringV2Dashboard() {
 
   const criticalCount = useMemo(() => events.filter((event) => event.severity === "critical").length, [events]);
   const highCount = useMemo(() => events.filter((event) => event.severity === "high").length, [events]);
-  const activeConnections = useMemo(() => portalCards.filter((entry) => entry.connection?.status === "ACTIVE").length, [portalCards]);
+  const activeConnections = useMemo(
+    () =>
+      portalCards.filter(
+        (entry) =>
+          (!COMPRAS_GOV_ONLY_MODE || entry.portal.id === COMPRAS_GOV_PORTAL_ID) &&
+          entry.connection?.status === "ACTIVE"
+      ).length,
+    [portalCards]
+  );
   const hasActiveConnectionWithoutItems = useMemo(
-    () => portalCards.some((entry) => entry.connection?.status === "ACTIVE" && entry.monitoredItems === 0),
+    () =>
+      portalCards.some(
+        (entry) =>
+          (!COMPRAS_GOV_ONLY_MODE || entry.portal.id === COMPRAS_GOV_PORTAL_ID) &&
+          entry.connection?.status === "ACTIVE" &&
+          entry.monitoredItems === 0
+      ),
     [portalCards]
   );
   const isComprasGovPortalSelected = useMemo(
@@ -281,7 +305,9 @@ export function MonitoringV2Dashboard() {
   );
   const connectionModalSubtitle = useMemo(() => {
     if (isComprasGovPortalSelected && connectionForm.provider !== "EMAIL") {
-      return "Passo 1 de 2: salve a conexão. Depois cadastre o link da licitação em Cadastro rápido por link.";
+      return COMPRAS_GOV_ONLY_MODE
+        ? "Conecte o Compras.gov. O sistema passa a monitorar automaticamente suas participações."
+        : "Passo 1 de 2: salve a conexão. Depois cadastre o link da licitação em Cadastro rápido por link.";
     }
     return "Fluxo guiado sem JSON para o cliente final.";
   }, [connectionForm.provider, isComprasGovPortalSelected]);
@@ -304,6 +330,29 @@ export function MonitoringV2Dashboard() {
 
     return false;
   }, [connectionForm, isComprasGovPortalSelected]);
+  const focusedPortalCards = useMemo(() => {
+    if (COMPRAS_GOV_ONLY_MODE) {
+      return portalCards.filter((entry) => entry.portal.id === COMPRAS_GOV_PORTAL_ID);
+    }
+    return portalCards;
+  }, [portalCards]);
+  const comprasGovEvents = useMemo(
+    () =>
+      events
+        .filter((event) => event.portal === COMPRAS_GOV_PORTAL_ID)
+        .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
+    [events]
+  );
+
+  useEffect(() => {
+    if (!expandedEventId) {
+      return;
+    }
+
+    if (!comprasGovEvents.some((event) => event.id === expandedEventId)) {
+      setExpandedEventId(null);
+    }
+  }, [comprasGovEvents, expandedEventId]);
 
   function openConnectionModal(title: string, portalId: string) {
     const normalizedPortalId = portalId.trim().toLowerCase();
@@ -325,7 +374,7 @@ export function MonitoringV2Dashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          portal: portalFilter.trim() || undefined,
+          portal: COMPRAS_GOV_ONLY_MODE ? COMPRAS_GOV_PORTAL_ID : portalFilter.trim() || undefined,
           maxEvents: 200
         })
       });
@@ -369,7 +418,11 @@ export function MonitoringV2Dashboard() {
       setQuickDetection(null);
       setQuickError(null);
       setQuickMatchKeywords("");
-      setConnectionNotice("Monitoramento iniciado. Use Executar agora ou Testar para validar o primeiro ciclo.");
+      setConnectionNotice(
+        COMPRAS_GOV_ONLY_MODE
+          ? "Monitoramento iniciado. A atualização automática do Compras.gov está em execução."
+          : "Monitoramento iniciado. Use Executar agora ou Testar para validar o primeiro ciclo."
+      );
       await loadAll();
     } finally {
       setIsCreatingItem(false);
@@ -415,8 +468,13 @@ export function MonitoringV2Dashboard() {
         setConnectionError(payload?.error ?? "Falha ao salvar conexão.");
         return;
       }
+      if (COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID) {
+        await runMonitoringNow();
+      }
       setConnectionNotice(
-        "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento."
+        COMPRAS_GOV_ONLY_MODE
+          ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
+          : "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento."
       );
       setShowConnectionModal(false);
       setConnectionError(null);
@@ -474,10 +532,12 @@ export function MonitoringV2Dashboard() {
                 <RefreshCw className="h-4 w-4" />
                 Atualizar
               </Button>
-              <Button type="button" className="gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]" onClick={() => void runMonitoringNow()} disabled={isRunning}>
-                {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
-                Executar agora
-              </Button>
+              {!COMPRAS_GOV_ONLY_MODE ? (
+                <Button type="button" className="gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]" onClick={() => void runMonitoringNow()} disabled={isRunning}>
+                  {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+                  Executar agora
+                </Button>
+              ) : null}
             </div>
           </div>
 
@@ -496,18 +556,28 @@ export function MonitoringV2Dashboard() {
 
           {!connectionNotice && hasActiveConnectionWithoutItems ? (
             <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
-              Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento.
+              {COMPRAS_GOV_ONLY_MODE
+                ? "Conexão ativa. A carteira automática do Compras.gov é atualizada em background."
+                : "Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento."}
             </div>
           ) : null}
         </section>
 
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-[#0B0F1A]">Portais conectados</h3>
-            <span className="text-xs text-[#6B7280]">{isLoading ? "Atualizando..." : `${portalCards.length} portais`}</span>
+            <h3 className="text-lg font-semibold text-[#0B0F1A]">
+              {COMPRAS_GOV_ONLY_MODE ? "Conexão Compras.gov" : "Portais conectados"}
+            </h3>
+            <span className="text-xs text-[#6B7280]">
+              {isLoading
+                ? "Atualizando..."
+                : COMPRAS_GOV_ONLY_MODE
+                  ? "Foco exclusivo em Compras.gov"
+                  : `${focusedPortalCards.length} portais`}
+            </span>
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {portalCards.map((card) => (
+            {focusedPortalCards.map((card) => (
               <article key={card.portal.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
@@ -524,7 +594,7 @@ export function MonitoringV2Dashboard() {
                 </p>
                 {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
                   <p className="mt-1 text-xs text-[#B45309]">
-                    Conectado, mas sem item para monitorar. Cadastre um link no bloco Cadastro rápido por link.
+                    Conectado. O monitoramento automático do Compras.gov acompanha suas participações.
                   </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -537,7 +607,7 @@ export function MonitoringV2Dashboard() {
                       <Button size="sm" variant="outline" onClick={() => openConnectionModal(`Reconectar ${card.portal.name}`, card.portal.id)}>
                         Reconectar
                       </Button>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => { setPortalFilter(card.portal.id); void runMonitoringNow(); }}>
+                      <Button size="sm" variant="outline" className="gap-1" onClick={() => void runMonitoringNow()}>
                         <TestTube2 className="h-3.5 w-3.5" />
                         Testar
                       </Button>
@@ -549,10 +619,85 @@ export function MonitoringV2Dashboard() {
                 </div>
               </article>
             ))}
+            {focusedPortalCards.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                Compras.gov indisponível na lista de portais no momento.
+              </div>
+            ) : null}
           </div>
         </section>
 
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]">
+        {COMPRAS_GOV_ONLY_MODE ? (
+          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Mensagens do pregoeiro</h3>
+              <span className="text-xs text-[#6B7280]">
+                {isLoading ? "Atualizando..." : `${comprasGovEvents.length} mensagem(ns)`}
+              </span>
+            </div>
+            <p className="mt-1 text-sm text-[#475467]">
+              Clique em uma linha para ver a mensagem completa.
+            </p>
+
+            {error ? (
+              <div className="mt-3 rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                {error}
+              </div>
+            ) : null}
+
+            <div className="mt-4 overflow-x-auto rounded-xl border border-[#E5E7EB]">
+              <table className="min-w-full border-collapse text-sm">
+                <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.16em] text-[#6B7280]">
+                  <tr>
+                    <th className="px-3 py-2">Pregão</th>
+                    <th className="px-3 py-2">Órgão</th>
+                    <th className="px-3 py-2">Objeto</th>
+                    <th className="px-3 py-2">Data da mensagem</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comprasGovEvents.map((event) => {
+                    const details = extractComprasGovEventDetails(event);
+                    const expanded = expandedEventId === event.id;
+
+                    return (
+                      <Fragment key={event.id}>
+                        <tr
+                          className="cursor-pointer border-t border-[#EEF2F7] hover:bg-[#F8FAFC]"
+                          onClick={() =>
+                            setExpandedEventId((current) => (current === event.id ? null : event.id))
+                          }
+                        >
+                          <td className="px-3 py-2 font-medium text-[#0B0F1A]">{details.pregao}</td>
+                          <td className="px-3 py-2 text-[#334155]">{details.orgao}</td>
+                          <td className="px-3 py-2 text-[#334155]">{details.objeto}</td>
+                          <td className="px-3 py-2 whitespace-nowrap text-[#475467]">
+                            {formatDateTime(event.timestamp)}
+                          </td>
+                        </tr>
+                        {expanded ? (
+                          <tr className="border-t border-[#EEF2F7] bg-[#F8FAFC]">
+                            <td colSpan={4} className="px-3 py-3 text-sm text-[#0B0F1A]">
+                              {event.message}
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {comprasGovEvents.length === 0 && !isLoading ? (
+              <div className="mt-3 rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                Ainda não há mensagens. O monitoramento automático do Compras.gov continua em execução.
+              </div>
+            ) : null}
+          </section>
+        ) : null}
+
+        <div className={`${COMPRAS_GOV_ONLY_MODE ? "hidden" : "grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]"}`}>
           <section className="space-y-6">
             <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
               <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rápido por link</h3>
@@ -1064,6 +1209,69 @@ export function MonitoringV2Dashboard() {
       ) : null}
     </div>
   );
+}
+
+function extractComprasGovEventDetails(event: MonitoringEvent) {
+  const rawData =
+    event.rawData && typeof event.rawData === "object" && !Array.isArray(event.rawData)
+      ? (event.rawData as Record<string, unknown>)
+      : {};
+  const compra =
+    rawData.compra && typeof rawData.compra === "object" && !Array.isArray(rawData.compra)
+      ? (rawData.compra as Record<string, unknown>)
+      : {};
+
+  const processInfo = parseComprasGovProcessId(event.processId);
+  const compraNumero = readUnknownAsText(compra.numero) || processInfo.numero;
+  const compraAno = readUnknownAsText(compra.ano) || processInfo.ano;
+  const pregao =
+    compraNumero && compraAno
+      ? `${compraNumero}/${compraAno}`
+      : event.processId?.trim() || "-";
+
+  const orgao =
+    readUnknownAsText(compra.nomeOrgao) ||
+    readUnknownAsText(compra.nomeUasg) ||
+    event.portalMeta?.name ||
+    "Não informado";
+
+  const objeto =
+    readUnknownAsText(compra.objetoCompra) ||
+    readUnknownAsText(compra.objeto) ||
+    event.title?.trim() ||
+    event.description?.trim() ||
+    "Sem objeto identificado";
+
+  return {
+    pregao,
+    orgao,
+    objeto
+  };
+}
+
+function parseComprasGovProcessId(processId: string | undefined) {
+  const digits = (processId ?? "").replace(/\D+/g, "");
+  if (digits.length !== 17) {
+    return {
+      numero: "",
+      ano: ""
+    };
+  }
+
+  return {
+    numero: String(Number.parseInt(digits.slice(8, 13), 10)),
+    ano: digits.slice(13, 17)
+  };
+}
+
+function readUnknownAsText(value: unknown) {
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
+  }
+  return "";
 }
 
 function buildConnectionConfig(form: ConnectionFormState) {
