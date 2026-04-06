@@ -161,6 +161,7 @@ export function MonitoringV2Dashboard() {
   const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
 
   const lastAlertSignatureRef = useRef<string | null>(null);
 
@@ -270,10 +271,20 @@ export function MonitoringV2Dashboard() {
   const criticalCount = useMemo(() => events.filter((event) => event.severity === "critical").length, [events]);
   const highCount = useMemo(() => events.filter((event) => event.severity === "high").length, [events]);
   const activeConnections = useMemo(() => portalCards.filter((entry) => entry.connection?.status === "ACTIVE").length, [portalCards]);
+  const hasActiveConnectionWithoutItems = useMemo(
+    () => portalCards.some((entry) => entry.connection?.status === "ACTIVE" && entry.monitoredItems === 0),
+    [portalCards]
+  );
   const isComprasGovPortalSelected = useMemo(
     () => connectionForm.portalId.trim().toLowerCase() === "comprasgov",
     [connectionForm.portalId]
   );
+  const connectionModalSubtitle = useMemo(() => {
+    if (isComprasGovPortalSelected && connectionForm.provider !== "EMAIL") {
+      return "Passo 1 de 2: salve a conexão. Depois cadastre o link da licitação em Cadastro rápido por link.";
+    }
+    return "Fluxo guiado sem JSON para o cliente final.";
+  }, [connectionForm.provider, isComprasGovPortalSelected]);
   const isConnectionFormInvalid = useMemo(() => {
     if (connectionForm.provider === "API") {
       if (isComprasGovPortalSelected) {
@@ -358,6 +369,7 @@ export function MonitoringV2Dashboard() {
       setQuickDetection(null);
       setQuickError(null);
       setQuickMatchKeywords("");
+      setConnectionNotice("Monitoramento iniciado. Use Executar agora ou Testar para validar o primeiro ciclo.");
       await loadAll();
     } finally {
       setIsCreatingItem(false);
@@ -403,6 +415,9 @@ export function MonitoringV2Dashboard() {
         setConnectionError(payload?.error ?? "Falha ao salvar conexão.");
         return;
       }
+      setConnectionNotice(
+        "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento."
+      );
       setShowConnectionModal(false);
       setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
@@ -472,6 +487,18 @@ export function MonitoringV2Dashboard() {
             <MetricCard label="Altos" value={String(highCount)} tone="text-[#D97706]" />
             <MetricCard label="Conexões ativas" value={String(activeConnections)} tone="text-[#059669]" />
           </div>
+
+          {connectionNotice ? (
+            <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]">
+              {connectionNotice}
+            </div>
+          ) : null}
+
+          {!connectionNotice && hasActiveConnectionWithoutItems ? (
+            <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
+              Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento.
+            </div>
+          ) : null}
         </section>
 
         <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
@@ -495,6 +522,11 @@ export function MonitoringV2Dashboard() {
                 <p className="mt-2 text-xs text-[#6B7280]">
                   {card.connection?.lastSyncAt ? `Último sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronização recente"}
                 </p>
+                {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
+                  <p className="mt-1 text-xs text-[#B45309]">
+                    Conectado, mas sem item para monitorar. Cadastre um link no bloco Cadastro rápido por link.
+                  </p>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {!card.connection ? (
                     <Button size="sm" onClick={() => openConnectionModal(`Conectar ${card.portal.name}`, card.portal.id)}>
@@ -760,7 +792,7 @@ export function MonitoringV2Dashboard() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-2xl font-semibold text-[#0B0F1A]">{connectionModalTitle}</h3>
-                <p className="mt-1 text-sm text-[#475467]">Fluxo guiado sem JSON para o cliente final.</p>
+                <p className="mt-1 text-sm text-[#475467]">{connectionModalSubtitle}</p>
               </div>
               <button
                 type="button"
