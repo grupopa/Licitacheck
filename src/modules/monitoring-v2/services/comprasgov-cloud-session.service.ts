@@ -121,13 +121,6 @@ function ensureCloudSessionEnabled() {
   }
 }
 
-function jsonHeaders() {
-  return {
-    Accept: "application/json",
-    "Content-Type": "application/json"
-  };
-}
-
 function withTimeoutSignal(timeoutMs: number) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -213,61 +206,33 @@ async function requestBrowserlessSession(input: {
   ttlMs: number;
 }) {
   const baseUrl = serverEnv.monitoringComprasGovCloudRestBaseUrl.replace(/\/+$/, "");
-  const endpoint = new URL(`${baseUrl}/session`);
-  endpoint.searchParams.set("token", serverEnv.monitoringComprasGovCloudToken!);
+  let parsedBase: URL;
 
-  const { signal, cleanup } = withTimeoutSignal(15_000);
   try {
-    const response = await fetch(endpoint.toString(), {
-      method: "POST",
-      headers: jsonHeaders(),
-      signal,
-      body: JSON.stringify({
-        ttl: input.ttlMs,
-        keepalive: true,
-        launch: {
-          headless: true,
-          stealth: true,
-          args: ["--disable-dev-shm-usage", "--no-sandbox"]
-        }
-      })
+    parsedBase = new URL(baseUrl);
+  } catch {
+    throw new AppError({
+      message: "URL base inválida para sessão em nuvem do Compras.gov.",
+      code: "COMPRASGOV_CLOUD_BASE_URL_INVALID",
+      statusCode: 500,
+      exposeMessage: true
     });
-
-    const payload = (await response.json().catch(() => null)) as Record<string, unknown> | null;
-
-    if (!response.ok || !payload) {
-      throw new AppError({
-        message: "Falha ao preparar sessão de navegador em nuvem.",
-        code: "COMPRASGOV_CLOUD_SESSION_CREATE_FAILED",
-        statusCode: 502,
-        exposeMessage: true,
-        details: {
-          status: response.status,
-          payload
-        }
-      });
-    }
-
-    const connectUrl = readString(payload, ["connect", "browserWSEndpoint", "wsEndpoint"]);
-    const stopUrl = readString(payload, ["stop", "stopUrl"]);
-
-    if (!connectUrl) {
-      throw new AppError({
-        message: "Sessão em nuvem retornou sem endpoint de conexão.",
-        code: "COMPRASGOV_CLOUD_SESSION_CONNECT_URL_MISSING",
-        statusCode: 502,
-        exposeMessage: true,
-        details: payload
-      });
-    }
-
-    return {
-      connectUrl,
-      stopUrl
-    };
-  } finally {
-    cleanup();
   }
+
+  const wsProtocol = parsedBase.protocol === "https:" ? "wss:" : "ws:";
+  const connectUrl = `${wsProtocol}//${parsedBase.host}/chromium?token=${encodeURIComponent(
+    serverEnv.monitoringComprasGovCloudToken!
+  )}`;
+
+  cloudSessionLogger.info("Using direct Browserless websocket endpoint.", {
+    userId: input.userId,
+    ttlMs: input.ttlMs,
+    host: parsedBase.host
+  });
+
+  return {
+    connectUrl
+  };
 }
 
 async function stopRemoteSession(session: CloudSessionInternalState) {
@@ -522,10 +487,52 @@ function getSessionForUser(input: { userId: string; id?: string }) {
 
 async function connectToRemoteBrowser(connectUrl: string) {
   const puppeteer = await import("puppeteer-core");
-  return puppeteer.connect({
-    browserWSEndpoint: connectUrl,
-    defaultViewport: null
-  });
+  try {
+    return await puppeteer.connect({
+      browserWSEndpoint: connectUrl,
+      defaultViewport: null
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Falha desconhecida ao conectar.";
+
+    if (message.includes("401")) {
+      throw new AppError({
+        message: "Token do navegador em nuvem inválido ou sem permissão (401).",
+        code: "COMPRASGOV_CLOUD_UNAUTHORIZED",
+        statusCode: 502,
+        exposeMessage: true,
+        details: { message }
+      });
+    }
+
+    if (message.includes("403")) {
+      throw new AppError({
+        message: "Acesso negado ao navegador em nuvem (403). Verifique plano/permissões.",
+        code: "COMPRASGOV_CLOUD_FORBIDDEN",
+        statusCode: 502,
+        exposeMessage: true,
+        details: { message }
+      });
+    }
+
+    if (message.includes("429")) {
+      throw new AppError({
+        message: "Limite de sessões do navegador em nuvem atingido (429). Tente novamente em instantes.",
+        code: "COMPRASGOV_CLOUD_RATE_LIMIT",
+        statusCode: 429,
+        exposeMessage: true,
+        details: { message }
+      });
+    }
+
+    throw new AppError({
+      message: "Falha ao conectar no navegador em nuvem do Compras.gov.",
+      code: "COMPRASGOV_CLOUD_CONNECT_FAILED",
+      statusCode: 502,
+      exposeMessage: true,
+      details: { message }
+    });
+  }
 }
 
 export async function startComprasGovCloudSession(input: {
@@ -591,7 +598,6 @@ export async function startComprasGovCloudSession(input: {
 
     state.loginUrl = liveURL;
     state.liveURLId = liveURLId || undefined;
-    state.stopUrl = remote.stopUrl || undefined;
     state.browser = browser;
     state.page = page;
     state.cdp = cdp;
