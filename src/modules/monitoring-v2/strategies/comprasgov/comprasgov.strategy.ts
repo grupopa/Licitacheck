@@ -9,6 +9,9 @@ import { genericSessionMonitoringStrategy } from "@/src/modules/monitoring-v2/st
 const comprasGovDefaultBaseUrl = "https://cnetmobile.estaleiro.serpro.gov.br";
 const defaultCursorWindow = 120;
 const maxCursorWindow = 300;
+const defaultRequestTimeoutMs = 15_000;
+const minRequestTimeoutMs = 3_000;
+const maxRequestTimeoutMs = 60_000;
 
 type ComprasGovCursorState = {
   keys: string[];
@@ -149,6 +152,65 @@ function readConfigPositiveInt(
   return fallback;
 }
 
+function readCaptchaToken(config: Record<string, unknown>) {
+  return readConfigString(config, [
+    "captchaToken",
+    "comprasGovCaptchaToken",
+    "captcha"
+  ]);
+}
+
+function hasSessionCredential(config: Record<string, unknown>) {
+  if (readCaptchaToken(config)) {
+    return true;
+  }
+  if (readConfigString(config, ["cookie", "cookieJar"])) {
+    return true;
+  }
+  if (readConfigString(config, ["bearerToken"])) {
+    return true;
+  }
+  return false;
+}
+
+function readRequestTimeoutMs(config: Record<string, unknown>) {
+  return readConfigPositiveInt(
+    config,
+    ["requestTimeoutMs", "comprasGovRequestTimeoutMs"],
+    defaultRequestTimeoutMs,
+    minRequestTimeoutMs,
+    maxRequestTimeoutMs
+  );
+}
+
+function parsePositiveHeaderValue(value: string | null) {
+  if (!value) {
+    return 0;
+  }
+  const parsed = Number.parseInt(value.trim(), 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 0;
+  }
+  return parsed;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function parseProcessIdFromUrl(sourceUrl: string) {
   try {
     const parsed = new URL(sourceUrl);
@@ -282,11 +344,7 @@ function buildComprasGovChatUrl(input: {
   baseUrl: string;
 }) {
   const template = parseApiUrl(input.connectionConfig);
-  const captchaToken = readConfigString(input.connectionConfig, [
-    "captchaToken",
-    "comprasGovCaptchaToken",
-    "captcha"
-  ]);
+  const captchaToken = readCaptchaToken(input.connectionConfig);
   const legadoAsp = readConfigString(input.connectionConfig, ["legadoAsp"]) || "false";
 
   if (template) {
@@ -347,11 +405,7 @@ function buildComprasGovParticipationsUrl(input: {
   baseUrl: string;
 }) {
   const template = parseParticipationsApiUrl(input.connectionConfig);
-  const captchaToken = readConfigString(input.connectionConfig, [
-    "captchaToken",
-    "comprasGovCaptchaToken",
-    "captcha"
-  ]);
+  const captchaToken = readCaptchaToken(input.connectionConfig);
 
   if (template) {
     const urlValue = template
@@ -659,6 +713,7 @@ async function collectChatMessagesForProcess(input: {
   connectionConfig: Record<string, unknown>;
   monitoredCnpjDigits: string;
   headers: Record<string, string>;
+  requestTimeoutMs: number;
 }) {
   const parsedMessages: ParsedChatMessage[] = [];
   const diagnostics: Record<string, unknown> = {
@@ -677,11 +732,11 @@ async function collectChatMessagesForProcess(input: {
     });
 
     try {
-      const response = await fetch(pageUrl, {
+      const response = await fetchWithTimeout(pageUrl, {
         method: "GET",
         headers: input.headers,
         cache: "no-store"
-      });
+      }, input.requestTimeoutMs);
 
       if (isSessionOrCaptchaFailureStatus(response.status)) {
         return {
@@ -721,6 +776,11 @@ async function collectChatMessagesForProcess(input: {
 
         parsedMessages.push(parsed);
       }
+
+      const pagesCount = parsePositiveHeaderValue(response.headers.get("pages-count"));
+      if ((pagesCount > 0 && page + 1 >= pagesCount) || records.length < input.pageSize) {
+        break;
+      }
     } catch (error) {
       diagnostics[`error_page_${page}`] =
         error instanceof Error ? error.message : "network_error";
@@ -738,6 +798,7 @@ async function discoverParticipatingProcesses(input: {
   baseUrl: string;
   connectionConfig: Record<string, unknown>;
   headers: Record<string, string>;
+  requestTimeoutMs: number;
 }) {
   const pages = readConfigPositiveInt(
     input.connectionConfig,
@@ -781,11 +842,11 @@ async function discoverParticipatingProcesses(input: {
     });
 
     try {
-      const response = await fetch(pageUrl, {
+      const response = await fetchWithTimeout(pageUrl, {
         method: "GET",
         headers: input.headers,
         cache: "no-store"
-      });
+      }, input.requestTimeoutMs);
 
       if (isSessionOrCaptchaFailureStatus(response.status)) {
         return {
@@ -840,6 +901,11 @@ async function discoverParticipatingProcesses(input: {
           }
         });
       }
+
+      const pagesCount = parsePositiveHeaderValue(response.headers.get("pages-count"));
+      if ((pagesCount > 0 && page + 1 >= pagesCount) || records.length < pageSize) {
+        break;
+      }
     } catch (error) {
       diagnostics[`error_page_${page}`] =
         error instanceof Error ? error.message : "network_error";
@@ -857,6 +923,17 @@ export async function listComprasGovParticipatingProcessesSnapshot(input: {
   connectionConfig: Record<string, unknown>;
   sourceUrl?: string;
 }) {
+  if (!hasSessionCredential(input.connectionConfig)) {
+    return {
+      sessionExpired: true,
+      diagnostics: {
+        source: "comprasgov-participacoes",
+        reason: "missing_session_credentials"
+      },
+      items: [] as ComprasGovParticipatingProcessSnapshot[]
+    };
+  }
+
   const baseUrl = resolveBaseUrl({
     sourceUrl:
       input.sourceUrl ||
@@ -864,6 +941,7 @@ export async function listComprasGovParticipatingProcessesSnapshot(input: {
     connectionConfig: input.connectionConfig
   });
   const headers = buildHeaders(input.connectionConfig);
+  const requestTimeoutMs = readRequestTimeoutMs(input.connectionConfig);
   const referer = readConfigString(input.connectionConfig, ["referer"]);
 
   if (!referer) {
@@ -873,7 +951,8 @@ export async function listComprasGovParticipatingProcessesSnapshot(input: {
   const discovered = await discoverParticipatingProcesses({
     baseUrl,
     connectionConfig: input.connectionConfig,
-    headers
+    headers,
+    requestTimeoutMs
   });
 
   return {
@@ -945,6 +1024,17 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
     };
   },
   async poll(input) {
+    if (!hasSessionCredential(input.connectionConfig)) {
+      return {
+        events: [],
+        sessionExpired: true,
+        diagnostics: {
+          source: "comprasgov-chat",
+          reason: "missing_session_credentials"
+        }
+      };
+    }
+
     const processId = resolveProcessId({
       sourceUrl: input.item.sourceUrl,
       normalizedProcessId: input.item.normalizedProcessId,
@@ -980,6 +1070,7 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
     const knownKeySet = new Set(knownKeys);
     const monitoredCnpjDigits = onlyDigits(input.user.cnpj ?? "");
     const headers = buildHeaders(input.connectionConfig);
+    const requestTimeoutMs = readRequestTimeoutMs(input.connectionConfig);
     const referer = readConfigString(input.connectionConfig, ["referer"]);
     if (!referer) {
       headers.Referer = processId
@@ -1004,7 +1095,8 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
         pageSize,
         connectionConfig: input.connectionConfig,
         monitoredCnpjDigits,
-        headers
+        headers,
+        requestTimeoutMs
       });
 
       if (result.sessionExpired) {
@@ -1032,7 +1124,8 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
       const discovered = await discoverParticipatingProcesses({
         baseUrl,
         connectionConfig: input.connectionConfig,
-        headers
+        headers,
+        requestTimeoutMs
       });
 
       if (discovered.sessionExpired) {
@@ -1060,7 +1153,8 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
           pageSize,
           connectionConfig: input.connectionConfig,
           monitoredCnpjDigits,
-          headers
+          headers,
+          requestTimeoutMs
         });
 
         if (result.sessionExpired) {

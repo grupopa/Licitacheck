@@ -428,10 +428,24 @@ export async function listComprasGovActiveProcesses(userId: string) {
   const snapshot = await listComprasGovParticipatingProcessesSnapshot({
     connectionConfig: config
   });
+  const diagnostics =
+    snapshot.diagnostics && typeof snapshot.diagnostics === "object"
+      ? (snapshot.diagnostics as Record<string, unknown>)
+      : {};
+  const reason =
+    typeof diagnostics.reason === "string" ? diagnostics.reason : "";
+
+  const sessionHint =
+    reason === "missing_session_credentials"
+      ? "Sessão do Compras.gov ainda não foi validada. Abra o login novamente e clique em Salvar conexão."
+      : snapshot.sessionExpired
+        ? "Sessão do Compras.gov expirada. Faça reconexão para atualizar os processos ativos."
+        : null;
 
   return {
     connectionId: connection.id,
     sessionExpired: snapshot.sessionExpired,
+    sessionHint,
     diagnostics: snapshot.diagnostics,
     items: snapshot.items
   };

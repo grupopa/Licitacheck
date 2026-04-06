@@ -7,10 +7,23 @@ import { Bell, Loader2, Plus, RefreshCw, TestTube2, Volume2, VolumeX, X } from "
 import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format";
 
-const REFRESH_INTERVAL_MS = 8000;
+const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
 const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
 type MonitoringProvider = "API" | "EMAIL" | "SESSION";
@@ -209,20 +222,20 @@ export function MonitoringV2Dashboard() {
       const portalQuery = targetPortal ? `&portal=${targetPortal}` : "";
 
       const [eventsRes, itemsRes, portalsRes, processesRes] = await Promise.all([
-        fetch(`/api/monitoring-v2/events?page=1&pageSize=500${severityQuery}${portalQuery}`, {
+        fetchWithTimeout(`/api/monitoring-v2/events?page=1&pageSize=500${severityQuery}${portalQuery}`, {
           method: "GET",
           cache: "no-store"
         }),
-        fetch(`/api/monitoring-v2/items?status=ALL${portalQuery}`, {
+        fetchWithTimeout(`/api/monitoring-v2/items?status=ALL${portalQuery}`, {
           method: "GET",
           cache: "no-store"
         }),
-        fetch("/api/monitoring-v2/portals", {
+        fetchWithTimeout("/api/monitoring-v2/portals", {
           method: "GET",
           cache: "no-store"
         }),
         COMPRAS_GOV_ONLY_MODE
-          ? fetch("/api/monitoring-v2/comprasgov/processes", {
+          ? fetchWithTimeout("/api/monitoring-v2/comprasgov/processes", {
               method: "GET",
               cache: "no-store"
             })
@@ -247,11 +260,13 @@ export function MonitoringV2Dashboard() {
           const payload = (await processesRes.json()) as {
             items?: ComprasGovActiveProcess[];
             sessionExpired?: boolean;
+            sessionHint?: string | null;
           };
           setComprasGovProcesses(payload.items ?? []);
           setProcessSnapshotError(
             payload.sessionExpired
-              ? "Sessão do Compras.gov expirada. Faça reconexão para atualizar os processos ativos."
+              ? payload.sessionHint ??
+                  "Sessão do Compras.gov expirada. Faça reconexão para atualizar os processos ativos."
               : null
           );
         } else {
@@ -264,6 +279,7 @@ export function MonitoringV2Dashboard() {
           );
         }
       }
+      setError(null);
     } catch {
       setError("Falha ao carregar monitoramento.");
     } finally {
@@ -733,7 +749,7 @@ export function MonitoringV2Dashboard() {
       setShowConnectionModal(false);
       setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
-      await loadAll();
+      void loadAll();
       if (shouldAutoRunNow) {
         void runMonitoringNow();
       }
@@ -864,10 +880,12 @@ export function MonitoringV2Dashboard() {
                       <Button size="sm" variant="outline" onClick={() => openConnectionModal(`Reconectar ${card.portal.name}`, card.portal.id)}>
                         Reconectar
                       </Button>
-                      <Button size="sm" variant="outline" className="gap-1" onClick={() => void runMonitoringNow()}>
-                        <TestTube2 className="h-3.5 w-3.5" />
-                        Testar
-                      </Button>
+                      {!COMPRAS_GOV_ONLY_MODE ? (
+                        <Button size="sm" variant="outline" className="gap-1" onClick={() => void runMonitoringNow()}>
+                          <TestTube2 className="h-3.5 w-3.5" />
+                          Testar
+                        </Button>
+                      ) : null}
                       <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeConnection(card.connection!.id)}>
                         Remover
                       </Button>
@@ -998,6 +1016,7 @@ export function MonitoringV2Dashboard() {
                         <th className="px-3 py-2">Órgão</th>
                         <th className="px-3 py-2">Objeto</th>
                         <th className="px-3 py-2">Data da mensagem</th>
+                        <th className="px-3 py-2">Mensagem</th>
                         <th className="px-3 py-2">Ação</th>
                       </tr>
                     </thead>
@@ -1023,6 +1042,9 @@ export function MonitoringV2Dashboard() {
                               <td className="px-3 py-2 text-[#334155]">{details.objeto}</td>
                               <td className="px-3 py-2 whitespace-nowrap text-[#475467]">
                                 {formatDateTime(event.timestamp)}
+                              </td>
+                              <td className="px-3 py-2 text-[#334155]">
+                                <span className="line-clamp-2">{event.message}</span>
                               </td>
                               <td className="px-3 py-2 whitespace-nowrap text-right">
                                 <div className="inline-flex items-center gap-2">
@@ -1062,7 +1084,7 @@ export function MonitoringV2Dashboard() {
                             </tr>
                             {expanded ? (
                               <tr className="border-t border-[#EEF2F7] bg-[#F8FAFC]">
-                                <td colSpan={5} className="px-3 py-3 text-sm text-[#0B0F1A]">
+                                <td colSpan={6} className="px-3 py-3 text-sm text-[#0B0F1A]">
                                   {event.message}
                                 </td>
                               </tr>
