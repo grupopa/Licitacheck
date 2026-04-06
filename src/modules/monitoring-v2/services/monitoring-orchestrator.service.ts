@@ -451,6 +451,103 @@ export async function listComprasGovActiveProcesses(userId: string) {
   };
 }
 
+function normalizeBaseUrlOrFallback(value: string | undefined) {
+  const fallback = "https://cnetmobile.estaleiro.serpro.gov.br";
+  if (!value?.trim()) {
+    return fallback;
+  }
+
+  try {
+    const parsed = new URL(value.trim());
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return fallback;
+  }
+}
+
+export async function saveComprasGovSessionCapture(input: {
+  userId: string;
+  captchaToken: string;
+  baseUrl?: string;
+  referer?: string;
+  xVersionNumber?: string;
+  xDevicePlatform?: string;
+  sourceUrl?: string;
+}) {
+  const captchaToken = input.captchaToken.trim();
+  if (!captchaToken) {
+    throw new AppError({
+      message: "Token de captcha invalido para captura de sessao.",
+      code: "MONITORING_INVALID_CAPTCHA_TOKEN",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+
+  const existingConnection = await prisma.monitoringConnection.findFirst({
+    where: {
+      userId: input.userId,
+      portal: "comprasgov",
+      provider: {
+        in: ["SESSION", "API"]
+      }
+    },
+    orderBy: {
+      updatedAt: "desc"
+    },
+    select: {
+      provider: true,
+      configEncrypted: true
+    }
+  });
+
+  const existingConfig = decryptMonitoringConfig(existingConnection?.configEncrypted ?? null);
+  const baseUrl = normalizeBaseUrlOrFallback(
+    input.baseUrl ?? readConnectionConfigString(existingConfig, ["comprasGovBaseUrl", "baseUrl", "apiBaseUrl"])
+  );
+  const fallbackReferer = `${baseUrl}/comprasnet-web/seguro/fornecedor/compras`;
+  const referer = input.referer?.trim() || fallbackReferer;
+
+  const mergedConfig: Record<string, unknown> = {
+    ...existingConfig,
+    captchaToken,
+    comprasGovCaptchaToken: captchaToken,
+    comprasGovBaseUrl: baseUrl,
+    baseUrl,
+    referer,
+    xVersionNumber:
+      input.xVersionNumber?.trim() ||
+      readConnectionConfigString(existingConfig, ["xVersionNumber", "versionNumber"]) ||
+      "6.0.1",
+    xDevicePlatform:
+      input.xDevicePlatform?.trim() ||
+      readConnectionConfigString(existingConfig, ["xDevicePlatform", "devicePlatform"]) ||
+      "web",
+    sessionCapturedAt: new Date().toISOString()
+  };
+
+  if (input.sourceUrl?.trim()) {
+    mergedConfig.captureSourceUrl = input.sourceUrl.trim();
+  }
+
+  const connection = await upsertMonitoringConnection({
+    userId: input.userId,
+    portal: "comprasgov",
+    provider: existingConnection?.provider ?? "SESSION",
+    status: "ACTIVE",
+    config: mergedConfig
+  });
+
+  return {
+    connection,
+    capture: {
+      baseUrl,
+      referer,
+      capturedAt: mergedConfig.sessionCapturedAt
+    }
+  };
+}
+
 async function ensureComprasGovAutoPortfolioItem(input: {
   userId: string;
   connectionId: string;

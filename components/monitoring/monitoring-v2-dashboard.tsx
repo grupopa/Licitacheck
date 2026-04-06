@@ -11,6 +11,8 @@ const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
 const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+const BRIDGE_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CAPTURE_REQUEST";
+const BRIDGE_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CAPTURE_RESPONSE";
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_000) {
   const controller = new AbortController();
@@ -23,6 +25,84 @@ async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_0
   } finally {
     clearTimeout(timeout);
   }
+}
+
+type ComprasGovBridgeCapture = {
+  captchaToken: string;
+  baseUrl?: string;
+  referer?: string;
+  xVersionNumber?: string;
+  xDevicePlatform?: string;
+  sourceUrl?: string;
+  capturedAt?: string;
+};
+
+function buildBridgeRequestId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `bridge_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+async function requestComprasGovCaptureFromBridge(timeoutMs = 12_000) {
+  if (typeof window === "undefined") {
+    throw new Error("Coleta automática disponível apenas no navegador.");
+  }
+
+  const requestId = buildBridgeRequestId();
+
+  return await new Promise<ComprasGovBridgeCapture>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      window.removeEventListener("message", onMessage);
+      reject(
+        new Error(
+          "Não foi possível falar com a extensão. Instale a ponte local e tente novamente."
+        )
+      );
+    }, timeoutMs);
+
+    function finish() {
+      window.clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+    }
+
+    function onMessage(event: MessageEvent) {
+      if (event.source !== window) {
+        return;
+      }
+
+      const data = event.data as
+        | {
+            type?: string;
+            requestId?: string;
+            ok?: boolean;
+            error?: string;
+            capture?: ComprasGovBridgeCapture;
+          }
+        | undefined;
+      if (!data || data.type !== BRIDGE_CAPTURE_RESPONSE || data.requestId !== requestId) {
+        return;
+      }
+
+      finish();
+
+      if (!data.ok || !data.capture?.captchaToken) {
+        reject(new Error(data.error ?? "A extensão não encontrou sessão válida do Compras.gov."));
+        return;
+      }
+
+      resolve(data.capture);
+    }
+
+    window.addEventListener("message", onMessage);
+    window.postMessage(
+      {
+        type: BRIDGE_CAPTURE_REQUEST,
+        requestId
+      },
+      "*"
+    );
+  });
 }
 
 type MonitoringSeverity = "critical" | "high" | "medium" | "low";
@@ -196,6 +276,7 @@ export function MonitoringV2Dashboard() {
   const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
   const [isLoginPopupOpen, setIsLoginPopupOpen] = useState(false);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
+  const [isCapturingSessionBridge, setIsCapturingSessionBridge] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
@@ -771,6 +852,46 @@ export function MonitoringV2Dashboard() {
       }
     } finally {
       setIsSavingConnection(false);
+    }
+  }
+
+  async function captureComprasGovSessionAutomatically() {
+    setIsCapturingSessionBridge(true);
+    setConnectionError(null);
+    try {
+      const capture = await requestComprasGovCaptureFromBridge();
+      const response = await fetch("/api/monitoring-v2/comprasgov/session-capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          captchaToken: capture.captchaToken,
+          baseUrl: capture.baseUrl,
+          referer: capture.referer,
+          xVersionNumber: capture.xVersionNumber,
+          xDevicePlatform: capture.xDevicePlatform,
+          sourceUrl: capture.sourceUrl
+        })
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setConnectionError(payload?.error ?? "Falha ao sincronizar sessão automática.");
+        return;
+      }
+
+      closeLoginPopup();
+      setShowConnectionModal(false);
+      setConnectionNotice(
+        "Sessão capturada automaticamente. O monitoramento do Compras.gov já está ativo em segundo plano."
+      );
+      setConnectionForm(defaultConnectionForm);
+      await loadAll();
+    } catch (error) {
+      setConnectionError(
+        error instanceof Error ? error.message : "Falha ao capturar sessão automática."
+      );
+    } finally {
+      setIsCapturingSessionBridge(false);
     }
   }
 
@@ -1424,7 +1545,7 @@ export function MonitoringV2Dashboard() {
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Abra o pop-up, faça o login Gov.br e depois feche a janela para voltar.
+                    Abra o pop-up, faça o login Gov.br e volte para esta tela.
                   </p>
                   <p className="mt-1 text-xs text-[#047857]">
                     A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
@@ -1441,12 +1562,20 @@ export function MonitoringV2Dashboard() {
                     >
                       {isLoginPopupOpen ? "Pop-up aberto..." : "Abrir login em pop-up"}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void captureComprasGovSessionAutomatically()}
+                      className="inline-flex items-center rounded-md bg-[#2563EB] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
+                      disabled={isCapturingSessionBridge || isSavingConnection}
+                    >
+                      {isCapturingSessionBridge ? "Sincronizando..." : "Capturar sessão automática"}
+                    </button>
                     <Button type="button" size="sm" variant="outline" onClick={() => setShowAdvancedConnectionFields((v) => !v)}>
                       {showAdvancedConnectionFields ? "Ocultar opções avançadas" : "Mostrar opções avançadas"}
                     </Button>
                   </div>
                   <p className="mt-2 text-xs text-[#047857]">
-                    Depois do login, clique em <strong>Salvar conexão</strong>. O monitoramento roda em segundo plano.
+                    Depois do login, clique em <strong>Capturar sessão automática</strong>. Se a extensão local não estiver instalada, use <strong>Salvar conexão</strong> como modo manual.
                   </p>
                 </div>
               ) : null}
@@ -1642,7 +1771,7 @@ export function MonitoringV2Dashboard() {
               <Button
                 type="button"
                 className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
-                disabled={isSavingConnection || isConnectionFormInvalid}
+                disabled={isSavingConnection || isCapturingSessionBridge || isConnectionFormInvalid}
                 onClick={() => void saveConnection()}
               >
                 {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
