@@ -65,8 +65,22 @@ type MonitoringEvent = {
   message: string;
   severity: MonitoringSeverity;
   processId?: string;
+  readAt?: string | null;
+  isRead?: boolean;
   timestamp: string;
   rawData?: unknown;
+};
+
+type ComprasGovActiveProcess = {
+  processId: string;
+  sourceUrl: string;
+  pregao: string;
+  orgao: string;
+  objeto: string;
+  situacao: string;
+  possuiAvisoDeEvento: boolean;
+  possuiInformativo: boolean;
+  possuiDiligenciaEmAndamento: boolean;
 };
 
 type DetectResponse = {
@@ -108,8 +122,8 @@ const defaultConnectionForm: ConnectionFormState = {
   comprasGovCookie: "",
   comprasGovBaseUrl: "",
   comprasGovReferer: "",
-  comprasGovPageCount: "2",
-  comprasGovPageSize: "20",
+  comprasGovPageCount: "",
+  comprasGovPageSize: "",
   emailHost: "",
   emailPort: "993",
   emailSecure: true,
@@ -138,6 +152,9 @@ const priorityOptions: Array<{
 export function MonitoringV2Dashboard() {
   const [events, setEvents] = useState<MonitoringEvent[]>([]);
   const [totalEvents, setTotalEvents] = useState(0);
+  const [comprasGovProcesses, setComprasGovProcesses] = useState<ComprasGovActiveProcess[]>([]);
+  const [selectedProcessId, setSelectedProcessId] = useState("");
+  const [processSnapshotError, setProcessSnapshotError] = useState<string | null>(null);
   const [items, setItems] = useState<MonitoringItem[]>([]);
   const [portalCards, setPortalCards] = useState<PortalCardItem[]>([]);
   const [severity, setSeverity] = useState<"all" | MonitoringSeverity>("all");
@@ -168,6 +185,8 @@ export function MonitoringV2Dashboard() {
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
   const [expandedEventId, setExpandedEventId] = useState<string | null>(null);
+  const [markingEventId, setMarkingEventId] = useState<string | null>(null);
+  const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
 
   const lastAlertSignatureRef = useRef<string | null>(null);
 
@@ -179,8 +198,8 @@ export function MonitoringV2Dashboard() {
         COMPRAS_GOV_ONLY_MODE || severity === "all" ? "" : `&severity=${severity}`;
       const portalQuery = targetPortal ? `&portal=${targetPortal}` : "";
 
-      const [eventsRes, itemsRes, portalsRes] = await Promise.all([
-        fetch(`/api/monitoring-v2/events?page=1&pageSize=120${severityQuery}${portalQuery}`, {
+      const [eventsRes, itemsRes, portalsRes, processesRes] = await Promise.all([
+        fetch(`/api/monitoring-v2/events?page=1&pageSize=500${severityQuery}${portalQuery}`, {
           method: "GET",
           cache: "no-store"
         }),
@@ -191,7 +210,13 @@ export function MonitoringV2Dashboard() {
         fetch("/api/monitoring-v2/portals", {
           method: "GET",
           cache: "no-store"
-        })
+        }),
+        COMPRAS_GOV_ONLY_MODE
+          ? fetch("/api/monitoring-v2/comprasgov/processes", {
+              method: "GET",
+              cache: "no-store"
+            })
+          : Promise.resolve(null)
       ]);
 
       if (eventsRes.ok) {
@@ -206,6 +231,28 @@ export function MonitoringV2Dashboard() {
       if (portalsRes.ok) {
         const payload = (await portalsRes.json()) as { items?: PortalCardItem[] };
         setPortalCards(payload.items ?? []);
+      }
+      if (COMPRAS_GOV_ONLY_MODE && processesRes) {
+        if (processesRes.ok) {
+          const payload = (await processesRes.json()) as {
+            items?: ComprasGovActiveProcess[];
+            sessionExpired?: boolean;
+          };
+          setComprasGovProcesses(payload.items ?? []);
+          setProcessSnapshotError(
+            payload.sessionExpired
+              ? "Sessão do Compras.gov expirada. Faça reconexão para atualizar os processos ativos."
+              : null
+          );
+        } else {
+          const payload = (await processesRes.json().catch(() => null)) as
+            | { error?: string }
+            | null;
+          setComprasGovProcesses([]);
+          setProcessSnapshotError(
+            payload?.error ?? "Falha ao carregar processos ativos do Compras.gov."
+          );
+        }
       }
     } catch {
       setError("Falha ao carregar monitoramento.");
@@ -344,6 +391,43 @@ export function MonitoringV2Dashboard() {
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
     [events]
   );
+  const unreadComprasGovEvents = useMemo(
+    () => comprasGovEvents.filter((event) => !event.readAt).length,
+    [comprasGovEvents]
+  );
+  const processStatsById = useMemo(() => {
+    const map = new Map<string, { total: number; unread: number; lastAt: string }>();
+    for (const event of comprasGovEvents) {
+      const key = normalizeProcessIdentifier(event.processId);
+      if (!key) {
+        continue;
+      }
+
+      const current = map.get(key) ?? {
+        total: 0,
+        unread: 0,
+        lastAt: event.timestamp
+      };
+      current.total += 1;
+      if (!event.readAt) {
+        current.unread += 1;
+      }
+      if (new Date(event.timestamp).getTime() > new Date(current.lastAt).getTime()) {
+        current.lastAt = event.timestamp;
+      }
+      map.set(key, current);
+    }
+    return map;
+  }, [comprasGovEvents]);
+  const selectedProcessEvents = useMemo(() => {
+    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
+    if (!selectedKey) {
+      return comprasGovEvents;
+    }
+    return comprasGovEvents.filter(
+      (event) => normalizeProcessIdentifier(event.processId) === selectedKey
+    );
+  }, [comprasGovEvents, selectedProcessId]);
 
   useEffect(() => {
     if (!expandedEventId) {
@@ -354,6 +438,22 @@ export function MonitoringV2Dashboard() {
       setExpandedEventId(null);
     }
   }, [comprasGovEvents, expandedEventId]);
+
+  useEffect(() => {
+    if (comprasGovProcesses.length === 0) {
+      setSelectedProcessId("");
+      return;
+    }
+
+    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
+    const hasSelected = comprasGovProcesses.some(
+      (process) => normalizeProcessIdentifier(process.processId) === selectedKey
+    );
+
+    if (!hasSelected) {
+      setSelectedProcessId(comprasGovProcesses[0]?.processId ?? "");
+    }
+  }, [comprasGovProcesses, selectedProcessId]);
 
   function openConnectionModal(title: string, portalId: string) {
     const normalizedPortalId = portalId.trim().toLowerCase();
@@ -437,6 +537,55 @@ export function MonitoringV2Dashboard() {
       body: JSON.stringify({ itemId, maxEvents: 80 })
     });
     await loadAll();
+  }
+
+  async function markEventAsRead(eventId: string) {
+    setMarkingEventId(eventId);
+    try {
+      const response = await fetch("/api/monitoring-v2/events", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId
+        })
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setConnectionError(payload?.error ?? "Falha ao marcar mensagem como lida.");
+        return;
+      }
+
+      setConnectionError(null);
+      await loadAll();
+    } finally {
+      setMarkingEventId(null);
+    }
+  }
+
+  async function markAllComprasGovEventsAsRead() {
+    setIsMarkingAllRead(true);
+    try {
+      const response = await fetch("/api/monitoring-v2/events", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          markAll: true,
+          portal: COMPRAS_GOV_PORTAL_ID
+        })
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        setConnectionError(payload?.error ?? "Falha ao marcar todas as mensagens como lidas.");
+        return;
+      }
+
+      setConnectionError(null);
+      await loadAll();
+    } finally {
+      setIsMarkingAllRead(false);
+    }
   }
 
   async function createMonitoringItem() {
@@ -679,15 +828,39 @@ export function MonitoringV2Dashboard() {
           <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg font-semibold text-[#0B0F1A]">Mensagens do pregoeiro</h3>
-              <span className="text-xs text-[#6B7280]">
-                {isLoading ? "Atualizando..." : `${comprasGovEvents.length} mensagem(ns)`}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#6B7280]">
+                  {isLoading
+                    ? "Atualizando..."
+                    : `${comprasGovEvents.length} mensagem(ns) • ${unreadComprasGovEvents} não lida(s)`}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8"
+                  disabled={isMarkingAllRead || unreadComprasGovEvents === 0}
+                  onClick={() => void markAllComprasGovEventsAsRead()}
+                >
+                  {isMarkingAllRead ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Marcando...
+                    </span>
+                  ) : (
+                    "Marcar todas como lidas"
+                  )}
+                </Button>
+              </div>
             </div>
             <p className="mt-1 text-sm text-[#475467]">
               Clique em uma linha para ver a mensagem completa.
             </p>
             <p className="mt-1 text-xs text-[#047857]">
               Palavras-chave automáticas: CNPJ e nome da empresa do cadastro.
+            </p>
+            <p className="mt-1 text-xs text-[#334155]">
+              Esta tela mostra o histórico capturado até agora para validar que o monitoramento está funcionando.
             </p>
 
             {error ? (
@@ -696,55 +869,160 @@ export function MonitoringV2Dashboard() {
               </div>
             ) : null}
 
-            <div className="mt-4 overflow-x-auto rounded-xl border border-[#E5E7EB]">
-              <table className="min-w-full border-collapse text-sm">
-                <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.16em] text-[#6B7280]">
-                  <tr>
-                    <th className="px-3 py-2">Pregão</th>
-                    <th className="px-3 py-2">Órgão</th>
-                    <th className="px-3 py-2">Objeto</th>
-                    <th className="px-3 py-2">Data da mensagem</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comprasGovEvents.map((event) => {
-                    const details = extractComprasGovEventDetails(event);
-                    const expanded = expandedEventId === event.id;
+            <div className="mt-4 grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)]">
+              <aside className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC]">
+                <div className="border-b border-[#E5E7EB] px-3 py-2">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
+                    Processos ativos em seleção
+                  </p>
+                  <p className="mt-1 text-xs text-[#475467]">
+                    {isLoading ? "Atualizando..." : `${comprasGovProcesses.length} processo(s) ativo(s)`}
+                  </p>
+                </div>
+                <div className="max-h-[560px] overflow-y-auto">
+                  {comprasGovProcesses.map((process) => {
+                    const key = normalizeProcessIdentifier(process.processId);
+                    const selected = normalizeProcessIdentifier(selectedProcessId) === key;
+                    const stats = processStatsById.get(key);
 
                     return (
-                      <Fragment key={event.id}>
-                        <tr
-                          className="cursor-pointer border-t border-[#EEF2F7] hover:bg-[#F8FAFC]"
-                          onClick={() =>
-                            setExpandedEventId((current) => (current === event.id ? null : event.id))
-                          }
-                        >
-                          <td className="px-3 py-2 font-medium text-[#0B0F1A]">{details.pregao}</td>
-                          <td className="px-3 py-2 text-[#334155]">{details.orgao}</td>
-                          <td className="px-3 py-2 text-[#334155]">{details.objeto}</td>
-                          <td className="px-3 py-2 whitespace-nowrap text-[#475467]">
-                            {formatDateTime(event.timestamp)}
-                          </td>
-                        </tr>
-                        {expanded ? (
-                          <tr className="border-t border-[#EEF2F7] bg-[#F8FAFC]">
-                            <td colSpan={4} className="px-3 py-3 text-sm text-[#0B0F1A]">
-                              {event.message}
-                            </td>
-                          </tr>
-                        ) : null}
-                      </Fragment>
+                      <button
+                        key={process.processId}
+                        type="button"
+                        onClick={() => setSelectedProcessId(process.processId)}
+                        className={`w-full border-b border-[#E5E7EB] px-3 py-3 text-left ${
+                          selected ? "bg-[#EFF6FF]" : "hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="text-sm font-semibold text-[#0B0F1A]">{process.pregao}</p>
+                          <span className="rounded-full border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] text-[#475467]">
+                            {stats?.total ?? 0} msg
+                          </span>
+                        </div>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#334155]">{process.orgao}</p>
+                        <p className="mt-1 line-clamp-2 text-xs text-[#475467]">{process.objeto}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-full border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] text-[#475467]">
+                            {process.situacao}
+                          </span>
+                          {stats?.unread ? (
+                            <span className="rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] text-[#1D4ED8]">
+                              {stats.unread} nova(s)
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
                     );
                   })}
-                </tbody>
-              </table>
-            </div>
+                  {comprasGovProcesses.length === 0 && !isLoading ? (
+                    <div className="px-3 py-4 text-center text-xs text-[#475467]">
+                      Nenhum processo ativo encontrado na sua participação atual.
+                    </div>
+                  ) : null}
+                </div>
+              </aside>
 
-            {comprasGovEvents.length === 0 && !isLoading ? (
-              <div className="mt-3 rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
-                Ainda não há mensagens. O monitoramento automático do Compras.gov continua em execução.
+              <div className="space-y-3">
+                {processSnapshotError ? (
+                  <div className="rounded-lg border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                    {processSnapshotError}
+                  </div>
+                ) : null}
+
+                <div className="overflow-x-auto rounded-xl border border-[#E5E7EB]">
+                  <table className="min-w-full border-collapse text-sm">
+                    <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.16em] text-[#6B7280]">
+                      <tr>
+                        <th className="px-3 py-2">Pregão</th>
+                        <th className="px-3 py-2">Órgão</th>
+                        <th className="px-3 py-2">Objeto</th>
+                        <th className="px-3 py-2">Data da mensagem</th>
+                        <th className="px-3 py-2">Ação</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedProcessEvents.map((event) => {
+                        const details = extractComprasGovEventDetails(event);
+                        const expanded = expandedEventId === event.id;
+                        const isRead = Boolean(event.readAt);
+                        const isMarkingThisEvent = markingEventId === event.id;
+
+                        return (
+                          <Fragment key={event.id}>
+                            <tr
+                              className="cursor-pointer border-t border-[#EEF2F7] hover:bg-[#F8FAFC]"
+                              onClick={() =>
+                                setExpandedEventId((current) =>
+                                  current === event.id ? null : event.id
+                                )
+                              }
+                            >
+                              <td className="px-3 py-2 font-medium text-[#0B0F1A]">{details.pregao}</td>
+                              <td className="px-3 py-2 text-[#334155]">{details.orgao}</td>
+                              <td className="px-3 py-2 text-[#334155]">{details.objeto}</td>
+                              <td className="px-3 py-2 whitespace-nowrap text-[#475467]">
+                                {formatDateTime(event.timestamp)}
+                              </td>
+                              <td className="px-3 py-2 whitespace-nowrap text-right">
+                                <div className="inline-flex items-center gap-2">
+                                  <span
+                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${
+                                      isRead
+                                        ? "border-[#D1D5DB] bg-[#F3F4F6] text-[#6B7280]"
+                                        : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                                    }`}
+                                  >
+                                    {isRead ? "Lida" : "Nova"}
+                                  </span>
+                                  {!isRead ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-7 px-2 text-xs"
+                                      disabled={isMarkingThisEvent}
+                                      onClick={(clickEvent) => {
+                                        clickEvent.stopPropagation();
+                                        void markEventAsRead(event.id);
+                                      }}
+                                    >
+                                      {isMarkingThisEvent ? (
+                                        <span className="inline-flex items-center gap-1">
+                                          <Loader2 className="h-3 w-3 animate-spin" />
+                                          ...
+                                        </span>
+                                      ) : (
+                                        "Marcar como lida"
+                                      )}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                            {expanded ? (
+                              <tr className="border-t border-[#EEF2F7] bg-[#F8FAFC]">
+                                <td colSpan={5} className="px-3 py-3 text-sm text-[#0B0F1A]">
+                                  {event.message}
+                                </td>
+                              </tr>
+                            ) : null}
+                          </Fragment>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {selectedProcessEvents.length === 0 && !isLoading ? (
+                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                    {selectedProcessId
+                      ? "Esse processo ainda não tem mensagens capturadas no histórico."
+                      : "Selecione um processo ativo para ver as mensagens do pregão."}
+                  </div>
+                ) : null}
               </div>
-            ) : null}
+            </div>
           </section>
         ) : null}
 
@@ -1161,7 +1439,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionForm((v) => ({ ...v, comprasGovPageCount: event.target.value }));
                       }}
                       className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                      placeholder="Páginas por varredura (1-5)"
+                      placeholder="Páginas por varredura (1-20)"
                     />
                     <input
                       value={connectionForm.comprasGovPageSize}
@@ -1333,6 +1611,14 @@ function parseComprasGovProcessId(processId: string | undefined) {
   };
 }
 
+function normalizeProcessIdentifier(value: string | undefined) {
+  const digits = (value ?? "").replace(/\D+/g, "");
+  if (digits.length > 0) {
+    return digits;
+  }
+  return (value ?? "").trim().toLowerCase();
+}
+
 function readUnknownAsText(value: unknown) {
   if (typeof value === "string") {
     return value.trim();
@@ -1395,7 +1681,7 @@ function applyComprasGovApiConfig(config: Record<string, unknown>, form: Connect
     config.referer = form.comprasGovReferer.trim();
   }
   if (form.comprasGovPageCount.trim()) {
-    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "páginas por varredura", 1, 5);
+    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "páginas por varredura", 1, 20);
   }
   if (form.comprasGovPageSize.trim()) {
     config.pageSize = parsePositiveIntegerInRange(form.comprasGovPageSize, "itens por página", 1, 100);

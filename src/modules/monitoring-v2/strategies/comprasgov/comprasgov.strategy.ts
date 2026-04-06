@@ -74,6 +74,19 @@ type ParsedChatMessage = {
   rawData: Record<string, unknown>;
 };
 
+export type ComprasGovParticipatingProcessSnapshot = {
+  processId: string;
+  sourceUrl: string;
+  pregao: string;
+  orgao: string;
+  objeto: string;
+  situacao: string;
+  possuiAvisoDeEvento: boolean;
+  possuiInformativo: boolean;
+  possuiDiligenciaEmAndamento: boolean;
+  rawData: Record<string, unknown>;
+};
+
 function isSessionOrCaptchaFailureStatus(status: number) {
   return status === 400 || status === 401 || status === 403 || status === 412;
 }
@@ -729,14 +742,14 @@ async function discoverParticipatingProcesses(input: {
   const pages = readConfigPositiveInt(
     input.connectionConfig,
     ["participationPages", "comprasGovParticipationPages"],
-    3,
+    10,
     1,
     20
   );
   const pageSize = readConfigPositiveInt(
     input.connectionConfig,
     ["participationPageSize", "comprasGovParticipationPageSize"],
-    10,
+    20,
     1,
     100
   );
@@ -840,6 +853,66 @@ async function discoverParticipatingProcesses(input: {
   };
 }
 
+export async function listComprasGovParticipatingProcessesSnapshot(input: {
+  connectionConfig: Record<string, unknown>;
+  sourceUrl?: string;
+}) {
+  const baseUrl = resolveBaseUrl({
+    sourceUrl:
+      input.sourceUrl ||
+      `${comprasGovDefaultBaseUrl}/comprasnet-web/seguro/fornecedor/compras`,
+    connectionConfig: input.connectionConfig
+  });
+  const headers = buildHeaders(input.connectionConfig);
+  const referer = readConfigString(input.connectionConfig, ["referer"]);
+
+  if (!referer) {
+    headers.Referer = `${baseUrl}/comprasnet-web/seguro/fornecedor/compras`;
+  }
+
+  const discovered = await discoverParticipatingProcesses({
+    baseUrl,
+    connectionConfig: input.connectionConfig,
+    headers
+  });
+
+  return {
+    sessionExpired: discovered.sessionExpired,
+    diagnostics: discovered.diagnostics,
+    items: discovered.processes.map((process) => {
+      const compra =
+        process.source.compra &&
+        typeof process.source.compra === "object" &&
+        !Array.isArray(process.source.compra)
+          ? (process.source.compra as Record<string, unknown>)
+          : {};
+
+      const numero = toText(compra.numero);
+      const ano = toText(compra.ano);
+      const pregao = numero && ano ? `${numero}/${ano}` : process.processId;
+
+      return {
+        processId: process.processId,
+        sourceUrl: process.sourceUrl,
+        pregao,
+        orgao: toText(compra.nomeOrgao) || toText(compra.nomeUasg) || "Não informado",
+        objeto: toText(compra.objetoCompra) || process.title || "Objeto não informado",
+        situacao:
+          toText(compra.situacaoCompraFaseExterna) ||
+          toText(compra.faseCompraFaseExterna) ||
+          toText(process.source.situacaoUltimaNegociacao) ||
+          "Ativa",
+        possuiAvisoDeEvento: toBoolean(compra.possuiAvisoDeEvento),
+        possuiInformativo: toBoolean(compra.possuiInformativo),
+        possuiDiligenciaEmAndamento: toBoolean(
+          process.source.possuiDiligenciaEmAndamento
+        ),
+        rawData: process.source
+      } satisfies ComprasGovParticipatingProcessSnapshot;
+    })
+  };
+}
+
 export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
   portalId: "comprasgov",
   mode: "hybrid",
@@ -884,14 +957,14 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
     const pages = readConfigPositiveInt(
       input.connectionConfig,
       ["pageCount", "pollPages", "comprasGovPages"],
-      2,
+      10,
       1,
-      5
+      20
     );
     const pageSize = readConfigPositiveInt(
       input.connectionConfig,
       ["pageSize", "pollPageSize", "comprasGovPageSize"],
-      20,
+      50,
       1,
       100
     );

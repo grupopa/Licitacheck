@@ -20,6 +20,7 @@ import { emailMonitoringProvider } from "@/src/modules/monitoring-v2/providers/e
 import { sessionMonitoringProvider } from "@/src/modules/monitoring-v2/providers/session.provider";
 import { decryptMonitoringConfig, encryptMonitoringConfig } from "@/src/modules/monitoring-v2/security/connection-crypto";
 import { dispatchMonitoringAlerts } from "@/src/modules/monitoring-v2/services/alert.service";
+import { listComprasGovParticipatingProcessesSnapshot } from "@/src/modules/monitoring-v2/strategies/comprasgov/comprasgov.strategy";
 import { resolvePortalMonitoringStrategy } from "@/src/modules/monitoring-v2/strategies/registry";
 
 const orchestratorLogger = logger.child({
@@ -385,6 +386,57 @@ export async function listMonitoringConnections(userId: string) {
   }));
 }
 
+export async function listComprasGovActiveProcesses(userId: string) {
+  const connection = await prisma.monitoringConnection.findFirst({
+    where: {
+      userId,
+      portal: "comprasgov",
+      status: "ACTIVE",
+      provider: {
+        in: ["SESSION", "API"]
+      }
+    },
+    orderBy: {
+      updatedAt: "desc"
+    },
+    select: {
+      id: true,
+      configEncrypted: true
+    }
+  });
+
+  if (!connection) {
+    return {
+      connectionId: null,
+      sessionExpired: false,
+      items: [] as Array<{
+        processId: string;
+        sourceUrl: string;
+        pregao: string;
+        orgao: string;
+        objeto: string;
+        situacao: string;
+        possuiAvisoDeEvento: boolean;
+        possuiInformativo: boolean;
+        possuiDiligenciaEmAndamento: boolean;
+        rawData: Record<string, unknown>;
+      }>
+    };
+  }
+
+  const config = decryptMonitoringConfig(connection.configEncrypted);
+  const snapshot = await listComprasGovParticipatingProcessesSnapshot({
+    connectionConfig: config
+  });
+
+  return {
+    connectionId: connection.id,
+    sessionExpired: snapshot.sessionExpired,
+    diagnostics: snapshot.diagnostics,
+    items: snapshot.items
+  };
+}
+
 async function ensureComprasGovAutoPortfolioItem(input: {
   userId: string;
   connectionId: string;
@@ -650,6 +702,7 @@ export async function listMonitoringEvents(input: {
         externalEventId: true,
         notificationSentAt: true,
         whatsappSentAt: true,
+        readAt: true,
         eventTimestamp: true,
         rawData: true
       }
@@ -679,9 +732,39 @@ export async function listMonitoringEvents(input: {
       externalEventId: row.externalEventId ?? undefined,
       notificationSent: Boolean(row.notificationSentAt),
       whatsappSent: Boolean(row.whatsappSentAt),
+      readAt: row.readAt ? row.readAt.toISOString() : null,
+      isRead: Boolean(row.readAt),
       timestamp: row.eventTimestamp.toISOString(),
       rawData: row.rawData ?? undefined
     }))
+  };
+}
+
+export async function markMonitoringEventsAsRead(input: {
+  userId: string;
+  eventId?: string;
+  portal?: string;
+}) {
+  const where: Prisma.MonitoringEventWhereInput = {
+    userId: input.userId,
+    readAt: null
+  };
+
+  if (input.eventId) {
+    where.id = input.eventId.trim();
+  } else if (input.portal) {
+    where.portal = input.portal.trim().toLowerCase();
+  }
+
+  const updated = await prisma.monitoringEvent.updateMany({
+    where,
+    data: {
+      readAt: new Date()
+    }
+  });
+
+  return {
+    updated: updated.count
   };
 }
 
@@ -802,10 +885,12 @@ export async function ingestMonitoringEvents(input: {
       });
     }
 
-    if (persisted.length > 0) {
+    const alertable = persisted.filter((event) => event.detectedCompany);
+
+    if (alertable.length > 0) {
       await dispatchMonitoringAlerts({
         userId: input.userId,
-        events: persisted
+        events: alertable
       });
     }
 
@@ -1102,7 +1187,8 @@ async function pollActiveMonitoringItems(input: {
       if (events.length > 0) {
         const ingest = await ingestMonitoringEvents({
           userId: input.userId,
-          events
+          events,
+          includeNonMatched: item.portal === "comprasgov"
         });
         createdEvents = ingest.created;
         generatedEvents += ingest.created;

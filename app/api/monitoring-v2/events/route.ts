@@ -7,15 +7,32 @@ import { handleApiRouteError } from "@/server/http/api-response";
 import type { UnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
 import {
   ingestMonitoringEvents,
-  listMonitoringEvents
+  listMonitoringEvents,
+  markMonitoringEventsAsRead
 } from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
 
 const querySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(200).default(80),
+  pageSize: z.coerce.number().int().min(1).max(1000).default(80),
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
   portal: z.string().trim().optional()
 });
+
+const patchSchema = z
+  .object({
+    eventId: z.string().trim().optional(),
+    markAll: z.boolean().optional().default(false),
+    portal: z.string().trim().optional()
+  })
+  .superRefine((data, context) => {
+    if (!data.markAll && !data.eventId) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["eventId"],
+        message: "Informe um evento para marcar como lido ou use markAll=true."
+      });
+    }
+  });
 
 const ingestEventSchema = z.object({
   source: z.enum(["api", "email", "session"]),
@@ -112,6 +129,41 @@ export async function POST(request: Request) {
       error: error instanceof Error && error.message === "MONITORING_DISABLED" ? new Error("Monitoramento desabilitado.") : error,
       route: "POST /api/monitoring-v2/events",
       fallbackMessage: "Falha ao processar eventos de monitoramento."
+    });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    ensureEnabled();
+    const user = await requireCurrentUserForApi(request);
+    const body = patchSchema.parse(await request.json().catch(() => ({})));
+
+    const result = await markMonitoringEventsAsRead({
+      userId: user.id,
+      eventId: body.markAll ? undefined : body.eventId,
+      portal: body.markAll ? body.portal : undefined
+    });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        result
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
+  } catch (error) {
+    return handleApiRouteError({
+      error:
+        error instanceof Error && error.message === "MONITORING_DISABLED"
+          ? new Error("Monitoramento desabilitado.")
+          : error,
+      route: "PATCH /api/monitoring-v2/events",
+      fallbackMessage: "Falha ao atualizar eventos de monitoramento."
     });
   }
 }
