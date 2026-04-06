@@ -34,6 +34,34 @@ type ComprasGovChatRecord = {
   message?: unknown;
 };
 
+type ComprasGovParticipacaoRecord = {
+  compra?: {
+    numeroUasg?: unknown;
+    modalidade?: unknown;
+    numero?: unknown;
+    ano?: unknown;
+    chaveCompraPncp?: unknown;
+    nomeUasg?: unknown;
+    nomeOrgao?: unknown;
+    objetoCompra?: unknown;
+    situacaoCompraFaseExterna?: unknown;
+    faseCompraFaseExterna?: unknown;
+    homologada?: unknown;
+    possuiAvisoDeEvento?: unknown;
+    possuiInformativo?: unknown;
+  };
+  possuiDiligenciaEmAndamento?: unknown;
+  situacaoUltimaNegociacao?: unknown;
+  situacaoUltimaSolicitacaoAnexos?: unknown;
+};
+
+type DiscoveredProcess = {
+  processId: string;
+  title?: string;
+  sourceUrl: string;
+  source: Record<string, unknown>;
+};
+
 type ParsedChatMessage = {
   key: string;
   message: string;
@@ -286,6 +314,67 @@ function buildComprasGovChatUrl(input: {
   return url.toString();
 }
 
+function parseParticipationsApiUrl(config: Record<string, unknown>) {
+  return readConfigString(config, [
+    "participationsUrl",
+    "comprasGovParticipationsUrl",
+    "comprasGovParticipationApiUrl"
+  ]);
+}
+
+function buildComprasGovParticipationsUrl(input: {
+  page: number;
+  size: number;
+  filter: string;
+  connectionConfig: Record<string, unknown>;
+  baseUrl: string;
+}) {
+  const template = parseParticipationsApiUrl(input.connectionConfig);
+  const captchaToken = readConfigString(input.connectionConfig, [
+    "captchaToken",
+    "comprasGovCaptchaToken",
+    "captcha"
+  ]);
+
+  if (template) {
+    const urlValue = template
+      .replaceAll("{page}", String(input.page))
+      .replaceAll("{{page}}", String(input.page))
+      .replaceAll("{size}", String(input.size))
+      .replaceAll("{{size}}", String(input.size))
+      .replaceAll("{filter}", encodeURIComponent(input.filter))
+      .replaceAll("{{filter}}", encodeURIComponent(input.filter))
+      .replaceAll("{captcha}", encodeURIComponent(captchaToken))
+      .replaceAll("{{captcha}}", encodeURIComponent(captchaToken));
+    let parsed: URL;
+    try {
+      parsed = new URL(urlValue);
+    } catch {
+      parsed = new URL(urlValue, input.baseUrl);
+    }
+    if (!parsed.searchParams.has("pagina")) {
+      parsed.searchParams.set("pagina", String(input.page));
+    }
+    if (!parsed.searchParams.has("tamanhoPagina")) {
+      parsed.searchParams.set("tamanhoPagina", String(input.size));
+    }
+    if (!parsed.searchParams.has("filtro")) {
+      parsed.searchParams.set("filtro", input.filter);
+    }
+    if (captchaToken && !parsed.searchParams.has("captcha")) {
+      parsed.searchParams.set("captcha", captchaToken);
+    }
+    return parsed.toString();
+  }
+
+  const url = new URL("/comprasnet-fase-externa/v1/compras/participacoes", input.baseUrl);
+  appendSearchParam(url, "tamanhoPagina", String(input.size));
+  appendSearchParam(url, "pagina", String(input.page));
+  appendSearchParam(url, "filtro", input.filter);
+  appendSearchParam(url, "captcha", captchaToken);
+  return url.toString();
+}
+
 function buildHeaders(config: Record<string, unknown>) {
   const headers: Record<string, string> = {
     Accept: "application/json,text/plain,*/*",
@@ -337,6 +426,30 @@ function parsePayloadRecords(payload: unknown): ComprasGovChatRecord[] {
   return [];
 }
 
+function parseParticipationsPayload(payload: unknown): ComprasGovParticipacaoRecord[] {
+  if (Array.isArray(payload)) {
+    return payload.filter(
+      (record): record is ComprasGovParticipacaoRecord =>
+        Boolean(record && typeof record === "object")
+    );
+  }
+
+  if (payload && typeof payload === "object") {
+    const container =
+      (payload as { resultado?: unknown }).resultado ??
+      (payload as { items?: unknown }).items ??
+      (payload as { data?: unknown }).data;
+    if (Array.isArray(container)) {
+      return container.filter(
+        (record): record is ComprasGovParticipacaoRecord =>
+          Boolean(record && typeof record === "object")
+      );
+    }
+  }
+
+  return [];
+}
+
 function onlyDigits(value: string) {
   return value.replace(/\D+/g, "");
 }
@@ -349,6 +462,92 @@ function toText(value: unknown) {
     return String(value);
   }
   return "";
+}
+
+function toBoolean(value: unknown) {
+  if (typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "true") {
+      return true;
+    }
+    if (normalized === "false") {
+      return false;
+    }
+  }
+  return false;
+}
+
+function normalizeNumericChunk(value: unknown, size: number) {
+  const digits = toText(value).replace(/\D+/g, "");
+  if (!digits) {
+    return "";
+  }
+  return digits.padStart(size, "0");
+}
+
+function buildProcessIdFromParticipation(record: ComprasGovParticipacaoRecord) {
+  const compra = record.compra;
+  if (!compra || typeof compra !== "object") {
+    return "";
+  }
+
+  const uasg = normalizeNumericChunk(compra.numeroUasg, 6);
+  const modalidade = normalizeNumericChunk(compra.modalidade, 2);
+  const numero = normalizeNumericChunk(compra.numero, 5);
+  const ano = normalizeNumericChunk(compra.ano, 4);
+  if (!uasg || !modalidade || !numero || !ano) {
+    return "";
+  }
+
+  return `${uasg}${modalidade}${numero}${ano}`;
+}
+
+function readParticipationTitle(record: ComprasGovParticipacaoRecord) {
+  const compra = record.compra;
+  if (!compra || typeof compra !== "object") {
+    return "";
+  }
+
+  const numero = toText(compra.numero);
+  const ano = toText(compra.ano);
+  const uasg = toText(compra.nomeUasg) || toText(compra.nomeOrgao);
+  const objeto = toText(compra.objetoCompra);
+
+  const parts = [
+    numero && ano ? `Pregão ${numero}/${ano}` : "",
+    uasg ? `- ${uasg}` : "",
+    objeto ? `- ${objeto}` : ""
+  ].filter(Boolean);
+
+  return parts.join(" ").trim();
+}
+
+function readParticipationSourceUrl(input: {
+  baseUrl: string;
+  processId: string;
+}) {
+  const url = new URL("/comprasnet-web/seguro/fornecedor/acompanhamento-compra", input.baseUrl);
+  appendSearchParam(url, "compra", input.processId);
+  return url.toString();
+}
+
+function shouldIncludeParticipation(
+  record: ComprasGovParticipacaoRecord,
+  includeHomologada: boolean
+) {
+  const compra = record.compra;
+  if (!compra || typeof compra !== "object") {
+    return false;
+  }
+
+  if (!includeHomologada && toBoolean(compra.homologada)) {
+    return false;
+  }
+
+  return true;
 }
 
 function inferEventType(record: ComprasGovChatRecord): "chat" | "status" | "notification" {
@@ -390,14 +589,14 @@ function buildFallbackProcessId(record: ComprasGovChatRecord) {
   return `${numero}/${ano}`;
 }
 
-function buildRecordKey(record: ComprasGovChatRecord, message: string) {
+function buildRecordKey(record: ComprasGovChatRecord, message: string, processId: string) {
   const externalId = toText(record.chaveMensagemNaOrigem);
   if (externalId) {
     return externalId;
   }
 
   const timestamp = toText(record.dataHora);
-  return `${timestamp}|${normalizeMonitoringText(message).slice(0, 220)}`;
+  return `${processId}|${timestamp}|${normalizeMonitoringText(message).slice(0, 220)}`;
 }
 
 function parseChatMessage(input: {
@@ -416,7 +615,7 @@ function parseChatMessage(input: {
   const timestamp = parseDateToIso(toText(input.record.dataHora) || undefined);
   const remetente = onlyDigits(toText(input.record.identificadorRemetente));
   const destinatario = onlyDigits(toText(input.record.identificadorDestinatario));
-  const key = buildRecordKey(input.record, message);
+  const key = buildRecordKey(input.record, message, processId || "unknown");
   const detectedByCnpj = Boolean(
     input.monitoredCnpjDigits &&
       (remetente === input.monitoredCnpjDigits || destinatario === input.monitoredCnpjDigits)
@@ -432,6 +631,208 @@ function parseChatMessage(input: {
     detectedCompany: detectedByCnpj,
     detectedBy: detectedByCnpj ? "cnpj" : "unknown",
     rawData: input.record as Record<string, unknown>
+  };
+}
+
+async function collectChatMessagesForProcess(input: {
+  processId: string;
+  baseUrl: string;
+  pages: number;
+  pageSize: number;
+  connectionConfig: Record<string, unknown>;
+  monitoredCnpjDigits: string;
+  headers: Record<string, string>;
+}) {
+  const parsedMessages: ParsedChatMessage[] = [];
+  const diagnostics: Record<string, unknown> = {
+    processId: input.processId,
+    pages: input.pages,
+    pageSize: input.pageSize
+  };
+
+  for (let page = 0; page < input.pages; page += 1) {
+    const pageUrl = buildComprasGovChatUrl({
+      processId: input.processId,
+      page,
+      size: input.pageSize,
+      baseUrl: input.baseUrl,
+      connectionConfig: input.connectionConfig
+    });
+
+    try {
+      const response = await fetch(pageUrl, {
+        method: "GET",
+        headers: input.headers,
+        cache: "no-store"
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        return {
+          messages: [],
+          sessionExpired: true,
+          diagnostics: {
+            ...diagnostics,
+            status: response.status,
+            page,
+            url: pageUrl
+          }
+        };
+      }
+
+      if (response.status === 204) {
+        continue;
+      }
+
+      if (!response.ok) {
+        diagnostics[`status_page_${page}`] = response.status;
+        continue;
+      }
+
+      const payload = (await response.json().catch(() => null)) as unknown;
+      const records = parsePayloadRecords(payload);
+      diagnostics[`records_page_${page}`] = records.length;
+
+      for (const record of records) {
+        const parsed = parseChatMessage({
+          record,
+          defaultProcessId: input.processId,
+          monitoredCnpjDigits: input.monitoredCnpjDigits
+        });
+        if (!parsed) {
+          continue;
+        }
+
+        parsedMessages.push(parsed);
+      }
+    } catch (error) {
+      diagnostics[`error_page_${page}`] =
+        error instanceof Error ? error.message : "network_error";
+    }
+  }
+
+  return {
+    messages: parsedMessages,
+    sessionExpired: false,
+    diagnostics
+  };
+}
+
+async function discoverParticipatingProcesses(input: {
+  baseUrl: string;
+  connectionConfig: Record<string, unknown>;
+  headers: Record<string, string>;
+}) {
+  const pages = readConfigPositiveInt(
+    input.connectionConfig,
+    ["participationPages", "comprasGovParticipationPages"],
+    3,
+    1,
+    20
+  );
+  const pageSize = readConfigPositiveInt(
+    input.connectionConfig,
+    ["participationPageSize", "comprasGovParticipationPageSize"],
+    10,
+    1,
+    100
+  );
+  const filter = readConfigString(input.connectionConfig, [
+    "participationFilter",
+    "comprasGovParticipationFilter"
+  ]) || "2";
+  const includeHomologada = readConfigBoolean(
+    input.connectionConfig,
+    ["includeHomologada", "comprasGovIncludeHomologada"],
+    false
+  );
+
+  const discovered = new Map<string, DiscoveredProcess>();
+  const diagnostics: Record<string, unknown> = {
+    source: "comprasgov-participacoes",
+    pages,
+    pageSize,
+    filter
+  };
+
+  for (let page = 0; page < pages; page += 1) {
+    const pageUrl = buildComprasGovParticipationsUrl({
+      page,
+      size: pageSize,
+      filter,
+      baseUrl: input.baseUrl,
+      connectionConfig: input.connectionConfig
+    });
+
+    try {
+      const response = await fetch(pageUrl, {
+        method: "GET",
+        headers: input.headers,
+        cache: "no-store"
+      });
+
+      if (response.status === 401 || response.status === 403) {
+        return {
+          processes: [] as DiscoveredProcess[],
+          sessionExpired: true,
+          diagnostics: {
+            ...diagnostics,
+            status: response.status,
+            page,
+            url: pageUrl
+          }
+        };
+      }
+
+      if (response.status === 204) {
+        continue;
+      }
+
+      if (!response.ok) {
+        diagnostics[`status_page_${page}`] = response.status;
+        continue;
+      }
+
+      const payload = (await response.json().catch(() => null)) as unknown;
+      const records = parseParticipationsPayload(payload);
+      diagnostics[`records_page_${page}`] = records.length;
+
+      for (const record of records) {
+        if (!shouldIncludeParticipation(record, includeHomologada)) {
+          continue;
+        }
+
+        const processId = buildProcessIdFromParticipation(record);
+        if (!processId || discovered.has(processId)) {
+          continue;
+        }
+
+        discovered.set(processId, {
+          processId,
+          title: readParticipationTitle(record) || undefined,
+          sourceUrl: readParticipationSourceUrl({
+            baseUrl: input.baseUrl,
+            processId
+          }),
+          source: {
+            processId,
+            compra: record.compra ?? null,
+            possuiDiligenciaEmAndamento: toBoolean(record.possuiDiligenciaEmAndamento),
+            situacaoUltimaNegociacao: toText(record.situacaoUltimaNegociacao) || undefined,
+            situacaoUltimaSolicitacaoAnexos:
+              toText(record.situacaoUltimaSolicitacaoAnexos) || undefined
+          }
+        });
+      }
+    } catch (error) {
+      diagnostics[`error_page_${page}`] =
+        error instanceof Error ? error.message : "network_error";
+    }
+  }
+
+  return {
+    processes: Array.from(discovered.values()),
+    sessionExpired: false,
+    diagnostics
   };
 }
 
@@ -472,10 +873,6 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
       normalizedProcessId: input.item.normalizedProcessId,
       connectionConfig: input.connectionConfig
     });
-    if (!processId) {
-      return genericSessionMonitoringStrategy.poll(input);
-    }
-
     const baseUrl = resolveBaseUrl({
       sourceUrl: input.item.sourceUrl,
       connectionConfig: input.connectionConfig
@@ -508,74 +905,117 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
     const headers = buildHeaders(input.connectionConfig);
     const referer = readConfigString(input.connectionConfig, ["referer"]);
     if (!referer) {
-      headers.Referer = `${baseUrl}/comprasnet-web/seguro/fornecedor/acompanhamento-compra?compra=${encodeURIComponent(processId)}`;
+      headers.Referer = processId
+        ? `${baseUrl}/comprasnet-web/seguro/fornecedor/acompanhamento-compra?compra=${encodeURIComponent(processId)}`
+        : `${baseUrl}/comprasnet-web/seguro/fornecedor/compras`;
     }
 
     const parsedMessages: ParsedChatMessage[] = [];
     const diagnostics: Record<string, unknown> = {
       source: "comprasgov-chat",
-      processId,
+      mode: processId ? "single-process" : "auto-participations",
+      processId: processId || undefined,
       pages,
       pageSize
     };
 
-    for (let page = 0; page < pages; page += 1) {
-      const pageUrl = buildComprasGovChatUrl({
+    if (processId) {
+      const result = await collectChatMessagesForProcess({
         processId,
-        page,
-        size: pageSize,
         baseUrl,
-        connectionConfig: input.connectionConfig
+        pages,
+        pageSize,
+        connectionConfig: input.connectionConfig,
+        monitoredCnpjDigits,
+        headers
       });
 
-      try {
-        const response = await fetch(pageUrl, {
-          method: "GET",
-          headers,
-          cache: "no-store"
+      if (result.sessionExpired) {
+        return {
+          events: [],
+          sessionExpired: true,
+          diagnostics: {
+            ...diagnostics,
+            ...result.diagnostics
+          }
+        };
+      }
+
+      parsedMessages.push(...result.messages);
+      diagnostics.chat = result.diagnostics;
+    } else {
+      const processLimit = readConfigPositiveInt(
+        input.connectionConfig,
+        ["processLimit", "comprasGovProcessLimit"],
+        20,
+        1,
+        120
+      );
+
+      const discovered = await discoverParticipatingProcesses({
+        baseUrl,
+        connectionConfig: input.connectionConfig,
+        headers
+      });
+
+      if (discovered.sessionExpired) {
+        return {
+          events: [],
+          sessionExpired: true,
+          diagnostics: {
+            ...diagnostics,
+            ...discovered.diagnostics
+          }
+        };
+      }
+
+      const selectedProcesses = discovered.processes.slice(0, processLimit);
+      diagnostics.participacoes = discovered.diagnostics;
+      diagnostics.discoveredProcesses = discovered.processes.length;
+      diagnostics.monitoredProcesses = selectedProcesses.length;
+
+      let processesWithMessages = 0;
+      for (const process of selectedProcesses) {
+        const result = await collectChatMessagesForProcess({
+          processId: process.processId,
+          baseUrl,
+          pages,
+          pageSize,
+          connectionConfig: input.connectionConfig,
+          monitoredCnpjDigits,
+          headers
         });
 
-        if (response.status === 401 || response.status === 403) {
+        if (result.sessionExpired) {
           return {
             events: [],
             sessionExpired: true,
             diagnostics: {
               ...diagnostics,
-              status: response.status,
-              page,
-              url: pageUrl
+              processId: process.processId,
+              ...result.diagnostics
             }
           };
         }
 
-        if (response.status === 204) {
-          continue;
+        if (result.messages.length > 0) {
+          processesWithMessages += 1;
         }
 
-        if (!response.ok) {
-          diagnostics[`status_page_${page}`] = response.status;
-          continue;
-        }
-
-        const payload = (await response.json().catch(() => null)) as unknown;
-        const records = parsePayloadRecords(payload);
-        diagnostics[`records_page_${page}`] = records.length;
-
-        for (const record of records) {
-          const parsed = parseChatMessage({
-            record,
-            defaultProcessId: processId,
-            monitoredCnpjDigits
+        for (const message of result.messages) {
+          parsedMessages.push({
+            ...message,
+            processId: message.processId || process.processId,
+            rawData: {
+              ...process.source,
+              sourceUrl: process.sourceUrl,
+              ...message.rawData
+            }
           });
-          if (!parsed) {
-            continue;
-          }
-
-          parsedMessages.push(parsed);
         }
-      } catch (error) {
-        diagnostics[`error_page_${page}`] = error instanceof Error ? error.message : "network_error";
       }
+
+      diagnostics.processesWithMessages = processesWithMessages;
     }
 
     if (parsedMessages.length === 0) {
@@ -625,7 +1065,7 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
         portal: "comprasgov",
         eventType: record.eventType,
         message: record.message,
-        processId: record.processId || processId,
+        processId: record.processId || processId || undefined,
         item: record.item || input.item.normalizedBatchId || undefined,
         timestamp: record.timestamp,
         detectedCompany: record.detectedCompany,
@@ -633,7 +1073,7 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
         externalEventId: record.key,
         rawData: {
           source: "comprasgov-chat",
-          processId: record.processId || processId,
+          processId: record.processId || processId || undefined,
           ...record.rawData
         }
       })
