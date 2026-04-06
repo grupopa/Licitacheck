@@ -55,8 +55,14 @@ const radarDigestMaxUsers =
   radarDigestMaxUsersRaw <= 2_000
     ? Math.trunc(radarDigestMaxUsersRaw)
     : 200;
-const shouldMonitoringScheduler = process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === "true";
-const shouldMonitoringRunOnStart = process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === "true";
+const shouldMonitoringScheduler =
+  process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === "true";
+const shouldMonitoringRunOnStart =
+  process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === "true";
 const monitoringIntervalSecondsRaw = Number(
   process.env.MONITORING_ORCHESTRATOR_INTERVAL_SECONDS ?? "120"
 );
