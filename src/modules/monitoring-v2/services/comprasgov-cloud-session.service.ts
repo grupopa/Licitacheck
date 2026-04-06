@@ -220,18 +220,24 @@ async function requestBrowserlessSession(input: {
   }
 
   const wsProtocol = parsedBase.protocol === "https:" ? "wss:" : "ws:";
-  const connectUrl = `${wsProtocol}//${parsedBase.host}/chromium?token=${encodeURIComponent(
-    serverEnv.monitoringComprasGovCloudToken!
-  )}`;
+  const token = encodeURIComponent(serverEnv.monitoringComprasGovCloudToken!);
+  const connectCandidates = Array.from(
+    new Set([
+      `${wsProtocol}//${parsedBase.host}/chromium?token=${token}`,
+      `${wsProtocol}//${parsedBase.host}/?token=${token}`,
+      `${wsProtocol}//${parsedBase.host}?token=${token}`
+    ])
+  );
 
   cloudSessionLogger.info("Using direct Browserless websocket endpoint.", {
     userId: input.userId,
     ttlMs: input.ttlMs,
-    host: parsedBase.host
+    host: parsedBase.host,
+    candidates: connectCandidates.length
   });
 
   return {
-    connectUrl
+    connectCandidates
   };
 }
 
@@ -487,52 +493,135 @@ function getSessionForUser(input: { userId: string; id?: string }) {
 
 async function connectToRemoteBrowser(connectUrl: string) {
   const puppeteer = await import("puppeteer-core");
-  try {
-    return await puppeteer.connect({
-      browserWSEndpoint: connectUrl,
-      defaultViewport: null
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Falha desconhecida ao conectar.";
+  return puppeteer.connect({
+    browserWSEndpoint: connectUrl,
+    defaultViewport: null
+  });
+}
 
-    if (message.includes("401")) {
-      throw new AppError({
-        message: "Token do navegador em nuvem inválido ou sem permissão (401).",
-        code: "COMPRASGOV_CLOUD_UNAUTHORIZED",
-        statusCode: 502,
-        exposeMessage: true,
-        details: { message }
-      });
+function extractConnectErrorDetails(error: unknown) {
+  let message = "";
+  let statusCode = 0;
+
+  if (error instanceof Error && error.message.trim()) {
+    message = error.message.trim();
+  }
+
+  if (error && typeof error === "object") {
+    const candidate = error as Record<string | symbol, unknown>;
+
+    const directMessage = candidate.message;
+    if (!message && typeof directMessage === "string" && directMessage.trim()) {
+      message = directMessage.trim();
     }
 
-    if (message.includes("403")) {
-      throw new AppError({
-        message: "Acesso negado ao navegador em nuvem (403). Verifique plano/permissões.",
-        code: "COMPRASGOV_CLOUD_FORBIDDEN",
-        statusCode: 502,
-        exposeMessage: true,
-        details: { message }
-      });
+    const target = candidate.target as
+      | {
+          _req?: {
+            res?: {
+              statusCode?: number;
+            };
+          };
+        }
+      | undefined;
+    const nestedStatus = target?._req?.res?.statusCode;
+    if (typeof nestedStatus === "number" && Number.isFinite(nestedStatus)) {
+      statusCode = nestedStatus;
     }
 
-    if (message.includes("429")) {
-      throw new AppError({
-        message: "Limite de sessões do navegador em nuvem atingido (429). Tente novamente em instantes.",
-        code: "COMPRASGOV_CLOUD_RATE_LIMIT",
-        statusCode: 429,
-        exposeMessage: true,
-        details: { message }
+    const symbols = Object.getOwnPropertySymbols(candidate);
+    for (const symbol of symbols) {
+      const symbolName = symbol.toString();
+      const symbolValue = candidate[symbol];
+
+      if (
+        !message &&
+        symbolName.includes("kMessage") &&
+        typeof symbolValue === "string" &&
+        symbolValue.trim()
+      ) {
+        message = symbolValue.trim();
+      }
+
+      if (!message && symbolName.includes("kError") && symbolValue instanceof Error) {
+        message = symbolValue.message;
+      }
+    }
+  }
+
+  if (!message) {
+    message = String(error);
+  }
+
+  const inferredFromMessage =
+    /(^|\\D)(401|403|404|429|500|502|503)(\\D|$)/.exec(message)?.[2] ?? "";
+  if (!statusCode && inferredFromMessage) {
+    statusCode = Number.parseInt(inferredFromMessage, 10);
+  }
+
+  return {
+    message,
+    statusCode
+  };
+}
+
+async function connectToRemoteBrowserWithFallback(connectCandidates: string[]) {
+  const attempts: Array<{ url: string; message: string; statusCode: number }> = [];
+
+  for (const url of connectCandidates) {
+    try {
+      return await connectToRemoteBrowser(url);
+    } catch (error) {
+      const details = extractConnectErrorDetails(error);
+      attempts.push({
+        url,
+        message: details.message,
+        statusCode: details.statusCode
       });
     }
+  }
 
+  const has401 = attempts.some((attempt) => attempt.statusCode === 401);
+  const has403 = attempts.some((attempt) => attempt.statusCode === 403);
+  const has429 = attempts.some((attempt) => attempt.statusCode === 429);
+
+  if (has401) {
     throw new AppError({
-      message: "Falha ao conectar no navegador em nuvem do Compras.gov.",
-      code: "COMPRASGOV_CLOUD_CONNECT_FAILED",
+      message: "Token do navegador em nuvem inválido ou sem permissão (401).",
+      code: "COMPRASGOV_CLOUD_UNAUTHORIZED",
       statusCode: 502,
       exposeMessage: true,
-      details: { message }
+      details: { attempts }
     });
   }
+
+  if (has403) {
+    throw new AppError({
+      message: "Acesso negado ao navegador em nuvem (403). Verifique plano/permissões.",
+      code: "COMPRASGOV_CLOUD_FORBIDDEN",
+      statusCode: 502,
+      exposeMessage: true,
+      details: { attempts }
+    });
+  }
+
+  if (has429) {
+    throw new AppError({
+      message: "Limite de sessões do navegador em nuvem atingido (429). Tente novamente em instantes.",
+      code: "COMPRASGOV_CLOUD_RATE_LIMIT",
+      statusCode: 429,
+      exposeMessage: true,
+      details: { attempts }
+    });
+  }
+
+  throw new AppError({
+    message: "Falha ao conectar no navegador em nuvem do Compras.gov.",
+    code: "COMPRASGOV_CLOUD_CONNECT_FAILED",
+    statusCode: 502,
+    exposeMessage: true,
+    details: { attempts }
+  });
 }
 
 export async function startComprasGovCloudSession(input: {
@@ -574,7 +663,7 @@ export async function startComprasGovCloudSession(input: {
       ttlMs
     });
 
-    const browser = await connectToRemoteBrowser(remote.connectUrl);
+    const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
     const cdp = await page.createCDPSession();
