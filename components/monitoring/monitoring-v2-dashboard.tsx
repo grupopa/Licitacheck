@@ -22,7 +22,7 @@ function isFocusedPortalId(portalId: string | undefined) {
 
 async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 15_000) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = setTimeout(() => controller.abort(new Error("Tempo de resposta esgotado. Tente novamente.")), timeoutMs);
   try {
     return await fetch(url, {
       ...init,
@@ -2057,6 +2057,10 @@ function toFriendlyCloudLoginError(rawMessage: string | undefined, fallbackMessa
 
   if (normalized.includes("limite de sessões") || normalized.includes("(429)")) {
     return "Muitas tentativas no momento. Aguarde alguns segundos e tente novamente.";
+  }
+
+  if (normalized.includes("signal is aborted") || normalized.includes("aborted without reason") || normalized.includes("tempo de resposta esgotado")) {
+    return "Tempo de resposta esgotado. Tente novamente.";
   }
 
   return rawMessage!.trim();
