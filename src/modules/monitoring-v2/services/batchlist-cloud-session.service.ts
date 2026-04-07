@@ -525,6 +525,63 @@ function parseCapturePayload(input: {
   };
 }
 
+async function persistCapture(
+  session: CloudSessionInternalState,
+  data: {
+    processId: string;
+    baseUrl: string;
+    sourceUrl: string;
+    cookie: string;
+    captchaToken?: string;
+  }
+) {
+  // Guard: only capture once
+  if (session.status !== "PENDING_LOGIN") {
+    return false;
+  }
+  session.status = "CAPTURED";
+
+  try {
+    await saveBatchListPortalSessionCapture({
+      userId: session.userId,
+      portal: session.portal,
+      processId: data.processId || "0",
+      baseUrl: data.baseUrl,
+      sourceUrl: data.sourceUrl,
+      cookie: data.cookie,
+      captchaToken: data.captchaToken
+    });
+
+    session.error = undefined;
+    session.capture = {
+      processId: data.processId,
+      baseUrl: data.baseUrl,
+      sourceUrl: data.sourceUrl,
+      hasCookie: true,
+      hasCaptchaToken: Boolean(data.captchaToken),
+      capturedAt: new Date().toISOString()
+    };
+
+    await finalizeSession(session, "capture-success");
+
+    await runMonitoringOrchestrator({
+      userId: session.userId,
+      portal: session.portal,
+      maxEvents: 200
+    }).catch(() => null);
+
+    return true;
+  } catch (error) {
+    session.status = "PENDING_LOGIN";
+    batchListCloudLogger.error("Failed to persist BatchList portal capture.", {
+      sessionId: session.id,
+      portal: session.portal,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    return false;
+  }
+}
+
 async function tryCaptureFromRequest(input: {
   session: CloudSessionInternalState;
   request: HTTPRequest;
@@ -544,48 +601,110 @@ async function tryCaptureFromRequest(input: {
   if (!captureData) {
     return;
   }
-
-  // Mark CAPTURED immediately to prevent concurrent requests from triggering a second save
-  input.session.status = "CAPTURED";
-
-  try {
-    await saveBatchListPortalSessionCapture({
-      userId: input.session.userId,
-      portal: input.session.portal,
-      processId: captureData.processId,
-      baseUrl: captureData.baseUrl,
-      sourceUrl: captureData.sourceUrl,
-      cookie: captureData.cookie,
-      captchaToken: captureData.captchaToken
-    });
-
-    await runMonitoringOrchestrator({
-      userId: input.session.userId,
-      portal: input.session.portal,
-      maxEvents: 200
-    }).catch(() => null);
-    input.session.error = undefined;
-    input.session.capture = {
-      processId: captureData.processId,
-      baseUrl: captureData.baseUrl,
-      sourceUrl: captureData.sourceUrl,
-      hasCookie: true,
-      hasCaptchaToken: Boolean(captureData.captchaToken),
-      capturedAt: new Date().toISOString()
-    };
-
-    await finalizeSession(input.session, "capture-success");
-  } catch (error) {
-    // Revert status so next significant request can retry
-    if (input.session.status === "CAPTURED") {
-      input.session.status = "PENDING_LOGIN";
-    }
-    batchListCloudLogger.error("Failed to save BatchList portal session capture.", {
-      sessionId: input.session.id,
-      portal: input.session.portal,
-      error: error instanceof Error ? error.message : String(error)
-    });
+  if (!captureData.cookie) {
+    return;
   }
+
+  await persistCapture(input.session, captureData);
+}
+
+async function tryCaptureFromCookies(session: CloudSessionInternalState) {
+  if (session.status !== "PENDING_LOGIN") {
+    return;
+  }
+
+  const page = session.page;
+  if (!page) {
+    return;
+  }
+
+  const currentUrl = page.url();
+  const lowerUrl = currentUrl.toLowerCase();
+  const portalHost = session.portal === "bll" ? "bllcompras.com" : "bnccompras.com";
+
+  // Must be on the portal domain
+  if (!lowerUrl.includes(portalHost)) {
+    return;
+  }
+  // Must NOT be on the login page
+  if (
+    lowerUrl.includes("/home/login") ||
+    lowerUrl.includes("/account/login") ||
+    lowerUrl.includes("/login")
+  ) {
+    return;
+  }
+  if (lowerUrl.startsWith("about:") || lowerUrl.startsWith("chrome:")) {
+    return;
+  }
+
+  // Small delay to let cookies settle after the redirect
+  await new Promise(r => setTimeout(r, 600));
+
+  const cookies = await page.cookies();
+  const portalCookies = cookies.filter(c => {
+    const domain = (c.domain ?? "").toLowerCase().replace(/^\./, "");
+    return domain.endsWith(portalHost) || domain === portalHost;
+  });
+
+  if (portalCookies.length === 0) {
+    batchListCloudLogger.info("Navigated to portal page but no session cookies yet.", {
+      url: currentUrl,
+      portal: session.portal
+    });
+    return;
+  }
+
+  const cookieString = portalCookies.map(c => `${c.name}=${c.value}`).join("; ");
+
+  // Extract processId from URL if present
+  let processId = "0";
+  try {
+    const parsedUrl = new URL(currentUrl);
+    processId =
+      parsedUrl.searchParams.get("param1")?.trim() ||
+      parsedUrl.searchParams.get("Pid")?.trim() ||
+      "0";
+  } catch {
+    // ignore
+  }
+
+  // If no processId in URL, try to find a BatchList link on the page
+  if (processId === "0") {
+    try {
+      processId = await page.evaluate(() => {
+        const links = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"));
+        for (const link of links) {
+          const href = link.href || link.getAttribute("href") || "";
+          if (!href.includes("BatchList") && !href.includes("param1=")) continue;
+          try {
+            const u = new URL(href, window.location.href);
+            const p = u.searchParams.get("param1");
+            if (p && p !== "0") return p;
+          } catch {
+            // skip
+          }
+        }
+        return "0";
+      }) ?? "0";
+    } catch {
+      // ignore
+    }
+  }
+
+  batchListCloudLogger.info("Cookie-based capture triggered by navigation.", {
+    portal: session.portal,
+    url: currentUrl,
+    cookieCount: portalCookies.length,
+    processId
+  });
+
+  await persistCapture(session, {
+    processId,
+    baseUrl: session.baseUrl,
+    sourceUrl: currentUrl,
+    cookie: cookieString
+  });
 }
 
 async function findDigitButtonRect(
@@ -713,6 +832,13 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
     return;
   }
 
+  // Primary capture: cookie-based, triggered by any navigation to a non-login portal page
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
+    void tryCaptureFromCookies(session);
+  });
+
+  // Secondary capture: request-based, catches BatchList URLs with real param1 in headers
   const onRequest = (request: HTTPRequest) => {
     void tryCaptureFromRequest({
       session,
