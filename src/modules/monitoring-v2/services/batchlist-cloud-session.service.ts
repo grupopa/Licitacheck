@@ -60,15 +60,9 @@ type CloudSessionInternalState = {
   entryLoginUrl: string;
   browser?: Browser;
   page?: Page;
-  cdp?: CdpSendLike;
-  liveURLId?: string;
   timeoutHandle?: ReturnType<typeof setTimeout>;
   cleanupAt?: number;
   finalizing?: boolean;
-};
-
-type CdpSendLike = {
-  send: (method: string, params?: Record<string, unknown>) => Promise<unknown>;
 };
 
 type CloudBrowserConfig = {
@@ -336,19 +330,6 @@ async function finalizeSession(session: CloudSessionInternalState, reason: strin
   }
 
   try {
-    if (session.cdp && session.liveURLId) {
-      const cdp = session.cdp as unknown as CdpSendLike;
-      await cdp
-        .send("Browserless.closeLiveURL", {
-          liveURLId: session.liveURLId
-        })
-        .catch(() => null);
-    }
-  } catch {
-    // ignore closeLiveURL failures
-  }
-
-  try {
     if (session.browser) {
       await session.browser.close().catch(() => null);
     }
@@ -358,8 +339,6 @@ async function finalizeSession(session: CloudSessionInternalState, reason: strin
 
   session.browser = undefined;
   session.page = undefined;
-  session.cdp = undefined;
-  session.liveURLId = undefined;
   session.finalizing = false;
   session.completedAt = new Date().toISOString();
   session.cleanupAt = Date.now() + STATUS_RETENTION_MS;
@@ -716,31 +695,19 @@ export async function startBatchListPortalCloudSession(input: {
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
-    // Browserless custom commands (liveURL/closeLiveURL) must be sent on the raw
-    // WebSocket connection (no sessionId). Puppeteer exposes this as _connection.
-    const cdp = (browser as unknown as { _connection: CdpSendLike })._connection;
 
-    const browserlessCdp = cdp as unknown as CdpSendLike;
-    const liveResult = (await browserlessCdp.send("Browserless.liveURL", {
-      interactive: true
-    })) as Record<string, unknown>;
-
-    const liveURL = readString(liveResult, ["liveURL", "url"]);
-    const liveURLId = readString(liveResult, ["liveURLId", "id"]);
-    if (!liveURL) {
-      throw new AppError({
-        message: "Falha ao abrir visualização da sessão em nuvem.",
-        code: "PORTAL_CLOUD_LIVE_URL_MISSING",
-        statusCode: 502,
-        exposeMessage: true
-      });
-    }
+    // Build live URL using Chrome DevTools page inspector.
+    // Browserless OSS proxies /devtools/page/* so we can construct the URL manually.
+    const pageTargetId = page.target().targetId();
+    const parsedBase = new URL(cloudConfig.baseUrl);
+    const externalHost = parsedBase.host;
+    const externalProtocol = parsedBase.protocol.replace(/^wss?:/, "https:").replace(/^ws:/, "http:");
+    const encodedToken = encodeURIComponent(cloudConfig.token);
+    const liveURL = `${externalProtocol}//${externalHost}/devtools/inspector.html?wss=${externalHost}/devtools/page/${pageTargetId}&token=${encodedToken}`;
 
     state.loginUrl = liveURL;
-    state.liveURLId = liveURLId || undefined;
     state.browser = browser;
     state.page = page;
-    state.cdp = cdp;
 
     state.timeoutHandle = setTimeout(() => {
       void markSessionFailed(state, {
