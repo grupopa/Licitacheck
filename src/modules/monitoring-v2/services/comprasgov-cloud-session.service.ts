@@ -812,7 +812,9 @@ export async function startComprasGovCloudSession(input: {
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
-    const cdp = await browser.target().createCDPSession();
+    // Browserless custom commands (liveURL/closeLiveURL) must be sent on the raw
+    // WebSocket connection (no sessionId). Puppeteer exposes this as _connection.
+    const cdp = (browser as unknown as { _connection: CdpSendLike })._connection;
 
     const browserlessCdp = cdp as unknown as CdpSendLike;
     const liveResult = (await browserlessCdp.send("Browserless.liveURL", {
