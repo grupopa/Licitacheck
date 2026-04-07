@@ -637,6 +637,77 @@ async function tryCaptureFromRequest(input: {
   }
 }
 
+async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<void> {
+  const apiKey = serverEnv.monitoringCaptchaApiKey;
+  if (!apiKey) return;
+
+  try {
+    // Wait for hCaptcha widget to appear (max 8s)
+    await page.waitForSelector("[data-sitekey]", { timeout: 8_000 }).catch(() => null);
+
+    const sitekey = await page.evaluate(() => {
+      const el = document.querySelector("[data-sitekey]");
+      return el ? el.getAttribute("data-sitekey") : null;
+    });
+
+    if (!sitekey) return;
+
+    const pageUrl = page.url();
+    cloudSessionLogger.info("Submitting hCaptcha to 2captcha...", { sessionId, sitekey });
+
+    // Submit task to 2captcha
+    const submitRes = await fetch(
+      `https://2captcha.com/in.php?key=${apiKey}&method=hcaptcha&sitekey=${encodeURIComponent(sitekey)}&pageurl=${encodeURIComponent(pageUrl)}&json=1`
+    );
+    const submitData = (await submitRes.json()) as { status: number; request: string };
+
+    if (submitData.status !== 1) {
+      cloudSessionLogger.warn("2captcha submission failed.", { sessionId, response: submitData });
+      return;
+    }
+
+    const taskId = submitData.request;
+    cloudSessionLogger.info("2captcha task created, polling...", { sessionId, taskId });
+
+    // Poll up to 2 minutes (24 x 5s)
+    for (let i = 0; i < 24; i++) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5_000));
+
+      const resultRes = await fetch(
+        `https://2captcha.com/res.php?key=${apiKey}&action=get&id=${taskId}&json=1`
+      );
+      const resultData = (await resultRes.json()) as { status: number; request: string };
+
+      if (resultData.status === 1) {
+        const token = resultData.request;
+
+        // Inject token into hCaptcha hidden fields
+        await page.evaluate((t) => {
+          document
+            .querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]')
+            .forEach((el) => {
+              (el as HTMLTextAreaElement).value = t;
+              el.dispatchEvent(new Event("input", { bubbles: true }));
+              el.dispatchEvent(new Event("change", { bubbles: true }));
+            });
+        }, token);
+
+        cloudSessionLogger.info("hCaptcha solved and token injected.", { sessionId });
+        return;
+      }
+
+      if (resultData.request !== "CAPCHA_NOT_READY") {
+        cloudSessionLogger.warn("2captcha returned error.", { sessionId, response: resultData });
+        return;
+      }
+    }
+
+    cloudSessionLogger.warn("2captcha timed out.", { sessionId });
+  } catch (err) {
+    cloudSessionLogger.error("Error during captcha solving.", { sessionId, err });
+  }
+}
+
 async function attachSessionAutomation(session: CloudSessionInternalState) {
   const page = session.page;
   if (!page) {
@@ -651,6 +722,13 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
   };
 
   page.on("request", onRequest);
+
+  // Auto-solve hCaptcha on every main-frame navigation (Gov.br shows it on multiple steps)
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) {
+      void solveHCaptchaIfPresent(page, session.id);
+    }
+  });
 
   session.navigationHandle = setInterval(() => {
     if (session.status !== "PENDING_LOGIN" || !session.page) {
