@@ -16,7 +16,9 @@ const querySchema = z.object({
   portal: portalSchema
 });
 const postSchema = z.object({
-  portal: portalSchema
+  portal: portalSchema,
+  email: z.string().trim().optional(),
+  password: z.string().trim().optional()
 });
 
 function ensureEnabled() {
@@ -35,7 +37,10 @@ export async function POST(request: Request) {
 
     const result = await startBatchListPortalCloudSession({
       userId: user.id,
-      portal: body.portal
+      portal: body.portal,
+      credentials: body.email && body.password
+        ? { email: body.email, password: body.password }
+        : undefined
     });
 
     return NextResponse.json(

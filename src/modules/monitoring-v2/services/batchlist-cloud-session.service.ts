@@ -58,6 +58,7 @@ type CloudSessionInternalState = {
   };
   baseUrl: string;
   entryLoginUrl: string;
+  credentials?: { email: string; password: string };
   browser?: Browser;
   page?: Page;
   timeoutHandle?: ReturnType<typeof setTimeout>;
@@ -597,6 +598,55 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
 
   page.on("request", onRequest);
 
+  // If credentials were provided, auto-login after the login page loads
+  if (session.credentials) {
+    const { email, password } = session.credentials;
+    page.on("framenavigated", (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const url = frame.url().toLowerCase();
+      if (!url.includes("/home/login") && !url.includes("/account/login")) return;
+      void (async () => {
+        try {
+          // Wait for email field
+          await page.waitForSelector('input[type="email"], input[name="email"], input[id="email"]', { timeout: 8_000 });
+          // Fill email
+          await page.evaluate((sel: string, val: string) => {
+            const el = document.querySelector<HTMLInputElement>(sel);
+            if (el) { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
+          }, 'input[type="email"], input[name="email"], input[id="email"]', email);
+          // Wait a moment for buttons to render
+          await new Promise(r => setTimeout(r, 800));
+          // Read password digit buttons and click the ones matching each digit
+          for (const digit of password) {
+            const clicked = await page.evaluate((d: string) => {
+              const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button, input[type='button']"));
+              for (const btn of buttons) {
+                const text = btn.textContent?.replace(/\s+/g, "") ?? "";
+                // Buttons like "7ou3", "1ou5" etc
+                const digits = text.split(/ou|or|\|/).map(s => s.trim()).filter(Boolean);
+                if (digits.includes(d)) { btn.click(); return true; }
+              }
+              return false;
+            }, digit);
+            if (!clicked) {
+              batchListCloudLogger.warn("Auto-login: digit button not found", { digit });
+              return;
+            }
+            await new Promise(r => setTimeout(r, 150));
+          }
+          // Submit form
+          await page.evaluate(() => {
+            const btn = document.querySelector<HTMLButtonElement>("button[type='submit'], input[type='submit']");
+            if (btn) btn.click();
+          });
+          batchListCloudLogger.info("Auto-login submitted.", { portal: session.portal });
+        } catch (err) {
+          batchListCloudLogger.warn("Auto-login failed, user must login manually.", { error: String(err) });
+        }
+      })();
+    });
+  }
+
   // Intercept new tabs/windows opened by the portal (window.open / target="_blank")
   // and redirect the navigation to the current page instead
   browser.on("targetcreated", (target) => {
@@ -677,6 +727,7 @@ function toPublicState(session: CloudSessionInternalState): CloudSessionPublicSt
 export async function startBatchListPortalCloudSession(input: {
   userId: string;
   portal: BatchListPortal;
+  credentials?: { email: string; password: string };
 }) {
   ensureCloudSessionEnabled();
   const cloudConfig = resolveCloudBrowserConfig();
@@ -710,7 +761,8 @@ export async function startBatchListPortalCloudSession(input: {
     createdAt: createdAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
     baseUrl: defaults.baseUrl,
-    entryLoginUrl: defaults.loginUrl
+    entryLoginUrl: defaults.loginUrl,
+    credentials: input.credentials
   };
 
   sessionsById.set(state.id, state);

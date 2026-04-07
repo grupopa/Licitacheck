@@ -151,6 +151,8 @@ type ConnectionFormState = {
   emailSecure: boolean;
   emailUser: string;
   emailPassword: string;
+  portalEmail: string;
+  portalPassword: string;
 };
 
 const defaultConnectionForm: ConnectionFormState = {
@@ -171,7 +173,9 @@ const defaultConnectionForm: ConnectionFormState = {
   emailPort: "993",
   emailSecure: true,
   emailUser: "",
-  emailPassword: ""
+  emailPassword: "",
+  portalEmail: "",
+  portalPassword: ""
 };
 
 const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string }> = [
@@ -702,7 +706,11 @@ export function MonitoringV2Dashboard() {
         headers: {
           "Content-Type": "application/json"
         },
-        body: isBatchListPortal ? JSON.stringify({ portal: normalizedPortalId }) : undefined
+        body: isBatchListPortal ? JSON.stringify({
+          portal: normalizedPortalId,
+          email: connectionForm.portalEmail.trim() || undefined,
+          password: connectionForm.portalPassword.trim() || undefined
+        }) : undefined
       }, 60_000);
 
       const sessionPayload = (await sessionResponse.json().catch(() => null)) as
@@ -1704,14 +1712,32 @@ export function MonitoringV2Dashboard() {
               {isBatchListPortalSelected && connectionForm.provider !== "EMAIL" ? (
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">
-                    Conexão portal (1 vez)
+                    Conexão portal
                   </p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Abra o pop-up, faça login no portal e entre na tela de mensagens do processo.
+                    Informe suas credenciais do portal. O sistema fará o login automaticamente.
                   </p>
-                  <p className="mt-1 text-xs text-[#047857]">
-                    Nenhuma senha é salva. Somente dados mínimos de sessão são usados para monitoramento.
-                  </p>
+                  <div className="mt-3 flex flex-col gap-2">
+                    <input
+                      type="email"
+                      placeholder="E-mail do portal"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      value={connectionForm.portalEmail}
+                      onChange={e => setConnectionForm(f => ({ ...f, portalEmail: e.target.value }))}
+                      autoComplete="off"
+                    />
+                    <input
+                      type="password"
+                      placeholder="Senha do portal"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      value={connectionForm.portalPassword}
+                      onChange={e => setConnectionForm(f => ({ ...f, portalPassword: e.target.value }))}
+                      autoComplete="new-password"
+                    />
+                    <p className="text-xs text-[#047857]">
+                      A senha é usada apenas para a sessão de login e não fica armazenada.
+                    </p>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1723,11 +1749,11 @@ export function MonitoringV2Dashboard() {
                         ? "Preparando sessão..."
                         : isLoginPopupOpen
                           ? "Sessão aberta..."
-                          : "Abrir login do portal"}
+                          : "Conectar portal"}
                     </button>
                   </div>
                   <p className="mt-2 text-xs text-[#047857]">
-                    Depois do login, aguarde a validação automática e retorne para esta tela.
+                    O login será feito automaticamente. Aguarde a validação.
                   </p>
                 </div>
               ) : null}
