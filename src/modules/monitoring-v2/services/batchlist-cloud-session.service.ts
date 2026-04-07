@@ -695,15 +695,10 @@ export async function startBatchListPortalCloudSession(input: {
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
+    await page.setViewport({ width: 1280, height: 720 });
 
-    // Build live URL using Chrome DevTools page inspector.
-    // Browserless OSS proxies /devtools/page/* so we can construct the URL manually.
-    const pageTargetId = (page.target() as unknown as { targetId: string }).targetId;
-    const parsedBase = new URL(cloudConfig.baseUrl);
-    const externalHost = parsedBase.host;
-    const externalProtocol = parsedBase.protocol.replace(/^wss?:/, "https:").replace(/^ws:/, "http:");
-    const encodedToken = encodeURIComponent(cloudConfig.token);
-    const liveURL = `${externalProtocol}//${externalHost}/devtools/inspector.html?wss=${externalHost}/devtools/page/${pageTargetId}&token=${encodedToken}`;
+    // The live URL is our own viewer page that streams screenshots from Puppeteer
+    const liveURL = `/cloud-session/${state.id}`;
 
     state.loginUrl = liveURL;
     state.browser = browser;
@@ -791,4 +786,40 @@ export async function cancelBatchListPortalCloudSession(input: {
     ok: true,
     session: toPublicState(session)
   };
+}
+
+export function getBatchListCloudSessionById(sessionId: string): string | null {
+  const session = sessionsById.get(sessionId);
+  if (!session) return null;
+  return session.status;
+}
+
+export async function takeBatchListCloudSessionScreenshot(sessionId: string): Promise<Buffer | null> {
+  const session = sessionsById.get(sessionId);
+  if (!session?.page) return null;
+  try {
+    return (await session.page.screenshot({ type: "jpeg", quality: 60 })) as Buffer;
+  } catch {
+    return null;
+  }
+}
+
+export async function sendBatchListCloudSessionInput(
+  sessionId: string,
+  input: { type: "click"; x: number; y: number } | { type: "key"; key: string } | { type: "scroll"; x: number; y: number; deltaY: number }
+): Promise<void> {
+  const session = sessionsById.get(sessionId);
+  if (!session?.page) return;
+  if (input.type === "click") {
+    await session.page.mouse.click(input.x, input.y);
+  } else if (input.type === "key") {
+    await session.page.keyboard.press(input.key as Parameters<typeof session.page.keyboard.press>[0]);
+  } else if (input.type === "scroll") {
+    await session.page.mouse.move(input.x, input.y);
+    await session.page.evaluate(({ x, y, d }: { x: number; y: number; d: number }) => {
+      window.scrollBy({ top: d });
+      const el = document.elementFromPoint(x, y);
+      if (el) el.scrollBy({ top: d });
+    }, { x: input.x, y: input.y, d: input.deltaY });
+  }
 }
