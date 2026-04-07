@@ -583,7 +583,8 @@ async function tryCaptureFromRequest(input: {
 
 async function attachSessionAutomation(session: CloudSessionInternalState) {
   const page = session.page;
-  if (!page) {
+  const browser = session.browser;
+  if (!page || !browser) {
     return;
   }
 
@@ -595,6 +596,35 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
   };
 
   page.on("request", onRequest);
+
+  // Intercept new tabs/windows opened by the portal (window.open / target="_blank")
+  // and redirect the navigation to the current page instead
+  browser.on("targetcreated", (target) => {
+    if (session.status !== "PENDING_LOGIN") return;
+    void (async () => {
+      try {
+        const newPage = await target.page();
+        if (!newPage || newPage === page) return;
+        const url = newPage.url() || target.url();
+        await newPage.close().catch(() => null);
+        if (url && url !== "about:blank" && url.startsWith("http")) {
+          await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => null);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+  });
+
+  // Override window.open to navigate in the same tab
+  await page.evaluateOnNewDocument(() => {
+    window.open = (url?: string | URL) => {
+      if (url) {
+        window.location.href = url.toString();
+      }
+      return null;
+    };
+  });
 
   await page.goto(session.entryLoginUrl, {
     waitUntil: "domcontentloaded",
