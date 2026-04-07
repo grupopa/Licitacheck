@@ -6,7 +6,10 @@ const nextConfig: NextConfig = {
     "pdf-parse",
     "@napi-rs/canvas",
     "tesseract.js",
-    "7zip-bin"
+    "7zip-bin",
+    "puppeteer-core",
+    "puppeteer-extra",
+    "puppeteer-extra-plugin-stealth"
   ]
 };
 
