@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import type { Browser, HTTPRequest, Page } from "puppeteer-core";
+import puppeteerExtra from "puppeteer-extra";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const StealthPlugin = require("puppeteer-extra-plugin-stealth");
+puppeteerExtra.use(StealthPlugin());
 
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
@@ -160,6 +164,42 @@ function pickRandomProxy(): ParsedProxy | null {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+async function launchLocalStealthBrowser(): Promise<Browser> {
+  const executablePath =
+    process.env.PUPPETEER_EXECUTABLE_PATH ??
+    process.env.CHROMIUM_PATH ??
+    "/usr/bin/chromium";
+
+  cloudSessionLogger.info("Launching local stealth browser.", { executablePath });
+
+  const browser = await (puppeteerExtra as unknown as { launch: (opts: object) => Promise<Browser> }).launch({
+    executablePath,
+    headless: true,
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-infobars",
+      "--disable-blink-features=AutomationControlled",
+      "--disable-features=IsolateOrigins,site-per-process",
+      "--disable-background-timer-throttling",
+      "--disable-renderer-backgrounding",
+      "--disable-ipc-flooding-protection",
+      "--disable-client-side-phishing-detection",
+      "--disable-sync",
+      "--metrics-recording-only",
+      "--password-store=basic",
+      "--use-mock-keychain",
+      "--window-size=1280,720"
+    ]
+  });
+
+  return browser;
+}
+
 const sessionsById = new Map<string, CloudSessionInternalState>();
 const sessionIdByUserId = new Map<string, string>();
 
@@ -190,6 +230,10 @@ function ensureGcTimer() {
   }
 }
 
+function usingLocalBrowser(): boolean {
+  return !!(process.env.PUPPETEER_EXECUTABLE_PATH ?? process.env.CHROMIUM_PATH);
+}
+
 function ensureCloudSessionEnabled() {
   if (!serverEnv.monitoringComprasGovCloudEnabled) {
     throw new AppError({
@@ -200,7 +244,8 @@ function ensureCloudSessionEnabled() {
     });
   }
 
-  if (!serverEnv.monitoringComprasGovCloudToken) {
+  // When using local Chromium (PUPPETEER_EXECUTABLE_PATH set), no Browserless token required
+  if (!usingLocalBrowser() && !serverEnv.monitoringComprasGovCloudToken) {
     throw new AppError({
       message: "Configuração ausente: token do navegador em nuvem não foi definido.",
       code: "COMPRASGOV_CLOUD_TOKEN_MISSING",
@@ -1309,16 +1354,23 @@ export async function startComprasGovCloudSession(input: {
   sessionIdByUserId.set(input.userId, state.id);
 
   try {
-    const remote = await requestBrowserlessSession({
-      userId: input.userId,
-      ttlMs,
-      cloudConfig,
-      proxy: selectedProxy ?? undefined
-    });
+    let browser: Browser;
+    let page: Page;
 
-    const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
-    const existingPages = await browser.pages();
-    const page = existingPages[0] ?? (await browser.newPage());
+    if (usingLocalBrowser()) {
+      browser = await launchLocalStealthBrowser();
+      page = await browser.newPage();
+    } else {
+      const remote = await requestBrowserlessSession({
+        userId: input.userId,
+        ttlMs,
+        cloudConfig,
+        proxy: selectedProxy ?? undefined
+      });
+      browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
+      const existingPages = await browser.pages();
+      page = existingPages[0] ?? (await browser.newPage());
+    }
     await page.setViewport({ width: 1280, height: 720 });
     await page.setUserAgent(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
@@ -1380,7 +1432,7 @@ export async function startComprasGovCloudSession(input: {
       navigator.permissions = {
         query: async (params: { name: string }) => {
           if (params.name === "notifications") return { state: "default", onchange: null };
-          return origPermissions.query(params);
+          return origPermissions.query(params as PermissionDescriptor);
         }
       };
 
