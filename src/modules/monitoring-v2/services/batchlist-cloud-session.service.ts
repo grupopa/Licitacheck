@@ -698,7 +698,7 @@ export async function startBatchListPortalCloudSession(input: {
 
     // Build live URL using Chrome DevTools page inspector.
     // Browserless OSS proxies /devtools/page/* so we can construct the URL manually.
-    const pageTargetId = page.target().targetId();
+    const pageTargetId = (page.target() as unknown as { targetId: string }).targetId;
     const parsedBase = new URL(cloudConfig.baseUrl);
     const externalHost = parsedBase.host;
     const externalProtocol = parsedBase.protocol.replace(/^wss?:/, "https:").replace(/^ws:/, "http:");
