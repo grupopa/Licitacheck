@@ -645,15 +645,14 @@ async function tryCaptureFromRequest(input: {
 // Known Gov.br SSO hCaptcha sitekey — fallback if DOM detection fails
 const GOVBR_HCAPTCHA_SITEKEY = "93b08d40-d46c-400a-ba07-6f91cda815b";
 
-async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<void> {
+async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<boolean> {
   const apiKey = serverEnv.monitoringCaptchaApiKey;
   if (!apiKey) {
-    cloudSessionLogger.warn("2captcha key not configured (MONITORING_CAPTCHA_API_KEY).", { sessionId });
-    return;
+    cloudSessionLogger.warn("2captcha key not set (MONITORING_CAPTCHA_API_KEY missing).", { sessionId });
+    return false;
   }
 
   try {
-    // Try to get sitekey from DOM, fall back to known Gov.br key
     await page.waitForSelector("[data-sitekey]", { timeout: 10_000 }).catch(() => null);
 
     const sitekey = await page.evaluate((fallback) => {
@@ -661,38 +660,46 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<vo
       return (el ? el.getAttribute("data-sitekey") : null) || fallback;
     }, GOVBR_HCAPTCHA_SITEKEY);
 
-    if (!sitekey) return;
-
     const pageUrl = page.url();
-    cloudSessionLogger.info("Submitting hCaptcha to 2captcha...", { sessionId, sitekey });
+    cloudSessionLogger.info("Submitting hCaptcha to 2captcha...", { sessionId, sitekey, pageUrl: pageUrl.substring(0, 80) });
 
-    // Submit task to 2captcha
     const submitRes = await fetch(
       `https://2captcha.com/in.php?key=${apiKey}&method=hcaptcha&sitekey=${encodeURIComponent(sitekey)}&pageurl=${encodeURIComponent(pageUrl)}&json=1`
     );
-    const submitData = (await submitRes.json()) as { status: number; request: string };
+    const submitText = await submitRes.text();
+    let submitData: { status: number; request: string };
+    try {
+      submitData = JSON.parse(submitText) as { status: number; request: string };
+    } catch {
+      cloudSessionLogger.warn("2captcha: non-JSON response on submit.", { sessionId, body: submitText.slice(0, 200) });
+      return false;
+    }
 
     if (submitData.status !== 1) {
-      cloudSessionLogger.warn("2captcha submission failed.", { sessionId, response: submitData });
-      return;
+      cloudSessionLogger.warn("2captcha submission failed.", { sessionId, error: submitData.request, full: submitData });
+      return false;
     }
 
     const taskId = submitData.request;
     cloudSessionLogger.info("2captcha task created, polling...", { sessionId, taskId });
 
-    // Poll up to 2 minutes (24 x 5s)
     for (let i = 0; i < 24; i++) {
       await new Promise<void>((resolve) => setTimeout(resolve, 5_000));
 
       const resultRes = await fetch(
         `https://2captcha.com/res.php?key=${apiKey}&action=get&id=${taskId}&json=1`
       );
-      const resultData = (await resultRes.json()) as { status: number; request: string };
+      const resultText = await resultRes.text();
+      let resultData: { status: number; request: string };
+      try {
+        resultData = JSON.parse(resultText) as { status: number; request: string };
+      } catch {
+        cloudSessionLogger.warn("2captcha: non-JSON on poll.", { sessionId, body: resultText.slice(0, 100) });
+        continue;
+      }
 
       if (resultData.status === 1) {
         const token = resultData.request;
-
-        // Inject token into hCaptcha hidden fields
         await page.evaluate((t) => {
           document
             .querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]')
@@ -702,20 +709,23 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<vo
               el.dispatchEvent(new Event("change", { bubbles: true }));
             });
         }, token);
-
         cloudSessionLogger.info("hCaptcha solved and token injected.", { sessionId });
-        return;
+        return true;
       }
 
       if (resultData.request !== "CAPCHA_NOT_READY") {
-        cloudSessionLogger.warn("2captcha returned error.", { sessionId, response: resultData });
-        return;
+        cloudSessionLogger.warn("2captcha poll error.", { sessionId, error: resultData.request });
+        return false;
       }
+
+      cloudSessionLogger.info(`2captcha: not ready, poll ${i + 1}/24.`, { sessionId });
     }
 
-    cloudSessionLogger.warn("2captcha timed out.", { sessionId });
+    cloudSessionLogger.warn("2captcha timed out after 2 minutes.", { sessionId });
+    return false;
   } catch (err) {
     cloudSessionLogger.error("Error during captcha solving.", { sessionId, err });
+    return false;
   }
 }
 
@@ -796,22 +806,30 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
     cloudSessionLogger.info("Gov.br: CPF filled, waiting for captcha solve.", { sessionId });
   }
 
-  // Wait for 2captcha to finish (token injected) before clicking submit
-  await captchaPromise;
+  // Wait for 2captcha to finish
+  const captchaSolved = await captchaPromise;
 
   if (session.credentials) {
-    cloudSessionLogger.info("Gov.br: captcha resolved, clicking Continuar.", { sessionId });
-    const submitted = await page.evaluate(() => {
-      const btn = document.querySelector<HTMLButtonElement>(
-        "button[type='submit'], input[type='submit']"
+    if (captchaSolved) {
+      cloudSessionLogger.info("Gov.br: captcha solved, clicking Continuar.", { sessionId });
+      const submitted = await page.evaluate(() => {
+        const btn = document.querySelector<HTMLButtonElement>(
+          "button[type='submit'], input[type='submit']"
+        );
+        if (btn) {
+          btn.click();
+          return true;
+        }
+        return false;
+      });
+      if (!submitted) await page.keyboard.press("Enter");
+    } else {
+      cloudSessionLogger.warn(
+        "Gov.br: captcha NOT solved by 2captcha — waiting for manual user interaction. " +
+          "Check MONITORING_CAPTCHA_API_KEY and 2captcha balance.",
+        { sessionId }
       );
-      if (btn) {
-        btn.click();
-        return true;
-      }
-      return false;
-    });
-    if (!submitted) await page.keyboard.press("Enter");
+    }
   }
 }
 
