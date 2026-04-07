@@ -703,7 +703,7 @@ export function MonitoringV2Dashboard() {
           "Content-Type": "application/json"
         },
         body: isBatchListPortal ? JSON.stringify({ portal: normalizedPortalId }) : undefined
-      }, 20_000);
+      }, 60_000);
 
       const sessionPayload = (await sessionResponse.json().catch(() => null)) as
         | {

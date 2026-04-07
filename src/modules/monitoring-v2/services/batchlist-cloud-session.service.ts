@@ -427,10 +427,14 @@ function extractConnectErrorDetails(error: unknown) {
 
 async function connectToRemoteBrowser(connectUrl: string) {
   const puppeteer = await import("puppeteer-core");
-  return puppeteer.connect({
+  const connectPromise = puppeteer.connect({
     browserWSEndpoint: connectUrl,
     defaultViewport: null
   });
+  const timeoutPromise = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("Tempo de conexão ao navegador em nuvem esgotado.")), 8_000)
+  );
+  return Promise.race([connectPromise, timeoutPromise]);
 }
 
 async function connectToRemoteBrowserWithFallback(connectCandidates: string[]) {
