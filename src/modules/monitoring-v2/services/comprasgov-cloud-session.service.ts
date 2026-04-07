@@ -677,7 +677,9 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<bo
       pageUrl
     });
 
-    // Use the newer JSON API — more reliable, supports isEnterprise
+    cloudSessionLogger.info("2captcha: using key prefix", { sessionId, keyPrefix: apiKey.slice(0, 6) });
+
+    // Use the newer JSON API — HCaptchaTaskProxyless (no enterprise flag, broader plan support)
     const createRes = await fetch("https://api.2captcha.com/createTask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -686,8 +688,7 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<bo
         task: {
           type: "HCaptchaTaskProxyless",
           websiteURL: pageUrl,
-          websiteKey: sitekey,
-          isEnterprise: true
+          websiteKey: sitekey
         }
       })
     });
