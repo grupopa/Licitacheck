@@ -812,40 +812,81 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
 }
 
 async function handleComprasGovLandingPage(page: Page, sessionId: string): Promise<void> {
-  // Skip if already past the landing page (e.g. loginFornecedorSelecEmpresa)
-  const url = page.url();
-  if (url.includes("loginFornecedorSelecEmpresa") || url.includes("intro.htm")) return;
+  const initialUrl = page.url();
+  if (
+    initialUrl.includes("loginFornecedorSelecEmpresa") ||
+    initialUrl.includes("intro.htm") ||
+    initialUrl.includes("acesso.gov.br")
+  ) return;
 
-  await new Promise<void>((r) => setTimeout(r, 1_500));
-
-  // Click "Entrar com Gov.br" button (new Compras.gov portal)
-  const clicked = await page.evaluate(() => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>("button, a"));
-    const btn = all.find((el) =>
-      /entrar com gov|entrar com o gov|gov\.br|fornecedor brasileiro/i.test(el.textContent ?? "")
-    );
-    if (btn) {
-      btn.click();
-      return (btn.textContent ?? "").trim().slice(0, 60);
-    }
-    return null;
+  cloudSessionLogger.info("Compras.gov: landing page detected, searching for Gov.br login button.", {
+    sessionId,
+    url: initialUrl.substring(0, 100)
   });
 
-  if (clicked) {
-    cloudSessionLogger.info("Compras.gov: clicked login button.", { sessionId, button: clicked });
-  } else {
-    cloudSessionLogger.warn("Compras.gov: login button not found, dumping page links.", {
-      sessionId,
-      links: await page.evaluate(() =>
-        Array.from(document.querySelectorAll("a, button"))
-          .slice(0, 20)
-          .map((el) => ({
-            tag: el.tagName,
-            text: el.textContent?.trim().slice(0, 50) ?? "",
-            href: (el as HTMLAnchorElement).href ?? ""
-          }))
-      )
-    });
+  // Retry up to 8 times (up to ~16s) waiting for SPA to render the button
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await new Promise<void>((r) => setTimeout(r, 2_000));
+
+    // Check if we already navigated away (redirect happened)
+    const currentUrl = page.url();
+    if (
+      currentUrl.includes("acesso.gov.br") ||
+      currentUrl.includes("loginFornecedorSelecEmpresa") ||
+      currentUrl.includes("intro.htm")
+    ) {
+      cloudSessionLogger.info("Compras.gov: already navigated past landing page.", { sessionId, url: currentUrl });
+      return;
+    }
+
+    // Try main frame + all sub-frames
+    const allFrames = [page.mainFrame(), ...page.frames().filter((f) => f !== page.mainFrame())];
+    for (const frame of allFrames) {
+      const result = await frame
+        .evaluate(() => {
+          const all = Array.from(
+            document.querySelectorAll<HTMLElement>("button, a, [role='button']")
+          );
+          const btn = all.find((el) => {
+            const txt = (el.textContent ?? "").trim();
+            return /entrar com gov/i.test(txt) || /gov\.br/i.test(txt);
+          });
+          if (btn) {
+            btn.click();
+            return (btn.textContent ?? "").trim().slice(0, 60);
+          }
+          return null;
+        })
+        .catch(() => null);
+
+      if (result) {
+        cloudSessionLogger.info("Compras.gov: clicked Gov.br login button.", {
+          sessionId,
+          attempt,
+          button: result
+        });
+        return;
+      }
+    }
+
+    // Log page state on last attempt
+    if (attempt === 7) {
+      const dump = await page
+        .evaluate(() =>
+          Array.from(document.querySelectorAll("a, button, [role='button']"))
+            .slice(0, 25)
+            .map((el) => ({
+              tag: el.tagName,
+              text: el.textContent?.trim().slice(0, 60) ?? "",
+              href: (el as HTMLAnchorElement).href?.slice(0, 80) ?? ""
+            }))
+        )
+        .catch(() => []);
+      cloudSessionLogger.warn("Compras.gov: Gov.br login button not found after retries.", {
+        sessionId,
+        elements: dump
+      });
+    }
   }
 }
 
