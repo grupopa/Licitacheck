@@ -138,7 +138,7 @@ export default function CloudSessionViewerPage() {
     <div style={styles.root}>
       <div style={styles.topBar}>
         <span style={styles.topBarText}>
-          Faça o login normalmente. Esta janela fecha sozinha após o login ser detectado.
+          Login automático em andamento — NÃO CLIQUE na janela enquanto o sistema resolve o CAPTCHA. A janela fecha sozinha após o login.
         </span>
       </div>
       <div style={styles.viewerWrap}>

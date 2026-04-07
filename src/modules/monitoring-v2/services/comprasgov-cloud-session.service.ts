@@ -745,7 +745,10 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
     'input[type="password"], input#password, input[name="password"], input[name="senha"]'
   );
   if (passwordField) {
-    cloudSessionLogger.info("Gov.br: password page detected.", { sessionId, hasCredentials: !!session.credentials });
+    cloudSessionLogger.info("Gov.br: password page detected.", {
+      sessionId,
+      hasCredentials: !!session.credentials
+    });
     if (session.credentials) {
       await passwordField.click({ clickCount: 3 });
       await passwordField.type(session.credentials.password, { delay: 50 });
@@ -754,7 +757,10 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
         const btn = document.querySelector<HTMLButtonElement>(
           "button[type='submit'], input[type='submit']"
         );
-        if (btn) { btn.click(); return true; }
+        if (btn) {
+          btn.click();
+          return true;
+        }
         return false;
       });
       if (!submitted) await page.keyboard.press("Enter");
@@ -764,35 +770,82 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
   }
 
   // --- CPF step ---
-  // Try multiple selectors — Gov.br SSO uses input#account
   const CPF_SELECTORS =
     'input#account, input[name="account"], input[autocomplete="username"], ' +
     'input[name="cpf"], input#cpf, input[placeholder*="CPF"], ' +
     'input[type="text"]:not([name="token"])';
 
   const cpfField = await page.$(CPF_SELECTORS);
-  cloudSessionLogger.info("Gov.br: CPF field found.", { sessionId, found: !!cpfField, hasCredentials: !!session.credentials });
+  cloudSessionLogger.info("Gov.br: CPF step.", {
+    sessionId,
+    found: !!cpfField,
+    hasCredentials: !!session.credentials
+  });
+
+  // Start 2captcha IMMEDIATELY (in parallel with CPF fill) so it's ready faster
+  const captchaPromise = solveHCaptchaIfPresent(page, sessionId);
 
   if (cpfField && session.credentials) {
     await cpfField.click({ clickCount: 3 });
     await cpfField.type(session.credentials.cpf.replace(/\D/g, ""), { delay: 60 });
-    await new Promise<void>((r) => setTimeout(r, 400));
-    cloudSessionLogger.info("Gov.br: CPF filled.", { sessionId });
+    await new Promise<void>((r) => setTimeout(r, 300));
+    cloudSessionLogger.info("Gov.br: CPF filled, waiting for captcha solve.", { sessionId });
   }
 
-  // Solve captcha regardless (even without credentials, helps manual users)
-  await solveHCaptchaIfPresent(page, sessionId);
+  // Wait for 2captcha to finish (token injected) before clicking submit
+  await captchaPromise;
 
   if (session.credentials) {
-    cloudSessionLogger.info("Gov.br: captcha resolved, submitting CPF form.", { sessionId });
+    cloudSessionLogger.info("Gov.br: captcha resolved, clicking Continuar.", { sessionId });
     const submitted = await page.evaluate(() => {
       const btn = document.querySelector<HTMLButtonElement>(
         "button[type='submit'], input[type='submit']"
       );
-      if (btn) { btn.click(); return true; }
+      if (btn) {
+        btn.click();
+        return true;
+      }
       return false;
     });
     if (!submitted) await page.keyboard.press("Enter");
+  }
+}
+
+async function handleComprasGovLandingPage(page: Page, sessionId: string): Promise<void> {
+  // Skip if already past the landing page (e.g. loginFornecedorSelecEmpresa)
+  const url = page.url();
+  if (url.includes("loginFornecedorSelecEmpresa") || url.includes("intro.htm")) return;
+
+  await new Promise<void>((r) => setTimeout(r, 1_500));
+
+  // Click "Entrar com Gov.br" button (new Compras.gov portal)
+  const clicked = await page.evaluate(() => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>("button, a"));
+    const btn = all.find((el) =>
+      /entrar com gov|entrar com o gov|gov\.br|fornecedor brasileiro/i.test(el.textContent ?? "")
+    );
+    if (btn) {
+      btn.click();
+      return (btn.textContent ?? "").trim().slice(0, 60);
+    }
+    return null;
+  });
+
+  if (clicked) {
+    cloudSessionLogger.info("Compras.gov: clicked login button.", { sessionId, button: clicked });
+  } else {
+    cloudSessionLogger.warn("Compras.gov: login button not found, dumping page links.", {
+      sessionId,
+      links: await page.evaluate(() =>
+        Array.from(document.querySelectorAll("a, button"))
+          .slice(0, 20)
+          .map((el) => ({
+            tag: el.tagName,
+            text: el.textContent?.trim().slice(0, 50) ?? "",
+            href: (el as HTMLAnchorElement).href ?? ""
+          }))
+      )
+    });
   }
 }
 
@@ -872,8 +925,10 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
     const url = frame.url();
     if (url.includes("acesso.gov.br")) {
       void handleGovBrPage(page, session);
-    } else if (url.includes("comprasnet.gov.br") || url.includes("compras.gov.br")) {
+    } else if (url.includes("loginFornecedorSelecEmpresa")) {
       void handleComprasGovCompanySelection(page, session.id);
+    } else if (url.includes("compras.gov.br") || url.includes("comprasnet.gov.br")) {
+      void handleComprasGovLandingPage(page, session.id);
     }
   });
 
