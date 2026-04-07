@@ -16,7 +16,7 @@ export async function GET(
     return new Response("Session not found or not ready", { status: 404 });
   }
 
-  return new Response(screenshot, {
+  return new Response(new Uint8Array(screenshot), {
     headers: {
       "Content-Type": "image/jpeg",
       "Cache-Control": "no-store"
