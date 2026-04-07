@@ -450,9 +450,21 @@ async function requestBrowserlessSession(input: {
     : "";
 
   const stealthParams =
+    "&stealth=true" +
     "&--disable-blink-features=AutomationControlled" +
     "&--disable-features=IsolateOrigins,site-per-process" +
-    "&--flag-switches-begin&--flag-switches-end";
+    "&--flag-switches-begin&--flag-switches-end" +
+    "&--no-first-run" +
+    "&--no-default-browser-check" +
+    "&--disable-infobars" +
+    "&--disable-background-timer-throttling" +
+    "&--disable-renderer-backgrounding" +
+    "&--disable-ipc-flooding-protection" +
+    "&--disable-client-side-phishing-detection" +
+    "&--disable-sync" +
+    "&--metrics-recording-only" +
+    "&--use-mock-keychain" +
+    "&--password-store=basic";
 
   const connectCandidates = Array.from(
     new Set([
@@ -1312,33 +1324,70 @@ export async function startComprasGovCloudSession(input: {
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     );
     await page.evaluateOnNewDocument(() => {
+      const win = window as unknown as Record<string, unknown>;
+
       // Remove automation flag
       Object.defineProperty(navigator, "webdriver", { get: () => undefined });
 
-      // Add chrome runtime (missing in headless)
-      const win = window as unknown as Record<string, unknown>;
-      if (!win.chrome) {
-        win.chrome = { runtime: {} };
-      }
+      // Full chrome object matching real Chrome
+      win.chrome = {
+        app: { isInstalled: false, InstallState: {}, RunningState: {} },
+        runtime: {
+          PlatformOs: { MAC: "mac", WIN: "win", ANDROID: "android", CROS: "cros", LINUX: "linux", OPENBSD: "openbsd" },
+          PlatformArch: { ARM: "arm", X86_32: "x86-32", X86_64: "x86-64" },
+          RequestUpdateCheckStatus: { THROTTLED: "throttled", NO_UPDATE: "no_update", UPDATE_AVAILABLE: "update_available" },
+          OnInstalledReason: { INSTALL: "install", UPDATE: "update", CHROME_UPDATE: "chrome_update", SHARED_MODULE_UPDATE: "shared_module_update" },
+          OnRestartRequiredReason: { APP_UPDATE: "app_update", OS_UPDATE: "os_update", PERIODIC: "periodic" }
+        },
+        loadTimes: function() { return {}; },
+        csi: function() { return {}; }
+      };
 
       // Realistic languages
-      Object.defineProperty(navigator, "languages", {
-        get: () => ["pt-BR", "pt", "en-US", "en"]
+      Object.defineProperty(navigator, "languages", { get: () => ["pt-BR", "pt", "en-US", "en"] });
+
+      // Realistic plugins (headless has 0)
+      Object.defineProperty(navigator, "plugins", {
+        get: () => {
+          const plugins = [
+            { name: "Chrome PDF Plugin", filename: "internal-pdf-viewer", description: "Portable Document Format" },
+            { name: "Chrome PDF Viewer", filename: "mhjfbmdgcfjbbpaeojofohoefgiehjai", description: "" },
+            { name: "Native Client", filename: "internal-nacl-plugin", description: "" }
+          ];
+          return Object.assign(plugins, { length: plugins.length, item: (i: number) => plugins[i], namedItem: (n: string) => plugins.find(p => p.name === n) ?? null, refresh: () => {} });
+        }
       });
 
-      // Non-zero plugins (headless has 0)
-      Object.defineProperty(navigator, "plugins", {
-        get: () => ({ length: 3 })
-      });
+      // Realistic screen dimensions
+      Object.defineProperty(screen, "width", { get: () => 1920 });
+      Object.defineProperty(screen, "height", { get: () => 1080 });
+      Object.defineProperty(screen, "availWidth", { get: () => 1920 });
+      Object.defineProperty(screen, "availHeight", { get: () => 1040 });
+      Object.defineProperty(screen, "colorDepth", { get: () => 24 });
+      Object.defineProperty(screen, "pixelDepth", { get: () => 24 });
+
+      // Non-zero outer dimensions
+      Object.defineProperty(window, "outerWidth", { get: () => 1920 });
+      Object.defineProperty(window, "outerHeight", { get: () => 1080 });
+
+      // Hardware concurrency (headless defaults differ)
+      Object.defineProperty(navigator, "hardwareConcurrency", { get: () => 8 });
+      Object.defineProperty(navigator, "deviceMemory", { get: () => 8 });
+
+      // Permissions (headless returns 'denied' for notifications which is detectable)
+      const origPermissions = navigator.permissions;
+      // @ts-ignore
+      navigator.permissions = {
+        query: async (params: { name: string }) => {
+          if (params.name === "notifications") return { state: "default", onchange: null };
+          return origPermissions.query(params);
+        }
+      };
 
       // Remove CDP injection markers
-      const toDelete = Object.keys(window).filter((k) => k.startsWith("cdc_"));
+      const toDelete = Object.keys(window).filter((k) => k.startsWith("cdc_") || k.startsWith("$cdc_"));
       for (const k of toDelete) {
-        try {
-          delete win[k];
-        } catch {
-          // ignore
-        }
+        try { delete win[k]; } catch { /* ignore */ }
       }
     });
 
