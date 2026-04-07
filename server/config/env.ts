@@ -173,6 +173,7 @@ const serverEnvSchema = z.object({
     .url()
     .default("https://production-sfo.browserless.io"),
   MONITORING_COMPRASGOV_CLOUD_TOKEN: z.string().trim().optional(),
+  MONITORING_COMPRASGOV_PROXY_LIST: z.string().trim().optional(),
   MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS: z
     .coerce
     .number()
@@ -306,6 +307,7 @@ const parsed = serverEnvSchema.safeParse({
   MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL:
     process.env.MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL,
   MONITORING_COMPRASGOV_CLOUD_TOKEN: process.env.MONITORING_COMPRASGOV_CLOUD_TOKEN,
+  MONITORING_COMPRASGOV_PROXY_LIST: process.env.MONITORING_COMPRASGOV_PROXY_LIST,
   MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS:
     process.env.MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS,
   MONITORING_ORCHESTRATOR_MAX_EVENTS: process.env.MONITORING_ORCHESTRATOR_MAX_EVENTS,
@@ -382,6 +384,8 @@ export const serverEnv = {
     parsed.data.MONITORING_COMPRASGOV_CLOUD_REST_BASE_URL,
   monitoringComprasGovCloudToken:
     parsed.data.MONITORING_COMPRASGOV_CLOUD_TOKEN || undefined,
+  monitoringComprasGovProxyList:
+    parsed.data.MONITORING_COMPRASGOV_PROXY_LIST || undefined,
   monitoringComprasGovCloudSessionTtlMs:
     parsed.data.MONITORING_COMPRASGOV_CLOUD_SESSION_TTL_MS,
   monitoringWhatsappProvider: parsed.data.MONITORING_WHATSAPP_PROVIDER,

@@ -63,12 +63,97 @@ type CloudSessionInternalState = {
   navigationHandle?: ReturnType<typeof setInterval>;
   cleanupAt?: number;
   finalizing?: boolean;
+  proxy?: ParsedProxy;
 };
 
 type CloudBrowserConfig = {
   baseUrl: string;
   token: string;
 };
+
+type ParsedProxy = {
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+};
+
+function parseProxyList(raw: string): ParsedProxy[] {
+  const trimmed = raw.trim();
+
+  // Format: JSON array [{"ip_address": "...", "port": ..., "username"?: "...", "password"?: "..."}]
+  if (trimmed.startsWith("[")) {
+    try {
+      const arr = JSON.parse(trimmed) as Array<Record<string, unknown>>;
+      const proxies: ParsedProxy[] = [];
+      for (const item of arr) {
+        const host = (item.ip_address ?? item.host ?? item.ip ?? "") as string;
+        const port = typeof item.port === "number" ? item.port : parseInt(String(item.port), 10);
+        const username = (item.username ?? item.user ?? "") as string;
+        const password = (item.password ?? item.pass ?? "") as string;
+        if (host && port > 0 && !isNaN(port)) {
+          proxies.push({
+            host: host.trim(),
+            port,
+            username: username.trim() || undefined,
+            password: password.trim() || undefined
+          });
+        }
+      }
+      return proxies;
+    } catch {
+      // fall through to line-based parsing
+    }
+  }
+
+  const lines = raw
+    .split(/[\n,]+/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const proxies: ParsedProxy[] = [];
+
+  for (const line of lines) {
+    // Format: http://user:pass@host:port or socks5://user:pass@host:port
+    if (/^https?:\/\//i.test(line) || /^socks[45]?:\/\//i.test(line)) {
+      try {
+        const parsed = new URL(line);
+        const host = parsed.hostname;
+        const port = parsed.port ? parseInt(parsed.port, 10) : 80;
+        const username = parsed.username ? decodeURIComponent(parsed.username) : undefined;
+        const password = parsed.password ? decodeURIComponent(parsed.password) : undefined;
+        if (host && port > 0) {
+          proxies.push({ host, port, username: username || undefined, password: password || undefined });
+        }
+      } catch {
+        // skip invalid
+      }
+      continue;
+    }
+
+    // Format: host:port:user:pass or host:port
+    const parts = line.split(":");
+    if (parts.length >= 2) {
+      const host = parts[0].trim();
+      const port = parseInt(parts[1], 10);
+      const username = parts[2]?.trim() || undefined;
+      const password = parts[3]?.trim() || undefined;
+      if (host && port > 0 && !isNaN(port)) {
+        proxies.push({ host, port, username, password });
+      }
+    }
+  }
+
+  return proxies;
+}
+
+function pickRandomProxy(): ParsedProxy | null {
+  const raw = serverEnv.monitoringComprasGovProxyList;
+  if (!raw) return null;
+  const list = parseProxyList(raw);
+  if (list.length === 0) return null;
+  return list[Math.floor(Math.random() * list.length)];
+}
 
 const sessionsById = new Map<string, CloudSessionInternalState>();
 const sessionIdByUserId = new Map<string, string>();
@@ -320,6 +405,7 @@ async function requestBrowserlessSession(input: {
   userId: string;
   ttlMs: number;
   cloudConfig: CloudBrowserConfig;
+  proxy?: ParsedProxy;
 }) {
   const baseUrl = input.cloudConfig.baseUrl.replace(/\/+$/, "");
   let parsedBase: URL;
@@ -354,10 +440,19 @@ async function requestBrowserlessSession(input: {
     )
   );
 
+  const proxyParam = input.proxy
+    ? `&--proxy-server=${encodeURIComponent(`${input.proxy.host}:${input.proxy.port}`)}`
+    : "";
+
+  const stealthParams =
+    "&--disable-blink-features=AutomationControlled" +
+    "&--disable-features=IsolateOrigins,site-per-process" +
+    "&--flag-switches-begin&--flag-switches-end";
+
   const connectCandidates = Array.from(
     new Set([
-      ...candidateBases.map((base) => `${base}?token=${token}`),
-      ...candidateBases.map((base) => `${base}/?token=${token}`)
+      ...candidateBases.map((base) => `${base}?token=${token}${proxyParam}${stealthParams}`),
+      ...candidateBases.map((base) => `${base}/?token=${token}${proxyParam}${stealthParams}`)
     ])
   );
 
@@ -366,7 +461,8 @@ async function requestBrowserlessSession(input: {
     ttlMs: input.ttlMs,
     host: parsedBase.host,
     basePath: normalizedPath || "/",
-    candidates: connectCandidates.length
+    candidates: connectCandidates.length,
+    proxy: input.proxy ? `${input.proxy.host}:${input.proxy.port}` : null
   });
 
   return {
@@ -770,6 +866,8 @@ export async function startComprasGovCloudSession(input: {
   const expiresAt = new Date(createdAt.getTime() + ttlMs);
   const sessionId = randomUUID();
 
+  const selectedProxy = pickRandomProxy();
+
   const state: CloudSessionInternalState = {
     id: sessionId,
     userId: input.userId,
@@ -777,7 +875,8 @@ export async function startComprasGovCloudSession(input: {
     loginUrl: "",
     createdAt: createdAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
-    baseUrl: DEFAULT_COMPRAS_GOV_BASE_URL
+    baseUrl: DEFAULT_COMPRAS_GOV_BASE_URL,
+    proxy: selectedProxy ?? undefined
   };
 
   sessionsById.set(state.id, state);
@@ -787,16 +886,59 @@ export async function startComprasGovCloudSession(input: {
     const remote = await requestBrowserlessSession({
       userId: input.userId,
       ttlMs,
-      cloudConfig
+      cloudConfig,
+      proxy: selectedProxy ?? undefined
     });
 
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
     await page.setViewport({ width: 1280, height: 720 });
+    await page.setUserAgent(
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    );
     await page.evaluateOnNewDocument(() => {
+      // Remove automation flag
       Object.defineProperty(navigator, "webdriver", { get: () => undefined });
+
+      // Add chrome runtime (missing in headless)
+      const win = window as unknown as Record<string, unknown>;
+      if (!win.chrome) {
+        win.chrome = { runtime: {} };
+      }
+
+      // Realistic languages
+      Object.defineProperty(navigator, "languages", {
+        get: () => ["pt-BR", "pt", "en-US", "en"]
+      });
+
+      // Non-zero plugins (headless has 0)
+      Object.defineProperty(navigator, "plugins", {
+        get: () => ({ length: 3 })
+      });
+
+      // Remove CDP injection markers
+      const toDelete = Object.keys(window).filter((k) => k.startsWith("cdc_"));
+      for (const k of toDelete) {
+        try {
+          delete win[k];
+        } catch {
+          // ignore
+        }
+      }
     });
+
+    if (selectedProxy?.username && selectedProxy.password) {
+      await page.authenticate({
+        username: selectedProxy.username,
+        password: selectedProxy.password
+      });
+      cloudSessionLogger.info("Proxy authentication set.", {
+        sessionId,
+        proxyHost: selectedProxy.host,
+        proxyPort: selectedProxy.port
+      });
+    }
 
     // The live URL is our own viewer page that streams screenshots from Puppeteer
     const liveURL = `/cloud-session/${state.id}`;
