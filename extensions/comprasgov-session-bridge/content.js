@@ -1,5 +1,7 @@
 const BRIDGE_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CAPTURE_REQUEST";
 const BRIDGE_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CAPTURE_RESPONSE";
+const BRIDGE_PING_REQUEST = "LICITACHECK_COMPRASGOV_PING_REQUEST";
+const BRIDGE_PING_RESPONSE = "LICITACHECK_COMPRASGOV_PING_RESPONSE";
 
 function postToPage(payload) {
   window.postMessage(payload, "*");
@@ -12,6 +14,15 @@ window.addEventListener("message", (event) => {
 
   const data = event.data;
   if (!data || typeof data !== "object") {
+    return;
+  }
+
+  if (data.type === BRIDGE_PING_REQUEST && typeof data.requestId === "string") {
+    postToPage({
+      type: BRIDGE_PING_RESPONSE,
+      requestId: data.requestId,
+      ok: true
+    });
     return;
   }
 
