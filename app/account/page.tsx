@@ -31,6 +31,11 @@ const SUBSCRIPTION_STATUS_LABELS = {
   CANCELED: "Cancelado"
 } as const;
 
+function getSubscriptionStatusLabel(status: unknown) {
+  const key = String(status ?? "").trim().toUpperCase() as keyof typeof SUBSCRIPTION_STATUS_LABELS;
+  return SUBSCRIPTION_STATUS_LABELS[key] ?? SUBSCRIPTION_STATUS_LABELS.ACTIVE;
+}
+
 export default async function AccountPage() {
   const user = await requireCurrentUser();
   const businessProfile = await prisma.userBusinessProfile.findUnique({
@@ -128,7 +133,7 @@ export default async function AccountPage() {
                     <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">{subscription.plan.name}</h3>
                   </div>
                   <Badge variant="success">
-                    {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
+                    {getSubscriptionStatusLabel(subscription.status)}
                   </Badge>
                 </div>
                 <p className="mt-2 text-sm text-[#475467]">
