@@ -677,70 +677,74 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<bo
       pageUrl
     });
 
-    cloudSessionLogger.info("2captcha: submitting via legacy POST form API", {
+    cloudSessionLogger.info("CapSolver: submitting hCaptcha task...", {
       sessionId,
       keyPrefix: apiKey.slice(0, 6),
       sitekey,
       pageUrl
     });
 
-    // Legacy form-encoded POST — works on all 2captcha plans, avoids JSON API plan restrictions
-    const submitParams = new URLSearchParams({
-      key: apiKey,
-      method: "hcaptcha",
-      sitekey,
-      pageurl: pageUrl,
-      json: "1"
-    });
-
-    const submitRes = await fetch("https://2captcha.com/in.php", {
+    // CapSolver — supports hCaptcha Enterprise (2captcha does NOT support hCaptcha)
+    const createRes = await fetch("https://api.capsolver.com/createTask", {
       method: "POST",
-      body: submitParams
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientKey: apiKey,
+        task: {
+          type: "HCaptchaTaskProxyLess",
+          websiteURL: pageUrl,
+          websiteKey: sitekey,
+          enterprisePayload: {}
+        }
+      })
     });
 
-    const submitText = await submitRes.text();
-    let submitData: { status: number; request: string };
+    const createText = await createRes.text();
+    let createData: { errorId: number; errorCode?: string; taskId?: string };
     try {
-      submitData = JSON.parse(submitText) as typeof submitData;
+      createData = JSON.parse(createText) as typeof createData;
     } catch {
-      cloudSessionLogger.warn("2captcha: non-JSON response on submit.", { sessionId, body: submitText.slice(0, 200) });
+      cloudSessionLogger.warn("CapSolver: non-JSON response on createTask.", { sessionId, body: createText.slice(0, 200) });
       return false;
     }
 
-    if (submitData.status !== 1) {
-      cloudSessionLogger.warn("2captcha submission failed.", { sessionId, error: submitData.request, full: submitData });
+    if (createData.errorId !== 0 || !createData.taskId) {
+      cloudSessionLogger.warn("CapSolver: createTask failed.", { sessionId, errorCode: createData.errorCode, full: createData });
       return false;
     }
 
-    const taskId = submitData.request;
-    cloudSessionLogger.info("2captcha task created, polling...", { sessionId, taskId });
+    const taskId = createData.taskId;
+    cloudSessionLogger.info("CapSolver: task created, polling...", { sessionId, taskId });
 
     for (let i = 0; i < 24; i++) {
       await new Promise<void>((resolve) => setTimeout(resolve, 5_000));
 
-      const resultParams = new URLSearchParams({
-        key: apiKey,
-        action: "get",
-        id: taskId,
-        json: "1"
-      });
-
-      const resultRes = await fetch("https://2captcha.com/res.php", {
+      const resultRes = await fetch("https://api.capsolver.com/getTaskResult", {
         method: "POST",
-        body: resultParams
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientKey: apiKey, taskId })
       });
 
       const resultText = await resultRes.text();
-      let resultData: { status: number; request: string };
+      let resultData: { errorId: number; errorCode?: string; status: string; solution?: { gRecaptchaResponse?: string } };
       try {
         resultData = JSON.parse(resultText) as typeof resultData;
       } catch {
-        cloudSessionLogger.warn("2captcha: non-JSON on poll.", { sessionId, body: resultText.slice(0, 100) });
+        cloudSessionLogger.warn("CapSolver: non-JSON on poll.", { sessionId, body: resultText.slice(0, 100) });
         continue;
       }
 
-      if (resultData.status === 1) {
-        const token = resultData.request;
+      if (resultData.errorId !== 0) {
+        cloudSessionLogger.warn("CapSolver: poll error.", { sessionId, errorCode: resultData.errorCode });
+        return false;
+      }
+
+      if (resultData.status === "ready") {
+        const token = resultData.solution?.gRecaptchaResponse;
+        if (!token) {
+          cloudSessionLogger.warn("CapSolver: solution missing gRecaptchaResponse.", { sessionId });
+          return false;
+        }
         await page.evaluate((t) => {
           document
             .querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]')
@@ -750,16 +754,11 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<bo
               el.dispatchEvent(new Event("change", { bubbles: true }));
             });
         }, token);
-        cloudSessionLogger.info("hCaptcha solved and token injected.", { sessionId });
+        cloudSessionLogger.info("hCaptcha solved and token injected via CapSolver.", { sessionId });
         return true;
       }
 
-      if (resultData.request !== "CAPCHA_NOT_READY") {
-        cloudSessionLogger.warn("2captcha poll error.", { sessionId, error: resultData.request });
-        return false;
-      }
-
-      cloudSessionLogger.info(`2captcha: not ready, poll ${i + 1}/24.`, { sessionId });
+      cloudSessionLogger.info(`CapSolver: not ready, poll ${i + 1}/24.`, { sessionId });
     }
 
     cloudSessionLogger.warn("2captcha timed out after 2 minutes.", { sessionId });
@@ -866,8 +865,8 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
       if (!submitted) await page.keyboard.press("Enter");
     } else {
       cloudSessionLogger.warn(
-        "Gov.br: captcha NOT solved by 2captcha — waiting for manual user interaction. " +
-          "Check MONITORING_CAPTCHA_API_KEY and 2captcha balance.",
+        "Gov.br: captcha NOT solved by CapSolver — waiting for manual user interaction. " +
+          "Check MONITORING_CAPTCHA_API_KEY (CapSolver key) and CapSolver balance.",
         { sessionId }
       );
     }
