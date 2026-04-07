@@ -15,7 +15,11 @@ const cloudSessionLogger = logger.child({
 });
 
 const DEFAULT_COMPRAS_GOV_BASE_URL = "https://cnetmobile.estaleiro.serpro.gov.br";
-const DEFAULT_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+// Navigate directly to Gov.br SSO authorize URL — skips the Compras.gov landing page
+const DEFAULT_LOGIN_URL =
+  "https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br" +
+  "&scope=openid+profile+email+phone+govbr_confiabilidades&state=F" +
+  "&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp";
 const STATUS_RETENTION_MS = 15 * 60 * 1000;
 
 type CloudSessionStatus = "PENDING_LOGIN" | "CAPTURED" | "FAILED" | "EXPIRED" | "CANCELED";
