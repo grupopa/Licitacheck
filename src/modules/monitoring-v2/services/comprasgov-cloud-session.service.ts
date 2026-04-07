@@ -812,7 +812,7 @@ export async function startComprasGovCloudSession(input: {
     const browser = await connectToRemoteBrowserWithFallback(remote.connectCandidates);
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
-    const cdp = await page.createCDPSession();
+    const cdp = await browser.target().createCDPSession();
 
     const browserlessCdp = cdp as unknown as CdpSendLike;
     const liveResult = (await browserlessCdp.send("Browserless.liveURL", {
