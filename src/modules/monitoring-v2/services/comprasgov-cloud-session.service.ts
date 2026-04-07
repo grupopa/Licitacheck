@@ -794,6 +794,9 @@ export async function startComprasGovCloudSession(input: {
     const existingPages = await browser.pages();
     const page = existingPages[0] ?? (await browser.newPage());
     await page.setViewport({ width: 1280, height: 720 });
+    await page.evaluateOnNewDocument(() => {
+      Object.defineProperty(navigator, "webdriver", { get: () => undefined });
+    });
 
     // The live URL is our own viewer page that streams screenshots from Puppeteer
     const liveURL = `/cloud-session/${state.id}`;
