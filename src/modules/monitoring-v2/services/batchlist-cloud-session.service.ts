@@ -491,8 +491,8 @@ function parseCapturePayload(input: {
 
   const lowerUrl = input.requestUrl.toLowerCase();
   const isSignificantRequest =
-    lowerUrl.includes("/batchlist/") ||
-    lowerUrl.includes("/signalr/") ||
+    lowerUrl.includes("/batchlist") ||
+    lowerUrl.includes("/signalr") ||
     lowerUrl.includes("/home/") ||
     lowerUrl.includes("/processos") ||
     lowerUrl.includes("/notificacoes") ||
