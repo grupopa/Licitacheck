@@ -22,13 +22,21 @@ function ensureEnabled() {
 
 export const dynamic = "force-dynamic";
 
+const postSchema = z.object({
+  cpf: z.string().trim().optional(),
+  password: z.string().trim().optional()
+});
+
 export async function POST(request: Request) {
   try {
     ensureEnabled();
     const user = await requireCurrentUserForApi(request);
+    const body = postSchema.parse(await request.json().catch(() => ({})));
 
     const result = await startComprasGovCloudSession({
-      userId: user.id
+      userId: user.id,
+      credentials:
+        body.cpf && body.password ? { cpf: body.cpf, password: body.password } : undefined
     });
 
     return NextResponse.json(

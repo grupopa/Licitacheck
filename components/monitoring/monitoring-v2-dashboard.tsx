@@ -706,11 +706,16 @@ export function MonitoringV2Dashboard() {
         headers: {
           "Content-Type": "application/json"
         },
-        body: isBatchListPortal ? JSON.stringify({
-          portal: normalizedPortalId,
-          email: connectionForm.portalEmail.trim() || undefined,
-          password: connectionForm.portalPassword.trim() || undefined
-        }) : undefined
+        body: isBatchListPortal
+          ? JSON.stringify({
+              portal: normalizedPortalId,
+              email: connectionForm.portalEmail.trim() || undefined,
+              password: connectionForm.portalPassword.trim() || undefined
+            })
+          : JSON.stringify({
+              cpf: connectionForm.portalEmail.trim() || undefined,
+              password: connectionForm.portalPassword.trim() || undefined
+            })
       }, 60_000);
 
       const sessionPayload = (await sessionResponse.json().catch(() => null)) as
@@ -1759,16 +1764,33 @@ export function MonitoringV2Dashboard() {
               ) : null}
               {isComprasGovPortalSelected && connectionForm.provider !== "EMAIL" ? (
                 <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br</p>
                   <p className="mt-1 text-sm text-[#065F46]">
-                    Abra o pop-up e faça o login Gov.br. A conexão será validada automaticamente.
+                    Informe seu CPF e senha do Gov.br para login automático. O CAPTCHA será resolvido automaticamente.
                   </p>
-                  <p className="mt-1 text-xs text-[#047857]">
-                    A senha do Gov.br não é salva na plataforma. Só usamos dados mínimos da sessão para o monitoramento.
-                  </p>
-                  <p className="mt-1 text-xs text-[#047857]">
-                    Palavras-chave padrão já ativas: CNPJ e nome da empresa.
-                  </p>
+                  <div className="mt-3 flex flex-col gap-2">
+                    <input
+                      type="text"
+                      placeholder="CPF (somente números)"
+                      inputMode="numeric"
+                      maxLength={14}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      value={connectionForm.portalEmail}
+                      onChange={e => setConnectionForm(f => ({ ...f, portalEmail: e.target.value }))}
+                      autoComplete="off"
+                    />
+                    <input
+                      type="password"
+                      placeholder="Senha do Gov.br"
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
+                      value={connectionForm.portalPassword}
+                      onChange={e => setConnectionForm(f => ({ ...f, portalPassword: e.target.value }))}
+                      autoComplete="new-password"
+                    />
+                    <p className="text-xs text-[#047857]">
+                      As credenciais são usadas apenas na sessão de login e não ficam armazenadas.
+                    </p>
+                  </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       type="button"
@@ -1780,11 +1802,11 @@ export function MonitoringV2Dashboard() {
                         ? "Preparando sessão..."
                         : isLoginPopupOpen
                           ? "Sessão aberta..."
-                          : "Abrir login Gov.br"}
+                          : "Conectar Gov.br"}
                     </button>
                   </div>
                   <p className="mt-2 text-xs text-[#047857]">
-                    Depois do login, a janela fecha sozinha e o monitoramento segue ativo em segundo plano.
+                    O login será feito automaticamente. Se tiver múltiplas empresas, escolha na janela que abre.
                   </p>
                 </div>
               ) : null}

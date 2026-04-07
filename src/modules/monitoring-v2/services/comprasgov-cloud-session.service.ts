@@ -64,6 +64,7 @@ type CloudSessionInternalState = {
   cleanupAt?: number;
   finalizing?: boolean;
   proxy?: ParsedProxy;
+  credentials?: { cpf: string; password: string };
 };
 
 type CloudBrowserConfig = {
@@ -708,6 +709,107 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<vo
   }
 }
 
+async function handleGovBrPage(page: Page, session: CloudSessionInternalState): Promise<void> {
+  const url = page.url();
+  const sessionId = session.id;
+
+  // Only act on Gov.br SSO pages
+  if (!url.includes("acesso.gov.br")) {
+    // Still try to solve any generic captcha (e.g. on Compras.gov itself)
+    await solveHCaptchaIfPresent(page, sessionId);
+    return;
+  }
+
+  await new Promise<void>((r) => setTimeout(r, 800));
+
+  // --- Password step ---
+  const passwordField = await page.$('input[type="password"], input#password, input[name="password"]');
+  if (passwordField) {
+    if (session.credentials) {
+      cloudSessionLogger.info("Gov.br: password page, auto-filling.", { sessionId });
+      await passwordField.click({ clickCount: 3 });
+      await passwordField.type(session.credentials.password, { delay: 50 });
+      await new Promise<void>((r) => setTimeout(r, 300));
+      const submitted = await page.evaluate(() => {
+        const btn = document.querySelector<HTMLButtonElement>("button[type='submit']");
+        if (btn) { btn.click(); return true; }
+        return false;
+      });
+      if (!submitted) await page.keyboard.press("Enter");
+      cloudSessionLogger.info("Gov.br: password submitted.", { sessionId });
+    }
+    return;
+  }
+
+  // --- CPF step ---
+  const cpfField = await page.$('input#account, input[name="account"], input[autocomplete="username"]');
+  if (cpfField) {
+    if (session.credentials) {
+      cloudSessionLogger.info("Gov.br: CPF page, auto-filling.", { sessionId });
+      await cpfField.click({ clickCount: 3 });
+      await cpfField.type(session.credentials.cpf.replace(/\D/g, ""), { delay: 50 });
+      await new Promise<void>((r) => setTimeout(r, 300));
+    }
+
+    // Solve captcha (helps even when user fills CPF manually)
+    await solveHCaptchaIfPresent(page, sessionId);
+
+    if (session.credentials) {
+      cloudSessionLogger.info("Gov.br: captcha solved, submitting CPF form.", { sessionId });
+      const submitted = await page.evaluate(() => {
+        const btn = document.querySelector<HTMLButtonElement>("button[type='submit']");
+        if (btn) { btn.click(); return true; }
+        return false;
+      });
+      if (!submitted) await page.keyboard.press("Enter");
+    }
+    return;
+  }
+
+  // --- Fallback: solve any captcha on other Gov.br steps ---
+  await solveHCaptchaIfPresent(page, sessionId);
+}
+
+async function handleComprasGovCompanySelection(page: Page, sessionId: string): Promise<void> {
+  const url = page.url();
+  if (!url.includes("comprasnet.gov.br") && !url.includes("compras.gov.br")) return;
+
+  await new Promise<void>((r) => setTimeout(r, 1_000));
+
+  // Dump clickable company-like elements to logs for selector discovery
+  const candidates = await page.evaluate(() => {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>(
+        "button, a, tr[onclick], td[onclick], [role='button'], [role='row'], .empresa, .fornecedor, .perfil, li"
+      )
+    )
+      .filter((el) => {
+        const txt = (el.textContent ?? "").trim();
+        return txt.length > 3 && txt.length < 120 && !/continuar|voltar|sair|logout/i.test(txt);
+      })
+      .slice(0, 20)
+      .map((el) => ({
+        tag: el.tagName,
+        text: el.textContent?.trim().slice(0, 80) ?? "",
+        cls: el.className?.toString().slice(0, 60) ?? "",
+        href: (el as HTMLAnchorElement).href ?? ""
+      }));
+  });
+
+  cloudSessionLogger.info("Compras.gov: company selection candidates.", { sessionId, candidates });
+
+  if (candidates.length === 1) {
+    cloudSessionLogger.info("Compras.gov: single company, auto-selecting.", { sessionId });
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLElement>(
+        "button, a, tr[onclick], td[onclick], [role='button'], .empresa, .fornecedor, li"
+      );
+      el?.click();
+    });
+  }
+  // If multiple → user picks via interactive session
+}
+
 async function attachSessionAutomation(session: CloudSessionInternalState) {
   const page = session.page;
   if (!page) {
@@ -723,10 +825,13 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
 
   page.on("request", onRequest);
 
-  // Auto-solve hCaptcha on every main-frame navigation (Gov.br shows it on multiple steps)
   page.on("framenavigated", (frame) => {
-    if (frame === page.mainFrame()) {
-      void solveHCaptchaIfPresent(page, session.id);
+    if (frame !== page.mainFrame()) return;
+    const url = frame.url();
+    if (url.includes("acesso.gov.br")) {
+      void handleGovBrPage(page, session);
+    } else if (url.includes("comprasnet.gov.br") || url.includes("compras.gov.br")) {
+      void handleComprasGovCompanySelection(page, session.id);
     }
   });
 
@@ -924,6 +1029,7 @@ async function connectToRemoteBrowserWithFallback(connectCandidates: string[]) {
 
 export async function startComprasGovCloudSession(input: {
   userId: string;
+  credentials?: { cpf: string; password: string };
 }) {
   ensureCloudSessionEnabled();
   const cloudConfig = resolveCloudBrowserConfig();
@@ -954,7 +1060,8 @@ export async function startComprasGovCloudSession(input: {
     createdAt: createdAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
     baseUrl: DEFAULT_COMPRAS_GOV_BASE_URL,
-    proxy: selectedProxy ?? undefined
+    proxy: selectedProxy ?? undefined,
+    credentials: input.credentials
   };
 
   sessionsById.set(state.id, state);

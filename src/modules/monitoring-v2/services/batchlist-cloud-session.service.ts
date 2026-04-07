@@ -825,6 +825,55 @@ async function autoFillLoginForm(
   batchListCloudLogger.info("Auto-login: form submitted.", { portal });
 }
 
+async function handleProfileSelection(page: Page, portal: string): Promise<void> {
+  await new Promise<void>((r) => setTimeout(r, 1_200));
+
+  // Dump candidate elements to logs so we can discover real selectors
+  const candidates = await page.evaluate(() => {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>(
+        "button, a, [role='button'], [role='option'], tr[onclick], td[onclick], li, .perfil, .profile, .empresa, .company"
+      )
+    )
+      .filter((el) => {
+        const txt = (el.textContent ?? "").trim();
+        return txt.length > 2 && txt.length < 100 &&
+          !/continuar|voltar|sair|logout|login|entrar|home|inicio/i.test(txt);
+      })
+      .slice(0, 20)
+      .map((el) => ({
+        tag: el.tagName,
+        text: el.textContent?.trim().slice(0, 80) ?? "",
+        cls: el.className?.toString().slice(0, 60) ?? ""
+      }));
+  });
+
+  batchListCloudLogger.info("Profile selection: candidate elements found.", {
+    portal,
+    count: candidates.length,
+    candidates
+  });
+
+  // Known BLL/BNC selectors (refine after first test)
+  const profileSelector =
+    "a.perfil-item, button.perfil-item, [data-perfil], " +
+    ".list-group-item, .profile-card, .user-profile, " +
+    "tr.perfil-row td:first-child, td.profile-name";
+
+  const profileItems = await page.$$(profileSelector);
+
+  if (profileItems.length === 1) {
+    batchListCloudLogger.info("Profile selection: single profile, auto-selecting.", { portal });
+    await profileItems[0].click().catch(() => null);
+  } else if (profileItems.length > 1) {
+    batchListCloudLogger.info("Profile selection: multiple profiles, waiting for user to pick.", {
+      portal,
+      count: profileItems.length
+    });
+    // Session stays interactive — user clicks manually
+  }
+}
+
 async function attachSessionAutomation(session: CloudSessionInternalState) {
   const page = session.page;
   const browser = session.browser;
@@ -885,16 +934,19 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
     })();
   });
 
-  // Auto-login if credentials were provided
-  if (session.credentials) {
-    const { email, password } = session.credentials;
-    page.on("framenavigated", (frame) => {
-      if (frame !== page.mainFrame()) return;
-      const url = frame.url().toLowerCase();
-      if (!url.includes("/home/login") && !url.includes("/account/login")) return;
+  // Auto-login + profile selection
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
+    const url = frame.url().toLowerCase();
+
+    // Auto-fill login form when on login page
+    if (
+      session.credentials &&
+      (url.includes("/home/login") || url.includes("/account/login"))
+    ) {
       void (async () => {
         try {
-          await autoFillLoginForm(page, email, password, session.portal);
+          await autoFillLoginForm(page, session.credentials!.email, session.credentials!.password, session.portal);
         } catch (err) {
           batchListCloudLogger.warn("Auto-login failed, user must login manually.", {
             error: String(err),
@@ -902,8 +954,14 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
           });
         }
       })();
-    });
-  }
+      return;
+    }
+
+    // Handle profile/company selection screen after login
+    if (!url.includes("/home/login") && !url.includes("/account/login")) {
+      void handleProfileSelection(page, session.portal);
+    }
+  });
 
   await page.goto(session.entryLoginUrl, {
     waitUntil: "domcontentloaded",
