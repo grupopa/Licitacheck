@@ -494,9 +494,10 @@ function parseCapturePayload(input: {
   const isSignificantRequest =
     lowerUrl.includes("/batchlist") ||
     lowerUrl.includes("/signalr") ||
-    lowerUrl.includes("/home/") ||
+    lowerUrl.includes("/home") ||
     lowerUrl.includes("/processos") ||
     lowerUrl.includes("/notificacoes") ||
+    lowerUrl.includes("/dashboard") ||
     lowerUrl.includes("/api/");
 
   if (!isSignificantRequest) {
@@ -544,6 +545,9 @@ async function tryCaptureFromRequest(input: {
     return;
   }
 
+  // Mark CAPTURED immediately to prevent concurrent requests from triggering a second save
+  input.session.status = "CAPTURED";
+
   try {
     await saveBatchListPortalSessionCapture({
       userId: input.session.userId,
@@ -554,8 +558,6 @@ async function tryCaptureFromRequest(input: {
       cookie: captureData.cookie,
       captchaToken: captureData.captchaToken
     });
-
-    input.session.status = "CAPTURED";
 
     await runMonitoringOrchestrator({
       userId: input.session.userId,
@@ -574,12 +576,134 @@ async function tryCaptureFromRequest(input: {
 
     await finalizeSession(input.session, "capture-success");
   } catch (error) {
-    await markSessionFailed(input.session, {
-      status: "FAILED",
-      reason: "capture-persist-error",
-      error: error instanceof Error ? error.message : "Falha ao salvar sessão do portal."
+    // Revert status so next significant request can retry
+    if (input.session.status === "CAPTURED") {
+      input.session.status = "PENDING_LOGIN";
+    }
+    batchListCloudLogger.error("Failed to save BatchList portal session capture.", {
+      sessionId: input.session.id,
+      portal: input.session.portal,
+      error: error instanceof Error ? error.message : String(error)
     });
   }
+}
+
+async function findDigitButtonRect(
+  page: Page,
+  digit: string
+): Promise<{ x: number; y: number } | null> {
+  return page.evaluate((d: string) => {
+    const DIGIT_BTN_SELECTORS = [
+      "button",
+      "a",
+      "[role='button']",
+      "input[type='button']",
+      "li",
+      ".btn",
+      "td",
+      "span",
+      "div"
+    ];
+    const candidates = Array.from(
+      document.querySelectorAll<HTMLElement>(DIGIT_BTN_SELECTORS.join(", "))
+    );
+    for (const el of candidates) {
+      const text = el.textContent ?? "";
+      // Extract individual digit chars — buttons show pairs like "7 ou 3"
+      const digits: string[] = Array.from(text.match(/\d/g) ?? []);
+      // Must contain exactly 2 digits (pair buttons) or 1 digit (single-digit button)
+      if (digits.length < 1 || digits.length > 3) continue;
+      if (!digits.includes(d)) continue;
+      // Make sure it's visible and inside the viewport
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) continue;
+      return {
+        x: Math.round(rect.left + rect.width / 2),
+        y: Math.round(rect.top + rect.height / 2)
+      };
+    }
+    return null;
+  }, digit);
+}
+
+async function autoFillLoginForm(
+  page: Page,
+  email: string,
+  password: string,
+  portal: string
+): Promise<void> {
+  batchListCloudLogger.info("Auto-login: login page detected, filling form.", { portal });
+
+  // Wait for and fill email field
+  await page.waitForSelector(
+    'input[type="email"], input[name="email"], input[id="email"]',
+    { timeout: 8_000 }
+  );
+  await new Promise(r => setTimeout(r, 400));
+
+  const emailEl = await page.$(
+    'input[type="email"], input[name="email"], input[id="email"]'
+  );
+  if (emailEl) {
+    // Triple-click to select existing text, then type
+    await emailEl.click({ clickCount: 3 });
+    await emailEl.type(email, { delay: 40 });
+    // Trigger change event for framework two-way binding
+    await page.evaluate((sel: string) => {
+      const el = document.querySelector<HTMLInputElement>(sel);
+      if (el) {
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }, 'input[type="email"], input[name="email"], input[id="email"]');
+  }
+
+  batchListCloudLogger.info("Auto-login: email filled, waiting for digit buttons.", { portal });
+  await new Promise(r => setTimeout(r, 1000));
+
+  // Debug dump — log all small elements with 1-3 digit chars in their text
+  const buttonDump = await page.evaluate(() => {
+    return Array.from(
+      document.querySelectorAll<HTMLElement>("button, a, [role='button'], li, td, span, div")
+    )
+      .filter(el => {
+        const digits: string[] = Array.from((el.textContent ?? "").match(/\d/g) ?? []);
+        return digits.length >= 1 && digits.length <= 3;
+      })
+      .slice(0, 60)
+      .map(el => ({
+        tag: el.tagName,
+        text: el.textContent?.trim().slice(0, 30) ?? "",
+        cls: el.className?.toString().slice(0, 40) ?? ""
+      }));
+  });
+  batchListCloudLogger.info("Auto-login: digit element dump", { portal, elements: buttonDump });
+
+  // Click digit buttons using real mouse events (better JS event compatibility)
+  for (const digit of password) {
+    const rect = await findDigitButtonRect(page, digit);
+    if (!rect) {
+      batchListCloudLogger.warn("Auto-login: digit button not found", { digit, portal });
+      return;
+    }
+    await page.mouse.click(rect.x, rect.y);
+    batchListCloudLogger.info("Auto-login: clicked digit button", { digit, portal, x: rect.x, y: rect.y });
+    await new Promise(r => setTimeout(r, 250));
+  }
+
+  // Submit form
+  const submitted = await page.evaluate(() => {
+    const btn = document.querySelector<HTMLButtonElement>(
+      "button[type='submit'], input[type='submit'], button.btn-login, button.btn-entrar"
+    );
+    if (btn) { btn.click(); return true; }
+    return false;
+  });
+  if (!submitted) {
+    // Fallback: press Enter on password area
+    await page.keyboard.press("Enter");
+  }
+  batchListCloudLogger.info("Auto-login: form submitted.", { portal });
 }
 
 async function attachSessionAutomation(session: CloudSessionInternalState) {
@@ -598,75 +722,7 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
 
   page.on("request", onRequest);
 
-  // If credentials were provided, auto-login after the login page loads
-  if (session.credentials) {
-    const { email, password } = session.credentials;
-    page.on("framenavigated", (frame) => {
-      if (frame !== page.mainFrame()) return;
-      const url = frame.url().toLowerCase();
-      if (!url.includes("/home/login") && !url.includes("/account/login")) return;
-      void (async () => {
-        try {
-          // Wait for email field
-          await page.waitForSelector('input[type="email"], input[name="email"], input[id="email"]', { timeout: 8_000 });
-          // Fill email
-          await page.evaluate((sel: string, val: string) => {
-            const el = document.querySelector<HTMLInputElement>(sel);
-            if (el) { el.value = val; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }
-          }, 'input[type="email"], input[name="email"], input[id="email"]', email);
-          // Wait a moment for buttons to render
-          await new Promise(r => setTimeout(r, 800));
-          // Read password digit buttons and click the ones matching each digit
-          for (const digit of password) {
-            const clicked = await page.evaluate((d: string) => {
-              const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button, input[type='button']"));
-              for (const btn of buttons) {
-                const text = btn.textContent?.replace(/\s+/g, "") ?? "";
-                // Buttons like "7ou3", "1ou5" etc
-                const digits = text.split(/ou|or|\|/).map(s => s.trim()).filter(Boolean);
-                if (digits.includes(d)) { btn.click(); return true; }
-              }
-              return false;
-            }, digit);
-            if (!clicked) {
-              batchListCloudLogger.warn("Auto-login: digit button not found", { digit });
-              return;
-            }
-            await new Promise(r => setTimeout(r, 150));
-          }
-          // Submit form
-          await page.evaluate(() => {
-            const btn = document.querySelector<HTMLButtonElement>("button[type='submit'], input[type='submit']");
-            if (btn) btn.click();
-          });
-          batchListCloudLogger.info("Auto-login submitted.", { portal: session.portal });
-        } catch (err) {
-          batchListCloudLogger.warn("Auto-login failed, user must login manually.", { error: String(err) });
-        }
-      })();
-    });
-  }
-
-  // Intercept new tabs/windows opened by the portal (window.open / target="_blank")
-  // and redirect the navigation to the current page instead
-  browser.on("targetcreated", (target) => {
-    if (session.status !== "PENDING_LOGIN") return;
-    void (async () => {
-      try {
-        const newPage = await target.page();
-        if (!newPage || newPage === page) return;
-        const url = newPage.url() || target.url();
-        await newPage.close().catch(() => null);
-        if (url && url !== "about:blank" && url.startsWith("http")) {
-          await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => null);
-        }
-      } catch {
-        // ignore
-      }
-    })();
-  });
-
-  // Override window.open to navigate in the same tab
+  // Override window.open to navigate in the same tab (must be set before goto)
   await page.evaluateOnNewDocument(() => {
     window.open = (url?: string | URL) => {
       if (url) {
@@ -675,6 +731,53 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
       return null;
     };
   });
+
+  // Intercept new tabs/windows (target="_blank" links that bypass window.open override)
+  browser.on("targetcreated", (target) => {
+    if (session.status !== "PENDING_LOGIN") return;
+    void (async () => {
+      try {
+        const newPage = await target.page();
+        if (!newPage || newPage === page) return;
+        // Wait for the new page to navigate away from about:blank
+        await Promise.race([
+          new Promise<void>(resolve => newPage.once("framenavigated", () => resolve())),
+          new Promise<void>(resolve => setTimeout(resolve, 3_000))
+        ]);
+        const url = newPage.url() || target.url();
+        await newPage.close().catch(() => null);
+        if (url && url !== "about:blank" && url.startsWith("http")) {
+          batchListCloudLogger.info("Auto-nav: redirecting new tab to main page.", {
+            url,
+            portal: session.portal
+          });
+          await page.goto(url, { waitUntil: "domcontentloaded", timeout: 20_000 }).catch(() => null);
+        }
+      } catch {
+        // ignore
+      }
+    })();
+  });
+
+  // Auto-login if credentials were provided
+  if (session.credentials) {
+    const { email, password } = session.credentials;
+    page.on("framenavigated", (frame) => {
+      if (frame !== page.mainFrame()) return;
+      const url = frame.url().toLowerCase();
+      if (!url.includes("/home/login") && !url.includes("/account/login")) return;
+      void (async () => {
+        try {
+          await autoFillLoginForm(page, email, password, session.portal);
+        } catch (err) {
+          batchListCloudLogger.warn("Auto-login failed, user must login manually.", {
+            error: String(err),
+            portal: session.portal
+          });
+        }
+      })();
+    });
+  }
 
   await page.goto(session.entryLoginUrl, {
     waitUntil: "domcontentloaded",
