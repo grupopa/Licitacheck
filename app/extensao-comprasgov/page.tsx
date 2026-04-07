@@ -4,6 +4,8 @@ const extensionStoreUrl =
   process.env.NEXT_PUBLIC_COMPRASGOV_EXTENSION_INSTALL_URL?.trim() || "";
 
 export default function ComprasGovExtensionGuidePage() {
+  const hasStoreInstall = Boolean(extensionStoreUrl);
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
@@ -11,11 +13,12 @@ export default function ComprasGovExtensionGuidePage() {
           ComprasGov
         </p>
         <h1 className="mt-2 text-3xl font-semibold text-[#0B0F1A]">
-          Instalação da extensão de monitoramento
+          Ativar monitoramento do ComprasGov
         </h1>
         <p className="mt-3 text-sm text-[#475467]">
-          Esta extensão é usada apenas para validar a sessão do ComprasGov no navegador local.
-          Não coleta senha do Gov.br e não captura dados financeiros.
+          Fluxo para cliente final: clique em instalar, faça login no Gov.br e pronto. A extensão
+          é usada apenas para validar a sessão do monitoramento, sem coletar senha ou dados
+          financeiros.
         </p>
 
         <div className="mt-6 space-y-4">
@@ -24,32 +27,48 @@ export default function ComprasGovExtensionGuidePage() {
               Passo 1
             </p>
             <p className="mt-1 text-sm text-[#065F46]">
-              Instale a extensão no Chrome/Edge.
+              Instale a extensão Licitacheck Session Bridge no Chrome/Edge (uma única vez).
             </p>
+            {hasStoreInstall ? (
+              <p className="mt-1 text-xs text-[#047857]">
+                O navegador abre a loja oficial. Clique em <strong>Adicionar</strong> e finalize.
+              </p>
+            ) : (
+              <p className="mt-1 text-xs text-[#047857]">
+                Se sua instalação for por pacote local, use o botão abaixo e siga o guia rápido.
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
-              {extensionStoreUrl ? (
+              {hasStoreInstall ? (
                 <a
                   href={extensionStoreUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
                 >
-                  Instalar pela loja
+                  Instalar extensão (1 clique)
                 </a>
               ) : (
                 <a
                   href="/downloads/comprasgov-session-bridge.zip"
                   className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46]"
                 >
-                  Baixar pacote da extensão
+                  Baixar extensão
                 </a>
               )}
             </div>
-            {!extensionStoreUrl ? (
-              <p className="mt-2 text-xs text-[#047857]">
-                Após baixar, extraia o arquivo `.zip`, abra `chrome://extensions` (ou
-                `edge://extensions`), ative Modo do desenvolvedor e use Carregar sem compactação.
-              </p>
+            {!hasStoreInstall ? (
+              <details className="mt-3 rounded-md border border-[#A7F3D0] bg-white p-3 text-xs text-[#047857]">
+                <summary className="cursor-pointer font-semibold">
+                  Precisa de ajuda? Ver instalação manual
+                </summary>
+                <ol className="mt-2 list-decimal space-y-1 pl-4">
+                  <li>Extraia o arquivo `.zip` para uma pasta.</li>
+                  <li>Abra `chrome://extensions` (ou `edge://extensions`).</li>
+                  <li>Ative `Modo do desenvolvedor`.</li>
+                  <li>Clique em `Carregar sem compactação` e selecione a pasta extraída.</li>
+                </ol>
+              </details>
             ) : null}
           </section>
 
@@ -58,8 +77,11 @@ export default function ComprasGovExtensionGuidePage() {
               Passo 2
             </p>
             <p className="mt-1 text-sm text-[#334155]">
-              Volte ao Licitacheck, abra o modal de conexão do ComprasGov e clique em
+              Volte ao Licitacheck, abra a tela de conexão do ComprasGov e clique em
               `Verificar extensão`.
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Quando aparecer <strong>Extensão ativa</strong>, siga para o próximo passo.
             </p>
           </section>
 
@@ -70,6 +92,9 @@ export default function ComprasGovExtensionGuidePage() {
             <p className="mt-1 text-sm text-[#334155]">
               Faça o login no Gov.br e clique em `Capturar sessão automática` para ativar o
               monitoramento.
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Pronto. Depois disso, o monitoramento segue automaticamente em segundo plano.
             </p>
           </section>
         </div>
