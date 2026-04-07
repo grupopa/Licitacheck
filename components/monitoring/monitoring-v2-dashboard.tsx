@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,15 @@ const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
 const FOCUSED_PORTAL_IDS = [COMPRAS_GOV_PORTAL_ID, "bll", "bnc"] as const;
 const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+const COMPRAS_GOV_EXTENSION_INSTALL_URL =
+  process.env.NEXT_PUBLIC_COMPRASGOV_EXTENSION_INSTALL_URL?.trim() ||
+  "/extensao-comprasgov";
+const COMPRAS_GOV_BRIDGE_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CAPTURE_REQUEST";
+const COMPRAS_GOV_BRIDGE_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CAPTURE_RESPONSE";
+const COMPRAS_GOV_BRIDGE_CAPTURE_TIMEOUT_MS = 15_000;
+const COMPRAS_GOV_BRIDGE_PING_REQUEST = "LICITACHECK_COMPRASGOV_PING_REQUEST";
+const COMPRAS_GOV_BRIDGE_PING_RESPONSE = "LICITACHECK_COMPRASGOV_PING_RESPONSE";
+const COMPRAS_GOV_BRIDGE_PING_TIMEOUT_MS = 2_500;
 const LOGIN_POPUP_FEATURES = (width: number, height: number, left: number, top: number) =>
   `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
 
@@ -132,6 +141,184 @@ type ComprasGovCloudSession = {
   };
 };
 
+type ComprasGovBridgeCapture = {
+  captchaToken: string;
+  baseUrl?: string;
+  referer?: string;
+  xVersionNumber?: string;
+  xDevicePlatform?: string;
+  sourceUrl?: string;
+};
+
+function buildBridgeRequestId() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `bridge-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function requestComprasGovBridgeCapture() {
+  return new Promise<ComprasGovBridgeCapture>((resolve, reject) => {
+    if (typeof window === "undefined") {
+      reject(new Error("Captura local indisponÃ­vel neste ambiente."));
+      return;
+    }
+
+    const requestId = buildBridgeRequestId();
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+    function cleanup() {
+      window.removeEventListener("message", onMessage);
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+        timeoutHandle = null;
+      }
+    }
+
+    function onMessage(event: MessageEvent) {
+      if (event.source !== window) {
+        return;
+      }
+
+      const data =
+        event.data && typeof event.data === "object"
+          ? (event.data as Record<string, unknown>)
+          : null;
+      if (!data) {
+        return;
+      }
+
+      if (
+        data.type !== COMPRAS_GOV_BRIDGE_CAPTURE_RESPONSE ||
+        data.requestId !== requestId
+      ) {
+        return;
+      }
+
+      cleanup();
+
+      if (!data.ok) {
+        reject(
+          new Error(
+            typeof data.error === "string" && data.error.trim()
+              ? data.error.trim()
+              : "NÃ£o foi possÃ­vel capturar a sessÃ£o do Compras.gov."
+          )
+        );
+        return;
+      }
+
+      const capture =
+        data.capture && typeof data.capture === "object"
+          ? (data.capture as Record<string, unknown>)
+          : null;
+      if (!capture) {
+        reject(new Error("A extensÃ£o nÃ£o retornou dados de sessÃ£o."));
+        return;
+      }
+
+      const captchaToken =
+        typeof capture.captchaToken === "string" ? capture.captchaToken.trim() : "";
+      if (!captchaToken) {
+        reject(new Error("Token de sessÃ£o invÃ¡lido retornado pela extensÃ£o."));
+        return;
+      }
+
+      resolve({
+        captchaToken,
+        baseUrl: typeof capture.baseUrl === "string" ? capture.baseUrl.trim() || undefined : undefined,
+        referer: typeof capture.referer === "string" ? capture.referer.trim() || undefined : undefined,
+        xVersionNumber:
+          typeof capture.xVersionNumber === "string"
+            ? capture.xVersionNumber.trim() || undefined
+            : undefined,
+        xDevicePlatform:
+          typeof capture.xDevicePlatform === "string"
+            ? capture.xDevicePlatform.trim() || undefined
+            : undefined,
+        sourceUrl:
+          typeof capture.sourceUrl === "string" ? capture.sourceUrl.trim() || undefined : undefined
+      });
+    }
+
+    window.addEventListener("message", onMessage);
+
+    timeoutHandle = setTimeout(() => {
+      cleanup();
+      reject(
+        new Error(
+          "A extensÃ£o local nÃ£o respondeu. Verifique se a extensÃ£o Licitacheck Session Bridge estÃ¡ instalada e ativa."
+        )
+      );
+    }, COMPRAS_GOV_BRIDGE_CAPTURE_TIMEOUT_MS);
+
+    window.postMessage(
+      {
+        type: COMPRAS_GOV_BRIDGE_CAPTURE_REQUEST,
+        requestId
+      },
+      "*"
+    );
+  });
+}
+
+function pingComprasGovBridge() {
+  return new Promise<boolean>((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+
+    const requestId = buildBridgeRequestId();
+    let resolved = false;
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+    function finish(value: boolean) {
+      if (resolved) {
+        return;
+      }
+      resolved = true;
+      window.removeEventListener("message", onMessage);
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+        timeoutHandle = null;
+      }
+      resolve(value);
+    }
+
+    function onMessage(event: MessageEvent) {
+      if (event.source !== window) {
+        return;
+      }
+
+      const data =
+        event.data && typeof event.data === "object"
+          ? (event.data as Record<string, unknown>)
+          : null;
+      if (!data) {
+        return;
+      }
+
+      if (data.type !== COMPRAS_GOV_BRIDGE_PING_RESPONSE || data.requestId !== requestId) {
+        return;
+      }
+
+      finish(Boolean(data.ok));
+    }
+
+    window.addEventListener("message", onMessage);
+    timeoutHandle = setTimeout(() => finish(false), COMPRAS_GOV_BRIDGE_PING_TIMEOUT_MS);
+
+    window.postMessage(
+      {
+        type: COMPRAS_GOV_BRIDGE_PING_REQUEST,
+        requestId
+      },
+      "*"
+    );
+  });
+}
+
 type ConnectionFormState = {
   provider: MonitoringProvider;
   portalId: string;
@@ -180,9 +367,9 @@ const defaultConnectionForm: ConnectionFormState = {
 
 const severityOptions: Array<{ value: "all" | MonitoringSeverity; label: string }> = [
   { value: "all", label: "Todas" },
-  { value: "critical", label: "Crítico" },
+  { value: "critical", label: "CrÃ­tico" },
   { value: "high", label: "Alto" },
-  { value: "medium", label: "Médio" },
+  { value: "medium", label: "MÃ©dio" },
   { value: "low", label: "Baixo" }
 ];
 
@@ -191,9 +378,9 @@ const priorityOptions: Array<{
   label: string;
 }> = [
   { value: "LOW", label: "Baixa" },
-  { value: "MEDIUM", label: "Média" },
+  { value: "MEDIUM", label: "MÃ©dia" },
   { value: "HIGH", label: "Alta" },
-  { value: "CRITICAL", label: "Crítica" }
+  { value: "CRITICAL", label: "CrÃ­tica" }
 ];
 
 export function MonitoringV2Dashboard() {
@@ -230,6 +417,9 @@ export function MonitoringV2Dashboard() {
   const [showAdvancedConnectionFields, setShowAdvancedConnectionFields] = useState(false);
   const [isLoginPopupOpen, setIsLoginPopupOpen] = useState(false);
   const [isStartingCloudLogin, setIsStartingCloudLogin] = useState(false);
+  const [isCapturingAutomaticSession, setIsCapturingAutomaticSession] = useState(false);
+  const [isCheckingBridge, setIsCheckingBridge] = useState(false);
+  const [isBridgeInstalled, setIsBridgeInstalled] = useState<boolean | null>(null);
   const [isSavingConnection, setIsSavingConnection] = useState(false);
   const [connectionError, setConnectionError] = useState<string | null>(null);
   const [connectionNotice, setConnectionNotice] = useState<string | null>(null);
@@ -308,7 +498,7 @@ export function MonitoringV2Dashboard() {
 
     if (!response.ok || !payload?.session) {
       setConnectionError(
-        toFriendlyCloudLoginError(payload?.error, "Falha ao validar sessão em nuvem do portal.")
+        toFriendlyCloudLoginError(payload?.error, "Falha ao validar sessÃ£o em nuvem do portal.")
       );
       stopCloudSessionPolling();
       return;
@@ -325,7 +515,7 @@ export function MonitoringV2Dashboard() {
       setConnectionError(null);
       setConnectionForm(defaultConnectionForm);
       setConnectionNotice(
-        "Conexão validada. O monitoramento do Compras.gov foi ativado automaticamente em segundo plano."
+        "ConexÃ£o validada. O monitoramento do Compras.gov foi ativado automaticamente em segundo plano."
       );
       void loadAll();
       return;
@@ -406,7 +596,7 @@ export function MonitoringV2Dashboard() {
           setProcessSnapshotError(
             payload.sessionExpired
               ? payload.sessionHint ??
-                  "Sessão do Compras.gov expirada. Faça reconexão para atualizar os processos ativos."
+                  "SessÃ£o do Compras.gov expirada. FaÃ§a reconexÃ£o para atualizar os processos ativos."
               : null
           );
         } else {
@@ -466,7 +656,7 @@ export function MonitoringV2Dashboard() {
         });
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          setQuickError(payload?.error ?? "Não foi possível detectar o portal.");
+          setQuickError(payload?.error ?? "NÃ£o foi possÃ­vel detectar o portal.");
           return;
         }
         const payload = (await response.json()) as { detection: DetectResponse };
@@ -522,8 +712,8 @@ export function MonitoringV2Dashboard() {
     const isBatchListPortal = portalId === "bll" || portalId === "bnc";
     if (isComprasGovPortalSelected && connectionForm.provider !== "EMAIL") {
       return COMPRAS_GOV_ONLY_MODE
-        ? "Conecte o Compras.gov. O sistema passa a monitorar automaticamente suas participações."
-        : "Passo 1 de 2: salve a conexão. Depois cadastre o link da licitação em Cadastro rápido por link.";
+        ? "Conecte o Compras.gov pelo navegador local e capture a sessÃ£o automaticamente (sem CDP)."
+        : "Passo 1 de 2: salve a conexÃ£o. Depois cadastre o link da licitaÃ§Ã£o em Cadastro rÃ¡pido por link.";
     }
     if (isBatchListPortal && connectionForm.provider !== "EMAIL") {
       return "Conecte o portal. O sistema passa a monitorar automaticamente as mensagens dos processos ativos.";
@@ -656,6 +846,20 @@ export function MonitoringV2Dashboard() {
     };
   }, []);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!showConnectionModal) {
+      setIsBridgeInstalled(null);
+      return;
+    }
+
+    if (!isComprasGovPortalSelected || connectionForm.provider === "EMAIL") {
+      return;
+    }
+
+    void checkComprasGovBridgeAvailability({ silent: true });
+  }, [showConnectionModal, isComprasGovPortalSelected, connectionForm.provider]);
+
   function openConnectionModal(title: string, portalId: string) {
     const normalizedPortalId = portalId.trim().toLowerCase();
     setConnectionModalTitle(title);
@@ -674,12 +878,109 @@ export function MonitoringV2Dashboard() {
     setShowConnectionModal(true);
   }
 
+  function openComprasGovExtensionInstallGuide() {
+    if (typeof window === "undefined") {
+      return;
+    }
+    window.open(COMPRAS_GOV_EXTENSION_INSTALL_URL, "_blank", "noopener,noreferrer");
+  }
+
+  async function checkComprasGovBridgeAvailability(input?: { silent?: boolean }) {
+    const silent = Boolean(input?.silent);
+    setIsCheckingBridge(true);
+    try {
+      const available = await pingComprasGovBridge();
+      setIsBridgeInstalled(available);
+      if (!available && !silent) {
+        setConnectionError(
+          "ExtensÃ£o nÃ£o detectada. Instale/ative a Licitacheck Session Bridge para continuar."
+        );
+      } else if (available && !silent) {
+        setConnectionError(null);
+        setConnectionNotice("ExtensÃ£o detectada com sucesso. Pode seguir para o login Gov.br.");
+      }
+      return available;
+    } finally {
+      setIsCheckingBridge(false);
+    }
+  }
+
+  async function captureComprasGovAutomaticSession() {
+    setIsCapturingAutomaticSession(true);
+    setConnectionError(null);
+
+    try {
+      const bridgeAvailable =
+        isBridgeInstalled === true
+          ? true
+          : await checkComprasGovBridgeAvailability({ silent: true });
+      if (!bridgeAvailable) {
+        setConnectionError(
+          "ExtensÃ£o nÃ£o detectada. Instale/ative a Licitacheck Session Bridge e tente novamente."
+        );
+        return;
+      }
+
+      const capture = await requestComprasGovBridgeCapture();
+      const response = await fetchWithTimeout(
+        "/api/monitoring-v2/comprasgov/session-capture",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(capture)
+        },
+        25_000
+      );
+
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+          }
+        | null;
+
+      if (!response.ok) {
+        setConnectionError(
+          toFriendlyCloudLoginError(
+            payload?.error,
+            "Falha ao capturar sessÃ£o automÃ¡tica do Compras.gov."
+          )
+        );
+        return;
+      }
+
+      stopCloudSessionPolling();
+      cloudSessionIdRef.current = null;
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
+      closeLoginPopup();
+      setShowConnectionModal(false);
+      setConnectionError(null);
+      setConnectionForm(defaultConnectionForm);
+      setConnectionNotice(
+        "ConexÃ£o validada. O monitoramento do Compras.gov foi ativado automaticamente em segundo plano."
+      );
+      await loadAll();
+    } catch (error) {
+      setConnectionError(
+        toFriendlyCloudLoginError(
+          error instanceof Error ? error.message : "",
+          "Falha ao capturar sessÃ£o automÃ¡tica do Compras.gov."
+        )
+      );
+    } finally {
+      setIsCapturingAutomaticSession(false);
+    }
+  }
+
   async function openPortalLoginPopup(portalId: string) {
     if (typeof window === "undefined") {
       return;
     }
 
     const normalizedPortalId = portalId.trim().toLowerCase();
+    const isComprasGovPortal = normalizedPortalId === COMPRAS_GOV_PORTAL_ID;
     const isBatchListPortal = normalizedPortalId === "bll" || normalizedPortalId === "bnc";
     const portalLabel =
       normalizedPortalId === COMPRAS_GOV_PORTAL_ID
@@ -689,9 +990,6 @@ export function MonitoringV2Dashboard() {
           : normalizedPortalId === "bnc"
             ? "BNC Compras"
             : "portal";
-    const endpoint = isBatchListPortal
-      ? "/api/monitoring-v2/portals/cloud-session"
-      : "/api/monitoring-v2/comprasgov/cloud-session";
 
     setIsStartingCloudLogin(true);
     setConnectionError(null);
@@ -699,8 +997,65 @@ export function MonitoringV2Dashboard() {
     const width = 980;
     const height = 760;
     const left = Math.max(0, window.screenX + Math.round((window.outerWidth - width) / 2));
-      const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
+    const top = Math.max(0, window.screenY + Math.round((window.outerHeight - height) / 2));
     try {
+      if (cloudSessionIdRef.current) {
+        await cancelCloudSession(cloudSessionIdRef.current);
+        cloudSessionIdRef.current = null;
+      }
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
+      stopCloudSessionPolling();
+
+      if (isComprasGovPortal) {
+        const bridgeAvailable =
+          isBridgeInstalled === true
+            ? true
+            : await checkComprasGovBridgeAvailability({ silent: true });
+        if (!bridgeAvailable) {
+          setConnectionError(
+            "Instale primeiro a extensÃ£o Licitacheck Session Bridge para seguir com o login."
+          );
+          return;
+        }
+
+        const popup = window.open(
+          COMPRAS_GOV_LOGIN_URL,
+          "comprasgov-login",
+          LOGIN_POPUP_FEATURES(width, height, left, top)
+        );
+
+        if (!popup) {
+          setConnectionError("Seu navegador bloqueou o pop-up. Libere pop-ups e tente novamente.");
+          return;
+        }
+
+        setConnectionNotice(
+          "Janela de login aberta no seu navegador. FaÃ§a login no Gov.br e depois clique em Capturar sessÃ£o automÃ¡tica."
+        );
+        setIsLoginPopupOpen(true);
+        loginPopupRef.current = popup;
+        popup.focus();
+
+        stopLoginPopupWatcher();
+        loginPopupWatcherRef.current = window.setInterval(() => {
+          if (!loginPopupRef.current || loginPopupRef.current.closed) {
+            stopLoginPopupWatcher();
+            loginPopupRef.current = null;
+            setIsLoginPopupOpen(false);
+            setConnectionNotice(
+              "Se o login jÃ¡ foi concluÃ­do, clique em Capturar sessÃ£o automÃ¡tica para finalizar a conexÃ£o."
+            );
+          }
+        }, 800);
+
+        return;
+      }
+
+      const endpoint = isBatchListPortal
+        ? "/api/monitoring-v2/portals/cloud-session"
+        : "/api/monitoring-v2/comprasgov/cloud-session";
+
       const sessionResponse = await fetchWithTimeout(endpoint, {
         method: "POST",
         headers: {
@@ -729,7 +1084,7 @@ export function MonitoringV2Dashboard() {
         setConnectionError(
           toFriendlyCloudLoginError(
             sessionPayload?.error,
-            `Não foi possível iniciar o login em nuvem de ${portalLabel}.`
+            `NÃ£o foi possÃ­vel iniciar o login em nuvem de ${portalLabel}.`
           )
         );
         return;
@@ -757,8 +1112,8 @@ export function MonitoringV2Dashboard() {
 
       setConnectionNotice(
         isBatchListPortal
-          ? "Janela de login aberta. Faça login no portal e entre na tela de mensagens/processo para validar a conexão."
-          : "Janela de login aberta. Faça login no Gov.br. A conexão será validada automaticamente."
+          ? "Janela de login aberta. FaÃ§a login no portal e entre na tela de mensagens/processo para validar a conexÃ£o."
+          : "Janela de login aberta. FaÃ§a login no portal. A conexÃ£o serÃ¡ validada automaticamente."
       );
       setIsLoginPopupOpen(true);
       loginPopupRef.current = popup;
@@ -785,16 +1140,19 @@ export function MonitoringV2Dashboard() {
             cloudSessionIdRef.current = null;
             cloudSessionEndpointRef.current = null;
             cloudSessionPortalRef.current = null;
-            setConnectionError("Login em nuvem encerrado antes da validação. Abra o login novamente.");
+            setConnectionError("Login em nuvem encerrado antes da validaÃ§Ã£o. Abra o login novamente.");
           }
           stopCloudSessionPolling();
         }
       }, 800);
     } catch (error) {
+      const fallbackMessage = isComprasGovPortal
+        ? "Falha ao abrir login do Gov.br."
+        : `Falha ao abrir login em nuvem de ${portalLabel}.`;
       setConnectionError(
         toFriendlyCloudLoginError(
           error instanceof Error ? error.message : "",
-          `Falha ao abrir login em nuvem de ${portalLabel}.`
+          fallbackMessage
         )
       );
     } finally {
@@ -842,7 +1200,7 @@ export function MonitoringV2Dashboard() {
         COMPRAS_GOV_ONLY_MODE
       ) {
         setConnectionNotice(
-          `Varredura concluída: ${scannedItems} pregão(ões) verificado(s), ${generatedEvents} evento(s) novo(s).`
+          `Varredura concluÃ­da: ${scannedItems} pregÃ£o(Ãµes) verificado(s), ${generatedEvents} evento(s) novo(s).`
         );
       }
       setConnectionError(null);
@@ -851,7 +1209,7 @@ export function MonitoringV2Dashboard() {
       if (error instanceof Error && error.name === "AbortError") {
         setConnectionError(null);
         setConnectionNotice(
-          "Execução iniciada em segundo plano. A atualização pode levar alguns segundos para aparecer."
+          "ExecuÃ§Ã£o iniciada em segundo plano. A atualizaÃ§Ã£o pode levar alguns segundos para aparecer."
         );
         return;
       }
@@ -949,7 +1307,7 @@ export function MonitoringV2Dashboard() {
       setQuickMatchKeywords("");
       setConnectionNotice(
         COMPRAS_GOV_ONLY_MODE
-          ? "Monitoramento iniciado. A atualização automática do Compras.gov está em execução."
+          ? "Monitoramento iniciado. A atualizaÃ§Ã£o automÃ¡tica do Compras.gov estÃ¡ em execuÃ§Ã£o."
           : "Monitoramento iniciado. Use Executar agora ou Testar para validar o primeiro ciclo."
       );
       await loadAll();
@@ -978,7 +1336,7 @@ export function MonitoringV2Dashboard() {
       try {
         config = buildConnectionConfig(connectionForm);
       } catch (error) {
-        setConnectionError(error instanceof Error ? error.message : "Revise os dados da conexão.");
+        setConnectionError(error instanceof Error ? error.message : "Revise os dados da conexÃ£o.");
         return;
       }
 
@@ -994,15 +1352,15 @@ export function MonitoringV2Dashboard() {
       }, 20_000);
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setConnectionError(payload?.error ?? "Falha ao salvar conexão.");
+        setConnectionError(payload?.error ?? "Falha ao salvar conexÃ£o.");
         return;
       }
       const shouldAutoRunNow =
         COMPRAS_GOV_ONLY_MODE && connectionForm.portalId.trim().toLowerCase() === COMPRAS_GOV_PORTAL_ID;
       let shouldRunAfterSave = shouldAutoRunNow;
       let postSaveNotice = COMPRAS_GOV_ONLY_MODE
-        ? "Conexão salva. A varredura automática do Compras.gov foi iniciada."
-        : "Conexão salva. Próximo passo: cole o link da licitação em Cadastro rápido por link e clique em Iniciar monitoramento.";
+        ? "ConexÃ£o salva. A varredura automÃ¡tica do Compras.gov foi iniciada."
+        : "ConexÃ£o salva. PrÃ³ximo passo: cole o link da licitaÃ§Ã£o em Cadastro rÃ¡pido por link e clique em Iniciar monitoramento.";
 
       if (shouldAutoRunNow) {
         try {
@@ -1022,15 +1380,15 @@ export function MonitoringV2Dashboard() {
               shouldRunAfterSave = false;
               postSaveNotice =
                 validationPayload.sessionHint ??
-                "Sessão do Compras.gov não validada. Abra o login novamente e clique em Salvar conexão.";
+                "SessÃ£o do Compras.gov nÃ£o validada. Abra o login novamente e clique em Salvar conexÃ£o.";
             } else {
               const processCount = Array.isArray(validationPayload.items)
                 ? validationPayload.items.length
                 : 0;
               postSaveNotice =
                 processCount > 0
-                  ? `Conexão validada. ${processCount} processo(s) ativo(s) em seleção encontrado(s).`
-                  : "Conexão validada. O monitoramento automático do Compras.gov está ativo.";
+                  ? `ConexÃ£o validada. ${processCount} processo(s) ativo(s) em seleÃ§Ã£o encontrado(s).`
+                  : "ConexÃ£o validada. O monitoramento automÃ¡tico do Compras.gov estÃ¡ ativo.";
             }
           }
         } catch {
@@ -1049,10 +1407,10 @@ export function MonitoringV2Dashboard() {
       }
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") {
-        setConnectionError("O salvamento demorou além do esperado. Tente novamente.");
+        setConnectionError("O salvamento demorou alÃ©m do esperado. Tente novamente.");
       } else {
         setConnectionError(
-          error instanceof Error ? error.message : "Falha ao salvar conexão."
+          error instanceof Error ? error.message : "Falha ao salvar conexÃ£o."
         );
       }
     } finally {
@@ -1061,7 +1419,7 @@ export function MonitoringV2Dashboard() {
   }
 
   async function removeConnection(connectionId: string) {
-    const confirmed = window.confirm("Remover esta conexão? Você pode cadastrar novamente depois.");
+    const confirmed = window.confirm("Remover esta conexÃ£o? VocÃª pode cadastrar novamente depois.");
     if (!confirmed) {
       return;
     }
@@ -1075,7 +1433,7 @@ export function MonitoringV2Dashboard() {
   }
 
   async function removeItem(itemId: string) {
-    const confirmed = window.confirm("Remover este item monitorado? Esta ação não pode ser desfeita.");
+    const confirmed = window.confirm("Remover este item monitorado? Esta aÃ§Ã£o nÃ£o pode ser desfeita.");
     if (!confirmed) {
       return;
     }
@@ -1095,8 +1453,8 @@ export function MonitoringV2Dashboard() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">Monitoramento unificado v2</p>
-              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo híbrido de eventos</h2>
-              <p className="mt-2 text-sm text-[#475467]">API oficial, sessão validada e IMAP no mesmo feed operacional.</p>
+              <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">Fluxo hÃ­brido de eventos</h2>
+              <p className="mt-2 text-sm text-[#475467]">API oficial, sessÃ£o validada e IMAP no mesmo feed operacional.</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" className="gap-2" onClick={() => setSoundEnabled((v) => !v)}>
@@ -1118,9 +1476,9 @@ export function MonitoringV2Dashboard() {
 
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Eventos" value={String(totalEvents)} />
-            <MetricCard label="Críticos" value={String(criticalCount)} tone="text-[#DC2626]" />
+            <MetricCard label="CrÃ­ticos" value={String(criticalCount)} tone="text-[#DC2626]" />
             <MetricCard label="Altos" value={String(highCount)} tone="text-[#D97706]" />
-            <MetricCard label="Conexões ativas" value={String(activeConnections)} tone="text-[#059669]" />
+            <MetricCard label="ConexÃµes ativas" value={String(activeConnections)} tone="text-[#059669]" />
           </div>
 
           {connectionNotice ? (
@@ -1132,8 +1490,8 @@ export function MonitoringV2Dashboard() {
           {!connectionNotice && hasActiveConnectionWithoutItems ? (
             <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
               {COMPRAS_GOV_ONLY_MODE
-                ? "Conexão ativa. O monitoramento automático roda em segundo plano."
-                : "Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento."}
+                ? "ConexÃ£o ativa. O monitoramento automÃ¡tico roda em segundo plano."
+                : "ConexÃ£o ativa sem item monitorado. Para validar, use Cadastro rÃ¡pido por link e clique em Iniciar monitoramento."}
             </div>
           ) : null}
         </section>
@@ -1165,11 +1523,11 @@ export function MonitoringV2Dashboard() {
                   <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
                 </div>
                 <p className="mt-2 text-xs text-[#6B7280]">
-                  {card.connection?.lastSyncAt ? `Último sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronização recente"}
+                  {card.connection?.lastSyncAt ? `Ãšltimo sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronizaÃ§Ã£o recente"}
                 </p>
                 {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
                   <p className="mt-1 text-xs text-[#B45309]">
-                    Conectado. O monitoramento automático deste portal está ativo.
+                    Conectado. O monitoramento automÃ¡tico deste portal estÃ¡ ativo.
                   </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -1198,7 +1556,7 @@ export function MonitoringV2Dashboard() {
             ))}
             {focusedPortalCards.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
-                Nenhum portal focal disponível no momento.
+                Nenhum portal focal disponÃ­vel no momento.
               </div>
             ) : null}
           </div>
@@ -1212,7 +1570,7 @@ export function MonitoringV2Dashboard() {
                 <span className="text-xs text-[#6B7280]">
                   {isLoading
                     ? "Atualizando..."
-                    : `${comprasGovEvents.length} mensagem(ns) • ${unreadComprasGovEvents} não lida(s)`}
+                    : `${comprasGovEvents.length} mensagem(ns) â€¢ ${unreadComprasGovEvents} nÃ£o lida(s)`}
                 </span>
                 <Button
                   type="button"
@@ -1237,10 +1595,10 @@ export function MonitoringV2Dashboard() {
               Clique em uma linha para ver a mensagem completa.
             </p>
             <p className="mt-1 text-xs text-[#047857]">
-              Palavras-chave automáticas: CNPJ e nome da empresa do cadastro.
+              Palavras-chave automÃ¡ticas: CNPJ e nome da empresa do cadastro.
             </p>
             <p className="mt-1 text-xs text-[#334155]">
-              Esta tela mostra o histórico capturado até agora para validar que o monitoramento está funcionando.
+              Esta tela mostra o histÃ³rico capturado atÃ© agora para validar que o monitoramento estÃ¡ funcionando.
             </p>
 
             {error ? (
@@ -1253,7 +1611,7 @@ export function MonitoringV2Dashboard() {
               <aside className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC]">
                 <div className="border-b border-[#E5E7EB] px-3 py-2">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6B7280]">
-                    Processos ativos em seleção
+                    Processos ativos em seleÃ§Ã£o
                   </p>
                   <p className="mt-1 text-xs text-[#475467]">
                     {isLoading ? "Atualizando..." : `${comprasGovProcesses.length} processo(s) ativo(s)`}
@@ -1297,7 +1655,7 @@ export function MonitoringV2Dashboard() {
                   })}
                   {comprasGovProcesses.length === 0 && !isLoading ? (
                     <div className="px-3 py-4 text-center text-xs text-[#475467]">
-                      Nenhum processo ativo encontrado na sua participação atual.
+                      Nenhum processo ativo encontrado na sua participaÃ§Ã£o atual.
                     </div>
                   ) : null}
                 </div>
@@ -1314,12 +1672,12 @@ export function MonitoringV2Dashboard() {
                   <table className="min-w-full border-collapse text-sm">
                     <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.16em] text-[#6B7280]">
                       <tr>
-                        <th className="px-3 py-2">Pregão</th>
-                        <th className="px-3 py-2">Órgão</th>
+                        <th className="px-3 py-2">PregÃ£o</th>
+                        <th className="px-3 py-2">Ã“rgÃ£o</th>
                         <th className="px-3 py-2">Objeto</th>
                         <th className="px-3 py-2">Data da mensagem</th>
                         <th className="px-3 py-2">Mensagem</th>
-                        <th className="px-3 py-2">Ação</th>
+                        <th className="px-3 py-2">AÃ§Ã£o</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1401,8 +1759,8 @@ export function MonitoringV2Dashboard() {
                 {selectedProcessEvents.length === 0 && !isLoading ? (
                   <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
                     {selectedProcessId
-                      ? "Esse processo ainda não tem mensagens capturadas no histórico."
-                      : "Selecione um processo ativo para ver as mensagens do pregão."}
+                      ? "Esse processo ainda nÃ£o tem mensagens capturadas no histÃ³rico."
+                      : "Selecione um processo ativo para ver as mensagens do pregÃ£o."}
                   </div>
                 ) : null}
               </div>
@@ -1413,7 +1771,7 @@ export function MonitoringV2Dashboard() {
         <div className={`${COMPRAS_GOV_ONLY_MODE ? "hidden" : "grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]"}`}>
           <section className="space-y-6">
             <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rápido por link</h3>
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Cadastro rÃ¡pido por link</h3>
               <p className="mt-1 text-sm text-[#475467]">
                 Cole o link do item/processo. O sistema detecta o portal automaticamente e inicia o monitoramento.
               </p>
@@ -1500,10 +1858,10 @@ export function MonitoringV2Dashboard() {
                     value={quickMatchKeywords}
                     onChange={(event) => setQuickMatchKeywords(event.target.value)}
                     className="mt-1 min-h-[72px] w-full rounded-xl border border-[#E5E7EB] px-3 py-2 text-sm outline-none ring-[#93C5FD] focus:ring-2"
-                    placeholder="Ex.: 12.345.678/0001-90, Nome Fantasia, Razão Social"
+                    placeholder="Ex.: 12.345.678/0001-90, Nome Fantasia, RazÃ£o Social"
                   />
                   <p className="mt-1 text-xs text-[#6B7280]">
-                    Use vírgula, ponto e vírgula ou quebra de linha para separar termos.
+                    Use vÃ­rgula, ponto e vÃ­rgula ou quebra de linha para separar termos.
                   </p>
                 </div>
 
@@ -1607,7 +1965,7 @@ export function MonitoringV2Dashboard() {
                   </div>
                   <p className="mt-2 line-clamp-2 text-xs text-[#475467]">{item.sourceUrl}</p>
                   <div className="mt-2 text-xs text-[#6B7280]">
-                    Falhas: {item.failureCount} {item.nextPollAt ? `| Próx.: ${formatDateTime(item.nextPollAt)}` : ""}
+                    Falhas: {item.failureCount} {item.nextPollAt ? `| PrÃ³x.: ${formatDateTime(item.nextPollAt)}` : ""}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {item.alertChannels.map((channel) => (
@@ -1679,7 +2037,7 @@ export function MonitoringV2Dashboard() {
                     Portal: {selectablePortalCards.find((card) => card.portal.id === connectionForm.portalId)?.portal.name ?? connectionForm.portalId}
                   </div>
                   <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#0B0F1A]">
-                    Conexão: Login do portal
+                    ConexÃ£o: Login do portal
                   </div>
                 </div>
               ) : (
@@ -1709,7 +2067,7 @@ export function MonitoringV2Dashboard() {
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
                   >
                     <option value="SESSION">Login do portal</option>
-                    <option value="API">Integração automática</option>
+                    <option value="API">IntegraÃ§Ã£o automÃ¡tica</option>
                     <option value="EMAIL">E-mail IMAP</option>
                   </select>
                 </div>
@@ -1751,7 +2109,7 @@ export function MonitoringV2Dashboard() {
                       disabled={isLoginPopupOpen || isStartingCloudLogin}
                     >
                       {isStartingCloudLogin
-                        ? "Preparando sessão..."
+                        ? "Preparando sessÃ£o..."
                         : isLoginPopupOpen
                           ? "Sessão aberta..."
                           : "Conectar portal"}
@@ -1763,50 +2121,102 @@ export function MonitoringV2Dashboard() {
                 </div>
               ) : null}
               {isComprasGovPortalSelected && connectionForm.provider !== "EMAIL" ? (
-                <div className="rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br</p>
-                  <p className="mt-1 text-sm text-[#065F46]">
-                    Informe seu CPF e senha do Gov.br para login automático. O CAPTCHA será resolvido automaticamente.
-                  </p>
-                  <div className="mt-3 flex flex-col gap-2">
-                    <input
-                      type="text"
-                      placeholder="CPF (somente números)"
-                      inputMode="numeric"
-                      maxLength={14}
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
-                      value={connectionForm.portalEmail}
-                      onChange={e => setConnectionForm(f => ({ ...f, portalEmail: e.target.value }))}
-                      autoComplete="off"
-                    />
-                    <input
-                      type="password"
-                      placeholder="Senha do Gov.br"
-                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#047857]"
-                      value={connectionForm.portalPassword}
-                      onChange={e => setConnectionForm(f => ({ ...f, portalPassword: e.target.value }))}
-                      autoComplete="new-password"
-                    />
-                    <p className="text-xs text-[#047857]">
-                      As credenciais são usadas apenas na sessão de login e não ficam armazenadas.
+                <div className="space-y-3 rounded-xl border border-[#D1FAE5] bg-[#ECFDF5] p-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#047857]">Conexão Gov.br (1 vez)</p>
+                    <p className="mt-1 text-sm text-[#065F46]">
+                      Fluxo simplificado para cliente final: instalar extensão, fazer login e capturar sessão.
                     </p>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
-                      className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
-                      disabled={isLoginPopupOpen || isStartingCloudLogin}
-                    >
-                      {isStartingCloudLogin
-                        ? "Preparando sessão..."
-                        : isLoginPopupOpen
-                          ? "Sessão aberta..."
-                          : "Conectar Gov.br"}
-                    </button>
+
+                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">
+                      Passo 1 · Instalar extensão
+                    </p>
+                    <p className="mt-1 text-sm text-[#065F46]">
+                      Instale a extensão Licitacheck Session Bridge antes do login.
+                    </p>
+                    <p className="mt-1 text-xs text-[#047857]">
+                      A extensão não lê senha do Gov.br e não captura dados financeiros. Ela coleta apenas token técnico de sessão para validar o monitoramento do ComprasGov.
+                    </p>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={openComprasGovExtensionInstallGuide}
+                        className="inline-flex items-center rounded-md bg-[#065F46] px-3 py-2 text-xs font-semibold text-white hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        Instalar extensão
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void checkComprasGovBridgeAvailability()}
+                        className="inline-flex items-center rounded-md border border-[#047857] bg-white px-3 py-2 text-xs font-semibold text-[#065F46] hover:bg-[#F0FDF4] disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isCheckingBridge}
+                      >
+                        {isCheckingBridge ? "Verificando..." : "Verificar extensão"}
+                      </button>
+                      <span
+                        className={`inline-flex rounded-full border px-2 py-1 text-[11px] font-semibold ${
+                          isBridgeInstalled
+                            ? "border-[#86EFAC] bg-[#F0FDF4] text-[#166534]"
+                            : isBridgeInstalled === false
+                              ? "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]"
+                              : "border-[#D1D5DB] bg-[#F9FAFB] text-[#4B5563]"
+                        }`}
+                      >
+                        {isBridgeInstalled
+                          ? "Extensão ativa"
+                          : isBridgeInstalled === false
+                            ? "Extensão não detectada"
+                            : "Extensão não verificada"}
+                      </span>
+                    </div>
                   </div>
-                  <p className="mt-2 text-xs text-[#047857]">
-                    O login será feito automaticamente. Se tiver múltiplas empresas, escolha na janela que abre.
+
+                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">
+                      Passo 2 · Login Gov.br
+                    </p>
+                    <p className="mt-1 text-sm text-[#065F46]">
+                      Abra o login em pop-up no navegador local e conclua o acesso normalmente.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void openPortalLoginPopup(connectionForm.portalId)}
+                        className="inline-flex items-center rounded-md bg-[#047857] px-3 py-2 text-xs font-semibold text-white hover:bg-[#065F46] disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isLoginPopupOpen || isStartingCloudLogin || isBridgeInstalled === false}
+                      >
+                        {isStartingCloudLogin
+                          ? "Preparando sessão..."
+                          : isLoginPopupOpen
+                            ? "Sessão aberta..."
+                            : "Abrir login Gov.br"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-[#A7F3D0] bg-white p-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#047857]">
+                      Passo 3 · Capturar sessão automática
+                    </p>
+                    <p className="mt-1 text-sm text-[#065F46]">
+                      Depois do login, clique para validar a sessão e ativar o monitoramento em segundo plano.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void captureComprasGovAutomaticSession()}
+                        className="inline-flex items-center rounded-md border border-[#047857] bg-white px-3 py-2 text-xs font-semibold text-[#065F46] hover:bg-[#F0FDF4] disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={isCapturingAutomaticSession || isStartingCloudLogin || isBridgeInstalled !== true}
+                      >
+                        {isCapturingAutomaticSession ? "Capturando sessão..." : "Capturar sessão automática"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-[#047857]">
+                    Palavras-chave padrão já ativas: CNPJ e nome da empresa.
                   </p>
                 </div>
               ) : null}
@@ -1821,7 +2231,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, sessionItemUrl: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder={isComprasGovPortalSelected ? "Link do pregão (opcional)" : "URL do item (opcional)"}
+                    placeholder={isComprasGovPortalSelected ? "Link do pregÃ£o (opcional)" : "URL do item (opcional)"}
                   />
                   <input
                     value={connectionForm.sessionProcessId}
@@ -1830,7 +2240,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, sessionProcessId: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder={isComprasGovPortalSelected ? "Número da compra (opcional)" : "ID do processo (opcional)"}
+                    placeholder={isComprasGovPortalSelected ? "NÃºmero da compra (opcional)" : "ID do processo (opcional)"}
                   />
                 </div>
               ) : null}
@@ -1849,7 +2259,7 @@ export function MonitoringV2Dashboard() {
                     placeholder={
                       isComprasGovPortalSelected
                         ? "URL/template de polling (opcional no Comprasnet)"
-                        : "URL da API (obrigatória)"
+                        : "URL da API (obrigatÃ³ria)"
                     }
                   />
                   <input
@@ -1869,7 +2279,7 @@ export function MonitoringV2Dashboard() {
               showAdvancedConnectionFields ? (
                 <div className="rounded-xl border border-[#D6E4FF] bg-[#F5F9FF] p-3">
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#1D4ED8]">
-                    Ajustes técnicos (opcional)
+                    Ajustes tÃ©cnicos (opcional)
                   </p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <input
@@ -1897,7 +2307,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionForm((v) => ({ ...v, comprasGovPageCount: event.target.value }));
                       }}
                       className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                      placeholder="Páginas por varredura (1-20)"
+                      placeholder="PÃ¡ginas por varredura (1-20)"
                     />
                     <input
                       value={connectionForm.comprasGovPageSize}
@@ -1906,7 +2316,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionForm((v) => ({ ...v, comprasGovPageSize: event.target.value }));
                       }}
                       className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                      placeholder="Itens por página (1-100)"
+                      placeholder="Itens por pÃ¡gina (1-100)"
                     />
                     <input
                       type="url"
@@ -1934,7 +2344,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionForm((v) => ({ ...v, comprasGovCookie: event.target.value }));
                       }}
                       className="min-h-[82px] w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
-                      placeholder="Cookie de sessão (opcional)"
+                      placeholder="Cookie de sessÃ£o (opcional)"
                     />
                   </div>
                 </div>
@@ -1949,7 +2359,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, emailHost: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm"
-                    placeholder="Host IMAP (obrigatório)"
+                    placeholder="Host IMAP (obrigatÃ³rio)"
                   />
                   <input
                     value={connectionForm.emailPort}
@@ -1967,7 +2377,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, emailUser: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
-                    placeholder="Usuário IMAP (obrigatório)"
+                    placeholder="UsuÃ¡rio IMAP (obrigatÃ³rio)"
                   />
                   <input
                     type="password"
@@ -1977,7 +2387,7 @@ export function MonitoringV2Dashboard() {
                       setConnectionForm((v) => ({ ...v, emailPassword: event.target.value }));
                     }}
                     className="w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-sm sm:col-span-2"
-                    placeholder="Senha IMAP (obrigatória)"
+                    placeholder="Senha IMAP (obrigatÃ³ria)"
                   />
                   <label className="inline-flex items-center gap-2 text-sm text-[#475467] sm:col-span-2">
                     <input
@@ -1988,7 +2398,7 @@ export function MonitoringV2Dashboard() {
                         setConnectionForm((v) => ({ ...v, emailSecure: event.target.checked }));
                       }}
                     />
-                    Usar conexão segura (SSL/TLS)
+                    Usar conexÃ£o segura (SSL/TLS)
                   </label>
                 </div>
               ) : null}
@@ -2007,7 +2417,7 @@ export function MonitoringV2Dashboard() {
                   onClick={() => void saveConnection()}
                 >
                   {isSavingConnection ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  Salvar conexão
+                  Salvar conexÃ£o
                 </Button>
               ) : null}
             </div>
@@ -2040,7 +2450,7 @@ function extractComprasGovEventDetails(event: MonitoringEvent) {
     readUnknownAsText(compra.nomeOrgao) ||
     readUnknownAsText(compra.nomeUasg) ||
     event.portalMeta?.name ||
-    "Não informado";
+    "NÃ£o informado";
 
   const objeto =
     readUnknownAsText(compra.objetoCompra) ||
@@ -2096,14 +2506,23 @@ function toFriendlyCloudLoginError(rawMessage: string | undefined, fallbackMessa
   }
 
   if (
-    normalized.includes("token do navegador em nuvem") ||
-    normalized.includes("(401)") ||
-    normalized.includes("sem permissão")
+    normalized.includes("extensÃ£o") ||
+    normalized.includes("extensao") ||
+    normalized.includes("session bridge") ||
+    normalized.includes("captura local")
   ) {
-    return "Conexão segura em preparação. Tente novamente em instantes.";
+    return "ExtensÃ£o local nÃ£o disponÃ­vel. Instale/ative a extensÃ£o Licitacheck Session Bridge e tente novamente.";
   }
 
-  if (normalized.includes("limite de sessões") || normalized.includes("(429)")) {
+  if (
+    normalized.includes("token do navegador em nuvem") ||
+    normalized.includes("(401)") ||
+    normalized.includes("sem permissÃ£o")
+  ) {
+    return "ConexÃ£o segura em preparaÃ§Ã£o. Tente novamente em instantes.";
+  }
+
+  if (normalized.includes("limite de sessÃµes") || normalized.includes("(429)")) {
     return "Muitas tentativas no momento. Aguarde alguns segundos e tente novamente.";
   }
 
@@ -2138,7 +2557,7 @@ function buildConnectionConfig(form: ConnectionFormState) {
     return Object.keys(config).length > 0 ? config : undefined;
   }
   if (!form.emailHost.trim() || !form.emailUser.trim() || !form.emailPassword) {
-    throw new Error("Preencha host, usuário e senha IMAP.");
+    throw new Error("Preencha host, usuÃ¡rio e senha IMAP.");
   }
   return {
     host: form.emailHost.trim(),
@@ -2166,17 +2585,17 @@ function applyComprasGovApiConfig(config: Record<string, unknown>, form: Connect
     config.referer = form.comprasGovReferer.trim();
   }
   if (form.comprasGovPageCount.trim()) {
-    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "páginas por varredura", 1, 20);
+    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "pÃ¡ginas por varredura", 1, 20);
   }
   if (form.comprasGovPageSize.trim()) {
-    config.pageSize = parsePositiveIntegerInRange(form.comprasGovPageSize, "itens por página", 1, 100);
+    config.pageSize = parsePositiveIntegerInRange(form.comprasGovPageSize, "itens por pÃ¡gina", 1, 100);
   }
 }
 
 function parsePositiveIntegerInRange(value: string, fieldName: string, min: number, max: number) {
   const parsed = Number.parseInt(value.trim(), 10);
   if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
-    throw new Error(`Valor inválido para ${fieldName}. Use um inteiro entre ${min} e ${max}.`);
+    throw new Error(`Valor invÃ¡lido para ${fieldName}. Use um inteiro entre ${min} e ${max}.`);
   }
   return parsed;
 }
@@ -2246,3 +2665,4 @@ function playAlertTone() {
     // no-op
   }
 }
+
