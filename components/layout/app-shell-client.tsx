@@ -7,6 +7,10 @@ import { AppSidebar } from "@/components/layout/app-sidebar";
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade"]);
 
+function isCloudSessionPath(pathname: string) {
+  return pathname.startsWith("/cloud-session/");
+}
+
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.has(pathname);
 }
@@ -68,6 +72,10 @@ export function AppShellClient({
 
   if (!user || isPublicPath(pathname)) {
     return <div className="min-h-screen bg-white">{children}</div>;
+  }
+
+  if (isCloudSessionPath(pathname)) {
+    return <>{children}</>;
   }
 
   return (

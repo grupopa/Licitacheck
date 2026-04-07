@@ -553,13 +553,13 @@ async function tryCaptureFromRequest(input: {
       captchaToken: captureData.captchaToken
     });
 
+    input.session.status = "CAPTURED";
+
     await runMonitoringOrchestrator({
       userId: input.session.userId,
       portal: input.session.portal,
       maxEvents: 200
     }).catch(() => null);
-
-    input.session.status = "CAPTURED";
     input.session.error = undefined;
     input.session.capture = {
       processId: captureData.processId,
