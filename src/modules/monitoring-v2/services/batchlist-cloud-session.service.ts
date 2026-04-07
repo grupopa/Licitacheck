@@ -249,16 +249,6 @@ function ensureCloudTokenAvailable(config: CloudBrowserConfig) {
   }
 }
 
-function readString(record: Record<string, unknown>, keys: string[]) {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === "string" && value.trim()) {
-      return value.trim();
-    }
-  }
-  return "";
-}
-
 async function requestBrowserlessSession(input: {
   userId: string;
   ttlMs: number;
@@ -605,19 +595,6 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
   };
 
   page.on("request", onRequest);
-
-  // After login, auto-navigate to the process list to trigger SignalR/BatchList requests
-  page.on("framenavigated", (frame) => {
-    if (frame !== page.mainFrame()) return;
-    if (session.status !== "PENDING_LOGIN") return;
-    const url = frame.url();
-    const isLoginPage = url.toLowerCase().includes("/home/login") || url.toLowerCase().includes("/account/login");
-    if (!isLoginPage && url.startsWith("http")) {
-      // Navigated away from login — go to process list to trigger capture
-      const processListUrl = `${session.baseUrl}/Home/Processos`;
-      void page.goto(processListUrl, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => null);
-    }
-  });
 
   await page.goto(session.entryLoginUrl, {
     waitUntil: "domcontentloaded",
