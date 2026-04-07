@@ -481,11 +481,6 @@ function parseCapturePayload(input: {
   headers: Record<string, string>;
   sourceUrl: string;
 }) {
-  const lowerUrl = input.requestUrl.toLowerCase();
-  if (!lowerUrl.includes("/batchlist/") && !lowerUrl.includes("/signalr/negotiate")) {
-    return null;
-  }
-
   let parsed: URL;
   try {
     parsed = new URL(input.requestUrl);
@@ -493,11 +488,9 @@ function parseCapturePayload(input: {
     return null;
   }
 
-  const processId =
-    parsed.searchParams.get("param1")?.trim() ||
-    parsed.searchParams.get("Pid")?.trim() ||
-    "";
-  if (!processId) {
+  const host = parsed.host.toLowerCase();
+  const portalHost = input.portal === "bll" ? "bllcompras.com" : "bnccompras.com";
+  if (!host.endsWith(portalHost)) {
     return null;
   }
 
@@ -506,12 +499,30 @@ function parseCapturePayload(input: {
     return null;
   }
 
+  const lowerUrl = input.requestUrl.toLowerCase();
+  const isSignificantRequest =
+    lowerUrl.includes("/batchlist/") ||
+    lowerUrl.includes("/signalr/") ||
+    lowerUrl.includes("/home/") ||
+    lowerUrl.includes("/processos") ||
+    lowerUrl.includes("/notificacoes") ||
+    lowerUrl.includes("/api/");
+
+  if (!isSignificantRequest) {
+    return null;
+  }
+
+  const processId =
+    parsed.searchParams.get("param1")?.trim() ||
+    parsed.searchParams.get("Pid")?.trim() ||
+    "0";
+
   const captchaToken = parsed.searchParams.get("token")?.trim() || undefined;
   const baseUrl = `${parsed.protocol}//${parsed.host}`;
   const sourceUrl =
     input.sourceUrl && input.sourceUrl.startsWith("http")
       ? input.sourceUrl
-      : `${baseUrl}/BatchList?param1=${encodeURIComponent(processId)}&param2=7`;
+      : baseUrl;
 
   return {
     processId,
@@ -594,6 +605,19 @@ async function attachSessionAutomation(session: CloudSessionInternalState) {
   };
 
   page.on("request", onRequest);
+
+  // After login, auto-navigate to the process list to trigger SignalR/BatchList requests
+  page.on("framenavigated", (frame) => {
+    if (frame !== page.mainFrame()) return;
+    if (session.status !== "PENDING_LOGIN") return;
+    const url = frame.url();
+    const isLoginPage = url.toLowerCase().includes("/home/login") || url.toLowerCase().includes("/account/login");
+    if (!isLoginPage && url.startsWith("http")) {
+      // Navigated away from login — go to process list to trigger capture
+      const processListUrl = `${session.baseUrl}/Home/Processos`;
+      void page.goto(processListUrl, { waitUntil: "domcontentloaded", timeout: 15_000 }).catch(() => null);
+    }
+  });
 
   await page.goto(session.entryLoginUrl, {
     waitUntil: "domcontentloaded",
