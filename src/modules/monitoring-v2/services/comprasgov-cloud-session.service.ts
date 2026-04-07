@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { CDPSession, Browser, HTTPRequest, Page } from "puppeteer-core";
+import type { Browser, HTTPRequest, Page } from "puppeteer-core";
 
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
@@ -60,7 +60,7 @@ type CloudSessionInternalState = {
   baseUrl: string;
   browser?: Browser;
   page?: Page;
-  cdp?: CDPSession;
+  cdp?: CdpSendLike;
   timeoutHandle?: ReturnType<typeof setTimeout>;
   navigationHandle?: ReturnType<typeof setInterval>;
   cleanupAt?: number;
