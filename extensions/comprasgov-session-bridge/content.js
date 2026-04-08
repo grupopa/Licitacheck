@@ -2,6 +2,8 @@ const BRIDGE_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CAPTURE_REQUEST";
 const BRIDGE_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CAPTURE_RESPONSE";
 const BRIDGE_PING_REQUEST = "LICITACHECK_COMPRASGOV_PING_REQUEST";
 const BRIDGE_PING_RESPONSE = "LICITACHECK_COMPRASGOV_PING_RESPONSE";
+const BRIDGE_CLEAR_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CLEAR_CAPTURE_REQUEST";
+const BRIDGE_CLEAR_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CLEAR_CAPTURE_RESPONSE";
 
 function postToPage(payload) {
   window.postMessage(payload, "*");
@@ -23,6 +25,31 @@ window.addEventListener("message", (event) => {
       requestId: data.requestId,
       ok: true
     });
+    return;
+  }
+
+  if (data.type === BRIDGE_CLEAR_CAPTURE_REQUEST && typeof data.requestId === "string") {
+    chrome.runtime.sendMessage(
+      {
+        type: "LICITACHECK_COMPRASGOV_CLEAR_CAPTURE"
+      },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          postToPage({
+            type: BRIDGE_CLEAR_CAPTURE_RESPONSE,
+            requestId: data.requestId,
+            ok: false
+          });
+          return;
+        }
+
+        postToPage({
+          type: BRIDGE_CLEAR_CAPTURE_RESPONSE,
+          requestId: data.requestId,
+          ok: Boolean(response && response.ok)
+        });
+      }
+    );
     return;
   }
 

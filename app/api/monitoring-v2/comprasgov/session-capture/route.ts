@@ -11,6 +11,7 @@ import {
 
 const captureSchema = z.object({
   captchaToken: z.string().trim().min(10),
+  cookie: z.string().trim().max(24_000).optional(),
   baseUrl: z.string().trim().url().optional(),
   referer: z.string().trim().url().optional(),
   xVersionNumber: z.string().trim().max(32).optional(),
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     const captured = await saveComprasGovSessionCapture({
       userId: user.id,
       captchaToken: body.captchaToken,
+      cookie: body.cookie,
       baseUrl: body.baseUrl,
       referer: body.referer,
       xVersionNumber: body.xVersionNumber,
