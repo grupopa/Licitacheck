@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       sourceUrl: body.sourceUrl
     });
 
-    const monitoring = await runMonitoringOrchestrator({
+    void runMonitoringOrchestrator({
       userId: user.id,
       portal: "comprasgov",
       maxEvents: 200
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
         ok: true,
         connection: captured.connection,
         capture: captured.capture,
-        monitoring
+        monitoringStarted: true
       },
       {
         headers: {
