@@ -47,6 +47,7 @@ function storeCapture(details) {
   }
 
   const referer = readHeader(details.requestHeaders, "referer");
+  const cookie = readHeader(details.requestHeaders, "cookie");
   const xVersionNumber = readHeader(details.requestHeaders, "x-version-number") || "6.0.1";
   const xDevicePlatform = readHeader(details.requestHeaders, "x-device-platform") || "web";
 
@@ -59,6 +60,9 @@ function storeCapture(details) {
     sourceUrl: details.url,
     capturedAt: new Date().toISOString()
   };
+  if (cookie) {
+    capture.cookie = cookie;
+  }
 
   chrome.storage.local.set({
     [CAPTURE_STORAGE_KEY]: capture
@@ -70,7 +74,7 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
   {
     urls: ["https://cnetmobile.estaleiro.serpro.gov.br/*"]
   },
-  ["requestHeaders"]
+  ["requestHeaders", "extraHeaders"]
 );
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

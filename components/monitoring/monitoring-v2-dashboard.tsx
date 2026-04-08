@@ -21,6 +21,9 @@ const COMPRAS_GOV_BRIDGE_CAPTURE_TIMEOUT_MS = 15_000;
 const COMPRAS_GOV_BRIDGE_PING_REQUEST = "LICITACHECK_COMPRASGOV_PING_REQUEST";
 const COMPRAS_GOV_BRIDGE_PING_RESPONSE = "LICITACHECK_COMPRASGOV_PING_RESPONSE";
 const COMPRAS_GOV_BRIDGE_PING_TIMEOUT_MS = 2_500;
+const COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_REQUEST = "LICITACHECK_COMPRASGOV_CLEAR_CAPTURE_REQUEST";
+const COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_RESPONSE = "LICITACHECK_COMPRASGOV_CLEAR_CAPTURE_RESPONSE";
+const COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_TIMEOUT_MS = 1_200;
 const LOGIN_POPUP_FEATURES = (width: number, height: number, left: number, top: number) =>
   `popup=yes,width=${width},height=${height},left=${left},top=${top},resizable=yes,scrollbars=yes`;
 
@@ -143,6 +146,7 @@ type ComprasGovCloudSession = {
 
 type ComprasGovBridgeCapture = {
   captchaToken: string;
+  cookie?: string;
   baseUrl?: string;
   referer?: string;
   xVersionNumber?: string;
@@ -226,6 +230,7 @@ function requestComprasGovBridgeCapture() {
 
       resolve({
         captchaToken,
+        cookie: typeof capture.cookie === "string" ? capture.cookie.trim() || undefined : undefined,
         baseUrl: typeof capture.baseUrl === "string" ? capture.baseUrl.trim() || undefined : undefined,
         referer: typeof capture.referer === "string" ? capture.referer.trim() || undefined : undefined,
         xVersionNumber:
@@ -312,6 +317,66 @@ function pingComprasGovBridge() {
     window.postMessage(
       {
         type: COMPRAS_GOV_BRIDGE_PING_REQUEST,
+        requestId
+      },
+      "*"
+    );
+  });
+}
+
+function clearComprasGovBridgeCapture() {
+  return new Promise<boolean>((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+
+    const requestId = buildBridgeRequestId();
+    let resolved = false;
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+    function finish(value: boolean) {
+      if (resolved) {
+        return;
+      }
+      resolved = true;
+      window.removeEventListener("message", onMessage);
+      if (timeoutHandle) {
+        clearTimeout(timeoutHandle);
+        timeoutHandle = null;
+      }
+      resolve(value);
+    }
+
+    function onMessage(event: MessageEvent) {
+      if (event.source !== window) {
+        return;
+      }
+
+      const data =
+        event.data && typeof event.data === "object"
+          ? (event.data as Record<string, unknown>)
+          : null;
+      if (!data) {
+        return;
+      }
+
+      if (
+        data.type !== COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_RESPONSE ||
+        data.requestId !== requestId
+      ) {
+        return;
+      }
+
+      finish(Boolean(data.ok));
+    }
+
+    window.addEventListener("message", onMessage);
+    timeoutHandle = setTimeout(() => finish(false), COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_TIMEOUT_MS);
+
+    window.postMessage(
+      {
+        type: COMPRAS_GOV_BRIDGE_CLEAR_CAPTURE_REQUEST,
         requestId
       },
       "*"
@@ -1044,6 +1109,8 @@ export function MonitoringV2Dashboard() {
           );
           return;
         }
+
+        await clearComprasGovBridgeCapture().catch(() => false);
 
         const popup = window.open(
           COMPRAS_GOV_LOGIN_URL,
