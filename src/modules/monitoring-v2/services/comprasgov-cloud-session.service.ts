@@ -896,43 +896,24 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
   await cpfField.click({ clickCount: 3 });
   await cpfField.type(session.credentials.cpf.replace(/\D/g, ""), { delay: 60 });
   await new Promise<void>((r) => setTimeout(r, 400));
+  cloudSessionLogger.info("Gov.br: CPF filled, waiting for captcha to be solved...", { sessionId });
 
-  // Try to solve captcha automatically (in background) — if it works, inject token before submit
-  const captchaPromise = solveHCaptchaIfPresent(page, sessionId);
-  const captchaSolved = await captchaPromise;
-
-  if (captchaSolved) {
-    cloudSessionLogger.info("Gov.br: captcha auto-solved, clicking Continuar.", { sessionId });
-  } else {
-    cloudSessionLogger.info(
-      "Gov.br: captcha not auto-solved — clicking Continuar and waiting for manual captcha solve.",
-      { sessionId }
-    );
-  }
-
-  // Always click Continuar — if captcha not solved yet, user will see it and can solve manually
-  const submitted = await page.evaluate(() => {
-    const btn = document.querySelector<HTMLButtonElement>(
-      "button[type='submit'], input[type='submit']"
-    );
-    if (btn) { btn.click(); return true; }
-    return false;
-  });
-  if (!submitted) await page.keyboard.press("Enter");
-
-  // Poll for password field — appears after captcha solve (URL may not change so framenavigated won't fire)
-  cloudSessionLogger.info("Gov.br: polling for password field (up to 3 min for manual captcha)...", { sessionId });
   const password = session.credentials.password;
-  for (let i = 0; i < 90; i++) {
+
+  // Poll until captcha is solved (token injected by CapSolver OR manually by user in viewer)
+  // then click Continuar and poll for password field — up to 5 min total
+  for (let i = 0; i < 150; i++) {
     await new Promise<void>((r) => setTimeout(r, 2_000));
 
     const currentUrl = page.url();
-    // If navigated away from Gov.br entirely, stop
+
+    // If already navigated to password page (URL changed) — stop polling captcha
     if (!currentUrl.includes("acesso.gov.br")) {
-      cloudSessionLogger.info("Gov.br: navigated away, stopping password poll.", { sessionId, url: currentUrl.substring(0, 80) });
+      cloudSessionLogger.info("Gov.br: navigated away from Gov.br.", { sessionId, url: currentUrl.substring(0, 80) });
       return;
     }
 
+    // Check if password field appeared (captcha + submit already happened somehow)
     const pwdField = await page.$('input[type="password"], input#password, input[name="password"], input[name="senha"]');
     if (pwdField) {
       cloudSessionLogger.info("Gov.br: password field detected, filling...", { sessionId });
@@ -940,9 +921,7 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
       await pwdField.type(password, { delay: 50 });
       await new Promise<void>((r) => setTimeout(r, 400));
       const submittedPwd = await page.evaluate(() => {
-        const btn = document.querySelector<HTMLButtonElement>(
-          "button[type='submit'], input[type='submit']"
-        );
+        const btn = document.querySelector<HTMLButtonElement>("button[type='submit'], input[type='submit']");
         if (btn) { btn.click(); return true; }
         return false;
       });
@@ -951,12 +930,30 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
       return;
     }
 
-    if (i % 5 === 0) {
-      cloudSessionLogger.info(`Gov.br: waiting for password field, poll ${i + 1}/90...`, { sessionId });
+    // Check if captcha token is present (solved by user manually in viewer)
+    const captchaToken = await page.evaluate(() => {
+      const el = document.querySelector<HTMLTextAreaElement>('[name="h-captcha-response"], [name="g-recaptcha-response"]');
+      return el?.value ?? "";
+    });
+
+    if (captchaToken) {
+      cloudSessionLogger.info("Gov.br: captcha token detected, clicking Continuar.", { sessionId });
+      const submitted = await page.evaluate(() => {
+        const btn = document.querySelector<HTMLButtonElement>("button[type='submit'], input[type='submit']");
+        if (btn) { btn.click(); return true; }
+        return false;
+      });
+      if (!submitted) await page.keyboard.press("Enter");
+      // Continue polling to detect password field after submit
+      continue;
+    }
+
+    if (i === 0 || i % 10 === 0) {
+      cloudSessionLogger.info(`Gov.br: waiting for captcha solve, poll ${i + 1}/150...`, { sessionId });
     }
   }
 
-  cloudSessionLogger.warn("Gov.br: timed out waiting for password field after captcha.", { sessionId });
+  cloudSessionLogger.warn("Gov.br: timed out waiting for captcha solve (5 min).", { sessionId });
 }
 
 async function handleComprasGovLandingPage(page: Page, sessionId: string): Promise<void> {
