@@ -69,13 +69,23 @@ function storeCapture(details) {
   });
 }
 
-chrome.webRequest.onBeforeSendHeaders.addListener(
-  storeCapture,
-  {
-    urls: ["https://cnetmobile.estaleiro.serpro.gov.br/*"]
-  },
-  ["requestHeaders", "extraHeaders"]
-);
+const comprasGovRequestFilter = {
+  urls: ["https://cnetmobile.estaleiro.serpro.gov.br/*"]
+};
+
+try {
+  chrome.webRequest.onBeforeSendHeaders.addListener(
+    storeCapture,
+    comprasGovRequestFilter,
+    ["requestHeaders", "extraHeaders"]
+  );
+} catch {
+  chrome.webRequest.onBeforeSendHeaders.addListener(
+    storeCapture,
+    comprasGovRequestFilter,
+    ["requestHeaders"]
+  );
+}
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || typeof message !== "object") {
@@ -120,5 +130,10 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       sendResponse({ ok: true });
     });
     return true;
+  }
+
+  if (message.type === "LICITACHECK_COMPRASGOV_HEALTH") {
+    sendResponse({ ok: true });
+    return;
   }
 });

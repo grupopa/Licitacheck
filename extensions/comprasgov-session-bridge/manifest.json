@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Licitacheck Compras.gov Session Bridge",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Captura automaticamente o token de sessão/captcha do Compras.gov para o Licitacheck.",
   "permissions": ["storage", "webRequest"],
   "host_permissions": ["https://cnetmobile.estaleiro.serpro.gov.br/*"],
