@@ -20,11 +20,27 @@ window.addEventListener("message", (event) => {
   }
 
   if (data.type === BRIDGE_PING_REQUEST && typeof data.requestId === "string") {
-    postToPage({
-      type: BRIDGE_PING_RESPONSE,
-      requestId: data.requestId,
-      ok: true
-    });
+    chrome.runtime.sendMessage(
+      {
+        type: "LICITACHECK_COMPRASGOV_HEALTH"
+      },
+      (response) => {
+        if (chrome.runtime.lastError) {
+          postToPage({
+            type: BRIDGE_PING_RESPONSE,
+            requestId: data.requestId,
+            ok: false
+          });
+          return;
+        }
+
+        postToPage({
+          type: BRIDGE_PING_RESPONSE,
+          requestId: data.requestId,
+          ok: Boolean(response && response.ok)
+        });
+      }
+    );
     return;
   }
 
