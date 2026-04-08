@@ -908,6 +908,7 @@ export function MonitoringV2Dashboard() {
   async function captureComprasGovAutomaticSession() {
     setIsCapturingAutomaticSession(true);
     setConnectionError(null);
+    let hasLocalCapture = false;
 
     try {
       const bridgeAvailable =
@@ -922,6 +923,7 @@ export function MonitoringV2Dashboard() {
       }
 
       const capture = await requestComprasGovBridgeCapture();
+      hasLocalCapture = true;
       const response = await fetchWithTimeout(
         "/api/monitoring-v2/comprasgov/session-capture",
         {
@@ -963,9 +965,33 @@ export function MonitoringV2Dashboard() {
       );
       await loadAll();
     } catch (error) {
+      const rawMessage = error instanceof Error ? error.message : "";
+      const normalizedMessage = rawMessage.trim().toLowerCase();
+      const isValidationTimeout =
+        hasLocalCapture &&
+        (normalizedMessage.includes("tempo de resposta esgotado") ||
+          normalizedMessage.includes("signal is aborted") ||
+          normalizedMessage.includes("aborted without reason"));
+
+      if (isValidationTimeout) {
+        stopCloudSessionPolling();
+        cloudSessionIdRef.current = null;
+        cloudSessionEndpointRef.current = null;
+        cloudSessionPortalRef.current = null;
+        closeLoginPopup();
+        setShowConnectionModal(false);
+        setConnectionError(null);
+        setConnectionForm(defaultConnectionForm);
+        setConnectionNotice(
+          "Sessão capturada. A validação final segue em segundo plano; atualize em alguns segundos."
+        );
+        void loadAll();
+        return;
+      }
+
       setConnectionError(
         toFriendlyCloudLoginError(
-          error instanceof Error ? error.message : "",
+          rawMessage,
           "Falha ao capturar sessão automática do Compras.gov."
         )
       );
