@@ -10,7 +10,7 @@ import {
 } from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
 
 const captureSchema = z.object({
-  captchaToken: z.string().trim().min(10),
+  captchaToken: z.string().trim().min(1).max(4_096).optional(),
   cookie: z.string().trim().max(24_000).optional(),
   baseUrl: z.string().trim().url().optional(),
   referer: z.string().trim().url().optional(),
