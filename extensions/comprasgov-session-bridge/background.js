@@ -2,6 +2,9 @@ const CAPTURE_STORAGE_KEY = "licitacheck_comprasgov_capture_v1";
 const CAPTURE_MAX_AGE_MS = 30 * 60 * 1000;
 const TARGET_ORIGIN = "https://cnetmobile.estaleiro.serpro.gov.br";
 const TARGET_PATTERNS = [
+  /\/comprasnet-web\/seguro\/fornecedor\//i,
+  /\/comprasnet-fase-externa\/v1\/compras\//i,
+  /\/comprasnet-mensagem\/v2\//i,
   /\/comprasnet-fase-externa\/v1\/compras\/participacoes/i,
   /\/comprasnet-mensagem\/v2\/chat\//i,
   /\/comprasnet-fase-externa\/v1\/compras\/.+\/itens\/em-selecao-fornecedores/i
@@ -41,31 +44,46 @@ function storeCapture(details) {
     return;
   }
 
-  const captchaToken = parsed.searchParams.get("captcha");
-  if (!captchaToken) {
-    return;
-  }
-
+  const incomingCaptchaToken = parsed.searchParams.get("captcha")?.trim() || "";
   const referer = readHeader(details.requestHeaders, "referer");
-  const cookie = readHeader(details.requestHeaders, "cookie");
+  const incomingCookie = readHeader(details.requestHeaders, "cookie");
   const xVersionNumber = readHeader(details.requestHeaders, "x-version-number") || "6.0.1";
   const xDevicePlatform = readHeader(details.requestHeaders, "x-device-platform") || "web";
+  chrome.storage.local.get([CAPTURE_STORAGE_KEY], (result) => {
+    const previous =
+      result && result[CAPTURE_STORAGE_KEY] && typeof result[CAPTURE_STORAGE_KEY] === "object"
+        ? result[CAPTURE_STORAGE_KEY]
+        : null;
+    const previousCaptchaToken =
+      previous && typeof previous.captchaToken === "string" ? previous.captchaToken.trim() : "";
+    const previousCookie =
+      previous && typeof previous.cookie === "string" ? previous.cookie.trim() : "";
+    const resolvedCaptchaToken = incomingCaptchaToken || previousCaptchaToken;
+    const resolvedCookie = incomingCookie || previousCookie;
 
-  const capture = {
-    captchaToken,
-    baseUrl: `${parsed.protocol}//${parsed.host}`,
-    referer,
-    xVersionNumber,
-    xDevicePlatform,
-    sourceUrl: details.url,
-    capturedAt: new Date().toISOString()
-  };
-  if (cookie) {
-    capture.cookie = cookie;
-  }
+    if (!resolvedCaptchaToken && !resolvedCookie) {
+      return;
+    }
 
-  chrome.storage.local.set({
-    [CAPTURE_STORAGE_KEY]: capture
+    const capture = {
+      baseUrl: `${parsed.protocol}//${parsed.host}`,
+      referer,
+      xVersionNumber,
+      xDevicePlatform,
+      sourceUrl: details.url,
+      capturedAt: new Date().toISOString()
+    };
+
+    if (resolvedCaptchaToken) {
+      capture.captchaToken = resolvedCaptchaToken;
+    }
+    if (resolvedCookie) {
+      capture.cookie = resolvedCookie;
+    }
+
+    chrome.storage.local.set({
+      [CAPTURE_STORAGE_KEY]: capture
+    });
   });
 }
 
@@ -99,7 +117,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({
           ok: false,
           error:
-            "Nenhuma sessão do Compras.gov foi capturada ainda. Faça o login no Compras.gov primeiro."
+            "Nenhuma sessão do Compras.gov foi capturada ainda. Faça login e aguarde abrir a tela de compras antes de capturar."
+        });
+        return;
+      }
+
+      const hasCaptcha =
+        typeof capture.captchaToken === "string" && capture.captchaToken.trim().length > 0;
+      const hasCookie = typeof capture.cookie === "string" && capture.cookie.trim().length > 0;
+      if (!hasCaptcha && !hasCookie) {
+        sendResponse({
+          ok: false,
+          error:
+            "Sessão incompleta. Faça login no Compras.gov e abra a tela principal de compras para concluir a captura."
         });
         return;
       }

@@ -11,7 +11,8 @@ const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
 const FOCUSED_PORTAL_IDS = [COMPRAS_GOV_PORTAL_ID, "bll", "bnc"] as const;
-const COMPRAS_GOV_LOGIN_URL = "https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp";
+const COMPRAS_GOV_LOGIN_URL =
+  "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras";
 const COMPRAS_GOV_EXTENSION_INSTALL_URL =
   process.env.NEXT_PUBLIC_COMPRASGOV_EXTENSION_INSTALL_URL?.trim() ||
   "/extensao-comprasgov";
@@ -145,7 +146,7 @@ type ComprasGovCloudSession = {
 };
 
 type ComprasGovBridgeCapture = {
-  captchaToken: string;
+  captchaToken?: string;
   cookie?: string;
   baseUrl?: string;
   referer?: string;
@@ -223,14 +224,19 @@ function requestComprasGovBridgeCapture() {
 
       const captchaToken =
         typeof capture.captchaToken === "string" ? capture.captchaToken.trim() : "";
-      if (!captchaToken) {
-        reject(new Error("Token de sessão inválido retornado pela extensão."));
+      const cookie = typeof capture.cookie === "string" ? capture.cookie.trim() : "";
+      if (!captchaToken && !cookie) {
+        reject(
+          new Error(
+            "A extensão não encontrou sessão válida. Faça login no Compras.gov e aguarde abrir a tela principal antes de capturar."
+          )
+        );
         return;
       }
 
       resolve({
-        captchaToken,
-        cookie: typeof capture.cookie === "string" ? capture.cookie.trim() || undefined : undefined,
+        captchaToken: captchaToken || undefined,
+        cookie: cookie || undefined,
         baseUrl: typeof capture.baseUrl === "string" ? capture.baseUrl.trim() || undefined : undefined,
         referer: typeof capture.referer === "string" ? capture.referer.trim() || undefined : undefined,
         xVersionNumber:

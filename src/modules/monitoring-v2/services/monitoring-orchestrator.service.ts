@@ -488,7 +488,7 @@ function buildBatchListSourceUrl(baseUrl: string, processId: string) {
 
 export async function saveComprasGovSessionCapture(input: {
   userId: string;
-  captchaToken: string;
+  captchaToken?: string;
   baseUrl?: string;
   referer?: string;
   xVersionNumber?: string;
@@ -496,11 +496,12 @@ export async function saveComprasGovSessionCapture(input: {
   sourceUrl?: string;
   cookie?: string;
 }) {
-  const captchaToken = input.captchaToken.trim();
-  if (!captchaToken) {
+  const captchaToken = input.captchaToken?.trim() || "";
+  const cookie = input.cookie?.trim() || "";
+  if (!captchaToken && !cookie) {
     throw new AppError({
-      message: "Token de captcha invalido para captura de sessao.",
-      code: "MONITORING_INVALID_CAPTCHA_TOKEN",
+      message: "Sessao invalida para captura. Faça login no Compras.gov e tente novamente.",
+      code: "MONITORING_INVALID_SESSION_CAPTURE",
       statusCode: 400,
       exposeMessage: true
     });
@@ -532,8 +533,6 @@ export async function saveComprasGovSessionCapture(input: {
 
   const mergedConfig: Record<string, unknown> = {
     ...existingConfig,
-    captchaToken,
-    comprasGovCaptchaToken: captchaToken,
     comprasGovBaseUrl: baseUrl,
     baseUrl,
     referer,
@@ -548,9 +547,14 @@ export async function saveComprasGovSessionCapture(input: {
     sessionCapturedAt: new Date().toISOString()
   };
 
-  if (input.cookie?.trim()) {
-    mergedConfig.cookie = input.cookie.trim();
-    mergedConfig.cookieJar = input.cookie.trim();
+  if (captchaToken) {
+    mergedConfig.captchaToken = captchaToken;
+    mergedConfig.comprasGovCaptchaToken = captchaToken;
+  }
+
+  if (cookie) {
+    mergedConfig.cookie = cookie;
+    mergedConfig.cookieJar = cookie;
   }
 
   if (input.sourceUrl?.trim()) {
