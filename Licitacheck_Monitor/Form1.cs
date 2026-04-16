@@ -4166,19 +4166,39 @@ public partial class Form1 : Form
 
     private void ProcessPortalBllPayload(string tipo, string body, string requestUrl)
     {
+        JsonObject? envelope = null;
+        JsonObject? proposalContext = null;
+        string payloadBody = body;
+        try
+        {
+            envelope = JsonNode.Parse(body) as JsonObject;
+            proposalContext = envelope?["proposalContext"] as JsonObject;
+            var wrappedData = envelope?["data"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(wrappedData))
+            {
+                payloadBody = wrappedData;
+            }
+        }
+        catch
+        {
+            envelope = null;
+            proposalContext = null;
+            payloadBody = body;
+        }
+
         if (tipo.Equals("bll_dom_list_intercept", StringComparison.OrdinalIgnoreCase))
         {
-            ProcessPortalBllDomListPayload(body, requestUrl);
+            ProcessPortalBllDomListPayload(envelope?["rows"] != null ? body : payloadBody, requestUrl);
             return;
         }
 
         if (tipo.Equals("bll_batchlist_intercept", StringComparison.OrdinalIgnoreCase))
         {
-            ProcessPortalBllBatchListHtml(body, requestUrl);
+            ProcessPortalBllBatchListHtml(payloadBody, requestUrl);
             return;
         }
 
-        var parsed = JsonNode.Parse(body);
+        var parsed = JsonNode.Parse(payloadBody);
         string html = string.Empty;
 
         if (parsed is JsonObject obj)
@@ -4209,6 +4229,22 @@ public partial class Form1 : Form
         var processId = idProcessMatch.Success ? idProcessMatch.Groups["id"].Value : "processo";
         var auctionId = $"BLL-{processId}-{batchId}";
         var identityKey = $"BLL|{processId}|{batchId}";
+        var contextNumeroCompra = proposalContext?["numeroCompra"]?.ToString() ?? string.Empty;
+        var contextComprador = proposalContext?["comprador"]?.ToString() ?? string.Empty;
+        var contextTipo = proposalContext?["tipo"]?.ToString() ?? string.Empty;
+        var compraContexto = _radarCompras.FirstOrDefault(c =>
+            string.Equals(c.Portal, "BLL", StringComparison.OrdinalIgnoreCase) &&
+            (!string.IsNullOrWhiteSpace(contextNumeroCompra) &&
+             string.Equals(c.NumeroCompra, contextNumeroCompra, StringComparison.OrdinalIgnoreCase)) &&
+            (string.IsNullOrWhiteSpace(contextComprador) ||
+             c.Comprador.Contains(contextComprador, StringComparison.OrdinalIgnoreCase) ||
+             contextComprador.Contains(c.Comprador, StringComparison.OrdinalIgnoreCase)));
+
+        if (compraContexto != null)
+        {
+            auctionId = compraContexto.AuctionId;
+            identityKey = string.IsNullOrWhiteSpace(compraContexto.CompraIdentityKey) ? identityKey : compraContexto.CompraIdentityKey;
+        }
 
         var mensagens = new List<(string Item, string DataHora, string Remetente, string Texto)>();
         mensagens.AddRange(ParseBllHtmlMessages(html, "MsgBatch", $"Lote {loteCodigo}", true));
@@ -4217,10 +4253,10 @@ public partial class Form1 : Form
         UpsertAlternatePortalCompra(
             auctionId: auctionId,
             identityKey: identityKey,
-            comprador: "BLL",
-            numeroCompra: $"Lote {loteCodigo}",
-            orgao: "BLL COMPRAS",
-            tipo: "Pregão",
+            comprador: compraContexto?.Comprador ?? (string.IsNullOrWhiteSpace(contextComprador) ? "BLL" : contextComprador),
+            numeroCompra: compraContexto?.NumeroCompra ?? (string.IsNullOrWhiteSpace(contextNumeroCompra) ? $"Lote {loteCodigo}" : contextNumeroCompra),
+            orgao: compraContexto?.Orgao ?? (string.IsNullOrWhiteSpace(contextComprador) ? "BLL COMPRAS" : contextComprador),
+            tipo: compraContexto?.Tipo ?? (string.IsNullOrWhiteSpace(contextTipo) ? "Pregão" : contextTipo),
             portal: "BLL",
             status: mensagens.Count > 0 ? "Atualizado" : "Monitorando",
             mensagens: mensagens);
@@ -4228,6 +4264,13 @@ public partial class Form1 : Form
 
     private void ProcessPortalBllDomListPayload(string body, string requestUrl)
     {
+        if (string.IsNullOrWhiteSpace(requestUrl) ||
+            requestUrl.IndexOf("/Proposal/ProposalSearch", StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            LogMonitor("BLL", $"Lista ignorada fora da página de propostas: {ShortUrlForLog(requestUrl)}");
+            return;
+        }
+
         var parsed = JsonNode.Parse(body);
         var rows = parsed?["rows"] as JsonArray;
         if (rows == null || rows.Count == 0)
@@ -4236,6 +4279,7 @@ public partial class Form1 : Form
         }
 
         CleanupBllProfileArtifacts();
+        CleanupBllHomeNotificationArtifacts();
         var imported = 0;
         foreach (var node in rows)
         {
@@ -4404,6 +4448,78 @@ public partial class Form1 : Form
         catch (Exception ex)
         {
             LogMonitor("BLL", $"Falha limpando artefatos de perfil: {ex.Message}");
+        }
+    }
+
+    private void CleanupBllHomeNotificationArtifacts()
+    {
+        try
+        {
+            static bool LooksLikeHomeNotificationArtifact(RadarCompra compra)
+            {
+                if (!string.Equals(compra.Portal, "BLL", StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                var comprador = (compra.Comprador ?? string.Empty).Trim();
+                var numeroCompra = (compra.NumeroCompra ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(comprador) || string.IsNullOrWhiteSpace(numeroCompra))
+                {
+                    return false;
+                }
+
+                return comprador.Equals(numeroCompra, StringComparison.OrdinalIgnoreCase) ||
+                       comprador.StartsWith(numeroCompra + " - ", StringComparison.OrdinalIgnoreCase);
+            }
+
+            var invalidIds = _radarCompras
+                .Where(LooksLikeHomeNotificationArtifact)
+                .Select(c => c.AuctionId)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (invalidIds.Count == 0)
+            {
+                return;
+            }
+
+            _radarCompras.RemoveAll(c => invalidIds.Contains(c.AuctionId, StringComparer.OrdinalIgnoreCase));
+
+            for (int i = gridRadarCompras.Rows.Count - 1; i >= 0; i--)
+            {
+                var row = gridRadarCompras.Rows[i];
+                var id = row.Cells["colRadCompId"].Value?.ToString() ?? string.Empty;
+                if (invalidIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+                {
+                    gridRadarCompras.Rows.RemoveAt(i);
+                }
+            }
+
+            using var conn = new SqliteConnection($"Data Source={_dbPath}");
+            conn.Open();
+            foreach (var id in invalidIds)
+            {
+                using (var cmdCompra = conn.CreateCommand())
+                {
+                    cmdCompra.CommandText = "DELETE FROM tbl_compras_gov WHERE auction_id = $id;";
+                    cmdCompra.Parameters.AddWithValue("$id", id);
+                    cmdCompra.ExecuteNonQuery();
+                }
+
+                using (var cmdMsg = conn.CreateCommand())
+                {
+                    cmdMsg.CommandText = "DELETE FROM tbl_mensagens_gov WHERE auction_id = $id;";
+                    cmdMsg.Parameters.AddWithValue("$id", id);
+                    cmdMsg.ExecuteNonQuery();
+                }
+            }
+
+            LogMonitor("BLL", $"Artefatos da página inicial removidos do radar: {invalidIds.Count}");
+        }
+        catch (Exception ex)
+        {
+            LogMonitor("BLL", $"Falha limpando artefatos da página inicial: {ex.Message}");
         }
     }
 
@@ -5927,7 +6043,7 @@ public partial class Form1 : Form
             {
                 string innerData = root["data"]?.ToString() ?? "";
                 string requestUrl = root["url"]?.ToString() ?? "";
-                if (tipo == "bll_dom_list_intercept")
+                if (tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase))
                 {
                     innerData = root.ToJsonString();
                 }

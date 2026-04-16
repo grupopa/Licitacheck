@@ -72,7 +72,7 @@ Exemplo de resposta válida: [2, 5, 6, 8]
 Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
 
     // 3. Chamada ao Google Gemini REST API (v1beta)
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${serverEnv.GEMINI_API_KEY}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${serverEnv.GEMINI_API_KEY}`;
     
     // Preparar JSON Base64 limpando headers se houver "data:image/png;base64,"
     const base64Data = body.imageBase64.replace(/^data:image\/\w+;base64,/, "");
