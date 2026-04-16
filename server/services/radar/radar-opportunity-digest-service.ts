@@ -1,9 +1,21 @@
 import { Prisma } from "@prisma/client";
 
+import { normalizeEmailAddress } from "@/server/auth/email-address";
+import { getEmailIntegrationStatus } from "@/server/config/integrations";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
+import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
+import {
+  buildRadarOpportunityDecision,
+  type RadarOpportunityDecisionAction
+} from "@/server/services/radar/radar-opportunity-fit-service";
+import {
+  applyRadarPersonalizationToOpportunities,
+  resolveRadarPersonalizationContext
+} from "@/server/services/radar/radar-personalization-service";
+import { isTerminalRadarOpportunityStatus } from "@/server/services/radar/radar-opportunity-status-service";
 
 const digestLogger = logger.child({
   scope: "radar-opportunity-digest-service"
@@ -12,16 +24,14 @@ const digestLogger = logger.child({
 const digestDefaultMaxUsers = 200;
 const digestDefaultMaxItems = 15;
 const digestDefaultCandidatePool = 260;
-const terminalStatusTokens = [
-  "encerrad",
-  "finalizad",
-  "homologad",
-  "cancelad",
-  "revogad",
-  "anulad",
-  "fracassad",
-  "desert"
-];
+const digestEmailMaxAttempts = Math.min(
+  Math.max(Number(process.env.RADAR_DIGEST_EMAIL_MAX_ATTEMPTS ?? "3"), 1),
+  5
+);
+const digestEmailRetryDelayMs = Math.min(
+  Math.max(Number(process.env.RADAR_DIGEST_EMAIL_RETRY_DELAY_MS ?? "1500"), 200),
+  15_000
+);
 
 type DigestCandidate = {
   numeroControlePncp: string;
@@ -41,6 +51,133 @@ type DigestCandidate = {
   situacaoNormalized: string | null;
 };
 
+function shouldRetryDigestEmailError(error: unknown) {
+  if (!(error instanceof AppError)) {
+    return true;
+  }
+
+  if (error.code === "EMAIL_DELIVERY_NOT_CONFIGURED") {
+    return false;
+  }
+
+  return (
+    error.code === "EMAIL_SMTP_DELIVERY_FAILED" ||
+    error.code === "EMAIL_BREVO_DELIVERY_FAILED" ||
+    error.statusCode >= 500
+  );
+}
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function sendDigestEmailWithRetry(input: {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  userId: string;
+  weekKey: string;
+}) {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= digestEmailMaxAttempts; attempt += 1) {
+    try {
+      await sendEmail({
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        text: input.text
+      });
+      return;
+    } catch (error) {
+      lastError = error;
+      const retryable = shouldRetryDigestEmailError(error);
+      if (!retryable || attempt >= digestEmailMaxAttempts) {
+        throw error;
+      }
+
+      const delayMs = digestEmailRetryDelayMs * 2 ** (attempt - 1);
+      digestLogger.warn("Retrying weekly digest email delivery.", {
+        userId: input.userId,
+        weekKey: input.weekKey,
+        recipient: input.to,
+        attempt,
+        maxAttempts: digestEmailMaxAttempts,
+        delayMs,
+        error
+      });
+      await wait(delayMs);
+    }
+  }
+
+  throw lastError;
+}
+
+function buildDigestErrorDetails(error: unknown) {
+  if (error instanceof AppError) {
+    return {
+      code: error.code,
+      message: normalizeDigestErrorMessage(error.message)
+    };
+  }
+
+  if (error instanceof Error) {
+    return {
+      code: "DIGEST_SEND_FAILED",
+      message: normalizeDigestErrorMessage(error.message)
+    };
+  }
+
+  return {
+    code: "DIGEST_SEND_FAILED",
+    message: "Falha nao identificada durante envio do digest."
+  };
+}
+
+function normalizeDigestErrorMessage(value: string) {
+  const normalized = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (!normalized) {
+    return "Falha nao identificada durante envio do digest.";
+  }
+
+  return normalized.length <= 280 ? normalized : `${normalized.slice(0, 279)}...`;
+}
+
+async function markDigestAttemptFailure(input: {
+  profileId: string;
+  attemptAt: Date;
+  recipient: string | null;
+  weekKey: string;
+  errorCode: string;
+  errorMessage: string;
+}) {
+  await prisma.userBusinessProfile
+    .update({
+      where: {
+        id: input.profileId
+      },
+      data: {
+        lastDigestAttemptAt: input.attemptAt,
+        lastDigestFailureAt: input.attemptAt,
+        lastDigestErrorCode: input.errorCode,
+        lastDigestErrorMessage: input.errorMessage,
+        lastDigestRecipient: input.recipient,
+        lastDigestWeekKey: input.weekKey,
+        lastDigestItemCount: null
+      }
+    })
+    .catch((error) => {
+      digestLogger.warn("Failed to record digest failure status.", {
+        profileId: input.profileId,
+        weekKey: input.weekKey,
+        error
+      });
+    });
+}
+
 export type WeeklyDigestDispatchResult = {
   processedUsers: number;
   sentUsers: number;
@@ -49,12 +186,112 @@ export type WeeklyDigestDispatchResult = {
   weekKey: string;
 };
 
+type WeeklyDigestRecommendationItem = {
+  numeroControlePncp: string;
+  titulo: string;
+  orgao: string;
+  local: string;
+  modalidade: string;
+  abertura: string | null;
+  valor: number | null;
+  resumo: string;
+  fitScore: number;
+  fitTier: "HIGH" | "MEDIUM" | "LOW";
+  fitReasons: string[];
+  distanceFromReferenceKm: number | null;
+  decisionConfidence: number;
+  decisionAction: RadarOpportunityDecisionAction;
+  decisionReasons: string[];
+  pncpUrl: string;
+  processUrl: string | null;
+  radarUrl: string;
+};
+
+type WeeklyDigestRecommendation = {
+  items: WeeklyDigestRecommendationItem[];
+  topKeywords: string[];
+  cnaeSummary: {
+    primary: string | null;
+    secondaryCount: number;
+  };
+};
+
+const digestRecommendationCacheTtlMs = 1000 * 60 * 5;
+const digestRecommendationCacheMaxEntries = 300;
+const digestRecommendationCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    value: WeeklyDigestRecommendation;
+  }
+>();
+const digestRecommendationInFlight = new Map<string, Promise<WeeklyDigestRecommendation>>();
+
+function pruneDigestRecommendationCache(now = Date.now()) {
+  for (const [key, entry] of digestRecommendationCache.entries()) {
+    if (entry.expiresAt <= now) {
+      digestRecommendationCache.delete(key);
+    }
+  }
+
+  while (digestRecommendationCache.size > digestRecommendationCacheMaxEntries) {
+    const oldestKey = digestRecommendationCache.keys().next().value;
+    if (!oldestKey) {
+      break;
+    }
+
+    digestRecommendationCache.delete(oldestKey);
+  }
+}
+
+function readDigestRecommendationCache(key: string) {
+  const now = Date.now();
+  const entry = digestRecommendationCache.get(key);
+  if (!entry) {
+    return null;
+  }
+
+  if (entry.expiresAt <= now) {
+    digestRecommendationCache.delete(key);
+    return null;
+  }
+
+  digestRecommendationCache.delete(key);
+  digestRecommendationCache.set(key, entry);
+  return entry.value;
+}
+
+function writeDigestRecommendationCache(key: string, value: WeeklyDigestRecommendation) {
+  digestRecommendationCache.set(key, {
+    value,
+    expiresAt: Date.now() + digestRecommendationCacheTtlMs
+  });
+  pruneDigestRecommendationCache();
+}
+
 export async function dispatchWeeklyOpportunityDigests(input?: {
   userId?: string;
   force?: boolean;
   dryRun?: boolean;
   maxUsers?: number;
 }) {
+  if (input?.dryRun !== true) {
+    const emailStatus = getEmailIntegrationStatus();
+    if (!emailStatus.configured) {
+      throw new AppError({
+        message:
+          emailStatus.reason ??
+          "Entrega de e-mail nao configurada para envio de digest semanal.",
+        code: "EMAIL_DELIVERY_NOT_CONFIGURED",
+        statusCode: 503,
+        exposeMessage: true,
+        details: {
+          mode: emailStatus.mode ?? "unknown"
+        }
+      });
+    }
+  }
+
   const maxUsers = clampInt(input?.maxUsers, 1, 2_000, digestDefaultMaxUsers);
   const weekKey = buildWeekKey(new Date());
   const targetProfiles = await prisma.userBusinessProfile.findMany({
@@ -63,12 +300,7 @@ export async function dispatchWeeklyOpportunityDigests(input?: {
       cnpj: {
         not: ""
       },
-      userId: input?.userId ? input.userId : undefined,
-      user: {
-        emailVerifiedAt: {
-          not: null
-        }
-      }
+      userId: input?.userId ? input.userId : undefined
     },
     include: {
       user: {
@@ -140,175 +372,295 @@ export async function sendWeeklyOpportunityDigestForUser(input: {
         select: {
           id: true,
           name: true,
-          email: true,
-          emailVerifiedAt: true
+          email: true
         }
       }
     }
   });
 
-  if (!profile?.user || !profile.user.emailVerifiedAt || !profile.opportunityDigestEnabled) {
+  if (!profile?.user || !profile.opportunityDigestEnabled) {
     return {
       sent: false,
       reason: "profile-disabled"
     };
   }
-
-  if (!input.force) {
-    const existingLog = await prisma.radarOpportunityDigestLog.findUnique({
-      where: {
-        userId_weekKey: {
-          userId: input.userId,
-          weekKey
-        }
-      },
-      select: {
-        id: true
-      }
-    });
-
-    if (existingLog) {
-      return {
-        sent: false,
-        reason: "already-sent"
-      };
-    }
-  }
-
-  const recommendation = await buildWeeklyDigestRecommendation({
-    userId: input.userId
-  });
-
-  if (recommendation.items.length === 0) {
-    if (input.force && !input.dryRun) {
-      await prisma.radarOpportunityDigestLog.upsert({
-        where: {
-          userId_weekKey: {
-            userId: input.userId,
-            weekKey
-          }
-        },
-        update: {
-          recipientEmail: profile.opportunityDigestEmail ?? profile.user.email,
-          itemCount: 0,
-          opportunityControlNumbers: [],
-          sourceSnapshot: {
-            reason: "empty-recommendation"
-          } as Prisma.InputJsonValue,
-          sentAt: new Date()
-        },
-        create: {
-          userId: input.userId,
-          businessProfileId: profile.id,
-          weekKey,
-          recipientEmail: profile.opportunityDigestEmail ?? profile.user.email,
-          itemCount: 0,
-          opportunityControlNumbers: [],
-          sourceSnapshot: {
-            reason: "empty-recommendation"
-          } as Prisma.InputJsonValue,
-          sentAt: new Date()
-        }
+  const recipient = resolveDigestRecipient(profile.opportunityDigestEmail, profile.user.email);
+  const attemptAt = new Date();
+  if (!recipient) {
+    if (!input.dryRun) {
+      await markDigestAttemptFailure({
+        profileId: profile.id,
+        attemptAt,
+        recipient: null,
+        weekKey,
+        errorCode: "DIGEST_RECIPIENT_MISSING",
+        errorMessage: "Nao foi encontrado um e-mail valido para envio do digest."
       });
     }
 
     return {
       sent: false,
-      reason: "empty-recommendation"
+      reason: "recipient-missing"
     };
   }
 
-  const recipient = profile.opportunityDigestEmail ?? profile.user.email;
-  const emailPayload = buildWeeklyDigestEmail({
-    recipientName: profile.user.name,
-    weekKey,
-    topKeywords: recommendation.topKeywords,
-    items: recommendation.items
-  });
-
-  if (!input.dryRun) {
-    await sendEmail({
-      to: recipient,
-      subject: emailPayload.subject,
-      html: emailPayload.html,
-      text: emailPayload.text
-    });
-
-    await prisma.$transaction([
-      prisma.radarOpportunityDigestLog.upsert({
+  try {
+    if (!input.force) {
+      const existingLog = await prisma.radarOpportunityDigestLog.findUnique({
         where: {
           userId_weekKey: {
             userId: input.userId,
             weekKey
           }
         },
-        update: {
-          recipientEmail: recipient,
-          itemCount: recommendation.items.length,
-          opportunityControlNumbers: recommendation.items.map((item) => item.numeroControlePncp),
-          sourceSnapshot: {
-            topKeywords: recommendation.topKeywords,
-            cnae: recommendation.cnaeSummary
-          } as Prisma.InputJsonValue,
-          sentAt: new Date()
-        },
-        create: {
-          userId: input.userId,
-          businessProfileId: profile.id,
-          weekKey,
-          recipientEmail: recipient,
-          itemCount: recommendation.items.length,
-          opportunityControlNumbers: recommendation.items.map((item) => item.numeroControlePncp),
-          sourceSnapshot: {
-            topKeywords: recommendation.topKeywords,
-            cnae: recommendation.cnaeSummary
-          } as Prisma.InputJsonValue,
-          sentAt: new Date()
+        select: {
+          id: true
         }
-      }),
-      prisma.userBusinessProfile.update({
-        where: {
-          id: profile.id
-        },
-        data: {
-          lastDigestSentAt: new Date()
-        }
-      })
-    ]);
-  }
+      });
 
-  return {
-    sent: true,
-    recipient,
-    itemCount: recommendation.items.length
-  };
+      if (existingLog) {
+        return {
+          sent: false,
+          reason: "already-sent"
+        };
+      }
+    }
+
+    const recommendation = await buildWeeklyDigestRecommendation({
+      userId: input.userId
+    });
+
+    if (recommendation.items.length === 0) {
+      const emptyDigestPayload = buildWeeklyDigestNoItemsEmail({
+        recipientName: profile.user.name,
+        weekKey
+      });
+
+      if (!input.dryRun) {
+        await sendDigestEmailWithRetry({
+          to: recipient,
+          subject: emptyDigestPayload.subject,
+          html: emptyDigestPayload.html,
+          text: emptyDigestPayload.text,
+          userId: input.userId,
+          weekKey
+        });
+      }
+
+      if (!input.dryRun) {
+        await prisma.$transaction([
+          prisma.radarOpportunityDigestLog.upsert({
+            where: {
+              userId_weekKey: {
+                userId: input.userId,
+                weekKey
+              }
+            },
+            update: {
+              recipientEmail: recipient,
+              itemCount: 0,
+              opportunityControlNumbers: [],
+              sourceSnapshot: {
+                reason: "empty-recommendation"
+              } as Prisma.InputJsonValue,
+              sentAt: new Date()
+            },
+            create: {
+              userId: input.userId,
+              businessProfileId: profile.id,
+              weekKey,
+              recipientEmail: recipient,
+              itemCount: 0,
+              opportunityControlNumbers: [],
+              sourceSnapshot: {
+                reason: "empty-recommendation"
+              } as Prisma.InputJsonValue,
+              sentAt: new Date()
+            }
+          }),
+          prisma.userBusinessProfile.update({
+            where: {
+              id: profile.id
+            },
+            data: {
+              lastDigestAttemptAt: attemptAt,
+              lastDigestSentAt: new Date(),
+              lastDigestFailureAt: null,
+              lastDigestErrorCode: null,
+              lastDigestErrorMessage: null,
+              lastDigestRecipient: recipient,
+              lastDigestWeekKey: weekKey,
+              lastDigestItemCount: 0
+            }
+          })
+        ]);
+      }
+
+      return {
+        sent: !input.dryRun,
+        reason: "empty-recommendation"
+      };
+    }
+
+    const emailPayload = buildWeeklyDigestEmail({
+      recipientName: profile.user.name,
+      weekKey,
+      topKeywords: recommendation.topKeywords,
+      items: recommendation.items
+    });
+
+    if (!input.dryRun) {
+      await sendDigestEmailWithRetry({
+        to: recipient,
+        subject: emailPayload.subject,
+        html: emailPayload.html,
+        text: emailPayload.text,
+        userId: input.userId,
+        weekKey
+      });
+
+      await prisma.$transaction([
+        prisma.radarOpportunityDigestLog.upsert({
+          where: {
+            userId_weekKey: {
+              userId: input.userId,
+              weekKey
+            }
+          },
+          update: {
+            recipientEmail: recipient,
+            itemCount: recommendation.items.length,
+            opportunityControlNumbers: recommendation.items.map((item) => item.numeroControlePncp),
+            sourceSnapshot: {
+              topKeywords: recommendation.topKeywords,
+              cnae: recommendation.cnaeSummary,
+              scoring: "decision-v2"
+            } as Prisma.InputJsonValue,
+            sentAt: new Date()
+          },
+          create: {
+            userId: input.userId,
+            businessProfileId: profile.id,
+            weekKey,
+            recipientEmail: recipient,
+            itemCount: recommendation.items.length,
+            opportunityControlNumbers: recommendation.items.map((item) => item.numeroControlePncp),
+            sourceSnapshot: {
+              topKeywords: recommendation.topKeywords,
+              cnae: recommendation.cnaeSummary,
+              scoring: "decision-v2"
+            } as Prisma.InputJsonValue,
+            sentAt: new Date()
+          }
+        }),
+        prisma.userBusinessProfile.update({
+          where: {
+            id: profile.id
+          },
+          data: {
+            lastDigestAttemptAt: attemptAt,
+            lastDigestSentAt: new Date(),
+            lastDigestFailureAt: null,
+            lastDigestErrorCode: null,
+            lastDigestErrorMessage: null,
+            lastDigestRecipient: recipient,
+            lastDigestWeekKey: weekKey,
+            lastDigestItemCount: recommendation.items.length
+          }
+        })
+      ]);
+    }
+
+    return {
+      sent: !input.dryRun,
+      recipient,
+      itemCount: recommendation.items.length
+    };
+  } catch (error) {
+    if (!input.dryRun) {
+      const details = buildDigestErrorDetails(error);
+      await markDigestAttemptFailure({
+        profileId: profile.id,
+        attemptAt,
+        recipient,
+        weekKey,
+        errorCode: details.code,
+        errorMessage: details.message
+      });
+    }
+
+    throw error;
+  }
 }
 
-async function buildWeeklyDigestRecommendation(input: { userId: string }) {
-  const [profile, preferences] = await Promise.all([
+function resolveDigestRecipient(
+  preferredEmail: string | null | undefined,
+  fallbackEmail: string | null | undefined
+) {
+  const preferred = normalizeEmailAddress(preferredEmail ?? "");
+  if (isLikelyEmailAddress(preferred)) {
+    return preferred;
+  }
+
+  const fallback = normalizeEmailAddress(fallbackEmail ?? "");
+  return isLikelyEmailAddress(fallback) ? fallback : null;
+}
+
+function isLikelyEmailAddress(value: string) {
+  if (!value) {
+    return false;
+  }
+
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+async function buildWeeklyDigestRecommendation(
+  input: {
+    userId: string;
+  }
+): Promise<WeeklyDigestRecommendation> {
+  const weekKey = buildWeekKey(new Date());
+  const cacheKey = `${input.userId}:${weekKey}`;
+  const cached = readDigestRecommendationCache(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  const existingInFlight = digestRecommendationInFlight.get(cacheKey);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const pending = buildWeeklyDigestRecommendationFresh(input)
+    .then((result) => {
+      writeDigestRecommendationCache(cacheKey, result);
+      return result;
+    })
+    .finally(() => {
+      digestRecommendationInFlight.delete(cacheKey);
+    });
+
+  digestRecommendationInFlight.set(cacheKey, pending);
+  return pending;
+}
+
+async function buildWeeklyDigestRecommendationFresh(
+  input: {
+    userId: string;
+  }
+): Promise<WeeklyDigestRecommendation> {
+  const [profile, personalizationContext] = await Promise.all([
     prisma.userBusinessProfile.findUnique({
       where: {
         userId: input.userId
       },
       select: {
-        cnpj: true,
-        companyName: true,
-        primaryCnaeCode: true,
         primaryCnaeDescription: true,
-        secondaryCnaeDescriptions: true,
-        keywordHints: true
+        secondaryCnaeDescriptions: true
       }
     }),
-    prisma.radarPreference.findUnique({
-      where: {
-        userId: input.userId
-      },
-      select: {
-        keywords: true,
-        ufs: true,
-        city: true,
-        daysBack: true
-      }
+    resolveRadarPersonalizationContext({
+      userId: input.userId
     })
   ]);
 
@@ -323,24 +675,11 @@ async function buildWeeklyDigestRecommendation(input: { userId: string }) {
     };
   }
 
-  const keywordSet = new Set<string>();
-  for (const hint of profile.keywordHints ?? []) {
-    const normalized = normalizeLooseText(hint);
-    if (normalized.length >= 4) {
-      keywordSet.add(normalized);
-    }
-  }
-
-  for (const token of extractSearchTokens(preferences?.keywords ?? "")) {
-    keywordSet.add(token);
-  }
-
-  const topKeywords = [...keywordSet].slice(0, 20);
-  const daysBack = clampInt(preferences?.daysBack, 1, 365, 45);
+  const topKeywords = personalizationContext.fitContext.keywords.slice(0, 20);
+  const daysBack = personalizationContext.daysBack;
   const minDate = new Date();
   minDate.setDate(minDate.getDate() - daysBack);
-  const preferredUfs =
-    preferences?.ufs?.map((value: string) => value.trim().toUpperCase()).filter(Boolean) ?? [];
+  const preferredUfs = personalizationContext.fitContext.preferredUfs;
   const where: Prisma.RadarOpportunityIndexWhereInput = {
     OR: [
       {
@@ -391,20 +730,85 @@ async function buildWeeklyDigestRecommendation(input: { userId: string }) {
     take: digestDefaultCandidatePool
   });
 
-  const cityPreference = normalizeLooseText(preferences?.city ?? "");
-  const scored = candidates
-    .filter((candidate) => !isTerminalStatusCandidate(candidate))
-    .map((candidate) => ({
-      candidate,
-      score: scoreOpportunityCandidate(candidate, {
-        keywords: topKeywords,
-        cityPreference
-      })
-    }))
-    .filter((entry) => entry.score > 0)
-    .sort((left, right) => right.score - left.score)
+  const scored = applyRadarPersonalizationToOpportunities(
+    candidates
+      .filter((candidate) => !isTerminalRadarOpportunityStatus(candidate))
+      .map((candidate) => ({
+        candidate,
+        numeroControlePncp: candidate.numeroControlePncp,
+        caseName: candidate.procurementNumber
+          ? `Edital ${candidate.procurementNumber}`
+          : `Controle ${candidate.numeroControlePncp}`,
+        objectSummary: candidate.objetoCompra ?? candidate.queryTextNormalized ?? "",
+        modality: candidate.modalidadeNome,
+        uf: candidate.uf,
+        city: candidate.city,
+        openingAt: candidate.dataAberturaProposta?.toISOString() ?? null,
+        estimatedValue: candidate.valorTotalEstimado ?? null
+      })),
+    personalizationContext
+  )
+    .map((entry) => {
+      const decision = buildRadarOpportunityDecision({
+        fitScore: entry.profileFitScore ?? null,
+        fitReasons: entry.profileFitReasons ?? [],
+        aiRelevanceScore: null,
+        aiJustification: null,
+        historyScore: entry.historySignalScore ?? null,
+        historyReasons: entry.historySignalReasons ?? [],
+        distanceFromReferenceKm: entry.distanceFromReferenceKm ?? null,
+        openingAt: entry.openingAt,
+        hasProfileSignals: personalizationContext.fitContext.hasSignals
+      });
+
+      return {
+        ...entry,
+        decision
+      };
+    })
+    .filter((entry) => {
+      const fitScore = typeof entry.profileFitScore === "number" ? entry.profileFitScore : 0;
+      return fitScore >= 25 || entry.decision.confidence >= 0.38;
+    })
+    .sort((left, right) => {
+      if (right.decision.confidence !== left.decision.confidence) {
+        return right.decision.confidence - left.decision.confidence;
+      }
+
+      const rightFitScore =
+        typeof right.profileFitScore === "number" && Number.isFinite(right.profileFitScore)
+          ? right.profileFitScore
+          : 0;
+      const leftFitScore =
+        typeof left.profileFitScore === "number" && Number.isFinite(left.profileFitScore)
+          ? left.profileFitScore
+          : 0;
+      if (rightFitScore !== leftFitScore) {
+        return rightFitScore - leftFitScore;
+      }
+
+      const rightOpening = right.candidate.dataAberturaProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const leftOpening = left.candidate.dataAberturaProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      return leftOpening - rightOpening;
+    })
     .slice(0, digestDefaultMaxItems)
-    .map((entry) => mapCandidateToDigestItem(entry.candidate));
+    .map((entry) =>
+      mapCandidateToDigestItem(entry.candidate, {
+        fitScore:
+          typeof entry.profileFitScore === "number" && Number.isFinite(entry.profileFitScore)
+            ? entry.profileFitScore
+            : 0,
+        fitTier: entry.profileFitTier ?? "LOW",
+        fitReasons: entry.profileFitReasons ?? [],
+        distanceFromReferenceKm:
+          typeof entry.distanceFromReferenceKm === "number" && Number.isFinite(entry.distanceFromReferenceKm)
+            ? entry.distanceFromReferenceKm
+            : null,
+        decisionConfidence: entry.decision.confidence,
+        decisionAction: entry.decision.action,
+        decisionReasons: entry.decision.reasons
+      })
+    );
 
   return {
     items: scored,
@@ -416,40 +820,18 @@ async function buildWeeklyDigestRecommendation(input: { userId: string }) {
   };
 }
 
-function scoreOpportunityCandidate(
+function mapCandidateToDigestItem(
   candidate: DigestCandidate,
-  context: {
-    keywords: string[];
-    cityPreference: string;
+  scored: {
+    fitScore: number;
+    fitTier: "HIGH" | "MEDIUM" | "LOW";
+    fitReasons: string[];
+    distanceFromReferenceKm: number | null;
+    decisionConfidence: number;
+    decisionAction: RadarOpportunityDecisionAction;
+    decisionReasons: string[];
   }
-) {
-  let score = 0;
-  const searchable = candidate.queryTextNormalized ?? "";
-
-  for (const keyword of context.keywords) {
-    if (searchable.includes(keyword)) {
-      score += keyword.length >= 8 ? 5 : 3;
-    }
-  }
-
-  const city = normalizeLooseText(candidate.city ?? "");
-  if (context.cityPreference && city.includes(context.cityPreference)) {
-    score += 6;
-  }
-
-  const openingDate = candidate.dataAberturaProposta;
-  if (openingDate && openingDate > new Date()) {
-    score += 3;
-  }
-
-  if (typeof candidate.valorTotalEstimado === "number" && candidate.valorTotalEstimado > 0) {
-    score += 1;
-  }
-
-  return score;
-}
-
-function mapCandidateToDigestItem(candidate: DigestCandidate) {
+): WeeklyDigestRecommendationItem {
   return {
     numeroControlePncp: candidate.numeroControlePncp,
     titulo: candidate.procurementNumber
@@ -461,29 +843,63 @@ function mapCandidateToDigestItem(candidate: DigestCandidate) {
     abertura: candidate.dataAberturaProposta?.toISOString() ?? null,
     valor: candidate.valorTotalEstimado ?? null,
     resumo: (candidate.objetoCompra ?? "").slice(0, 240),
+    fitScore: scored.fitScore,
+    fitTier: scored.fitTier,
+    fitReasons: scored.fitReasons,
+    distanceFromReferenceKm: scored.distanceFromReferenceKm,
+    decisionConfidence: scored.decisionConfidence,
+    decisionAction: scored.decisionAction,
+    decisionReasons: scored.decisionReasons,
     pncpUrl: buildPncpOpportunityUrl(candidate.numeroControlePncp),
     processUrl: candidate.linkProcessoEletronico ?? candidate.linkSistemaOrigem ?? null,
     radarUrl: `${serverEnv.APP_BASE_URL}/radar`
   };
 }
 
+function formatDecisionActionLabel(value: RadarOpportunityDecisionAction) {
+  if (value === "PRIORIZAR") {
+    return "Priorizar";
+  }
+
+  if (value === "ANALISAR") {
+    return "Analisar";
+  }
+
+  return "Monitorar";
+}
+
+function formatDistanceKm(value: number | null) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+
+  return `${value.toLocaleString("pt-BR", {
+    minimumFractionDigits: value < 10 ? 1 : 0,
+    maximumFractionDigits: value < 10 ? 1 : 0
+  })} km`;
+}
+
+function formatDecisionConfidence(value: number) {
+  const normalized = Math.max(0, Math.min(1, value));
+  return Math.round(normalized * 100);
+}
+
+function resolveDigestPrimaryReason(item: {
+  decisionReasons: string[];
+  fitReasons: string[];
+}) {
+  return (
+    item.decisionReasons.find((reason) => reason.trim().length > 0) ??
+    item.fitReasons.find((reason) => reason.trim().length > 0) ??
+    "Compatibilidade baseada no seu perfil."
+  );
+}
+
 function buildWeeklyDigestEmail(input: {
   recipientName: string;
   weekKey: string;
   topKeywords: string[];
-  items: Array<{
-    numeroControlePncp: string;
-    titulo: string;
-    orgao: string;
-    local: string;
-    modalidade: string;
-    abertura: string | null;
-    valor: number | null;
-    resumo: string;
-    pncpUrl: string;
-    processUrl: string | null;
-    radarUrl: string;
-  }>;
+  items: WeeklyDigestRecommendationItem[];
 }) {
   const safeName = escapeHtml(input.recipientName.split(/\s+/)[0] || "Cliente");
   const weekText = formatDatePtBr(input.weekKey);
@@ -496,17 +912,24 @@ function buildWeeklyDigestEmail(input: {
     .map((item) => {
       const valueText = formatCurrency(item.valor);
       const openingText = item.abertura ? formatDatePtBr(item.abertura) : "Sem data";
+      const fitText = `Fit ${Math.max(0, Math.min(100, Math.round(item.fitScore)))}% (${formatFitTierLabel(item.fitTier)})`;
+      const decisionText = `${formatDecisionActionLabel(item.decisionAction)} (${formatDecisionConfidence(item.decisionConfidence)}%)`;
+      const decisionReason = resolveDigestPrimaryReason(item);
+      const distanceText = formatDistanceKm(item.distanceFromReferenceKm);
 
       return `
         <li style="margin-bottom:16px;padding:14px;border:1px solid #d6dee8;border-radius:10px;">
           <p style="margin:0 0 6px 0;font-weight:700;color:#0f172a;">${escapeHtml(item.titulo)}</p>
           <p style="margin:0 0 6px 0;color:#334155;">${escapeHtml(item.orgao)} • ${escapeHtml(item.local)}</p>
-          <p style="margin:0 0 6px 0;color:#334155;">${escapeHtml(item.modalidade)} • Abertura: ${escapeHtml(openingText)} • ${escapeHtml(valueText)}</p>
+          <p style="margin:0 0 6px 0;color:#334155;">${escapeHtml(item.modalidade)} • Abertura: ${escapeHtml(openingText)} • ${escapeHtml(valueText)}${distanceText ? ` • Distancia: ${escapeHtml(distanceText)}` : ""}</p>
+          <p style="margin:0 0 6px 0;color:#1d4ed8;font-weight:700;">Acao sugerida: ${escapeHtml(decisionText)}</p>
+          <p style="margin:0 0 6px 0;color:#0f766e;font-weight:600;">${escapeHtml(fitText)}</p>
+          <p style="margin:0 0 6px 0;color:#0f766e;">${escapeHtml(decisionReason)}</p>
           <p style="margin:0 0 8px 0;color:#475569;">${escapeHtml(item.resumo || "Resumo nao informado.")}</p>
           <p style="margin:0;">
             <a href="${escapeHtml(item.radarUrl)}" style="color:#0369a1;font-weight:600;">Ver no LicitaCheck</a>
             &nbsp;|&nbsp;
-            <a href="${escapeHtml(item.pncpUrl)}" style="color:#0369a1;">Portal oficial</a>
+            <a href="${escapeHtml(item.pncpUrl)}" style="color:#0369a1;">Portal oficial</a>${item.processUrl ? `&nbsp;|&nbsp;<a href="${escapeHtml(item.processUrl)}" style="color:#0369a1;">Sistema do processo</a>` : ""}
           </p>
         </li>
       `;
@@ -521,21 +944,26 @@ function buildWeeklyDigestEmail(input: {
         `Local: ${item.local}\n` +
         `Modalidade: ${item.modalidade}\n` +
         `Abertura: ${item.abertura ? formatDatePtBr(item.abertura) : "Sem data"}\n` +
+        `Acao sugerida: ${formatDecisionActionLabel(item.decisionAction)} (${formatDecisionConfidence(item.decisionConfidence)}%)\n` +
+        `Fit: ${Math.max(0, Math.min(100, Math.round(item.fitScore)))}% (${formatFitTierLabel(item.fitTier)})\n` +
+        `Sinal principal: ${resolveDigestPrimaryReason(item)}\n` +
+        `Distancia: ${formatDistanceKm(item.distanceFromReferenceKm) ?? "Nao informada"}\n` +
         `Valor: ${formatCurrency(item.valor)}\n` +
         `Resumo: ${item.resumo || "Resumo nao informado."}\n` +
         `LicitaCheck: ${item.radarUrl}\n` +
-        `Portal oficial: ${item.pncpUrl}\n`
+        `Portal oficial: ${item.pncpUrl}\n` +
+        `${item.processUrl ? `Sistema do processo: ${item.processUrl}\n` : ""}`
     )
     .join("\n");
 
   return {
-    subject: `Radar semanal de oportunidades - ${weekText}`,
+    subject: `Radar semanal de licitacoes - ${weekText}`,
     html: `
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;padding:20px;">
-        <h2 style="margin:0 0 10px 0;color:#0f172a;">Radar semanal de oportunidades</h2>
+        <h2 style="margin:0 0 10px 0;color:#0f172a;">Radar semanal de licitacoes</h2>
         <p style="margin:0 0 12px 0;color:#334155;">Olá, ${safeName}.</p>
         <p style="margin:0 0 12px 0;color:#334155;">${escapeHtml(keywordLine)}</p>
-        <p style="margin:0 0 18px 0;color:#334155;">Selecionamos ${input.items.length} oportunidades para sua revisão esta semana.</p>
+        <p style="margin:0 0 18px 0;color:#334155;">Selecionamos ${input.items.length} licitacoes para sua revisao esta semana.</p>
         <ol style="padding-left:18px;margin:0 0 14px 0;">${htmlItems}</ol>
         <p style="margin:12px 0 0 0;color:#64748b;font-size:12px;">
           Este e-mail foi gerado automaticamente com base no CNPJ e preferências da conta.
@@ -543,24 +971,40 @@ function buildWeeklyDigestEmail(input: {
       </div>
     `,
     text:
-      `Radar semanal de oportunidades (${weekText})\n\n` +
+      `Radar semanal de licitacoes (${weekText})\n\n` +
       `${keywordLine}\n\n` +
       textItems +
       `\nEste e-mail foi gerado automaticamente com base no CNPJ e preferencias da conta.`
   };
 }
 
-function extractSearchTokens(value: string) {
-  const normalized = normalizeLooseText(value);
-  if (!normalized) {
-    return [] as string[];
-  }
+function buildWeeklyDigestNoItemsEmail(input: {
+  recipientName: string;
+  weekKey: string;
+}) {
+  const safeName = escapeHtml(input.recipientName.split(/\s+/)[0] || "Cliente");
+  const weekText = formatDatePtBr(input.weekKey);
+  const radarUrl = `${serverEnv.APP_BASE_URL}/radar`;
 
-  return normalized
-    .split(" ")
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 4)
-    .slice(0, 24);
+  return {
+    subject: `Radar semanal de licitacoes - ${weekText}`,
+    html: `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:780px;margin:0 auto;padding:20px;">
+        <h2 style="margin:0 0 10px 0;color:#0f172a;">Radar semanal de licitacoes</h2>
+        <p style="margin:0 0 12px 0;color:#334155;">Olá, ${safeName}.</p>
+        <p style="margin:0 0 12px 0;color:#334155;">Nesta semana nao encontramos novas licitacoes compativeis com o seu perfil atual.</p>
+        <p style="margin:0 0 12px 0;color:#334155;">Você pode ajustar palavras-chave, cidade e modalidades para ampliar o alcance.</p>
+        <p style="margin:0;">
+          <a href="${escapeHtml(radarUrl)}" style="color:#0369a1;font-weight:600;">Abrir Radar no LicitaCheck</a>
+        </p>
+      </div>
+    `,
+    text:
+      `Radar semanal de licitacoes (${weekText})\n\n` +
+      "Nesta semana nao encontramos novas licitacoes compativeis com o seu perfil atual.\n" +
+      "Ajuste palavras-chave, cidade e modalidades para ampliar o alcance.\n\n" +
+      `Abrir Radar: ${radarUrl}`
+  };
 }
 
 function buildWeekKey(date: Date) {
@@ -596,6 +1040,18 @@ function formatCurrency(value: number | null) {
   }).format(value);
 }
 
+function formatFitTierLabel(value: "HIGH" | "MEDIUM" | "LOW") {
+  if (value === "HIGH") {
+    return "alto";
+  }
+
+  if (value === "MEDIUM") {
+    return "medio";
+  }
+
+  return "baixo";
+}
+
 function buildPncpOpportunityUrl(numeroControlePncp: string) {
   const match = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
   if (!match) {
@@ -606,21 +1062,6 @@ function buildPncpOpportunityUrl(numeroControlePncp: string) {
   const sequencial = Number(match[2]);
   const ano = match[3];
   return `https://pncp.gov.br/app/editais/${cnpj}/${ano}/${sequencial}`;
-}
-
-function isTerminalStatusCandidate(candidate: DigestCandidate) {
-  const searchable = `${candidate.queryTextNormalized ?? ""} ${candidate.situacaoNormalized ?? ""}`;
-  return terminalStatusTokens.some((token) => searchable.includes(token));
-}
-
-function normalizeLooseText(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function escapeHtml(value: string) {

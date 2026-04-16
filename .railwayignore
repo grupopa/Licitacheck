@@ -1,0 +1,45 @@
+# Keep deploy archive small and deterministic
+.git
+.github
+
+# Build/runtime caches
+.next
+out
+$out
+build
+dist
+coverage
+tmp
+.tmp
+
+# Dependencies and local tooling
+node_modules
+.claude
+.sixth
+tools
+
+# Desktop apps / local reverse-engineering work not needed by web deploy
+rsystem
+Licitacheck_Monitor
+Licitacheck_Robot
+
+# Local runtime state (apenas dados gerados, nunca código-fonte)
+/storage
+/storage/uploads
+/storage/ocr-cache
+/storage/emails
+/storage/*.log
+/logs
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Large local captures / binaries
+*.har
+*.mp4
+*.zip
+*.7z
+*.dll
+*.exe

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { getAiOrchestrationMetrics } from "@/server/services/ai/ai-orchestration-metrics";
 import { listRadarSearchLogs } from "@/server/services/radar/radar-search-log-service";
 
 function parseBooleanQuery(value: string | null) {
@@ -23,7 +24,7 @@ function parseBooleanQuery(value: string | null) {
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "DASHBOARD_VIEW");
 
     const { searchParams } = new URL(request.url);
     const limit = Number(searchParams.get("limit"));
@@ -42,7 +43,8 @@ export async function GET(request: Request) {
       {
         ok: true,
         count: logs.length,
-        logs
+        logs,
+        aiOrchestration: getAiOrchestrationMetrics()
       },
       {
         headers: {

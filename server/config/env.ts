@@ -56,6 +56,8 @@ const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
   APP_BASE_URL: z.string().trim().url().default("http://localhost:3000"),
+  APP_AUTH_BASE_URL: z.string().trim().url().optional(),
+  APP_ADMIN_BASE_URL: z.string().trim().url().optional(),
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -96,6 +98,9 @@ const serverEnvSchema = z.object({
   TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
+  AUTH_COOKIE_DOMAIN: z.string().trim().optional(),
+  AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED: parseBooleanEnv(true),
+  AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
   EMAIL_DELIVERY_MODE: z.enum(["file", "smtp", "brevo_api"]).default("file"),
   EMAIL_FROM: z.string().trim().optional(),
@@ -114,15 +119,14 @@ const serverEnvSchema = z.object({
   SMTP_SECURE: parseBooleanEnv(false),
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASSWORD: z.string().trim().optional(),
-  MP_CHECKOUT_ENABLED: parseBooleanEnv(false),
-  MP_ACCESS_TOKEN: z.string().trim().optional(),
-  MP_WEBHOOK_TOKEN: z.string().trim().optional(),
-  MP_WEBHOOK_SECRET: z.string().trim().optional(),
-  NEXT_PUBLIC_MP_PUBLIC_KEY: z.string().trim().optional(),
+  STRIPE_CHECKOUT_ENABLED: parseBooleanEnv(false),
+  STRIPE_SECRET_KEY: z.string().trim().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
-  AI_PROVIDER: z.enum(["ollama", "gemini", "groq"]).default("groq"),
+  AI_PROVIDER: z.enum(["ollama", "gemini", "groq", "openai"]).default("groq"),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
-  OLLAMA_MODEL: z.string().trim().min(1).default("qwen2.5:7b"),
+  OLLAMA_MODEL: z.string().trim().min(1).default("qwen3:8b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
   OLLAMA_KEEP_ALIVE: z.string().trim().min(1).default("10m"),
   GEMINI_BASE_URL: z
@@ -149,6 +153,14 @@ const serverEnvSchema = z.object({
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
   CHAT_AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
   CHAT_AI_RETRY_BACKOFF_MS: z.coerce.number().int().min(150).max(5000).default(600),
+  AI_ORCHESTRATION_CACHE_MAX_ENTRIES: z.coerce.number().int().min(10).max(5000).default(400),
+  REPORT_AI_CACHE_TTL_SECONDS: z.coerce.number().int().min(10).max(86400).default(900),
+  CHAT_AI_RESPONSE_CACHE_TTL_SECONDS: z.coerce.number().int().min(5).max(86400).default(180),
+  ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS: z.coerce.number().int().min(5).max(86400).default(300),
+  DOCUMENT_VALIDITY_ALERT_WINDOW_DAYS: z.coerce.number().int().min(1).max(120).default(30),
+  DOCUMENT_VALIDITY_ALERT_MAX_USERS: z.coerce.number().int().min(1).max(5000).default(300),
+  DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED: parseBooleanEnv(true),
+  DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED: parseBooleanEnv(false),
   CHAT_CONTEXT_MAX_CHUNKS: z.coerce.number().int().min(2).max(16).default(8),
   CHAT_CONTEXT_CHUNK_MAX_CHARS: z.coerce.number().int().min(500).max(4000).default(1600),
   LGPD_TERMS_VERSION: z.string().trim().min(1).default("2026-03-27"),
@@ -232,6 +244,8 @@ const parsed = serverEnvSchema.safeParse({
     process.env.DATABASE_URL ||
     (allowBuildWithoutDatabaseUrl ? buildDatabaseUrlPlaceholder : undefined),
   APP_BASE_URL: process.env.APP_BASE_URL,
+  APP_AUTH_BASE_URL: process.env.APP_AUTH_BASE_URL,
+  APP_ADMIN_BASE_URL: process.env.APP_ADMIN_BASE_URL,
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
@@ -246,6 +260,9 @@ const parsed = serverEnvSchema.safeParse({
   TRANSPARENCIA_API_TOKEN: process.env.TRANSPARENCIA_API_TOKEN,
   PROCUREMENT_HTTP_TIMEOUT_MS: process.env.PROCUREMENT_HTTP_TIMEOUT_MS,
   AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS,
+  AUTH_COOKIE_DOMAIN: process.env.AUTH_COOKIE_DOMAIN,
+  AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED: process.env.AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED,
+  AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS: process.env.AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS,
   EMAIL_VERIFICATION_TTL_HOURS: process.env.EMAIL_VERIFICATION_TTL_HOURS,
   EMAIL_DELIVERY_MODE: process.env.EMAIL_DELIVERY_MODE,
   EMAIL_FROM: process.env.EMAIL_FROM,
@@ -256,11 +273,10 @@ const parsed = serverEnvSchema.safeParse({
   SMTP_SECURE: process.env.SMTP_SECURE,
   SMTP_USER: process.env.SMTP_USER,
   SMTP_PASSWORD: process.env.SMTP_PASSWORD,
-  MP_CHECKOUT_ENABLED: process.env.MP_CHECKOUT_ENABLED,
-  MP_ACCESS_TOKEN: process.env.MP_ACCESS_TOKEN,
-  MP_WEBHOOK_TOKEN: process.env.MP_WEBHOOK_TOKEN,
-  MP_WEBHOOK_SECRET: process.env.MP_WEBHOOK_SECRET,
-  NEXT_PUBLIC_MP_PUBLIC_KEY: process.env.NEXT_PUBLIC_MP_PUBLIC_KEY,
+  STRIPE_CHECKOUT_ENABLED: process.env.STRIPE_CHECKOUT_ENABLED,
+  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
   AI_ANALYSIS_ENABLED: process.env.AI_ANALYSIS_ENABLED,
   AI_PROVIDER: process.env.AI_PROVIDER,
   OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
@@ -287,6 +303,14 @@ const parsed = serverEnvSchema.safeParse({
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: process.env.OPENAI_DOCUMENT_READER_MIN_CHARACTERS,
   CHAT_AI_MAX_RETRIES: process.env.CHAT_AI_MAX_RETRIES,
   CHAT_AI_RETRY_BACKOFF_MS: process.env.CHAT_AI_RETRY_BACKOFF_MS,
+  AI_ORCHESTRATION_CACHE_MAX_ENTRIES: process.env.AI_ORCHESTRATION_CACHE_MAX_ENTRIES,
+  REPORT_AI_CACHE_TTL_SECONDS: process.env.REPORT_AI_CACHE_TTL_SECONDS,
+  CHAT_AI_RESPONSE_CACHE_TTL_SECONDS: process.env.CHAT_AI_RESPONSE_CACHE_TTL_SECONDS,
+  ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS: process.env.ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS,
+  DOCUMENT_VALIDITY_ALERT_WINDOW_DAYS: process.env.DOCUMENT_VALIDITY_ALERT_WINDOW_DAYS,
+  DOCUMENT_VALIDITY_ALERT_MAX_USERS: process.env.DOCUMENT_VALIDITY_ALERT_MAX_USERS,
+  DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED: process.env.DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED,
+  DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED: process.env.DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED,
   CHAT_CONTEXT_MAX_CHUNKS: process.env.CHAT_CONTEXT_MAX_CHUNKS,
   CHAT_CONTEXT_CHUNK_MAX_CHARS: process.env.CHAT_CONTEXT_CHUNK_MAX_CHARS,
   LGPD_TERMS_VERSION: process.env.LGPD_TERMS_VERSION,
@@ -362,6 +386,13 @@ if (runtimeGuardIssues.length > 0) {
 
 export const serverEnv = {
   ...parsed.data,
+  appAuthBaseUrl: parsed.data.APP_AUTH_BASE_URL || parsed.data.APP_BASE_URL,
+  appAdminBaseUrlConfigured: Boolean(parsed.data.APP_ADMIN_BASE_URL?.trim()),
+  appAdminBaseUrl:
+    parsed.data.APP_ADMIN_BASE_URL ||
+    parsed.data.APP_AUTH_BASE_URL ||
+    parsed.data.APP_BASE_URL,
+  authCookieDomain: parsed.data.AUTH_COOKIE_DOMAIN || undefined,
   localStorageRoot: parsed.data.LOCAL_STORAGE_DIR.replace(/^[.][/\\]?/, ""),
   emailFileRoot: parsed.data.EMAIL_FILE_DIR.replace(/^[.][/\\]?/, ""),
   ocrCacheRoot: parsed.data.OCR_CACHE_DIR.replace(/^[.][/\\]?/, ""),
@@ -371,10 +402,9 @@ export const serverEnv = {
   smtpHost: parsed.data.SMTP_HOST || undefined,
   smtpUser: parsed.data.SMTP_USER || undefined,
   smtpPassword: parsed.data.SMTP_PASSWORD || undefined,
-  mpAccessToken: parsed.data.MP_ACCESS_TOKEN || undefined,
-  mpWebhookToken: parsed.data.MP_WEBHOOK_TOKEN || undefined,
-  mpWebhookSecret: parsed.data.MP_WEBHOOK_SECRET || undefined,
-  mpPublicKey: parsed.data.NEXT_PUBLIC_MP_PUBLIC_KEY || undefined,
+  stripeSecretKey: parsed.data.STRIPE_SECRET_KEY || undefined,
+  stripeWebhookSecret: parsed.data.STRIPE_WEBHOOK_SECRET || undefined,
+  stripePublishableKey: parsed.data.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || undefined,
   geminiApiKey: parsed.data.GEMINI_API_KEY || undefined,
   groqApiKey: parsed.data.GROQ_API_KEY || undefined,
   openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
@@ -445,21 +475,29 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     }
   }
 
-  if (env.MP_CHECKOUT_ENABLED) {
-    if (isBlank(env.MP_ACCESS_TOKEN)) {
-      issues.push("MP_ACCESS_TOKEN is required when MP_CHECKOUT_ENABLED=true.");
-    }
-    if (isBlank(env.MP_WEBHOOK_SECRET) && isBlank(env.MP_WEBHOOK_TOKEN)) {
+  if (env.AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED) {
+    if (isProduction && env.EMAIL_DELIVERY_MODE === "file") {
       issues.push(
-        "Configure MP_WEBHOOK_SECRET (preferred) or MP_WEBHOOK_TOKEN when MP_CHECKOUT_ENABLED=true."
+        "AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED=true in production requires EMAIL_DELIVERY_MODE=smtp or brevo_api."
       );
     }
-    if (isBlank(env.NEXT_PUBLIC_MP_PUBLIC_KEY)) {
-      issues.push("NEXT_PUBLIC_MP_PUBLIC_KEY is required when MP_CHECKOUT_ENABLED=true.");
+  }
+
+  if (env.STRIPE_CHECKOUT_ENABLED) {
+    if (isBlank(env.STRIPE_SECRET_KEY)) {
+      issues.push("STRIPE_SECRET_KEY is required when STRIPE_CHECKOUT_ENABLED=true.");
+    }
+    if (isBlank(env.STRIPE_WEBHOOK_SECRET)) {
+      issues.push("STRIPE_WEBHOOK_SECRET is required when STRIPE_CHECKOUT_ENABLED=true.");
+    }
+    if (isBlank(env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)) {
+      issues.push(
+        "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is required when STRIPE_CHECKOUT_ENABLED=true."
+      );
     }
     if (isProduction && isAppBaseUrlLocalhost) {
       issues.push(
-        "MP_CHECKOUT_ENABLED=true requires APP_BASE_URL with your public HTTPS domain."
+        "STRIPE_CHECKOUT_ENABLED=true requires APP_BASE_URL with your public HTTPS domain."
       );
     }
   }
@@ -473,6 +511,10 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
       issues.push("GROQ_API_KEY is required when AI_PROVIDER=groq.");
     }
 
+    if (env.AI_PROVIDER === "openai" && isBlank(env.OPENAI_API_KEY)) {
+      issues.push("OPENAI_API_KEY is required when AI_PROVIDER=openai.");
+    }
+
     if (
       env.AI_PROVIDER === "ollama" &&
       isProduction &&
@@ -482,11 +524,35 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
         "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
       );
     }
+
+    if (
+      env.AI_PROVIDER === "openai" &&
+      isProduction &&
+      isLocalhostLikeUrl(env.OPENAI_BASE_URL)
+    ) {
+      issues.push(
+        "OPENAI_BASE_URL points to localhost in production. Use a reachable OpenAI-compatible endpoint or disable AI."
+      );
+    }
   }
 
   if (env.OPENAI_DOCUMENT_READER_ENABLED && isBlank(env.OPENAI_API_KEY)) {
     issues.push(
       "OPENAI_API_KEY is required when OPENAI_DOCUMENT_READER_ENABLED=true."
+    );
+  }
+
+  if (env.DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED) {
+    if (env.NODE_ENV === "production" && env.EMAIL_DELIVERY_MODE === "file") {
+      issues.push(
+        "DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED=true in production requires EMAIL_DELIVERY_MODE=smtp or brevo_api."
+      );
+    }
+  }
+
+  if (env.DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED && !env.MONITORING_WHATSAPP_ENABLED) {
+    issues.push(
+      "DOCUMENT_VALIDITY_ALERT_WHATSAPP_ENABLED=true requires MONITORING_WHATSAPP_ENABLED=true."
     );
   }
 

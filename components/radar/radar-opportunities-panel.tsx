@@ -41,6 +41,28 @@ type RadarOpportunity = {
   agency: string;
   uf: string | null;
   city: string | null;
+  distanceFromReferenceKm?: number | null;
+  profileFitScore?: number | null;
+  profileFitTier?: "HIGH" | "MEDIUM" | "LOW" | null;
+  profileFitReasons?: string[] | null;
+  aiRelevanceScore?: number | null;
+  aiRelevanceJustification?: string | null;
+  historySignalScore?: number | null;
+  historySignalReasons?: string[] | null;
+  decisionConfidence?: number | null;
+  decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | null;
+  decisionReasons?: string[] | null;
+  decisionAudit?: {
+    model: "decision-layer-v3";
+    layers: {
+      baseline: number;
+      fit: number;
+      ai: number;
+      history: number;
+      distance: number;
+      timing: number;
+    };
+  } | null;
   modality: string | null;
   objectSummary: string;
   estimatedValue: number | null;
@@ -57,6 +79,12 @@ type RadarSearchResponse = {
   total: number;
   page: number;
   pageSize: number;
+  personalization?: {
+    referenceUf: string | null;
+    referenceCity: string | null;
+    distanceEnabled: boolean;
+    fitEnabled?: boolean;
+  } | null;
   ai?: {
     interpretation?: {
       source: "deterministic" | "ai";
@@ -71,6 +99,27 @@ type RadarSearchResponse = {
     rerank?: {
       source: "deterministic" | "ai";
       topSignals: string[];
+      coverage?: number | null;
+    } | null;
+    orchestration?: {
+      strategy: "hybrid-ai-fit" | "rerank-focused" | "fit-personalized" | "baseline";
+      averageConfidence: number | null;
+      highConfidenceCount: number;
+      actionDistribution: {
+        PRIORIZAR: number;
+        ANALISAR: number;
+        MONITORAR: number;
+      };
+      decisionModel?: string;
+      historyEnabled?: boolean;
+      historySampleSize?: number;
+      layerAverages?: {
+        fit: number;
+        ai: number;
+        history: number;
+        distance: number;
+        timing: number;
+      } | null;
     } | null;
   } | null;
 };
@@ -123,8 +172,11 @@ type FilterMode =
 
 type RadarSortOption =
   | "relevance"
+  | "decision_confidence"
+  | "profile_fit"
   | "recent"
   | "oldest"
+  | "nearest"
   | "opening_soon"
   | "opening_late"
   | "highest_value"
@@ -133,7 +185,15 @@ type RadarSortOption =
 
 type RadarViewMode = "grid" | "list";
 type RadarResultScope = "all" | "saved" | "rejected";
-type RadarQuickPreset = "all" | "open" | "critical" | "high_value" | "without_value";
+type RadarQuickPreset =
+  | "all"
+  | "open"
+  | "critical"
+  | "high_value"
+  | "without_value"
+  | "prioritize_ai"
+  | "analyze_ai"
+  | "high_confidence_ai";
 
 type RadarSearchSnapshot = {
   query: string;
@@ -149,6 +209,12 @@ type RadarSearchSnapshot = {
   ufs: string[];
   modalities: string[];
 };
+
+function getCurrentMonthLookbackDays() {
+  return Math.max(1, new Date().getDate() - 1);
+}
+
+const RADAR_DEFAULT_DAYS_BACK = getCurrentMonthLookbackDays();
 
 type ImportExperienceStage =
   | "importing"
@@ -170,7 +236,7 @@ const defaultPreferences: RadarPreferences = {
   ufs: [],
   modalities: [],
   city: "",
-  daysBack: 365
+  daysBack: RADAR_DEFAULT_DAYS_BACK
 };
 
 const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
@@ -208,8 +274,11 @@ const filterMenu: Array<{
 
 const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
   { value: "relevance", label: "Relevancia da busca" },
+  { value: "decision_confidence", label: "Maior confianca de decisao (IA)" },
+  { value: "profile_fit", label: "Maior compatibilidade com meu perfil" },
   { value: "recent", label: "Mais recente primeiro" },
   { value: "oldest", label: "Mais antiga primeiro" },
+  { value: "nearest", label: "Mais proximas da minha base" },
   { value: "opening_soon", label: "Abertura mais proxima" },
   { value: "opening_late", label: "Abertura mais distante" },
   { value: "highest_value", label: "Maior valor" },
@@ -221,7 +290,7 @@ const importExperienceSteps: Array<{
   stage: Exclude<ImportExperienceStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Importando oportunidade para o pipeline" },
+  { stage: "importing", label: "Importando licitacao para o pipeline" },
   { stage: "preparing", label: "Consolidando metadados e documentos" },
   { stage: "generating", label: "Gerando analise com IA" },
   { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
@@ -246,7 +315,7 @@ export function RadarOpportunitiesPanel() {
   const codigoUnidadeAdministrativa = "";
   const idUsuario = "";
   const somenteAbertas = true;
-  const daysBack = "365";
+  const daysBack = String(RADAR_DEFAULT_DAYS_BACK);
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
@@ -274,6 +343,7 @@ export function RadarOpportunitiesPanel() {
   const [rotationOffset, setRotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
   const [bootstrapSearchCompleted, setBootstrapSearchCompleted] = useState(false);
   const [showCnpjOnboarding, setShowCnpjOnboarding] = useState(false);
+  const [showAdvancedControls, setShowAdvancedControls] = useState(false);
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
   const [cnpjProgressStep, setCnpjProgressStep] = useState(0);
 
@@ -320,28 +390,36 @@ export function RadarOpportunitiesPanel() {
         ? savedItems.length
         : rejectedItems.length;
   const pageSize = isTop50Mode ? 50 : response.pageSize;
+  const keepApiOrderForRelevance =
+    resultScope === "all" &&
+    filterMode !== "favoritos" &&
+    shouldPreserveApiRelevanceOrder(response.ai);
   const sortedVisibleItems = useMemo(
-    () =>
-      sortRadarItems(
-        quickFilteredItems,
-        sortBy,
-        resultScope === "all" && filterMode !== "favoritos" && Boolean(response.ai?.rerank)
-      ),
-    [filterMode, quickFilteredItems, response.ai?.rerank, resultScope, sortBy]
+    () => sortRadarItems(quickFilteredItems, sortBy, keepApiOrderForRelevance),
+    [keepApiOrderForRelevance, quickFilteredItems, sortBy]
   );
   const renderItems = useMemo(() => {
     const shouldRotate =
       resultScope === "all" &&
       filterMode !== "favoritos" &&
       quickPreset === "all" &&
-      sortBy === "relevance";
+      sortBy === "relevance" &&
+      !keepApiOrderForRelevance;
 
     if (!shouldRotate) {
       return sortedVisibleItems;
     }
 
     return rotateRadarItems(sortedVisibleItems, rotationOffset);
-  }, [filterMode, quickPreset, resultScope, rotationOffset, sortBy, sortedVisibleItems]);
+  }, [
+    filterMode,
+    keepApiOrderForRelevance,
+    quickPreset,
+    resultScope,
+    rotationOffset,
+    sortBy,
+    sortedVisibleItems
+  ]);
   const displayedCount = sortedVisibleItems.length;
   const hasImportInFlight = Object.keys(importingControls).length > 0;
   const quickPresetCounts = useMemo(
@@ -350,7 +428,11 @@ export function RadarOpportunitiesPanel() {
       open: visibleItems.filter((item) => matchQuickPreset(item, "open")).length,
       critical: visibleItems.filter((item) => matchQuickPreset(item, "critical")).length,
       high_value: visibleItems.filter((item) => matchQuickPreset(item, "high_value")).length,
-      without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length
+      without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length,
+      prioritize_ai: visibleItems.filter((item) => matchQuickPreset(item, "prioritize_ai")).length,
+      analyze_ai: visibleItems.filter((item) => matchQuickPreset(item, "analyze_ai")).length,
+      high_confidence_ai: visibleItems.filter((item) => matchQuickPreset(item, "high_confidence_ai"))
+        .length
     }),
     [visibleItems]
   );
@@ -481,11 +563,12 @@ export function RadarOpportunitiesPanel() {
     }
 
     if (hasSavedPreferenceSignal) {
+      setFilterMode("preferencias");
       fetchRadarData(1, {
         filterMode: "preferencias",
         query: preferences.keywords.trim(),
         city: preferences.city.trim(),
-        daysBack: String(preferences.daysBack || 365),
+        daysBack: String(preferences.daysBack || RADAR_DEFAULT_DAYS_BACK),
         ufs: preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean),
         modalities: preferences.modalities.map((value) => value.trim()).filter(Boolean)
       });
@@ -612,7 +695,7 @@ export function RadarOpportunitiesPanel() {
       uf: uf.trim().toUpperCase(),
       city: city.trim(),
       modality: modality.trim(),
-      daysBack: daysBack.trim() || "365",
+      daysBack: daysBack.trim() || String(RADAR_DEFAULT_DAYS_BACK),
       codigoModoDisputa: codigoModoDisputa.trim(),
       cnpj: cnpj.trim(),
       codigoUnidadeAdministrativa: codigoUnidadeAdministrativa.trim(),
@@ -625,7 +708,7 @@ export function RadarOpportunitiesPanel() {
     if (mode === "preferencias") {
       snapshot.query = preferences.keywords.trim();
       snapshot.city = preferences.city.trim();
-      snapshot.daysBack = String(preferences.daysBack || 365);
+      snapshot.daysBack = String(preferences.daysBack || RADAR_DEFAULT_DAYS_BACK);
       snapshot.ufs = preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean);
       snapshot.modalities = preferences.modalities.map((value) => value.trim()).filter(Boolean);
       snapshot.uf = "";
@@ -715,7 +798,7 @@ export function RadarOpportunitiesPanel() {
 
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setError(payload?.error ?? "Falha ao carregar oportunidades do Radar.");
+          setError(payload?.error ?? "Falha ao carregar licitacoes do Radar.");
           setAiSearchSummary(null);
           setAiSearchSignals([]);
           return;
@@ -728,7 +811,7 @@ export function RadarOpportunitiesPanel() {
         setAiSearchSummary(aiFeedback.summary);
         setAiSearchSignals(aiFeedback.signals);
       } catch {
-        setError("Falha de comunicacao ao buscar oportunidades na base oficial.");
+        setError("Falha de comunicacao ao buscar licitacoes na base oficial.");
         setAiSearchSummary(null);
         setAiSearchSignals([]);
       }
@@ -988,7 +1071,7 @@ export function RadarOpportunitiesPanel() {
         if (!options?.silent) {
           setNotice(
             previewTotal > 0
-              ? `Preferencias por CNAE aplicadas. ${previewTotal} oportunidades encontradas na base atual.`
+              ? `Preferencias por CNAE aplicadas. ${previewTotal} licitacoes encontradas na base atual.`
               : "Preferencias por CNAE aplicadas. Ajuste filtros para ampliar o resultado."
           );
         }
@@ -1049,7 +1132,7 @@ export function RadarOpportunitiesPanel() {
 
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setImportError(payload?.error ?? "Falha ao importar oportunidade.");
+          setImportError(payload?.error ?? "Falha ao importar licitacao.");
           setImportExperience((current) =>
             current?.control === control ? { ...current, stage: "error" } : current
           );
@@ -1081,11 +1164,11 @@ export function RadarOpportunitiesPanel() {
         } catch (fetchError) {
           if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
             setImportError(
-              "A IA demorou mais que o esperado. A oportunidade foi importada e voce pode gerar o relatorio novamente na tela de detalhes."
+              "A IA demorou mais que o esperado. A licitacao foi importada e voce pode gerar o relatorio novamente na tela de detalhes."
             );
           } else {
             setImportError(
-              "Oportunidade importada, mas houve falha de comunicacao ao gerar o relatorio IA."
+              "Licitacao importada, mas houve falha de comunicacao ao gerar o relatorio IA."
             );
           }
           setImportExperience((current) =>
@@ -1105,7 +1188,7 @@ export function RadarOpportunitiesPanel() {
           const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
           setImportError(
             aiPayload?.error ??
-              "Oportunidade importada, mas houve falha ao gerar o relatorio IA."
+              "Licitacao importada, mas houve falha ao gerar o relatorio IA."
           );
           setImportExperience((current) =>
             current?.control === control ? { ...current, stage: "error" } : current
@@ -1158,6 +1241,13 @@ export function RadarOpportunitiesPanel() {
     { key: "all", label: "Tudo", count: quickPresetCounts.all },
     { key: "open", label: "Em prazo", count: quickPresetCounts.open },
     { key: "critical", label: "Ate 48h", count: quickPresetCounts.critical },
+    { key: "prioritize_ai", label: "Priorizar IA", count: quickPresetCounts.prioritize_ai },
+    { key: "analyze_ai", label: "Analisar IA", count: quickPresetCounts.analyze_ai },
+    {
+      key: "high_confidence_ai",
+      label: "Alta confianca IA",
+      count: quickPresetCounts.high_confidence_ai
+    },
     { key: "high_value", label: "Alto valor", count: quickPresetCounts.high_value },
     { key: "without_value", label: "Sem valor", count: quickPresetCounts.without_value }
   ];
@@ -1167,6 +1257,29 @@ export function RadarOpportunitiesPanel() {
     "Lendo CNAEs e gerando palavras-chave",
     "Salvando preferencias automaticamente"
   ];
+  const visibleResultScopeTabs = showAdvancedControls
+    ? resultScopeTabs
+    : resultScopeTabs.filter((tab) => tab.key !== "rejected" || resultScope === "rejected");
+  const visibleQuickPresetTabs = showAdvancedControls
+    ? quickPresetTabs
+    : quickPresetTabs.filter(
+        (tab) =>
+          tab.key === quickPreset ||
+          tab.key === "all" ||
+          tab.key === "open" ||
+          tab.key === "critical" ||
+          tab.key === "prioritize_ai"
+      );
+  const visibleSortOptions = showAdvancedControls
+    ? radarSortOptions
+    : radarSortOptions.filter(
+        (option) =>
+          option.value === sortBy ||
+          option.value === "relevance" ||
+          option.value === "decision_confidence" ||
+          option.value === "opening_soon" ||
+          option.value === "highest_value"
+      );
   const onboardingCompleted = cnpjProgressStep >= onboardingSteps.length + 1;
   const onboardingProgressPercent = onboardingCompleted
     ? 100
@@ -1177,31 +1290,90 @@ export function RadarOpportunitiesPanel() {
   return (
     <>
       <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <Card className="surface-strong self-start lg:sticky lg:top-[96px] lg:max-h-[calc(100vh-112px)] lg:overflow-y-auto">
+        <Card className="surface-strong self-start">
           <CardContent className="space-y-3 pt-2">
-          <div className="space-y-1">
-            {filterMenu.map((item) => {
-              const Icon = item.icon;
-              const active = filterMode === item.key;
-
-              return (
-                <button
-                  key={item.key}
+            <div className="rounded-2xl border border-border/70 bg-secondary/25 p-3">
+              <p className="panel-label">Radar essencial</p>
+              <p className="mt-1 text-sm text-slate-700 dark:text-slate-200">
+                Comece pelo minimo necessario. Os filtros avancados ficam disponiveis apenas
+                quando voce precisar refinar a busca.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {hasSavedPreferenceSignal ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={filterMode === "preferencias" ? "default" : "outline"}
+                    className="gap-2"
+                    onClick={() => handleSelectMode("preferencias")}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Usar personalizacao
+                  </Button>
+                ) : null}
+                <Button
                   type="button"
-                  className={cn(
-                    "flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50",
-                    active && "bg-secondary/60 font-semibold text-slate-900"
-                  )}
-                  onClick={() => handleSelectMode(item.key)}
+                  size="sm"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => setShowAdvancedControls((current) => !current)}
                 >
-                  <Icon className="h-4 w-4" />
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
+                  <SlidersHorizontal className="h-4 w-4" />
+                  {showAdvancedControls ? "Ocultar avancado" : "Filtros avancados"}
+                </Button>
+              </div>
+              {!showAdvancedControls && filterMode === "preferencias" ? (
+                <div className="mt-3 rounded-xl border border-border/70 bg-white/85 px-3 py-2.5 text-sm dark:bg-[#111C31]/80">
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">
+                    Busca personalizada ativa
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {preferences.keywords.trim() || "Sem palavras-chave definidas"}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {preferences.ufs.length > 0
+                      ? `UFs: ${preferences.ufs.join(", ")}`
+                      : "Sem filtro de UF"}
+                    {" • "}
+                    {preferences.modalities.length > 0
+                      ? `${preferences.modalities.length} modalidade(s)`
+                      : "Sem filtro de modalidade"}
+                  </p>
+                </div>
+              ) : null}
+            </div>
 
-          <form className="space-y-2 border-t border-border/60 pt-3" onSubmit={handleSearchSubmit}>
+            {showAdvancedControls ? (
+              <div className="space-y-1">
+                {filterMenu.map((item) => {
+                  const Icon = item.icon;
+                  const active = filterMode === item.key;
+
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className={cn(
+                        "flex w-full items-center gap-2 rounded-xl px-2 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50",
+                        active && "bg-secondary/60 font-semibold text-slate-900"
+                      )}
+                      onClick={() => handleSelectMode(item.key)}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            <form className="space-y-2 border-t border-border/60 pt-3" onSubmit={handleSearchSubmit}>
+              {!showAdvancedControls && filterMode !== "preferencias" && filterMode !== "favoritos" ? (
+                <p className="text-xs text-muted-foreground">
+                  Modo atual: {getFilterModeLabel(filterMode)}. Abra filtros avancados para trocar
+                  cidade, modalidade, favoritos ou top 50.
+                </p>
+              ) : null}
             {filterMode !== "favoritos" && filterMode !== "preferencias" ? (
               <>
                 <Label htmlFor="radar-query" className="text-xs">
@@ -1223,7 +1395,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-uf-estado"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={uf}
                   onChange={(event) => setUf(event.target.value)}
                 >
@@ -1244,7 +1416,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-uf-cidade"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={uf}
                   onChange={(event) => {
                     setUf(event.target.value);
@@ -1276,13 +1448,13 @@ export function RadarOpportunitiesPanel() {
                   disabled={!uf}
                 />
                 {showCitySuggestions && uf ? (
-                  <div className="max-h-56 overflow-y-auto rounded-2xl border border-border/70 bg-white/95 p-1.5 shadow-soft">
+                  <div className="max-h-56 overflow-y-auto rounded-2xl border border-border/70 bg-white/95 p-1.5 shadow-soft dark:bg-[#111C31]/95">
                     {filteredCitySuggestions.length > 0 ? (
                       filteredCitySuggestions.map((cityName) => (
                         <button
                           key={cityName}
                           type="button"
-                          className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-secondary/50"
+                          className="w-full rounded-xl px-3 py-2 text-left text-sm text-slate-700 hover:bg-secondary/50 dark:text-slate-200"
                           onMouseDown={() => {
                             setCity(cityName);
                             setShowCitySuggestions(false);
@@ -1311,7 +1483,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-modalidade"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={modality}
                   onChange={(event) => setModality(event.target.value)}
                 >
@@ -1327,13 +1499,13 @@ export function RadarOpportunitiesPanel() {
 
             {filterMode === "favoritos" ? (
               <p className="text-xs text-muted-foreground">
-                Exibindo oportunidades que voce marcou como favoritas.
+                Exibindo licitacoes que voce marcou como favoritas.
               </p>
             ) : null}
 
-            {filterMode === "preferencias" ? (
+              {showAdvancedControls && filterMode === "preferencias" ? (
               <div className="space-y-2 rounded-xl border border-border/60 bg-secondary/25 p-2.5">
-                <div className="space-y-2 rounded-xl border border-border/70 bg-white/80 p-2.5">
+                <div className="space-y-2 rounded-xl border border-border/70 bg-white/80 p-2.5 dark:bg-[#111C31]/80">
                   <Label htmlFor="pref-cnpj" className="text-xs">
                     CNPJ da empresa (modo automatico por CNAE)
                   </Label>
@@ -1381,6 +1553,12 @@ export function RadarOpportunitiesPanel() {
                         {businessProfile.primaryCnaeDescription || "Nao identificado"}
                       </p>
                       <p className="mt-1 text-[11px] text-muted-foreground">
+                        CNAEs secundarios:{" "}
+                        {businessProfile.secondaryCnaeDescriptions.length > 0
+                          ? businessProfile.secondaryCnaeDescriptions.slice(0, 3).join(", ")
+                          : "Nao identificados"}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
                         Keywords geradas: {businessProfile.keywordHints.length}
                         {businessProfile.locationUf
                           ? ` · UF base ${businessProfile.locationUf}`
@@ -1409,7 +1587,7 @@ export function RadarOpportunitiesPanel() {
                 />
 
                 <Label className="text-xs">UFs de interesse</Label>
-                <div className="max-h-36 overflow-y-auto rounded-xl border border-border/70 bg-white/80 p-2">
+                <div className="max-h-36 overflow-y-auto rounded-xl border border-border/70 bg-white/80 p-2 dark:bg-[#111C31]/80">
                   <div className="grid grid-cols-3 gap-1.5">
                     {states.map((state) => {
                       const selected = preferences.ufs.includes(state.uf);
@@ -1421,7 +1599,7 @@ export function RadarOpportunitiesPanel() {
                             "rounded-lg border px-2 py-1 text-xs transition",
                             selected
                               ? "border-primary/50 bg-primary/10 text-primary"
-                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40 dark:bg-[#0F172A] dark:text-slate-200"
                           )}
                           onClick={() => togglePreferenceUf(state.uf)}
                         >
@@ -1433,7 +1611,7 @@ export function RadarOpportunitiesPanel() {
                 </div>
 
                 <Label className="text-xs">Modalidades de interesse</Label>
-                <div className="rounded-xl border border-border/70 bg-white/80 p-2">
+                <div className="rounded-xl border border-border/70 bg-white/80 p-2 dark:bg-[#111C31]/80">
                   <div className="grid grid-cols-2 gap-1.5">
                     {radarModalityOptions.map((option) => {
                       const selected = preferences.modalities.includes(option);
@@ -1445,7 +1623,7 @@ export function RadarOpportunitiesPanel() {
                             "rounded-lg border px-2 py-1 text-xs transition",
                             selected
                               ? "border-primary/50 bg-primary/10 text-primary"
-                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                              : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40 dark:bg-[#0F172A] dark:text-slate-200"
                           )}
                           onClick={() => togglePreferenceModality(option)}
                         >
@@ -1483,7 +1661,7 @@ export function RadarOpportunitiesPanel() {
                   onChange={(event) =>
                     setPreferences((current) => ({
                       ...current,
-                      daysBack: Number(event.target.value) || 365
+                      daysBack: Number(event.target.value) || RADAR_DEFAULT_DAYS_BACK
                     }))
                   }
                 />
@@ -1508,7 +1686,7 @@ export function RadarOpportunitiesPanel() {
               </div>
             ) : null}
 
-            {filterMode !== "favoritos" ? (
+              {filterMode !== "favoritos" ? (
               <Button type="submit" className="w-full gap-2" disabled={isPending}>
                 {isPending ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -1518,37 +1696,37 @@ export function RadarOpportunitiesPanel() {
                 {filterMode === "preferencias" ? "Buscar conforme preferencias" : "Buscar"}
               </Button>
             ) : null}
-          </form>
+            </form>
 
-          {notice ? (
+            {notice ? (
             <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-700">
               {notice}
             </div>
           ) : null}
 
-          {error ? (
+            {error ? (
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           ) : null}
 
-          {importError ? (
+            {importError ? (
             <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {importError}
             </div>
           ) : null}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
 
       <Card className="surface-strong">
         <CardHeader className="flex flex-wrap items-center justify-between gap-2 pb-3">
           <div className="min-w-0">
             <p className="panel-label">Resultado</p>
-            <CardTitle className="mt-1 truncate text-2xl">Oportunidades</CardTitle>
+            <CardTitle className="mt-1 truncate text-2xl">Licitacoes</CardTitle>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <div className="inline-flex items-center rounded-full border border-border/70 bg-white p-1">
-              {resultScopeTabs.map((tab) => {
+            <div className="inline-flex items-center rounded-full border border-border/70 bg-white p-1 dark:bg-[#111C31]">
+              {visibleResultScopeTabs.map((tab) => {
                 const active = resultScope === tab.key;
 
                 return (
@@ -1589,15 +1767,15 @@ export function RadarOpportunitiesPanel() {
               )}
               {viewMode === "grid" ? "Lista" : "Cards"}
             </Button>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white px-3 py-1.5">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-white px-3 py-1.5 dark:bg-[#111C31]">
               <Filter className="h-4 w-4 text-muted-foreground" />
               <select
-                aria-label="Ordenar oportunidades"
-                className="bg-transparent text-sm text-slate-700 outline-none"
+                aria-label="Ordenar licitacoes"
+                className="bg-transparent text-sm text-slate-700 outline-none dark:text-slate-100 dark:[color-scheme:dark]"
                 value={sortBy}
                 onChange={(event) => setSortBy(event.target.value as RadarSortOption)}
               >
-                {radarSortOptions.map((option) => (
+                {visibleSortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
                   </option>
@@ -1621,8 +1799,24 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
+          {response.personalization?.distanceEnabled ? (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              Base geografica ativa:{" "}
+              {[response.personalization.referenceCity, response.personalization.referenceUf]
+                .filter(Boolean)
+                .join("/") || response.personalization.referenceUf || "UF de referencia"}
+              . Use a ordenacao &quot;Mais proximas da minha base&quot;.
+            </div>
+          ) : null}
+
+          {response.personalization?.fitEnabled ? (
+            <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+              Compatibilidade de perfil ativa com base em CNAE, palavras-chave e preferencias.
+            </div>
+          ) : null}
+
           {aiSearchSignals.length > 0 ? (
-            <div className="rounded-xl border border-border/70 bg-white px-3 py-2">
+            <div className="rounded-xl border border-border/70 bg-white px-3 py-2 dark:bg-[#111C31]">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Sinais de relevancia
               </p>
@@ -1637,7 +1831,7 @@ export function RadarOpportunitiesPanel() {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
-            {quickPresetTabs.map((tab) => {
+            {visibleQuickPresetTabs.map((tab) => {
               const active = quickPreset === tab.key;
 
               return (
@@ -1648,7 +1842,7 @@ export function RadarOpportunitiesPanel() {
                     "inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition",
                     active
                       ? "border-primary/40 bg-primary/10 text-primary"
-                      : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40"
+                      : "border-border/70 bg-white text-slate-700 hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-200"
                   )}
                   onClick={() => setQuickPreset(tab.key)}
                 >
@@ -1662,16 +1856,16 @@ export function RadarOpportunitiesPanel() {
           {renderItems.length === 0 && !isPending ? (
             <EmptyState
               icon={Filter}
-              title="Nenhuma oportunidade encontrada"
+              title="Nenhuma licitacao encontrada"
               description={
                 resultScope === "saved"
-                  ? "Voce ainda nao marcou oportunidades favoritas."
+                  ? "Voce ainda nao marcou licitacoes favoritas."
                   : resultScope === "rejected"
-                    ? "Nenhuma oportunidade foi marcada como rejeitada."
+                    ? "Nenhuma licitacao foi marcada como rejeitada."
                     : quickPreset !== "all"
-                      ? "Nenhuma oportunidade corresponde ao filtro rapido selecionado."
+                      ? "Nenhuma licitacao corresponde ao filtro rapido selecionado."
                     : filterMode === "favoritos"
-                      ? "Voce ainda nao marcou oportunidades favoritas."
+                      ? "Voce ainda nao marcou licitacoes favoritas."
                       : "Ajuste filtros para ampliar a busca."
               }
             />
@@ -1690,6 +1884,14 @@ export function RadarOpportunitiesPanel() {
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
               const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
               const riskSignal = computeOpportunityRiskSignal(item);
+              const fitSignal = resolveProfileFitSignal(item);
+              const decisionSignal = resolveDecisionSignal(item);
+              const decisionReason =
+                item.decisionReasons?.[0]?.trim() ||
+                item.historySignalReasons?.[0]?.trim() ||
+                item.aiRelevanceJustification?.trim() ||
+                item.profileFitReasons?.[0]?.trim() ||
+                null;
               const editalReference = formatRadarEditalReference(item);
               const isCardGrid = viewMode === "grid";
               const isFavoriteItem = isFavorite(item.numeroControlePncp);
@@ -1706,8 +1908,8 @@ export function RadarOpportunitiesPanel() {
                   className={cn(
                     "rounded-[14px] border p-3 transition",
                     isCardGrid
-                      ? "min-h-[220px] border-border/70 bg-white p-4 shadow-sm"
-                      : "min-h-[198px] border-border/70 bg-white/90"
+                      ? "min-h-[220px] border-border/70 bg-white p-4 shadow-sm dark:bg-[#111C31]"
+                      : "min-h-[198px] border-border/70 bg-white/90 dark:bg-[#111C31]/90"
                   )}
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -1737,7 +1939,7 @@ export function RadarOpportunitiesPanel() {
                           "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
                           isFavoriteItem
                             ? "border-amber-300 bg-amber-50 text-amber-700"
-                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
+                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
                         )}
                         onClick={() => toggleFavorite(item)}
                         disabled={isRejectedItem}
@@ -1760,7 +1962,7 @@ export function RadarOpportunitiesPanel() {
                           "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
                           isRejectedItem
                             ? "border-rose-300 bg-rose-50 text-rose-700"
-                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40"
+                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
                         )}
                         onClick={() => toggleRejected(item)}
                       >
@@ -1773,7 +1975,7 @@ export function RadarOpportunitiesPanel() {
                     href={detailHref}
                     className={cn(
                       "mt-2 block line-clamp-3 text-[17px] font-medium leading-6 transition",
-                      "text-slate-900 hover:text-primary"
+                      "text-slate-900 hover:text-primary dark:text-slate-100 dark:hover:text-primary"
                     )}
                   >
                     {formatRadarCardObject(item)}
@@ -1793,6 +1995,12 @@ export function RadarOpportunitiesPanel() {
                         )}
                       />
                       {formatLocation(item.city, item.uf)}
+                      {typeof item.distanceFromReferenceKm === "number" ? (
+                        <span className="text-[11px] font-medium text-slate-500">
+                          {" "}
+                          · {formatDistanceKm(item.distanceFromReferenceKm)}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="text-[13px] font-semibold text-emerald-700">
                       {formatCurrency(item.estimatedValue)}
@@ -1814,17 +2022,33 @@ export function RadarOpportunitiesPanel() {
                       />
                       {formatOpportunityDateLabel(item)}
                     </span>
-                    <SignalBadge
-                      label={`Risco ${riskSignal.level}`}
-                      tone={
-                        riskSignal.level === "ALTO"
-                          ? "danger"
-                          : riskSignal.level === "MEDIO"
-                            ? "warning"
-                            : "success"
-                      }
-                    />
+                    <div className="flex flex-wrap items-center justify-end gap-1">
+                      {decisionSignal ? (
+                        <SignalBadge
+                          label={decisionSignal.label}
+                          tone={decisionSignal.tone}
+                          icon={Sparkles}
+                        />
+                      ) : null}
+                      {fitSignal ? (
+                        <SignalBadge label={fitSignal.label} tone={fitSignal.tone} icon={CheckCircle2} />
+                      ) : null}
+                      <SignalBadge
+                        label={`Risco ${riskSignal.level}`}
+                        tone={
+                          riskSignal.level === "ALTO"
+                            ? "danger"
+                            : riskSignal.level === "MEDIO"
+                              ? "warning"
+                              : "success"
+                        }
+                      />
+                    </div>
                   </div>
+
+                  {decisionReason ? (
+                    <p className="mt-2 line-clamp-2 text-[11px] text-slate-600">{decisionReason}</p>
+                  ) : null}
 
                   <div className={cn("mt-2.5 grid gap-1.5", isCardGrid ? "grid-cols-4" : "grid-cols-2")}>
                     <Button
@@ -1929,10 +2153,10 @@ export function RadarOpportunitiesPanel() {
           open
           title={
             importExperience.stage === "error"
-              ? "Falha ao processar esta oportunidade"
+              ? "Falha ao processar esta licitacao"
               : importExperience.stage === "success"
                 ? "Relatorio pronto"
-                : "Processando oportunidade com IA"
+                : "Processando licitacao com IA"
           }
           subtitle={importExperience.title}
           steps={importExperienceSteps.map((step) => step.label)}
@@ -1953,7 +2177,7 @@ export function RadarOpportunitiesPanel() {
 
       {showCnpjOnboarding ? (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">
-          <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl">
+          <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl dark:border-[#1E2A44] dark:bg-[#0F172A]">
             <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-white">
               <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -1964,7 +2188,7 @@ export function RadarOpportunitiesPanel() {
               </h3>
               <p className="mt-1.5 text-sm leading-6 text-white/90">
                 Vamos buscar sua empresa, CNAEs e gerar palavras-chave automaticamente.
-                Depois disso, o Radar prioriza oportunidades alinhadas ao seu perfil.
+                Depois disso, o Radar prioriza licitacoes alinhadas ao seu perfil.
               </p>
             </div>
 
@@ -2033,7 +2257,7 @@ export function RadarOpportunitiesPanel() {
 
                   {onboardingCompleted ? (
                     <div className="mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-2 text-sm text-emerald-700">
-                      Preferencias inteligentes salvas. Carregando oportunidades do seu perfil...
+                      Preferencias inteligentes salvas. Carregando licitacoes do seu perfil...
                     </div>
                   ) : null}
                 </div>
@@ -2133,6 +2357,11 @@ function summarizeRadarAiFeedback(ai: RadarSearchResponse["ai"]) {
       summaryParts.push(`${sourceLabel}: ${filters.join(", ")}.`);
     }
 
+    if (typeof ai.interpretation.confidence === "number") {
+      const confidencePercent = Math.round(Math.max(0, Math.min(1, ai.interpretation.confidence)) * 100);
+      signals.push(`Confianca da interpretacao: ${confidencePercent}%.`);
+    }
+
     if (ai.interpretation.rationale) {
       signals.push(ai.interpretation.rationale);
     }
@@ -2145,6 +2374,11 @@ function summarizeRadarAiFeedback(ai: RadarSearchResponse["ai"]) {
         : "Resultados reordenados por relevancia (motor local).";
     summaryParts.push(sourceLabel);
 
+    if (typeof ai.rerank.coverage === "number") {
+      const coveragePercent = Math.round(Math.max(0, Math.min(1, ai.rerank.coverage)) * 100);
+      signals.push(`Cobertura do rerank: ${coveragePercent}% dos itens.`);
+    }
+
     for (const signal of ai.rerank.topSignals.slice(0, 3)) {
       if (signal.trim().length > 0) {
         signals.push(signal.trim());
@@ -2152,10 +2386,68 @@ function summarizeRadarAiFeedback(ai: RadarSearchResponse["ai"]) {
     }
   }
 
+  if (ai.orchestration) {
+    const strategyLabel =
+      ai.orchestration.strategy === "hybrid-ai-fit"
+        ? "Orquestracao hibrida (IA + perfil)"
+        : ai.orchestration.strategy === "rerank-focused"
+          ? "Orquestracao com foco em relevancia"
+          : ai.orchestration.strategy === "fit-personalized"
+            ? "Orquestracao por fit do perfil"
+            : "Orquestracao basica";
+    summaryParts.push(`${strategyLabel}.`);
+
+    if (typeof ai.orchestration.averageConfidence === "number") {
+      const avgPercent = Math.round(Math.max(0, Math.min(1, ai.orchestration.averageConfidence)) * 100);
+      signals.push(`Confianca media das recomendacoes: ${avgPercent}%.`);
+    }
+
+    signals.push(
+      `Acoes sugeridas: priorizar ${ai.orchestration.actionDistribution.PRIORIZAR}, analisar ${ai.orchestration.actionDistribution.ANALISAR}, monitorar ${ai.orchestration.actionDistribution.MONITORAR}.`
+    );
+
+    if (ai.orchestration.decisionModel) {
+      signals.push(`Modelo de decisao: ${ai.orchestration.decisionModel}.`);
+    }
+
+    if (ai.orchestration.historyEnabled) {
+      const sample = typeof ai.orchestration.historySampleSize === "number"
+        ? ai.orchestration.historySampleSize
+        : null;
+      signals.push(
+        sample != null
+          ? `Historico do cliente aplicado (${sample} eventos analisados).`
+          : "Historico do cliente aplicado na decisao."
+      );
+    }
+
+    if (ai.orchestration.layerAverages) {
+      const layer = ai.orchestration.layerAverages;
+      signals.push(
+        `Camadas medias: fit ${Math.round(layer.fit * 100)}%, IA ${Math.round(layer.ai * 100)}%, historico ${Math.round(layer.history * 100)}%.`
+      );
+    }
+  }
+
   return {
     summary: summaryParts.length > 0 ? summaryParts.join(" ") : null,
     signals
   };
+}
+
+function shouldPreserveApiRelevanceOrder(ai: RadarSearchResponse["ai"]) {
+  if (!ai) {
+    return false;
+  }
+
+  if (ai.rerank) {
+    return true;
+  }
+
+  return (
+    ai.orchestration?.strategy === "fit-personalized" ||
+    ai.orchestration?.strategy === "hybrid-ai-fit"
+  );
 }
 
 function sortRadarItems(
@@ -2187,6 +2479,59 @@ function sortRadarItems(
       return leftReference - rightReference;
     }
 
+    if (sortBy === "profile_fit") {
+      const byFit = compareNullableNumbersDesc(
+        left.profileFitScore ?? null,
+        right.profileFitScore ?? null
+      );
+      if (byFit !== 0) {
+        return byFit;
+      }
+
+      const byDistance = compareNullableNumbersAsc(
+        left.distanceFromReferenceKm ?? null,
+        right.distanceFromReferenceKm ?? null
+      );
+      if (byDistance !== 0) {
+        return byDistance;
+      }
+
+      return rightReference - leftReference;
+    }
+
+    if (sortBy === "decision_confidence") {
+      const byConfidence = compareNullableNumbersDesc(
+        left.decisionConfidence ?? null,
+        right.decisionConfidence ?? null
+      );
+      if (byConfidence !== 0) {
+        return byConfidence;
+      }
+
+      const byActionRank =
+        rankDecisionAction(right.decisionAction ?? null) - rankDecisionAction(left.decisionAction ?? null);
+      if (byActionRank !== 0) {
+        return byActionRank;
+      }
+
+      const byFit = compareNullableNumbersDesc(
+        left.profileFitScore ?? null,
+        right.profileFitScore ?? null
+      );
+      if (byFit !== 0) {
+        return byFit;
+      }
+
+      return rightReference - leftReference;
+    }
+
+    if (sortBy === "nearest") {
+      return compareNullableNumbersAsc(
+        left.distanceFromReferenceKm ?? null,
+        right.distanceFromReferenceKm ?? null
+      );
+    }
+
     if (sortBy === "opening_soon") {
       const leftOpening = getOptionalTimestamp(left.openingAt);
       const rightOpening = getOptionalTimestamp(right.openingAt);
@@ -2216,6 +2561,22 @@ function sortRadarItems(
   });
 
   return sorted;
+}
+
+function rankDecisionAction(value: RadarOpportunity["decisionAction"]) {
+  if (value === "PRIORIZAR") {
+    return 3;
+  }
+
+  if (value === "ANALISAR") {
+    return 2;
+  }
+
+  if (value === "MONITORAR") {
+    return 1;
+  }
+
+  return 0;
 }
 
 function rotateRadarItems(items: RadarOpportunity[], offsetSeed: number) {
@@ -2315,6 +2676,73 @@ function compareNullableNumbersDesc(left: number | null, right: number | null) {
   return right - left;
 }
 
+function resolveProfileFitSignal(item: RadarOpportunity):
+  | {
+      label: string;
+      tone: "neutral" | "success" | "warning";
+    }
+  | null {
+  if (typeof item.profileFitScore !== "number" || Number.isNaN(item.profileFitScore)) {
+    return null;
+  }
+
+  const clamped = Math.max(0, Math.min(100, Math.round(item.profileFitScore)));
+  if (clamped >= 65) {
+    return {
+      label: `Fit ${clamped}%`,
+      tone: "success"
+    };
+  }
+
+  if (clamped >= 35) {
+    return {
+      label: `Fit ${clamped}%`,
+      tone: "warning"
+    };
+  }
+
+  return {
+    label: `Fit ${clamped}%`,
+    tone: "neutral"
+  };
+}
+
+function resolveDecisionSignal(item: RadarOpportunity):
+  | {
+      label: string;
+      tone: "neutral" | "success" | "warning";
+    }
+  | null {
+  if (
+    !item.decisionAction ||
+    typeof item.decisionConfidence !== "number" ||
+    Number.isNaN(item.decisionConfidence)
+  ) {
+    return null;
+  }
+
+  const confidencePercent = Math.round(Math.max(0, Math.min(1, item.decisionConfidence)) * 100);
+
+  if (item.decisionAction === "PRIORIZAR") {
+    return {
+      label: `Priorizar ${confidencePercent}%`,
+      tone: "success"
+    };
+  }
+
+  if (item.decisionAction === "ANALISAR") {
+    return {
+      label: `Analisar ${confidencePercent}%`,
+      tone: "warning"
+    };
+  }
+
+  return {
+    label: `Monitorar ${confidencePercent}%`,
+    tone: "neutral"
+  };
+}
+
 type OpportunityRiskLevel = "BAIXO" | "MEDIO" | "ALTO";
 
 function computeOpportunityRiskSignal(item: RadarOpportunity): {
@@ -2367,6 +2795,22 @@ function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
     return true;
   }
 
+  if (preset === "prioritize_ai") {
+    return item.decisionAction === "PRIORIZAR";
+  }
+
+  if (preset === "analyze_ai") {
+    return item.decisionAction === "ANALISAR";
+  }
+
+  if (preset === "high_confidence_ai") {
+    return (
+      typeof item.decisionConfidence === "number" &&
+      Number.isFinite(item.decisionConfidence) &&
+      item.decisionConfidence >= 0.75
+    );
+  }
+
   if (preset === "high_value") {
     return typeof item.estimatedValue === "number" && item.estimatedValue >= 500_000;
   }
@@ -2397,6 +2841,30 @@ function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
   return true;
 }
 
+function getFilterModeLabel(mode: FilterMode) {
+  if (mode === "estado") {
+    return "Por estado";
+  }
+
+  if (mode === "cidade") {
+    return "Por cidade";
+  }
+
+  if (mode === "modalidade") {
+    return "Por modalidade";
+  }
+
+  if (mode === "top50") {
+    return "Top 50";
+  }
+
+  if (mode === "favoritos") {
+    return "Favoritos";
+  }
+
+  return "Minhas preferencias";
+}
+
 function SignalBadge({
   label,
   tone,
@@ -2413,7 +2881,7 @@ function SignalBadge({
         ? "border-amber-300/70 bg-amber-50 text-amber-700"
         : tone === "danger"
           ? "border-rose-300/70 bg-rose-50 text-rose-700"
-          : "border-border/70 bg-white text-slate-700";
+          : "border-border/70 bg-white text-slate-700 dark:bg-[#111C31] dark:text-slate-200";
 
   return (
     <span
@@ -2439,6 +2907,17 @@ function formatCurrency(value: number | null) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
+}
+
+function formatDistanceKm(value: number) {
+  if (!Number.isFinite(value) || value < 0) {
+    return "";
+  }
+
+  return `${value.toLocaleString("pt-BR", {
+    minimumFractionDigits: value < 10 ? 1 : 0,
+    maximumFractionDigits: value < 10 ? 1 : 0
+  })} km`;
 }
 
 function formatCompactDate(value: string | null) {
@@ -2540,7 +3019,7 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
     daysBack:
       Number.isFinite(normalizedDaysBack) && normalizedDaysBack >= 1 && normalizedDaysBack <= 365
         ? Math.trunc(normalizedDaysBack)
-        : 365
+        : RADAR_DEFAULT_DAYS_BACK
   };
 }
 

@@ -5,6 +5,10 @@ import { Prisma } from "@prisma/client";
 import { ensureBasePlansAndSettings, ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
+import {
+  findUsersByInsensitiveEmail,
+  normalizeEmailAddress
+} from "@/server/auth/email-address";
 import { issueEmailVerification } from "@/server/auth/email-verification";
 import { getPasswordPolicyIssues } from "@/lib/security/password-policy";
 import { normalizeCnpj } from "@/lib/cnpj";
@@ -20,6 +24,8 @@ import {
   ensureRegistrationConsents,
   updateOptionalConsents
 } from "@/server/services/privacy/privacy-service";
+import { assertBusinessCnpjsOwnershipAvailable } from "@/server/services/account/user-business-profile-service";
+import { isUserBlocked } from "@/server/admin/admin-access-service";
 
 const authLogger = logger.child({
   scope: "auth-service"
@@ -34,10 +40,6 @@ function isSchemaStorageUnavailable(error: unknown) {
   );
 }
 
-function normalizeEmail(email: string) {
-  return email.trim().toLowerCase();
-}
-
 function normalizeCompanyName(companyName: string) {
   return companyName.trim();
 }
@@ -49,6 +51,11 @@ async function upsertRegistrationBusinessProfile(input: {
 }) {
   const normalizedCompanyName = normalizeCompanyName(input.companyName);
   const normalizedBusinessCnpj = normalizeCnpj(input.businessCnpj);
+
+  await assertBusinessCnpjsOwnershipAvailable({
+    userId: input.userId,
+    cnpj: normalizedBusinessCnpj
+  });
 
   await prisma.userBusinessProfile.upsert({
     where: {
@@ -73,7 +80,7 @@ async function tryRecoverBootstrapAdminUser(input: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
-  const bootstrapEmail = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+  const bootstrapEmail = normalizeEmailAddress(process.env.ADMIN_BOOTSTRAP_EMAIL ?? "");
   const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
   const bootstrapName = process.env.ADMIN_BOOTSTRAP_NAME?.trim() || "Administrador LicitaCheck";
 
@@ -81,7 +88,7 @@ async function tryRecoverBootstrapAdminUser(input: {
     return false;
   }
 
-  if (normalizeEmail(input.email) !== bootstrapEmail || input.password !== bootstrapPassword) {
+  if (normalizeEmailAddress(input.email) !== bootstrapEmail || input.password !== bootstrapPassword) {
     return false;
   }
 
@@ -101,24 +108,40 @@ async function tryRecoverBootstrapAdminUser(input: {
   await ensureBasePlansAndSettings();
 
   const passwordHash = await hashPassword(bootstrapPassword);
-  const user = await prisma.user.upsert({
-    where: {
-      email: bootstrapEmail
-    },
-    update: {
-      name: bootstrapName,
-      role: "ADMIN",
-      passwordHash,
-      emailVerifiedAt: new Date()
-    },
-    create: {
-      name: bootstrapName,
-      email: bootstrapEmail,
-      role: "ADMIN",
-      passwordHash,
-      emailVerifiedAt: new Date()
-    }
+  const existingUsers = await findUsersByInsensitiveEmail({
+    email: bootstrapEmail,
+    take: 2
   });
+  if (existingUsers.length > 1) {
+    authLogger.error("Skipped bootstrap admin recovery due duplicate e-mail identities.", {
+      email: bootstrapEmail,
+      userIds: existingUsers.map((item) => item.id)
+    });
+    return false;
+  }
+
+  const user = existingUsers[0]
+    ? await prisma.user.update({
+        where: {
+          id: existingUsers[0].id
+        },
+        data: {
+          name: bootstrapName,
+          email: bootstrapEmail,
+          role: "ADMIN",
+          passwordHash,
+          emailVerifiedAt: new Date()
+        }
+      })
+    : await prisma.user.create({
+        data: {
+          name: bootstrapName,
+          email: bootstrapEmail,
+          role: "ADMIN",
+          passwordHash,
+          emailVerifiedAt: new Date()
+        }
+      });
 
   await ensureUserSubscription(user.id, "ENTERPRISE");
   await ensureRegistrationConsents({
@@ -202,18 +225,33 @@ export async function registerUser(input: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
-  const email = normalizeEmail(input.email);
+  const email = normalizeEmailAddress(input.email);
 
   await assertRegistrationAttemptAllowed({
     email,
     ipAddress: input.ipAddress
   });
 
-  const existingUser = await prisma.user.findUnique({
-    where: {
-      email
-    }
+  const existingUsers = await findUsersByInsensitiveEmail({
+    email,
+    take: 2
   });
+  const existingUser = existingUsers[0] ?? null;
+
+  if (existingUsers.length > 1) {
+    authLogger.error("Duplicate e-mail identity detected during registration.", {
+      email,
+      userIds: existingUsers.map((item) => item.id)
+    });
+
+    throw new AppError({
+      message:
+        "Nao foi possivel concluir o cadastro com este e-mail. Entre em contato com o suporte.",
+      code: "EMAIL_IDENTITY_CONFLICT",
+      statusCode: 409,
+      exposeMessage: true
+    });
+  }
 
   if (existingUser) {
     if (existingUser.emailVerifiedAt) {
@@ -375,28 +413,54 @@ export async function authenticateUser(input: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
-  const email = normalizeEmail(input.email);
+  const email = normalizeEmailAddress(input.email);
 
   await assertLoginAttemptAllowed({
     email,
     ipAddress: input.ipAddress
   });
 
-  let user = await prisma.user.findUnique({
-    where: {
-      email
-    }
+  let userCandidates = await findUsersByInsensitiveEmail({
+    email,
+    take: 2
   });
+  if (userCandidates.length > 1) {
+    authLogger.error("Duplicate e-mail identity detected during authentication.", {
+      email,
+      userIds: userCandidates.map((item) => item.id)
+    });
+
+    throw new AppError({
+      message: "E-mail ou senha inválidos.",
+      code: "INVALID_CREDENTIALS",
+      statusCode: 401
+    });
+  }
+  let user = userCandidates[0] ?? null;
 
   if (!user?.passwordHash) {
     const recovered = await tryRecoverBootstrapAdminUser(input);
 
     if (recovered) {
-      user = await prisma.user.findUnique({
-        where: {
-          email
-        }
+      userCandidates = await findUsersByInsensitiveEmail({
+        email,
+        take: 2
       });
+
+      if (userCandidates.length > 1) {
+        authLogger.error("Duplicate e-mail identity detected after bootstrap recovery.", {
+          email,
+          userIds: userCandidates.map((item) => item.id)
+        });
+
+        throw new AppError({
+          message: "E-mail ou senha inválidos.",
+          code: "INVALID_CREDENTIALS",
+          statusCode: 401
+        });
+      }
+
+      user = userCandidates[0] ?? null;
     }
   }
 
@@ -419,11 +483,24 @@ export async function authenticateUser(input: {
     const recovered = await tryRecoverBootstrapAdminUser(input);
 
     if (recovered) {
-      const refreshedUser = await prisma.user.findUnique({
-        where: {
-          email
-        }
+      const refreshedCandidates = await findUsersByInsensitiveEmail({
+        email,
+        take: 2
       });
+      if (refreshedCandidates.length > 1) {
+        authLogger.error("Duplicate e-mail identity detected during password refresh check.", {
+          email,
+          userIds: refreshedCandidates.map((item) => item.id)
+        });
+
+        throw new AppError({
+          message: "E-mail ou senha inválidos.",
+          code: "INVALID_CREDENTIALS",
+          statusCode: 401
+        });
+      }
+
+      const refreshedUser = refreshedCandidates[0] ?? null;
 
       if (refreshedUser?.passwordHash) {
         const refreshedPasswordValid = await verifyPassword(input.password, refreshedUser.passwordHash);
@@ -455,6 +532,15 @@ export async function authenticateUser(input: {
         "Sua conta ainda não foi ativada. Verifique o e-mail cadastrado antes de entrar.",
       code: "EMAIL_NOT_VERIFIED",
       statusCode: 403
+    });
+  }
+
+  if (await isUserBlocked(user.id)) {
+    throw new AppError({
+      message: "Sua conta está temporariamente bloqueada. Fale com o suporte.",
+      code: "USER_BLOCKED",
+      statusCode: 403,
+      exposeMessage: true
     });
   }
 

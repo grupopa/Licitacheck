@@ -87,6 +87,18 @@ export function buildContentSecurityPolicy(isProduction: boolean) {
     "https://*.basemaps.cartocdn.com",
     "https://server.arcgisonline.com"
   ].join(" ");
+  const stripeScriptSources = ["https://js.stripe.com"].join(" ");
+  const stripeFrameSources = [
+    "https://js.stripe.com",
+    "https://hooks.stripe.com",
+    "https://checkout.stripe.com"
+  ].join(" ");
+  const stripeConnectSources = [
+    "https://api.stripe.com",
+    "https://r.stripe.com",
+    "https://m.stripe.network"
+  ].join(" ");
+  const stripeImageSources = ["https://q.stripe.com"].join(" ");
 
   const directives = [
     "default-src 'self'",
@@ -94,11 +106,12 @@ export function buildContentSecurityPolicy(isProduction: boolean) {
     "frame-ancestors 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    `img-src 'self' data: blob: ${mapTileSources}`,
+    `img-src 'self' data: blob: ${mapTileSources} ${stripeImageSources}`,
     "font-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
-    "script-src 'self' 'unsafe-inline'",
-    `connect-src 'self' ${mapTileSources}`,
+    `script-src 'self' 'unsafe-inline' ${stripeScriptSources}`,
+    `connect-src 'self' ${mapTileSources} ${stripeConnectSources}`,
+    `frame-src 'self' ${stripeFrameSources}`,
     "media-src 'self' blob:"
   ];
 

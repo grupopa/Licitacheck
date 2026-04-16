@@ -106,7 +106,7 @@ function getConsentDefinitions(): ConsentDefinition[] {
       legalBasis: "consentimento",
       label: "Personalização por perfil empresarial",
       description:
-        "Permite usar CNPJ/CNAE para priorizar oportunidades no Radar conforme o perfil da empresa."
+        "Permite usar CNPJ/CNAE para priorizar licitacoes no Radar conforme o perfil da empresa."
     }
   ];
 }

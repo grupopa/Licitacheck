@@ -5,8 +5,15 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { isAppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
+import {
+  assertAiCapabilityEnabled,
+  recordAiAccessAudit,
+  resolveAiAuditErrorCode,
+  resolveAiAuditStatusFromError
+} from "@/server/services/ai/ai-access-governance-service";
 import { generateAiOnlyReport, refreshReport } from "@/server/services/analysis-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
+import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
 
 type Params = {
   params: Promise<{
@@ -16,9 +23,25 @@ type Params = {
 
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
+  const routeId = "POST /api/analyses/[id]/generate-ai-report";
+  let auditUserContext: { userId: string; planKey: string } | null = null;
 
   try {
     const user = await requireCurrentUserForApi(request);
+    auditUserContext = {
+      userId: user.id,
+      planKey: user.subscription.plan.key
+    };
+    await assertAiWriteAllowed({
+      userId: user.id,
+      ipAddress: resolveRequestIpAddress(request)
+    });
+    await assertAiCapabilityEnabled({
+      user,
+      capability: "REPORT",
+      route: routeId,
+      analysisId: id
+    });
     const analysisSummary = await prisma.analysis.findFirst({
       where: {
         id,
@@ -72,11 +95,38 @@ export async function POST(request: Request, { params }: Params) {
     revalidatePath(`/opportunities/${id}/report`);
     revalidatePath("/opportunities");
 
+    await recordAiAccessAudit({
+      userId: user.id,
+      planKey: user.subscription.plan.key,
+      capability: "REPORT",
+      route: routeId,
+      status: degraded ? "degraded" : "success",
+      analysisId: id,
+      details: {
+        degraded,
+        hasWarning: Boolean(warning)
+      }
+    });
+
     return NextResponse.json({ ok: true, degraded, warning });
   } catch (error) {
+    if (!(isAppError(error) && error.code === "PLAN_AI_DISABLED") && auditUserContext) {
+      await recordAiAccessAudit({
+        userId: auditUserContext.userId,
+        planKey: auditUserContext.planKey,
+        capability: "REPORT",
+        route: routeId,
+        status: resolveAiAuditStatusFromError(error),
+        analysisId: id,
+        details: {
+          errorCode: resolveAiAuditErrorCode(error)
+        }
+      });
+    }
+
     return handleApiRouteError({
       error,
-      route: "POST /api/analyses/[id]/generate-ai-report",
+      route: routeId,
       fallbackMessage: "Falha ao gerar relatório IA.",
       context: {
         analysisId: id

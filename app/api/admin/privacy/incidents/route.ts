@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { adminCreatePrivacyIncidentSchema } from "@/lib/validators";
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 import {
   createPrivacyIncident,
@@ -19,7 +19,7 @@ function parsePositiveInt(raw: string | null, fallback: number, min: number, max
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "PRIVACY_VIEW");
     const { searchParams } = new URL(request.url);
     const page = parsePositiveInt(searchParams.get("page"), 1, 1, 500);
     const pageSize = parsePositiveInt(searchParams.get("pageSize"), 20, 10, 50);
@@ -59,10 +59,10 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const adminUser = await requireCurrentAdminForApi(request);
+    const { admin } = await requireAdminPermissionForApi(request, "PRIVACY_VIEW");
     const payload = adminCreatePrivacyIncidentSchema.parse(await request.json());
     const created = await createPrivacyIncident({
-      adminUserId: adminUser.id,
+      adminUserId: admin.id,
       title: payload.title,
       description: payload.description,
       severity: payload.severity,

@@ -1,155 +1,129 @@
-import { AdminConsole } from "@/components/admin/admin-console";
-import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import type { Route } from "next";
 import Link from "next/link";
+
+import { formatCurrencyBRL } from "@/lib/format";
+import { getAdminOperationalAlerts } from "@/server/admin/admin-operational-alerts-service";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
-import { requireCurrentAdmin } from "@/server/auth/session";
-import { serverEnv } from "@/server/config/env";
+import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {
-  await requireCurrentAdmin();
-  const data = await getAdminConsoleData().catch(() => null);
+  await requireAdminPortalPageAccess("/admin", "DASHBOARD_VIEW");
+  const [data, operationalAlerts] = await Promise.all([
+    getAdminConsoleData(),
+    getAdminOperationalAlerts().catch(() => ({
+      generatedAt: new Date().toISOString(),
+      alerts: []
+    }))
+  ]);
 
-  if (!data) {
-    return <DatabaseUnavailableState />;
-  }
-
-  const activePlans = data.plans.filter((plan) => plan.isActive).length;
-  const adminUsers = data.users.filter((user) => user.role === "ADMIN").length;
-  const subscribedUsers = data.users.filter((user) => user.subscription).length;
-  const totalAnalyses = data.users.reduce((total, user) => total + user.analysesCount, 0);
-  const monthlyRevenueLabel = new Intl.NumberFormat("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  }).format(data.billing.receivedCentsInMonth / 100);
+  const usersTotal = data.users.length;
+  const subscriptionsActive = data.users.filter((user) => user.subscription?.status === "ACTIVE").length;
+  const analysesTotal = data.users.reduce((acc, user) => acc + user.analysesCount, 0);
+  const radarErrorRate = `${data.radarMetrics.errorRatePercent.toFixed(1)}%`;
 
   return (
-    <div className="space-y-5">
-      <section className="hero-panel px-7 py-7">
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-          <div className="max-w-3xl">
-            <p className="panel-label">Administracao</p>
-            <h1 className="mt-2 text-3xl font-semibold md:text-[38px]">
-              Console comercial e operacional
-            </h1>
-            <p className="mt-3 text-sm leading-7 text-muted-foreground">
-              Gerencie planos, usuarios, Radar e financeiro em um unico lugar.
-            </p>
-            <div className="mt-4">
-              <Link
-                href="/admin/privacy"
-                className="inline-flex items-center rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-[#0B0F1A] transition hover:bg-[#F8FAFC]"
-              >
-                Abrir governanca LGPD
-              </Link>
-            </div>
-          </div>
+    <section className="space-y-5">
+      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+        <p className="panel-label">Executive overview</p>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Dashboard administrativo</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Visao central para receita, base ativa e operacao critica sem excesso de widgets.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <QuickLink href="/admin/usuarios" label="Usuários" />
+          <QuickLink href="/admin/financeiro" label="Financeiro" />
+          <QuickLink href="/admin/monitoramento" label="Monitoramento" />
+          <QuickLink href="/admin/configuracoes" label="Configurações" />
+        </div>
+      </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <SummaryCard label="Planos ativos" value={String(activePlans)} />
-            <SummaryCard label="Usuarios com plano" value={String(subscribedUsers)} />
-            <SummaryCard label="Administradores" value={String(adminUsers)} />
-            <SummaryCard label="Analises acumuladas" value={String(totalAnalyses)} />
-            <SummaryCard label="Receita no mes" value={monthlyRevenueLabel} />
-            <SummaryCard
-              label="Taxa de erro Radar"
-              value={`${data.radarMetrics.errorRatePercent.toFixed(1)}%`}
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <MetricCard label="Usuários totais" value={String(usersTotal)} />
+        <MetricCard label="Assinaturas ativas" value={String(subscriptionsActive)} />
+        <MetricCard label="Receita mês" value={formatCurrencyBRL(data.billing.receivedCentsInMonth)} />
+        <MetricCard label="Análises" value={String(analysesTotal)} />
+        <MetricCard label="Erro Radar" value={radarErrorRate} />
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-2">
+        <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+          <h2 className="text-lg font-semibold text-slate-950">Alertas operacionais</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Atualizado em {new Date(operationalAlerts.generatedAt).toLocaleString("pt-BR")}
+          </p>
+          <div className="mt-3 space-y-2">
+            {operationalAlerts.alerts.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3 text-sm text-muted-foreground">
+                Sem alertas críticos neste momento.
+              </p>
+            ) : (
+              operationalAlerts.alerts.slice(0, 8).map((alert) => (
+                <article
+                  key={alert.id}
+                  className={
+                    alert.severity === "critical"
+                      ? "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-3"
+                      : alert.severity === "warning"
+                        ? "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-3"
+                        : "rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3"
+                  }
+                >
+                  <p className="text-sm font-semibold text-slate-900">{alert.title}</p>
+                  <p className="mt-1 text-xs text-[#475467]">{alert.description}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                    {alert.metricLabel}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900">{alert.metricValue}</p>
+                </article>
+              ))
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+          <h2 className="text-lg font-semibold text-slate-950">Indicadores de IA e monitoramento</h2>
+          <div className="mt-3 grid gap-3 md:grid-cols-2">
+            <MetricCard
+              label="Cache report hit"
+              value={String(data.aiOrchestrationMetrics.report.cacheHits)}
+            />
+            <MetricCard
+              label="Cache report miss"
+              value={String(data.aiOrchestrationMetrics.report.cacheMisses)}
+            />
+            <MetricCard
+              label="Eventos monitor (14d)"
+              value={String(data.monitoringMetrics.totalEvents)}
+            />
+            <MetricCard
+              label="Falha entrega"
+              value={`${data.monitoringMetrics.deliveryFailureRatePercent.toFixed(2)}%`}
             />
           </div>
         </div>
-      </section>
+      </div>
+    </section>
+  );
+}
 
-      <AdminConsole
-        plans={data.plans.map((plan) => ({
-          id: plan.id,
-          key: plan.key,
-          name: plan.name,
-          description: plan.description,
-          priceMonthlyCents: plan.priceMonthlyCents,
-          analysesPerMonth: plan.analysesPerMonth,
-          aiEnabled: plan.aiEnabled,
-          exportEnabled: plan.exportEnabled,
-          prioritySupport: plan.prioritySupport,
-          teamSeats: plan.teamSeats,
-          displayOrder: plan.displayOrder,
-          isActive: plan.isActive
-        }))}
-        siteSettings={{
-          marketingHeroTitle:
-            typeof data.siteSettings.marketingHeroTitle === "string"
-              ? data.siteSettings.marketingHeroTitle
-              : "",
-          marketingHeroSubtitle:
-            typeof data.siteSettings.marketingHeroSubtitle === "string"
-              ? data.siteSettings.marketingHeroSubtitle
-              : "",
-          pricingFootnote:
-            typeof data.siteSettings.pricingFootnote === "string"
-              ? data.siteSettings.pricingFootnote
-              : "",
-          marketingHighlights: Array.isArray(data.siteSettings.marketingHighlights)
-            ? data.siteSettings.marketingHighlights.filter(
-                (item): item is string => typeof item === "string"
-              )
-            : [],
-          aiProvider:
-            data.siteSettings.aiProvider === "ollama" ||
-            data.siteSettings.aiProvider === "gemini" ||
-            data.siteSettings.aiProvider === "groq"
-              ? data.siteSettings.aiProvider
-              : serverEnv.AI_PROVIDER
-        }}
-        users={data.users.map((user) => ({
-          ...user,
-          createdAt: user.createdAt.toISOString(),
-          subscription: user.subscription
-            ? {
-                ...user.subscription,
-                currentPeriodEnd: user.subscription.currentPeriodEnd.toISOString()
-              }
-            : null
-        }))}
-        radarMetrics={{
-          ...data.radarMetrics,
-          recentLogs: data.radarMetrics.recentLogs.map((log) => ({
-            ...log,
-            createdAt: log.createdAt.toISOString()
-          }))
-        }}
-        radarDigest={{
-          ...data.radarDigest,
-          eligibleRecipients: data.radarDigest.eligibleRecipients.map((recipient) => ({
-            ...recipient,
-            lastDigestSentAt: recipient.lastDigestSentAt
-              ? recipient.lastDigestSentAt.toISOString()
-              : null
-          })),
-          recentDispatches: data.radarDigest.recentDispatches.map((dispatch) => ({
-            ...dispatch,
-            sentAt: dispatch.sentAt.toISOString()
-          }))
-        }}
-        billing={{
-          ...data.billing,
-          recentTransactions: data.billing.recentTransactions.map((transaction) => ({
-            ...transaction,
-            createdAt: transaction.createdAt.toISOString(),
-            paidAt: transaction.paidAt ? transaction.paidAt.toISOString() : null
-          }))
-        }}
-      />
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>
   );
 }
 
-function SummaryCard({ label, value }: { label: string; value: string }) {
+function QuickLink({ href, label }: { href: string; label: string }) {
   return (
-    <div className="workspace-stat-card-muted">
-      <p className="panel-label">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-950">{value}</p>
-    </div>
+    <Link
+      href={href as Route}
+      className="inline-flex rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-slate-900"
+    >
+      {label}
+    </Link>
   );
 }

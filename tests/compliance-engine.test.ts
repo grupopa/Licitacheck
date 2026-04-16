@@ -191,7 +191,7 @@ describe("evaluateCompliance", () => {
     });
 
     expect(result.status).toBe("MANUAL_REVIEW");
-    expect(result.explanation).toContain("Checklist de oportunidade");
+    expect(result.explanation).toContain("Checklist da licitacao");
     expect(result.warnings).toContain(
       "Requirement found in edital but no matching document uploaded."
     );

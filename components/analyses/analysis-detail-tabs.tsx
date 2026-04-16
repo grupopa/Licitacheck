@@ -6,6 +6,7 @@ import { ExternalLink, FileText } from "lucide-react";
 import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
+import { EditalDossierPanel } from "@/components/analyses/edital-dossier-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { SourceModeBadge } from "@/components/shared/source-mode-badge";
@@ -54,18 +55,15 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     .slice(0, 6);
 
   return (
-    <Tabs defaultValue="assistant" className="space-y-4">
+    <Tabs defaultValue="summary" className="space-y-4">
       <TabsList className="sticky top-[88px] z-10">
-        <TabsTrigger value="assistant">Assistente</TabsTrigger>
-        <TabsTrigger value="overview">Visao geral</TabsTrigger>
-        <TabsTrigger value="cnpj">{isOpportunity ? "Fontes" : "Consulta CNPJ"}</TabsTrigger>
-        <TabsTrigger value="documents">Documentos</TabsTrigger>
-        <TabsTrigger value="requirements">Requisitos</TabsTrigger>
-        <TabsTrigger value="compliance">Conformidade</TabsTrigger>
+        <TabsTrigger value="summary">Resumo</TabsTrigger>
+        <TabsTrigger value="dossier">Dossie</TabsTrigger>
+        <TabsTrigger value="checklist">Checklist</TabsTrigger>
         <TabsTrigger value="report">Relatorio</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="overview" className="space-y-4">
+      <TabsContent value="summary" className="space-y-4">
         <TabHeader
           title="Leitura operacional do caso"
           description="Resumo rapido para identificar riscos, pendencias documentais e proximo passo."
@@ -86,14 +84,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               <InfoRow label="Orgao" value={analysis.agency} />
               <InfoRow label="Edital" value={analysis.editalNumber} />
               <InfoRow label="Sessao" value={formatDateTime(analysis.sessionDate)} />
-              <InfoRow
-                label="Competidor"
-                value={formatCompanyIdentifier(analysis.competitorCnpj)}
-              />
-              <InfoRow
-                label="Fontes consultadas"
-                value={String(analysis.publicSourceChecks.length)}
-              />
+              <InfoRow label="Competidor" value={formatCompanyIdentifier(analysis.competitorCnpj)} />
+              <InfoRow label="Fontes consultadas" value={String(analysis.publicSourceChecks.length)} />
             </div>
 
             <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -124,8 +116,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
               <h3 className="text-base font-semibold text-[#0B0F1A]">Ultimo relatorio</h3>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
-                {latestReport?.summary ??
-                  "Ainda sem consolidacao de relatorio para este caso."}
+                {latestReport?.summary ?? "Ainda sem consolidacao de relatorio para este caso."}
               </p>
               {latestAiInsight ? (
                 <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
@@ -146,15 +137,27 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </div>
       </TabsContent>
 
-      <TabsContent value="cnpj" className="space-y-4">
+      <TabsContent value="dossier" className="space-y-4">
         <TabHeader
-          title="Consulta cadastral e fontes oficiais"
-          description="Auditoria de CNPJ, red flags e evidencias de consultas publicas."
+          title="Dossie e fontes oficiais"
+          description="Checklist automatico do edital com consulta cadastral e evidencias publicas no mesmo fluxo."
         />
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Dossie automatico do edital</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Checklist acionavel com prontidao, pendencias criticas e proximos passos.
+            </p>
+          </div>
+          <EditalDossierPanel analysis={analysis} />
+        </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
           <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Perfil da empresa</h3>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">
+              {isOpportunity ? "Perfil da empresa e fontes" : "Consulta cadastral e fontes"}
+            </h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow
                 label="Razao social"
@@ -167,8 +170,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               <InfoRow
                 label="CNPJ"
                 value={
-                  analysis.companyCheck?.cnpj ??
-                  formatCompanyIdentifier(analysis.competitorCnpj)
+                  analysis.companyCheck?.cnpj ?? formatCompanyIdentifier(analysis.competitorCnpj)
                 }
               />
               <InfoRow
@@ -283,55 +285,61 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         )}
       </TabsContent>
 
-      <TabsContent value="documents" className="space-y-4">
+      <TabsContent value="checklist" className="space-y-4">
         <TabHeader
-          title="Documentos do caso"
-          description="Upload, classificacao e evidencias usadas na auditoria."
+          title="Checklist documental"
+          description="Requisitos, documentos e matriz de conformidade reunidos para fechamento da analise."
         />
-        <DocumentsPanel analysis={analysis} />
-      </TabsContent>
 
-      <TabsContent value="requirements" className="space-y-4">
-        <TabHeader
-          title="Requisitos extraidos"
-          description="Checklist estruturado para revisar exigencias e aderencia documental."
-        />
-        <RequirementsPanel analysis={analysis} />
-      </TabsContent>
-
-      <TabsContent value="compliance" className="space-y-4">
-        <TabHeader
-          title="Matriz de conformidade"
-          description="Comparacao direta entre exigencias e documentos do caso."
-        />
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Conformes" value={String(complianceCounts.COMPLIANT)} />
           <StatTile label="Parciais" value={String(complianceCounts.PARTIALLY_COMPLIANT)} />
           <StatTile label="Nao conformes" value={String(complianceCounts.NON_COMPLIANT)} />
           <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
-        <CompliancePanel analysis={analysis} />
-      </TabsContent>
 
-      <TabsContent value="assistant" className="space-y-4">
-        <TabHeader
-          title="Assistente IA"
-          description="Chat com contexto dos documentos enviados e resposta orientada para decisao."
-        />
-        <AnalysisChatPanel analysisId={analysis.id} />
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Documentos do caso</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Upload, classificacao e evidencias usadas na auditoria.
+            </p>
+          </div>
+          <DocumentsPanel analysis={analysis} />
+        </section>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos extraidos</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Checklist estruturado para revisar exigencias e aderencia documental.
+            </p>
+          </div>
+          <RequirementsPanel analysis={analysis} />
+        </section>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Matriz de conformidade</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Comparacao direta entre exigencias e documentos do caso.
+            </p>
+          </div>
+          <CompliancePanel analysis={analysis} />
+        </section>
       </TabsContent>
 
       <TabsContent value="report" className="space-y-4">
         <TabHeader
-          title="Resumo executivo"
-          description="Sintese final do caso e prioridades para fechamento da decisao."
+          title="Relatorio executivo"
+          description="Sintese final do caso com prioridades de revisao e apoio do assistente."
         />
+
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
           <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
             <h3 className="text-base font-semibold text-[#0B0F1A]">Leitura do relatorio</h3>
             <p className="mt-2 text-sm leading-6 text-[#475467]">
-              {latestReport?.summary ??
-                "Relatorio ainda nao consolidado para este caso."}
+              {latestReport?.summary ?? "Relatorio ainda nao consolidado para este caso."}
             </p>
             {latestAiInsight ? (
               <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
@@ -349,7 +357,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             {priorityRequirements.length > 0 ? (
               <div className="mt-3 space-y-2">
                 {priorityRequirements.map((requirement) => (
-                  <article key={requirement.id} className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                  <article
+                    key={requirement.id}
+                    className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                  >
                     <div className="flex items-start justify-between gap-3">
                       <p className="text-sm font-semibold text-[#0B0F1A]">{requirement.title}</p>
                       <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
@@ -371,6 +382,16 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             )}
           </section>
         </div>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente IA</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Chat com contexto dos documentos enviados e resposta orientada para decisao.
+            </p>
+          </div>
+          <AnalysisChatPanel analysisId={analysis.id} />
+        </section>
 
         <Button asChild variant="outline" className="border-[#E5E7EB]">
           <Link href={`/analyses/${analysis.id}/report`} className="gap-2">

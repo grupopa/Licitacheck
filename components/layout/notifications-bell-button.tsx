@@ -6,15 +6,17 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type UnreadPayload = {
   unreadCount?: number;
 };
 const notificationsUpdatedEvent = "licitacheck:notifications-updated";
 
-export function NotificationsBellButton() {
+export function NotificationsBellButton({ theme = "light" }: { theme?: "light" | "dark" }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const isDark = theme === "dark";
 
   const loadUnreadCount = useCallback(async () => {
     setLoading(true);
@@ -59,7 +61,15 @@ export function NotificationsBellButton() {
   }, [loadUnreadCount]);
 
   return (
-    <Button asChild variant="outline" size="sm" className="relative h-10 rounded-[16px] px-3 shadow-none">
+    <Button
+      asChild
+      variant="outline"
+      size="sm"
+      className={cn(
+        "relative h-10 rounded-[16px] px-3 shadow-none",
+        isDark ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]" : null
+      )}
+    >
       <Link href={"/notifications" as Route} className="gap-2">
         {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
         Notificacoes

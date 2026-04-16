@@ -17,11 +17,30 @@ type GenerateAiReportButtonProps = {
 } & Omit<ButtonProps, "children" | "onClick">;
 
 const reportGenerationSteps = [
-  "Importando oportunidade para o pipeline",
+  "Importando licitacao para o pipeline",
   "Consolidando metadados e documentos",
   "Gerando análise com IA",
   "Finalizando e abrindo relatório"
 ] as const;
+
+function toFriendlyAiError(rawMessage?: string | null) {
+  if (!rawMessage?.trim()) {
+    return "Nao foi possivel gerar o relatorio com IA agora. Tente novamente em instantes.";
+  }
+
+  const normalized = rawMessage.toLowerCase();
+  if (
+    normalized.includes("ai_report_unavailable") ||
+    normalized.includes("timeout") ||
+    normalized.includes("provedor") ||
+    normalized.includes("verifique chave") ||
+    normalized.includes("limite")
+  ) {
+    return "A IA ficou temporariamente indisponivel. Tentamos novamente em seguida ou use o relatorio em modo de contingencia.";
+  }
+
+  return rawMessage;
+}
 
 export function GenerateAiReportButton({
   analysisId,
@@ -63,7 +82,7 @@ export function GenerateAiReportButton({
           const payload = (await response.json().catch(() => null)) as
             | { error?: string }
             | null;
-          setError(payload?.error ?? "Falha ao gerar relatório IA.");
+          setError(toFriendlyAiError(payload?.error));
           if (showProgressModal) {
             setModalStatus("error");
             setActiveStep(reportGenerationSteps.length - 1);
@@ -106,12 +125,12 @@ export function GenerateAiReportButton({
           open={showModal}
           title={
             modalStatus === "running"
-              ? "Processando oportunidade com IA"
+              ? "Processando licitacao com IA"
               : modalStatus === "success"
                 ? "Relatório pronto"
-                : "Falha ao processar esta oportunidade"
+                : "Falha ao processar esta licitacao"
           }
-          subtitle="Atualizando relatório desta oportunidade."
+          subtitle="Atualizando relatório desta licitacao."
           steps={[...reportGenerationSteps]}
           activeStep={activeStep}
           status={modalStatus}

@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { Plus, Search, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Plus, TrendingUp, AlertTriangle, CheckCircle2 } from "lucide-react";
 
-import { OpportunityPipelineBoard } from "@/components/opportunities/opportunity-pipeline-board";
+import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import { EmptyState } from "@/components/shared/empty-state";
 import {
   MetricCard,
   SectionCard,
@@ -40,7 +39,9 @@ export default async function OpportunitiesPage() {
   const boardItems = analyses.map((analysis) => ({
     id: analysis.id,
     caseName: analysis.caseName,
+    editalNumber: analysis.editalNumber,
     agency: analysis.agency,
+    procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     sessionDate: analysis.sessionDate.toISOString(),
     status: analysis.status,
     overallRisk: analysis.overallRisk,
@@ -48,7 +49,8 @@ export default async function OpportunitiesPage() {
     opportunityAssessment: {
       commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
       estimatedTotalValueCents:
-        analysis.opportunityAssessment?.estimatedTotalValueCents ?? null
+        analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
+      executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
     }
   }));
 
@@ -57,12 +59,12 @@ export default async function OpportunitiesPage() {
       <WorkspaceHeader
         eyebrow="Pipeline comercial"
         title="Onde vale a pena entrar agora"
-        description="Priorize oportunidades com potencial real, evite risco alto e avance só no que faz sentido comercial."
+        description="Priorize licitacoes com potencial real, evite risco alto e avance so no que faz sentido comercial."
         actions={
           <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
             <Link href="/opportunities/new" className="gap-2">
               <Plus className="h-4 w-4" />
-              Nova oportunidade
+              Nova licitacao
             </Link>
           </Button>
         }
@@ -73,7 +75,7 @@ export default async function OpportunitiesPage() {
         <MetricCard
           label="Pipeline total"
           value={String(total)}
-          hint="Oportunidades em análise"
+          hint="Licitacoes em analise"
         />
 
         <MetricCard
@@ -91,7 +93,7 @@ export default async function OpportunitiesPage() {
         />
 
         <MetricCard
-          label="Boas oportunidades"
+          label="Boas licitacoes"
           value={String(approved)}
           hint="Prontas para avançar"
           tone={approved > 0 ? "success" : "neutral"}
@@ -107,7 +109,7 @@ export default async function OpportunitiesPage() {
           <InfoTip
             icon={TrendingUp}
             title="Priorize retorno"
-            text="Avance apenas oportunidades com potencial comercial claro."
+            text="Avance apenas licitacoes com potencial comercial claro."
           />
           <InfoTip
             icon={AlertTriangle}
@@ -125,17 +127,9 @@ export default async function OpportunitiesPage() {
       {/* BOARD */}
       <SectionCard
         title="Fluxo de decisão"
-        subtitle="Arraste as oportunidades conforme sua análise evolui."
+        subtitle="Os cards mais relevantes sobem automaticamente; arraste conforme sua decisão evolui."
       >
-        {analyses.length === 0 ? (
-          <EmptyState
-            icon={Search}
-            title="Nenhuma oportunidade ainda"
-            description="Inicie uma análise para começar a organizar seu pipeline."
-          />
-        ) : (
-          <OpportunityPipelineBoard initialItems={boardItems} />
-        )}
+        <OpportunityPipelineWorkspace initialItems={boardItems} />
       </SectionCard>
     </WorkspacePage>
   );

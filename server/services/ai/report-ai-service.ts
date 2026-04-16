@@ -4,10 +4,16 @@ import type { AiReportInsight, ReportSnapshot } from "@/lib/report-snapshot";
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import {
+  getRuntimeAiProvider,
+  isRuntimeAiProviderRunnable,
+  type RuntimeAiProvider
+} from "@/server/services/ai/ai-provider-config";
+import { recordAiProviderOutcome } from "@/server/services/ai/ai-orchestration-metrics";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
 import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
+import { generateOpenAiJson, OpenAIRequestError } from "@/server/services/ai/openai-client";
 import type { AnalysisDetail } from "@/types/domain";
 
 const reportAiLogger = logger.child({
@@ -25,38 +31,151 @@ const reportContextMaxOutputTokens = Math.min(
 const reportGeminiTimeoutMs = Math.max(serverEnv.GEMINI_TIMEOUT_MS, 30000);
 const reportOllamaTimeoutMs = Math.max(serverEnv.OLLAMA_TIMEOUT_MS, 60000);
 const reportGroqTimeoutMs = Math.max(serverEnv.GROQ_TIMEOUT_MS, 30000);
+const reportOpenAiTimeoutMs = Math.max(serverEnv.OPENAI_TIMEOUT_MS, 30000);
+const reportOllamaCooldownMs = 3 * 60 * 1000;
+const reportGeminiCooldownMs = 5 * 60 * 1000;
+const reportGroqCooldownMs = 3 * 60 * 1000;
+const reportOpenAiCooldownMs = 3 * 60 * 1000;
+let reportOllamaCooldownUntil = 0;
+let reportGeminiCooldownUntil = 0;
+let reportGroqCooldownUntil = 0;
+let reportOpenAiCooldownUntil = 0;
 
-function isBlank(value: string | undefined) {
-  return !value || value.trim().length === 0;
-}
-
-function isLocalhostLikeUrl(value: string) {
-  try {
-    const parsed = new URL(value);
-    const hostname = parsed.hostname.toLowerCase().trim();
-    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
-  } catch {
-    return true;
-  }
-}
-
-function isProviderRunnable(provider: RuntimeAiProvider) {
-  if (provider === "groq") {
-    return !isBlank(serverEnv.groqApiKey);
+function providerLabel(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    return "OpenAI-compatible";
   }
 
   if (provider === "gemini") {
-    return !isBlank(serverEnv.geminiApiKey);
+    return "Gemini";
   }
 
-  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OLLAMA_BASE_URL)) {
-    return false;
+  if (provider === "groq") {
+    return "Groq";
   }
 
-  return !isBlank(serverEnv.OLLAMA_BASE_URL);
+  return "Ollama";
+}
+
+function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
+  const now = Date.now();
+
+  if (provider === "openai") {
+    return Math.max(0, reportOpenAiCooldownUntil - now);
+  }
+
+  if (provider === "ollama") {
+    return Math.max(0, reportOllamaCooldownUntil - now);
+  }
+
+  if (provider === "gemini") {
+    return Math.max(0, reportGeminiCooldownUntil - now);
+  }
+
+  return Math.max(0, reportGroqCooldownUntil - now);
+}
+
+function clearProviderCooldown(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    reportOpenAiCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "ollama") {
+    reportOllamaCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "gemini") {
+    reportGeminiCooldownUntil = 0;
+    return;
+  }
+
+  reportGroqCooldownUntil = 0;
+}
+
+function registerProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
+  if (provider === "openai") {
+    if (!(error instanceof OpenAIRequestError)) {
+      return;
+    }
+
+    if (error.code === "OPENAI_TIMEOUT" || error.code === "OPENAI_UNREACHABLE") {
+      reportOpenAiCooldownUntil = Date.now() + reportOpenAiCooldownMs;
+      return;
+    }
+
+    if (error.code === "OPENAI_RATE_LIMIT") {
+      reportOpenAiCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : reportOpenAiCooldownMs);
+    }
+    return;
+  }
+
+  if (provider === "ollama") {
+    if (error instanceof OllamaRequestError && error.code === "OLLAMA_TIMEOUT") {
+      reportOllamaCooldownUntil = Date.now() + reportOllamaCooldownMs;
+    }
+    return;
+  }
+
+  if (provider === "gemini") {
+    if (error instanceof GeminiRequestError) {
+      if (error.code === "GEMINI_TIMEOUT") {
+        reportGeminiCooldownUntil = Date.now() + reportGeminiCooldownMs;
+        return;
+      }
+
+      if (error.code === "GEMINI_RATE_LIMIT") {
+        reportGeminiCooldownUntil =
+          Date.now() +
+          (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : reportGeminiCooldownMs);
+      }
+    }
+    return;
+  }
+
+  if (!(error instanceof GroqRequestError)) {
+    return;
+  }
+
+  if (error.code === "GROQ_TIMEOUT") {
+    reportGroqCooldownUntil = Date.now() + reportGroqCooldownMs;
+    return;
+  }
+
+  if (error.code === "GROQ_RATE_LIMIT") {
+    reportGroqCooldownUntil =
+      Date.now() +
+      (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : reportGroqCooldownMs);
+  }
 }
 
 function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
+  if (error instanceof OpenAIRequestError) {
+    if (error.code === "OPENAI_RATE_LIMIT") {
+      return "OpenAI-compatible atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou ajuste quota/plano.";
+    }
+
+    if (error.code === "OPENAI_TIMEOUT") {
+      return `OpenAI-compatible excedeu o tempo limite (${reportOpenAiTimeoutMs}ms).`;
+    }
+
+    if (error.status === 401 || error.status === 403) {
+      return "OPENAI_API_KEY invalida ou sem permissao para o modelo configurado.";
+    }
+
+    if (
+      error.code === "OPENAI_RESPONSE_SCHEMA_INVALID" ||
+      error.code === "OPENAI_RESPONSE_JSON_INVALID"
+    ) {
+      return "OpenAI-compatible retornou resposta fora do formato esperado para este relatorio.";
+    }
+
+    return `OpenAI-compatible retornou erro (${error.code}${error.status ? ` / HTTP ${error.status}` : ""}).`;
+  }
+
   if (error instanceof GroqRequestError) {
     if (error.code === "GROQ_RATE_LIMIT") {
       return "Groq atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou ajuste quota/plano.";
@@ -510,7 +629,7 @@ function buildCompactFullReport(input: {
       input.keyFactors.map((item) => `${item.factor} (${item.impact}): ${item.effectOnDecision}`)
     ),
     buildCompactSection("6. ALERTAS CRITICOS", input.criticalRisks),
-    buildCompactSection("7. OPORTUNIDADE", [
+    buildCompactSection("7. VIABILIDADE", [
       `Margem: ${mapOpportunityLevelLabel(input.opportunity.margin)}`,
       `Concorrencia: ${mapOpportunityLevelLabel(input.opportunity.competition)}`,
       `Atratividade: ${mapOpportunityLevelLabel(input.opportunity.attractiveness)}`
@@ -710,6 +829,12 @@ function buildAiContext(
     opportunityContext
       ? `Competicao ${opportunityContext.competitionLevel}; recomendacao comercial ${opportunityContext.executiveStatus ?? "manual_review"}`
       : "",
+    ...(snapshot.opportunity?.objectDiagnostics?.risks ?? []).map(
+      (risk) => `Risco no objeto: ${risk}`
+    ),
+    ...(snapshot.opportunity?.sectionAnalyses ?? []).map(
+      (section) => `${section.section}: ${section.summary}`
+    ),
     snapshot.opportunity?.estimatedTotalValueCents
       ? `Valor estimado consolidado: ${formatBrlFromCents(snapshot.opportunity.estimatedTotalValueCents) ?? "nao informado"}`
       : ""
@@ -1127,6 +1252,36 @@ async function runProviderJson<T>(input: {
   prompt: string;
   schema: z.ZodType<T>;
 }): Promise<GeneratedProviderResult<T> | null> {
+  if (input.provider === "openai") {
+    if (!serverEnv.openaiApiKey) {
+      reportAiLogger.warn("Skipping AI report generation because OPENAI_API_KEY is not configured.", {
+        analysisId: input.analysisId
+      });
+      return null;
+    }
+
+    const result = await generateOpenAiJson({
+      baseUrl: serverEnv.OPENAI_BASE_URL,
+      apiKey: serverEnv.openaiApiKey,
+      model: serverEnv.OPENAI_MODEL,
+      system: input.system,
+      prompt: input.prompt,
+      schema: input.schema,
+      timeoutMs: reportOpenAiTimeoutMs,
+      maxTokens: reportContextMaxOutputTokens,
+      extraHeaders: {
+        "HTTP-Referer": serverEnv.APP_BASE_URL,
+        "X-OpenRouter-Title": "LicitaCheck"
+      }
+    });
+
+    return {
+      provider: "openai",
+      model: result.model,
+      data: result.data
+    };
+  }
+
   if (input.provider === "gemini") {
     if (!serverEnv.geminiApiKey) {
       reportAiLogger.warn("Skipping AI report generation because GEMINI_API_KEY is not configured.", {
@@ -1209,16 +1364,22 @@ export async function generateAiReportInsight(input: {
   }
 
   const activeAiProvider = await getRuntimeAiProvider();
-  const providerCandidates: RuntimeAiProvider[] = [activeAiProvider, "groq", "gemini", "ollama"];
+  const providerCandidates: RuntimeAiProvider[] = [
+    activeAiProvider,
+    "openai",
+    "groq",
+    "gemini",
+    "ollama"
+  ];
   const providerOrder = providerCandidates
     .filter((provider, index, list) => list.indexOf(provider) === index)
-    .filter((provider) => isProviderRunnable(provider));
+    .filter((provider) => isRuntimeAiProviderRunnable(provider));
 
   if (providerOrder.length === 0) {
     if (input.throwOnFailure) {
       throw new AppError({
         message:
-          "Nenhum provedor de IA disponivel. Configure GROQ_API_KEY (recomendado) ou habilite outro provedor valido.",
+          "Nenhum provedor de IA disponivel. Configure OPENAI_API_KEY/GROQ_API_KEY (recomendado) ou habilite outro provedor valido.",
         code: "AI_REPORT_UNAVAILABLE",
         statusCode: 503,
         exposeMessage: true
@@ -1235,6 +1396,24 @@ export async function generateAiReportInsight(input: {
   ) as RuntimeAiProvider[];
 
   for (const provider of uniqueProviderOrder) {
+    const cooldownRemainingMs = getProviderCooldownRemainingMs(provider);
+
+    if (cooldownRemainingMs > 0) {
+      recordAiProviderOutcome({
+        scope: "report",
+        provider,
+        outcome: "cooldown_skip",
+        cooldownMs: cooldownRemainingMs
+      });
+      reportAiLogger.info("Skipping provider in cooldown for report generation.", {
+        analysisId: input.analysis.id,
+        provider,
+        runtimeProvider: activeAiProvider,
+        cooldownRemainingMs
+      });
+      continue;
+    }
+
     try {
       const strictnessOrder: PromptStrictness[] = ["STANDARD", "STRICT_RETRY"];
 
@@ -1327,7 +1506,7 @@ export async function generateAiReportInsight(input: {
           objeto: objectSummary || "NAO LOCALIZADO COM CLAREZA NO EDITAL",
           orgao: limitText(input.analysis.agency, 180) || "NAO LOCALIZADO COM CLAREZA NO EDITAL",
           modalidade:
-            input.analysis.kind === "OPPORTUNITY_SCOUT" ? "Oportunidade" : "Analise documental",
+            input.analysis.kind === "OPPORTUNITY_SCOUT" ? "Licitacao" : "Analise documental",
           data: input.analysis.sessionDate.toLocaleString("pt-BR"),
           valorEstimado: valueLabel
         };
@@ -1461,6 +1640,13 @@ export async function generateAiReportInsight(input: {
               ? "MEDIO"
               : "BAIXO";
 
+        clearProviderCooldown(provider);
+        recordAiProviderOutcome({
+          scope: "report",
+          provider,
+          outcome: "success"
+        });
+
         return {
           provider: generated.provider,
           model: generated.model,
@@ -1519,24 +1705,37 @@ export async function generateAiReportInsight(input: {
         };
       }
     } catch (error) {
+      registerProviderCooldown(provider, error);
+      const errorCode =
+        error instanceof OpenAIRequestError ||
+        error instanceof OllamaRequestError ||
+        error instanceof GeminiRequestError ||
+        error instanceof GroqRequestError
+          ? error.code
+          : "unknown";
+      recordAiProviderOutcome({
+        scope: "report",
+        provider,
+        outcome: "failure",
+        errorCode,
+        cooldownMs: getProviderCooldownRemainingMs(provider)
+      });
       attemptErrors.push({ provider, error });
       reportAiLogger.warn("Failed to generate AI report insight with provider attempt.", {
         analysisId: input.analysis.id,
         provider,
         runtimeProvider: activeAiProvider,
-        errorCode:
-          error instanceof OllamaRequestError ||
-          error instanceof GeminiRequestError ||
-          error instanceof GroqRequestError
-            ? error.code
-            : "unknown",
+        cooldownRemainingMs: getProviderCooldownRemainingMs(provider),
+        errorCode,
         status:
+          error instanceof OpenAIRequestError ||
           error instanceof OllamaRequestError ||
           error instanceof GeminiRequestError ||
           error instanceof GroqRequestError
             ? error.status
             : undefined,
         responseBody:
+          error instanceof OpenAIRequestError ||
           error instanceof OllamaRequestError ||
           error instanceof GeminiRequestError ||
           error instanceof GroqRequestError

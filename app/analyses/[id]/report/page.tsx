@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
@@ -142,12 +142,12 @@ export default async function ReportPage({ params }: Params) {
       <section className="workspace-intro print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="panel-label">Relatorio IA</p>
+            <p className="panel-label">Relatório IA</p>
             <h1 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">
-              Relatorio estrategico de licitacao
+              Relatório estratégico de licitação
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Visao curta, objetiva e pronta para decisao.
+              Visão curta, objetiva e pronta para decisão.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -165,16 +165,16 @@ export default async function ReportPage({ params }: Params) {
       <section className="surface rounded-[24px] border border-border/70 p-4 sm:p-6 print:border-none print:bg-white print:p-0">
         {!reportReady ? (
           <div className="min-h-[360px] rounded-[16px] border border-dashed border-border bg-white/70 p-6">
-            <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhum relatorio IA gerado</h2>
+            <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhum relatório IA gerado</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Clique em <span className="font-semibold">Reprocessar analise</span> na tela da
-              oportunidade para montar o relatorio no formato novo.
+              Clique em <span className="font-semibold">Reprocessar análise</span> na tela da
+              análise para montar o relatório no formato novo.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5">
-              <p className="panel-label">Decisao executiva</p>
+              <p className="panel-label">Decisão executiva</p>
               <h2 className="mt-1 text-xl font-semibold text-[#0B0F1A]">
                 {aiInsight?.executiveHeadline ?? decisionMeta.label}
               </h2>
@@ -187,7 +187,7 @@ export default async function ReportPage({ params }: Params) {
 
             <div className="grid gap-3 md:grid-cols-4">
               <div className="rounded-2xl border border-border bg-white p-4">
-                <p className="panel-label">Decisao</p>
+                <p className="panel-label">Decisão</p>
                 <span
                   className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${decisionMeta.className}`}
                 >
@@ -197,11 +197,11 @@ export default async function ReportPage({ params }: Params) {
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Motivo principal</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
-                  {decisionEngine?.mainReason ?? aiInsight?.riskOutlook ?? "Nao informado"}
+                  {decisionEngine?.mainReason ?? aiInsight?.riskOutlook ?? "Não informado"}
                 </p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
-                <p className="panel-label">Acao recomendada</p>
+                <p className="panel-label">Ação recomendada</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">{actionLabel}</p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
@@ -231,7 +231,7 @@ export default async function ReportPage({ params }: Params) {
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4" />
-                  Riscos criticos
+                  Riscos críticos
                 </p>
                 <div className="mt-2">
                   {renderList(decisionEngine?.criticalRisks ?? aiInsight?.criticalAlerts)}
@@ -240,28 +240,28 @@ export default async function ReportPage({ params }: Params) {
             </div>
 
             <div className="rounded-2xl border border-border bg-white p-4">
-              <p className="panel-label flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Conclusao final</p>
+              <p className="panel-label flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Conclusão final</p>
               <p className="mt-2 text-sm leading-7 text-[#0B0F1A]">
                 {aiInsight?.finalConclusion ??
                   decisionEngine?.finalSummary ??
                   aiInsight?.riskOutlook ??
-                  "Sem conclusao consolidada nesta rodada."}
+                  "Sem conclusão consolidada nesta rodada."}
               </p>
             </div>
 
             <details className="rounded-2xl border border-border bg-white p-4">
               <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B0F1A] flex items-center gap-2">
-                <ListChecks className="h-4 w-4" /> Detalhes avancados
+                <ListChecks className="h-4 w-4" /> Detalhes avançados
               </summary>
               <div className="mt-3 grid gap-3 border-t border-border pt-3 lg:grid-cols-2">
                 <div className="rounded-xl border border-border bg-white p-3">
-                  <p className="panel-label">Informacoes gerais</p>
+                  <p className="panel-label">Informações gerais</p>
                   <div className="mt-2 grid gap-1 text-sm text-[#0B0F1A]">
-                    <p><span className="font-semibold">Objeto:</span> {aiInsight?.generalInfo?.objeto ?? "NAO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Orgao:</span> {aiInsight?.generalInfo?.orgao ?? analysis.agency}</p>
-                    <p><span className="font-semibold">Modalidade:</span> {aiInsight?.generalInfo?.modalidade ?? "NAO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Data:</span> {aiInsight?.generalInfo?.data ?? "NAO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Valor estimado:</span> {aiInsight?.generalInfo?.valorEstimado ?? "NAO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Objeto:</span> {aiInsight?.generalInfo?.objeto ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Órgão:</span> {aiInsight?.generalInfo?.orgao ?? analysis.agency}</p>
+                    <p><span className="font-semibold">Modalidade:</span> {aiInsight?.generalInfo?.modalidade ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Data:</span> {aiInsight?.generalInfo?.data ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Valor estimado:</span> {aiInsight?.generalInfo?.valorEstimado ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-white p-3">
@@ -272,10 +272,10 @@ export default async function ReportPage({ params }: Params) {
                 </div>
                 {extractedSignals ? (
                   <div className="rounded-xl border border-border bg-white p-3 lg:col-span-2">
-                    <p className="panel-label">Sinais extraidos (interno)</p>
+                    <p className="panel-label">Sinais extraídos (interno)</p>
                     <div className="mt-2 grid gap-2 text-sm text-[#0B0F1A] sm:grid-cols-3">
                       <p>
-                        <span className="font-semibold">Complexidade tecnica:</span>{" "}
+                        <span className="font-semibold">Complexidade técnica:</span>{" "}
                         {extractedSignals.technicalComplexity}
                       </p>
                       <p>
@@ -283,13 +283,13 @@ export default async function ReportPage({ params }: Params) {
                         {extractedSignals.estimatedMargin}
                       </p>
                       <p>
-                        <span className="font-semibold">Competicao estimada:</span>{" "}
+                        <span className="font-semibold">Competição estimada:</span>{" "}
                         {extractedSignals.estimatedCompetition}
                       </p>
                     </div>
                     <div className="mt-3 grid gap-3 lg:grid-cols-2">
                       <div>
-                        <p className="panel-label">Requisitos e prazos criticos</p>
+                        <p className="panel-label">Requisitos e prazos críticos</p>
                         <div className="mt-2">
                           {renderList([
                             ...extractedSignals.criticalRequirements,
@@ -316,7 +316,7 @@ export default async function ReportPage({ params }: Params) {
 
             <details className="rounded-2xl border border-border bg-white p-4">
               <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B0F1A] flex items-center gap-2">
-                <FileText className="h-4 w-4" /> Ver relatorio completo
+                <FileText className="h-4 w-4" /> Ver relatório completo
               </summary>
               <div className="mt-3 whitespace-pre-wrap border-t border-border pt-3 text-sm leading-7 text-[#0B0F1A]">
                 {fullReport}

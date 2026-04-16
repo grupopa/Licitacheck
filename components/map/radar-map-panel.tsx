@@ -14,8 +14,7 @@ import {
 
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  MetricCard,
-  SectionCard
+  MetricCard
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -536,7 +535,7 @@ export function RadarMapPanel() {
                 onChange={(event) => setSomenteAbertas(event.target.checked)}
               />
               <span className="text-sm text-slate-700">
-                Apenas oportunidades em janela aberta.
+                Apenas licitacoes em janela aberta.
               </span>
             </label>
 
@@ -557,7 +556,7 @@ export function RadarMapPanel() {
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           <MetricCard
-            label="Oportunidades"
+            label="Licitacoes"
             value={String(payload.summary.totalOpportunities)}
             hint={
               payload.summary.sampledOpportunities < payload.summary.totalOpportunities
@@ -569,7 +568,7 @@ export function RadarMapPanel() {
           <MetricCard
             label="Cidades"
             value={String(payload.summary.totalCities)}
-            hint="Municipios com oportunidades"
+            hint="Municipios com licitacoes"
             tone="neutral"
           />
           <MetricCard
@@ -592,14 +591,8 @@ export function RadarMapPanel() {
           />
         </div>
 
-        <SectionCard
-          title="Mapa tatico de licitacoes"
-          subtitle={
-            payload.summary.referenceUf
-              ? `Proximidade aproximada a partir de ${payload.summary.referenceUf}.`
-              : "Visao nacional consolidada por cidade."
-          }
-        >
+        <section className="rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+          <div className="px-5 py-5">
           {isPending ? (
             <div className="workspace-note flex items-center gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -646,7 +639,7 @@ export function RadarMapPanel() {
                         {selectedCity.city}/{selectedCity.uf}
                       </p>
                       <p className="text-sm text-[#475467]">
-                        {selectedCity.count} oportunidades - {formatCurrencyCompact(selectedCity.totalEstimatedValue)}
+                        {selectedCity.count} licitacoes - {formatCurrencyCompact(selectedCity.totalEstimatedValue)}
                       </p>
                       <p className="text-xs text-[#64748B]">
                         Proxima janela: {formatDeadline(selectedCity.nextDeadline)}
@@ -654,7 +647,7 @@ export function RadarMapPanel() {
 
                       <div className="rounded-lg border border-[#E5E7EB] bg-white p-2.5">
                         <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
-                          Oportunidades na cidade
+                          Licitacoes na cidade
                         </p>
                         <div className="mt-2 max-h-[230px] space-y-1.5 overflow-y-auto pr-1">
                           {selectedCityOpportunities.map((entry) => (
@@ -674,7 +667,7 @@ export function RadarMapPanel() {
                         </div>
                         {selectedCity.count > selectedCityOpportunities.length ? (
                           <p className="mt-2 text-[11px] text-[#64748B]">
-                            Mostrando {selectedCityOpportunities.length} de {selectedCity.count} oportunidades desta cidade.
+                            Mostrando {selectedCityOpportunities.length} de {selectedCity.count} licitacoes desta cidade.
                           </p>
                         ) : null}
                       </div>
@@ -687,7 +680,7 @@ export function RadarMapPanel() {
                             )}`}
                             className="gap-1.5"
                           >
-                            Ver oportunidade
+                            Ver detalhe
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </Link>
                         </Button>
@@ -731,7 +724,7 @@ export function RadarMapPanel() {
                           {cityPoint.city}/{cityPoint.uf}
                         </p>
                         <p className="mt-0.5 text-xs text-[#475467]">
-                          {cityPoint.count} oportunidades - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
+                          {cityPoint.count} licitacoes - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
                         </p>
                       </button>
                     ))}
@@ -769,7 +762,8 @@ export function RadarMapPanel() {
               </div>
             </div>
           )}
-        </SectionCard>
+          </div>
+        </section>
       </div>
     </div>
   );

@@ -16,6 +16,33 @@ describe("report snapshot helpers", () => {
       missingDocuments: ["FGTS"],
       manualReviewItems: ["Atestado técnico"],
       expiredItems: [],
+      opportunity: {
+        procurementObject: "Aquisicao de notebooks corporativos",
+        procurementContext: "Entrega em ate 15 dias.",
+        competitionLevel: "HIGH" as const,
+        competitionSummary: "Historico forte de disputa.",
+        pricingHighlights: [],
+        clarificationTitles: [],
+        impugnationTitles: [],
+        strategyActions: [],
+        requiredDocumentHighlights: [],
+        objectDiagnostics: {
+          readabilityLevel: "HIGH" as const,
+          clarityScore: 82,
+          summary: "Objeto com boa legibilidade comercial.",
+          strengths: ["Verbo de contratacao identificado."],
+          risks: [],
+          recommendedActions: ["Usar o objeto como ancora de busca."]
+        },
+        sectionAnalyses: [
+          {
+            section: "Objeto",
+            confidence: 0.88,
+            summary: "Objeto bem delimitado.",
+            evidence: ["Aquisicao de notebooks corporativos"]
+          }
+        ]
+      },
       aiInsight: {
         provider: "ollama" as const,
         model: "qwen2.5:7b",
@@ -32,6 +59,7 @@ describe("report snapshot helpers", () => {
     const parsed = parseReportSnapshot(snapshot);
 
     expect(parsed?.summary).toBe("Resumo determinístico.");
+    expect(parsed?.opportunity?.objectDiagnostics?.readabilityLevel).toBe("HIGH");
     expect(readAiInsightFromSnapshot(snapshot)?.executiveSummary).toBe(
       "Resumo assistido."
     );

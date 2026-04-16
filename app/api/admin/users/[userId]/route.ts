@@ -2,7 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { adminUpdateUserSchema } from "@/lib/validators";
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { updateUserAccess } from "@/server/admin/admin-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 
@@ -16,7 +16,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const { userId } = await params;
 
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "TEAM_MANAGE");
     const payload = adminUpdateUserSchema.parse(await request.json());
     await updateUserAccess({
       userId,

@@ -13,6 +13,12 @@ import type {
   PricingInsightResult
 } from "@/server/providers/interfaces/opportunity-providers";
 import {
+  analyzeProcurementObject,
+  buildOpportunitySectionAnalyses,
+  type OpportunityObjectDiagnostics,
+  type OpportunitySectionAnalysis
+} from "@/server/services/opportunity/opportunity-document-intelligence";
+import {
   buildOpportunityCoreTokens,
   buildOpportunityMarketTokens
 } from "@/server/services/opportunity/opportunity-market-normalizer";
@@ -43,6 +49,8 @@ type OpportunityItemSnapshot = {
 type OpportunityAssessmentResult = {
   procurementObject: string;
   procurementContext: string | null;
+  objectDiagnostics: OpportunityObjectDiagnostics;
+  sectionAnalyses: OpportunitySectionAnalysis[];
   competitionLevel: OpportunityCompetitionLevel;
   competitionSummary: string;
   executiveStatus: OpportunityExecutiveStatus;
@@ -1192,6 +1200,32 @@ function buildPricingPositioningSummary(pricingInsights: PricingInsightResult[])
   return `A melhor ancora atual para ${preferredInsight.itemTitle.toLowerCase()} esta na familia ${preferredInsight.familyLabel.toLowerCase()}, com faixa unitaria ${currencyLabel}, ${preferredInsight.referenceCount} referencia(s), ${supplierLabel} e ${homologationLabel}. Use essa base como ancora comercial inicial e recalcule margem, frete, prazo e risco especifico do certame antes de travar a proposta.`;
 }
 
+function dedupeStringList(values: string[], maxItems = 10, maxLength = 220) {
+  return [...new Set(values.map((item) => truncate(compactSpaces(item), maxLength)).filter(Boolean))].slice(
+    0,
+    maxItems
+  );
+}
+
+function buildObjectClarificationPoint(
+  objectDiagnostics: OpportunityObjectDiagnostics
+): OpportunityFinding | null {
+  if (objectDiagnostics.readabilityLevel !== "LOW") {
+    return null;
+  }
+
+  return {
+    title: "Objeto com escopo pouco delimitado para precificacao",
+    description: objectDiagnostics.summary,
+    severity: "attention",
+    suggestedAction:
+      objectDiagnostics.recommendedActions[0] ??
+      "Solicitar esclarecimento para detalhar escopo, itens e quantitativos antes da proposta.",
+    legalBasis:
+      "O objeto precisa permitir formulacao objetiva de proposta, comparabilidade entre licitantes e leitura comercial minimamente precisa."
+  };
+}
+
 function buildCommercialScore(input: {
   competitionLevel: OpportunityCompetitionLevel;
   clarificationPoints: OpportunityFinding[];
@@ -1199,6 +1233,7 @@ function buildCommercialScore(input: {
   requirements: ExtractedRequirement[];
   pricingInsights: PricingInsightResult[];
   items: OpportunityItemSnapshot[];
+  objectDiagnostics: OpportunityObjectDiagnostics;
 }) {
   let score = 72;
 
@@ -1250,6 +1285,16 @@ function buildCommercialScore(input: {
   if (input.pricingInsights.some((insight) => insight.averageUnitPriceCents != null)) {
     score += 2;
   }
+
+  if (input.objectDiagnostics.readabilityLevel === "HIGH") {
+    score += 4;
+  } else if (input.objectDiagnostics.readabilityLevel === "LOW") {
+    score -= 8;
+  } else if (input.objectDiagnostics.clarityScore < 58) {
+    score -= 2;
+  }
+
+  score -= Math.min(8, input.objectDiagnostics.risks.length * 2);
 
   return Math.max(18, Math.min(96, Math.round(score)));
 }
@@ -1309,7 +1354,7 @@ function buildCommercialRecommendation(input: {
           : "ainda com base de mercado incompleta";
 
   if (input.executiveStatus === "PRIORIZAR") {
-    return `Priorizar entrada ${competitionCue}. A oportunidade parece comercialmente aderente, com boa base de mercado para posicionar preco e organizar habilitacao antes da sessao.`;
+    return `Priorizar entrada ${competitionCue}. A licitacao parece comercialmente aderente, com boa base de mercado para posicionar preco e organizar habilitacao antes da sessao.`;
   }
 
   if (input.executiveStatus === "ENTRAR_COM_CAUTELA") {
@@ -1320,7 +1365,7 @@ function buildCommercialRecommendation(input: {
     return "Nao priorizar neste momento. O edital concentra pontos sensiveis de esclarecimento ou impugnacao e pode consumir energia comercial antes mesmo da proposta.";
   }
 
-  return `Nao priorizar ${competitionCue}. A oportunidade ainda carece de base de mercado ou apresenta risco operacional acima do desejavel para mobilizacao imediata.`;
+  return `Nao priorizar ${competitionCue}. A licitacao ainda carece de base de mercado ou apresenta risco operacional acima do desejavel para mobilizacao imediata.`;
 }
 
 function summarizeCompetition(insights: PricingInsightResult[]) {
@@ -1379,11 +1424,11 @@ function summarizeCompetition(insights: PricingInsightResult[]) {
     competitionLevel,
     competitionSummary:
       competitionLevel === "HIGH"
-        ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. As amostras mais aderentes somam ${weighted.referenceCount} referencia(s), com ${weighted.homologatedReferenceCount} bloco(s) homologado(s) ou com resultado publicado, e chegam a ${weighted.maxPublishedSuppliers.toFixed(1)} fornecedor(es) em familias como ${explainableFamilies.join(" e ")}.`
+        ? `A licitacao indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. As amostras mais aderentes somam ${weighted.referenceCount} referencia(s), com ${weighted.homologatedReferenceCount} bloco(s) homologado(s) ou com resultado publicado, e chegam a ${weighted.maxPublishedSuppliers.toFixed(1)} fornecedor(es) em familias como ${explainableFamilies.join(" e ")}.`
         : competitionLevel === "MEDIUM"
-          ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. Ha espaco para diferenciacao tecnica, mas o historico ainda mostra disputa consistente, com homologacoes e atas suficientes para pressionar preco em amostras proximas.`
+          ? `A licitacao indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. Ha espaco para diferenciacao tecnica, mas o historico ainda mostra disputa consistente, com homologacoes e atas suficientes para pressionar preco em amostras proximas.`
           : competitionLevel === "LOW"
-            ? `A oportunidade indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. O historico sugere nicho mais especializado ou amostra menor de fornecedores com resultado publicado.`
+            ? `A licitacao indica ${COMPETITION_LABELS[competitionLevel]} ${sourceLabel}. O historico sugere nicho mais especializado ou amostra menor de fornecedores com resultado publicado.`
             : "Sem base historica suficiente para estimar a intensidade concorrencial com seguranca."
   };
 }
@@ -1512,11 +1557,31 @@ export class OpportunityAssessmentService {
               notes: ["Objeto consolidado utilizado como fallback para leitura de mercado."]
             }
           ]);
+    const objectDiagnostics = analyzeProcurementObject({
+      procurementObject,
+      combinedText,
+      items: items.map((item) => ({
+        itemLabel: item.itemLabel,
+        itemDescription: item.itemDescription,
+        quantity: item.quantity,
+        unit: item.unit,
+        confidence: item.confidence
+      }))
+    });
     const pricingInsights = await this.providers.opportunityIntelligenceProvider.lookupMarketData({
       procurementObject,
       items: marketLookupItems
     });
     const clarificationPoints = buildClarificationPoints(combinedText, items, input.requirements);
+    const objectClarificationPoint = buildObjectClarificationPoint(objectDiagnostics);
+
+    if (
+      objectClarificationPoint &&
+      !clarificationPoints.some((finding) => finding.title === objectClarificationPoint.title)
+    ) {
+      clarificationPoints.unshift(objectClarificationPoint);
+    }
+
     const impugnationPoints = buildImpugnationPoints(combinedText);
     const competition = summarizeCompetition(pricingInsights);
     const requiredDocumentHighlights = buildRequiredDocumentHighlights(input.requirements);
@@ -1535,7 +1600,8 @@ export class OpportunityAssessmentService {
       impugnationPoints,
       requirements: input.requirements,
       pricingInsights,
-      items
+      items,
+      objectDiagnostics
     });
     const executiveStatus = buildExecutiveStatus({
       commercialScore,
@@ -1554,6 +1620,10 @@ export class OpportunityAssessmentService {
       requirements: input.requirements,
       pricingInsights
     });
+    const mergedStrategyActions = dedupeStringList([
+      ...strategyActions,
+      ...objectDiagnostics.recommendedActions
+    ]);
     const commercialRecommendation = buildCommercialRecommendation({
       executiveStatus,
       commercialScore,
@@ -1563,9 +1633,29 @@ export class OpportunityAssessmentService {
     });
     const pricingPositioningSummary = buildPricingPositioningSummary(pricingInsights);
     const marketSourceSummary = buildMarketSourceSummary(pricingInsights);
+    const sectionAnalyses = buildOpportunitySectionAnalyses({
+      combinedText,
+      procurementObject,
+      procurementContext,
+      objectDiagnostics,
+      items: items.map((item) => ({
+        itemLabel: item.itemLabel,
+        itemDescription: item.itemDescription,
+        quantity: item.quantity,
+        unit: item.unit,
+        confidence: item.confidence
+      })),
+      requirements: input.requirements,
+      clarificationPoints,
+      impugnationPoints,
+      competitionLevel: competition.competitionLevel,
+      competitionSummary: competition.competitionSummary,
+      pricingInsightsCount: pricingInsights.length
+    });
 
     const summary = [
       `Leitura inicial do objeto: ${procurementObject}.`,
+      `Legibilidade do objeto em nivel ${objectDiagnostics.readabilityLevel.toLowerCase()} (${objectDiagnostics.clarityScore}/100).`,
       `Status executivo ${executiveStatus === "PRIORIZAR" ? "priorizar" : executiveStatus === "ENTRAR_COM_CAUTELA" ? "entrar com cautela" : "nao priorizar"}.`,
       `Score comercial preliminar ${commercialScore}/100.`,
       commercialRecommendation,
@@ -1592,6 +1682,8 @@ export class OpportunityAssessmentService {
     return {
       procurementObject,
       procurementContext,
+      objectDiagnostics,
+      sectionAnalyses,
       competitionLevel: competition.competitionLevel,
       competitionSummary: competition.competitionSummary,
       executiveStatus,
@@ -1607,7 +1699,7 @@ export class OpportunityAssessmentService {
       pricingInsights,
       clarificationPoints,
       impugnationPoints,
-      strategyActions,
+      strategyActions: mergedStrategyActions,
       requiredDocumentHighlights,
       technicalQualificationNote,
       summary

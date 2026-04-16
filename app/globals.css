@@ -34,6 +34,32 @@
     --radius: 0.75rem;
   }
 
+  .dark {
+    --background: 219 50% 8%;
+    --foreground: 213 31% 91%;
+    --card: 220 39% 11%;
+    --card-foreground: 213 31% 91%;
+    --popover: 220 39% 11%;
+    --popover-foreground: 213 31% 91%;
+    --primary: 217 91% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 33% 22%;
+    --secondary-foreground: 213 31% 91%;
+    --muted: 217 33% 18%;
+    --muted-foreground: 217 19% 72%;
+    --accent: 217 33% 22%;
+    --accent-foreground: 213 31% 91%;
+    --destructive: 0 63% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 142 70% 42%;
+    --success-foreground: 0 0% 100%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 0 0% 100%;
+    --border: 217 33% 24%;
+    --input: 217 33% 24%;
+    --ring: 217 91% 60%;
+  }
+
   * {
     @apply border-border;
   }
@@ -50,10 +76,34 @@
   }
 
   body {
-    @apply bg-white text-foreground antialiased font-sans;
+    @apply bg-background text-foreground antialiased font-sans;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
-  
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    color: hsl(var(--foreground));
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
+  textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  .dark select,
+  .dark textarea {
+    background-color: hsl(var(--card));
+    border-color: hsl(var(--border));
+    color: hsl(var(--foreground));
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"])::placeholder,
+  .dark textarea::placeholder {
+    color: hsl(var(--muted-foreground));
+  }
+
   h1,
   h2,
   h3,
@@ -106,19 +156,19 @@
 
 @layer components {
   .surface {
-    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-sm;
+    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-sm dark:border-[#1E2A44] dark:bg-[#0F172A];
   }
 
   .surface-strong {
-    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-md;
+    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-md dark:border-[#1E2A44] dark:bg-[#0F172A];
   }
 
   .hero-panel {
-    @apply rounded-xl border border-[#E5E7EB] bg-white p-6;
+    @apply rounded-xl border border-[#E5E7EB] bg-white p-6 dark:border-[#1E2A44] dark:bg-[#0F172A];
   }
 
   .panel-label {
-    @apply text-xs font-semibold uppercase tracking-wider text-[#9CA3AF];
+    @apply text-xs font-semibold uppercase tracking-wider text-[#9CA3AF] dark:text-[#94A3B8];
   }
 
   .shimmer {
@@ -211,23 +261,23 @@
   }
 
   .workspace-intro {
-    @apply rounded-xl border border-[#E5E7EB] bg-white px-6 py-5;
+    @apply rounded-xl border border-[#E5E7EB] bg-white px-6 py-5 dark:border-[#1E2A44] dark:bg-[#0F172A];
   }
 
   .workspace-stat-card {
-    @apply rounded-xl border border-[#E5E7EB] bg-white px-5 py-5 shadow-sm;
+    @apply rounded-xl border border-[#E5E7EB] bg-white px-5 py-5 shadow-sm dark:border-[#1E2A44] dark:bg-[#0F172A];
   }
 
   .workspace-stat-card-muted {
-    @apply rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-5 py-5;
+    @apply rounded-xl border border-[#E5E7EB] bg-[#F5F7FA] px-5 py-5 dark:border-[#1E2A44] dark:bg-[#111C31];
   }
 
   .workspace-note {
-    @apply rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] px-4 py-4 text-sm leading-6 text-[#475467];
+    @apply rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] px-4 py-4 text-sm leading-6 text-[#475467] dark:border-[#1E2A44] dark:bg-[#111C31] dark:text-[#94A3B8];
   }
 
   .admin-chip {
-    @apply inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#475467];
+    @apply inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#475467] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8];
   }
 }
 

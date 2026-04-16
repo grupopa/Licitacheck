@@ -1,7 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { getPasswordPolicyIssues } from "@/lib/security/password-policy";
-import { hashPassword } from "@/server/auth/password";
+import {
+  findUsersByInsensitiveEmail,
+  normalizeEmailAddress
+} from "@/server/auth/email-address";
+import { buildPublicSiteUrl } from "@/server/auth/auth-url";
+import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -13,10 +18,6 @@ const passwordResetLogger = logger.child({
 });
 
 const PASSWORD_RESET_TTL_HOURS = 2;
-
-function normalizeEmail(value: string) {
-  return value.trim().toLowerCase();
-}
 
 function hashResetToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -77,13 +78,145 @@ function buildPasswordResetEmail(input: {
   };
 }
 
-export async function requestPasswordReset(email: string) {
-  const normalizedEmail = normalizeEmail(email);
-  const user = await prisma.user.findUnique({
-    where: {
-      email: normalizedEmail
-    }
+function buildPasswordChangedEmail(input: {
+  name: string;
+  changedAt: Date;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}) {
+  const changedAtText = input.changedAt.toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short"
   });
+  const safeName = escapeHtml(input.name);
+  const safeChangedAt = escapeHtml(changedAtText);
+  const ipLabel = input.ipAddress?.trim() || "Nao informado";
+  const deviceLabel = input.userAgent?.trim() || "Nao informado";
+  const safeIpLabel = escapeHtml(ipLabel);
+  const safeDeviceLabel = escapeHtml(deviceLabel);
+  const accountUrl = buildPublicSiteUrl("/account");
+  const safeAccountUrl = escapeHtml(accountUrl);
+
+  return {
+    subject: "Senha alterada na sua conta LicitaCheck",
+    text: [
+      `Ola, ${input.name}.`,
+      "",
+      "Sua senha foi alterada com sucesso.",
+      `Data/hora: ${changedAtText}`,
+      `IP: ${ipLabel}`,
+      `Dispositivo: ${deviceLabel}`,
+      "",
+      "Se nao foi voce, altere a senha novamente e encerre as sessoes ativas em:",
+      accountUrl
+    ].join("\n"),
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#0f172a;line-height:1.6">
+        <h2 style="margin-bottom:8px">Senha alterada</h2>
+        <p>Ola, ${safeName}.</p>
+        <p>Registramos uma alteracao de senha na sua conta.</p>
+        <p><strong>Data/hora:</strong> ${safeChangedAt}<br/>
+        <strong>IP:</strong> ${safeIpLabel}<br/>
+        <strong>Dispositivo:</strong> ${safeDeviceLabel}</p>
+        <p>Se nao foi voce, altere a senha novamente e encerre as sessoes ativas:</p>
+        <p><a href="${safeAccountUrl}" style="color:#2563eb">${safeAccountUrl}</a></p>
+      </div>
+    `
+  };
+}
+
+async function notifyPasswordChanged(input: {
+  email: string;
+  name: string;
+  changedAt?: Date;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}) {
+  const changedAt = input.changedAt ?? new Date();
+  const message = buildPasswordChangedEmail({
+    name: input.name,
+    changedAt,
+    ipAddress: input.ipAddress,
+    userAgent: input.userAgent
+  });
+
+  await sendEmail({
+    to: input.email,
+    subject: message.subject,
+    text: message.text,
+    html: message.html
+  });
+}
+
+function assertPasswordPolicyOrThrow(input: {
+  password: string;
+  email: string;
+  name: string;
+}) {
+  const passwordIssues = getPasswordPolicyIssues(input.password, {
+    email: input.email,
+    name: input.name
+  });
+
+  if (passwordIssues.length > 0) {
+    throw new AppError({
+      message: passwordIssues[0] ?? "Senha invalida.",
+      code: "PASSWORD_POLICY_VIOLATION",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+}
+
+async function updatePasswordAndSecurityArtifacts(input: {
+  userId: string;
+  passwordHash: string;
+  keepSessionTokenHash?: string | null;
+}) {
+  await prisma.$transaction([
+    prisma.user.update({
+      where: {
+        id: input.userId
+      },
+      data: {
+        passwordHash: input.passwordHash
+      }
+    }),
+    prisma.passwordResetToken.deleteMany({
+      where: {
+        userId: input.userId
+      }
+    }),
+    prisma.userSession.deleteMany({
+      where: {
+        userId: input.userId,
+        ...(input.keepSessionTokenHash
+          ? {
+              tokenHash: {
+                not: input.keepSessionTokenHash
+              }
+            }
+          : {})
+      }
+    })
+  ]);
+}
+
+export async function requestPasswordReset(email: string) {
+  const normalizedEmail = normalizeEmailAddress(email);
+  const users = await findUsersByInsensitiveEmail({
+    email: normalizedEmail,
+    take: 2
+  });
+  const user = users[0] ?? null;
+
+  if (users.length > 1) {
+    passwordResetLogger.error("Skipped password reset due duplicate e-mail identity.", {
+      email: normalizedEmail,
+      userIds: users.map((item) => item.id)
+    });
+    return;
+  }
 
   if (!user?.passwordHash) {
     passwordResetLogger.info("Ignored password reset request for unknown user.", {
@@ -170,45 +303,112 @@ export async function resetPasswordWithToken(input: {
     });
   }
 
-  const passwordIssues = getPasswordPolicyIssues(input.password, {
+  assertPasswordPolicyOrThrow({
+    password: input.password,
     email: resetToken.user.email,
     name: resetToken.user.name
   });
 
-  if (passwordIssues.length > 0) {
+  const passwordHash = await hashPassword(input.password);
+
+  await updatePasswordAndSecurityArtifacts({
+    userId: resetToken.userId,
+    passwordHash
+  });
+
+  passwordResetLogger.info("Reset user password and revoked sessions.", {
+    userId: resetToken.userId,
+    email: resetToken.user.email
+  });
+
+  void notifyPasswordChanged({
+    email: resetToken.user.email,
+    name: resetToken.user.name
+  }).catch((error) => {
+    passwordResetLogger.warn("Failed to send password changed notification after reset.", {
+      userId: resetToken.userId,
+      error
+    });
+  });
+}
+
+export async function changePasswordForAuthenticatedUser(input: {
+  userId: string;
+  currentPassword: string;
+  newPassword: string;
+  keepSessionTokenHash?: string | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+}) {
+  const user = await prisma.user.findUnique({
+    where: {
+      id: input.userId
+    },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      passwordHash: true
+    }
+  });
+
+  if (!user?.passwordHash) {
     throw new AppError({
-      message: passwordIssues[0] ?? "Senha invalida.",
-      code: "PASSWORD_POLICY_VIOLATION",
+      message: "Conta sem senha configurada para alteracao direta.",
+      code: "PASSWORD_CHANGE_NOT_AVAILABLE",
       statusCode: 400,
       exposeMessage: true
     });
   }
 
-  const passwordHash = await hashPassword(input.password);
+  const currentPasswordMatches = await verifyPassword(input.currentPassword, user.passwordHash);
+  if (!currentPasswordMatches) {
+    throw new AppError({
+      message: "Senha atual invalida.",
+      code: "CURRENT_PASSWORD_INVALID",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
 
-  await prisma.$transaction([
-    prisma.user.update({
-      where: {
-        id: resetToken.userId
-      },
-      data: {
-        passwordHash
-      }
-    }),
-    prisma.passwordResetToken.deleteMany({
-      where: {
-        userId: resetToken.userId
-      }
-    }),
-    prisma.userSession.deleteMany({
-      where: {
-        userId: resetToken.userId
-      }
-    })
-  ]);
+  const isSameAsCurrent = await verifyPassword(input.newPassword, user.passwordHash);
+  if (isSameAsCurrent) {
+    throw new AppError({
+      message: "A nova senha precisa ser diferente da atual.",
+      code: "PASSWORD_UNCHANGED",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
 
-  passwordResetLogger.info("Reset user password and revoked sessions.", {
-    userId: resetToken.userId,
-    email: resetToken.user.email
+  assertPasswordPolicyOrThrow({
+    password: input.newPassword,
+    email: user.email,
+    name: user.name
+  });
+
+  const passwordHash = await hashPassword(input.newPassword);
+
+  await updatePasswordAndSecurityArtifacts({
+    userId: user.id,
+    passwordHash,
+    keepSessionTokenHash: input.keepSessionTokenHash ?? null
+  });
+
+  passwordResetLogger.info("Changed user password from account settings.", {
+    userId: user.id,
+    email: user.email
+  });
+
+  void notifyPasswordChanged({
+    email: user.email,
+    name: user.name,
+    ipAddress: input.ipAddress ?? null,
+    userAgent: input.userAgent ?? null
+  }).catch((error) => {
+    passwordResetLogger.warn("Failed to send password changed notification from account flow.", {
+      userId: user.id,
+      error
+    });
   });
 }

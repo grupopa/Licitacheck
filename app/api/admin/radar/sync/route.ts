@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 import {
   getRadarOpportunityIndexStatus,
@@ -9,7 +9,7 @@ import {
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "DASHBOARD_VIEW");
     const status = await getRadarOpportunityIndexStatus();
 
     return NextResponse.json(
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "DASHBOARD_VIEW");
     const body = (await request.json().catch(() => ({}))) as {
       force?: boolean;
       maxPages?: number;

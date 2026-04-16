@@ -23,8 +23,8 @@ export default async function RegisterPage() {
             Crie sua conta com ativação por e-mail
           </h1>
           <p className="max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Depois do cadastro, a plataforma envia um link de ativação. O acesso só é liberado após
-            a confirmação do e-mail.
+            Depois do cadastro, você entra no teste gratis de 7 dias com 1 CNPJ vinculado. Ao
+            final, escolhe o plano ideal para continuar com a operação.
           </p>
         </div>
         <div className="flex items-center justify-center">

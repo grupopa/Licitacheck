@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import type { Browser, HTTPRequest, Page } from "puppeteer-core";
 import puppeteerExtra from "puppeteer-extra";
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const StealthPlugin = require("puppeteer-extra-plugin-stealth");
 puppeteerExtra.use(StealthPlugin());
 
@@ -734,88 +733,98 @@ async function solveHCaptchaIfPresent(page: Page, sessionId: string): Promise<bo
       pageUrl
     });
 
-    cloudSessionLogger.info("CapSolver: submitting hCaptcha task...", {
+    cloudSessionLogger.info("2captcha: submitting hCaptcha task...", {
       sessionId,
       keyPrefix: apiKey.slice(0, 6),
       sitekey,
       pageUrl
     });
 
-    // CapSolver — supports hCaptcha Enterprise (2captcha does NOT support hCaptcha)
-    const createRes = await fetch("https://api.capsolver.com/createTask", {
+    const createRes = await fetch("https://2captcha.com/in.php", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        clientKey: apiKey,
-        task: {
-          type: "HCaptchaTaskProxyLess",
-          websiteURL: pageUrl,
-          websiteKey: sitekey,
-          enterprisePayload: {}
-        }
-      })
+      headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+      body: new URLSearchParams({
+        key: apiKey,
+        method: "hcaptcha",
+        sitekey,
+        pageurl: pageUrl,
+        enterprise: "1",
+        json: "1"
+      }).toString()
     });
 
     const createText = await createRes.text();
-    let createData: { errorId: number; errorCode?: string; taskId?: string };
+    let createData: { status?: number; request?: string };
     try {
       createData = JSON.parse(createText) as typeof createData;
     } catch {
-      cloudSessionLogger.warn("CapSolver: non-JSON response on createTask.", { sessionId, body: createText.slice(0, 200) });
+      cloudSessionLogger.warn("2captcha: non-JSON response on in.php.", {
+        sessionId,
+        body: createText.slice(0, 200)
+      });
       return false;
     }
 
-    if (createData.errorId !== 0 || !createData.taskId) {
-      cloudSessionLogger.warn("CapSolver: createTask failed.", { sessionId, errorCode: createData.errorCode, full: createData });
+    if (createData.status !== 1 || !createData.request) {
+      cloudSessionLogger.warn("2captcha: in.php task creation failed.", {
+        sessionId,
+        response: createData
+      });
       return false;
     }
 
-    const taskId = createData.taskId;
-    cloudSessionLogger.info("CapSolver: task created, polling...", { sessionId, taskId });
+    const taskId = createData.request;
+    cloudSessionLogger.info("2captcha: task created, polling...", { sessionId, taskId });
 
     for (let i = 0; i < 24; i++) {
       await new Promise<void>((resolve) => setTimeout(resolve, 5_000));
 
-      const resultRes = await fetch("https://api.capsolver.com/getTaskResult", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientKey: apiKey, taskId })
+      const resultUrl = new URL("https://2captcha.com/res.php");
+      resultUrl.searchParams.set("key", apiKey);
+      resultUrl.searchParams.set("action", "get");
+      resultUrl.searchParams.set("id", taskId);
+      resultUrl.searchParams.set("json", "1");
+      const resultRes = await fetch(resultUrl.toString(), {
+        method: "GET"
       });
 
       const resultText = await resultRes.text();
-      let resultData: { errorId: number; errorCode?: string; status: string; solution?: { gRecaptchaResponse?: string } };
+      let resultData: { status?: number; request?: string };
       try {
         resultData = JSON.parse(resultText) as typeof resultData;
       } catch {
-        cloudSessionLogger.warn("CapSolver: non-JSON on poll.", { sessionId, body: resultText.slice(0, 100) });
+        cloudSessionLogger.warn("2captcha: non-JSON response on res.php.", {
+          sessionId,
+          body: resultText.slice(0, 100)
+        });
         continue;
       }
 
-      if (resultData.errorId !== 0) {
-        cloudSessionLogger.warn("CapSolver: poll error.", { sessionId, errorCode: resultData.errorCode });
+      if (resultData.status === 0 && resultData.request === "CAPCHA_NOT_READY") {
+        cloudSessionLogger.info(`2captcha: not ready, poll ${i + 1}/24.`, { sessionId });
+        continue;
+      }
+
+      if (resultData.status !== 1 || !resultData.request) {
+        cloudSessionLogger.warn("2captcha: res.php returned error.", {
+          sessionId,
+          response: resultData
+        });
         return false;
       }
 
-      if (resultData.status === "ready") {
-        const token = resultData.solution?.gRecaptchaResponse;
-        if (!token) {
-          cloudSessionLogger.warn("CapSolver: solution missing gRecaptchaResponse.", { sessionId });
-          return false;
-        }
-        await page.evaluate((t) => {
-          document
-            .querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]')
-            .forEach((el) => {
-              (el as HTMLTextAreaElement).value = t;
-              el.dispatchEvent(new Event("input", { bubbles: true }));
-              el.dispatchEvent(new Event("change", { bubbles: true }));
-            });
-        }, token);
-        cloudSessionLogger.info("hCaptcha solved and token injected via CapSolver.", { sessionId });
-        return true;
-      }
-
-      cloudSessionLogger.info(`CapSolver: not ready, poll ${i + 1}/24.`, { sessionId });
+      const token = resultData.request;
+      await page.evaluate((t) => {
+        document
+          .querySelectorAll('[name="h-captcha-response"], [name="g-recaptcha-response"]')
+          .forEach((el) => {
+            (el as HTMLTextAreaElement).value = t;
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+      }, token);
+      cloudSessionLogger.info("hCaptcha solved and token injected via 2captcha.", { sessionId });
+      return true;
     }
 
     cloudSessionLogger.warn("2captcha timed out after 2 minutes.", { sessionId });
@@ -900,7 +909,7 @@ async function handleGovBrPage(page: Page, session: CloudSessionInternalState): 
 
   const password = session.credentials.password;
 
-  // Poll until captcha is solved (token injected by CapSolver OR manually by user in viewer)
+  // Poll until captcha is solved (token injected by solver OR manually by user in viewer)
   // then click Continuar and poll for password field — up to 5 min total
   for (let i = 0; i < 150; i++) {
     await new Promise<void>((r) => setTimeout(r, 2_000));

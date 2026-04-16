@@ -1,6 +1,6 @@
 import { PrivacyAdminConsole } from "@/components/admin/privacy-admin-console";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import { requireCurrentAdmin } from "@/server/auth/session";
+import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 import {
   listAdminDataSubjectRequests,
   listPrivacyIncidents
@@ -9,7 +9,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminPrivacyPage() {
-  await requireCurrentAdmin();
+  await requireAdminPortalPageAccess("/admin/privacy", "PRIVACY_VIEW");
 
   const [requests, incidents] = await Promise.all([
     listAdminDataSubjectRequests({

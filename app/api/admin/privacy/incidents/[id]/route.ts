@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { adminUpdatePrivacyIncidentSchema } from "@/lib/validators";
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { updatePrivacyIncident } from "@/server/services/privacy/privacy-service";
 
@@ -14,13 +14,13 @@ export async function PATCH(
   }
 ) {
   try {
-    const adminUser = await requireCurrentAdminForApi(request);
+    const { admin } = await requireAdminPermissionForApi(request, "PRIVACY_VIEW");
     const params = await context.params;
     const payload = adminUpdatePrivacyIncidentSchema.parse(await request.json());
 
     const updated = await updatePrivacyIncident({
       incidentId: params.id,
-      adminUserId: adminUser.id,
+      adminUserId: admin.id,
       status: payload.status,
       description: payload.description
     });

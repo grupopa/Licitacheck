@@ -13,12 +13,12 @@ export default async function NewOpportunityPage() {
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Encontrar"
-        title="Nova oportunidade"
-        description="Envie edital e termo de referencia para abrir a leitura automatica da oportunidade."
+        title="Nova licitacao"
+        description="Envie o edital e o termo de referencia para abrir a leitura automatica da licitacao, ou cadastre manualmente."
       />
       <SectionCard
         title="Entrada de documentos"
-        subtitle="Upload inicial com preenchimento automatico de dados do caso."
+        subtitle="Upload com preenchimento automatico dos dados da licitacao."
       >
         <NewOpportunityWizard />
       </SectionCard>

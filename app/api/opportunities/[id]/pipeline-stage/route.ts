@@ -36,7 +36,7 @@ export async function PATCH(request: Request, { params }: Params) {
     return handleApiRouteError({
       error,
       route: "PATCH /api/opportunities/[id]/pipeline-stage",
-      fallbackMessage: "Falha ao atualizar etapa da oportunidade.",
+      fallbackMessage: "Falha ao atualizar etapa da licitacao.",
       context: {
         analysisId: id
       }

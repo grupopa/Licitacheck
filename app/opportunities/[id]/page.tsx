@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   AlertTriangle,
@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { OpportunityDetailTabs } from "@/components/opportunities/opportunity-detail-tabs";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
@@ -22,10 +23,16 @@ import {
   WorkspacePage
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
+import { parseReportSnapshot } from "@/lib/report-snapshot";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import {
+  buildOpportunityHeaderTitle,
+  summarizeOpportunityObject
+} from "@/lib/opportunity-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
+import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-center-service";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +60,16 @@ export default async function OpportunityDetailPage({ params }: Params) {
   }
 
   const analysis = serializeAnalysisDetail(detail);
+  const latestReport = detail.generatedReports[0];
+  const reportSnapshot = latestReport?.contentSnapshot
+    ? parseReportSnapshot(latestReport.contentSnapshot)
+    : null;
+  const objectDiagnostics = reportSnapshot?.opportunity?.objectDiagnostics;
+  const sectionAnalyses = reportSnapshot?.opportunity?.sectionAnalyses ?? [];
+  const qualificationReadiness = await getQualificationReadinessByAnalysis({
+    userId: user.id,
+    analysisId: analysis.id
+  }).catch(() => null);
   const opportunity = analysis.opportunityAssessment;
 
   const nonCompliantCount = analysis.extractedRequirements.filter(
@@ -69,9 +86,11 @@ export default async function OpportunityDetailPage({ params }: Params) {
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Decidir"
-        title={buildCompactHeaderTitle({
+        title={buildOpportunityHeaderTitle({
           caseName: analysis.caseName,
-          editalNumber: analysis.editalNumber
+          editalNumber: analysis.editalNumber,
+          procurementObject: opportunity?.procurementObject,
+          agency: analysis.agency
         })}
         description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessao ${formatDateTime(analysis.sessionDate)}`}
         actions={
@@ -106,8 +125,21 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
               <SummaryBlock
                 title="Objeto (resumo)"
-                value={summarizeObject(opportunity?.procurementObject)}
+                value={summarizeOpportunityObject(opportunity?.procurementObject)}
               />
+
+              {objectDiagnostics ? (
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_220px]">
+                  <SummaryBlock
+                    title="Diagnostico do objeto"
+                    value={objectDiagnostics.summary}
+                  />
+                  <KeyValue
+                    label="Legibilidade do objeto"
+                    value={`${objectDiagnostics.readabilityLevel} • ${objectDiagnostics.clarityScore}/100`}
+                  />
+                </div>
+              ) : null}
 
               <div className="grid gap-3 md:grid-cols-2">
                 <KeyValue
@@ -132,6 +164,28 @@ export default async function OpportunityDetailPage({ params }: Params) {
                 />
                 <KeyValue label="Decisao executiva" value={executiveStatus.label} />
               </div>
+
+              {sectionAnalyses.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-sm font-semibold text-[#0B0F1A]">Leitura rapida por secoes</p>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {sectionAnalyses.slice(0, 4).map((section) => (
+                      <div
+                        key={`${section.section}-${section.summary}`}
+                        className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-[#0B0F1A]">{section.section}</p>
+                          <span className="text-xs font-semibold text-[#667085]">
+                            {Math.round(section.confidence * 100)}%
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm leading-6 text-[#475467]">{section.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
             </div>
           </SectionCard>
 
@@ -188,17 +242,40 @@ export default async function OpportunityDetailPage({ params }: Params) {
                   "Sem recomendacao comercial consolidada nesta rodada."
                 }
               />
+
+              {objectDiagnostics ? (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <ListBlock
+                    title="Pontos fortes do objeto"
+                    items={objectDiagnostics.strengths}
+                    emptyText="Sem pontos fortes estruturados nesta rodada."
+                  />
+                  <ListBlock
+                    title="Riscos do objeto"
+                    items={objectDiagnostics.risks}
+                    emptyText="Sem riscos estruturados nesta rodada."
+                    tone="danger"
+                  />
+                </div>
+              ) : null}
             </div>
           </SectionCard>
         </div>
 
         <div className="space-y-4">
+          <QualificationReadinessCard readiness={qualificationReadiness} />
+
           <SectionCard
             title="Cockpit de decisao"
             subtitle="Indicadores para entrada ou descarte rapido."
           >
             <div className="space-y-3">
               <ScoreBadge score={opportunity?.commercialScore ?? null} label="Viabilidade" />
+              <ScoreBadge
+                score={objectDiagnostics?.clarityScore ?? null}
+                label="Clareza do objeto"
+                semanticLabel={mapObjectReadability(objectDiagnostics?.readabilityLevel ?? null)}
+              />
               <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
               <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
@@ -268,6 +345,44 @@ function SummaryBlock({
   );
 }
 
+function ListBlock({
+  title,
+  items,
+  emptyText,
+  tone = "neutral"
+}: {
+  title: string;
+  items: string[];
+  emptyText: string;
+  tone?: "neutral" | "danger";
+}) {
+  const itemClass =
+    tone === "danger"
+      ? "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+      : "border-[#E5E7EB] bg-[#F8FAFC] text-[#475467]";
+
+  return (
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+        {title}
+      </p>
+      <div className="mt-2 space-y-2">
+        {items.length > 0 ? (
+          items.slice(0, 4).map((item) => (
+            <div key={item} className={`rounded-lg border px-3 py-2 text-sm ${itemClass}`}>
+              {item}
+            </div>
+          ))
+        ) : (
+          <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+            {emptyText}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function KeyValue({
   label,
   value
@@ -333,7 +448,7 @@ function mapExecutiveStatus(status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PR
   if (status === "ENTRAR_COM_CAUTELA") {
     return {
       label: "Entrar com cautela",
-      description: "Oportunidade viavel, mas depende de controle mais rigido de risco e prazo."
+      description: "Licitacao viavel, mas depende de controle mais rigido de risco e prazo."
     };
   }
 
@@ -366,63 +481,18 @@ function mapCompetitionLevel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW")
   return "Revisao manual";
 }
 
-function buildCompactHeaderTitle(input: {
-  caseName: string;
-  editalNumber: string;
-}) {
-  const normalizedCaseName = input.caseName.replace(/\s+/g, " ").trim();
-
-  if (normalizedCaseName.length > 0 && normalizedCaseName.length <= 72) {
-    return normalizedCaseName;
+function mapObjectReadability(level: "LOW" | "MEDIUM" | "HIGH" | null) {
+  if (level === "HIGH") {
+    return "Leitura clara";
   }
 
-  return `Oportunidade ${input.editalNumber}`;
-}
-
-function summarizeObject(value: string | null | undefined, maxLength = 280) {
-  const normalized = (value ?? "").replace(/\s+/g, " ").trim();
-
-  if (!normalized) {
-    return "Nao localizado com clareza no edital consolidado.";
+  if (level === "MEDIUM") {
+    return "Leitura intermediaria";
   }
 
-  const sentenceCandidates = normalized
-    .split(/(?<=[.;:])\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  const preferredSentence =
-    sentenceCandidates.find((sentence) =>
-      /(aquisi[cç][aã]o|contrata[cç][aã]o|loca[cç][aã]o|fornecimento|presta[cç][aã]o|credenciamento|registro de pre[cç]os|obra|servi[cç]o)/i.test(
-        sentence
-      )
-    ) ?? sentenceCandidates[0] ?? normalized;
-
-  const simplified = preferredSentence
-    .replace(/^da licita[cç][aã]o[,:\-]?\s*/i, "")
-    .replace(/^cujo objeto [ée]\s*/i, "")
-    .replace(/^objeto\s*[:\-]?\s*/i, "")
-    .replace(/\belaborado com base[^.;:]{15,260}/gi, "")
-    .replace(/\bque assegure[^.;:]{15,260}/gi, "")
-    .replace(/\bque possibilite[^.;:]{15,260}/gi, "")
-    .replace(/\badequado tratamento[^.;:]{10,260}/gi, "")
-    .replace(/\s{2,}/g, " ")
-    .replace(/\s+([,.;:])/g, "$1")
-    .trim();
-
-  const readable =
-    simplified.length >= 24
-      ? simplified
-      : preferredSentence.length >= 24
-        ? preferredSentence
-        : normalized;
-
-  const normalizedReadable =
-    readable.charAt(0).toUpperCase() + readable.slice(1).replace(/\s+/g, " ").trim();
-
-  if (normalizedReadable.length <= maxLength) {
-    return normalizedReadable;
+  if (level === "LOW") {
+    return "Leitura sensivel";
   }
 
-  return `${normalizedReadable.slice(0, maxLength - 1).trim()}...`;
+  return "Aguardando leitura";
 }

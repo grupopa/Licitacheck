@@ -16,17 +16,17 @@ export const OPPORTUNITY_PIPELINE_COLUMNS: Array<{
 }> = [
   {
     id: "NOVA_OPORTUNIDADE",
-    label: "Nova oportunidade",
+    label: "Nova licitacao",
     hint: "Entrada inicial"
   },
   {
     id: "EM_TRIAGEM",
     label: "Em triagem",
-    hint: "Validacao de escopo"
+    hint: "Validação de escopo"
   },
   {
     id: "EM_ANALISE",
-    label: "Em analise",
+    label: "Em análise",
     hint: "Leitura em andamento"
   },
   {
@@ -37,12 +37,12 @@ export const OPPORTUNITY_PIPELINE_COLUMNS: Array<{
   {
     id: "DESCARTADA",
     label: "Descartada",
-    hint: "Sem aderencia no momento"
+    hint: "Sem aderência no momento"
   },
   {
     id: "ACOMPANHAMENTO",
     label: "Acompanhamento / recurso",
-    hint: "Pos decisao"
+    hint: "Pós decisão"
   }
 ];
 

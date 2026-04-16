@@ -8,8 +8,13 @@ import type {
 } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
+import {
+  readAiInsightFromSnapshot,
+  type AiReportInsight
+} from "@/lib/report-snapshot";
 import { normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSearchText } from "@/lib/text";
+import { canAccessWorkspaceModule } from "@/lib/tool-suite-access";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -18,9 +23,17 @@ import {
   countAnalysesInCurrentPeriod,
   ensureUserSubscription
 } from "@/server/billing/plan-service";
+import { buildAiInputHash } from "@/server/services/ai/ai-hash";
+import { recordAiOrchestrationEvent } from "@/server/services/ai/ai-orchestration-metrics";
+import {
+  readAiResponseCache,
+  runWithAiInFlightDedup,
+  writeAiResponseCache
+} from "@/server/services/ai/ai-response-cache";
 import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
+import { buildDocumentOperationalNotes } from "@/server/services/compliance/document-operational-metadata";
 import { companyCheckService } from "@/server/services/company-check-service";
 import {
   extractRequirementsFromText
@@ -77,6 +90,23 @@ const analysisLogger = logger.child({
 });
 
 const OPPORTUNITY_REJECTION_RETENTION_DAYS = 7;
+const analysisUploadConcurrency = Math.min(Math.max(Number(process.env.ANALYSIS_UPLOAD_CONCURRENCY ?? "2"), 1), 4);
+const documentIngestionQueueMaxAttempts = Math.min(
+  Math.max(Number(process.env.DOCUMENT_INGESTION_QUEUE_MAX_ATTEMPTS ?? "3"), 1),
+  8
+);
+const documentIngestionRetryBaseDelayMs = Math.min(
+  Math.max(Number(process.env.DOCUMENT_INGESTION_QUEUE_RETRY_BASE_DELAY_MS ?? "20000"), 1000),
+  15 * 60 * 1000
+);
+const documentIngestionWorkerMaxBatch = Math.min(
+  Math.max(Number(process.env.DOCUMENT_INGESTION_QUEUE_BATCH_SIZE ?? "8"), 1),
+  50
+);
+const documentIngestionWorkerConcurrency = Math.min(
+  Math.max(Number(process.env.DOCUMENT_INGESTION_QUEUE_WORKER_CONCURRENCY ?? "2"), 1),
+  6
+);
 
 type PreparedIncomingUpload = {
   file: File;
@@ -86,16 +116,51 @@ type PreparedIncomingUpload = {
   classification: ReturnType<typeof classifyDocument>;
 };
 
+async function mapWithConcurrency<TInput, TOutput>(
+  items: readonly TInput[],
+  concurrency: number,
+  worker: (item: TInput, index: number) => Promise<TOutput>
+) {
+  if (items.length === 0) {
+    return [] as TOutput[];
+  }
+
+  const safeConcurrency = Math.max(1, Math.trunc(concurrency));
+  const results = new Array<TOutput>(items.length);
+  let cursor = 0;
+
+  await Promise.all(
+    Array.from({ length: Math.min(safeConcurrency, items.length) }, async () => {
+      while (true) {
+        const index = cursor;
+        cursor += 1;
+
+        if (index >= items.length) {
+          return;
+        }
+
+        results[index] = await worker(items[index], index);
+      }
+    })
+  );
+
+  return results;
+}
+
+function normalizeWhitespace(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 const FREE_TRIAL_PLAN_KEY = "FREE_TRIAL";
 
 function assertCompetitorModuleAllowed(planKey: string) {
-  if (planKey !== FREE_TRIAL_PLAN_KEY) {
+  if (canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS")) {
     return;
   }
 
   throw new AppError({
     message:
-      "Plano Free 7 dias permite Radar e revisoes de oportunidade. A analise de concorrente esta bloqueada.",
+      "Seu plano atual nao inclui analise de concorrente. Faca upgrade para o plano Intermediario ou Avancado.",
     code: "PLAN_COMPETITOR_ANALYSIS_BLOCKED",
     statusCode: 403,
     exposeMessage: true
@@ -129,7 +194,7 @@ function assertSubscriptionWindowAllowsNewAnalysis(input: {
 
 function buildAnalysisLimitMessage(planKey: string) {
   if (planKey === FREE_TRIAL_PLAN_KEY) {
-    return "Plano Free 7 dias permite ate 5 revisoes de oportunidade. Escolha um plano pago para continuar.";
+    return "Teste gratis de 7 dias permite ate 5 revisoes de licitacao. Escolha um plano pago para continuar.";
   }
 
   return "Seu plano atingiu o limite mensal de analises. Ajuste o plano para seguir com novos casos.";
@@ -197,48 +262,25 @@ export async function getAnalysisDetail(
   userId: string,
   analysisId: string
 ): Promise<AnalysisDetail | null> {
-  const detailWithScope = await prisma.analysis.findUnique({
+  const detail = await prisma.analysis.findUnique({
     where: {
       id: analysisId
     },
-    include: {
-      ...detailInclude,
-      user: {
-        select: {
-          billingDocument: true,
-          businessProfile: {
-            select: {
-              cnpj: true
-            }
-          }
-        }
-      }
-    }
+    include: detailInclude
   });
 
-  if (!detailWithScope) {
+  if (!detail) {
     return null;
   }
 
-  const ownerCompanyScope = normalizeCompanyScope(
-    detailWithScope.user.businessProfile?.cnpj ?? detailWithScope.user.billingDocument
-  );
-  const canAccess = await hasAnalysisAccessScope({
-    requesterUserId: userId,
-    ownerUserId: detailWithScope.userId,
-    ownerCompanyScope
-  });
-
-  if (!canAccess) {
+  if (detail.userId !== userId) {
     return null;
   }
-
-  const { user: _user, ...detail } = detailWithScope;
 
   if (detail.kind === "COMPETITOR_REVIEW") {
     const subscription = await ensureUserSubscription(userId);
 
-    if (subscription.plan.key === FREE_TRIAL_PLAN_KEY) {
+    if (!canAccessWorkspaceModule(subscription.plan.key, "COMPETITOR_ANALYSIS")) {
       return null;
     }
   }
@@ -409,14 +451,12 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
     PreparedIncomingUpload & {
       bucket: Extract<DocumentBucket, "EDITAL" | "TERMO_REFERENCIA">;
     }
-  > = [];
-
-  for (const item of input.files) {
-    preparedFiles.push({
+  > = await Promise.all(
+    input.files.map(async (item) => ({
       bucket: item.bucket,
       ...(await prepareIncomingUpload(item.file))
-    });
-  }
+    }))
+  );
 
   const editalText = preparedFiles
     .filter((item) => item.bucket === "EDITAL")
@@ -630,6 +670,32 @@ function buildUploadedDocumentCreateInput(input: {
   } satisfies Prisma.UploadedDocumentUncheckedCreateInput;
 }
 
+function buildPendingUploadedDocumentCreateInput(input: {
+  analysisId: string;
+  originalName: string;
+  storagePath: string;
+  mimeType: string;
+  bucket: DocumentBucket;
+  fileSizeBytes: number;
+}) {
+  return {
+    analysisId: input.analysisId,
+    originalName: input.originalName,
+    storagePath: input.storagePath,
+    mimeType: input.mimeType,
+    bucket: input.bucket,
+    category: normalizeCategory(input.bucket, "UNKNOWN"),
+    extractionStatus: "PENDING",
+    classificationConfidence: 0,
+    extractedText: null,
+    parsedIssueDate: null,
+    parsedExpiryDate: null,
+    unreadable: false,
+    fileSizeBytes: input.fileSizeBytes,
+    notes: "Documento recebido e enfileirado para extracao automatica."
+  } satisfies Prisma.UploadedDocumentUncheckedCreateInput;
+}
+
 export async function refreshCompanyCheck(userId: string, analysisId: string) {
   const analysis = await getAnalysisOrThrow(userId, analysisId);
 
@@ -692,45 +758,521 @@ export async function refreshCompanyCheck(userId: string, analysisId: string) {
   });
 }
 
+export async function uploadDocuments(input: {
+  userId: string;
+  analysisId: string;
+  bucket: DocumentBucket;
+  files: File[];
+}) {
+  if (input.files.length === 0) {
+    return [] as UploadedDocument[];
+  }
+
+  await getAnalysisOrThrow(input.userId, input.analysisId);
+
+  const uploadStartedAt = Date.now();
+  const queuedDocuments: UploadedDocument[] = [];
+
+  analysisLogger.info("Queueing analysis document batch upload.", {
+    userId: input.userId,
+    analysisId: input.analysisId,
+    bucket: input.bucket,
+    fileCount: input.files.length
+  });
+
+  try {
+    const preparedUploads = await mapWithConcurrency(
+      input.files,
+      analysisUploadConcurrency,
+      async (file) => {
+        const safeOriginalName = sanitizeUploadFileName(file.name);
+        const buffer = Buffer.from(await file.arrayBuffer());
+        const mimeType = resolveAllowedUploadMimeType(file);
+        assertUploadBufferAllowed(safeOriginalName, mimeType, buffer);
+
+        analysisLogger.info("Queueing analysis document item.", {
+          userId: input.userId,
+          analysisId: input.analysisId,
+          bucket: input.bucket,
+          fileName: safeOriginalName,
+          mimeType,
+          bytes: buffer.byteLength
+        });
+
+        return {
+          safeOriginalName,
+          buffer,
+          mimeType
+        };
+      }
+    );
+
+    for (const item of preparedUploads) {
+      let storagePath: string | null = null;
+
+      try {
+        const savedFile = await fileStorage.save({
+          analysisId: input.analysisId,
+          originalName: item.safeOriginalName,
+          buffer: item.buffer
+        });
+        storagePath = savedFile.storagePath;
+
+        const createdDocument = await prisma.$transaction(async (tx) => {
+          const document = await tx.uploadedDocument.create({
+            data: buildPendingUploadedDocumentCreateInput({
+              analysisId: input.analysisId,
+              originalName: item.safeOriginalName,
+              storagePath: savedFile.storagePath,
+              mimeType: item.mimeType,
+              bucket: input.bucket,
+              fileSizeBytes: item.buffer.byteLength
+            })
+          });
+
+          await tx.documentIngestionJob.create({
+            data: {
+              userId: input.userId,
+              analysisId: input.analysisId,
+              uploadedDocumentId: document.id,
+              maxAttempts: documentIngestionQueueMaxAttempts
+            }
+          });
+
+          return document;
+        });
+
+        queuedDocuments.push(createdDocument);
+      } catch (error) {
+        if (storagePath) {
+          await fileStorage.remove(storagePath).catch((cleanupError) => {
+            analysisLogger.warn("Failed to remove stored file after queue enqueue failure.", {
+              analysisId: input.analysisId,
+              storagePath,
+              cleanupError
+            });
+          });
+        }
+
+        throw error;
+      }
+    }
+
+    analysisLogger.info("Batch upload queued for async processing.", {
+      userId: input.userId,
+      analysisId: input.analysisId,
+      bucket: input.bucket,
+      queuedCount: queuedDocuments.length,
+      durationMs: Date.now() - uploadStartedAt,
+      concurrency: analysisUploadConcurrency
+    });
+
+    void processDocumentIngestionQueue({
+      maxJobs: Math.min(queuedDocuments.length, documentIngestionWorkerMaxBatch),
+      concurrency: Math.min(documentIngestionWorkerConcurrency, 2)
+    }).catch((queueError) => {
+      analysisLogger.warn("Failed to trigger immediate document ingestion queue sweep.", {
+        userId: input.userId,
+        analysisId: input.analysisId,
+        queueError
+      });
+    });
+
+    return queuedDocuments;
+  } catch (error) {
+    analysisLogger.warn("Analysis document batch queue enqueue failed.", {
+      userId: input.userId,
+      analysisId: input.analysisId,
+      bucket: input.bucket,
+      queuedCount: queuedDocuments.length,
+      durationMs: Date.now() - uploadStartedAt,
+      error
+    });
+
+    throw error;
+  }
+}
+
 export async function uploadDocument(input: {
   userId: string;
   analysisId: string;
   bucket: DocumentBucket;
   file: File;
 }) {
-  const safeOriginalName = sanitizeUploadFileName(input.file.name);
-  const buffer = Buffer.from(await input.file.arrayBuffer());
-  const mimeType = resolveAllowedUploadMimeType(input.file);
-  const uploadStartedAt = Date.now();
-
-  analysisLogger.info("Starting analysis document upload.", {
+  const [document] = await uploadDocuments({
     userId: input.userId,
     analysisId: input.analysisId,
     bucket: input.bucket,
-    fileName: safeOriginalName,
-    mimeType,
-    bytes: buffer.byteLength
+    files: [input.file]
   });
 
-  const document = await ingestDocumentFromBuffer({
-    userId: input.userId,
-    analysisId: input.analysisId,
-    bucket: input.bucket,
-    originalName: safeOriginalName,
-    mimeType,
-    buffer
-  });
-  await rerunAnalysis(input.userId, input.analysisId);
-  analysisLogger.info("Uploaded document and reran analysis.", {
-    userId: input.userId,
-    analysisId: input.analysisId,
-    documentId: document.id,
-    bucket: input.bucket,
-    mimeType,
-    durationMs: Date.now() - uploadStartedAt
-  });
+  if (!document) {
+    throw new AppError({
+      message: "Nenhum arquivo valido foi recebido para upload.",
+      code: "UPLOAD_EMPTY",
+      statusCode: 400
+    });
+  }
 
   return document;
+}
+
+type ClaimedDocumentIngestionJob = {
+  id: string;
+  userId: string;
+  analysisId: string;
+  uploadedDocumentId: string;
+  status: "QUEUED" | "RETRY";
+  attemptCount: number;
+  maxAttempts: number;
+};
+
+type DocumentIngestionQueueItemResult =
+  | {
+      outcome: "completed";
+      analysisId: string;
+      userId: string;
+      uploadedDocumentId: string;
+    }
+  | {
+      outcome: "retry";
+    }
+  | {
+      outcome: "failed";
+    }
+  | {
+      outcome: "skipped";
+    };
+
+export type ProcessDocumentIngestionQueueResult = {
+  scanned: number;
+  claimed: number;
+  completed: number;
+  retried: number;
+  failed: number;
+  skipped: number;
+  rerunTriggered: number;
+  rerunFailures: number;
+};
+
+export async function processDocumentIngestionQueue(input?: {
+  maxJobs?: number;
+  concurrency?: number;
+}) {
+  const requestedMaxJobs = Number(input?.maxJobs);
+  const requestedConcurrency = Number(input?.concurrency);
+  const maxJobs = Math.min(
+    Math.max(
+      Math.trunc(
+        Number.isFinite(requestedMaxJobs) ? requestedMaxJobs : documentIngestionWorkerMaxBatch
+      ),
+      1
+    ),
+    documentIngestionWorkerMaxBatch
+  );
+  const concurrency = Math.min(
+    Math.max(
+      Math.trunc(
+        Number.isFinite(requestedConcurrency)
+          ? requestedConcurrency
+          : documentIngestionWorkerConcurrency
+      ),
+      1
+    ),
+    documentIngestionWorkerConcurrency
+  );
+  const scanStartedAt = Date.now();
+  const claimedJobs: ClaimedDocumentIngestionJob[] = [];
+
+  while (claimedJobs.length < maxJobs) {
+    const claimedJob = await claimDocumentIngestionJob();
+    if (!claimedJob) {
+      break;
+    }
+
+    claimedJobs.push(claimedJob);
+  }
+
+  if (claimedJobs.length === 0) {
+    return {
+      scanned: 0,
+      claimed: 0,
+      completed: 0,
+      retried: 0,
+      failed: 0,
+      skipped: 0,
+      rerunTriggered: 0,
+      rerunFailures: 0
+    } satisfies ProcessDocumentIngestionQueueResult;
+  }
+
+  const queueResults = await mapWithConcurrency(
+    claimedJobs,
+    Math.min(concurrency, claimedJobs.length),
+    async (job) => processDocumentIngestionQueueItem(job)
+  );
+
+  const rerunTargets = new Map<string, string>();
+  let completed = 0;
+  let retried = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  for (const itemResult of queueResults) {
+    if (itemResult.outcome === "completed") {
+      completed += 1;
+      rerunTargets.set(itemResult.analysisId, itemResult.userId);
+    } else if (itemResult.outcome === "retry") {
+      retried += 1;
+    } else if (itemResult.outcome === "failed") {
+      failed += 1;
+    } else {
+      skipped += 1;
+    }
+  }
+
+  let rerunFailures = 0;
+  for (const [analysisId, userId] of rerunTargets.entries()) {
+    try {
+      await rerunAnalysis(userId, analysisId);
+    } catch (error) {
+      rerunFailures += 1;
+      analysisLogger.warn("Failed to rerun analysis after queued document ingestion.", {
+        userId,
+        analysisId,
+        error
+      });
+    }
+  }
+
+  const result = {
+    scanned: claimedJobs.length,
+    claimed: claimedJobs.length,
+    completed,
+    retried,
+    failed,
+    skipped,
+    rerunTriggered: rerunTargets.size,
+    rerunFailures
+  } satisfies ProcessDocumentIngestionQueueResult;
+
+  analysisLogger.info("Document ingestion queue worker sweep completed.", {
+    ...result,
+    durationMs: Date.now() - scanStartedAt
+  });
+
+  return result;
+}
+
+async function claimDocumentIngestionJob(): Promise<ClaimedDocumentIngestionJob | null> {
+  const now = new Date();
+  const candidates = await prisma.documentIngestionJob.findMany({
+    where: {
+      status: {
+        in: ["QUEUED", "RETRY"]
+      },
+      nextAttemptAt: {
+        lte: now
+      }
+    },
+    orderBy: [
+      {
+        nextAttemptAt: "asc"
+      },
+      {
+        createdAt: "asc"
+      }
+    ],
+    take: Math.max(documentIngestionWorkerConcurrency * 3, 6),
+    select: {
+      id: true,
+      userId: true,
+      analysisId: true,
+      uploadedDocumentId: true,
+      status: true,
+      attemptCount: true,
+      maxAttempts: true
+    }
+  });
+
+  for (const candidate of candidates) {
+    if (candidate.status !== "QUEUED" && candidate.status !== "RETRY") {
+      continue;
+    }
+
+    const claimed = await prisma.documentIngestionJob.updateMany({
+      where: {
+        id: candidate.id,
+        status: candidate.status,
+        attemptCount: candidate.attemptCount
+      },
+      data: {
+        status: "PROCESSING",
+        attemptCount: {
+          increment: 1
+        },
+        startedAt: now,
+        finishedAt: null,
+        lastError: null
+      }
+    });
+
+    if (claimed.count === 1) {
+      return {
+        id: candidate.id,
+        userId: candidate.userId,
+        analysisId: candidate.analysisId,
+        uploadedDocumentId: candidate.uploadedDocumentId,
+        status: candidate.status as "QUEUED" | "RETRY",
+        attemptCount: candidate.attemptCount + 1,
+        maxAttempts: candidate.maxAttempts
+      };
+    }
+  }
+
+  return null;
+}
+
+async function processDocumentIngestionQueueItem(
+  job: ClaimedDocumentIngestionJob
+): Promise<DocumentIngestionQueueItemResult> {
+  const queueItem = await prisma.documentIngestionJob.findUnique({
+    where: {
+      id: job.id
+    },
+    include: {
+      uploadedDocument: true
+    }
+  });
+
+  if (!queueItem || queueItem.status !== "PROCESSING") {
+    return {
+      outcome: "skipped"
+    };
+  }
+
+  const uploadedDocument = queueItem.uploadedDocument;
+  if (!uploadedDocument) {
+    await prisma.documentIngestionJob.update({
+      where: {
+        id: job.id
+      },
+      data: {
+        status: "FAILED",
+        finishedAt: new Date(),
+        lastError: "Uploaded document not found for queue item."
+      }
+    });
+
+    return {
+      outcome: "failed"
+    };
+  }
+
+  const startedAt = Date.now();
+
+  try {
+    await processStoredUploadedDocument(uploadedDocument);
+
+    await prisma.documentIngestionJob.update({
+      where: {
+        id: job.id
+      },
+      data: {
+        status: "COMPLETED",
+        finishedAt: new Date(),
+        lastError: null
+      }
+    });
+
+    analysisLogger.info("Queued document ingestion completed.", {
+      queueJobId: job.id,
+      analysisId: job.analysisId,
+      uploadedDocumentId: job.uploadedDocumentId,
+      attempt: job.attemptCount,
+      durationMs: Date.now() - startedAt
+    });
+
+    return {
+      outcome: "completed",
+      analysisId: job.analysisId,
+      userId: job.userId,
+      uploadedDocumentId: job.uploadedDocumentId
+    };
+  } catch (error) {
+    const shouldRetry = job.attemptCount < job.maxAttempts;
+    const retryDelayMs = shouldRetry ? computeDocumentIngestionRetryDelayMs(job.attemptCount) : 0;
+    const errorMessage = normalizeQueueErrorMessage(error);
+
+    await prisma.documentIngestionJob.update({
+      where: {
+        id: job.id
+      },
+      data: {
+        status: shouldRetry ? "RETRY" : "FAILED",
+        nextAttemptAt: shouldRetry ? new Date(Date.now() + retryDelayMs) : new Date(),
+        startedAt: shouldRetry ? null : queueItem.startedAt ?? new Date(),
+        finishedAt: shouldRetry ? null : new Date(),
+        lastError: errorMessage
+      }
+    });
+
+    await prisma.uploadedDocument
+      .update({
+        where: {
+          id: job.uploadedDocumentId
+        },
+        data: {
+          extractionStatus: shouldRetry ? "PENDING" : "FAILED",
+          unreadable: shouldRetry ? false : true,
+          notes: shouldRetry
+            ? `Processamento em fila: tentativa ${job.attemptCount}/${job.maxAttempts} falhou. Nova tentativa automatica agendada.`
+            : `Falha no processamento automatico apos ${job.maxAttempts} tentativas. Reenvie o arquivo se necessario.`
+        }
+      })
+      .catch((updateError) => {
+        analysisLogger.warn("Failed to update uploaded document after queue processing error.", {
+          queueJobId: job.id,
+          uploadedDocumentId: job.uploadedDocumentId,
+          updateError
+        });
+      });
+
+    analysisLogger.warn("Queued document ingestion failed.", {
+      queueJobId: job.id,
+      analysisId: job.analysisId,
+      uploadedDocumentId: job.uploadedDocumentId,
+      attempt: job.attemptCount,
+      maxAttempts: job.maxAttempts,
+      shouldRetry,
+      retryDelayMs,
+      durationMs: Date.now() - startedAt,
+      error
+    });
+
+    return {
+      outcome: shouldRetry ? "retry" : "failed"
+    };
+  }
+}
+
+function computeDocumentIngestionRetryDelayMs(attemptCount: number) {
+  const exponent = Math.min(Math.max(attemptCount - 1, 0), 5);
+  return documentIngestionRetryBaseDelayMs * 2 ** exponent;
+}
+
+function normalizeQueueErrorMessage(error: unknown) {
+  const rawMessage =
+    error instanceof AppError
+      ? error.message
+      : error instanceof Error
+        ? error.message
+        : typeof error === "string"
+          ? error
+          : "Unknown queue processing error.";
+
+  const normalized = normalizeWhitespace(rawMessage || "Unknown queue processing error.");
+  return normalized.slice(0, 380);
 }
 
 export async function ingestDocumentFromBuffer(input: {
@@ -836,25 +1378,39 @@ export async function updateDocumentCategory(input: {
 }) {
   await getAnalysisOrThrow(input.userId, input.analysisId);
 
-  const result = await prisma.uploadedDocument.updateMany({
+  const existingDocument = await prisma.uploadedDocument.findFirst({
     where: {
       id: input.documentId,
       analysisId: input.analysisId
     },
-    data: {
-      category: input.category,
-      classificationConfidence: 0.95,
-      notes: "Categoria ajustada manualmente pelo usuário."
+    select: {
+      id: true,
+      notes: true
     }
   });
 
-  if (result.count === 0) {
+  if (!existingDocument) {
     throw new AppError({
       message: "Documento não localizado para esta análise.",
       code: "DOCUMENT_NOT_FOUND",
       statusCode: 404
     });
   }
+
+  await prisma.uploadedDocument.update({
+    where: {
+      id: existingDocument.id
+    },
+    data: {
+      category: input.category,
+      classificationConfidence: 0.95,
+      notes:
+        buildDocumentOperationalNotes({
+          currentNotes: existingDocument.notes,
+          keepManualCategoryOverride: true
+        }) ?? null
+    }
+  });
 
   await rerunAnalysis(input.userId, input.analysisId);
 }
@@ -868,7 +1424,7 @@ export async function updateOpportunityPipelineStage(input: {
 
   if (analysis.kind !== "OPPORTUNITY_SCOUT") {
     throw new AppError({
-      message: "Apenas oportunidades permitem mudanca de etapa no pipeline.",
+      message: "Apenas licitacoes permitem mudanca de etapa no pipeline.",
       code: "OPPORTUNITY_PIPELINE_STAGE_INVALID_KIND",
       statusCode: 400
     });
@@ -905,7 +1461,7 @@ export async function deleteOpportunityAnalysis(input: {
 
   if (!analysis) {
     throw new AppError({
-      message: "Oportunidade nao localizada.",
+      message: "Licitacao nao localizada.",
       code: "OPPORTUNITY_NOT_FOUND",
       statusCode: 404
     });
@@ -913,7 +1469,7 @@ export async function deleteOpportunityAnalysis(input: {
 
   if (analysis.kind !== "OPPORTUNITY_SCOUT") {
     throw new AppError({
-      message: "Apenas oportunidades podem ser excluidas nesta rota.",
+      message: "Apenas licitacoes podem ser excluidas nesta rota.",
       code: "OPPORTUNITY_DELETE_INVALID_KIND",
       statusCode: 400
     });
@@ -1203,9 +1759,9 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     }
   });
 
-  for (const requirement of detectedRequirements) {
-    await prisma.extractedRequirement.create({
-      data: {
+  if (detectedRequirements.length > 0) {
+    await prisma.extractedRequirement.createMany({
+      data: detectedRequirements.map((requirement) => ({
         analysisId,
         category: requirement.category,
         title: requirement.title,
@@ -1214,7 +1770,7 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
         sourceExcerpt: requirement.sourceExcerpt,
         confidence: requirement.confidence,
         manualEdited: false
-      }
+      }))
     });
   }
 
@@ -1243,9 +1799,11 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
       })
     : [];
 
-  for (const evaluation of evaluations) {
-    await prisma.requirementMatch.create({
-      data: {
+  if (evaluations.length > 0) {
+    const evaluatedAt = new Date();
+
+    await prisma.requirementMatch.createMany({
+      data: evaluations.map((evaluation) => ({
         analysisId,
         requirementId: evaluation.requirementId,
         status: evaluation.status,
@@ -1253,8 +1811,8 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
         explanation: evaluation.explanation,
         confidenceScore: evaluation.confidenceScore,
         warnings: toPrismaJsonValue(evaluation.warnings),
-        lastEvaluatedAt: new Date()
-      }
+        lastEvaluatedAt: evaluatedAt
+      }))
     });
   }
 
@@ -1394,7 +1952,7 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
   if (!hasReadableSource && !hasStructuredOpportunityContext) {
     throw new AppError({
       message:
-        "Nao ha base suficiente para IA. Envie edital/termo com texto legivel ou importe oportunidade com dados estruturados do PNCP (itens/valores).",
+        "Nao ha base suficiente para IA. Envie edital/termo com texto legivel ou importe licitacao com dados estruturados do PNCP (itens/valores).",
       code: "AI_REPORT_SOURCE_REQUIRED",
       statusCode: 400,
       exposeMessage: true
@@ -1467,6 +2025,13 @@ function resolveOpportunityOutcome(input: {
   const impugnationCount = input.opportunityResult.impugnationPoints.length;
   const hasRequirements = input.requirementCount > 0;
   const hasSourceText = input.referenceText.trim().length > 0;
+  const objectClarityScore = input.opportunityResult.objectDiagnostics.clarityScore;
+  const lowObjectClarity =
+    input.opportunityResult.objectDiagnostics.readabilityLevel === "LOW" || objectClarityScore < 42;
+  const mediumObjectClarity =
+    !lowObjectClarity &&
+    (input.opportunityResult.objectDiagnostics.readabilityLevel === "MEDIUM" ||
+      objectClarityScore < 58);
 
   const overallRisk =
     !hasSourceText && !hasRequirements
@@ -1474,12 +2039,14 @@ function resolveOpportunityOutcome(input: {
       : impugnationCount > 0 ||
           nonCompliantCount >= 2 ||
           manualReviewCount >= 3 ||
+          lowObjectClarity ||
           input.opportunityResult.executiveStatus === "NAO_PRIORIZAR" ||
           input.opportunityResult.commercialScore < 45
         ? "HIGH"
         : clarificationCount > 0 ||
             nonCompliantCount > 0 ||
             manualReviewCount > 0 ||
+            mediumObjectClarity ||
             input.opportunityResult.executiveStatus === "ENTRAR_COM_CAUTELA" ||
             input.opportunityResult.commercialScore < 60
           ? "MEDIUM"
@@ -1490,6 +2057,7 @@ function resolveOpportunityOutcome(input: {
       ? "OPEN"
       : impugnationCount > 0 ||
           clarificationCount > 0 ||
+          lowObjectClarity ||
           (input.hasQualificationUploads &&
             (nonCompliantCount > 0 || manualReviewCount > 0))
         ? "PENDING_REVIEW"
@@ -1515,6 +2083,27 @@ export async function refreshReport(
     return null;
   }
 
+  const reportTitle =
+    detail.kind === "OPPORTUNITY_SCOUT"
+      ? `Relatório de licitacao - ${detail.caseName}`
+      : `Relatório - ${detail.caseName}`;
+  const reportPath =
+    detail.kind === "OPPORTUNITY_SCOUT"
+      ? `/opportunities/${analysisId}/report`
+      : `/analyses/${analysisId}/report`;
+
+  const existingReport = await prisma.generatedReport.findUnique({
+    where: {
+      analysisId_title: {
+        analysisId,
+        title: reportTitle
+      }
+    },
+    select: {
+      contentSnapshot: true
+    }
+  });
+
   const businessProfile = await prisma.userBusinessProfile.findUnique({
     where: {
       userId
@@ -1533,32 +2122,119 @@ export async function refreshReport(
   });
 
   const snapshot = buildReportSnapshot(detail);
-  const aiInsight = await generateAiReportInsight({
-    analysis: detail,
+  const aiMode = input?.aiMode ?? "DEFAULT";
+  const businessProfileContext = businessProfile
+    ? {
+        cnpj: businessProfile.cnpj,
+        companyName: businessProfile.companyName,
+        tradeName: businessProfile.tradeName,
+        primaryCnaeCode: businessProfile.primaryCnaeCode,
+        primaryCnaeDescription: businessProfile.primaryCnaeDescription,
+        secondaryCnaeCodes: businessProfile.secondaryCnaeCodes,
+        secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
+        keywordHints: businessProfile.keywordHints,
+        lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
+          ? businessProfile.lastCnpjSyncAt.toISOString()
+          : null
+      }
+    : null;
+  const aiInputHash = buildAiInputHash({
+    analysisId,
+    mode: aiMode,
     snapshot,
-    mode: input?.aiMode ?? "DEFAULT",
-    throwOnFailure: Boolean(input?.requireAiInsight),
-    businessProfile: businessProfile
-      ? {
-          cnpj: businessProfile.cnpj,
-          companyName: businessProfile.companyName,
-          tradeName: businessProfile.tradeName,
-          primaryCnaeCode: businessProfile.primaryCnaeCode,
-          primaryCnaeDescription: businessProfile.primaryCnaeDescription,
-          secondaryCnaeCodes: businessProfile.secondaryCnaeCodes,
-          secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
-          keywordHints: businessProfile.keywordHints,
-          lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
-            ? businessProfile.lastCnpjSyncAt.toISOString()
-            : null
-        }
-      : null
+    businessProfile: businessProfileContext
   });
+  const reportCacheKey = `report:${analysisId}:${aiMode}:${aiInputHash}`;
+  const cachedAiInsight = existingReport?.contentSnapshot
+    ? readAiInsightFromSnapshot(existingReport.contentSnapshot)
+    : null;
+  const memoryCachedAiInsight = readAiResponseCache<AiReportInsight>(reportCacheKey);
+
+  let aiInsight: AiReportInsight | null = null;
+
+  if (serverEnv.AI_ANALYSIS_ENABLED) {
+    if (cachedAiInsight?.inputHash === aiInputHash) {
+      aiInsight = cachedAiInsight;
+      recordAiOrchestrationEvent({
+        scope: "report",
+        event: "cache_hit"
+      });
+      analysisLogger.info("Reused cached AI report insight.", {
+        analysisId,
+        mode: aiMode,
+        source: "stored-report"
+      });
+    } else if (memoryCachedAiInsight) {
+      aiInsight = memoryCachedAiInsight;
+      recordAiOrchestrationEvent({
+        scope: "report",
+        event: "cache_hit"
+      });
+      analysisLogger.info("Reused in-memory AI report insight cache.", {
+        analysisId,
+        mode: aiMode
+      });
+    } else {
+      recordAiOrchestrationEvent({
+        scope: "report",
+        event: "cache_miss"
+      });
+
+      const result = await runWithAiInFlightDedup(reportCacheKey, async () => {
+        const generated = await generateAiReportInsight({
+          analysis: detail,
+          snapshot,
+          mode: aiMode,
+          throwOnFailure: Boolean(input?.requireAiInsight),
+          businessProfile: businessProfileContext
+        });
+
+        if (!generated) {
+          recordAiOrchestrationEvent({
+            scope: "report",
+            event: "failure"
+          });
+          return null;
+        }
+
+        const generatedWithHash = {
+          ...generated,
+          inputHash: aiInputHash
+        } satisfies AiReportInsight;
+
+        writeAiResponseCache({
+          key: reportCacheKey,
+          value: generatedWithHash,
+          ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
+          maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+        });
+        recordAiOrchestrationEvent({
+          scope: "report",
+          event: "generated"
+        });
+
+        return generatedWithHash;
+      });
+
+      if (result.reusedInFlight) {
+        recordAiOrchestrationEvent({
+          scope: "report",
+          event: "inflight_reuse"
+        });
+        analysisLogger.info("Reused in-flight AI report generation.", {
+          analysisId,
+          mode: aiMode
+        });
+      }
+
+      aiInsight = result.value;
+    }
+  }
 
   if (input?.requireAiInsight && !aiInsight) {
     throw new AppError({
       message:
-        "Nao foi possivel gerar o relatorio pela IA neste momento. Verifique chave, limite e timeout do provedor.",
+        "Nao foi possivel concluir a analise com IA neste momento. Tente novamente em instantes.",
       code: "AI_REPORT_UNAVAILABLE",
       statusCode: 503,
       exposeMessage: true
@@ -1571,14 +2247,6 @@ export async function refreshReport(
       }
     : snapshot;
   const reportSummary = aiInsight?.executiveSummary ?? snapshot.summary;
-  const reportTitle =
-    detail.kind === "OPPORTUNITY_SCOUT"
-      ? `Relatório de oportunidade - ${detail.caseName}`
-      : `Relatório - ${detail.caseName}`;
-  const reportPath =
-    detail.kind === "OPPORTUNITY_SCOUT"
-      ? `/opportunities/${analysisId}/report`
-      : `/analyses/${analysisId}/report`;
 
   return prisma.generatedReport.upsert({
     where: {
@@ -1656,52 +2324,7 @@ async function refreshStoredDocumentExtractions(documents: UploadedDocument[]) {
     }
 
     try {
-      const buffer = await fileStorage.read(document.storagePath);
-      const extraction = await extractTextFromFile(buffer, document.mimeType);
-      const classification = classifyDocument({
-        fileName: document.originalName,
-        extractedText: extraction.text
-      });
-      const preserveManualCategory = hasManualCategoryOverride(document.notes);
-
-      await prisma.uploadedDocument.update({
-        where: {
-          id: document.id
-        },
-        data: {
-          category: preserveManualCategory
-            ? document.category
-            : normalizeCategory(document.bucket, classification.category),
-          classificationConfidence: preserveManualCategory
-            ? document.classificationConfidence
-            : classification.confidence,
-          extractionStatus: extraction.extractionStatus,
-          extractedText: extraction.text || null,
-          parsedIssueDate: classification.issueDate ?? null,
-          parsedExpiryDate: classification.expiryDate ?? null,
-          unreadable: extraction.unreadable,
-          notes:
-            buildDocumentNotes({
-              preserveManualCategory,
-              classificationNotes: classification.notes,
-              extractionWarnings: extraction.warnings
-            }) ?? null
-        }
-      });
-
-      await upsertDocumentChunks({
-        analysisId: document.analysisId,
-        uploadedDocumentId: document.id,
-        extractedText: extraction.text
-      });
-
-      analysisLogger.info("Refreshed stored document extraction.", {
-        documentId: document.id,
-        analysisId: document.analysisId,
-        originalName: document.originalName,
-        extractionStatus: extraction.extractionStatus,
-        textLength: extraction.text.length
-      });
+      await processStoredUploadedDocument(document);
     } catch (error) {
       analysisLogger.warn("Failed to refresh extraction for stored document.", {
         documentId: document.id,
@@ -1713,8 +2336,66 @@ async function refreshStoredDocumentExtractions(documents: UploadedDocument[]) {
   }
 }
 
+async function processStoredUploadedDocument(document: UploadedDocument) {
+  const buffer = await fileStorage.read(document.storagePath);
+  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(document.originalName, document.mimeType);
+  assertUploadBufferAllowed(document.originalName, mimeType, buffer);
+
+  const extraction = await extractTextFromFile(buffer, mimeType);
+  const classification = classifyDocument({
+    fileName: document.originalName,
+    extractedText: extraction.text
+  });
+  const preserveManualCategory = hasManualCategoryOverride(document.notes);
+
+  await prisma.uploadedDocument.update({
+    where: {
+      id: document.id
+    },
+    data: {
+      mimeType,
+      category: preserveManualCategory
+        ? document.category
+        : normalizeCategory(document.bucket, classification.category),
+      classificationConfidence: preserveManualCategory
+        ? document.classificationConfidence
+        : classification.confidence,
+      extractionStatus: extraction.extractionStatus,
+      extractedText: extraction.text || null,
+      parsedIssueDate: classification.issueDate ?? null,
+      parsedExpiryDate: classification.expiryDate ?? null,
+      unreadable: extraction.unreadable,
+      notes:
+        buildDocumentNotes({
+          preserveManualCategory,
+          classificationNotes: classification.notes,
+          extractionWarnings: extraction.warnings
+        }) ?? null
+    }
+  });
+
+  const chunkResult = await upsertDocumentChunks({
+    analysisId: document.analysisId,
+    uploadedDocumentId: document.id,
+    extractedText: extraction.text
+  });
+
+  analysisLogger.info("Stored document extraction processed.", {
+    documentId: document.id,
+    analysisId: document.analysisId,
+    originalName: document.originalName,
+    extractionStatus: extraction.extractionStatus,
+    textLength: extraction.text.length,
+    chunkCount: chunkResult.count
+  });
+}
+
 function shouldRetryExtraction(document: UploadedDocument) {
   if (!isSupportedExtractionMimeType(document.mimeType)) {
+    return false;
+  }
+
+  if (document.extractionStatus === "PENDING") {
     return false;
   }
 
@@ -1768,18 +2449,6 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
   const analysis = await prisma.analysis.findUnique({
     where: {
       id: analysisId
-    },
-    include: {
-      user: {
-        select: {
-          billingDocument: true,
-          businessProfile: {
-            select: {
-              cnpj: true
-            }
-          }
-        }
-      }
     }
   });
 
@@ -1792,23 +2461,12 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
   }
 
   if (analysis.userId !== userId) {
-    const ownerCompanyScope = normalizeCompanyScope(
-      analysis.user.businessProfile?.cnpj ?? analysis.user.billingDocument
-    );
-    const canAccess = await hasAnalysisAccessScope({
-      requesterUserId: userId,
-      ownerUserId: analysis.userId,
-      ownerCompanyScope
+    throw new AppError({
+      message: "Acesso negado para esta analise.",
+      code: "ANALYSIS_ACCESS_DENIED",
+      statusCode: 403,
+      exposeMessage: true
     });
-
-    if (!canAccess) {
-      throw new AppError({
-        message: "Acesso negado para esta analise.",
-        code: "ANALYSIS_ACCESS_DENIED",
-        statusCode: 403,
-        exposeMessage: true
-      });
-    }
   }
 
   if (analysis.kind === "COMPETITOR_REVIEW") {
@@ -1817,53 +2475,5 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
   }
 
   return analysis;
-}
-
-async function resolveUserCompanyScope(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: {
-      id: userId
-    },
-    select: {
-      billingDocument: true,
-      businessProfile: {
-        select: {
-          cnpj: true
-        }
-      }
-    }
-  });
-
-  if (!user) {
-    return null;
-  }
-
-  return normalizeCompanyScope(user.businessProfile?.cnpj ?? user.billingDocument);
-}
-
-function normalizeCompanyScope(value: string | null | undefined) {
-  if (!value) {
-    return null;
-  }
-
-  const digits = normalizeCnpj(value);
-  return digits.length === 14 ? digits : null;
-}
-
-async function hasAnalysisAccessScope(input: {
-  requesterUserId: string;
-  ownerUserId: string;
-  ownerCompanyScope: string | null;
-}) {
-  if (input.requesterUserId === input.ownerUserId) {
-    return true;
-  }
-
-  if (!input.ownerCompanyScope) {
-    return false;
-  }
-
-  const requesterScope = await resolveUserCompanyScope(input.requesterUserId);
-  return requesterScope === input.ownerCompanyScope;
 }
 

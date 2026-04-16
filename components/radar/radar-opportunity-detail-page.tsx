@@ -75,7 +75,7 @@ const detailImportSteps: Array<{
   stage: Exclude<DetailImportStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Importando oportunidade para o pipeline" },
+  { stage: "importing", label: "Importando licitacao para o pipeline" },
   { stage: "preparing", label: "Consolidando metadados e documentos" },
   { stage: "generating", label: "Gerando analise com IA" },
   { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
@@ -138,7 +138,7 @@ export function RadarOpportunityDetailPage() {
             setError(
               payload?.error
                 ? `${payload.error} (HTTP ${result.status})`
-                : `Falha ao carregar detalhes desta oportunidade. (HTTP ${result.status})`
+                : `Falha ao carregar detalhes desta licitacao. (HTTP ${result.status})`
             );
           }
           return;
@@ -150,7 +150,7 @@ export function RadarOpportunityDetailPage() {
       } catch {
         if (active) {
           setItem(null);
-          setError("Falha de comunicacao ao carregar o detalhe da oportunidade.");
+          setError("Falha de comunicacao ao carregar o detalhe da licitacao.");
         }
       } finally {
         if (active) {
@@ -190,7 +190,7 @@ export function RadarOpportunityDetailPage() {
 
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setImportError(payload?.error ?? "Falha ao importar oportunidade.");
+          setImportError(payload?.error ?? "Falha ao importar licitacao.");
           setImportExperience((current) =>
             current
               ? {
@@ -228,7 +228,7 @@ export function RadarOpportunityDetailPage() {
           const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
           setImportError(
             aiPayload?.error ??
-              "Oportunidade importada, mas houve falha ao gerar o relatorio IA."
+              "Licitacao importada, mas houve falha ao gerar o relatorio IA."
           );
           setImportExperience((current) =>
             current
@@ -304,7 +304,7 @@ export function RadarOpportunityDetailPage() {
         <CardHeader className="pb-3">
           <p className="panel-label">Detalhe do edital</p>
           <CardTitle className="mt-1 text-2xl">
-            {item ? formatRadarEditalTitle(item) : "Detalhe da oportunidade"}
+            {item ? formatRadarEditalTitle(item) : "Detalhe da licitacao"}
           </CardTitle>
           {item ? (
             <p className="mt-1 text-base text-muted-foreground">{item.modality ?? "Modalidade nao informada"}</p>
@@ -521,10 +521,10 @@ export function RadarOpportunityDetailPage() {
           open
           title={
             importExperience.stage === "error"
-              ? "Falha ao processar esta oportunidade"
+              ? "Falha ao processar esta licitacao"
               : importExperience.stage === "success"
                 ? "Relatorio pronto"
-                : "Processando oportunidade com IA"
+                : "Processando licitacao com IA"
           }
           subtitle={importExperience.title}
           steps={detailImportSteps.map((step) => step.label)}

@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(
       {
-        error: "Falha ao enviar digests de oportunidades."
+        error: "Falha ao enviar digests de licitacoes."
       },
       {
         status: 500

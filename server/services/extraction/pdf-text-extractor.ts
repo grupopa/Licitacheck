@@ -456,6 +456,10 @@ function buildOpenAiReaderWarning(error: unknown) {
     return "Leitura visual via OpenAI excedeu o tempo limite. Mantido melhor texto local.";
   }
 
+  if (error.code === "OPENAI_RATE_LIMIT") {
+    return "Leitura visual via OpenAI indisponivel por limite de requisicoes (429).";
+  }
+
   if (error.code === "OPENAI_HTTP_ERROR") {
     if (error.status === 401 || error.status === 403) {
       return "Leitura visual via OpenAI bloqueada por credenciais/permissoes. Revise OPENAI_API_KEY.";

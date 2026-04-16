@@ -16,15 +16,15 @@ export async function POST(request: Request) {
     await createUserNotification({
       userId: user.id,
       type: "ANALYSIS_CREATED",
-      title: "Analise de oportunidade criada",
-      message: `A oportunidade ${payload.caseName} foi registrada com sucesso.`,
+      title: "Analise criada",
+      message: `O caso ${payload.caseName} foi registrado com sucesso.`,
       linkUrl: `/opportunities/${analysis.id}`
     });
     await createUserNotification({
       userId: user.id,
       type: "REPORT_READY",
       title: "Relatorio inicial pronto",
-      message: "A leitura inicial da oportunidade ja esta disponivel para revisao.",
+      message: "A leitura inicial ja esta disponivel para revisao.",
       linkUrl: `/opportunities/${analysis.id}/report`
     });
 
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/opportunities",
-      fallbackMessage: "Falha ao criar a análise de oportunidade."
+      fallbackMessage: "Falha ao criar a analise de licitacao."
     });
   }
 }

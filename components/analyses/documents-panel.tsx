@@ -176,7 +176,18 @@ function UploadZone({
           return;
         }
 
-        setMessage("Upload concluído. A análise foi atualizada.");
+        const payload = (await response.json().catch(() => null)) as
+          | { queued?: number }
+          | null;
+        const queuedCount =
+          typeof payload?.queued === "number" && payload.queued > 0
+            ? payload.queued
+            : fileList.length;
+        setMessage(
+          queuedCount === 1
+            ? "Arquivo enviado. Processamento automatico em fila."
+            : `${queuedCount} arquivos enviados. Processamento automatico em fila.`
+        );
         setIsError(false);
         router.refresh();
       } catch {
@@ -265,6 +276,12 @@ function DocumentRow({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const extractionBadgeStatus =
+    document.extractionStatus === "EXTRACTED"
+      ? "COMPLETED"
+      : document.extractionStatus === "PENDING"
+        ? "OPEN"
+        : "MANUAL_REVIEW";
 
   const updateCategory = (category: string) => {
     startTransition(async () => {
@@ -331,9 +348,17 @@ function DocumentRow({
       </TableCell>
       <TableCell>
         <div className="space-y-2">
-          <StatusBadge
-            status={document.extractionStatus === "EXTRACTED" ? "COMPLETED" : "MANUAL_REVIEW"}
-          />
+          <StatusBadge status={extractionBadgeStatus} />
+          {document.extractionStatus === "PENDING" ? (
+            <p className="text-xs text-muted-foreground">
+              Em processamento pela fila assincrona.
+            </p>
+          ) : null}
+          {document.extractionStatus === "FAILED" ? (
+            <p className="text-xs text-destructive">
+              Nao foi possivel extrair automaticamente. Reenvie o arquivo.
+            </p>
+          ) : null}
           {document.unreadable ? (
             <p className="text-xs text-destructive">Arquivo com baixa legibilidade.</p>
           ) : null}

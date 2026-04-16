@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { Prisma } from "@prisma/client";
 
 import { serverEnv } from "@/server/config/env";
@@ -9,6 +10,7 @@ import { classifyUnifiedEvent } from "@/src/modules/monitoring-v2/engine/classif
 import { applyMatchEngine } from "@/src/modules/monitoring-v2/engine/match-engine";
 import { unifyEvents } from "@/src/modules/monitoring-v2/engine/event-unifier";
 import {
+  computeEventContentHash,
   computeEventHash,
   normalizeMonitoringText,
   type MonitoringUserContext,
@@ -28,12 +30,23 @@ const orchestratorLogger = logger.child({
 });
 
 const userQueue = new Map<string, Promise<unknown>>();
+const queueExecutionScope = new AsyncLocalStorage<Set<string>>();
 
 function runInUserQueue<T>(userId: string, task: () => Promise<T>) {
+  const activeScope = queueExecutionScope.getStore();
+  if (activeScope?.has(userId)) {
+    return task();
+  }
+
   const previous = userQueue.get(userId) ?? Promise.resolve();
   const current = previous
     .catch(() => undefined)
-    .then(task)
+    .then(() => {
+      const parentScope = queueExecutionScope.getStore();
+      const nextScope = new Set(parentScope ?? []);
+      nextScope.add(userId);
+      return queueExecutionScope.run(nextScope, task);
+    })
     .finally(() => {
       if (userQueue.get(userId) === current) {
         userQueue.delete(userId);
@@ -334,6 +347,115 @@ function mapPrismaEventTypeToUnified(
     return "email";
   }
   return "notification";
+}
+
+function wait(ms: number) {
+  if (ms <= 0) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function isRetryableCollectionError(error: unknown) {
+  if (!error || typeof error !== "object") {
+    return false;
+  }
+
+  const message =
+    "message" in error && typeof error.message === "string"
+      ? error.message.toLowerCase().trim()
+      : "";
+  const code =
+    "code" in error && typeof error.code === "string" ? error.code.toLowerCase().trim() : "";
+  const status =
+    "statusCode" in error && typeof error.statusCode === "number"
+      ? error.statusCode
+      : "status" in error && typeof error.status === "number"
+        ? error.status
+        : null;
+
+  if (typeof status === "number" && (status === 429 || status >= 500)) {
+    return true;
+  }
+
+  if (
+    code.includes("timeout") ||
+    code.includes("timedout") ||
+    code.includes("econnreset") ||
+    code.includes("enotfound") ||
+    code.includes("eai_again") ||
+    code.includes("fetch_failed")
+  ) {
+    return true;
+  }
+
+  return (
+    message.includes("timeout") ||
+    message.includes("timed out") ||
+    message.includes("temporar") ||
+    message.includes("too many requests") ||
+    message.includes("rate limit") ||
+    message.includes("socket hang up") ||
+    message.includes("fetch failed") ||
+    message.includes("network")
+  );
+}
+
+function computeCollectionRetryDelayMs(attempt: number) {
+  const safeAttempt = Math.max(1, attempt);
+  const base = Math.min(12_000, 1_500 * 2 ** (safeAttempt - 1));
+  const jitter = Math.floor(Math.random() * 350);
+  return base + jitter;
+}
+
+const alertSeverityWeight: Record<UnifiedEvent["severity"], number> = {
+  critical: 40,
+  high: 30,
+  medium: 20,
+  low: 10
+};
+
+const alertDetectionWeight: Record<UnifiedEvent["detectedBy"], number> = {
+  cnpj: 30,
+  name: 20,
+  keyword: 10,
+  unknown: 0
+};
+
+const alertSourceWeight: Record<UnifiedEvent["source"], number> = {
+  session: 10,
+  api: 6,
+  email: 4
+};
+
+function computeAlertPriorityScore(event: UnifiedEvent) {
+  const timestampMs = Date.parse(event.timestamp);
+  const ageMinutes =
+    Number.isFinite(timestampMs) && timestampMs > 0
+      ? Math.max(0, Math.floor((Date.now() - timestampMs) / 60_000))
+      : 120;
+  const recencyBonus = Math.max(0, 20 - Math.min(ageMinutes, 20));
+
+  return (
+    alertSeverityWeight[event.severity] +
+    alertDetectionWeight[event.detectedBy] +
+    alertSourceWeight[event.source] +
+    recencyBonus
+  );
+}
+
+function prioritizeAlertableEvents(events: Array<UnifiedEvent & { persistedId: string }>) {
+  return [...events].sort((left, right) => {
+    const scoreDelta = computeAlertPriorityScore(right) - computeAlertPriorityScore(left);
+    if (scoreDelta !== 0) {
+      return scoreDelta;
+    }
+
+    return Date.parse(right.timestamp) - Date.parse(left.timestamp);
+  });
 }
 
 export async function listMonitoringConnections(userId: string) {
@@ -1084,21 +1206,52 @@ export async function markMonitoringEventsAsRead(input: {
 async function existsAsDuplicate(input: {
   userId: string;
   portal: string;
+  eventType: UnifiedEvent["eventType"];
   monitoringItemId?: string;
   processId?: string;
+  item?: string;
+  sourceUrl?: string;
+  externalEventId?: string;
   messageHash: string;
+  dedupHash?: string;
   timestamp: Date;
 }) {
-  const windowStart = new Date(input.timestamp.getTime() - 5_000);
-  const windowEnd = new Date(input.timestamp.getTime() + 5_000);
+  if (input.externalEventId?.trim()) {
+    const duplicateByExternalId = await prisma.monitoringEvent.findFirst({
+      where: {
+        userId: input.userId,
+        portal: input.portal,
+        eventType: typeToPrisma(input.eventType),
+        externalEventId: input.externalEventId.trim()
+      },
+      select: {
+        id: true
+      }
+    });
 
-  const duplicate = await prisma.monitoringEvent.findFirst({
+    if (duplicateByExternalId) {
+      return true;
+    }
+  }
+
+  const dedupWindowMs =
+    input.eventType === "chat" || input.eventType === "email" ? 10 * 60 * 1000 : 2 * 60 * 1000;
+  const windowStart = new Date(input.timestamp.getTime() - dedupWindowMs);
+  const windowEnd = new Date(input.timestamp.getTime() + dedupWindowMs);
+  const extraFilters = buildDuplicateExtraFilters({
+    monitoringItemId: input.monitoringItemId,
+    processId: input.processId,
+    item: input.item,
+    sourceUrl: input.sourceUrl
+  });
+
+  const duplicateByMessageHash = await prisma.monitoringEvent.findFirst({
     where: {
       userId: input.userId,
       portal: input.portal,
-      monitoringItemId: input.monitoringItemId ?? null,
-      processId: input.processId ?? null,
+      eventType: typeToPrisma(input.eventType),
       messageHash: input.messageHash,
+      AND: extraFilters,
       eventTimestamp: {
         gte: windowStart,
         lte: windowEnd
@@ -1109,7 +1262,95 @@ async function existsAsDuplicate(input: {
     }
   });
 
-  return Boolean(duplicate);
+  if (duplicateByMessageHash) {
+    return true;
+  }
+
+  if (!input.dedupHash) {
+    return false;
+  }
+
+  const hasIdentityHints = Boolean(
+    input.monitoringItemId || input.processId || input.item || input.sourceUrl
+  );
+
+  if (!hasIdentityHints) {
+    const looseWindowMs = 45 * 1000;
+    const looseWindowStart = new Date(input.timestamp.getTime() - looseWindowMs);
+    const looseWindowEnd = new Date(input.timestamp.getTime() + looseWindowMs);
+
+    const duplicateByLooseContentHash = await prisma.monitoringEvent.findFirst({
+      where: {
+        userId: input.userId,
+        portal: input.portal,
+        eventType: typeToPrisma(input.eventType),
+        dedupHash: input.dedupHash,
+        eventTimestamp: {
+          gte: looseWindowStart,
+          lte: looseWindowEnd
+        }
+      },
+      select: {
+        id: true
+      }
+    });
+
+    return Boolean(duplicateByLooseContentHash);
+  }
+
+  const duplicateByContentHash = await prisma.monitoringEvent.findFirst({
+    where: {
+      userId: input.userId,
+      portal: input.portal,
+      eventType: typeToPrisma(input.eventType),
+      dedupHash: input.dedupHash,
+      AND: extraFilters,
+      eventTimestamp: {
+        gte: windowStart,
+        lte: windowEnd
+      }
+    },
+    select: {
+      id: true
+    }
+  });
+
+  return Boolean(duplicateByContentHash);
+}
+
+function buildDuplicateExtraFilters(input: {
+  monitoringItemId?: string;
+  processId?: string;
+  item?: string;
+  sourceUrl?: string;
+}) {
+  const extraFilters: Prisma.MonitoringEventWhereInput[] = [];
+
+  if (input.monitoringItemId) {
+    extraFilters.push({
+      OR: [{ monitoringItemId: input.monitoringItemId }, { monitoringItemId: null }]
+    });
+  }
+
+  if (input.processId) {
+    extraFilters.push({
+      OR: [{ processId: input.processId }, { processId: null }]
+    });
+  }
+
+  if (input.item) {
+    extraFilters.push({
+      OR: [{ item: input.item }, { item: null }]
+    });
+  }
+
+  if (input.sourceUrl) {
+    extraFilters.push({
+      OR: [{ sourceUrl: input.sourceUrl }, { sourceUrl: null }]
+    });
+  }
+
+  return extraFilters;
 }
 
 export async function ingestMonitoringEvents(input: {
@@ -1146,15 +1387,28 @@ export async function ingestMonitoringEvents(input: {
         portal: event.portal,
         eventType: event.eventType,
         normalizedMessage,
-        processId: event.processId
+        processId: event.processId,
+        item: event.item,
+        sourceUrl: event.sourceUrl,
+        externalEventId: event.externalEventId
+      });
+      const dedupHash = computeEventContentHash({
+        portal: event.portal,
+        eventType: event.eventType,
+        normalizedMessage
       });
 
       const duplicate = await existsAsDuplicate({
         userId: input.userId,
         portal: event.portal,
+        eventType: event.eventType,
         monitoringItemId: event.monitoringItemId,
         processId: event.processId,
+        item: event.item,
+        sourceUrl: event.sourceUrl,
+        externalEventId: event.externalEventId,
         messageHash,
+        dedupHash,
         timestamp
       });
 
@@ -1175,7 +1429,7 @@ export async function ingestMonitoringEvents(input: {
           message: event.message,
           normalizedMessage,
           messageHash,
-          dedupHash: messageHash,
+          dedupHash,
           detectedCompany: event.detectedCompany,
           detectedBy: detectedByToPrisma(event.detectedBy),
           severity: severityToPrisma(event.severity),
@@ -1198,7 +1452,9 @@ export async function ingestMonitoringEvents(input: {
       });
     }
 
-    const alertable = persisted.filter((event) => event.detectedCompany);
+    const alertable = prioritizeAlertableEvents(
+      persisted.filter((event) => event.detectedCompany)
+    );
 
     if (alertable.length > 0) {
       await dispatchMonitoringAlerts({
@@ -1241,60 +1497,87 @@ async function collectByProvider(input: {
       : input.provider === "EMAIL"
         ? emailMonitoringProvider
         : sessionMonitoringProvider;
+  const maxAttempts = 3;
 
   const events: UnifiedEvent[] = [];
 
   for (const connection of input.connections) {
     const config = decryptMonitoringConfig(connection.configEncrypted);
+    const safeConnection = {
+      ...connection,
+      status:
+        connection.status === "ACTIVE" ||
+        connection.status === "PAUSED" ||
+        connection.status === "ERROR"
+          ? connection.status
+          : "ERROR"
+    };
 
-    try {
-      const safeConnection = {
-        ...connection,
-        status:
-          connection.status === "ACTIVE" ||
-          connection.status === "PAUSED" ||
-          connection.status === "ERROR"
-            ? connection.status
-            : "ERROR"
-      };
+    let collected: UnifiedEvent[] = [];
+    let lastError: unknown = null;
+    let attempts = 0;
 
-      const collected = await provider.collect({
-        user: input.user,
-        connection: safeConnection,
-        config,
-        options: {
-          maxEvents: input.maxEvents,
-          timeoutMs: serverEnv.MONITORING_ALERT_TIMEOUT_MS
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      attempts = attempt;
+      try {
+        collected = await provider.collect({
+          user: input.user,
+          connection: safeConnection,
+          config,
+          options: {
+            maxEvents: input.maxEvents,
+            timeoutMs: serverEnv.MONITORING_ALERT_TIMEOUT_MS
+          }
+        });
+        lastError = null;
+        break;
+      } catch (error) {
+        lastError = error;
+        const retryable = isRetryableCollectionError(error);
+        const shouldRetry = retryable && attempt < maxAttempts;
+
+        orchestratorLogger.warn("Monitoring provider collection attempt failed.", {
+          provider: input.provider,
+          portal: connection.portal,
+          attempt,
+          maxAttempts,
+          retryable,
+          error
+        });
+
+        if (!shouldRetry) {
+          break;
         }
-      });
 
-      events.push(...collected);
-
-      await prisma.monitoringConnection.update({
-        where: {
-          id: connection.id
-        },
-        data: {
-          lastSyncAt: new Date(),
-          lastError: null
-        }
-      });
-    } catch (error) {
-      orchestratorLogger.warn("Monitoring provider collection failed.", {
-        provider: input.provider,
-        portal: connection.portal,
-        error
-      });
-
-      await prisma.monitoringConnection.update({
-        where: {
-          id: connection.id
-        },
-        data: {
-          lastError: error instanceof Error ? error.message.slice(0, 400) : "Falha desconhecida"
-        }
-      });
+        await wait(computeCollectionRetryDelayMs(attempt));
+      }
     }
+
+    if (lastError) {
+      await prisma.monitoringConnection.update({
+        where: {
+          id: connection.id
+        },
+        data: {
+          lastError:
+            `[attempts:${attempts}] ` +
+            (lastError instanceof Error ? lastError.message.slice(0, 360) : "Falha desconhecida")
+        }
+      });
+      continue;
+    }
+
+    events.push(...collected);
+
+    await prisma.monitoringConnection.update({
+      where: {
+        id: connection.id
+      },
+      data: {
+        lastSyncAt: new Date(),
+        lastError: null
+      }
+    });
   }
 
   return events;
@@ -1330,8 +1613,9 @@ function adaptivePollDelayMs(input: {
 
   const maxSessionSensitiveDelayMs = 90 * 1000;
 
-  if (input.failureCount >= 3) {
-    const base = 5 * 60 * 1000;
+  if (input.failureCount >= 1) {
+    const exponent = Math.min(input.failureCount - 1, 6);
+    const base = Math.min(30 * 60 * 1000, 30 * 1000 * 2 ** exponent);
     return isSessionSensitivePortal ? Math.min(base, maxSessionSensitiveDelayMs) : base;
   }
 
@@ -1555,6 +1839,13 @@ async function pollActiveMonitoringItems(input: {
         }
       });
     } catch (error) {
+      const nextDelayMs = adaptivePollDelayMs({
+        portal: item.portal,
+        severity: item.severity,
+        failureCount: item.failureCount + 1,
+        noChangeCycles: item.noChangeCycles
+      });
+
       await prisma.monitoringItem.update({
         where: { id: item.id },
         data: {
@@ -1562,7 +1853,7 @@ async function pollActiveMonitoringItems(input: {
           failureCount: {
             increment: 1
           },
-          nextPollAt: new Date(Date.now() + 5 * 60 * 1000)
+          nextPollAt: new Date(Date.now() + nextDelayMs)
         }
       });
 
@@ -1575,6 +1866,14 @@ async function pollActiveMonitoringItems(input: {
           errorCode: "POLL_ERROR",
           errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Falha desconhecida"
         }
+      });
+
+      orchestratorLogger.warn("Monitoring item polling failed.", {
+        userId: input.userId,
+        itemId: item.id,
+        portal: item.portal,
+        nextDelayMs,
+        error
       });
     }
   }

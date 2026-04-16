@@ -27,7 +27,7 @@ const quickPromptsByMode: Record<
     OPPORTUNITY_SCOUT: [
       "Faca uma analise do edital e gere checklist de documentos necessarios para participar.",
       "Quais riscos e pendencias podem impedir a entrada no certame?",
-      "Me entregue os proximos passos para entrar com seguranca nesta oportunidade."
+      "Me entregue os proximos passos para entrar com seguranca nesta licitacao."
     ]
   },
   proposal: {
@@ -37,7 +37,7 @@ const quickPromptsByMode: Record<
       "Estruture uma proposta executiva com foco em aderencia tecnica e documental."
     ],
     OPPORTUNITY_SCOUT: [
-      "Monte uma minuta de proposta comercial e tecnica para participar desta oportunidade.",
+      "Monte uma minuta de proposta comercial e tecnica para participar desta licitacao.",
       "Gere um rascunho de proposta com escopo, riscos, prazos e checklist documental.",
       "Prepare uma estrutura de proposta pronta para revisao interna antes do envio."
     ]

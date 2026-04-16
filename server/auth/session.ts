@@ -1,14 +1,17 @@
 import { createHash, randomBytes } from "crypto";
 import { isIP } from "node:net";
-import type { User } from "@prisma/client";
+import type { Prisma, User } from "@prisma/client";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { ensureUserSubscription } from "@/server/billing/plan-service";
+import { buildPublicSiteUrl } from "@/server/auth/auth-url";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { ensureUserSubscription } from "@/server/billing/plan-service";
+import { sendEmail } from "@/server/notifications/email/email-service";
+import { isUserBlocked } from "@/server/admin/admin-access-service";
 
 const authLogger = logger.child({
   scope: "auth-session"
@@ -16,9 +19,22 @@ const authLogger = logger.child({
 
 export const AUTH_COOKIE_NAME = "licitacheck_session";
 const MAX_ACTIVE_SESSIONS_PER_USER = 5;
+const ACCOUNT_SESSION_LIST_LIMIT_DEFAULT = 12;
+const ACCOUNT_SESSION_LIST_LIMIT_MAX = 30;
+const SESSION_ALERT_MAX_FIELD_LENGTH = 512;
+const TRIAL_EXPIRED_REDIRECT_PATH = "/pricing?reason=trial-expired";
 
 export type AuthenticatedUser = User & {
   subscription: Awaited<ReturnType<typeof ensureUserSubscription>>;
+};
+
+export type AccountSessionItem = {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  isCurrent: boolean;
 };
 
 function hashSessionToken(token: string) {
@@ -81,6 +97,185 @@ async function pruneUserSessions(userId: string) {
   }
 }
 
+function trimSessionField(value: string | null | undefined) {
+  const normalized = value?.trim();
+  return normalized ? normalized.slice(0, SESSION_ALERT_MAX_FIELD_LENGTH) : null;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function buildSessionFingerprintWhere(input: {
+  userAgent: string | null;
+  ipAddress: string | null;
+}): Prisma.UserSessionWhereInput | null {
+  if (input.userAgent && input.ipAddress) {
+    return {
+      userAgent: input.userAgent,
+      ipAddress: input.ipAddress
+    };
+  }
+
+  if (input.userAgent) {
+    return {
+      userAgent: input.userAgent
+    };
+  }
+
+  if (input.ipAddress) {
+    return {
+      ipAddress: input.ipAddress
+    };
+  }
+
+  return null;
+}
+
+function formatDateTimeLabel(value: Date) {
+  return value.toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short"
+  });
+}
+
+function isTrialExpired(user: AuthenticatedUser, now = new Date()) {
+  return (
+    user.role !== "ADMIN" &&
+    user.subscription.plan.key === "FREE_TRIAL" &&
+    user.subscription.currentPeriodEnd <= now
+  );
+}
+
+function resolveRequestPathname(request: Request) {
+  try {
+    return new URL(request.url).pathname;
+  } catch {
+    return "";
+  }
+}
+
+function isTrialExpiredApiBypassPath(pathname: string) {
+  return pathname === "/api/billing/checkout";
+}
+
+async function sendNewSessionAlert(input: {
+  userId: string;
+  sessionId: string;
+  createdAt: Date;
+  expiresAt: Date;
+  userAgent: string | null;
+  ipAddress: string | null;
+}) {
+  if (!serverEnv.AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED) {
+    return;
+  }
+
+  const fingerprint = buildSessionFingerprintWhere({
+    userAgent: trimSessionField(input.userAgent),
+    ipAddress: trimSessionField(input.ipAddress)
+  });
+
+  if (!fingerprint) {
+    return;
+  }
+
+  const lookbackStart = new Date();
+  lookbackStart.setDate(
+    lookbackStart.getDate() - serverEnv.AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS
+  );
+
+  const knownSession = await prisma.userSession.findFirst({
+    where: {
+      userId: input.userId,
+      id: {
+        not: input.sessionId
+      },
+      createdAt: {
+        gte: lookbackStart
+      },
+      ...fingerprint
+    },
+    select: {
+      id: true
+    }
+  });
+
+  if (knownSession) {
+    return;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: {
+      id: input.userId
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      emailVerifiedAt: true
+    }
+  });
+
+  if (!user?.email || !user.emailVerifiedAt) {
+    return;
+  }
+
+  const accountUrl = buildPublicSiteUrl("/account");
+  const createdAtText = formatDateTimeLabel(input.createdAt);
+  const expiresAtText = formatDateTimeLabel(input.expiresAt);
+  const userAgentLabel = trimSessionField(input.userAgent) ?? "Não informado";
+  const ipLabel = trimSessionField(input.ipAddress) ?? "Não informado";
+
+  const safeName = escapeHtml(user.name);
+  const safeAccountUrl = escapeHtml(accountUrl);
+  const safeCreatedAt = escapeHtml(createdAtText);
+  const safeExpiresAt = escapeHtml(expiresAtText);
+  const safeUserAgent = escapeHtml(userAgentLabel);
+  const safeIp = escapeHtml(ipLabel);
+
+  await sendEmail({
+    to: user.email,
+    subject: "Novo acesso à sua conta LicitaCheck",
+    text: [
+      `Olá, ${user.name}.`,
+      "",
+      "Detectamos um novo acesso à sua conta LicitaCheck.",
+      `Data/hora: ${createdAtText}`,
+      `IP: ${ipLabel}`,
+      `Dispositivo: ${userAgentLabel}`,
+      `Sessão válida até: ${expiresAtText}`,
+      "",
+      "Se foi você, nenhuma ação é necessária.",
+      `Se não reconhece este acesso, altere sua senha e encerre sessões em ${accountUrl}.`
+    ].join("\n"),
+    html: `
+      <div style="font-family:Arial,sans-serif;color:#0f172a;line-height:1.6">
+        <h2 style="margin-bottom:8px">Novo acesso detectado</h2>
+        <p>Olá, ${safeName}.</p>
+        <p>Detectamos um novo acesso à sua conta LicitaCheck.</p>
+        <p><strong>Data/hora:</strong> ${safeCreatedAt}<br/>
+        <strong>IP:</strong> ${safeIp}<br/>
+        <strong>Dispositivo:</strong> ${safeUserAgent}<br/>
+        <strong>Sessão válida até:</strong> ${safeExpiresAt}</p>
+        <p>Se foi você, nenhuma ação é necessária.</p>
+        <p>Se não reconhece este acesso, altere sua senha e encerre sessões ativas:</p>
+        <p><a href="${safeAccountUrl}" style="color:#2563eb">${safeAccountUrl}</a></p>
+      </div>
+    `
+  });
+
+  authLogger.info("Sent new session access alert e-mail.", {
+    userId: user.id,
+    sessionId: input.sessionId
+  });
+}
+
 async function findUserFromToken(token: string | null) {
   if (!token) {
     return null;
@@ -123,6 +318,18 @@ async function findUserFromToken(token: string | null) {
     return null;
   }
 
+  if (await isUserBlocked(session.user.id)) {
+    await prisma.userSession
+      .delete({
+        where: {
+          id: session.id
+        }
+      })
+      .catch(() => undefined);
+
+    return null;
+  }
+
   const subscription = await ensureUserSubscription(session.user.id);
 
   return {
@@ -138,17 +345,38 @@ export async function createUserSession(input: {
 }) {
   const rawToken = randomBytes(32).toString("hex");
   const expiresAt = buildExpiryDate();
+  const normalizedUserAgent = trimSessionField(input.userAgent);
+  const normalizedIpAddress = trimSessionField(input.ipAddress);
 
   await pruneUserSessions(input.userId);
 
-  await prisma.userSession.create({
+  const createdSession = await prisma.userSession.create({
     data: {
       userId: input.userId,
       tokenHash: hashSessionToken(rawToken),
       expiresAt,
-      userAgent: input.userAgent ?? null,
-      ipAddress: input.ipAddress ?? null
+      userAgent: normalizedUserAgent,
+      ipAddress: normalizedIpAddress
+    },
+    select: {
+      id: true,
+      createdAt: true
     }
+  });
+
+  void sendNewSessionAlert({
+    userId: input.userId,
+    sessionId: createdSession.id,
+    createdAt: createdSession.createdAt,
+    expiresAt,
+    userAgent: normalizedUserAgent,
+    ipAddress: normalizedIpAddress
+  }).catch((error) => {
+    authLogger.warn("Failed to send new session access alert.", {
+      userId: input.userId,
+      sessionId: createdSession.id,
+      error
+    });
   });
 
   return {
@@ -166,6 +394,7 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
     secure: serverEnv.NODE_ENV === "production",
     expires: expiresAt,
     path: "/",
+    domain: serverEnv.authCookieDomain,
     priority: "high"
   });
 }
@@ -191,6 +420,10 @@ export async function requireCurrentUser() {
     redirect("/login");
   }
 
+  if (isTrialExpired(user)) {
+    redirect(TRIAL_EXPIRED_REDIRECT_PATH);
+  }
+
   return user;
 }
 
@@ -212,6 +445,19 @@ export async function requireCurrentUserForApi(request: Request) {
       message: "Sessão inválida ou expirada.",
       code: "UNAUTHORIZED",
       statusCode: 401
+    });
+  }
+
+  const pathname = resolveRequestPathname(request);
+  if (isTrialExpired(user) && !isTrialExpiredApiBypassPath(pathname)) {
+    throw new AppError({
+      message: "Seu teste gratuito de 7 dias expirou. Escolha um plano para continuar.",
+      code: "TRIAL_EXPIRED",
+      statusCode: 403,
+      exposeMessage: true,
+      details: {
+        redirectTo: TRIAL_EXPIRED_REDIRECT_PATH
+      }
     });
   }
 
@@ -249,6 +495,131 @@ export async function destroySessionFromRequest(request: Request) {
     .catch((error) => {
       authLogger.warn("Failed to destroy user session.", { error });
     });
+}
+
+export function resolveCurrentSessionTokenHashFromRequest(request: Request) {
+  const cookieHeader = request.headers.get("cookie");
+  const token = getCookieValue(cookieHeader, AUTH_COOKIE_NAME);
+  return token ? hashSessionToken(token) : null;
+}
+
+function clampInt(value: number | undefined, min: number, max: number, fallback: number) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return fallback;
+  }
+
+  return Math.max(min, Math.min(max, Math.trunc(value)));
+}
+
+export async function listAccountSessions(input: {
+  userId: string;
+  request: Request;
+  limit?: number;
+}): Promise<AccountSessionItem[]> {
+  const limit = clampInt(
+    input.limit,
+    1,
+    ACCOUNT_SESSION_LIST_LIMIT_MAX,
+    ACCOUNT_SESSION_LIST_LIMIT_DEFAULT
+  );
+  const now = new Date();
+  const currentTokenHash = resolveCurrentSessionTokenHashFromRequest(input.request);
+
+  await prisma.userSession.deleteMany({
+    where: {
+      userId: input.userId,
+      expiresAt: {
+        lte: now
+      }
+    }
+  });
+
+  const sessions = await prisma.userSession.findMany({
+    where: {
+      userId: input.userId
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    take: limit,
+    select: {
+      id: true,
+      createdAt: true,
+      expiresAt: true,
+      userAgent: true,
+      ipAddress: true,
+      tokenHash: true
+    }
+  });
+
+  return sessions.map((session) => ({
+    id: session.id,
+    createdAt: session.createdAt.toISOString(),
+    expiresAt: session.expiresAt.toISOString(),
+    userAgent: session.userAgent ?? null,
+    ipAddress: session.ipAddress ?? null,
+    isCurrent: currentTokenHash != null && session.tokenHash === currentTokenHash
+  }));
+}
+
+export async function revokeAccountSession(input: {
+  userId: string;
+  sessionId: string;
+  request: Request;
+}) {
+  const currentTokenHash = resolveCurrentSessionTokenHashFromRequest(input.request);
+  const session = await prisma.userSession.findFirst({
+    where: {
+      id: input.sessionId,
+      userId: input.userId
+    },
+    select: {
+      id: true,
+      tokenHash: true
+    }
+  });
+
+  if (!session) {
+    throw new AppError({
+      message: "Sessao nao encontrada para esta conta.",
+      code: "SESSION_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  await prisma.userSession.delete({
+    where: {
+      id: session.id
+    }
+  });
+
+  return {
+    revokedCurrent: currentTokenHash != null && session.tokenHash === currentTokenHash
+  };
+}
+
+export async function revokeOtherAccountSessions(input: {
+  userId: string;
+  request: Request;
+}) {
+  const currentTokenHash = resolveCurrentSessionTokenHashFromRequest(input.request);
+  const result = await prisma.userSession.deleteMany({
+    where: {
+      userId: input.userId,
+      ...(currentTokenHash
+        ? {
+            tokenHash: {
+              not: currentTokenHash
+            }
+          }
+        : {})
+    }
+  });
+
+  return {
+    revokedCount: result.count
+  };
 }
 
 export async function getRequestMetadata() {

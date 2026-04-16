@@ -23,7 +23,7 @@ export type OpportunityIntakeMetadata = {
   inferredObject: string | null;
 };
 
-const DEFAULT_CASE_NAME = "Leitura automatica de oportunidade";
+const DEFAULT_CASE_NAME = "Leitura automatica de edital";
 const DEFAULT_AGENCY = "Orgao em identificacao";
 const DEFAULT_EDITAL_NUMBER = "Em identificacao";
 const DERIVED_CASE_PREFIX_PATTERN = /^(participacao|leitura|oportunidade)\b/i;
@@ -225,7 +225,7 @@ function deriveCaseName(input: {
   }
 
   if (input.inferredEditalNumber) {
-    return `Oportunidade ${input.inferredEditalNumber}`.slice(0, 160);
+    return `Edital ${input.inferredEditalNumber}`.slice(0, 160);
   }
 
   const fileStem = input.fileNames

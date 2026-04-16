@@ -13,9 +13,9 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} | SaaS para auditoria de licitações`,
+  title: `${APP_NAME} | Inteligência em Licitações`,
   description:
-    "SaaS para verificação de competidores por CNPJ, auditoria documental e relatórios de conformidade em licitações públicas."
+    "Encontre editais, valide documentos de habilitação, analise itens e monitore licitações para atuar com mais segurança em compras públicas."
 };
 
 export default function RootLayout({

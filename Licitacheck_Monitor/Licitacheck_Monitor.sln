@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Licitacheck_Monitor", "Licitacheck_Monitor.csproj", "{BBA8BF79-B125-8045-D1C2-0DF574CA0396}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BBA8BF79-B125-8045-D1C2-0DF574CA0396}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BBA8BF79-B125-8045-D1C2-0DF574CA0396}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BBA8BF79-B125-8045-D1C2-0DF574CA0396}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BBA8BF79-B125-8045-D1C2-0DF574CA0396}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {0119FA41-76BA-4FCD-B06F-365032426522}
+	EndGlobalSection
+EndGlobal

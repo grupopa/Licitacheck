@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { FileText } from "lucide-react";
@@ -6,6 +6,7 @@ import { FileText } from "lucide-react";
 import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
+import { OpportunityBidStrategyPanel } from "@/components/opportunities/opportunity-bid-strategy-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
 import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -60,19 +61,17 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
   );
 
   return (
-    <Tabs defaultValue="assistant" className="space-y-4">
+    <Tabs defaultValue="summary" className="space-y-4">
       <TabsList className="sticky top-[88px] z-10">
-        <TabsTrigger value="assistant">Assistente</TabsTrigger>
-        <TabsTrigger value="overview">Visao geral</TabsTrigger>
-        <TabsTrigger value="documents">Documentos</TabsTrigger>
-        <TabsTrigger value="requirements">Requisitos</TabsTrigger>
-        <TabsTrigger value="qualification">Habilitacao</TabsTrigger>
+        <TabsTrigger value="summary">Resumo</TabsTrigger>
+        <TabsTrigger value="checklist">Checklist</TabsTrigger>
         <TabsTrigger value="strategy">Estrategia</TabsTrigger>
+        <TabsTrigger value="execution">Execucao</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="overview" className="space-y-4">
+      <TabsContent value="summary" className="space-y-4">
         <TabHeader
-          title="Resumo da oportunidade"
+          title="Resumo da licitacao"
           description="Leitura consolidada de escopo, risco e mercado para apoiar a decisao."
         />
 
@@ -92,7 +91,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               ) : (
                 <div className="mt-3 space-y-3">
                   {items.slice(0, 8).map((item, index) => (
-                    <article key={`${item.itemLabel}-${index}`} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                    <article
+                      key={`${item.itemLabel}-${index}`}
+                      className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                    >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <span className="inline-flex rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB]">
@@ -122,7 +124,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               ) : (
                 <div className="mt-3 space-y-3">
                   {pricingInsights.slice(0, 6).map((insight, index) => (
-                    <article key={`${insight.itemTitle}-${index}`} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                    <article
+                      key={`${insight.itemTitle}-${index}`}
+                      className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                    >
                       <p className="text-sm font-semibold text-[#0B0F1A]">{insight.itemTitle}</p>
                       <p className="mt-1 text-sm text-[#475467]">{insight.familyLabel}</p>
                       <div className="mt-3 grid gap-2 sm:grid-cols-3">
@@ -178,10 +183,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                 <InfoRow label="Qualificacao tecnica" value={String(technicalRequirementCount)} />
                 <InfoRow label="Regularidade fiscal" value={String(fiscalRequirementCount)} />
                 <InfoRow label="Declaracoes" value={String(declarationRequirementCount)} />
-                <InfoRow
-                  label="Revisao manual"
-                  value={String(complianceCounts.MANUAL_REVIEW)}
-                />
+                <InfoRow label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
               </div>
             </section>
 
@@ -193,13 +195,78 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               </p>
               <Button asChild variant="outline" className="mt-3 w-full border-[#E5E7EB]">
                 <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
-                  Abrir relatorio da oportunidade
+                  Abrir relatorio da licitacao
                   <FileText className="h-4 w-4" />
                 </Link>
               </Button>
             </section>
           </div>
         </div>
+      </TabsContent>
+
+      <TabsContent value="checklist" className="space-y-4">
+        <TabHeader
+          title="Checklist e habilitacao"
+          description="Checklist do edital e comparacao direta com os documentos enviados."
+        />
+
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Qualificacao tecnica" value={String(technicalRequirementCount)} />
+          <StatTile label="Regularidade fiscal" value={String(fiscalRequirementCount)} />
+          <StatTile label="Declaracoes" value={String(declarationRequirementCount)} />
+          <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
+        </div>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos extraidos</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Checklist de obrigacoes do edital com possibilidade de ajuste manual.
+            </p>
+          </div>
+          <RequirementsPanel analysis={analysis} />
+        </section>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Matriz de habilitacao</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Comparacao entre exigencias e documentos de habilitacao enviados.
+            </p>
+          </div>
+          {qualificationChecklistOnly ? (
+            <EmptyPanel text="Nenhum documento de habilitacao enviado ainda. Faca upload para liberar a matriz." />
+          ) : (
+            <CompliancePanel analysis={analysis} />
+          )}
+        </section>
+      </TabsContent>
+
+      <TabsContent value="strategy" className="space-y-4">
+        <TabHeader
+          title="Estrategia comercial"
+          description="Encaminhamentos, pontos de atencao e apoio do assistente para decidir a entrada."
+        />
+
+        <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <h3 className="text-base font-semibold text-[#0B0F1A]">Plano de estrategia</h3>
+          {strategyActions.length === 0 ? (
+            <div className="mt-3">
+              <EmptyPanel text="Nenhuma acao estrategica sugerida nesta rodada." />
+            </div>
+          ) : (
+            <div className="mt-3 space-y-2">
+              {strategyActions.map((action, index) => (
+                <div
+                  key={`${action}-${index}`}
+                  className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                >
+                  {action}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
           <h3 className="text-base font-semibold text-[#0B0F1A]">Pontos de atencao</h3>
@@ -226,63 +293,43 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             </div>
           </div>
         </section>
-      </TabsContent>
 
-      <TabsContent value="documents" className="space-y-4">
-        <TabHeader
-          title="Documentos da oportunidade"
-          description="Upload e revisao dos arquivos utilizados na leitura."
-        />
-        <DocumentsPanel analysis={analysis} />
-      </TabsContent>
-
-      <TabsContent value="requirements" className="space-y-4">
-        <TabHeader
-          title="Requisitos extraidos"
-          description="Checklist de obrigacoes do edital com possibilidade de ajuste manual."
-        />
-        <RequirementsPanel analysis={analysis} />
-      </TabsContent>
-
-      <TabsContent value="qualification" className="space-y-4">
-        <TabHeader
-          title="Matriz de habilitacao"
-          description="Comparacao entre requisitos e documentos de habilitacao enviados."
-        />
-        {qualificationChecklistOnly ? (
-          <EmptyPanel text="Nenhum documento de habilitação enviado ainda. Faça upload para liberar a matriz." />
-        ) : (
-          <CompliancePanel analysis={analysis} />
-        )}
-      </TabsContent>
-
-      <TabsContent value="strategy" className="space-y-4">
-        <TabHeader
-          title="Plano de estrategia"
-          description="Encaminhamentos para participacao, esclarecimento e impugnacao."
-        />
-        {strategyActions.length === 0 ? (
-          <EmptyPanel text="Nenhuma acao estrategica sugerida nesta rodada." />
-        ) : (
-          <div className="space-y-2">
-            {strategyActions.map((action, index) => (
-              <div
-                key={`${action}-${index}`}
-                className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 text-sm text-[#475467]"
-              >
-                {action}
-              </div>
-            ))}
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente IA</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Faca perguntas com contexto dos documentos para resposta objetiva de decisao.
+            </p>
           </div>
-        )}
+          <AnalysisChatPanel analysisId={analysis.id} />
+        </section>
       </TabsContent>
 
-      <TabsContent value="assistant" className="space-y-4">
+      <TabsContent value="execution" className="space-y-4">
         <TabHeader
-          title="Assistente IA"
-          description="Faça perguntas com contexto dos documentos para resposta objetiva de decisao."
+          title="Execucao da licitacao"
+          description="Documentos usados na leitura e configuracao da fase de lances em um unico lugar."
         />
-        <AnalysisChatPanel analysisId={analysis.id} />
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Documentos da licitacao</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Upload e revisao dos arquivos utilizados na leitura.
+            </p>
+          </div>
+          <DocumentsPanel analysis={analysis} />
+        </section>
+
+        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+          <div>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Lance automatico com guardrails</h3>
+            <p className="mt-1 text-sm text-[#475467]">
+              Configure piso, teto, stop-loss e simulacao antes de operar no modo live.
+            </p>
+          </div>
+          <OpportunityBidStrategyPanel analysisId={analysis.id} />
+        </section>
       </TabsContent>
     </Tabs>
   );
@@ -437,4 +484,3 @@ function mapExecutiveStatusLabel(
 function hasComparableMarketInsight(insight: PricingInsightView) {
   return insight.referenceCount > 0 || insight.averageUnitPriceCents != null;
 }
-

@@ -1,6 +1,10 @@
 import type { PublicSourceCheck } from "@prisma/client";
 
 import type { ReportSnapshot } from "@/lib/report-snapshot";
+import {
+  analyzeProcurementObject,
+  buildOpportunitySectionAnalyses
+} from "@/server/services/opportunity/opportunity-document-intelligence";
 import type { AnalysisDetail } from "@/types/domain";
 
 const warningMissingRequiredDocument = "Missing required document.";
@@ -70,6 +74,76 @@ function readStringList(value: unknown) {
   return readJsonArray(value)
     .map((item) => (typeof item === "string" ? item.trim() : ""))
     .filter(Boolean);
+}
+
+function buildOpportunitySourceText(analysis: AnalysisDetail) {
+  const bucketPriority = ["EDITAL", "TERMO_REFERENCIA"] as const;
+
+  return analysis.uploadedDocuments
+    .filter(
+      (document) => document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
+    )
+    .sort(
+      (left, right) =>
+        bucketPriority.indexOf(left.bucket === "EDITAL" ? "EDITAL" : "TERMO_REFERENCIA") -
+        bucketPriority.indexOf(right.bucket === "EDITAL" ? "EDITAL" : "TERMO_REFERENCIA")
+    )
+    .map((document) => document.extractedText?.trim() ?? "")
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function readOpportunityItemSignals(value: unknown) {
+  return readJsonArray(value)
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      return {
+        itemLabel: typeof record.itemLabel === "string" ? record.itemLabel.trim() : "Item",
+        itemDescription:
+          typeof record.itemDescription === "string"
+            ? record.itemDescription.trim()
+            : "Descricao nao informada",
+        quantity: typeof record.quantity === "number" ? record.quantity : null,
+        unit: typeof record.unit === "string" ? record.unit.trim() || null : null,
+        confidence: typeof record.confidence === "number" ? record.confidence : 0.5
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
+}
+
+function readOpportunityFindings(value: unknown) {
+  return readJsonArray(value)
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const title = typeof record.title === "string" ? record.title.trim() : "";
+      const description = typeof record.description === "string" ? record.description.trim() : "";
+      const suggestedAction =
+        typeof record.suggestedAction === "string" ? record.suggestedAction.trim() : "";
+      const legalBasis = typeof record.legalBasis === "string" ? record.legalBasis.trim() : "";
+      const severity: "attention" | "critical" =
+        record.severity === "critical" ? "critical" : "attention";
+
+      if (!title || !description) {
+        return null;
+      }
+
+      return {
+        title,
+        description,
+        severity,
+        suggestedAction,
+        legalBasis
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
 }
 
 const brlFormatter = new Intl.NumberFormat("pt-BR", {
@@ -157,15 +231,54 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
 
   if (analysis.kind === "OPPORTUNITY_SCOUT") {
     const opportunity = analysis.opportunityAssessment;
+    const sourceText = buildOpportunitySourceText(analysis);
     const clarificationTitles = opportunity
       ? readFindingTitles(opportunity.clarificationPoints)
       : [];
     const impugnationTitles = opportunity
       ? readFindingTitles(opportunity.impugnationPoints)
       : [];
+    const opportunityItems = opportunity ? readOpportunityItemSignals(opportunity.itemsSnapshot) : [];
+    const clarificationFindings = opportunity
+      ? readOpportunityFindings(opportunity.clarificationPoints)
+      : [];
+    const impugnationFindings = opportunity
+      ? readOpportunityFindings(opportunity.impugnationPoints)
+      : [];
+    const objectDiagnostics = opportunity?.procurementObject
+      ? analyzeProcurementObject({
+          procurementObject: opportunity.procurementObject,
+          combinedText: sourceText,
+          items: opportunityItems
+        })
+      : null;
+    const sectionAnalyses =
+      opportunity && objectDiagnostics
+        ? buildOpportunitySectionAnalyses({
+            combinedText: sourceText,
+            procurementObject: opportunity.procurementObject ?? "Objeto nao estruturado",
+            procurementContext: opportunity.procurementContext ?? null,
+            objectDiagnostics,
+            items: opportunityItems,
+            requirements: analysis.extractedRequirements.map((requirement) => ({
+              title: requirement.title,
+              category: requirement.category
+            })),
+            clarificationPoints: clarificationFindings,
+            impugnationPoints: impugnationFindings,
+            competitionLevel: opportunity.competitionLevel,
+            competitionSummary:
+              opportunity.competitionSummary ??
+              "Competitividade ainda dependente de consolidacao adicional.",
+            pricingInsightsCount: readJsonArray(opportunity.pricingInsights).length
+          })
+        : [];
     const criticalFindings = [
       ...impugnationTitles,
-      ...clarificationTitles.filter((item) => !impugnationTitles.includes(item))
+      ...clarificationTitles.filter((item) => !impugnationTitles.includes(item)),
+      ...(objectDiagnostics?.readabilityLevel === "LOW"
+        ? objectDiagnostics.risks.map((risk) => `Objeto com baixa legibilidade: ${risk}`)
+        : [])
     ];
     const itemHighlights = opportunity ? readItemHighlights(opportunity.itemsSnapshot) : [];
     const itemsCount = opportunity ? readJsonArray(opportunity.itemsSnapshot).length : 0;
@@ -177,6 +290,9 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           opportunity.procurementObject
             ? `Objeto em leitura comercial: ${opportunity.procurementObject}.`
             : "Objeto da contratacao ainda nao estruturado com confianca suficiente.",
+          objectDiagnostics
+            ? `Legibilidade do objeto em nivel ${objectDiagnostics.readabilityLevel.toLowerCase()} com score ${objectDiagnostics.clarityScore}/100.`
+            : "Legibilidade do objeto ainda depende de consolidacao adicional.",
           opportunity.executiveStatus
             ? `Status executivo ${opportunity.executiveStatus === "PRIORIZAR" ? "priorizar" : opportunity.executiveStatus === "ENTRAR_COM_CAUTELA" ? "entrar com cautela" : "nao priorizar"}.`
             : "Status executivo ainda nao consolidado.",
@@ -195,6 +311,9 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           itemsCount > 0
             ? `${itemsCount} item(ns) estruturados para apoio da decisao.`
             : "Itens estruturados ainda nao consolidados.",
+          sectionAnalyses.length > 0
+            ? `${sectionAnalyses.length} bloco(s) de leitura estruturada reforcam objeto, prazos, habilitacao e risco.`
+            : "A leitura por secoes ainda depende de contexto adicional do edital.",
           clarificationTitles.length > 0
             ? `${clarificationTitles.length} ponto(s) merecem pedido de esclarecimento antes de fechar a proposta.`
             : "Nao surgiram pontos fortes de esclarecimento alem da revisao operacional padrao.",
@@ -205,7 +324,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             ? `${statusCounts.NON_COMPLIANT} item(ns) da habilitacao apresentam possivel inconsistencia e ${statusCounts.MANUAL_REVIEW} dependem de revisao manual.`
             : "A habilitacao abaixo esta em modo checklist: os documentos exigidos foram mapeados, mas ainda nao houve envio documental para auditoria comparativa."
         ].join(" ")
-      : "Envie edital e termo de referencia para estruturar objeto, itens, mercado, habilitacao e leitura estrategica da oportunidade.";
+      : "Envie edital e termo de referencia para estruturar objeto, itens, mercado, habilitacao e leitura estrategica da licitacao.";
 
     return {
       reportKind: "OPPORTUNITY_SCOUT",
@@ -237,9 +356,16 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             itemsCount,
             itemHighlights,
             pricingHighlights: readPricingHighlights(opportunity.pricingInsights),
+            objectDiagnostics: objectDiagnostics ?? undefined,
+            sectionAnalyses,
             clarificationTitles,
             impugnationTitles,
-            strategyActions: readStringList(opportunity.strategyActions),
+            strategyActions: [
+              ...new Set([
+                ...readStringList(opportunity.strategyActions),
+                ...(objectDiagnostics?.recommendedActions ?? [])
+              ])
+            ],
             requiredDocumentHighlights: readStringList(opportunity.requiredDocumentHighlights)
           }
         : {
@@ -257,6 +383,8 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             itemsCount: null,
             itemHighlights: [],
             pricingHighlights: [],
+            objectDiagnostics: undefined,
+            sectionAnalyses: [],
             clarificationTitles: [],
             impugnationTitles: [],
             strategyActions: [],

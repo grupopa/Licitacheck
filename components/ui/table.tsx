@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 export function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <table
-      className={cn("w-full caption-bottom text-sm text-slate-700", className)}
+      className={cn("w-full caption-bottom text-sm text-foreground", className)}
       {...props}
     />
   );
@@ -29,7 +29,7 @@ export function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       className={cn(
-        "border-b border-border/60 transition-colors hover:bg-slate-50/80",
+        "border-b border-border/60 transition-colors hover:bg-secondary/50",
         className
       )}
       {...props}

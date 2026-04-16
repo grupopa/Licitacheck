@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
+import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -26,6 +27,7 @@ import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
+import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-center-service";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +55,10 @@ export default async function AnalysisDetailPage({ params }: Params) {
   }
 
   const analysis = serializeAnalysisDetail(detail);
+  const qualificationReadiness = await getQualificationReadinessByAnalysis({
+    userId: user.id,
+    analysisId: analysis.id
+  }).catch(() => null);
   const company = analysis.companyCheck;
 
   const warningSources = analysis.publicSourceChecks.filter(
@@ -243,6 +249,8 @@ export default async function AnalysisDetailPage({ params }: Params) {
         </div>
 
         <div className="space-y-4">
+          <QualificationReadinessCard readiness={qualificationReadiness} />
+
           <SectionCard
             title="Painel de risco"
             subtitle="Indicadores centrais para revisar o caso."

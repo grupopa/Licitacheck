@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
@@ -59,7 +59,7 @@ type SiteSettings = {
   marketingHeroSubtitle?: string;
   pricingFootnote?: string;
   marketingHighlights?: string[];
-  aiProvider?: "ollama" | "gemini" | "groq";
+  aiProvider?: "ollama" | "gemini" | "groq" | "openai";
 };
 
 type RadarMetrics = {
@@ -89,6 +89,61 @@ type RadarMetrics = {
   }>;
 };
 
+type MonitoringMetrics = {
+  windowDays: number;
+  totalEvents: number;
+  highSeverityEvents: number;
+  unreadEvents: number;
+  deliveredSent: number;
+  deliveredFailed: number;
+  deliveryFailureRatePercent: number;
+  channelBreakdown: Array<{
+    channel: "INAPP" | "EMAIL" | "WHATSAPP";
+    sent: number;
+    failed: number;
+    failureRatePercent: number;
+  }>;
+};
+
+type DocumentValidityMetrics = {
+  windowDays: number;
+  expiredCount: number;
+  expiringSoonCount: number;
+  totalAlerts: number;
+  affectedUsers: number;
+  dispatchToday: {
+    sentUsers: number;
+    reengagementUsers: number;
+    affectedUsers: number;
+    coveragePercent: number;
+  };
+  planBreakdown: Array<{
+    planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
+    affectedUsers: number;
+    expiredUsers: number;
+    expiringSoonUsers: number;
+    sentTodayUsers: number;
+    reengagementTodayUsers: number;
+    sendCoveragePercent: number;
+  }>;
+  issues: Array<{
+    uploadedDocumentId: string;
+    analysisId: string;
+    analysisKind: string;
+    caseName: string;
+    agency: string;
+    originalName: string;
+    category: string;
+    expiryDate: string;
+    status: "EXPIRED" | "EXPIRING_SOON";
+    daysUntilExpiry: number;
+    userId: string;
+    userName: string;
+    userEmail: string;
+    tenantCnpj: string | null;
+  }>;
+};
+
 type RadarDigestMetrics = {
   enabledProfiles: number;
   withRecipientOverride: number;
@@ -113,6 +168,32 @@ type RadarDigestMetrics = {
   }>;
 };
 
+type SaasReadinessMetrics = {
+  customers: number;
+  activeSubscriptions: number;
+  verifiedEmails: number;
+  withCnpjProfile: number;
+  withRadarPreferences: number;
+  withFirstAnalysis: number;
+  withMonitoringSetup: number;
+  withDigestEnabled: number;
+  fullyActivated: number;
+  fullyActivatedPercent: number;
+  funnel: Array<{
+    key:
+      | "verified_email"
+      | "cnpj_synced"
+      | "radar_preferences"
+      | "first_analysis"
+      | "monitoring_active"
+      | "digest_enabled";
+    label: string;
+    users: number;
+    percentOfCustomers: number;
+    conversionFromPreviousPercent: number | null;
+  }>;
+};
+
 type BillingOverview = {
   monthLabel: string;
   receivedCentsInMonth: number;
@@ -132,7 +213,7 @@ type BillingOverview = {
     userId: string;
     userName: string;
     userEmail: string;
-    provider: "MERCADO_PAGO";
+    provider: "MERCADO_PAGO" | "STRIPE";
     planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
     amountCents: number;
     status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELED";
@@ -143,19 +224,78 @@ type BillingOverview = {
   }>;
 };
 
+type AiProviderHealthMetric = {
+  provider: string;
+  attempts: number;
+  successes: number;
+  failures: number;
+  cooldownSkips: number;
+  successRatePercent: number;
+  cooldownRemainingMs: number;
+  lastErrorCode: string | null;
+  lastErrorAt: string | null;
+  lastSuccessAt: string | null;
+  lastUpdatedAt: string | null;
+};
+
+type AiOrchestrationMetrics = {
+  startedAt: string;
+  report: {
+    cacheHits: number;
+    cacheMisses: number;
+    inFlightReused: number;
+    generated: number;
+    failures: number;
+    lastUpdatedAt: string | null;
+  };
+  chat: {
+    cacheHits: number;
+    cacheMisses: number;
+    inFlightReused: number;
+    generated: number;
+    failures: number;
+    lastUpdatedAt: string | null;
+  };
+  assistant: {
+    cacheHits: number;
+    cacheMisses: number;
+    inFlightReused: number;
+    generated: number;
+    failures: number;
+    lastUpdatedAt: string | null;
+  };
+  providerHealth: {
+    report: AiProviderHealthMetric[];
+    chat: AiProviderHealthMetric[];
+    assistant: AiProviderHealthMetric[];
+  };
+  cache: {
+    entries: number;
+    inFlight: number;
+  };
+};
+
 export function AdminConsole({
   plans,
   users,
   siteSettings,
   radarMetrics,
+  monitoringMetrics,
+  documentValidityMetrics,
   radarDigest,
+  saasReadiness,
+  aiOrchestrationMetrics,
   billing
 }: {
   plans: AdminPlan[];
   users: AdminUser[];
   siteSettings: SiteSettings;
   radarMetrics: RadarMetrics;
+  monitoringMetrics: MonitoringMetrics;
+  documentValidityMetrics: DocumentValidityMetrics;
   radarDigest: RadarDigestMetrics;
+  saasReadiness: SaasReadinessMetrics;
+  aiOrchestrationMetrics: AiOrchestrationMetrics;
   billing: BillingOverview;
 }) {
   const router = useRouter();
@@ -165,6 +305,11 @@ export function AdminConsole({
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const [isSavingSiteSettings, setIsSavingSiteSettings] = useState(false);
   const [digestEmailFilter, setDigestEmailFilter] = useState("");
+  const [documentValidityPlanFilter, setDocumentValidityPlanFilter] = useState<
+    "ALL" | AdminPlan["key"]
+  >("ALL");
+  const [documentValidityTenantFilter, setDocumentValidityTenantFilter] = useState("");
+  const [isDispatchingDocumentAlerts, setIsDispatchingDocumentAlerts] = useState(false);
   const [planState, setPlanState] = useState(plans);
   const [userState, setUserState] = useState(
     users.map((user) => ({
@@ -180,7 +325,8 @@ export function AdminConsole({
     aiProvider:
       siteSettings.aiProvider === "ollama" ||
       siteSettings.aiProvider === "gemini" ||
-      siteSettings.aiProvider === "groq"
+      siteSettings.aiProvider === "groq" ||
+      siteSettings.aiProvider === "openai"
         ? siteSettings.aiProvider
         : "groq"
   });
@@ -193,8 +339,72 @@ export function AdminConsole({
 
     return { activePlans, aiPlans, admins, subscribed };
   }, [planState, userState]);
+  const reportTotalEvents =
+    aiOrchestrationMetrics.report.cacheHits +
+    aiOrchestrationMetrics.report.cacheMisses +
+    aiOrchestrationMetrics.report.failures;
+  const reportCacheHitRate =
+    reportTotalEvents > 0
+      ? (aiOrchestrationMetrics.report.cacheHits / reportTotalEvents) * 100
+      : 0;
+  const chatTotalEvents =
+    aiOrchestrationMetrics.chat.cacheHits +
+    aiOrchestrationMetrics.chat.cacheMisses +
+    aiOrchestrationMetrics.chat.failures;
+  const chatCacheHitRate =
+    chatTotalEvents > 0 ? (aiOrchestrationMetrics.chat.cacheHits / chatTotalEvents) * 100 : 0;
+  const assistantTotalEvents =
+    aiOrchestrationMetrics.assistant.cacheHits +
+    aiOrchestrationMetrics.assistant.cacheMisses +
+    aiOrchestrationMetrics.assistant.failures;
+  const assistantCacheHitRate =
+    assistantTotalEvents > 0
+      ? (aiOrchestrationMetrics.assistant.cacheHits / assistantTotalEvents) * 100
+      : 0;
+  const trackedAiProviders =
+    aiOrchestrationMetrics.providerHealth.report.length +
+    aiOrchestrationMetrics.providerHealth.chat.length +
+    aiOrchestrationMetrics.providerHealth.assistant.length;
+  const aiProvidersInCooldown =
+    aiOrchestrationMetrics.providerHealth.report.filter((item) => item.cooldownRemainingMs > 0).length +
+    aiOrchestrationMetrics.providerHealth.chat.filter((item) => item.cooldownRemainingMs > 0).length +
+    aiOrchestrationMetrics.providerHealth.assistant.filter((item) => item.cooldownRemainingMs > 0).length;
 
+  const planByUserId = useMemo(
+    () => new Map(userState.map((user) => [user.id, user.planKey])),
+    [userState]
+  );
+  const normalizedDocumentTenantFilter = documentValidityTenantFilter.trim().toLowerCase();
   const normalizedDigestEmailFilter = digestEmailFilter.trim().toLowerCase();
+
+  const filteredDocumentValidityIssues = useMemo(() => {
+    return documentValidityMetrics.issues.filter((issue) => {
+      const issuePlanKey = planByUserId.get(issue.userId) ?? "FREE_TRIAL";
+
+      if (documentValidityPlanFilter !== "ALL" && issuePlanKey !== documentValidityPlanFilter) {
+        return false;
+      }
+
+      if (!normalizedDocumentTenantFilter) {
+        return true;
+      }
+
+      return [
+        issue.userName,
+        issue.userEmail,
+        issue.tenantCnpj ?? "",
+        formatCompanyIdentifier(issue.tenantCnpj)
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(normalizedDocumentTenantFilter);
+    });
+  }, [
+    documentValidityMetrics.issues,
+    documentValidityPlanFilter,
+    normalizedDocumentTenantFilter,
+    planByUserId
+  ]);
 
   const filteredDigestRecipients = useMemo(() => {
     if (!normalizedDigestEmailFilter) {
@@ -309,6 +519,94 @@ export function AdminConsole({
     );
 
     downloadCsvFile("radar-digest-historico.csv", csv);
+  };
+
+  const exportDocumentCoverageCsv = () => {
+    const csv = toCsv(
+      [
+        "plano",
+        "clientes_em_risco",
+        "com_vencidos",
+        "a_vencer",
+        "alertados_hoje",
+        "reengajados_d1_hoje",
+        "cobertura_percentual"
+      ],
+      documentValidityMetrics.planBreakdown.map((item) => [
+        PLAN_KEY_LABELS[item.planKey],
+        item.affectedUsers,
+        item.expiredUsers,
+        item.expiringSoonUsers,
+        item.sentTodayUsers,
+        item.reengagementTodayUsers,
+        item.sendCoveragePercent.toFixed(2)
+      ])
+    );
+
+    downloadCsvFile("validade-documental-cobertura-planos.csv", csv);
+  };
+
+  const dispatchDocumentValidityAlerts = async (dryRun: boolean) => {
+    setIsDispatchingDocumentAlerts(true);
+
+    try {
+      const response = await fetch("/api/admin/radar/digest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          job: "DOCUMENT_VALIDITY_ALERTS",
+          dryRun,
+          planKey: documentValidityPlanFilter !== "ALL" ? documentValidityPlanFilter : undefined,
+          windowDays: documentValidityMetrics.windowDays
+        })
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+            result?: {
+              lockSkipped?: boolean;
+              sentUsers: number;
+              skippedUsers: number;
+              failedUsers: number;
+              reengagementUsers?: number;
+            };
+          }
+        | null;
+
+      if (!response.ok) {
+        showMessage(payload?.error ?? "Falha ao disparar alertas documentais.", "error");
+        return;
+      }
+
+      const sentUsers = payload?.result?.sentUsers ?? 0;
+      const skippedUsers = payload?.result?.skippedUsers ?? 0;
+      const failedUsers = payload?.result?.failedUsers ?? 0;
+      const reengagementUsers = payload?.result?.reengagementUsers ?? 0;
+      const lockSkipped = payload?.result?.lockSkipped === true;
+      const modeLabel = dryRun ? "Simulação" : "Disparo";
+      const tone: "success" | "error" = failedUsers > 0 ? "error" : "success";
+
+      if (lockSkipped) {
+        showMessage(
+          "Rotina de alertas documentais já está em execução em outro processo. Tente novamente em alguns instantes.",
+          "error"
+        );
+        return;
+      }
+
+      showMessage(
+        `${modeLabel} de alertas documentais concluído: ${sentUsers} enviados, ${skippedUsers} ignorados, ${failedUsers} falhas, ${reengagementUsers} reengajamentos D+1.`,
+        tone
+      );
+      router.refresh();
+    } catch {
+      showMessage("Falha de comunicação ao disparar alertas documentais.", "error");
+    } finally {
+      setIsDispatchingDocumentAlerts(false);
+    }
   };
 
   const saveSiteSettings = async () => {
@@ -681,10 +979,11 @@ export function AdminConsole({
                     onChange={(event) =>
                       setSettingsState((current) => ({
                         ...current,
-                        aiProvider: event.target.value as "ollama" | "gemini" | "groq"
+                        aiProvider: event.target.value as "ollama" | "gemini" | "groq" | "openai"
                       }))
                     }
                   >
+                    <option value="openai">OpenAI-compatible (OpenRouter)</option>
                     <option value="groq">Groq</option>
                     <option value="gemini">Gemini</option>
                     <option value="ollama">Ollama (local)</option>
@@ -895,6 +1194,327 @@ export function AdminConsole({
               value={formatRadarSourceLabel(radarMetrics.mostUsedSource) || "Sem dados"}
             />
           </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            <MiniMetric label="Clientes (base total)" value={String(saasReadiness.customers)} />
+            <MiniMetric
+              label="Assinaturas ativas"
+              value={String(saasReadiness.activeSubscriptions)}
+            />
+            <MiniMetric label="CNPJ no perfil" value={String(saasReadiness.withCnpjProfile)} />
+            <MiniMetric
+              label="Preferências Radar"
+              value={String(saasReadiness.withRadarPreferences)}
+            />
+            <MiniMetric
+              label="Ativação completa"
+              value={`${saasReadiness.fullyActivated} (${saasReadiness.fullyActivatedPercent.toFixed(1)}%)`}
+            />
+          </div>
+
+          <Card className="surface-strong">
+            <CardHeader>
+              <p className="panel-label">Prontidão SaaS</p>
+              <CardTitle className="mt-2">Funil de ativação de clientes</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {saasReadiness.funnel.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Sem dados de ativação disponíveis no momento.
+                </p>
+              ) : (
+                saasReadiness.funnel.map((step, index) => (
+                  <div
+                    key={step.key}
+                    className="space-y-1 rounded-[18px] border border-border/70 bg-white/90 px-3 py-2"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-sm font-medium text-slate-900">{step.label}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {step.users} ({step.percentOfCustomers.toFixed(1)}%)
+                      </p>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-primary"
+                        style={{
+                          width: `${Math.max(0, Math.min(100, step.percentOfCustomers))}%`
+                        }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      {index === 0
+                        ? "Base inicial do funil."
+                        : `Conversão da etapa anterior: ${(step.conversionFromPreviousPercent ?? 0).toFixed(1)}%`}
+                    </p>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
+            <MiniMetric
+              label="Cache hit IA (relatórios)"
+              value={`${reportCacheHitRate.toFixed(1)}%`}
+            />
+            <MiniMetric
+              label="Cache hit IA (chat)"
+              value={`${chatCacheHitRate.toFixed(1)}%`}
+            />
+            <MiniMetric
+              label="Cache hit IA (assistente)"
+              value={`${assistantCacheHitRate.toFixed(1)}%`}
+            />
+            <MiniMetric
+              label="Cache IA em memória"
+              value={`${aiOrchestrationMetrics.cache.entries} itens`}
+            />
+            <MiniMetric
+              label="IA em processamento"
+              value={String(aiOrchestrationMetrics.cache.inFlight)}
+            />
+            <MiniMetric
+              label="Provedores IA rastreados"
+              value={String(trackedAiProviders)}
+            />
+            <MiniMetric
+              label="Provedores em cooldown"
+              value={String(aiProvidersInCooldown)}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {(["report", "chat", "assistant"] as const).map((scope) => (
+              <Card key={`ai-provider-health-${scope}`} className="surface-strong">
+                <CardContent className="space-y-3 pt-6">
+                  <p className="panel-label">{formatAiScopeLabel(scope)}</p>
+                  {aiOrchestrationMetrics.providerHealth[scope].length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Sem eventos recentes de provedores neste escopo.
+                    </p>
+                  ) : (
+                    aiOrchestrationMetrics.providerHealth[scope].map((item) => (
+                      <MiniMetricRow
+                        key={`${scope}-${item.provider}`}
+                        label={`${formatAiProviderLabel(item.provider)}${item.cooldownRemainingMs > 0 ? " (cooldown)" : ""}`}
+                        value={`${item.successRatePercent.toFixed(1)}% ok | ${item.failures} falha(s)`}
+                      />
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <MiniMetric
+              label={`Eventos monitorados (${monitoringMetrics.windowDays} dias)`}
+              value={String(monitoringMetrics.totalEvents)}
+            />
+            <MiniMetric
+              label="Eventos críticos/altos"
+              value={String(monitoringMetrics.highSeverityEvents)}
+            />
+            <MiniMetric
+              label="Alertas não lidos"
+              value={String(monitoringMetrics.unreadEvents)}
+            />
+            <MiniMetric
+              label="Falha de entrega"
+              value={`${monitoringMetrics.deliveryFailureRatePercent.toFixed(2)}%`}
+            />
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-3">
+            {monitoringMetrics.channelBreakdown.map((item) => (
+              <Card key={item.channel} className="surface-strong">
+                <CardContent className="space-y-3 pt-6">
+                  <p className="panel-label">{formatMonitoringChannelLabel(item.channel)}</p>
+                  <MiniMetricRow label="Enviados" value={String(item.sent)} />
+                  <MiniMetricRow label="Falhas" value={String(item.failed)} />
+                  <MiniMetricRow
+                    label="Taxa de falha"
+                    value={`${item.failureRatePercent.toFixed(2)}%`}
+                  />
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
+            <MiniMetric
+              label="Documentos vencidos"
+              value={String(documentValidityMetrics.expiredCount)}
+            />
+            <MiniMetric
+              label={`A vencer (${documentValidityMetrics.windowDays} dias)`}
+              value={String(documentValidityMetrics.expiringSoonCount)}
+            />
+            <MiniMetric
+              label="Alertas documentais totais"
+              value={String(documentValidityMetrics.totalAlerts)}
+            />
+            <MiniMetric
+              label="Clientes impactados"
+              value={String(documentValidityMetrics.affectedUsers)}
+            />
+            <MiniMetric
+              label="Alertas enviados hoje"
+              value={String(documentValidityMetrics.dispatchToday.sentUsers)}
+            />
+            <MiniMetric
+              label="Reengajados D+1 hoje"
+              value={String(documentValidityMetrics.dispatchToday.reengagementUsers)}
+            />
+            <MiniMetric
+              label="Cobertura hoje"
+              value={`${documentValidityMetrics.dispatchToday.coveragePercent.toFixed(1)}%`}
+            />
+          </div>
+
+          <Card className="surface-strong">
+            <CardHeader>
+              <p className="panel-label">Efetividade do alerta</p>
+              <CardTitle className="mt-2">Cobertura diária por plano</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Usuários alertados hoje: {documentValidityMetrics.dispatchToday.sentUsers}/
+                  {documentValidityMetrics.dispatchToday.affectedUsers}
+                  {" | "}Reengajados D+1: {documentValidityMetrics.dispatchToday.reengagementUsers}
+                </p>
+                <Button variant="outline" size="sm" onClick={exportDocumentCoverageCsv}>
+                  Exportar cobertura (CSV)
+                </Button>
+              </div>
+              <div className="overflow-x-auto rounded-[16px] border border-border/70">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Plano</TableHead>
+                      <TableHead>Clientes em risco</TableHead>
+                      <TableHead>Com vencidos</TableHead>
+                      <TableHead>A vencer</TableHead>
+                      <TableHead>Alertados hoje</TableHead>
+                      <TableHead>Reengajados D+1</TableHead>
+                      <TableHead>Cobertura</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {documentValidityMetrics.planBreakdown.map((item) => (
+                      <TableRow key={item.planKey}>
+                        <TableCell>{PLAN_KEY_LABELS[item.planKey]}</TableCell>
+                        <TableCell>{item.affectedUsers}</TableCell>
+                        <TableCell>{item.expiredUsers}</TableCell>
+                        <TableCell>{item.expiringSoonUsers}</TableCell>
+                        <TableCell>{item.sentTodayUsers}</TableCell>
+                        <TableCell>{item.reengagementTodayUsers}</TableCell>
+                        <TableCell>{item.sendCoveragePercent.toFixed(1)}%</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="surface-strong">
+            <CardHeader>
+              <p className="panel-label">Validade documental</p>
+              <CardTitle className="mt-2">Alertas críticos recentes</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_220px_auto] xl:items-end">
+                <Field label="Filtrar por cliente/CNPJ">
+                  <Input
+                    value={documentValidityTenantFilter}
+                    onChange={(event) => setDocumentValidityTenantFilter(event.target.value)}
+                    placeholder="Ex.: 12.345.678/0001-99 ou nome do cliente"
+                    maxLength={160}
+                  />
+                </Field>
+                <Field label="Plano">
+                  <select
+                    className="h-10 w-full rounded-[14px] border border-border/70 bg-background px-3 text-sm"
+                    value={documentValidityPlanFilter}
+                    onChange={(event) =>
+                      setDocumentValidityPlanFilter(event.target.value as "ALL" | AdminPlan["key"])
+                    }
+                  >
+                    <option value="ALL">Todos os planos</option>
+                    {(Object.keys(PLAN_KEY_LABELS) as AdminPlan["key"][]).map((planKey) => (
+                      <option key={planKey} value={planKey}>
+                        {PLAN_KEY_LABELS[planKey]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <div className="flex flex-wrap gap-2 xl:justify-end">
+                  <Button
+                    variant="outline"
+                    onClick={() => dispatchDocumentValidityAlerts(true)}
+                    disabled={isDispatchingDocumentAlerts}
+                  >
+                    Simular alerta
+                  </Button>
+                  <Button
+                    onClick={() => dispatchDocumentValidityAlerts(false)}
+                    disabled={isDispatchingDocumentAlerts}
+                  >
+                    {isDispatchingDocumentAlerts ? "Processando..." : "Disparar alertas"}
+                  </Button>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Exibindo {filteredDocumentValidityIssues.length}/{documentValidityMetrics.issues.length}{" "}
+                alertas críticos.
+              </p>
+              {filteredDocumentValidityIssues.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Nenhum documento vencido ou próximo do vencimento no filtro atual.
+                </p>
+              ) : (
+                filteredDocumentValidityIssues.map((issue) => {
+                  const issuePlanKey = planByUserId.get(issue.userId) ?? "FREE_TRIAL";
+
+                  return (
+                    <div
+                      key={issue.uploadedDocumentId}
+                      className="rounded-[18px] border border-border/70 bg-white/90 px-3 py-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-0.5">
+                          <p className="text-sm font-medium text-slate-900">{issue.originalName}</p>
+                          <p className="text-xs text-muted-foreground">{issue.caseName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {issue.userName} · {issue.userEmail}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {PLAN_KEY_LABELS[issuePlanKey]} ·{" "}
+                            {formatCompanyIdentifier(issue.tenantCnpj)}
+                          </p>
+                        </div>
+                        <span
+                          className={
+                            issue.status === "EXPIRED"
+                              ? "inline-flex rounded-full border border-rose-300/70 bg-rose-50 px-2 py-0.5 text-xs text-rose-700"
+                              : "inline-flex rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-xs text-amber-700"
+                          }
+                        >
+                          {formatDocumentValidityStatus(issue.status, issue.daysUntilExpiry)}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Validade detectada em {formatDateTime(issue.expiryDate)} · {issue.agency}
+                      </p>
+                    </div>
+                  );
+                })
+              )}
+            </CardContent>
+          </Card>
 
           <div className="grid gap-4 md:grid-cols-3">
             <MiniMetric
@@ -1321,6 +1941,29 @@ function MiniMetricRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function formatAiScopeLabel(scope: "report" | "chat" | "assistant") {
+  if (scope === "report") {
+    return "Saude IA - Relatorios";
+  }
+
+  if (scope === "chat") {
+    return "Saude IA - Chat";
+  }
+
+  return "Saude IA - Assistente";
+}
+
+function formatAiProviderLabel(provider: string) {
+  const labels: Record<string, string> = {
+    openai: "OpenAI",
+    groq: "Groq",
+    gemini: "Gemini",
+    ollama: "Ollama"
+  };
+
+  return labels[provider] ?? provider;
+}
+
 function formatRadarSourceLabel(source: string | null) {
   if (!source) {
     return null;
@@ -1337,6 +1980,28 @@ function formatRadarSourceLabel(source: string | null) {
   };
 
   return labels[source] ?? source;
+}
+
+function formatMonitoringChannelLabel(channel: "INAPP" | "EMAIL" | "WHATSAPP") {
+  const labels: Record<"INAPP" | "EMAIL" | "WHATSAPP", string> = {
+    INAPP: "Canal in-app",
+    EMAIL: "Canal e-mail",
+    WHATSAPP: "Canal WhatsApp"
+  };
+
+  return labels[channel];
+}
+
+function formatDocumentValidityStatus(status: "EXPIRED" | "EXPIRING_SOON", daysUntilExpiry: number) {
+  if (status === "EXPIRED") {
+    return `Vencido há ${Math.abs(daysUntilExpiry)} dia(s)`;
+  }
+
+  if (daysUntilExpiry === 0) {
+    return "Vence hoje";
+  }
+
+  return `Vence em ${Math.max(daysUntilExpiry, 1)} dia(s)`;
 }
 
 function formatBillingStatusLabel(status: BillingOverview["recentTransactions"][number]["status"]) {
@@ -1438,6 +2103,3 @@ function ToggleField({
     </label>
   );
 }
-
-
-

@@ -1,8 +1,28 @@
+import { ManagedHtmlContent } from "@/components/public/managed-html-content";
+import { SiteFooter } from "@/components/public/site-footer";
+import { SiteHeader } from "@/components/public/site-header";
+import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service";
+import { getCurrentUser } from "@/server/auth/session";
 import { serverEnv } from "@/server/config/env";
 
 export const dynamic = "force-dynamic";
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const currentUser = await getCurrentUser().catch(() => null);
+  const managedPageHtml = await getPublishedManagedPageHtml("terms").catch(() => null);
+
+  if (managedPageHtml) {
+    return (
+      <div className="min-h-screen">
+        <SiteHeader isAuthenticated={Boolean(currentUser)} />
+        <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
+          <ManagedHtmlContent html={managedPageHtml} />
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+
   return (
     <main className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
       <div className="rounded-xl border border-[#E5E7EB] bg-white p-6 sm:p-8">
@@ -12,8 +32,8 @@ export default function TermsPage() {
 
         <div className="mt-6 space-y-5 text-sm leading-7 text-[#334155]">
           <p>
-            O LicitaCheck e uma plataforma SaaS para apoio a leitura e priorizacao de oportunidades
-            em licitacoes publicas. O uso da conta pressupoe o cumprimento destes termos.
+            O LicitaCheck e uma plataforma SaaS para apoio a leitura e priorizacao de licitacoes
+            publicas. O uso da conta pressupoe o cumprimento destes termos.
           </p>
           <p>
             O usuario e responsavel pela veracidade dos dados enviados e pela decisao final de

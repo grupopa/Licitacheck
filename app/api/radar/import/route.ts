@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     await createUserNotification({
       userId: user.id,
       type: "RADAR_IMPORTED",
-      title: "Oportunidade importada do Radar",
+      title: "Importacao do Radar",
       message:
         result.warnings.length > 0
           ? `Importacao concluida com ${result.importedFiles} arquivo(s) e ${result.warnings.length} alerta(s).`
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/radar/import",
-      fallbackMessage: "Falha ao importar oportunidade para análise."
+      fallbackMessage: "Falha ao importar licitacao para analise."
     });
   }
 }

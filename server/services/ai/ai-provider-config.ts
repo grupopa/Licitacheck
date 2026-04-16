@@ -4,7 +4,7 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 
-export type RuntimeAiProvider = "ollama" | "gemini" | "groq";
+export type RuntimeAiProvider = "ollama" | "gemini" | "groq" | "openai";
 
 const AI_PROVIDER_SITE_SETTING_KEY = "aiProvider";
 const CACHE_TTL_MS = 60_000;
@@ -34,23 +34,71 @@ function normalizeProvider(value: unknown): RuntimeAiProvider | null {
   }
 
   const normalized = value.trim().toLowerCase();
-  if (normalized === "ollama" || normalized === "gemini" || normalized === "groq") {
+  if (
+    normalized === "ollama" ||
+    normalized === "gemini" ||
+    normalized === "groq" ||
+    normalized === "openai"
+  ) {
     return normalized;
   }
 
   return null;
 }
 
+function isBlank(value: string | undefined) {
+  return !value || value.trim().length === 0;
+}
+
+function isLocalhostLikeUrl(value: string) {
+  try {
+    const parsed = new URL(value);
+    const hostname = parsed.hostname.toLowerCase().trim();
+    return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "0.0.0.0";
+  } catch {
+    return true;
+  }
+}
+
 function getEnvProvider(): RuntimeAiProvider {
   if (
     serverEnv.AI_PROVIDER === "ollama" ||
     serverEnv.AI_PROVIDER === "gemini" ||
-    serverEnv.AI_PROVIDER === "groq"
+    serverEnv.AI_PROVIDER === "groq" ||
+    serverEnv.AI_PROVIDER === "openai"
   ) {
     return serverEnv.AI_PROVIDER;
   }
 
   return "groq";
+}
+
+export function isRuntimeAiProviderRunnable(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    if (isBlank(serverEnv.openaiApiKey)) {
+      return false;
+    }
+
+    if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OPENAI_BASE_URL)) {
+      return false;
+    }
+
+    return !isBlank(serverEnv.OPENAI_BASE_URL);
+  }
+
+  if (provider === "groq") {
+    return !isBlank(serverEnv.groqApiKey);
+  }
+
+  if (provider === "gemini") {
+    return !isBlank(serverEnv.geminiApiKey);
+  }
+
+  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OLLAMA_BASE_URL)) {
+    return false;
+  }
+
+  return !isBlank(serverEnv.OLLAMA_BASE_URL);
 }
 
 export async function getRuntimeAiProvider(): Promise<RuntimeAiProvider> {

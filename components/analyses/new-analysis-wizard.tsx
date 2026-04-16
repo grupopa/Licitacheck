@@ -48,6 +48,7 @@ export function NewAnalysisWizard() {
   const [isPending, startTransition] = useTransition();
   const [isAdvancingStep, setIsAdvancingStep] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [finalReviewConfirmed, setFinalReviewConfirmed] = useState(false);
   const stepAdvanceLock = useRef(false);
   const stepAdvanceTimer = useRef<number | null>(null);
 
@@ -87,11 +88,13 @@ export function NewAnalysisWizard() {
       return;
     }
 
+    setSubmissionError(null);
     stepAdvanceLock.current = true;
     setIsAdvancingStep(true);
 
+    const currentStepIndex = stepIndex;
     const fields =
-      stepIndex === 0
+      currentStepIndex === 0
         ? ["caseName", "agency", "editalNumber", "sessionDate"]
         : ["competitorCnpj"];
 
@@ -99,7 +102,10 @@ export function NewAnalysisWizard() {
       const isValid = await form.trigger(fields as Array<keyof FormValues>);
 
       if (isValid) {
-        setStepIndex((current) => Math.min(current + 1, steps.length - 1));
+        setStepIndex((current) => {
+          if (current !== currentStepIndex) return current;
+          return Math.min(current + 1, steps.length - 1);
+        });
       }
     } finally {
       releaseStepAdvanceLock();
@@ -107,11 +113,16 @@ export function NewAnalysisWizard() {
   };
 
   const previousStep = () => {
+    setSubmissionError(null);
     setStepIndex((current) => Math.max(current - 1, 0));
   };
 
   const submitAnalysis = form.handleSubmit((values) => {
     if (stepAdvanceLock.current || stepIndex < steps.length - 1) {
+      return;
+    }
+    if (!finalReviewConfirmed) {
+      setSubmissionError("Confirme a revisao final para concluir a criacao da analise.");
       return;
     }
 
@@ -203,9 +214,11 @@ export function NewAnalysisWizard() {
           className="space-y-6"
           onSubmit={submitAnalysis}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && stepIndex < steps.length - 1) {
+            if (event.key === "Enter") {
               event.preventDefault();
-              void nextStep();
+              if (stepIndex < steps.length - 1) {
+                void nextStep();
+              }
             }
           }}
         >
@@ -273,14 +286,27 @@ export function NewAnalysisWizard() {
 
           {stepIndex === 2 ? (
             <div className="grid gap-5 md:grid-cols-[1.2fr_0.8fr]">
-              <Field
-                label="Observações iniciais"
-                error={form.formState.errors.notes?.message}
-              >
+              <Field label="Observações iniciais" error={form.formState.errors.notes?.message}>
                 <Textarea
                   placeholder="Descreva o contexto, suspeitas iniciais ou pontos prioritários."
                   {...form.register("notes")}
                 />
+                <label className="mt-3 inline-flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155]">
+                  <input
+                    type="checkbox"
+                    checked={finalReviewConfirmed}
+                    onChange={(event) => {
+                      setFinalReviewConfirmed(event.target.checked);
+                      if (event.target.checked) {
+                        setSubmissionError(null);
+                      }
+                    }}
+                    className="mt-1 h-4 w-4 rounded border-[#CBD5E1]"
+                  />
+                  <span>
+                    Confirmo que revisei os dados e desejo criar esta analise.
+                  </span>
+                </label>
               </Field>
               <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
@@ -333,7 +359,11 @@ export function NewAnalysisWizard() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
-              <Button type="submit" disabled={isPending || isAdvancingStep} className="gap-2">
+              <Button
+                type="submit"
+                disabled={isPending || isAdvancingStep || !finalReviewConfirmed}
+                className="gap-2"
+              >
                 {isPending ? "Criando análise..." : "Criar análise"}
                 <ArrowRight className="h-4 w-4" />
               </Button>

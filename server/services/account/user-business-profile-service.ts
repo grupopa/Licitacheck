@@ -1,11 +1,22 @@
 import { normalizeCnpj } from "@/lib/cnpj";
 import { prisma } from "@/server/db";
+import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
 
 const businessProfileLogger = logger.child({
   scope: "user-business-profile-service"
 });
+const businessProfileSnapshotCacheTtlMs = 1000 * 60 * 30;
+const businessProfileSnapshotCacheMaxEntries = 600;
+const businessProfileSnapshotCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    snapshot: BusinessProfileSnapshot;
+  }
+>();
+const businessProfileSnapshotInFlight = new Map<string, Promise<BusinessProfileSnapshot>>();
 
 type BrasilApiCnpjResponse = {
   cnpj?: string;
@@ -44,13 +55,131 @@ export type BusinessProfileSnapshot = {
   warning: string | null;
 };
 
+export type SyncedBusinessProfileSnapshot = BusinessProfileSnapshot & {
+  additionalCnpjs: string[];
+  additionalSnapshots: BusinessProfileSnapshot[];
+};
+
+export async function assertBusinessCnpjsOwnershipAvailable(input: {
+  userId: string;
+  cnpj: string;
+  additionalCnpjs?: string[];
+}) {
+  const normalizedPrimaryCnpj = normalizeCnpj(input.cnpj);
+  const normalizedAdditionalCnpjs = normalizeUniqueCnpjs(input.additionalCnpjs ?? [], new Set([
+    normalizedPrimaryCnpj
+  ]));
+  const requestedCnpjs = [normalizedPrimaryCnpj, ...normalizedAdditionalCnpjs];
+
+  if (requestedCnpjs.some((cnpj) => cnpj.length !== 14)) {
+    throw new AppError({
+      message: "Informe CNPJ valido antes de salvar o perfil empresarial.",
+      code: "INVALID_BUSINESS_CNPJ",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+
+  const conflicts = await prisma.userBusinessProfile.findMany({
+    where: {
+      userId: {
+        not: input.userId
+      },
+      OR: [
+        {
+          cnpj: {
+            in: requestedCnpjs
+          }
+        },
+        {
+          additionalCnpjs: {
+            hasSome: requestedCnpjs
+          }
+        }
+      ]
+    },
+    select: {
+      userId: true,
+      cnpj: true,
+      additionalCnpjs: true
+    },
+    take: 6
+  });
+
+  if (conflicts.length === 0) {
+    return;
+  }
+
+  const conflictingCnpjs = new Set<string>();
+  const requestedCnpjSet = new Set<string>(requestedCnpjs);
+  for (const row of conflicts) {
+    if (requestedCnpjSet.has(row.cnpj)) {
+      conflictingCnpjs.add(row.cnpj);
+    }
+
+    for (const additional of row.additionalCnpjs) {
+      if (requestedCnpjSet.has(additional)) {
+        conflictingCnpjs.add(additional);
+      }
+    }
+  }
+
+  throw new AppError({
+    message:
+      "Um ou mais CNPJs informados ja estao vinculados a outra conta. Solicite suporte para validacao de titularidade.",
+    code: "CNPJ_ALREADY_LINKED_TO_ANOTHER_ACCOUNT",
+    statusCode: 409,
+    exposeMessage: true,
+    details: {
+      conflictingCnpjs: [...conflictingCnpjs]
+    }
+  });
+}
+
 export async function syncUserBusinessProfile(input: {
   userId: string;
   cnpj: string;
   digestEnabled: boolean;
   digestEmail: string | null;
+  additionalCnpjs?: string[];
+  maxLinkedCnpjs?: number;
 }) {
-  const snapshot = await resolveBusinessProfileSnapshotByCnpj(input.cnpj);
+  const normalizedPrimaryCnpj = normalizeCnpj(input.cnpj);
+  const normalizedAdditionalCnpjs = normalizeUniqueCnpjs(input.additionalCnpjs ?? [], new Set([
+    normalizedPrimaryCnpj
+  ]));
+  await assertBusinessCnpjsOwnershipAvailable({
+    userId: input.userId,
+    cnpj: normalizedPrimaryCnpj,
+    additionalCnpjs: normalizedAdditionalCnpjs
+  });
+  const [snapshot, existingProfile] = await Promise.all([
+    resolveBusinessProfileSnapshotByCnpj(normalizedPrimaryCnpj),
+    prisma.userBusinessProfile.findUnique({
+      where: {
+        userId: input.userId
+      },
+      select: {
+        additionalCnpjs: true
+      }
+    })
+  ]);
+  const additionalCnpjs = normalizeUniqueCnpjs(
+    normalizedAdditionalCnpjs.length > 0
+      ? normalizedAdditionalCnpjs
+      : input.additionalCnpjs ?? existingProfile?.additionalCnpjs ?? [],
+    new Set([snapshot.cnpj])
+  );
+  const maxAdditionalCnpjs = Number.isFinite(input.maxLinkedCnpjs)
+    ? Math.max(0, Math.floor((input.maxLinkedCnpjs ?? 1) - 1))
+    : null;
+  const limitedAdditionalCnpjs =
+    maxAdditionalCnpjs == null
+      ? additionalCnpjs
+      : additionalCnpjs.slice(0, maxAdditionalCnpjs);
+  const additionalSnapshots = await Promise.all(
+    limitedAdditionalCnpjs.map((cnpj) => resolveBusinessProfileSnapshotByCnpj(cnpj))
+  );
 
   await prisma.userBusinessProfile.upsert({
     where: {
@@ -58,6 +187,7 @@ export async function syncUserBusinessProfile(input: {
     },
     update: {
       cnpj: snapshot.cnpj,
+      additionalCnpjs: limitedAdditionalCnpjs,
       companyName: snapshot.companyName,
       tradeName: snapshot.tradeName,
       primaryCnaeCode: snapshot.primaryCnaeCode,
@@ -72,6 +202,7 @@ export async function syncUserBusinessProfile(input: {
     create: {
       userId: input.userId,
       cnpj: snapshot.cnpj,
+      additionalCnpjs: limitedAdditionalCnpjs,
       companyName: snapshot.companyName,
       tradeName: snapshot.tradeName,
       primaryCnaeCode: snapshot.primaryCnaeCode,
@@ -85,7 +216,11 @@ export async function syncUserBusinessProfile(input: {
     }
   });
 
-  return snapshot;
+  return {
+    ...snapshot,
+    additionalCnpjs: limitedAdditionalCnpjs,
+    additionalSnapshots
+  } satisfies SyncedBusinessProfileSnapshot;
 }
 
 export async function clearUserBusinessProfile(userId: string) {
@@ -96,21 +231,61 @@ export async function clearUserBusinessProfile(userId: string) {
   });
 }
 
+function normalizeUniqueCnpjs(values: string[], blocked: Set<string>) {
+  const output: string[] = [];
+  const seen = new Set<string>(blocked);
+
+  for (const value of values) {
+    const normalized = normalizeCnpj(String(value ?? ""));
+    if (normalized.length !== 14 || seen.has(normalized)) {
+      continue;
+    }
+
+    seen.add(normalized);
+    output.push(normalized);
+  }
+
+  return output;
+}
+
 export async function resolveBusinessProfileSnapshotByCnpj(
   cnpj: string
 ): Promise<BusinessProfileSnapshot> {
   const normalized = normalizeCnpj(cnpj);
+  const cachedSnapshot = readBusinessProfileSnapshotCache(normalized);
+  if (cachedSnapshot) {
+    return cachedSnapshot;
+  }
+
+  const inFlight = businessProfileSnapshotInFlight.get(normalized);
+  if (inFlight) {
+    const snapshot = await inFlight;
+    return cloneBusinessProfileSnapshot(snapshot);
+  }
+
+  const resolvePromise = resolveBusinessProfileSnapshotFresh(normalized).finally(() => {
+    businessProfileSnapshotInFlight.delete(normalized);
+  });
+  businessProfileSnapshotInFlight.set(normalized, resolvePromise);
+  const snapshot = await resolvePromise;
+  writeBusinessProfileSnapshotCache(normalized, snapshot);
+  return cloneBusinessProfileSnapshot(snapshot);
+}
+
+async function resolveBusinessProfileSnapshotFresh(
+  normalizedCnpj: string
+): Promise<BusinessProfileSnapshot> {
   const [brasilApiProfile, comprasGovProfile] = await Promise.all([
-    fetchFromBrasilApi(normalized).catch((error) => {
+    fetchFromBrasilApi(normalizedCnpj).catch((error) => {
       businessProfileLogger.warn("BrasilAPI CNPJ lookup failed.", {
-        cnpj: normalized,
+        cnpj: normalizedCnpj,
         error
       });
       return null;
     }),
-    fetchFromComprasGov(normalized).catch((error) => {
+    fetchFromComprasGov(normalizedCnpj).catch((error) => {
       businessProfileLogger.warn("Compras.gov supplier lookup failed.", {
-        cnpj: normalized,
+        cnpj: normalizedCnpj,
         error
       });
       return null;
@@ -152,7 +327,7 @@ export async function resolveBusinessProfileSnapshotByCnpj(
       : "Nao foi possivel identificar CNAE automaticamente; ajuste palavras-chave nas preferencias do Radar.";
 
   return {
-    cnpj: normalized,
+    cnpj: normalizedCnpj,
     companyName,
     tradeName,
     primaryCnaeCode,
@@ -163,6 +338,57 @@ export async function resolveBusinessProfileSnapshotByCnpj(
     locationCity,
     locationUf,
     warning
+  };
+}
+
+function readBusinessProfileSnapshotCache(cnpj: string) {
+  pruneBusinessProfileSnapshotCache();
+  const cached = businessProfileSnapshotCache.get(cnpj);
+  if (!cached) {
+    return null;
+  }
+
+  if (cached.expiresAt <= Date.now()) {
+    businessProfileSnapshotCache.delete(cnpj);
+    return null;
+  }
+
+  return cloneBusinessProfileSnapshot(cached.snapshot);
+}
+
+function writeBusinessProfileSnapshotCache(cnpj: string, snapshot: BusinessProfileSnapshot) {
+  pruneBusinessProfileSnapshotCache();
+  businessProfileSnapshotCache.set(cnpj, {
+    expiresAt: Date.now() + businessProfileSnapshotCacheTtlMs,
+    snapshot: cloneBusinessProfileSnapshot(snapshot)
+  });
+}
+
+function pruneBusinessProfileSnapshotCache() {
+  const now = Date.now();
+  for (const [key, entry] of businessProfileSnapshotCache.entries()) {
+    if (entry.expiresAt <= now) {
+      businessProfileSnapshotCache.delete(key);
+    }
+  }
+
+  if (businessProfileSnapshotCache.size <= businessProfileSnapshotCacheMaxEntries) {
+    return;
+  }
+
+  const overflow = businessProfileSnapshotCache.size - businessProfileSnapshotCacheMaxEntries;
+  const keysToDrop = [...businessProfileSnapshotCache.keys()].slice(0, overflow);
+  for (const key of keysToDrop) {
+    businessProfileSnapshotCache.delete(key);
+  }
+}
+
+function cloneBusinessProfileSnapshot(snapshot: BusinessProfileSnapshot): BusinessProfileSnapshot {
+  return {
+    ...snapshot,
+    secondaryCnaeCodes: [...snapshot.secondaryCnaeCodes],
+    secondaryCnaeDescriptions: [...snapshot.secondaryCnaeDescriptions],
+    keywordHints: [...snapshot.keywordHints]
   };
 }
 

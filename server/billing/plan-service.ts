@@ -1,5 +1,6 @@
 import type { Plan, PlanKey, Prisma, SiteSetting, SubscriptionStatus, UserSubscription } from "@prisma/client";
 
+import { getPlanAdditionalCnpjLimit } from "@/lib/constants";
 import { prisma } from "@/server/db";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
 import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
@@ -8,12 +9,34 @@ const ACTIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ["ACTIVE", "TRIALING"
 const FREE_TRIAL_PLAN_KEY: PlanKey = "FREE_TRIAL";
 const FREE_TRIAL_PERIOD_DAYS = 7;
 const DEFAULT_PAID_PERIOD_DAYS = 30;
+const PLAN_CATALOG_VERSION = "2026-04-08-basic-intermediate-advanced";
+const PLAN_CATALOG_VERSION_SETTING_KEY = "billing.planCatalogVersion";
 
 export type UserSubscriptionWithPlan = UserSubscription & {
   plan: Plan;
 };
 
+type ChangeUserPlanOptions = {
+  periodStart?: Date;
+  periodEnd?: Date;
+  status?: SubscriptionStatus;
+};
+
 export async function ensureBasePlansAndSettings() {
+  const existingCatalogVersionSetting = await prisma.siteSetting.findUnique({
+    where: {
+      key: PLAN_CATALOG_VERSION_SETTING_KEY
+    },
+    select: {
+      value: true
+    }
+  });
+  const existingCatalogVersion =
+    typeof existingCatalogVersionSetting?.value === "string"
+      ? existingCatalogVersionSetting.value
+      : null;
+  const shouldRefreshPlanCatalog = existingCatalogVersion !== PLAN_CATALOG_VERSION;
+
   for (const [index, plan] of PLAN_CATALOG.entries()) {
     await prisma.plan.upsert({
       where: {
@@ -23,19 +46,45 @@ export async function ensureBasePlansAndSettings() {
         ...plan,
         displayOrder: index
       },
-      update: {}
+      update: shouldRefreshPlanCatalog
+        ? {
+            name: plan.name,
+            description: plan.description,
+            priceMonthlyCents: plan.priceMonthlyCents,
+            analysesPerMonth: plan.analysesPerMonth,
+            aiEnabled: plan.aiEnabled,
+            exportEnabled: plan.exportEnabled,
+            prioritySupport: plan.prioritySupport,
+            teamSeats: plan.teamSeats,
+            displayOrder: index
+          }
+        : {}
     });
   }
 
-  await Promise.all(
-    Object.entries(DEFAULT_SITE_SETTINGS).map(([key, value]) =>
+  await Promise.all([
+    ...Object.entries(DEFAULT_SITE_SETTINGS).map(([key, value]) =>
       prisma.siteSetting.upsert({
         where: { key },
         create: { key, value: value as Prisma.InputJsonValue },
         update: {}
       })
-    )
-  );
+    ),
+    shouldRefreshPlanCatalog
+      ? prisma.siteSetting.upsert({
+          where: {
+            key: PLAN_CATALOG_VERSION_SETTING_KEY
+          },
+          create: {
+            key: PLAN_CATALOG_VERSION_SETTING_KEY,
+            value: PLAN_CATALOG_VERSION
+          },
+          update: {
+            value: PLAN_CATALOG_VERSION
+          }
+        })
+      : Promise.resolve()
+  ]);
 }
 
 export async function listPlans() {
@@ -98,6 +147,7 @@ function buildSubscriptionWindow(planKey: PlanKey, periodStart: Date) {
 
 export async function ensureUserSubscription(userId: string, planKey: PlanKey = "FREE_TRIAL") {
   await ensureBasePlansAndSettings();
+  const now = new Date();
 
   const activeSubscription = await prisma.userSubscription.findFirst({
     where: {
@@ -106,7 +156,7 @@ export async function ensureUserSubscription(userId: string, planKey: PlanKey = 
         in: ACTIVE_SUBSCRIPTION_STATUSES
       },
       currentPeriodEnd: {
-        gt: new Date()
+        gt: now
       }
     },
     include: {
@@ -134,6 +184,20 @@ export async function ensureUserSubscription(userId: string, planKey: PlanKey = 
   });
 
   if (latestSubscription?.plan.key === FREE_TRIAL_PLAN_KEY) {
+    if (latestSubscription.currentPeriodEnd <= now && latestSubscription.status !== "CANCELED") {
+      return prisma.userSubscription.update({
+        where: {
+          id: latestSubscription.id
+        },
+        data: {
+          status: "CANCELED"
+        },
+        include: {
+          plan: true
+        }
+      });
+    }
+
     return latestSubscription;
   }
 
@@ -146,10 +210,10 @@ export async function ensureUserSubscription(userId: string, planKey: PlanKey = 
     }
   });
 
-  const periodStart = new Date();
+  const periodStart = now;
   const { periodEnd, status } = buildSubscriptionWindow(targetPlan.key, periodStart);
 
-  return prisma.userSubscription.create({
+  const subscription = await prisma.userSubscription.create({
     data: {
       userId,
       planId: targetPlan.id,
@@ -161,13 +225,21 @@ export async function ensureUserSubscription(userId: string, planKey: PlanKey = 
       plan: true
     }
   });
+
+  await enforcePlanCnpjLimitAfterPlanChange(userId, targetPlan.key);
+
+  return subscription;
 }
 
 export async function getUserSubscription(userId: string) {
   return ensureUserSubscription(userId);
 }
 
-export async function changeUserPlan(userId: string, planKey: PlanKey) {
+export async function changeUserPlan(
+  userId: string,
+  planKey: PlanKey,
+  options?: ChangeUserPlanOptions
+) {
   await ensureBasePlansAndSettings();
 
   const plan = await prisma.plan.findUniqueOrThrow({
@@ -177,6 +249,7 @@ export async function changeUserPlan(userId: string, planKey: PlanKey) {
   });
 
   const now = new Date();
+  const periodStart = options?.periodStart ?? now;
 
   await prisma.userSubscription.updateMany({
     where: {
@@ -185,29 +258,41 @@ export async function changeUserPlan(userId: string, planKey: PlanKey) {
         in: ACTIVE_SUBSCRIPTION_STATUSES
       },
       currentPeriodEnd: {
-        gt: now
+        gt: periodStart
       }
     },
     data: {
       status: "CANCELED",
-      currentPeriodEnd: now
+      currentPeriodEnd: periodStart
     }
   });
 
-  const { periodEnd, status } = buildSubscriptionWindow(plan.key, now);
+  const fallbackWindow = buildSubscriptionWindow(plan.key, periodStart);
+  const periodEnd =
+    options?.periodEnd && options.periodEnd.getTime() > periodStart.getTime()
+      ? options.periodEnd
+      : fallbackWindow.periodEnd;
+  const status =
+    options?.status === "ACTIVE" || options?.status === "TRIALING"
+      ? options.status
+      : fallbackWindow.status;
 
-  return prisma.userSubscription.create({
+  const subscription = await prisma.userSubscription.create({
     data: {
       userId,
       planId: plan.id,
       status,
-      currentPeriodStart: now,
+      currentPeriodStart: periodStart,
       currentPeriodEnd: periodEnd
     },
     include: {
       plan: true
     }
   });
+
+  await enforcePlanCnpjLimitAfterPlanChange(userId, plan.key);
+
+  return subscription;
 }
 
 export async function countAnalysesInCurrentPeriod(userId: string) {
@@ -227,4 +312,33 @@ export async function countAnalysesInCurrentPeriod(userId: string) {
     subscription,
     count
   };
+}
+
+async function enforcePlanCnpjLimitAfterPlanChange(userId: string, planKey: PlanKey) {
+  const profile = await prisma.userBusinessProfile.findUnique({
+    where: {
+      userId
+    },
+    select: {
+      id: true,
+      additionalCnpjs: true
+    }
+  });
+  if (!profile) {
+    return;
+  }
+
+  const maxAdditionalCnpjs = getPlanAdditionalCnpjLimit(planKey);
+  if (profile.additionalCnpjs.length <= maxAdditionalCnpjs) {
+    return;
+  }
+
+  await prisma.userBusinessProfile.update({
+    where: {
+      id: profile.id
+    },
+    data: {
+      additionalCnpjs: profile.additionalCnpjs.slice(0, maxAdditionalCnpjs)
+    }
+  });
 }
