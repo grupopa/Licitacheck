@@ -664,6 +664,26 @@ public partial class Form1
                         }});
                 }}
 
+                function extractBllParams(text) {{
+                    text = text || '';
+                    const params = [];
+                    const regex = /\[gkz\][^\x22'\\\]\),\s]+/g;
+                    let match;
+                    while ((match = regex.exec(text)) !== null) {{
+                        params.push(match[0]);
+                    }}
+                    return params;
+                }}
+
+                function getBllCurrentProposalContext() {{
+                    try {{
+                        const raw = sessionStorage.getItem('lc_bll_current_ctx');
+                        if (!raw) return null;
+                        return JSON.parse(raw);
+                    }} catch(e) {{}}
+                    return null;
+                }}
+
                 function tryBllProfileChooser() {{
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return false;
@@ -727,6 +747,7 @@ public partial class Form1
                         window.__lc_bll_profile_selected = desired;
                         window.__lc_bll_last_profile_attempt = normalizeText(match.profileName).toUpperCase();
                         window.__lc_bll_profile_navigation_in_progress = true;
+                        try {{ sessionStorage.setItem('lc_bll_force_proposal_search', '1'); }} catch(e) {{}}
                         if (window.__lc_bll_state) {{
                             window.__lc_bll_state.submitted = true;
                             window.__lc_bll_state.pendingDigit = null;
@@ -1015,12 +1036,18 @@ public partial class Form1
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
                         if (ensureBllProposalSearch()) return;
-                        const table = document.querySelector('#tableProposalData') || document.querySelector('table.table-data');
+                        const path = (location.pathname || '').toLowerCase();
+                        if (!path.includes('/proposal/proposalsearch')) return;
+                        const table = document.querySelector('#tableProposalData');
                         if (!table) return;
 
                         const headerTexts = Array.from(table.querySelectorAll('thead th')).map(th => normalizeText(th.innerText));
                         const tableText = normalizeText(table.innerText || table.textContent || '');
                         if (/Nome do Perfil/i.test(tableText) || /REPRESENTANTE LEGAL/i.test(tableText) || /OPERADOR\s+[A-Z]/i.test(tableText) || table.querySelector('a[href*=""ProfileChooser""][href*=""profileId=""]')) {{
+                            return;
+                        }}
+                        const headerBlob = headerTexts.join(' | ');
+                        if (!/promotor/i.test(headerBlob) || !/processo/i.test(headerBlob)) {{
                             return;
                         }}
                         const rows = [];
@@ -1029,7 +1056,18 @@ public partial class Form1
                             if (cells.filter(Boolean).length < 2) return;
                             const clickable = tr.querySelector('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], a[href*=""BatchList""], button[onclick], a[onclick]');
                             const actionText = clickable ? ((clickable.getAttribute('onclick') || '') + ' ' + (clickable.getAttribute('href') || '') + ' ' + (clickable.title || '')).trim() : '';
-                            rows.push({{ index, headers: headerTexts, cells, action: actionText, text: normalizeText(tr.innerText) }});
+                            const params = extractBllParams(actionText);
+                            const batchLink = tr.querySelector('a[href*=""/BatchList?param1=""]');
+                            rows.push({{
+                                index,
+                                headers: headerTexts,
+                                cells,
+                                action: actionText,
+                                param1: params.length > 0 ? params[0] : '',
+                                param2: params.length > 1 ? params[1] : '',
+                                batchHref: batchLink ? (batchLink.getAttribute('href') || '') : '',
+                                text: normalizeText(tr.innerText)
+                            }});
                         }});
                         if (rows.length) lcPost({{ type: 'bll_dom_list_intercept', url: location.href, rows }});
                     }} catch(e) {{}}
@@ -1075,8 +1113,14 @@ public partial class Form1
                         const pathname = (location.pathname || '').toLowerCase();
                         if (pathname.includes('/proposal/proposalsearch')) {{
                             window.__lc_bll_proposal_redirect_done = true;
+                            try {{ sessionStorage.removeItem('lc_bll_force_proposal_search'); }} catch(e) {{}}
                             return false;
                         }}
+
+                        let forceProposalSearch = false;
+                        try {{
+                            forceProposalSearch = sessionStorage.getItem('lc_bll_force_proposal_search') === '1';
+                        }} catch(e) {{}}
 
                         const bodyText = normalizeText(document.body ? document.body.innerText || '' : '');
                         const looksLikeParticipantHome =
@@ -1087,7 +1131,7 @@ public partial class Form1
                             /configurações do participante/i.test(bodyText) ||
                             /banco de conteúdos/i.test(bodyText);
 
-                        if (!looksLikeParticipantHome) return false;
+                        if (!forceProposalSearch && !looksLikeParticipantHome) return false;
 
                         const desiredUrl = 'https://bllcompras.com/Proposal/ProposalSearch';
                         if (window.__lc_bll_last_forced_nav === desiredUrl && (Date.now() - (window.__lc_bll_last_forced_nav_at || 0)) < 12000) {{
@@ -1103,12 +1147,74 @@ public partial class Form1
                     return false;
                 }}
 
+                function cycleBllBatchListNavigation() {{
+                    try {{
+                        if (!location.hostname.includes('bllcompras.com')) return false;
+                        if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return false;
+
+                        const path = (location.pathname || '').toLowerCase();
+                        if (path.includes('/proposal/proposalsearch')) {{
+                            const table = document.querySelector('#tableProposalData');
+                            if (!table) return false;
+                            const rawRows = Array.from(table.querySelectorAll('tbody tr'));
+                            const searchButton = document.querySelector('#btnProposalSearch, button[onclick*=""ProposalSearch""]');
+                            if (searchButton && rawRows.length <= 1) {{
+                                const now = Date.now();
+                                if (!window.__lc_bll_last_proposal_search_click_at || (now - window.__lc_bll_last_proposal_search_click_at) > 12000) {{
+                                    window.__lc_bll_last_proposal_search_click_at = now;
+                                    lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL disparando busca de propostas para carregar a grade completa.' }});
+                                    requestNativePortalClick(searchButton, 'proposal_search', 'BLL buscar propostas');
+                                    try {{ clickElement(searchButton); }} catch(e) {{}}
+                                    return true;
+                                }}
+                            }}
+                            const rows = rawRows.map((tr, index) => {{
+                                const cells = Array.from(tr.querySelectorAll('td')).map(td => normalizeText(td.innerText)).filter(Boolean);
+                                const batchLink = tr.querySelector('a[href*=""/BatchList?param1=""]');
+                                if (!batchLink || cells.length < 2) return null;
+                                return {{
+                                    index,
+                                    comprador: cells[1] || '',
+                                    numeroCompra: cells[2] || '',
+                                    tipo: cells[3] || '',
+                                    status: cells[5] || '',
+                                    href: batchLink.getAttribute('href') || ''
+                                }};
+                            }}).filter(Boolean);
+                            if (!rows.length) return false;
+
+                            const lastNavAt = parseInt(sessionStorage.getItem('lc_bll_batch_nav_at') || '0', 10) || 0;
+                            if ((Date.now() - lastNavAt) < 5000) return false;
+
+                            let nextIndex = parseInt(sessionStorage.getItem('lc_bll_batch_nav_index') || '0', 10) || 0;
+                            const selected = rows[nextIndex % rows.length];
+                            sessionStorage.setItem('lc_bll_batch_nav_index', String((nextIndex + 1) % rows.length));
+                            sessionStorage.setItem('lc_bll_batch_nav_at', String(Date.now()));
+                            sessionStorage.setItem('lc_bll_current_ctx', JSON.stringify(selected));
+
+                            const absoluteHref = new URL(selected.href, location.origin).toString();
+                            lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL abrindo disputa para coletar mensagens: ' + selected.numeroCompra + ' | href=' + absoluteHref }});
+                            location.assign(absoluteHref);
+                            return true;
+                        }}
+
+                        if (path.includes('/batchlist')) {{
+                            if (!sessionStorage.getItem('lc_bll_batch_entered_at')) {{
+                                sessionStorage.setItem('lc_bll_batch_entered_at', String(Date.now()));
+                            }}
+                            return false;
+                        }}
+                    }} catch(e) {{}}
+                    return false;
+                }}
+
                 function probeNextBllMessageButton() {{
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
                         if (closeBllAttentionModal()) return;
                         if (ensureBllProposalSearch()) return;
+                        if (cycleBllBatchListNavigation()) return;
 
                         if (!window.__lc_bll_probe_state) {{
                             window.__lc_bll_probe_state = {{
@@ -1125,7 +1231,25 @@ public partial class Form1
                         const actions = Array.from(document.querySelectorAll(
                             '[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], a[href*=""BatchListParticipant/ParticipantBatchMessage""], a[href*=""BatchList/GetBatchMessageList""], button[onclick*=""ParticipantBatchMessage""], button[onclick*=""GetBatchMessageList""]'
                         )).filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
-                        if (!actions.length) return;
+                        const path = (location.pathname || '').toLowerCase();
+                        const lastMessageCaptureAt = parseInt(sessionStorage.getItem('lc_bll_last_message_capture_at') || '0', 10) || 0;
+                        if (path.includes('/batchlist') && lastMessageCaptureAt > 0 && (Date.now() - lastMessageCaptureAt) > 6000) {{
+                            sessionStorage.removeItem('lc_bll_batch_entered_at');
+                            sessionStorage.removeItem('lc_bll_last_message_capture_at');
+                            lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL mensagens capturadas; retornando para ProposalSearch.' }});
+                            location.assign('https://bllcompras.com/Proposal/ProposalSearch');
+                            return;
+                        }}
+                        if (!actions.length) {{
+                            const batchEnteredAt = parseInt(sessionStorage.getItem('lc_bll_batch_entered_at') || '0', 10) || 0;
+                            if (path.includes('/batchlist') && batchEnteredAt > 0 && (Date.now() - batchEnteredAt) > 8000) {{
+                                sessionStorage.removeItem('lc_bll_batch_entered_at');
+                                lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL sem botões de mensagem visíveis; retornando para ProposalSearch.' }});
+                                location.assign('https://bllcompras.com/Proposal/ProposalSearch');
+                                return;
+                            }}
+                            return;
+                        }}
 
                         const item = actions[state.actionIndex % actions.length];
                         state.actionIndex++;
@@ -1166,10 +1290,11 @@ public partial class Form1
                             response.clone().text().then(text => lcPost({{ type: url.includes('/chat') ? 'pcp_chat_intercept' : 'pcp_api_intercept', url, data: text, status: response.status }})).catch(() => {{}});
                         }}
                         if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || url.includes('bllcompras.com/BatchList/GetBatchMessageList')) {{
-                            response.clone().text().then(text => lcPost({{ type: 'bll_messages_intercept', url, data: text, status: response.status }})).catch(() => {{}});
+                            try {{ sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now())); }} catch(e) {{}}
+                            response.clone().text().then(text => lcPost({{ type: 'bll_messages_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext() }})).catch(() => {{}});
                         }}
                         if (url.includes('bllcompras.com/BatchList?')) {{
-                            response.clone().text().then(text => lcPost({{ type: 'bll_batchlist_intercept', url, data: text, status: response.status }})).catch(() => {{}});
+                            response.clone().text().then(text => lcPost({{ type: 'bll_batchlist_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext() }})).catch(() => {{}});
                         }}
                         if (url.includes('bllcompras.com/signalr/')) {{
                             response.clone().text().then(text => lcPost({{ type: 'bll_signalr_intercept', url, data: text, status: response.status }})).catch(() => {{}});
@@ -1192,10 +1317,11 @@ public partial class Form1
                                 lcPost({{ type: url.includes('/chat') ? 'pcp_chat_intercept' : 'pcp_api_intercept', url, data: this.responseText, status: this.status }});
                             }}
                             if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || url.includes('bllcompras.com/BatchList/GetBatchMessageList')) {{
-                                lcPost({{ type: 'bll_messages_intercept', url, data: this.responseText, status: this.status }});
+                                try {{ sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now())); }} catch(e) {{}}
+                                lcPost({{ type: 'bll_messages_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext() }});
                             }}
                             if (url.includes('bllcompras.com/BatchList?')) {{
-                                lcPost({{ type: 'bll_batchlist_intercept', url, data: this.responseText, status: this.status }});
+                                lcPost({{ type: 'bll_batchlist_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext() }});
                             }}
                             if (url.includes('bllcompras.com/signalr/')) {{
                                 lcPost({{ type: 'bll_signalr_intercept', url, data: this.responseText, status: this.status }});
