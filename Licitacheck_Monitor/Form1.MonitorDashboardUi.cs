@@ -187,7 +187,7 @@ public partial class Form1
 
         _panelRadarLoginInner ??= new Panel
         {
-            Size = new Size(382, 132),
+            Size = new Size(382, 156),
             BackColor = Color.FromArgb(81, 106, 147),
             BorderStyle = BorderStyle.FixedSingle
         };
@@ -219,6 +219,10 @@ public partial class Form1
         labelSaasEmail.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
         labelSaasSenha.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
 
+        checkBoxSaveCredentials.ForeColor = Color.White;
+        checkBoxSaveCredentials.BackColor = Color.Transparent;
+        checkBoxSaveCredentials.Font = new Font("Segoe UI", 9F, FontStyle.Regular);
+
         textBoxSaasEmail.BorderStyle = BorderStyle.FixedSingle;
         textBoxSaasSenha.BorderStyle = BorderStyle.FixedSingle;
         textBoxSaasEmail.Size = new Size(214, 23);
@@ -246,6 +250,7 @@ public partial class Form1
         if (!_panelRadarLoginInner.Controls.Contains(textBoxSaasEmail)) _panelRadarLoginInner.Controls.Add(textBoxSaasEmail);
         if (!_panelRadarLoginInner.Controls.Contains(labelSaasSenha)) _panelRadarLoginInner.Controls.Add(labelSaasSenha);
         if (!_panelRadarLoginInner.Controls.Contains(textBoxSaasSenha)) _panelRadarLoginInner.Controls.Add(textBoxSaasSenha);
+        if (!_panelRadarLoginInner.Controls.Contains(checkBoxSaveCredentials)) _panelRadarLoginInner.Controls.Add(checkBoxSaveCredentials);
         if (!_panelRadarLoginInner.Controls.Contains(buttonSaasLogin)) _panelRadarLoginInner.Controls.Add(buttonSaasLogin);
 
         if (!_panelRadarLoginHost.Controls.Contains(_panelRadarLoginCard)) _panelRadarLoginHost.Controls.Add(_panelRadarLoginCard);
@@ -293,7 +298,8 @@ public partial class Form1
         labelSaasSenha.Location = new Point(28, 62);
         textBoxSaasSenha.Location = new Point(108, 58);
 
-        buttonSaasLogin.Location = new Point(108, 94);
+        checkBoxSaveCredentials.Location = new Point(106, 88);
+        buttonSaasLogin.Location = new Point(108, 114);
     }
 
     private void StyleMonitorToolbarBase()
@@ -997,7 +1003,7 @@ public partial class Form1
             return;
         }
 
-        var mostrarLogin = _userTier != "Avancado";
+        var mostrarLogin = _userTier == "None";
         if (_ultimoEstadoLoginVisivel == mostrarLogin)
         {
             return;
