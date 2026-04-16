@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { resendVerificationSchema } from "@/lib/validators";
+import { normalizeEmailAddress } from "@/server/auth/email-address";
 import { resendEmailVerification } from "@/server/auth/email-verification";
 import { getRequestMetadata } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
 
   try {
     const payload = resendVerificationSchema.parse(await request.json());
-    normalizedEmail = payload.email.trim().toLowerCase();
+    normalizedEmail = normalizeEmailAddress(payload.email);
 
     await assertVerificationResendAllowed({
       email: normalizedEmail,

@@ -7,6 +7,20 @@ import {
   isMutationMethod
 } from "@/lib/security/http-security";
 
+const DEFAULT_BASE_URL = "http://localhost:3000";
+const PUBLIC_FILE_REGEX = /\/[^/?]+\.[a-z0-9]+$/i;
+const PUBLIC_SITE_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/verify-email",
+  "/reset-password",
+  "/pricing",
+  "/termos",
+  "/privacidade"
+]);
+
 function applySecurityHeaders(response: NextResponse) {
   const headers = getSecurityHeaders(process.env.NODE_ENV === "production");
 
@@ -17,13 +31,149 @@ function applySecurityHeaders(response: NextResponse) {
   return response;
 }
 
+function parseHostname(rawHost: string | null) {
+  if (!rawHost) {
+    return null;
+  }
+
+  const firstHost = rawHost.split(",")[0]?.trim().toLowerCase();
+
+  if (!firstHost) {
+    return null;
+  }
+
+  try {
+    return new URL(`http://${firstHost}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function parseBaseUrl(input: string | undefined, fallback: string) {
+  try {
+    return new URL(input || fallback);
+  } catch {
+    return new URL(fallback);
+  }
+}
+
+function isLocalHostname(hostname: string) {
+  const normalized = hostname.toLowerCase().trim();
+  return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "0.0.0.0";
+}
+
+function isAdminHostname(hostname: string) {
+  return hostname.startsWith("admin.");
+}
+
+function resolveAdminPortalBaseUrl(appAuthBase: URL) {
+  const configured = process.env.APP_ADMIN_BASE_URL?.trim();
+
+  if (configured) {
+    return parseBaseUrl(configured, appAuthBase.toString());
+  }
+
+  const derived = new URL(appAuthBase.toString());
+  const hostname = derived.hostname.toLowerCase().trim();
+
+  if (isLocalHostname(hostname) || isAdminHostname(hostname)) {
+    return derived;
+  }
+
+  // For app subdomain setups (app.example.com), admin should be admin.example.com
+  // and not admin.app.example.com.
+  if (hostname.startsWith("app.")) {
+    derived.hostname = `admin.${hostname.slice(4)}`;
+    return derived;
+  }
+
+  derived.hostname = `admin.${hostname}`;
+  return derived;
+}
+
+const PUBLIC_SITE_BASE = parseBaseUrl(process.env.APP_BASE_URL, DEFAULT_BASE_URL);
+const APP_AUTH_BASE = parseBaseUrl(process.env.APP_AUTH_BASE_URL, PUBLIC_SITE_BASE.toString());
+const ADMIN_PORTAL_BASE = resolveAdminPortalBaseUrl(APP_AUTH_BASE);
+
+function getRequestHostname(request: NextRequest) {
+  return parseHostname(request.headers.get("x-forwarded-host") ?? request.headers.get("host"));
+}
+
+function normalizePathname(pathname: string) {
+  if (pathname === "/") {
+    return pathname;
+  }
+
+  const trimmed = pathname.replace(/\/+$/, "");
+  return trimmed.length > 0 ? trimmed : "/";
+}
+
+function isPublicSitePath(pathname: string) {
+  if (PUBLIC_SITE_PATHS.has(pathname)) {
+    return true;
+  }
+
+  return pathname.startsWith("/verify-email/") || pathname.startsWith("/reset-password/");
+}
+
+function isAdminRoutePath(pathname: string) {
+  return pathname === "/admin-login" || pathname.startsWith("/admin/");
+}
+
+function isAllowedAdminPortalPath(pathname: string) {
+  if (pathname === "/admin-login" || pathname.startsWith("/admin-login/")) {
+    return true;
+  }
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return true;
+  }
+
+  if (pathname === "/api/admin" || pathname.startsWith("/api/admin/")) {
+    return true;
+  }
+
+  if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
+    return true;
+  }
+
+  if (PUBLIC_FILE_REGEX.test(pathname)) {
+    return true;
+  }
+
+  return false;
+}
+
+function shouldBypassDomainRouting(pathname: string) {
+  if (pathname.startsWith("/api/") || pathname === "/api") {
+    return true;
+  }
+
+  if (pathname.startsWith("/_next/")) {
+    return true;
+  }
+
+  if (pathname === "/favicon.ico" || pathname === "/robots.txt" || pathname === "/sitemap.xml") {
+    return true;
+  }
+
+  return PUBLIC_FILE_REGEX.test(pathname);
+}
+
+function buildHostRedirectUrl(base: URL, pathname: string, search: string) {
+  const url = new URL(pathname, base);
+  url.search = search;
+  return url;
+}
+
 function collectAllowedOrigins(request: NextRequest) {
   const origins = new Set<string>();
 
   origins.add(request.nextUrl.origin);
 
   const forwardedHost = request.headers.get("x-forwarded-host");
-  const forwardedProto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
+  const forwardedProto =
+    request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
 
   if (forwardedHost) {
     const normalizedHost = forwardedHost.split(",")[0]?.trim();
@@ -46,8 +196,54 @@ function collectAllowedOrigins(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  const isTrustedServerWebhook = pathname === "/api/billing/mercadopago/webhook";
+  const pathname = normalizePathname(request.nextUrl.pathname);
+  const search = request.nextUrl.search;
+  const requestHostname = getRequestHostname(request);
+
+  if (
+    requestHostname &&
+    (request.method === "GET" || request.method === "HEAD") &&
+    !shouldBypassDomainRouting(pathname)
+  ) {
+    const publicHostname = PUBLIC_SITE_BASE.hostname.toLowerCase();
+    const appHostname = APP_AUTH_BASE.hostname.toLowerCase();
+    const adminHostname = ADMIN_PORTAL_BASE.hostname.toLowerCase();
+    const publicAndAppAreSameHost = publicHostname === appHostname;
+
+    if (requestHostname === adminHostname || isAdminHostname(requestHostname)) {
+      if (!isAllowedAdminPortalPath(pathname)) {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, "/admin-login", ""))
+        );
+      }
+    } else if (!publicAndAppAreSameHost && requestHostname === appHostname) {
+      if (pathname === "/") {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, "/dashboard", ""))
+        );
+      }
+
+      if (isPublicSitePath(pathname)) {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(PUBLIC_SITE_BASE, pathname, search))
+        );
+      }
+    } else if (!publicAndAppAreSameHost && requestHostname === publicHostname) {
+      if (isAdminRoutePath(pathname)) {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, pathname, search))
+        );
+      }
+
+      if (!isPublicSitePath(pathname)) {
+        return applySecurityHeaders(
+          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, pathname, search))
+        );
+      }
+    }
+  }
+
+  const isTrustedServerWebhook = pathname === "/api/billing/stripe/webhook" || pathname === "/api/auth/validate-desktop";
 
   if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerWebhook) {
     const isTrusted = hasTrustedRequestOrigin({

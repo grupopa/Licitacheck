@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import Image from "next/image";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 const REFRESH_INTERVAL_MS = 20_000;
 const COMPRAS_GOV_PORTAL_ID = "comprasgov";
 const COMPRAS_GOV_ONLY_MODE = true;
+const CLIENT_DESKTOP_BRIDGE_MODE = true;
 const FOCUSED_PORTAL_IDS = [COMPRAS_GOV_PORTAL_ID, "bll", "bnc"] as const;
 const COMPRAS_GOV_LOGIN_URL =
   "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras";
@@ -55,6 +56,8 @@ type MonitoringConnectionStatus =
   | "EXPIRED"
   | "DISCONNECTED"
   | "ATTENTION_REQUIRED";
+
+type MonitoringWorkspaceView = "summary" | "events" | "configuration";
 
 type PortalMeta = {
   id: string;
@@ -464,6 +467,7 @@ export function MonitoringV2Dashboard() {
   const [portalCards, setPortalCards] = useState<PortalCardItem[]>([]);
   const [severity, setSeverity] = useState<"all" | MonitoringSeverity>("all");
   const [portalFilter, setPortalFilter] = useState("");
+  const [activeView, setActiveView] = useState<MonitoringWorkspaceView>("summary");
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [isRunning, setIsRunning] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -830,6 +834,10 @@ export function MonitoringV2Dashboard() {
     [connectionForm.portalId]
   );
   const isFocusedPortalSelected = isComprasGovPortalSelected || isBatchListPortalSelected;
+  const bridgeEvents = useMemo(
+    () => [...events].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
+    [events]
+  );
   const comprasGovEvents = useMemo(
     () =>
       events
@@ -837,13 +845,27 @@ export function MonitoringV2Dashboard() {
         .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()),
     [events]
   );
+  const unreadBridgeEvents = useMemo(
+    () => bridgeEvents.filter((event) => !event.readAt).length,
+    [bridgeEvents]
+  );
   const unreadComprasGovEvents = useMemo(
     () => comprasGovEvents.filter((event) => !event.readAt).length,
     [comprasGovEvents]
   );
+  const emailEnabledItems = useMemo(
+    () => items.filter((item) => item.alertChannels.includes("EMAIL")).length,
+    [items]
+  );
+  const whatsappEnabledItems = useMemo(
+    () => items.filter((item) => item.alertChannels.includes("WHATSAPP")).length,
+    [items]
+  );
+  const recentBridgeEvents = useMemo(() => bridgeEvents.slice(0, 6), [bridgeEvents]);
+  const recentComprasGovEvents = useMemo(() => comprasGovEvents.slice(0, 6), [comprasGovEvents]);
   const processStatsById = useMemo(() => {
     const map = new Map<string, { total: number; unread: number; lastAt: string }>();
-    for (const event of comprasGovEvents) {
+    for (const event of bridgeEvents) {
       const key = normalizeProcessIdentifier(event.processId);
       if (!key) {
         continue;
@@ -864,7 +886,334 @@ export function MonitoringV2Dashboard() {
       map.set(key, current);
     }
     return map;
-  }, [comprasGovEvents]);
+  }, [bridgeEvents]);
+  const processesWithUnreadCount = useMemo(
+    () => Array.from(processStatsById.values()).filter((entry) => entry.unread > 0).length,
+    [processStatsById]
+  );
+
+  if (CLIENT_DESKTOP_BRIDGE_MODE) {
+    return (
+      <div className="p-6 lg:p-8">
+        <div className="mx-auto max-w-7xl space-y-6">
+          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                  Ponte de notificacoes
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">
+                  Atualizacoes recebidas do aplicativo do cliente
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm text-[#475467]">
+                  O app local faz a leitura e esta tela centraliza o recebimento das atualizacoes
+                  para distribuir alertas por e-mail e WhatsApp.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => setSoundEnabled((v) => !v)}
+                >
+                  {soundEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+                  Som {soundEnabled ? "ativo" : "mudo"}
+                </Button>
+                <Button type="button" variant="outline" className="gap-2" onClick={() => void loadAll()}>
+                  <RefreshCw className="h-4 w-4" />
+                  Atualizar
+                </Button>
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <MetricCard label="Atualizacoes" value={String(bridgeEvents.length)} />
+              <MetricCard label="Nao lidas" value={String(unreadBridgeEvents)} tone="text-[#D97706]" />
+              <MetricCard label="E-mail ativo" value={String(emailEnabledItems)} tone="text-[#2563EB]" />
+              <MetricCard label="WhatsApp ativo" value={String(whatsappEnabledItems)} tone="text-[#059669]" />
+            </div>
+
+            {connectionNotice ? (
+              <div className="mt-4 rounded-xl border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-sm text-[#166534]">
+                {connectionNotice}
+              </div>
+            ) : null}
+
+            {error ? (
+              <div className="mt-4 rounded-xl border border-[#FEE2E2] bg-[#FEF2F2] px-3 py-2 text-sm text-[#DC2626]">
+                {error}
+              </div>
+            ) : null}
+
+            <div className="mt-5 flex flex-wrap gap-2 border-t border-[#E5E7EB] pt-4">
+              {[
+                { key: "summary", label: "Resumo" },
+                { key: "events", label: "Entregas" },
+                { key: "configuration", label: "Configuracao" }
+              ].map((view) => {
+                const active = activeView === view.key;
+                return (
+                  <button
+                    key={view.key}
+                    type="button"
+                    onClick={() => setActiveView(view.key as MonitoringWorkspaceView)}
+                    className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                      active
+                        ? "border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]"
+                        : "border-[#E5E7EB] text-[#475467] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    {view.label}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {activeView === "summary" ? (
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+              <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <h3 className="text-lg font-semibold text-[#0B0F1A]">Status da ponte</h3>
+                <p className="mt-1 text-sm text-[#475467]">
+                  A captura roda no aplicativo do cliente. Aqui voce acompanha somente o estado do
+                  recebimento e da distribuicao.
+                </p>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <SummaryTile
+                    label="Fontes ativas"
+                    value={String(activeConnections)}
+                    hint="Aplicativos ou conectores enviando atualizacao"
+                  />
+                  <SummaryTile
+                    label="Processos com novidade"
+                    value={String(processesWithUnreadCount)}
+                    hint="Pregoes com novas mensagens recebidas"
+                  />
+                  <SummaryTile
+                    label="Itens com e-mail"
+                    value={String(emailEnabledItems)}
+                    hint="Itens com entrega por e-mail"
+                  />
+                  <SummaryTile
+                    label="Itens com WhatsApp"
+                    value={String(whatsappEnabledItems)}
+                    hint="Itens com entrega por WhatsApp"
+                  />
+                </div>
+
+                <div className="mt-4 space-y-2">
+                  {focusedPortalCards.slice(0, 4).map((card) => (
+                    <div
+                      key={card.portal.id}
+                      className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <PortalLogo portal={card.portal} />
+                        <div>
+                          <p className="text-sm font-semibold text-[#0B0F1A]">{card.portal.name}</p>
+                          <p className="text-xs text-[#6B7280]">
+                            {card.connection?.lastSyncAt
+                              ? `Ultimo sync ${formatDateTime(card.connection.lastSyncAt)}`
+                              : "Aguardando primeiro envio"}
+                          </p>
+                        </div>
+                      </div>
+                      <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
+                    </div>
+                  ))}
+                  {focusedPortalCards.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#475467]">
+                      Nenhuma fonte ativa no momento.
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#0B0F1A]">Ultimas atualizacoes</h3>
+                    <p className="mt-1 text-sm text-[#475467]">
+                      Visao rapida das mensagens recebidas pela ponte.
+                    </p>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setActiveView("events")}>
+                    Ver tudo
+                  </Button>
+                </div>
+
+                <div className="mt-4 space-y-3">
+                  {recentBridgeEvents.map((event) => (
+                    <article key={event.id} className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                          {event.portalMeta?.name ?? event.portal}
+                        </p>
+                        <span className="text-xs text-[#9CA3AF]">{formatDateTime(event.timestamp)}</span>
+                      </div>
+                      <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">
+                        {event.title || event.message}
+                      </p>
+                      <p className="mt-1 line-clamp-2 text-sm text-[#475467]">
+                        {event.description || event.message}
+                      </p>
+                    </article>
+                  ))}
+                  {recentBridgeEvents.length === 0 && !isLoading ? (
+                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#475467]">
+                      Ainda nao existem atualizacoes recebidas.
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            </div>
+          ) : null}
+
+          {activeView === "events" ? (
+            <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-lg font-semibold text-[#0B0F1A]">Entregas e atualizacoes</h3>
+                  <p className="mt-1 text-sm text-[#475467]">
+                    Historico do que foi recebido do aplicativo local.
+                  </p>
+                </div>
+                <span className="text-xs text-[#6B7280]">
+                  {isLoading ? "Atualizando..." : `${bridgeEvents.length} atualizacao(oes)`}
+                </span>
+              </div>
+
+              <div className="mt-4 max-h-[720px] space-y-3 overflow-y-auto pr-1">
+                {bridgeEvents.map((event) => (
+                  <article key={event.id} className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#6B7280]">
+                        {event.portalMeta?.name ?? event.portal}
+                      </p>
+                      <span className="text-xs text-[#9CA3AF]">{formatDateTime(event.timestamp)}</span>
+                    </div>
+                    <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">
+                      {event.title || event.message}
+                    </p>
+                    <p className="mt-1 text-sm text-[#475467]">{event.description || event.message}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full border border-[#E5E7EB] px-2 py-0.5 text-xs text-[#475467]">
+                        {event.eventType}
+                      </span>
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-xs ${
+                          event.readAt
+                            ? "border-[#D1D5DB] bg-[#F3F4F6] text-[#6B7280]"
+                            : "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
+                        }`}
+                      >
+                        {event.readAt ? "Lida" : "Nova"}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+                {bridgeEvents.length === 0 && !isLoading ? (
+                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] p-6 text-center text-sm text-[#475467]">
+                    Sem atualizacoes para os filtros atuais.
+                  </div>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {activeView === "configuration" ? (
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+              <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <h3 className="text-lg font-semibold text-[#0B0F1A]">Canais de entrega</h3>
+                <p className="mt-1 text-sm text-[#475467]">
+                  Esta camada so distribui notificacoes. O aplicativo local continua responsavel pela leitura.
+                </p>
+
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <SummaryTile
+                    label="Itens por e-mail"
+                    value={String(emailEnabledItems)}
+                    hint="Recebem alerta por e-mail"
+                  />
+                  <SummaryTile
+                    label="Itens por WhatsApp"
+                    value={String(whatsappEnabledItems)}
+                    hint="Recebem alerta por WhatsApp"
+                  />
+                </div>
+
+                <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4 text-sm text-[#475467]">
+                  Quando o app do cliente enviar uma nova atualizacao, esta ponte consolida o evento
+                  e encaminha para os canais configurados no item monitorado.
+                </div>
+              </section>
+
+              <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+                <h3 className="text-lg font-semibold text-[#0B0F1A]">Itens monitorados</h3>
+                <p className="mt-1 text-sm text-[#475467]">
+                  Itens e processos que ja possuem entrega configurada nesta ponte.
+                </p>
+
+                <div className="mt-4 space-y-3">
+                  {items.map((item) => (
+                    <article key={item.id} className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#9CA3AF]">
+                            {item.portalMeta.name}
+                          </p>
+                          <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">
+                            {item.title || "Item monitorado"}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-xs text-[#475467]">{item.sourceUrl}</p>
+                        </div>
+                        <StatusBadge
+                          status={
+                            item.status === "ACTIVE"
+                              ? "ACTIVE"
+                              : item.status === "PAUSED"
+                                ? "PAUSED"
+                                : item.status === "EXPIRED"
+                                  ? "EXPIRED"
+                                  : item.status === "ERROR"
+                                    ? "ERROR"
+                                    : "DISCONNECTED"
+                          }
+                        />
+                      </div>
+
+                      <div className="mt-3 flex flex-wrap gap-1">
+                        {item.alertChannels.map((channel) => (
+                          <span
+                            key={`${item.id}-${channel}`}
+                            className="rounded-full border border-[#E5E7EB] bg-white px-2 py-0.5 text-[10px] font-medium text-[#475467]"
+                          >
+                            {channel}
+                          </span>
+                        ))}
+                        {item.matchKeywords.length > 0 ? (
+                          <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]">
+                            {item.matchKeywords.length} termo(s)
+                          </span>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
+                  {items.length === 0 && !isLoading ? (
+                    <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#475467]">
+                      Nenhum item com entrega configurada ainda.
+                    </div>
+                  ) : null}
+                </div>
+              </section>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
   const selectedProcessEvents = useMemo(() => {
     const selectedKey = normalizeProcessIdentifier(selectedProcessId);
     if (!selectedKey) {
@@ -1522,13 +1871,28 @@ export function MonitoringV2Dashboard() {
     if (!confirmed) {
       return;
     }
+    setError(null);
 
-    await fetch("/api/monitoring-v2/connections", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: connectionId })
-    });
-    await loadAll();
+    try {
+      const response = await fetch("/api/monitoring-v2/connections", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: connectionId })
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        setError(payload?.error ?? "Falha ao remover conexao.");
+        return;
+      }
+
+      setConnectionNotice("Conexao removida com sucesso.");
+      await loadAll();
+    } catch {
+      setError("Falha de comunicacao ao remover conexao.");
+    }
   }
 
   async function removeItem(itemId: string) {
@@ -1536,13 +1900,28 @@ export function MonitoringV2Dashboard() {
     if (!confirmed) {
       return;
     }
+    setError(null);
 
-    await fetch("/api/monitoring-v2/items", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: itemId })
-    });
-    await loadAll();
+    try {
+      const response = await fetch("/api/monitoring-v2/items", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: itemId })
+      });
+
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | null;
+        setError(payload?.error ?? "Falha ao remover item monitorado.");
+        return;
+      }
+
+      setConnectionNotice("Item monitorado removido com sucesso.");
+      await loadAll();
+    } catch {
+      setError("Falha de comunicacao ao remover item monitorado.");
+    }
   }
 
   return (
@@ -1593,75 +1972,139 @@ export function MonitoringV2Dashboard() {
                 : "Conexão ativa sem item monitorado. Para validar, use Cadastro rápido por link e clique em Iniciar monitoramento."}
             </div>
           ) : null}
+
+          <div className="mt-5 flex flex-wrap gap-2 border-t border-[#E5E7EB] pt-4">
+            {[
+              { key: "summary", label: "Resumo" },
+              { key: "events", label: "Eventos" },
+              { key: "configuration", label: "Configuracao" }
+            ].map((view) => {
+              const active = activeView === view.key;
+              return (
+                <button
+                  key={view.key}
+                  type="button"
+                  onClick={() => setActiveView(view.key as MonitoringWorkspaceView)}
+                  className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    active
+                      ? "border-[#2563EB] bg-[#EFF6FF] text-[#2563EB]"
+                      : "border-[#E5E7EB] text-[#475467] hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  {view.label}
+                </button>
+              );
+            })}
+          </div>
         </section>
 
-        <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-[#0B0F1A]">
-              {COMPRAS_GOV_ONLY_MODE ? "Portais conectados" : "Portais conectados"}
-            </h3>
-            <span className="text-xs text-[#6B7280]">
-              {isLoading
-                ? "Atualizando..."
-                : COMPRAS_GOV_ONLY_MODE
-                  ? "Foco: Compras.gov, BLL e BNC"
-                  : `${focusedPortalCards.length} portais`}
-            </span>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {focusedPortalCards.map((card) => (
-              <article key={card.portal.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <PortalLogo portal={card.portal} />
-                    <div>
-                      <p className="font-medium text-[#0B0F1A]">{card.portal.name}</p>
-                      <p className="text-xs text-[#6B7280]">{card.monitoredItems} item(ns)</p>
-                    </div>
-                  </div>
-                  <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
-                </div>
-                <p className="mt-2 text-xs text-[#6B7280]">
-                  {card.connection?.lastSyncAt ? `Último sync: ${formatDateTime(card.connection.lastSyncAt)}` : "Sem sincronização recente"}
-                </p>
-                {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
-                  <p className="mt-1 text-xs text-[#B45309]">
-                    Conectado. O monitoramento automático deste portal está ativo.
+        {activeView === "summary" ? (
+          <section className="grid gap-6 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-[#0B0F1A]">Resumo operacional</h3>
+                  <p className="mt-1 text-sm text-[#475467]">
+                    O que esta ativo, o que exige atencao e onde vale agir primeiro.
                   </p>
-                ) : null}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {!card.connection ? (
-                    <Button size="sm" onClick={() => openConnectionModal(`Conectar ${card.portal.name}`, card.portal.id)}>
-                      Conectar
-                    </Button>
-                  ) : (
-                    <>
-                      <Button size="sm" variant="outline" onClick={() => openConnectionModal(`Reconectar ${card.portal.name}`, card.portal.id)}>
-                        Reconectar
-                      </Button>
-                      {!COMPRAS_GOV_ONLY_MODE ? (
-                        <Button size="sm" variant="outline" className="gap-1" onClick={() => void runMonitoringNow()}>
-                          <TestTube2 className="h-3.5 w-3.5" />
-                          Testar
-                        </Button>
-                      ) : null}
-                      <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeConnection(card.connection!.id)}>
-                        Remover
-                      </Button>
-                    </>
-                  )}
                 </div>
-              </article>
-            ))}
-            {focusedPortalCards.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
-                Nenhum portal focal disponível no momento.
+                <span className="text-xs text-[#6B7280]">
+                  {isLoading ? "Atualizando..." : `${focusedPortalCards.length} portal(is) no radar`}
+                </span>
               </div>
-            ) : null}
-          </div>
-        </section>
 
-        {COMPRAS_GOV_ONLY_MODE ? (
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <SummaryTile
+                  label="Portais ativos"
+                  value={String(activeConnections)}
+                  hint="Conexoes prontas para operar"
+                />
+                <SummaryTile
+                  label="Processos em selecao"
+                  value={String(comprasGovProcesses.length)}
+                  hint="Pregoes ativos detectados"
+                />
+                <SummaryTile
+                  label="Nao lidas"
+                  value={String(unreadComprasGovEvents)}
+                  hint="Mensagens do pregoeiro pendentes"
+                />
+                <SummaryTile
+                  label="Processos com novidade"
+                  value={String(processesWithUnreadCount)}
+                  hint="Entradas novas no historico"
+                />
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {focusedPortalCards.slice(0, 3).map((card) => (
+                  <div
+                    key={card.portal.id}
+                    className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3"
+                  >
+                    <div className="flex items-center gap-3">
+                      <PortalLogo portal={card.portal} />
+                      <div>
+                        <p className="text-sm font-semibold text-[#0B0F1A]">{card.portal.name}</p>
+                        <p className="text-xs text-[#6B7280]">
+                          {card.connection?.lastSyncAt
+                            ? `Ultimo sync ${formatDateTime(card.connection.lastSyncAt)}`
+                            : "Sem sincronizacao recente"}
+                        </p>
+                      </div>
+                    </div>
+                    <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
+                  </div>
+                ))}
+                {focusedPortalCards.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                    Nenhum portal focal disponivel no momento.
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold text-[#0B0F1A]">Ultimas mensagens</h3>
+                  <p className="mt-1 text-sm text-[#475467]">
+                    Visao rapida do que entrou no monitor sem abrir a tabela completa.
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="outline" onClick={() => setActiveView("events")}>
+                  Ver eventos
+                </Button>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {recentComprasGovEvents.map((event) => (
+                  <article key={event.id} className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+                        {event.portalMeta?.name ?? event.portal}
+                      </p>
+                      <span className="text-xs text-[#9CA3AF]">{formatDateTime(event.timestamp)}</span>
+                    </div>
+                    <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">
+                      {event.title || event.message}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-sm text-[#475467]">
+                      {event.description || event.message}
+                    </p>
+                  </article>
+                ))}
+                {recentComprasGovEvents.length === 0 && !isLoading ? (
+                  <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#475467]">
+                    Ainda nao existem eventos capturados.
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+        ) : null}
+
+        {activeView === "events" && COMPRAS_GOV_ONLY_MODE ? (
           <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-lg font-semibold text-[#0B0F1A]">Mensagens do pregoeiro</h3>
@@ -1867,6 +2310,75 @@ export function MonitoringV2Dashboard() {
           </section>
         ) : null}
 
+        {activeView === "configuration" ? (
+          <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-lg font-semibold text-[#0B0F1A]">Portais conectados</h3>
+              <span className="text-xs text-[#6B7280]">
+                {isLoading
+                  ? "Atualizando..."
+                  : COMPRAS_GOV_ONLY_MODE
+                    ? "Foco: Compras.gov, BLL e BNC"
+                    : `${focusedPortalCards.length} portais`}
+              </span>
+            </div>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {focusedPortalCards.map((card) => (
+                <article key={card.portal.id} className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <PortalLogo portal={card.portal} />
+                      <div>
+                        <p className="font-medium text-[#0B0F1A]">{card.portal.name}</p>
+                        <p className="text-xs text-[#6B7280]">{card.monitoredItems} item(ns)</p>
+                      </div>
+                    </div>
+                    <StatusBadge status={card.connection?.status ?? "DISCONNECTED"} />
+                  </div>
+                  <p className="mt-2 text-xs text-[#6B7280]">
+                    {card.connection?.lastSyncAt
+                      ? `Ultimo sync: ${formatDateTime(card.connection.lastSyncAt)}`
+                      : "Sem sincronizacao recente"}
+                  </p>
+                  {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
+                    <p className="mt-1 text-xs text-[#B45309]">
+                      Conectado. O monitoramento automatico deste portal esta ativo.
+                    </p>
+                  ) : null}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {!card.connection ? (
+                      <Button size="sm" onClick={() => openConnectionModal(`Conectar ${card.portal.name}`, card.portal.id)}>
+                        Conectar
+                      </Button>
+                    ) : (
+                      <>
+                        <Button size="sm" variant="outline" onClick={() => openConnectionModal(`Reconectar ${card.portal.name}`, card.portal.id)}>
+                          Reconectar
+                        </Button>
+                        {!COMPRAS_GOV_ONLY_MODE ? (
+                          <Button size="sm" variant="outline" className="gap-1" onClick={() => void runMonitoringNow()}>
+                            <TestTube2 className="h-3.5 w-3.5" />
+                            Testar
+                          </Button>
+                        ) : null}
+                        <Button size="sm" variant="ghost" className="text-[#B91C1C]" onClick={() => void removeConnection(card.connection!.id)}>
+                          Remover
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              ))}
+              {focusedPortalCards.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-[#D1D5DB] bg-[#F8FAFC] px-3 py-4 text-center text-xs text-[#475467]">
+                  Nenhum portal focal disponivel no momento.
+                </div>
+              ) : null}
+            </div>
+          </section>
+        ) : null}
+
+        {activeView === "configuration" ? (
         <div className={`${COMPRAS_GOV_ONLY_MODE ? "hidden" : "grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(340px,0.9fr)]"}`}>
           <section className="space-y-6">
             <section className="rounded-2xl border border-[#E5E7EB] bg-white p-5">
@@ -2099,6 +2611,7 @@ export function MonitoringV2Dashboard() {
             </div>
           </section>
         </div>
+        ) : null}
       </div>
 
       {showConnectionModal ? (
@@ -2636,29 +3149,29 @@ function toFriendlyCloudLoginError(rawMessage: string | undefined, fallbackMessa
 }
 
 function buildConnectionConfig(form: ConnectionFormState) {
-  const portalId = form.portalId.trim().toLowerCase();
+  const portalId = (form.portalId || "").trim().toLowerCase();
   const isComprasGovPortal = portalId === "comprasgov";
 
   if (form.provider === "SESSION") {
     const config: Record<string, unknown> = {};
-    if (form.sessionItemUrl.trim()) config.itemUrl = form.sessionItemUrl.trim();
-    if (form.sessionProcessId.trim()) config.processId = form.sessionProcessId.trim();
+    if ((form.sessionItemUrl || "").trim()) config.itemUrl = (form.sessionItemUrl || "").trim();
+    if ((form.sessionProcessId || "").trim()) config.processId = (form.sessionProcessId || "").trim();
     if (isComprasGovPortal) {
       applyComprasGovApiConfig(config, form);
     }
     return Object.keys(config).length > 0 ? config : undefined;
   }
   if (form.provider === "API") {
-    if (!form.apiPollUrl.trim() && !isComprasGovPortal) throw new Error("Informe a URL da API.");
+    if (!(form.apiPollUrl || "").trim() && !isComprasGovPortal) throw new Error("Informe a URL da API.");
     const config: Record<string, unknown> = {};
-    if (form.apiPollUrl.trim()) config.pollUrl = form.apiPollUrl.trim();
-    if (form.apiBearerToken.trim()) config.bearerToken = form.apiBearerToken.trim();
+    if ((form.apiPollUrl || "").trim()) config.pollUrl = (form.apiPollUrl || "").trim();
+    if ((form.apiBearerToken || "").trim()) config.bearerToken = (form.apiBearerToken || "").trim();
     if (isComprasGovPortal) {
       applyComprasGovApiConfig(config, form);
     }
     return Object.keys(config).length > 0 ? config : undefined;
   }
-  if (!form.emailHost.trim() || !form.emailUser.trim() || !form.emailPassword) {
+  if (!(form.emailHost || "").trim() || !(form.emailUser || "").trim() || !form.emailPassword) {
     throw new Error("Preencha host, usuário e senha IMAP.");
   }
   return {
@@ -2671,31 +3184,31 @@ function buildConnectionConfig(form: ConnectionFormState) {
 }
 
 function applyComprasGovApiConfig(config: Record<string, unknown>, form: ConnectionFormState) {
-  if (form.comprasGovProcessId.trim()) {
-    config.processId = form.comprasGovProcessId.trim();
+  if ((form.comprasGovProcessId || "").trim()) {
+    config.processId = (form.comprasGovProcessId || "").trim();
   }
-  if (form.comprasGovCaptchaToken.trim()) {
-    config.captchaToken = form.comprasGovCaptchaToken.trim();
+  if ((form.comprasGovCaptchaToken || "").trim()) {
+    config.captchaToken = (form.comprasGovCaptchaToken || "").trim();
   }
-  if (form.comprasGovCookie.trim()) {
-    config.cookie = form.comprasGovCookie.trim();
+  if ((form.comprasGovCookie || "").trim()) {
+    config.cookie = (form.comprasGovCookie || "").trim();
   }
-  if (form.comprasGovBaseUrl.trim()) {
-    config.comprasGovBaseUrl = form.comprasGovBaseUrl.trim();
+  if ((form.comprasGovBaseUrl || "").trim()) {
+    config.comprasGovBaseUrl = (form.comprasGovBaseUrl || "").trim();
   }
-  if (form.comprasGovReferer.trim()) {
-    config.referer = form.comprasGovReferer.trim();
+  if ((form.comprasGovReferer || "").trim()) {
+    config.referer = (form.comprasGovReferer || "").trim();
   }
-  if (form.comprasGovPageCount.trim()) {
-    config.pageCount = parsePositiveIntegerInRange(form.comprasGovPageCount, "páginas por varredura", 1, 20);
+  if ((form.comprasGovPageCount || "").trim()) {
+    config.pageCount = parsePositiveIntegerInRange((form.comprasGovPageCount || ""), "páginas por varredura", 1, 20);
   }
-  if (form.comprasGovPageSize.trim()) {
-    config.pageSize = parsePositiveIntegerInRange(form.comprasGovPageSize, "itens por página", 1, 100);
+  if ((form.comprasGovPageSize || "").trim()) {
+    config.pageSize = parsePositiveIntegerInRange((form.comprasGovPageSize || ""), "itens por página", 1, 100);
   }
 }
 
 function parsePositiveIntegerInRange(value: string, fieldName: string, min: number, max: number) {
-  const parsed = Number.parseInt(value.trim(), 10);
+  const parsed = Number.parseInt((value || "").trim(), 10);
   if (!Number.isFinite(parsed) || parsed < min || parsed > max) {
     throw new Error(`Valor inválido para ${fieldName}. Use um inteiro entre ${min} e ${max}.`);
   }
@@ -2707,6 +3220,24 @@ function MetricCard({ label, value, tone = "text-[#0B0F1A]" }: { label: string; 
     <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
       <p className="text-xs uppercase tracking-[0.18em] text-[#9CA3AF]">{label}</p>
       <p className={`mt-1 text-2xl font-semibold ${tone}`}>{value}</p>
+    </div>
+  );
+}
+
+function SummaryTile({
+  label,
+  value,
+  hint
+}: {
+  label: string;
+  value: string;
+  hint: string;
+}) {
+  return (
+    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3">
+      <p className="text-xs uppercase tracking-[0.18em] text-[#9CA3AF]">{label}</p>
+      <p className="mt-1 text-2xl font-semibold text-[#0B0F1A]">{value}</p>
+      <p className="mt-1 text-sm text-[#475467]">{hint}</p>
     </div>
   );
 }

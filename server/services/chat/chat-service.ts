@@ -10,7 +10,6 @@ import {
   type ChatStructuredAnalysis
 } from "@/server/services/chat/chat-analysis-service";
 import {
-  normalizeCompanyScopeCnpj,
   sanitizeChatDocumentName,
   sanitizeChatQuestion,
   sanitizeChatSessionTitle
@@ -49,8 +48,6 @@ type EnsuredAnalysis = {
   editalNumber: string;
   sessionDate: Date;
   ownerUserId: string;
-  ownerCompanyScope: string | null;
-  accessType: "USER" | "COMPANY";
 };
 
 type ChunkIndexingSummary = {
@@ -146,28 +143,6 @@ function toOpenAiHistory(messages: ChatMessageView[]): OpenAiChatMessage[] {
   }));
 }
 
-async function resolveUserCompanyScope(userId: string) {
-  const user = await prisma.user.findUnique({
-    where: {
-      id: userId
-    },
-    select: {
-      billingDocument: true,
-      businessProfile: {
-        select: {
-          cnpj: true
-        }
-      }
-    }
-  });
-
-  if (!user) {
-    return null;
-  }
-
-  return normalizeCompanyScopeCnpj(user.businessProfile?.cnpj ?? user.billingDocument);
-}
-
 async function ensureAnalysisAccess(userId: string, analysisId: string): Promise<EnsuredAnalysis> {
   const analysis = await prisma.analysis.findUnique({
     where: {
@@ -179,17 +154,7 @@ async function ensureAnalysisAccess(userId: string, analysisId: string): Promise
       caseName: true,
       agency: true,
       editalNumber: true,
-      sessionDate: true,
-      user: {
-        select: {
-          billingDocument: true,
-          businessProfile: {
-            select: {
-              cnpj: true
-            }
-          }
-        }
-      }
+      sessionDate: true
     }
   });
 
@@ -202,34 +167,10 @@ async function ensureAnalysisAccess(userId: string, analysisId: string): Promise
     });
   }
 
-  const ownerCompanyScope = normalizeCompanyScopeCnpj(
-    analysis.user.businessProfile?.cnpj ?? analysis.user.billingDocument
-  );
-
   if (analysis.userId === userId) {
     return {
       id: analysis.id,
       ownerUserId: analysis.userId,
-      ownerCompanyScope,
-      accessType: "USER",
-      caseName: analysis.caseName,
-      agency: analysis.agency,
-      editalNumber: analysis.editalNumber,
-      sessionDate: analysis.sessionDate
-    };
-  }
-
-  const requesterCompanyScope = await resolveUserCompanyScope(userId);
-  if (
-    requesterCompanyScope &&
-    ownerCompanyScope &&
-    requesterCompanyScope === ownerCompanyScope
-  ) {
-    return {
-      id: analysis.id,
-      ownerUserId: analysis.userId,
-      ownerCompanyScope,
-      accessType: "COMPANY",
       caseName: analysis.caseName,
       agency: analysis.agency,
       editalNumber: analysis.editalNumber,
@@ -254,18 +195,6 @@ async function ensureSessionAccess(input: {
     where: {
       id: input.sessionId,
       analysisId: input.analysisId
-    },
-    include: {
-      user: {
-        select: {
-          billingDocument: true,
-          businessProfile: {
-            select: {
-              cnpj: true
-            }
-          }
-        }
-      }
     }
   });
 
@@ -279,19 +208,6 @@ async function ensureSessionAccess(input: {
   }
 
   if (session.userId === input.userId) {
-    return session;
-  }
-
-  const sessionCompanyScope = normalizeCompanyScopeCnpj(
-    session.user.businessProfile?.cnpj ?? session.user.billingDocument
-  );
-  const requesterCompanyScope = await resolveUserCompanyScope(input.userId);
-
-  if (
-    sessionCompanyScope &&
-    requesterCompanyScope &&
-    sessionCompanyScope === requesterCompanyScope
-  ) {
     return session;
   }
 
@@ -660,7 +576,6 @@ export async function sendChatMessage(input: {
     traceId,
     analysisId: input.analysisId,
     sessionId: session.id,
-    accessType: analysis.accessType,
     mode,
     retrievedChunks: retrievedChunks.length,
     indexing: indexingSummary,

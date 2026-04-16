@@ -1,33 +1,69 @@
 import { NextResponse } from "next/server";
 
 import { formatCnpj, normalizeCnpj } from "@/lib/cnpj";
+import { parseCnpjListInput } from "@/lib/cnpj-list";
+import {
+  getPlanKeyLabel,
+  getPlanLinkedCnpjLimit,
+  MAX_SELF_SERVICE_LINKED_CNPJS
+} from "@/lib/constants";
 import { accountProfileSchema } from "@/lib/validators";
+import {
+  buildInsensitiveEmailFilter,
+  normalizeEmailAddress
+} from "@/server/auth/email-address";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { issueEmailVerification } from "@/server/auth/email-verification";
+import { logger } from "@/server/logging/logger";
 import {
   clearUserBusinessProfile,
   syncUserBusinessProfile
 } from "@/server/services/account/user-business-profile-service";
 import { hasGrantedConsent } from "@/server/services/privacy/privacy-service";
+import {
+  buildRadarPreferencesFromBusinessProfile,
+  saveRadarPreferencesForUser
+} from "@/server/services/radar/radar-preference-personalization-service";
+import { sendWeeklyOpportunityDigestForUser } from "@/server/services/radar/radar-opportunity-digest-service";
+
+const accountRouteLogger = logger.child({
+  scope: "api-account"
+});
 
 function normalizeOptional(value?: string) {
   const normalized = value?.trim();
   return normalized ? normalized : null;
 }
 
+function formatCnpjLines(cnpjs: string[]) {
+  return cnpjs.map((cnpj) => formatCnpj(cnpj)).join("\n");
+}
+
+function normalizeCnpjListForCompare(cnpjs: string[] | null | undefined) {
+  return [...new Set((cnpjs ?? []).map((cnpj) => normalizeCnpj(cnpj)).filter(Boolean))].sort();
+}
+
+function hasSameCnpjList(left: string[], right: string[]) {
+  if (left.length !== right.length) {
+    return false;
+  }
+
+  return left.every((value, index) => value === right[index]);
+}
+
 export async function PATCH(request: Request) {
   try {
     const currentUser = await requireCurrentUserForApi(request);
     const payload = accountProfileSchema.parse(await request.json());
-    const normalizedEmail = payload.email.trim().toLowerCase();
+    const normalizedEmail = normalizeEmailAddress(payload.email);
     const isEmailChanged = normalizedEmail !== currentUser.email.toLowerCase();
 
     const existingUser = await prisma.user.findFirst({
       where: {
-        email: normalizedEmail,
+        email: buildInsensitiveEmailFilter(normalizedEmail),
         id: {
           not: currentUser.id
         }
@@ -44,6 +80,17 @@ export async function PATCH(request: Request) {
         statusCode: 409
       });
     }
+    const currentBusinessProfile = await prisma.userBusinessProfile.findUnique({
+      where: {
+        userId: currentUser.id
+      },
+      select: {
+        cnpj: true,
+        additionalCnpjs: true,
+        opportunityDigestEnabled: true,
+        opportunityDigestEmail: true
+      }
+    });
 
     const user = await prisma.user.update({
       where: {
@@ -75,8 +122,63 @@ export async function PATCH(request: Request) {
 
     const rawBusinessCnpj = payload.businessCnpj?.trim() ?? "";
     const normalizedBusinessCnpj = rawBusinessCnpj ? normalizeCnpj(rawBusinessCnpj) : "";
+    const parsedAdditionalCnpjs = parseCnpjListInput(payload.additionalBusinessCnpjs ?? "");
+    if (parsedAdditionalCnpjs.invalidEntries.length > 0) {
+      throw new AppError({
+        message: "Informe apenas CNPJs adicionais validos.",
+        code: "INVALID_ADDITIONAL_CNPJ",
+        statusCode: 400
+      });
+    }
+    const additionalBusinessCnpjs = parsedAdditionalCnpjs.normalizedCnpjs.filter(
+      (cnpj) => cnpj !== normalizedBusinessCnpj
+    );
+    if (!normalizedBusinessCnpj && additionalBusinessCnpjs.length > 0) {
+      throw new AppError({
+        message: "Informe um CNPJ principal antes de adicionar CNPJs adicionais.",
+        code: "PRIMARY_CNPJ_REQUIRED",
+        statusCode: 400
+      });
+    }
+    const linkedCnpjCount = normalizedBusinessCnpj ? 1 + additionalBusinessCnpjs.length : 0;
+    const planLinkedCnpjLimit = getPlanLinkedCnpjLimit(currentUser.subscription.plan.key);
+    if (linkedCnpjCount > MAX_SELF_SERVICE_LINKED_CNPJS) {
+      throw new AppError({
+        message:
+          "Para vincular mais de 2 CNPJs, entre em contato com o time comercial para validacao.",
+        code: "CNPJ_LIMIT_CONTACT_REQUIRED",
+        statusCode: 403
+      });
+    }
+    if (linkedCnpjCount > planLinkedCnpjLimit) {
+      const planLabel = getPlanKeyLabel(currentUser.subscription.plan.key);
+      throw new AppError({
+        message:
+          `Seu plano atual (${planLabel}) permite ate ${planLinkedCnpjLimit} CNPJ por conta. ` +
+          "Atualize para o plano Avancado para usar ate 2 CNPJs.",
+        code: "PLAN_CNPJ_LIMIT_REACHED",
+        statusCode: 403
+      });
+    }
     const digestEnabled = payload.opportunityDigestEnabled === true;
     const digestEmail = normalizeOptional(payload.opportunityDigestEmail) ?? user.email;
+    const previousDigestEmail =
+      normalizeOptional(currentBusinessProfile?.opportunityDigestEmail ?? undefined) ??
+      currentUser.email;
+    const previousDigestEnabled = currentBusinessProfile?.opportunityDigestEnabled === true;
+    const previousPrimaryCnpj = currentBusinessProfile?.cnpj ?? "";
+    const previousAdditionalCnpjs = normalizeCnpjListForCompare(
+      currentBusinessProfile?.additionalCnpjs ?? []
+    );
+    const nextAdditionalCnpjs = normalizeCnpjListForCompare(additionalBusinessCnpjs);
+    const cnpjChanged =
+      previousPrimaryCnpj !== normalizedBusinessCnpj ||
+      !hasSameCnpjList(previousAdditionalCnpjs, nextAdditionalCnpjs);
+    const digestSettingsChanged =
+      previousDigestEnabled !== digestEnabled ||
+      normalizeEmailAddress(previousDigestEmail) !== normalizeEmailAddress(digestEmail);
+    const shouldTriggerImmediateDigest =
+      normalizedBusinessCnpj.length > 0 && digestEnabled && (cnpjChanged || digestSettingsChanged);
     let businessWarning: string | null = null;
     let businessSnapshot: {
       cnpj: string;
@@ -87,6 +189,7 @@ export async function PATCH(request: Request) {
       secondaryCnaeCodes: string[];
       secondaryCnaeDescriptions: string[];
       keywordHints: string[];
+      additionalCnpjs: string[];
     } | null = null;
 
     if (normalizedBusinessCnpj) {
@@ -100,12 +203,46 @@ export async function PATCH(request: Request) {
         });
       }
 
+      const existingRadarPreferences = await prisma.radarPreference.findUnique({
+        where: {
+          userId: currentUser.id
+        },
+        select: {
+          keywords: true,
+          ufs: true,
+          modalities: true,
+          city: true,
+          daysBack: true
+        }
+      });
       const synced = await syncUserBusinessProfile({
         userId: currentUser.id,
         cnpj: normalizedBusinessCnpj,
         digestEnabled,
-        digestEmail
+        digestEmail,
+        additionalCnpjs: additionalBusinessCnpjs,
+        maxLinkedCnpjs: planLinkedCnpjLimit
       });
+      const normalizedPreferences = buildRadarPreferencesFromBusinessProfile({
+        snapshot: synced,
+        additionalSnapshots: synced.additionalSnapshots,
+        existingPreferences: existingRadarPreferences
+      });
+      await saveRadarPreferencesForUser({
+        userId: currentUser.id,
+        preferences: normalizedPreferences
+      });
+      if (shouldTriggerImmediateDigest) {
+        void sendWeeklyOpportunityDigestForUser({
+          userId: currentUser.id,
+          force: true
+        }).catch((error) => {
+          accountRouteLogger.warn("Immediate digest trigger failed after account update.", {
+            userId: currentUser.id,
+            error
+          });
+        });
+      }
 
       businessWarning = synced.warning;
       businessSnapshot = {
@@ -116,7 +253,8 @@ export async function PATCH(request: Request) {
         primaryCnaeDescription: synced.primaryCnaeDescription,
         secondaryCnaeCodes: synced.secondaryCnaeCodes,
         secondaryCnaeDescriptions: synced.secondaryCnaeDescriptions,
-        keywordHints: synced.keywordHints
+        keywordHints: synced.keywordHints,
+        additionalCnpjs: synced.additionalCnpjs
       };
     } else {
       await clearUserBusinessProfile(currentUser.id);
@@ -153,6 +291,9 @@ export async function PATCH(request: Request) {
           billingDocument: user.billingDocument ?? "",
           billingAddress: user.billingAddress ?? "",
           businessCnpj: businessSnapshot?.cnpj ? formatCnpj(businessSnapshot.cnpj) : "",
+          additionalBusinessCnpjs: businessSnapshot?.additionalCnpjs
+            ? formatCnpjLines(businessSnapshot.additionalCnpjs)
+            : "",
           opportunityDigestEnabled: normalizedBusinessCnpj ? digestEnabled : false,
           opportunityDigestEmail:
             normalizedBusinessCnpj && digestEnabled ? digestEmail ?? user.email : ""
@@ -165,6 +306,7 @@ export async function PATCH(request: Request) {
               primaryCnaeDescription: businessSnapshot.primaryCnaeDescription,
               secondaryCnaeCodes: businessSnapshot.secondaryCnaeCodes,
               secondaryCnaeDescriptions: businessSnapshot.secondaryCnaeDescriptions,
+              additionalCnpjs: businessSnapshot.additionalCnpjs.map((cnpj) => formatCnpj(cnpj)),
               keywordHints: businessSnapshot.keywordHints,
               warning: businessWarning
             }

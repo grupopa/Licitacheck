@@ -1,0 +1,70 @@
+import Link from "next/link";
+
+import { AdminSiteSettingsManager } from "@/components/admin/admin-site-settings-manager";
+import { getAdminSettingsSnapshot } from "@/server/admin/admin-control-query-service";
+import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
+import { getSiteSettings } from "@/server/billing/plan-service";
+
+export const dynamic = "force-dynamic";
+
+function parseString(value: unknown, fallback = "") {
+  return typeof value === "string" ? value : fallback;
+}
+
+function parseStringArray(value: unknown, fallback: string[] = []) {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : fallback;
+}
+
+function parseAiProvider(value: unknown): "ollama" | "gemini" | "groq" | "openai" {
+  return value === "ollama" || value === "gemini" || value === "groq" || value === "openai"
+    ? value
+    : "groq";
+}
+
+export default async function AdminSettingsPage() {
+  await requireAdminPortalPageAccess("/admin/configuracoes", "DASHBOARD_VIEW");
+  const [settingsSnapshot, settings] = await Promise.all([
+    getAdminSettingsSnapshot(),
+    getSiteSettings()
+  ]);
+  const initialSettings = {
+    marketingHeroTitle: parseString(settings.marketingHeroTitle),
+    marketingHeroSubtitle: parseString(settings.marketingHeroSubtitle),
+    pricingFootnote: parseString(settings.pricingFootnote),
+    marketingHighlights: parseStringArray(settings.marketingHighlights),
+    aiProvider: parseAiProvider(settings.aiProvider)
+  };
+  const settingsRows = settingsSnapshot.settings.map((setting) => ({
+    id: setting.id,
+    key: setting.key,
+    value: setting.value,
+    updatedAt: setting.updatedAt.toISOString()
+  }));
+
+  return (
+    <section className="space-y-5">
+      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+        <p className="panel-label">Configuração global</p>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Configurações</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Chaves operacionais e parâmetros globais de negócio.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link
+            href="/admin/pages"
+            className="inline-flex rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-slate-900"
+          >
+            Editor de páginas
+          </Link>
+          <Link
+            href="/admin/privacy"
+            className="inline-flex rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-slate-900"
+          >
+            Governança LGPD
+          </Link>
+        </div>
+      </div>
+      <AdminSiteSettingsManager initialSettings={initialSettings} settingsRows={settingsRows} />
+    </section>
+  );
+}

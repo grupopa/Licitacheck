@@ -16,7 +16,21 @@ import { loginSchema } from "@/lib/validators";
 
 type FormValues = z.infer<typeof loginSchema>;
 
-export function LoginForm() {
+type LoginFormProps = {
+  submitLabel?: string;
+  loadingLabel?: string;
+  endpoint?: string;
+  fallbackRedirectTo?: Route;
+  showRegisterLinks?: boolean;
+};
+
+export function LoginForm({
+  submitLabel = "Entrar",
+  loadingLabel = "Entrando...",
+  endpoint = "/api/auth/login",
+  fallbackRedirectTo = "/dashboard",
+  showRegisterLinks = true
+}: LoginFormProps = {}) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -34,7 +48,7 @@ export function LoginForm() {
 
     startTransition(async () => {
       try {
-        const response = await fetch("/api/auth/login", {
+        const response = await fetch(endpoint, {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
@@ -51,7 +65,20 @@ export function LoginForm() {
           return;
         }
 
-        router.push("/dashboard");
+        const redirectTo = payload?.redirectTo?.trim();
+
+        if (redirectTo) {
+          if (/^https?:\/\//i.test(redirectTo)) {
+            window.location.assign(redirectTo);
+            return;
+          }
+
+          router.push(redirectTo as Route);
+          router.refresh();
+          return;
+        }
+
+        router.push(fallbackRedirectTo);
         router.refresh();
       } catch {
         setSubmissionError("Falha de comunicação ao entrar.");
@@ -85,29 +112,31 @@ export function LoginForm() {
           </p>
 
           <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Entrando..." : "Entrar"}
+            {isPending ? loadingLabel : submitLabel}
           </Button>
 
-          <div className="space-y-2 text-sm text-muted-foreground">
-            <p>
-              Ainda não tem conta?{" "}
-              <Link href="/register" className="font-semibold text-primary">
-                Criar conta
-              </Link>
-            </p>
-            <p>
-              Esqueceu sua senha?{" "}
-              <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
-                Recuperar acesso
-              </Link>
-            </p>
-            <p>
-              Precisa de um novo link?{" "}
-              <Link href="/verify-email/pending" className="font-semibold text-primary">
-                Reenviar ativação
-              </Link>
-            </p>
-          </div>
+          {showRegisterLinks ? (
+            <div className="space-y-2 text-sm text-muted-foreground">
+              <p>
+                Ainda não tem conta?{" "}
+                <Link href="/register" className="font-semibold text-primary">
+                  Criar conta
+                </Link>
+              </p>
+              <p>
+                Esqueceu sua senha?{" "}
+                <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
+                  Recuperar acesso
+                </Link>
+              </p>
+              <p>
+                Precisa de um novo link?{" "}
+                <Link href="/verify-email/pending" className="font-semibold text-primary">
+                  Reenviar ativação
+                </Link>
+              </p>
+            </div>
+          ) : null}
         </form>
       </CardContent>
     </Card>

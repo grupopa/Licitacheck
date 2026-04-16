@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { adminUpdateDataSubjectRequestSchema } from "@/lib/validators";
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { updateAdminDataSubjectRequest } from "@/server/services/privacy/privacy-service";
 
@@ -14,13 +14,13 @@ export async function PATCH(
   }
 ) {
   try {
-    const adminUser = await requireCurrentAdminForApi(request);
+    const { admin } = await requireAdminPermissionForApi(request, "PRIVACY_VIEW");
     const params = await context.params;
     const payload = adminUpdateDataSubjectRequestSchema.parse(await request.json());
 
     const result = await updateAdminDataSubjectRequest({
       id: params.id,
-      adminUserId: adminUser.id,
+      adminUserId: admin.id,
       status: payload.status,
       responseText: payload.responseText
     });

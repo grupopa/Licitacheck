@@ -89,6 +89,7 @@ export const portalCatalog: PortalCatalogEntry[] = [
       "compras.gov.br",
       "comprasnet.gov.br",
       "www.comprasnet.gov.br",
+      "www3.comprasnet.gov.br",
       "gov.br/compras",
       "cnetmobile.estaleiro.serpro.gov.br"
     ],

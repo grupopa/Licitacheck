@@ -76,12 +76,3 @@ export function sanitizeChatMetadataText(value: string | null | undefined, maxLe
 
   return limitText(normalizeText(value), Math.max(40, maxLength));
 }
-
-export function normalizeCompanyScopeCnpj(value: string | null | undefined) {
-  if (!value) {
-    return null;
-  }
-
-  const digits = value.replace(/\D/g, "");
-  return digits.length === 14 ? digits : null;
-}

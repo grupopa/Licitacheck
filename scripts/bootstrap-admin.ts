@@ -52,8 +52,12 @@ async function ensureBasePlansAndSettingsWithLocalPrisma(prisma: PrismaClient) {
   );
 }
 
+function normalizeEmailAddress(value: string) {
+  return value.trim().toLowerCase();
+}
+
 async function main() {
-  const email = process.env.ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase();
+  const email = normalizeEmailAddress(process.env.ADMIN_BOOTSTRAP_EMAIL ?? "");
   const password = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
   const name = process.env.ADMIN_BOOTSTRAP_NAME?.trim() || "Administrador LicitaCheck";
 
@@ -80,24 +84,51 @@ async function main() {
     await ensureBasePlansAndSettingsWithLocalPrisma(prisma);
 
     const passwordHash = await hashPassword(password);
-    const user = await prisma.user.upsert({
+    const existingUsers = await prisma.user.findMany({
       where: {
-        email
+        email: {
+          equals: email,
+          mode: "insensitive"
+        }
       },
-      update: {
-        name,
-        role: "ADMIN",
-        passwordHash,
-        emailVerifiedAt: new Date()
+      select: {
+        id: true,
+        email: true
       },
-      create: {
-        name,
-        email,
-        role: "ADMIN",
-        passwordHash,
-        emailVerifiedAt: new Date()
-      }
+      orderBy: {
+        createdAt: "asc"
+      },
+      take: 2
     });
+
+    if (existingUsers.length > 1) {
+      throw new Error(
+        `[bootstrap-admin] Duplicate e-mail identities found for ${email}. Resolve duplicates before bootstrap.`
+      );
+    }
+
+    const user = existingUsers[0]
+      ? await prisma.user.update({
+          where: {
+            id: existingUsers[0].id
+          },
+          data: {
+            name,
+            email,
+            role: "ADMIN",
+            passwordHash,
+            emailVerifiedAt: new Date()
+          }
+        })
+      : await prisma.user.create({
+          data: {
+            name,
+            email,
+            role: "ADMIN",
+            passwordHash,
+            emailVerifiedAt: new Date()
+          }
+        });
 
     const now = new Date();
     await Promise.all([
@@ -250,4 +281,3 @@ main().catch((error) => {
   console.error(error);
   process.exit(1);
 });
-

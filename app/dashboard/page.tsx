@@ -3,9 +3,6 @@ import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
-  Clock3,
-  Layers,
-  ShieldAlert,
   AlertTriangle
 } from "lucide-react";
 
@@ -21,6 +18,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { getAnalysisDetailPath } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
+import {
+  canAccessWorkspaceModule
+} from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import {
   getDashboardSnapshot,
@@ -35,18 +35,19 @@ export default async function DashboardPage() {
     getDashboardSnapshot(user.id).catch(() => null),
     listOpportunityAnalyses(user.id).catch(() => null)
   ]);
+  const canAccessCompetitor = canAccessWorkspaceModule(
+    user.subscription.plan.key,
+    "COMPETITOR_ANALYSIS"
+  );
 
   if (!snapshot || !opportunityAnalyses) {
     return <DatabaseUnavailableState />;
   }
 
-  const canAccessCompetitor = user.subscription.plan.key !== "FREE_TRIAL";
-  const newOpportunities = opportunityAnalyses.slice(0, 7).length;
   const pendingAnalyses = snapshot.pendingReviews;
   const highRiskItems = opportunityAnalyses.filter((a) => a.overallRisk === "HIGH").length;
-  const approved = opportunityAnalyses.filter(
-    (a) => a.opportunityAssessment?.executiveStatus === "PRIORIZAR"
-  ).length;
+  const primaryActionHref = (canAccessCompetitor ? "/analyses/new" : "/opportunities/new") as Route;
+  const primaryActionLabel = canAccessCompetitor ? "Nova análise" : "Nova licitacao";
 
   const actionQueue = opportunityAnalyses
     .filter(
@@ -55,39 +56,27 @@ export default async function DashboardPage() {
         a.overallRisk === "HIGH" ||
         a.opportunityAssessment?.executiveStatus == null
     )
-    .slice(0, 8);
+    .slice(0, 6);
 
   return (
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Decisão operacional"
         title="O que exige atenção agora"
-        description="Priorize onde entrar, onde evitar e o que precisa ser resolvido antes da disputa."
+        description="Painel reduzido para priorizar o que entrar, o que revisar e o que precisa de decisão agora."
         actions={
-          <>
-            <Button asChild variant="outline" className="border-[#E5E7EB]">
-              <Link href="/radar">Abrir radar</Link>
-            </Button>
-            <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
-              <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
-                {canAccessCompetitor ? "Nova análise" : "Nova oportunidade"}
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </>
+          <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Link href={primaryActionHref} className="gap-2">
+              {primaryActionLabel}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
         }
       />
 
-      {/* KPIs MAIS DECISIVOS */}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
-          label="Oportunidades recentes"
-          value={String(newOpportunities)}
-          hint="Entradas recentes no radar"
-          tone="info"
-        />
-        <MetricCard
-          label="Ação necessária"
+          label="Decisoes pendentes"
           value={String(pendingAnalyses)}
           hint="Itens aguardando decisão"
           tone={pendingAnalyses > 0 ? "warning" : "neutral"}
@@ -99,136 +88,110 @@ export default async function DashboardPage() {
           tone={highRiskItems > 0 ? "danger" : "neutral"}
         />
         <MetricCard
-          label="Boas oportunidades"
-          value={String(approved)}
-          hint="Candidatas para entrar"
-          tone={approved > 0 ? "success" : "neutral"}
-        />
-        <MetricCard
           label="Total analisado"
           value={String(snapshot.totalAnalyses)}
-          hint="Base de decisão"
-          tone="neutral"
+          hint="Base consolidada para a fila de decisão"
+          tone="info"
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-        {/* FILA DE DECISÃO */}
-        <SectionCard
-          title="Fila de decisão"
-          subtitle="O que você precisa decidir agora."
-          actions={
-            <Button asChild variant="outline" size="sm">
-              <Link href="/opportunities">Ver pipeline</Link>
-            </Button>
-          }
-        >
-          {actionQueue.length === 0 ? (
-            <EmptyState
-              icon={CheckCircle2}
-              title="Tudo sob controle"
-              description="Nenhuma decisão urgente no momento."
-            />
-          ) : (
-            <div className="space-y-3">
-              {actionQueue.map((analysis) => (
-                <Link
-                  key={analysis.id}
-                  href={`/opportunities/${analysis.id}` as Route}
-                  className="block rounded-xl border border-[#E5E7EB] bg-white p-4 hover:bg-[#F8FAFC]"
-                >
-                  <div className="flex justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-[#0B0F1A]">
-                        {analysis.caseName}
-                      </p>
+      <SectionCard
+        title="Fila de decisão"
+        subtitle="O que você precisa decidir agora."
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href="/opportunities">Ver pipeline</Link>
+          </Button>
+        }
+      >
+        {actionQueue.length === 0 ? (
+          <EmptyState
+            icon={CheckCircle2}
+            title="Tudo sob controle"
+            description="Nenhuma decisão urgente no momento."
+          />
+        ) : (
+          <div className="space-y-3">
+            {actionQueue.map((analysis) => (
+              <Link
+                key={analysis.id}
+                href={`/opportunities/${analysis.id}` as Route}
+                className="block rounded-xl border border-[#E5E7EB] bg-white p-4 hover:bg-[#F8FAFC] dark:border-[#1E2A44] dark:bg-[#0F172A] dark:hover:bg-[#111C31]"
+              >
+                <div className="flex justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{analysis.caseName}</p>
 
-                      <p className="text-sm text-[#475467]">
-                        {analysis.agency}
-                      </p>
+                    <p className="text-sm text-[#475467] dark:text-[#94A3B8]">{analysis.agency}</p>
 
-                      <p className="text-xs text-[#9CA3AF]">
-                        Sessão {formatDateTime(analysis.sessionDate)}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-2">
-                      <StatusBadge status={analysis.status} />
-                      <StatusBadge status={normalizeRiskStatus(analysis.overallRisk)} />
-                    </div>
+                    <p className="text-xs text-[#9CA3AF] dark:text-[#94A3B8]">
+                      Sessão {formatDateTime(analysis.sessionDate)}
+                    </p>
                   </div>
 
-                  {analysis.overallRisk === "HIGH" && (
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[#DC2626]">
-                      <AlertTriangle className="h-4 w-4" />
-                      Alto risco identificado
-                    </div>
-                  )}
-                </Link>
-              ))}
-            </div>
-          )}
-        </SectionCard>
+                  <div className="flex flex-col items-end gap-2">
+                    <StatusBadge status={analysis.status} />
+                    <StatusBadge status={normalizeRiskStatus(analysis.overallRisk)} />
+                  </div>
+                </div>
 
-        {/* LADO DIREITO */}
-        <div className="space-y-4">
-          <SectionCard title="Resumo rápido">
-            <div className="space-y-3">
-              <StatusRow icon={Layers} label="Relatórios" value={String(snapshot.reportsGenerated)} />
-              <StatusRow
-                icon={Clock3}
-                label="Em andamento"
-                value={String(
-                  snapshot.recentAnalyses.filter((a) => a.status !== "COMPLETED").length
-                )}
-              />
-              <StatusRow
-                icon={ShieldAlert}
-                label="Com risco"
-                value={String(
-                  snapshot.recentAnalyses.filter((a) => a.overallRisk !== "LOW").length
-                )}
-              />
-            </div>
-          </SectionCard>
+                {analysis.overallRisk === "HIGH" ? (
+                  <div className="mt-3 flex items-center gap-2 text-xs text-[#DC2626]">
+                    <AlertTriangle className="h-4 w-4" />
+                    Alto risco identificado
+                  </div>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        )}
+      </SectionCard>
 
-          <SectionCard title="Última atividade">
-            {snapshot.recentAnalyses.length === 0 ? (
-              <EmptyState
-                icon={Clock3}
-                title="Sem atividade recente"
-                description="Novos casos aparecerão aqui."
-              />
-            ) : (
-              <div className="space-y-2">
-                {snapshot.recentAnalyses.map((analysis) => (
-                  <Link
-                    key={analysis.id}
-                    href={getAnalysisDetailPath(analysis.kind, analysis.id) as Route}
-                    className="block rounded-lg border p-3 hover:bg-[#F8FAFC]"
-                  >
-                    <p className="text-sm font-semibold">{analysis.caseName}</p>
-                    <p className="text-xs text-[#475467]">{analysis.agency}</p>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </SectionCard>
-        </div>
-      </div>
+      <SectionCard
+        title="Retomar rapido"
+        subtitle="Casos recentes ou fluxo recomendado para continuar sem perder tempo."
+      >
+        {snapshot.recentAnalyses.length === 0 ? (
+          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+              <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+                Comece pelo radar e leve para o pipeline apenas o que merece decisao.
+              </p>
+              <p className="mt-2 text-sm text-[#475467] dark:text-[#94A3B8]">
+                Assim que novos casos forem trabalhados, eles aparecerao aqui para retomada rapida.
+              </p>
+            </div>
+            <div className="flex items-center">
+              <Button asChild variant="outline" className="border-[#E5E7EB]">
+                <Link href="/radar">Abrir radar</Link>
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {snapshot.recentAnalyses.slice(0, 4).map((analysis) => (
+              <Link
+                key={analysis.id}
+                href={getAnalysisDetailPath(analysis.kind, analysis.id) as Route}
+                className="block rounded-lg border p-3 hover:bg-[#F8FAFC] dark:border-[#1E2A44] dark:hover:bg-[#111C31]"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+                      {analysis.caseName}
+                    </p>
+                    <p className="text-xs text-[#475467] dark:text-[#94A3B8]">{analysis.agency}</p>
+                  </div>
+                  <p className="text-xs text-[#98A2B3] dark:text-[#94A3B8]">
+                    {formatDateTime(analysis.sessionDate)}
+                  </p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </SectionCard>
     </WorkspacePage>
-  );
-}
-
-function StatusRow({ icon: Icon, label, value }: any) {
-  return (
-    <div className="flex items-center justify-between rounded-lg border bg-[#F8FAFC] px-3 py-2">
-      <div className="flex items-center gap-2">
-        <Icon className="h-4 w-4 text-[#2563EB]" />
-        <span className="text-sm text-[#475467]">{label}</span>
-      </div>
-      <span className="text-sm font-semibold text-[#0B0F1A]">{value}</span>
-    </div>
   );
 }
 

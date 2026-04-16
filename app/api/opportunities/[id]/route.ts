@@ -33,7 +33,7 @@ export async function DELETE(request: Request, { params }: Params) {
     return handleApiRouteError({
       error,
       route: "DELETE /api/opportunities/[id]",
-      fallbackMessage: "Falha ao excluir oportunidade.",
+      fallbackMessage: "Falha ao excluir licitacao.",
       context: {
         analysisId: id
       }

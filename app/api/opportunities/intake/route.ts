@@ -62,14 +62,13 @@ export async function POST(request: Request) {
       userId: user.id,
       type: "ANALYSIS_CREATED",
       title: "Leitura rapida iniciada",
-      message:
-        "A analise de oportunidade com upload de edital/termo foi criada e processada com sucesso.",
+      message: "A leitura rapida com upload de edital/termo foi criada e processada com sucesso.",
       linkUrl: `/opportunities/${analysis.id}`
     });
     await createUserNotification({
       userId: user.id,
       type: "REPORT_READY",
-      title: "Relatorio de oportunidade atualizado",
+      title: "Relatorio atualizado",
       message: "Ja existem evidencias suficientes para revisar o relatorio inicial.",
       linkUrl: `/opportunities/${analysis.id}/report`
     });
@@ -85,7 +84,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/opportunities/intake",
-      fallbackMessage: "Falha ao iniciar a leitura automatica da oportunidade."
+      fallbackMessage: "Falha ao iniciar a leitura automatica do edital."
     });
   }
 }

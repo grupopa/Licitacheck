@@ -3,14 +3,20 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
-import { ArrowRight, Check, GripVertical, X } from "lucide-react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { Check, FileText, GripVertical, X } from "lucide-react";
 
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { RiskIndicator } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import {
+  resolveDecisionLabel,
+  sanitizeOpportunityDisplayName,
+  summarizeOpportunityObject,
+  type ExecutiveStatusValue
+} from "@/lib/opportunity-display";
 import {
   normalizeOpportunityPipelineStage,
   OPPORTUNITY_PIPELINE_COLUMNS,
@@ -21,7 +27,9 @@ import { cn } from "@/lib/utils";
 export type OpportunityPipelineBoardItem = {
   id: string;
   caseName: string;
+  editalNumber: string;
   agency: string;
+  procurementObject: string | null;
   sessionDate: string;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
@@ -29,6 +37,7 @@ export type OpportunityPipelineBoardItem = {
   opportunityAssessment: {
     commercialScore: number | null;
     estimatedTotalValueCents: number | null;
+    executiveStatus: ExecutiveStatusValue;
   } | null;
 };
 
@@ -45,6 +54,46 @@ const VISIBLE_PIPELINE_COLUMNS = OPPORTUNITY_PIPELINE_COLUMNS.filter(
   (column) => !HIDDEN_PIPELINE_STAGES.has(column.id)
 );
 
+const COLUMN_THEME: Record<
+  OpportunityPipelineStage,
+  {
+    container: string;
+    badge: string;
+    helper: string;
+  }
+> = {
+  NOVA_OPORTUNIDADE: {
+    container: "border-[#DBEAFE] bg-[#EFF6FF]",
+    badge: "bg-[#DBEAFE] text-[#1D4ED8]",
+    helper: "text-[#475467]"
+  },
+  EM_TRIAGEM: {
+    container: "border-[#E0E7FF] bg-[#EEF2FF]",
+    badge: "bg-[#E0E7FF] text-[#4338CA]",
+    helper: "text-[#475467]"
+  },
+  EM_ANALISE: {
+    container: "border-[#DBEAFE] bg-[#F8FBFF]",
+    badge: "bg-[#DBEAFE] text-[#1D4ED8]",
+    helper: "text-[#475467]"
+  },
+  APROVADA: {
+    container: "border-[#BBF7D0] bg-[#F0FDF4]",
+    badge: "bg-[#DCFCE7] text-[#166534]",
+    helper: "text-[#166534]"
+  },
+  DESCARTADA: {
+    container: "border-[#FECACA] bg-[#FEF2F2]",
+    badge: "bg-[#FEE2E2] text-[#B42318]",
+    helper: "text-[#B42318]"
+  },
+  ACOMPANHAMENTO: {
+    container: "border-[#CCFBF1] bg-[#F0FDFA]",
+    badge: "bg-[#CCFBF1] text-[#0F766E]",
+    helper: "text-[#0F766E]"
+  }
+};
+
 export function OpportunityPipelineBoard({
   initialItems
 }: {
@@ -52,16 +101,17 @@ export function OpportunityPipelineBoard({
 }) {
   const router = useRouter();
   const [items, setItems] = useState<OpportunityPipelineCardState[]>(() =>
-    initialItems.map((item) => ({
-      ...item,
-      stage: toRenderablePipelineStage(normalizeOpportunityPipelineStage(item.opportunityPipelineStage))
-    }))
+    mapInitialPipelineItems(initialItems)
   );
   const [draggingAnalysisId, setDraggingAnalysisId] = useState<string | null>(null);
   const [dropTargetStage, setDropTargetStage] = useState<OpportunityPipelineStage | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [deletingAnalysisId, setDeletingAnalysisId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setItems(mapInitialPipelineItems(initialItems));
+  }, [initialItems]);
 
   const groupedByStage = useMemo(() => {
     const groups = Object.fromEntries(
@@ -70,6 +120,10 @@ export function OpportunityPipelineBoard({
 
     for (const item of items) {
       groups[toRenderablePipelineStage(item.stage)].push(item);
+    }
+
+    for (const column of VISIBLE_PIPELINE_COLUMNS) {
+      groups[column.id].sort(comparePipelineCards);
     }
 
     return groups;
@@ -144,7 +198,7 @@ export function OpportunityPipelineBoard({
     }
 
     const confirmed = window.confirm(
-      `Excluir a oportunidade "${targetItem.caseName}"? Essa acao nao pode ser desfeita.`
+      `Excluir "${buildBoardCardTitle(targetItem)}"? Essa ação não pode ser desfeita.`
     );
     if (!confirmed) {
       return;
@@ -166,13 +220,13 @@ export function OpportunityPipelineBoard({
               error?: string;
             }
           | null;
-        throw new Error(payload?.error ?? "Falha ao excluir oportunidade.");
+        throw new Error(payload?.error ?? "Falha ao excluir licitacao.");
       }
 
       router.refresh();
     } catch (error) {
       setItems(previousItems);
-      setMoveError(error instanceof Error ? error.message : "Falha ao excluir oportunidade.");
+      setMoveError(error instanceof Error ? error.message : "Falha ao excluir licitacao.");
     } finally {
       setDeletingAnalysisId(null);
     }
@@ -194,6 +248,7 @@ export function OpportunityPipelineBoard({
           {VISIBLE_PIPELINE_COLUMNS.map((column) => {
             const itemsInColumn = groupedByStage[column.id];
             const isDropTarget = dropTargetStage === column.id;
+            const theme = COLUMN_THEME[column.id];
 
             return (
               <div
@@ -231,156 +286,50 @@ export function OpportunityPipelineBoard({
                   handleDropToStage(column.id);
                 }}
               >
-                <div className="mb-3 border-b border-[#E5E7EB] pb-3">
-                  <p className="text-sm font-semibold text-[#0B0F1A]">{column.label}</p>
-                  <p className="mt-1 text-xs text-[#475467]">{column.hint}</p>
-                  <p className="mt-2 text-xs font-semibold text-[#9CA3AF]">
-                    {itemsInColumn.length} item(ns)
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  {itemsInColumn.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-2 py-4 text-center text-xs text-[#9CA3AF]">
-                      Sem itens
+                <div className={cn("mb-3 rounded-xl border px-3 py-3", theme.container)}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-[#0B0F1A]">{column.label}</p>
+                      <p className="mt-1 text-xs text-[#475467]">{column.hint}</p>
                     </div>
-                  ) : (
-                    itemsInColumn.map((analysis) => (
-                      <article
+                    <span
+                      className={cn(
+                        "inline-flex min-w-[2rem] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold",
+                        theme.badge
+                      )}
+                    >
+                      {itemsInColumn.length}
+                    </span>
+                  </div>
+                  <p className={cn("mt-2 text-[11px] font-medium", theme.helper)}>
+                    {itemsInColumn.length > 1
+                      ? "Itens mais relevantes aparecem primeiro."
+                      : itemsInColumn.length === 1
+                        ? "1 licitacao nesta etapa."
+                        : "Arraste uma licitacao para esta etapa."}
+                   </p>
+                 </div>
+
+                 <div className="space-y-3">
+                   {itemsInColumn.length === 0 ? (
+                     <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-3 py-5 text-center text-xs text-[#98A2B3]">
+                      Nenhuma licitacao nesta etapa.
+                     </div>
+                   ) : (
+                     itemsInColumn.map((analysis) => (
+                       <PipelineOpportunityCard
                         key={analysis.id}
-                        draggable={!isPending}
-                        onDragStart={(event) => {
-                          if (isPending) {
-                            event.preventDefault();
-                            return;
-                          }
-
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData("text/plain", analysis.id);
-                          setDraggingAnalysisId(analysis.id);
-                          setMoveError(null);
-                        }}
-                        onDragEnd={() => {
-                          setDraggingAnalysisId(null);
-                          setDropTargetStage(null);
-                        }}
-                        className={cn(
-                          "rounded-lg border border-[#E5E7EB] bg-white px-3 py-3",
-                          draggingAnalysisId === analysis.id && "opacity-70"
-                        )}
-                      >
-                        <div className="mb-2 flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9CA3AF]">
-                            <GripVertical className="h-3.5 w-3.5" />
-                            Arraste
-                          </span>
-                          <button
-                            type="button"
-                            title="Excluir oportunidade"
-                            disabled={isPending || deletingAnalysisId === analysis.id}
-                            onMouseDown={(event) => event.stopPropagation()}
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              void handleDelete(analysis.id);
-                            }}
-                            className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#E5E7EB] text-[#98A2B3] transition-colors hover:border-[#FCA5A5] hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-
-                        <Link
-                          href={`/opportunities/${analysis.id}` as Route}
-                          className="block transition-colors hover:bg-[#F8FAFC]"
-                        >
-                          <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">
-                            {analysis.caseName}
-                          </p>
-                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#475467]">
-                            {analysis.agency}
-                          </p>
-                          <p className="mt-1 text-[11px] text-[#9CA3AF]">
-                            {formatDateTime(analysis.sessionDate)}
-                          </p>
-
-                          <div className="mt-2 flex flex-wrap gap-1.5">
-                            <StatusBadge status={analysis.status} />
-                          </div>
-
-                          <div className="mt-2">
-                            <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
-                          </div>
-
-                          {typeof analysis.opportunityAssessment?.commercialScore === "number" ? (
-                            <p className="mt-2 text-xs text-[#475467]">
-                              Score {analysis.opportunityAssessment.commercialScore}/100
-                            </p>
-                          ) : null}
-
-                          {analysis.opportunityAssessment?.estimatedTotalValueCents ? (
-                            <p className="mt-1 text-xs font-medium text-[#0B0F1A]">
-                              {formatCurrencyBRL(
-                                analysis.opportunityAssessment.estimatedTotalValueCents
-                              )}
-                            </p>
-                          ) : null}
-                        </Link>
-
-                        <div className="mt-3 grid grid-cols-2 gap-2">
-                          {analysis.stage !== "APROVADA" ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={isPending || deletingAnalysisId === analysis.id}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                void updateItemStage(analysis.id, "APROVADA");
-                              }}
-                              className="h-8 w-full justify-center gap-1 border-[#BBF7D0] bg-[#F0FDF4] px-2.5 text-xs text-[#166534] hover:bg-[#DCFCE7]"
-                            >
-                              <Check className="h-3.5 w-3.5" />
-                              Aprovar
-                            </Button>
-                          ) : null}
-                          {analysis.stage !== "DESCARTADA" ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={isPending || deletingAnalysisId === analysis.id}
-                              onClick={(event) => {
-                                event.preventDefault();
-                                event.stopPropagation();
-                                void updateItemStage(analysis.id, "DESCARTADA");
-                              }}
-                              className="h-8 w-full justify-center gap-1 border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs text-[#991B1B] hover:bg-[#FEE2E2]"
-                            >
-                              <X className="h-3.5 w-3.5" />
-                              Rejeitar
-                            </Button>
-                          ) : null}
-                          <Button asChild variant="outline" size="sm" className="h-8 w-full px-2.5 text-xs">
-                            <Link
-                              href={`/opportunities/${analysis.id}` as Route}
-                              className="flex w-full items-center justify-center gap-1"
-                            >
-                              Abrir analise
-                              <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </Button>
-                          <GenerateAiReportButton
-                            analysisId={analysis.id}
-                            idleLabel="Gerar IA"
-                            pendingLabel="Gerando..."
-                            size="sm"
-                            className="h-8 w-full px-2.5 text-xs"
-                            errorClassName="max-w-[140px]"
-                          />
-                        </div>
-                      </article>
+                        analysis={analysis}
+                        draggingAnalysisId={draggingAnalysisId}
+                        deletingAnalysisId={deletingAnalysisId}
+                        isPending={isPending}
+                        setDraggingAnalysisId={setDraggingAnalysisId}
+                        setDropTargetStage={setDropTargetStage}
+                        setMoveError={setMoveError}
+                        onDelete={handleDelete}
+                        onApprove={(analysisId) => updateItemStage(analysisId, "APROVADA")}
+                        onReject={(analysisId) => updateItemStage(analysisId, "DESCARTADA")}
+                      />
                     ))
                   )}
                 </div>
@@ -390,6 +339,213 @@ export function OpportunityPipelineBoard({
         </div>
       </div>
     </div>
+  );
+}
+
+function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]) {
+  return initialItems.map((item) => ({
+    ...item,
+    stage: toRenderablePipelineStage(normalizeOpportunityPipelineStage(item.opportunityPipelineStage))
+  }));
+}
+
+function PipelineOpportunityCard({
+  analysis,
+  draggingAnalysisId,
+  deletingAnalysisId,
+  isPending,
+  setDraggingAnalysisId,
+  setDropTargetStage,
+  setMoveError,
+  onDelete,
+  onApprove,
+  onReject
+}: {
+  analysis: OpportunityPipelineCardState;
+  draggingAnalysisId: string | null;
+  deletingAnalysisId: string | null;
+  isPending: boolean;
+  setDraggingAnalysisId: (value: string | null) => void;
+  setDropTargetStage: (value: OpportunityPipelineStage | null) => void;
+  setMoveError: (value: string | null) => void;
+  onDelete: (analysisId: string) => Promise<void>;
+  onApprove: (analysisId: string) => Promise<void>;
+  onReject: (analysisId: string) => Promise<void>;
+}) {
+  const displayTitle = buildBoardCardTitle(analysis);
+  const decision = resolveDecisionLabel(
+    analysis.opportunityAssessment?.commercialScore ?? null,
+    analysis.opportunityAssessment?.executiveStatus ?? null
+  );
+  const objectPreview =
+    analysis.procurementObject && analysis.procurementObject.trim().length > 0
+      ? summarizeOpportunityObject(analysis.procurementObject, 120)
+      : null;
+  const scoreLabel =
+    analysis.opportunityAssessment?.commercialScore != null
+      ? `${analysis.opportunityAssessment.commercialScore}/100`
+      : "Sem score";
+  const showInternalStatus = analysis.status !== "OPEN";
+  const showApprove = analysis.stage !== "APROVADA";
+  const showReject = analysis.stage !== "DESCARTADA";
+  const decisionGridClass =
+    showApprove && showReject ? "grid-cols-2" : "grid-cols-1";
+  const accent = getDecisionAccentClasses(decision.tone, analysis.overallRisk);
+
+  return (
+    <article
+      draggable={!isPending}
+      onDragStart={(event) => {
+        if (isPending) {
+          event.preventDefault();
+          return;
+        }
+
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", analysis.id);
+        setDraggingAnalysisId(analysis.id);
+        setMoveError(null);
+      }}
+      onDragEnd={() => {
+        setDraggingAnalysisId(null);
+        setDropTargetStage(null);
+      }}
+      className={cn(
+        "rounded-xl border border-[#E5E7EB] bg-white px-3 py-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)] transition-shadow hover:shadow-[0_14px_28px_-22px_rgba(15,23,42,0.38)]",
+        accent.card,
+        draggingAnalysisId === analysis.id && "opacity-70"
+      )}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9CA3AF]">
+          <GripVertical className="h-3.5 w-3.5" />
+          Mover
+        </span>
+        <button
+          type="button"
+          title="Excluir item"
+          disabled={isPending || deletingAnalysisId === analysis.id}
+          onMouseDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void onDelete(analysis.id);
+          }}
+          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#E5E7EB] text-[#98A2B3] transition-colors hover:border-[#FCA5A5] hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <Link
+        href={`/opportunities/${analysis.id}` as Route}
+        className="block rounded-lg transition-colors hover:bg-[#F8FAFC]"
+      >
+        <div className="flex flex-wrap items-center gap-1.5">
+          {analysis.editalNumber ? (
+            <span className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-1 text-[11px] font-semibold text-[#475467]">
+              Edital {analysis.editalNumber}
+            </span>
+          ) : null}
+          {showInternalStatus ? <StatusBadge status={analysis.status} /> : null}
+        </div>
+
+        <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{displayTitle}</p>
+        {objectPreview ? (
+          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#475467]">{objectPreview}</p>
+        ) : null}
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9CA3AF]">
+          <span className="line-clamp-1">{analysis.agency}</span>
+          <span>•</span>
+          <span>{formatDateTime(analysis.sessionDate)}</span>
+        </div>
+
+        <div className={cn("mt-3 rounded-xl border px-3 py-2", accent.panel)}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em]", accent.eyebrow)}>
+              Leitura comercial
+            </p>
+            <span className={cn("text-xs font-semibold", accent.value)}>{scoreLabel}</span>
+          </div>
+          <p className={cn("mt-1 text-sm font-semibold", accent.value)}>{decision.label}</p>
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
+          {analysis.opportunityAssessment?.estimatedTotalValueCents ? (
+            <span className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs font-semibold text-[#0B0F1A]">
+              {formatCurrencyBRL(analysis.opportunityAssessment.estimatedTotalValueCents)}
+            </span>
+          ) : null}
+        </div>
+      </Link>
+
+      <div className="mt-3 space-y-2">
+        <div className={cn("grid gap-2", decisionGridClass)}>
+          {showApprove ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending || deletingAnalysisId === analysis.id}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void onApprove(analysis.id);
+              }}
+              className="h-8 w-full justify-center gap-1 border-[#BBF7D0] bg-[#F0FDF4] px-2.5 text-xs text-[#166534] hover:bg-[#DCFCE7]"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Aprovar
+            </Button>
+          ) : null}
+          {showReject ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isPending || deletingAnalysisId === analysis.id}
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                void onReject(analysis.id);
+              }}
+              className="h-8 w-full justify-center gap-1 border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs text-[#991B1B] hover:bg-[#FEE2E2]"
+            >
+              <X className="h-3.5 w-3.5" />
+              Descartar
+            </Button>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="h-8 w-full justify-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 text-xs text-[#0B0F1A] hover:bg-[#EEF2FF]"
+          >
+            <Link
+              href={`/opportunities/${analysis.id}` as Route}
+              className="flex w-full items-center justify-center gap-1"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Abrir análise
+            </Link>
+          </Button>
+
+          <GenerateAiReportButton
+            analysisId={analysis.id}
+            idleLabel="Atualizar IA"
+            pendingLabel="Gerando..."
+            variant="ghost"
+            size="sm"
+            className="h-8 w-full justify-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 text-xs text-[#0B0F1A] hover:bg-[#FFF7ED]"
+            errorClassName="max-w-[160px]"
+          />
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -428,13 +584,114 @@ function toRenderablePipelineStage(stage: OpportunityPipelineStage): Opportunity
 }
 
 function mapRiskLevel(value: "LOW" | "MEDIUM" | "HIGH") {
-  if (value === "LOW") {
-    return "LOW" as const;
-  }
-
-  if (value === "HIGH") {
-    return "HIGH" as const;
-  }
-
+  if (value === "LOW") return "LOW" as const;
+  if (value === "HIGH") return "HIGH" as const;
   return "MEDIUM" as const;
+}
+
+function comparePipelineCards(left: OpportunityPipelineCardState, right: OpportunityPipelineCardState) {
+  const statusDelta = getStatusPriority(right.status) - getStatusPriority(left.status);
+  if (statusDelta !== 0) {
+    return statusDelta;
+  }
+
+  const executiveDelta =
+    getExecutivePriority(right.opportunityAssessment?.executiveStatus ?? null) -
+    getExecutivePriority(left.opportunityAssessment?.executiveStatus ?? null);
+  if (executiveDelta !== 0) {
+    return executiveDelta;
+  }
+
+  const scoreDelta =
+    (right.opportunityAssessment?.commercialScore ?? -1) -
+    (left.opportunityAssessment?.commercialScore ?? -1);
+  if (scoreDelta !== 0) {
+    return scoreDelta;
+  }
+
+  const riskDelta = getRiskPriority(left.overallRisk) - getRiskPriority(right.overallRisk);
+  if (riskDelta !== 0) {
+    return riskDelta;
+  }
+
+  const dateDelta =
+    new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
+  if (dateDelta !== 0) {
+    return dateDelta;
+  }
+
+  return left.agency.localeCompare(right.agency, "pt-BR");
+}
+
+function getStatusPriority(status: OpportunityPipelineBoardItem["status"]) {
+  if (status === "PENDING_REVIEW") return 3;
+  if (status === "OPEN") return 2;
+  return 1;
+}
+
+function getExecutivePriority(status: ExecutiveStatusValue) {
+  if (status === "PRIORIZAR") return 4;
+  if (status === "ENTRAR_COM_CAUTELA") return 3;
+  if (status === null) return 2;
+  return 1;
+}
+
+function getRiskPriority(risk: OpportunityPipelineBoardItem["overallRisk"]) {
+  if (risk === "LOW") return 1;
+  if (risk === "MEDIUM") return 2;
+  return 3;
+}
+
+function getDecisionAccentClasses(
+  tone: "success" | "warning" | "danger" | "neutral",
+  risk: OpportunityPipelineBoardItem["overallRisk"]
+) {
+  if (tone === "success") {
+    return {
+      card: "border-l-4 border-l-[#22C55E]",
+      panel: "border-[#BBF7D0] bg-[#F0FDF4]",
+      eyebrow: "text-[#166534]",
+      value: "text-[#166534]"
+    };
+  }
+
+  if (tone === "danger" || risk === "HIGH") {
+    return {
+      card: "border-l-4 border-l-[#EF4444]",
+      panel: "border-[#FECACA] bg-[#FEF2F2]",
+      eyebrow: "text-[#B42318]",
+      value: "text-[#991B1B]"
+    };
+  }
+
+  if (tone === "warning" || risk === "MEDIUM") {
+    return {
+      card: "border-l-4 border-l-[#F59E0B]",
+      panel: "border-[#FDE68A] bg-[#FFFBEB]",
+      eyebrow: "text-[#92400E]",
+      value: "text-[#92400E]"
+    };
+  }
+
+  return {
+    card: "border-l-4 border-l-[#CBD5E1]",
+    panel: "border-[#E5E7EB] bg-[#F8FAFC]",
+    eyebrow: "text-[#667085]",
+    value: "text-[#0B0F1A]"
+  };
+}
+
+function buildBoardCardTitle(
+  item: Pick<
+    OpportunityPipelineBoardItem,
+    "caseName" | "editalNumber" | "procurementObject" | "agency"
+  >
+) {
+  return sanitizeOpportunityDisplayName({
+    caseName: item.caseName,
+    editalNumber: item.editalNumber,
+    procurementObject: item.procurementObject,
+    agency: item.agency,
+    maxLength: 76
+  });
 }

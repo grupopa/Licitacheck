@@ -97,6 +97,8 @@ describe("OpportunityAssessmentService", () => {
     expect(result.pricingPositioningSummary).toContain("ancora");
     expect(result.marketSourceSummary).toContain("PNCP");
     expect(result.requiredDocumentHighlights).toContain("Atestado de capacidade tecnica");
+    expect(result.objectDiagnostics.clarityScore).toBeGreaterThan(45);
+    expect(result.sectionAnalyses.some((item) => item.section === "Objeto")).toBe(true);
   });
 
   it("builds an executive competition summary using real PNCP samples", async () => {
@@ -119,6 +121,34 @@ describe("OpportunityAssessmentService", () => {
     expect(result.commercialScore).toBeGreaterThan(55);
     expect(result.marketSourceSummary).toContain("referencias reais");
     expect(result.executiveStatus).toBe("PRIORIZAR");
+  });
+
+  it("flags generic procurement objects and adds a clarification for low readability", async () => {
+    const service = createService();
+    const result = await service.assess({
+      editalText: `
+        OBJETO: Contratacao de solucao integrada sob demanda para atendimento das necessidades da administracao.
+      `,
+      termText: `
+        Entrega conforme demanda do orgao.
+        Vigencia de 12 meses.
+      `,
+      requirements: []
+    });
+
+    expect(result.objectDiagnostics.readabilityLevel).toBe("LOW");
+    expect(result.objectDiagnostics.risks.length).toBeGreaterThan(0);
+    expect(
+      result.clarificationPoints.some((item) =>
+        item.title.includes("Objeto com escopo pouco delimitado")
+      )
+    ).toBe(true);
+    expect(
+      result.strategyActions.some((item) =>
+        /escopo|quantitativos|entregaveis/i.test(item)
+      )
+    ).toBe(true);
+    expect(result.sectionAnalyses.length).toBeGreaterThan(2);
   });
 
   it("ignores tabular rows and support clauses that should not become market items", async () => {

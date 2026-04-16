@@ -8,6 +8,16 @@ import {
   interpretRadarSearchQuery,
   rerankRadarOpportunities
 } from "@/server/services/radar/radar-ai-search-service";
+import {
+  applyRadarPersonalizationToOpportunities,
+  buildRadarPersonalizationSummary,
+  resolveRadarPersonalizationContext
+} from "@/server/services/radar/radar-personalization-service";
+import { enrichRadarOpportunity } from "@/server/services/radar/radar-opportunity-enrichment-service";
+import {
+  buildRadarOpportunityDecision,
+  type RadarOpportunityDecisionAction
+} from "@/server/services/radar/radar-opportunity-fit-service";
 import { createRadarSearchLog } from "@/server/services/radar/radar-search-log-service";
 import {
   searchRadarOpportunities,
@@ -29,6 +39,143 @@ function parseBooleanQuery(value: string | null) {
   }
 
   return undefined;
+}
+
+function getCurrentMonthLookbackDays() {
+  return Math.max(1, new Date().getDate() - 1);
+}
+
+function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
+  const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
+  const safeRight = typeof right === "number" && Number.isFinite(right) ? right : Number.POSITIVE_INFINITY;
+  return safeLeft - safeRight;
+}
+
+function compareNullableNumberDesc(left: number | null | undefined, right: number | null | undefined) {
+  const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.NEGATIVE_INFINITY;
+  const safeRight = typeof right === "number" && Number.isFinite(right) ? right : Number.NEGATIVE_INFINITY;
+  return safeRight - safeLeft;
+}
+
+function readOptionalNumberField(source: unknown, key: string) {
+  if (!source || typeof source !== "object") {
+    return null;
+  }
+
+  const raw = (source as Record<string, unknown>)[key];
+  if (typeof raw !== "number" || !Number.isFinite(raw)) {
+    return null;
+  }
+
+  return raw;
+}
+
+function readOptionalDateTimeField(source: unknown, key: string) {
+  if (!source || typeof source !== "object") {
+    return null;
+  }
+
+  const raw = (source as Record<string, unknown>)[key];
+  if (typeof raw === "string") {
+    return raw;
+  }
+
+  if (raw instanceof Date && Number.isFinite(raw.getTime())) {
+    return raw.toISOString();
+  }
+
+  return null;
+}
+
+function parseOpportunityOpeningTimestamp(value: string | null | undefined) {
+  if (!value) {
+    return Number.POSITIVE_INFINITY;
+  }
+
+  const timestamp = new Date(value).getTime();
+  return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
+}
+
+function summarizeRadarDecisionSignals(
+  items: Array<{
+    decisionConfidence?: number | null;
+    decisionAction?: RadarOpportunityDecisionAction | null;
+    decisionAudit?: {
+      layers?: {
+        baseline?: number;
+        fit?: number;
+        ai?: number;
+        history?: number;
+        distance?: number;
+        timing?: number;
+      } | null;
+    } | null;
+  }>
+) {
+  let totalConfidence = 0;
+  let confidenceCount = 0;
+  let highConfidenceCount = 0;
+  let layerCount = 0;
+  let fitLayerSum = 0;
+  let aiLayerSum = 0;
+  let historyLayerSum = 0;
+  let distanceLayerSum = 0;
+  let timingLayerSum = 0;
+  const actionDistribution: Record<RadarOpportunityDecisionAction, number> = {
+    PRIORIZAR: 0,
+    ANALISAR: 0,
+    MONITORAR: 0
+  };
+
+  for (const item of items) {
+    if (typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)) {
+      const normalizedConfidence = Math.max(0, Math.min(1, item.decisionConfidence));
+      totalConfidence += normalizedConfidence;
+      confidenceCount += 1;
+      if (normalizedConfidence >= 0.75) {
+        highConfidenceCount += 1;
+      }
+    }
+
+    if (item.decisionAction) {
+      actionDistribution[item.decisionAction] += 1;
+    }
+
+    if (item.decisionAudit?.layers) {
+      const layers = item.decisionAudit.layers;
+      if (
+        typeof layers.fit === "number" &&
+        typeof layers.ai === "number" &&
+        typeof layers.history === "number" &&
+        typeof layers.distance === "number" &&
+        typeof layers.timing === "number"
+      ) {
+        fitLayerSum += layers.fit;
+        aiLayerSum += layers.ai;
+        historyLayerSum += layers.history;
+        distanceLayerSum += layers.distance;
+        timingLayerSum += layers.timing;
+        layerCount += 1;
+      }
+    }
+  }
+
+  return {
+    averageConfidence:
+      confidenceCount > 0 ? Number((totalConfidence / confidenceCount).toFixed(2)) : null,
+    highConfidenceCount,
+    actionDistribution,
+    layerAverages:
+      layerCount > 0
+        ? {
+            fit: Number((fitLayerSum / layerCount).toFixed(2)),
+            ai: Number((aiLayerSum / layerCount).toFixed(2)),
+            history: Number((historyLayerSum / layerCount).toFixed(2)),
+            distance: Number((distanceLayerSum / layerCount).toFixed(2)),
+            timing: Number((timingLayerSum / layerCount).toFixed(2))
+          }
+        : null
+  };
 }
 
 export async function GET(request: Request) {
@@ -81,7 +228,7 @@ export async function GET(request: Request) {
         searchParams.get("codigoUnidadeAdministrativa") ?? undefined,
       idUsuario: searchParams.get("idUsuario") ?? undefined,
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
-      daysBack: searchParams.get("daysBack") ?? undefined,
+      daysBack: searchParams.get("daysBack") ?? String(getCurrentMonthLookbackDays()),
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined
     });
@@ -113,11 +260,112 @@ export async function GET(request: Request) {
         source = diagnostics.source;
       }
     });
-    const rerankResult = await rerankRadarOpportunities({
-      query: effectivePayload.query ?? payload.query,
-      items: result.items
+    const [personalizationContext, rerankResult] = await Promise.all([
+      resolveRadarPersonalizationContext({
+        userId: user.id,
+        effectivePayload
+      }),
+      rerankRadarOpportunities({
+        query: effectivePayload.query ?? payload.query,
+        items: result.items
+      })
+    ]);
+    const responseItems = applyRadarPersonalizationToOpportunities(
+      rerankResult.applied ? rerankResult.items : result.items,
+      personalizationContext
+    );
+    const enrichedResponseItems = responseItems.map((item) => {
+      const rawAiRelevanceScore = rerankResult.scoreById[item.numeroControlePncp];
+      const aiRelevanceScore =
+        typeof rawAiRelevanceScore === "number" && Number.isFinite(rawAiRelevanceScore)
+          ? Number(rawAiRelevanceScore.toFixed(2))
+          : null;
+      const rawAiJustification = rerankResult.justificationById[item.numeroControlePncp];
+      const aiRelevanceJustification =
+        typeof rawAiJustification === "string" && rawAiJustification.trim().length > 0
+          ? rawAiJustification.trim()
+          : null;
+      const decision = buildRadarOpportunityDecision({
+        fitScore: item.profileFitScore ?? null,
+        fitReasons: item.profileFitReasons ?? [],
+        aiRelevanceScore,
+        aiJustification: aiRelevanceJustification,
+        historyScore: item.historySignalScore ?? null,
+        historyReasons: item.historySignalReasons ?? [],
+        distanceFromReferenceKm: item.distanceFromReferenceKm ?? null,
+        openingAt: item.openingAt,
+        hasProfileSignals: personalizationContext.fitContext.hasSignals
+      });
+      const enrichment = enrichRadarOpportunity({
+        agency: item.agency,
+        modality: item.modality,
+        uf: item.uf ?? null,
+        city: item.city ?? null,
+        estimatedValue: readOptionalNumberField(item, "estimatedValue"),
+        openingAt: item.openingAt,
+        closingAt: readOptionalDateTimeField(item, "closingAt"),
+        status: item.status,
+        decisionAction: decision.action,
+        decisionConfidence: decision.confidence,
+        decisionReasons: decision.reasons,
+        aiRelevanceScore,
+        aiRelevanceJustification,
+        profileFitScore: item.profileFitScore ?? null
+      });
+
+      return {
+        ...item,
+        aiRelevanceScore,
+        aiRelevanceJustification,
+        decisionConfidence: decision.confidence,
+        decisionAction: decision.action,
+        decisionReasons: decision.reasons,
+        decisionAudit: decision.audit,
+        ...enrichment
+      };
     });
-    const responseItems = rerankResult.applied ? rerankResult.items : result.items;
+    const shouldPrioritizePersonalization =
+      personalizationContext.fitContext.hasSignals &&
+      !effectivePayload.query &&
+      !payload.query;
+    const orderedResponseItems = shouldPrioritizePersonalization
+      ? [...enrichedResponseItems].sort((left, right) => {
+          const byDecision = compareNullableNumberDesc(
+            left.decisionConfidence,
+            right.decisionConfidence
+          );
+          if (byDecision !== 0) {
+            return byDecision;
+          }
+
+          const leftFit = typeof left.profileFitScore === "number" ? left.profileFitScore : 0;
+          const rightFit = typeof right.profileFitScore === "number" ? right.profileFitScore : 0;
+          if (rightFit !== leftFit) {
+            return rightFit - leftFit;
+          }
+
+          const byAiRelevance = compareNullableNumberDesc(left.aiRelevanceScore, right.aiRelevanceScore);
+          if (byAiRelevance !== 0) {
+            return byAiRelevance;
+          }
+
+          const distanceCompare = compareNullableNumberAsc(
+            left.distanceFromReferenceKm,
+            right.distanceFromReferenceKm
+          );
+          if (distanceCompare !== 0) {
+            return distanceCompare;
+          }
+
+          return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
+        })
+      : enrichedResponseItems;
+    const decisionSummary = summarizeRadarDecisionSignals(orderedResponseItems);
+    const rerankedItemsCount = Object.keys(rerankResult.scoreById).length;
+    const rerankCoverage =
+      rerankResult.applied && orderedResponseItems.length > 0
+        ? Number((rerankedItemsCount / orderedResponseItems.length).toFixed(2))
+        : null;
     const interpretationApplied =
       interpreted.applied &&
       ((effectivePayload.query ?? null) !== (payload.query ?? null) ||
@@ -127,7 +375,8 @@ export async function GET(request: Request) {
         effectivePayload.somenteAbertas !== payload.somenteAbertas);
     const responsePayload = {
       ...result,
-      items: responseItems,
+      items: orderedResponseItems,
+      personalization: buildRadarPersonalizationSummary(personalizationContext),
       ai: {
         interpretation: interpretationApplied
           ? {
@@ -144,9 +393,27 @@ export async function GET(request: Request) {
         rerank: rerankResult.applied
           ? {
               source: rerankResult.source,
-              topSignals: rerankResult.topSignals.slice(0, 3)
+              topSignals: rerankResult.topSignals.slice(0, 3),
+              coverage: rerankCoverage
             }
-          : null
+          : null,
+        orchestration: {
+          strategy:
+            rerankResult.applied && personalizationContext.fitContext.hasSignals
+              ? "hybrid-ai-fit"
+              : rerankResult.applied
+                ? "rerank-focused"
+                : personalizationContext.fitContext.hasSignals
+                  ? "fit-personalized"
+                  : "baseline",
+          averageConfidence: decisionSummary.averageConfidence,
+          highConfidenceCount: decisionSummary.highConfidenceCount,
+          actionDistribution: decisionSummary.actionDistribution,
+          decisionModel: "decision-layer-v3",
+          historyEnabled: personalizationContext.historyContext.hasSignals,
+          historySampleSize: personalizationContext.historyContext.sampleSize,
+          layerAverages: decisionSummary.layerAverages
+        }
       }
     };
 
@@ -169,7 +436,7 @@ export async function GET(request: Request) {
       source,
       success: true,
       totalResults: result.total,
-      returnedResults: responseItems.length,
+      returnedResults: orderedResponseItems.length,
       durationMs: Date.now() - startedAt
     });
 
@@ -201,7 +468,7 @@ export async function GET(request: Request) {
     return handleApiRouteError({
       error,
       route: "GET /api/radar/opportunities",
-      fallbackMessage: "Falha ao consultar oportunidades no Radar."
+      fallbackMessage: "Falha ao consultar licitacoes no Radar."
     });
   }
 }

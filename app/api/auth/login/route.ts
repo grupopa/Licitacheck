@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { loginSchema } from "@/lib/validators";
 import { authenticateUser } from "@/server/auth/auth-service";
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import {
   getRequestMetadata,
   setCurrentSessionCookie
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: true,
-        redirectTo: "/dashboard"
+        redirectTo: buildAppAuthUrl("/dashboard")
       },
       {
         headers: {

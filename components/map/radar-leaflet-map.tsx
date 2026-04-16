@@ -168,7 +168,7 @@ export function RadarLeafletMap({
                   {cityPoint.city}/{cityPoint.uf}
                 </p>
                 <p className="text-[11px] text-slate-700">
-                  {cityPoint.count} oportunidades - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
+                  {cityPoint.count} licitacoes - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
                 </p>
                 {cityPoint.sampleAgency ? (
                   <p className="text-[11px] text-slate-600 break-words">{cityPoint.sampleAgency}</p>

@@ -9,5 +9,5 @@ export const DEFAULT_SITE_SETTINGS = {
     "Relatorio executivo para decisao comercial, proposta e revisao administrativa"
   ],
   pricingFootnote:
-    "Novos cadastros entram no Free 7 dias (Radar + ate 5 revisoes de oportunidade). O upgrade para plano pago usa checkout Mercado Pago com mudanca automatica de plano."
+    "Novos cadastros entram no Teste gratis de 7 dias (Radar + ate 5 revisoes de licitacao). Depois do periodo, o cliente escolhe Basico, Intermediario ou Avancado no checkout Stripe."
 } as const;

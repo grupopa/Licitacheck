@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 
 import { adminDataSubjectRequestQuerySchema } from "@/lib/validators";
-import { requireCurrentAdminForApi } from "@/server/auth/session";
+import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { listAdminDataSubjectRequests } from "@/server/services/privacy/privacy-service";
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentAdminForApi(request);
+    await requireAdminPermissionForApi(request, "PRIVACY_VIEW");
 
     const { searchParams } = new URL(request.url);
     const payload = adminDataSubjectRequestQuerySchema.parse({

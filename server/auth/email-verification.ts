@@ -1,5 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import {
+  findUsersByInsensitiveEmail,
+  normalizeEmailAddress
+} from "@/server/auth/email-address";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -116,12 +120,20 @@ export async function issueEmailVerification(input: {
 }
 
 export async function resendEmailVerification(email: string) {
-  const normalizedEmail = email.trim().toLowerCase();
-  const user = await prisma.user.findUnique({
-    where: {
-      email: normalizedEmail
-    }
+  const normalizedEmail = normalizeEmailAddress(email);
+  const users = await findUsersByInsensitiveEmail({
+    email: normalizedEmail,
+    take: 2
   });
+  const user = users[0] ?? null;
+
+  if (users.length > 1) {
+    verificationLogger.error("Skipped verification resend due duplicate e-mail identity.", {
+      email: normalizedEmail,
+      userIds: users.map((item) => item.id)
+    });
+    return;
+  }
 
   if (!user || user.emailVerifiedAt) {
     verificationLogger.info("Ignored verification resend for unknown or already verified user.", {

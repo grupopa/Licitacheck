@@ -16,11 +16,18 @@ function parseBooleanFlag(value: string | null) {
 }
 
 export async function GET() {
-  return NextResponse.json({
-    status: "ok",
-    cron: getCronHealthSnapshot(),
-    endpoint: "/api/opportunities/cleanup"
-  });
+  return NextResponse.json(
+    {
+      status: "ok",
+      cron: getCronHealthSnapshot(),
+      endpoint: "/api/opportunities/cleanup"
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store"
+      }
+    }
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -42,16 +49,22 @@ export async function POST(request: NextRequest) {
       })
     ]);
 
-    return NextResponse.json({
-      success: true,
-      opportunities: opportunityCleanup,
-      lgpd: lgpdCleanup
-    });
+    return NextResponse.json(
+      {
+        success: true,
+        opportunities: opportunityCleanup,
+        lgpd: lgpdCleanup
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store"
+        }
+      }
+    );
   } catch (error) {
     return NextResponse.json(
       {
-        error: "Falha ao limpar oportunidades rejeitadas expiradas.",
-        message: error instanceof Error ? error.message : "Erro desconhecido"
+        error: "Falha ao executar limpeza automatica."
       },
       { status: 500 }
     );

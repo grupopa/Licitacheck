@@ -2,9 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 export const aiReportInsightSchema = z.object({
-  provider: z.enum(["ollama", "gemini", "groq"]),
+  provider: z.enum(["ollama", "gemini", "groq", "openai"]),
   model: z.string().min(1),
   generatedAt: z.string().min(1),
+  inputHash: z.string().min(16).max(128).optional(),
   executiveHeadline: z.string().min(1).optional(),
   executiveSummary: z.string().min(1),
   fullReport: z.string().min(1).optional(),
@@ -95,8 +96,24 @@ export const aiReportInsightSchema = z.object({
       targetingSignals: z.array(z.string()),
       estimatedMargin: z.enum(["high", "medium", "low"]),
       estimatedCompetition: z.enum(["high", "medium", "low"])
-    })
+  })
     .optional()
+});
+
+const opportunityObjectDiagnosticsSchema = z.object({
+  readabilityLevel: z.enum(["LOW", "MEDIUM", "HIGH"]),
+  clarityScore: z.number().int().min(0).max(100),
+  summary: z.string().min(1),
+  strengths: z.array(z.string().min(1)).max(8),
+  risks: z.array(z.string().min(1)).max(8),
+  recommendedActions: z.array(z.string().min(1)).max(8)
+});
+
+const opportunitySectionAnalysisSchema = z.object({
+  section: z.string().min(1),
+  confidence: z.number().min(0).max(1),
+  summary: z.string().min(1),
+  evidence: z.array(z.string().min(1)).max(8)
 });
 
 export const reportSnapshotSchema = z.object({
@@ -132,6 +149,8 @@ export const reportSnapshotSchema = z.object({
       itemsCount: z.number().int().nonnegative().nullable().optional(),
       itemHighlights: z.array(z.string()).optional(),
       pricingHighlights: z.array(z.string()),
+      objectDiagnostics: opportunityObjectDiagnosticsSchema.optional(),
+      sectionAnalyses: z.array(opportunitySectionAnalysisSchema).max(8).optional(),
       clarificationTitles: z.array(z.string()),
       impugnationTitles: z.array(z.string()),
       strategyActions: z.array(z.string()),

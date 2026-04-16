@@ -159,7 +159,48 @@ describe("buildReportSnapshot", () => {
         updatedAt: new Date()
       },
       publicSourceChecks: [],
-      uploadedDocuments: [],
+      uploadedDocuments: [
+        {
+          id: "doc-edital",
+          analysisId: "analysis-2",
+          originalName: "edital.pdf",
+          storagePath: "/tmp/edital.pdf",
+          mimeType: "application/pdf",
+          bucket: "EDITAL",
+          category: "EDITAL",
+          extractionStatus: "EXTRACTED",
+          classificationConfidence: 0.9,
+          extractedText:
+            "OBJETO: Aquisicao de notebooks corporativos. Data de abertura 28/03/2026 14:00. Prazo de entrega em ate 15 dias.",
+          parsedIssueDate: null,
+          parsedExpiryDate: null,
+          unreadable: false,
+          fileSizeBytes: 1024,
+          notes: null,
+          uploadedAt: new Date(),
+          updatedAt: new Date()
+        },
+        {
+          id: "doc-tr",
+          analysisId: "analysis-2",
+          originalName: "termo.pdf",
+          storagePath: "/tmp/termo.pdf",
+          mimeType: "application/pdf",
+          bucket: "TERMO_REFERENCIA",
+          category: "TERMO_REFERENCIA",
+          extractionStatus: "EXTRACTED",
+          classificationConfidence: 0.92,
+          extractedText:
+            "Item 1 - Notebook corporativo. Quantidade: 4 unidades. Prazo de entrega em ate 15 dias.",
+          parsedIssueDate: null,
+          parsedExpiryDate: null,
+          unreadable: false,
+          fileSizeBytes: 2048,
+          notes: null,
+          uploadedAt: new Date(),
+          updatedAt: new Date()
+        }
+      ],
       generatedReports: [],
       extractedRequirements: []
     });
@@ -170,6 +211,10 @@ describe("buildReportSnapshot", () => {
     expect(snapshot.opportunity?.commercialScore).toBe(61);
     expect(snapshot.opportunity?.commercialRecommendation).toContain("Entrada viavel");
     expect(snapshot.opportunity?.marketSourceSummary).toContain("PNCP");
+    expect(snapshot.opportunity?.objectDiagnostics?.clarityScore).toBeGreaterThan(50);
+    expect(snapshot.opportunity?.sectionAnalyses?.some((item) => item.section === "Objeto")).toBe(
+      true
+    );
     expect(snapshot.criticalFindings).toContain("Exigencia potencialmente restritiva");
     expect(snapshot.summary).toContain("Score comercial preliminar 61/100");
   });

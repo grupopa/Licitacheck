@@ -10,10 +10,23 @@ const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
-const shouldPushSchema =
-  process.env.NODE_ENV === "production"
-    ? true
-    : process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldAcceptDataLossOnDbPush =
+  process.env.PRISMA_DB_PUSH_ACCEPT_DATA_LOSS === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.PRISMA_DB_PUSH_ACCEPT_DATA_LOSS === "true";
+const shouldDedupeMonitoringAlertDeliveriesOnStart =
+  process.env.DEDUPE_MONITORING_ALERT_DELIVERIES_ON_START === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.DEDUPE_MONITORING_ALERT_DELIVERIES_ON_START === "true";
+const shouldEnforceUserEmailIdentityOnStart =
+  process.env.ENFORCE_USER_EMAIL_IDENTITY_ON_START === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.ENFORCE_USER_EMAIL_IDENTITY_ON_START === "true";
+const failOnUserEmailIdentityEnforceError =
+  process.env.ENFORCE_USER_EMAIL_IDENTITY_FAIL_ON_ERROR === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.ENFORCE_USER_EMAIL_IDENTITY_FAIL_ON_ERROR === "true";
 const runBackgroundJobsInWeb =
   process.env.RUN_BACKGROUND_JOBS_IN_WEB === undefined
     ? process.env.NODE_ENV === "production"
@@ -37,8 +50,14 @@ const radarPrewarmMaxPages =
   radarPrewarmMaxPagesRaw <= 3_000
     ? Math.trunc(radarPrewarmMaxPagesRaw)
     : undefined;
-const shouldRadarDigestScheduler = process.env.RADAR_DIGEST_SCHEDULER_ENABLED === "true";
-const shouldRadarDigestRunOnStart = process.env.RADAR_DIGEST_RUN_ON_START === "true";
+const shouldRadarDigestScheduler =
+  process.env.RADAR_DIGEST_SCHEDULER_ENABLED === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.RADAR_DIGEST_SCHEDULER_ENABLED === "true";
+const shouldRadarDigestRunOnStart =
+  process.env.RADAR_DIGEST_RUN_ON_START === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.RADAR_DIGEST_RUN_ON_START === "true";
 const radarDigestDryRun = process.env.RADAR_DIGEST_DRY_RUN === "true";
 const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "720");
 const radarDigestIntervalMinutes =
@@ -54,6 +73,49 @@ const radarDigestMaxUsers =
   radarDigestMaxUsersRaw >= 1 &&
   radarDigestMaxUsersRaw <= 2_000
     ? Math.trunc(radarDigestMaxUsersRaw)
+    : 200;
+const shouldDocumentValidityAlertScheduler =
+  process.env.DOCUMENT_VALIDITY_ALERT_SCHEDULER_ENABLED === "true";
+const shouldDocumentValidityAlertRunOnStart =
+  process.env.DOCUMENT_VALIDITY_ALERT_RUN_ON_START === "true";
+const documentValidityAlertDryRun = process.env.DOCUMENT_VALIDITY_ALERT_DRY_RUN === "true";
+const documentValidityAlertIntervalMinutesRaw = Number(
+  process.env.DOCUMENT_VALIDITY_ALERT_INTERVAL_MINUTES ?? "720"
+);
+const documentValidityAlertIntervalMinutes =
+  Number.isFinite(documentValidityAlertIntervalMinutesRaw) &&
+  documentValidityAlertIntervalMinutesRaw >= 10 &&
+  documentValidityAlertIntervalMinutesRaw <= 7 * 24 * 60
+    ? Math.trunc(documentValidityAlertIntervalMinutesRaw)
+    : 720;
+const documentValidityAlertIntervalMs = documentValidityAlertIntervalMinutes * 60 * 1000;
+const documentValidityAlertMaxUsersRaw = Number(process.env.DOCUMENT_VALIDITY_ALERT_MAX_USERS ?? "300");
+const documentValidityAlertMaxUsers =
+  Number.isFinite(documentValidityAlertMaxUsersRaw) &&
+  documentValidityAlertMaxUsersRaw >= 1 &&
+  documentValidityAlertMaxUsersRaw <= 5_000
+    ? Math.trunc(documentValidityAlertMaxUsersRaw)
+    : 300;
+const shouldBidAutomationScheduler =
+  process.env.BID_AUTOMATION_SCHEDULER_ENABLED === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.BID_AUTOMATION_SCHEDULER_ENABLED === "true";
+const shouldBidAutomationRunOnStart = process.env.BID_AUTOMATION_RUN_ON_START === "true";
+const bidAutomationDryRun = process.env.BID_AUTOMATION_DRY_RUN === "true";
+const bidAutomationIntervalMinutesRaw = Number(process.env.BID_AUTOMATION_INTERVAL_MINUTES ?? "180");
+const bidAutomationIntervalMinutes =
+  Number.isFinite(bidAutomationIntervalMinutesRaw) &&
+  bidAutomationIntervalMinutesRaw >= 10 &&
+  bidAutomationIntervalMinutesRaw <= 7 * 24 * 60
+    ? Math.trunc(bidAutomationIntervalMinutesRaw)
+    : 180;
+const bidAutomationIntervalMs = bidAutomationIntervalMinutes * 60 * 1000;
+const bidAutomationMaxProfilesRaw = Number(process.env.BID_AUTOMATION_MAX_PROFILES ?? "200");
+const bidAutomationMaxProfiles =
+  Number.isFinite(bidAutomationMaxProfilesRaw) &&
+  bidAutomationMaxProfilesRaw >= 1 &&
+  bidAutomationMaxProfilesRaw <= 2_000
+    ? Math.trunc(bidAutomationMaxProfilesRaw)
     : 200;
 const shouldMonitoringScheduler =
   process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === undefined
@@ -88,13 +150,50 @@ const monitoringMaxEvents =
     ? Math.trunc(monitoringMaxEventsRaw)
     : undefined;
 const monitoringPortal = process.env.MONITORING_ORCHESTRATOR_PORTAL?.trim().toLowerCase() || "";
+const shouldDocumentIngestionQueueScheduler =
+  process.env.DOCUMENT_INGESTION_QUEUE_SCHEDULER_ENABLED === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.DOCUMENT_INGESTION_QUEUE_SCHEDULER_ENABLED === "true";
+const shouldDocumentIngestionQueueRunOnStart =
+  process.env.DOCUMENT_INGESTION_QUEUE_RUN_ON_START === undefined
+    ? process.env.NODE_ENV === "production"
+    : process.env.DOCUMENT_INGESTION_QUEUE_RUN_ON_START === "true";
+const documentIngestionQueueIntervalSecondsRaw = Number(
+  process.env.DOCUMENT_INGESTION_QUEUE_INTERVAL_SECONDS ?? "20"
+);
+const documentIngestionQueueIntervalSeconds =
+  Number.isFinite(documentIngestionQueueIntervalSecondsRaw) &&
+  documentIngestionQueueIntervalSecondsRaw >= 5 &&
+  documentIngestionQueueIntervalSecondsRaw <= 900
+    ? Math.trunc(documentIngestionQueueIntervalSecondsRaw)
+    : 20;
+const documentIngestionQueueIntervalMs = documentIngestionQueueIntervalSeconds * 1000;
+const documentIngestionQueueMaxJobsRaw = Number(process.env.DOCUMENT_INGESTION_QUEUE_BATCH_SIZE ?? "8");
+const documentIngestionQueueMaxJobs =
+  Number.isFinite(documentIngestionQueueMaxJobsRaw) &&
+  documentIngestionQueueMaxJobsRaw >= 1 &&
+  documentIngestionQueueMaxJobsRaw <= 50
+    ? Math.trunc(documentIngestionQueueMaxJobsRaw)
+    : 8;
+const documentIngestionQueueConcurrencyRaw = Number(
+  process.env.DOCUMENT_INGESTION_QUEUE_WORKER_CONCURRENCY ?? "2"
+);
+const documentIngestionQueueConcurrency =
+  Number.isFinite(documentIngestionQueueConcurrencyRaw) &&
+  documentIngestionQueueConcurrencyRaw >= 1 &&
+  documentIngestionQueueConcurrencyRaw <= 6
+    ? Math.trunc(documentIngestionQueueConcurrencyRaw)
+    : 2;
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
 const failOnAdminBootstrapError = process.env.ADMIN_BOOTSTRAP_FAIL_ON_ERROR === "true";
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
+let documentValidityAlertInFlight = false;
+let bidAutomationInFlight = false;
 let monitoringSweepInFlight = false;
+let documentIngestionQueueInFlight = false;
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
 const defaultLocalStorageDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/uploads`
@@ -149,11 +248,18 @@ function run(command, args, options = {}) {
 
 async function pushSchemaWithRetry() {
   const maxAttempts = 10;
+  const dbPushArgs = ["prisma", "db", "push", "--skip-generate"];
+
+  if (shouldAcceptDataLossOnDbPush) {
+    dbPushArgs.push("--accept-data-loss");
+  }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      console.log(`[railway-start] Running Prisma db push (attempt ${attempt}/${maxAttempts}).`);
-      await run(npxCommand, ["prisma", "db", "push", "--skip-generate"]);
+      console.log(
+        `[railway-start] Running Prisma db push (attempt ${attempt}/${maxAttempts})${shouldAcceptDataLossOnDbPush ? " with --accept-data-loss" : ""}.`
+      );
+      await run(npxCommand, dbPushArgs);
       console.log("[railway-start] Prisma schema is synchronized.");
       return;
     } catch (error) {
@@ -165,6 +271,59 @@ async function pushSchemaWithRetry() {
 
       await delay(4000);
     }
+  }
+}
+
+async function dedupeMonitoringAlertDeliveriesIfNeeded() {
+  if (!shouldDedupeMonitoringAlertDeliveriesOnStart) {
+    console.log(
+      "[railway-start] MonitoringAlertDelivery dedupe skipped by configuration."
+    );
+    return;
+  }
+
+  console.log(
+    "[railway-start] Running MonitoringAlertDelivery dedupe before Prisma db push."
+  );
+
+  await run(npxCommand, ["tsx", "scripts/dedupe-monitoring-alert-delivery.ts"], {
+    env: {
+      ...process.env,
+      PRISMA_CLIENT_ENGINE_TYPE: "library"
+    }
+  });
+
+  console.log("[railway-start] MonitoringAlertDelivery dedupe completed.");
+}
+
+async function enforceUserEmailIdentityIfNeeded() {
+  if (!shouldEnforceUserEmailIdentityOnStart) {
+    console.log("[railway-start] User e-mail identity enforcement skipped by configuration.");
+    return;
+  }
+
+  console.log(
+    "[railway-start] Running user e-mail identity enforcement (normalize + dedupe + unique index)."
+  );
+
+  try {
+    await run("node", ["scripts/enforce-user-email-identity.mjs"], {
+      env: {
+        ...process.env,
+        PRISMA_CLIENT_ENGINE_TYPE: "library"
+      }
+    });
+    console.log("[railway-start] User e-mail identity enforcement completed.");
+  } catch (error) {
+    console.error("[railway-start] User e-mail identity enforcement failed.", error);
+
+    if (failOnUserEmailIdentityEnforceError) {
+      throw error;
+    }
+
+    console.warn(
+      "[railway-start] Continuing startup without enforcing user e-mail identity. Set ENFORCE_USER_EMAIL_IDENTITY_FAIL_ON_ERROR=true to make this fatal."
+    );
   }
 }
 
@@ -356,6 +515,136 @@ function setupRadarDigestScheduler() {
   }
 }
 
+async function runDocumentValidityAlerts(reason) {
+  if (documentValidityAlertInFlight) {
+    console.log(`[railway-start] Document validity alerts skipped (${reason}): already running.`);
+    return;
+  }
+
+  documentValidityAlertInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Document validity alerts started (${reason}) dryRun=${documentValidityAlertDryRun} maxUsers=${documentValidityAlertMaxUsers} at=${startedAtIso}.`
+  );
+
+  const args = [
+    "tsx",
+    "scripts/send-document-validity-alerts.ts",
+    `--max-users=${documentValidityAlertMaxUsers}`
+  ];
+
+  if (documentValidityAlertDryRun) {
+    args.push("--dry-run");
+  }
+
+  try {
+    await run(npxCommand, args);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(
+      `[railway-start] Document validity alerts completed (${reason}) elapsedMs=${elapsedMs}.`
+    );
+  } catch (error) {
+    console.error(`[railway-start] Document validity alerts failed (${reason}).`, error);
+  } finally {
+    documentValidityAlertInFlight = false;
+  }
+}
+
+function setupDocumentValidityAlertScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Document validity scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldDocumentValidityAlertScheduler) {
+    console.log("[railway-start] Document validity scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Document validity scheduler enabled: every ${documentValidityAlertIntervalMinutes} minute(s), maxUsers=${documentValidityAlertMaxUsers}.`
+  );
+
+  if (shouldDocumentValidityAlertRunOnStart) {
+    void runDocumentValidityAlerts("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runDocumentValidityAlerts("interval");
+  }, documentValidityAlertIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
+async function runBidAutomation(reason) {
+  if (bidAutomationInFlight) {
+    console.log(`[railway-start] Bid automation skipped (${reason}): already running.`);
+    return;
+  }
+
+  bidAutomationInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Bid automation started (${reason}) dryRun=${bidAutomationDryRun} maxProfiles=${bidAutomationMaxProfiles} at=${startedAtIso}.`
+  );
+
+  const args = [
+    "tsx",
+    "scripts/run-bid-automation-cycle.ts",
+    `--max-profiles=${bidAutomationMaxProfiles}`
+  ];
+
+  if (bidAutomationDryRun) {
+    args.push("--dry-run");
+  }
+
+  try {
+    await run(npxCommand, args);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(`[railway-start] Bid automation completed (${reason}) elapsedMs=${elapsedMs}.`);
+  } catch (error) {
+    console.error(`[railway-start] Bid automation failed (${reason}).`, error);
+  } finally {
+    bidAutomationInFlight = false;
+  }
+}
+
+function setupBidAutomationScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Bid automation scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldBidAutomationScheduler) {
+    console.log("[railway-start] Bid automation scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Bid automation scheduler enabled: every ${bidAutomationIntervalMinutes} minute(s), maxProfiles=${bidAutomationMaxProfiles}.`
+  );
+
+  if (shouldBidAutomationRunOnStart) {
+    void runBidAutomation("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runBidAutomation("interval");
+  }, bidAutomationIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function runMonitoringSweep(reason) {
   if (monitoringSweepInFlight) {
     console.log(`[railway-start] Monitoring sweep skipped (${reason}): already running.`);
@@ -424,13 +713,81 @@ function setupMonitoringScheduler() {
   }
 }
 
+async function runDocumentIngestionQueue(reason) {
+  if (documentIngestionQueueInFlight) {
+    console.log(
+      `[railway-start] Document queue worker skipped (${reason}): already running.`
+    );
+    return;
+  }
+
+  documentIngestionQueueInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Document queue worker started (${reason}) maxJobs=${documentIngestionQueueMaxJobs} concurrency=${documentIngestionQueueConcurrency} at=${startedAtIso}.`
+  );
+
+  const args = [
+    "tsx",
+    "scripts/process-document-upload-queue.ts",
+    `--max-jobs=${documentIngestionQueueMaxJobs}`,
+    `--concurrency=${documentIngestionQueueConcurrency}`
+  ];
+
+  try {
+    await run(npxCommand, args);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(
+      `[railway-start] Document queue worker completed (${reason}) elapsedMs=${elapsedMs}.`
+    );
+  } catch (error) {
+    console.error(`[railway-start] Document queue worker failed (${reason}).`, error);
+  } finally {
+    documentIngestionQueueInFlight = false;
+  }
+}
+
+function setupDocumentIngestionQueueScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Document queue scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldDocumentIngestionQueueScheduler) {
+    console.log("[railway-start] Document queue scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Document queue scheduler enabled: every ${documentIngestionQueueIntervalSeconds} second(s), maxJobs=${documentIngestionQueueMaxJobs}, concurrency=${documentIngestionQueueConcurrency}.`
+  );
+
+  if (shouldDocumentIngestionQueueRunOnStart) {
+    void runDocumentIngestionQueue("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runDocumentIngestionQueue("interval");
+  }, documentIngestionQueueIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
 
   if (shouldPushSchema) {
+    await dedupeMonitoringAlertDeliveriesIfNeeded();
     await pushSchemaWithRetry();
   }
+
+  await enforceUserEmailIdentityIfNeeded();
 
   await bootstrapAdminIfConfigured();
 
@@ -447,7 +804,10 @@ async function main() {
 
   setupRadarPrewarmScheduler();
   setupRadarDigestScheduler();
+  setupDocumentValidityAlertScheduler();
+  setupBidAutomationScheduler();
   setupMonitoringScheduler();
+  setupDocumentIngestionQueueScheduler();
 
   nextServer.on("exit", (code) => {
     process.exit(code ?? 1);

@@ -13,9 +13,9 @@ export const PLAN_CATALOG: ReadonlyArray<{
 }> = [
   {
     key: "FREE_TRIAL",
-    name: "Free 7 dias",
+    name: "Teste gratis 7 dias",
     description:
-      "Cadastro inicial com acesso ao Radar e ate 5 revisoes de oportunidade por 7 dias.",
+      "Acesso inicial ao Radar por 7 dias. Ao final do periodo, escolha um plano pago para continuar.",
     priceMonthlyCents: 0,
     analysesPerMonth: 5,
     aiEnabled: false,
@@ -25,10 +25,10 @@ export const PLAN_CATALOG: ReadonlyArray<{
   },
   {
     key: "STARTER",
-    name: "Starter",
-    description: "Entrada para equipes pequenas validarem poucos casos por mês.",
+    name: "Basico",
+    description: "Plano de entrada para operacao enxuta com 1 CNPJ vinculado por conta.",
     priceMonthlyCents: 14900,
-    analysesPerMonth: 5,
+    analysesPerMonth: 8,
     aiEnabled: false,
     exportEnabled: true,
     prioritySupport: false,
@@ -36,10 +36,10 @@ export const PLAN_CATALOG: ReadonlyArray<{
   },
   {
     key: "PRO",
-    name: "Pro",
-    description: "Fluxo completo com IA local, mais volume operacional e exportação.",
+    name: "Intermediario",
+    description: "Mais volume operacional, IA habilitada e fluxos completos com 1 CNPJ por conta.",
     priceMonthlyCents: 34900,
-    analysesPerMonth: 30,
+    analysesPerMonth: 40,
     aiEnabled: true,
     exportEnabled: true,
     prioritySupport: false,
@@ -47,8 +47,8 @@ export const PLAN_CATALOG: ReadonlyArray<{
   },
   {
     key: "ENTERPRISE",
-    name: "Enterprise",
-    description: "Operação de maior escala, suporte prioritário e maior capacidade mensal.",
+    name: "Avancado",
+    description: "Operacao completa com suporte prioritario e ate 2 CNPJs vinculados por conta.",
     priceMonthlyCents: 79900,
     analysesPerMonth: 250,
     aiEnabled: true,

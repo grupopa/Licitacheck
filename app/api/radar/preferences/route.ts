@@ -22,6 +22,10 @@ function unique(values: string[]) {
   return output;
 }
 
+function getCurrentMonthLookbackDays() {
+  return Math.max(1, new Date().getDate() - 1);
+}
+
 export async function GET(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
@@ -38,6 +42,7 @@ export async function GET(request: Request) {
         },
         select: {
           cnpj: true,
+          additionalCnpjs: true,
           companyName: true,
           tradeName: true,
           primaryCnaeCode: true,
@@ -56,11 +61,12 @@ export async function GET(request: Request) {
           ufs: preference?.ufs ?? [],
           modalities: preference?.modalities ?? [],
           city: preference?.city ?? "",
-          daysBack: preference?.daysBack ?? 365
+          daysBack: preference?.daysBack ?? getCurrentMonthLookbackDays()
         },
         businessProfile: businessProfile
           ? {
               cnpj: businessProfile.cnpj,
+              additionalCnpjs: businessProfile.additionalCnpjs,
               companyName: businessProfile.companyName,
               tradeName: businessProfile.tradeName,
               primaryCnaeCode: businessProfile.primaryCnaeCode,

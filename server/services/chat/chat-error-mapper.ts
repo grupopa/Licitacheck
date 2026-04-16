@@ -60,11 +60,14 @@ export function handleChatApiRouteError(input: ChatRouteErrorInput) {
     const retryable =
       input.error.code === "OPENAI_TIMEOUT" ||
       input.error.code === "OPENAI_UNREACHABLE" ||
+      input.error.code === "OPENAI_RATE_LIMIT" ||
       input.error.code === "OPENAI_INVALID_RESPONSE" ||
       (input.error.code === "OPENAI_HTTP_ERROR" &&
         (input.error.status === 429 || (input.error.status ?? 0) >= 500));
     const statusCode =
-      input.error.code === "OPENAI_HTTP_ERROR"
+      input.error.code === "OPENAI_RATE_LIMIT"
+        ? 429
+        : input.error.code === "OPENAI_HTTP_ERROR"
         ? input.error.status === 429
           ? 429
           : 503

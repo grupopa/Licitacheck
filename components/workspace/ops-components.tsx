@@ -35,19 +35,21 @@ export function WorkspaceHeader({
   actions?: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-[#E5E7EB] bg-white px-6 py-5">
+    <section className="rounded-xl border border-[#E5E7EB] bg-white px-6 py-5 dark:border-[#1E2A44] dark:bg-[#0F172A]">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#0B0F1A] md:text-3xl">
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#0B0F1A] dark:text-[#E2E8F0] md:text-3xl">
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-7 text-[#475467]">{description}</p>
+            <p className="mt-2 max-w-3xl text-sm leading-7 text-[#475467] dark:text-[#94A3B8]">
+              {description}
+            </p>
           ) : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
@@ -68,7 +70,7 @@ export function MetricCard({
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
 }) {
   const toneClasses: Record<string, string> = {
-    neutral: "text-[#0B0F1A]",
+    neutral: "text-[#0B0F1A] dark:text-[#E2E8F0]",
     success: "text-[#16A34A]",
     warning: "text-[#D97706]",
     danger: "text-[#DC2626]",
@@ -76,10 +78,12 @@ export function MetricCard({
   };
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
+    <div className="rounded-xl border border-[#E5E7EB] bg-white px-5 py-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+        {label}
+      </p>
       <p className={cn("mt-2 text-3xl font-semibold tracking-tight", toneClasses[tone])}>{value}</p>
-      {hint ? <p className="mt-2 text-sm leading-6 text-[#475467]">{hint}</p> : null}
+      {hint ? <p className="mt-2 text-sm leading-6 text-[#475467] dark:text-[#94A3B8]">{hint}</p> : null}
     </div>
   );
 }
@@ -98,11 +102,11 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border border-[#E5E7EB] bg-white", className)}>
-      <header className="flex flex-col gap-3 border-b border-[#E5E7EB] px-5 py-4 sm:flex-row sm:items-end sm:justify-between">
+    <section className={cn("rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]", className)}>
+      <header className="flex flex-col gap-3 border-b border-[#E5E7EB] px-5 py-4 dark:border-[#1E2A44] sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-[#0B0F1A]">{title}</h2>
-          {subtitle ? <p className="mt-1 text-sm text-[#475467]">{subtitle}</p> : null}
+          <h2 className="text-lg font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </header>
@@ -135,8 +139,8 @@ export function RiskIndicator({
       icon: ShieldAlert
     },
     NEUTRAL: {
-      text: label ?? "Sem classificacao",
-      className: "border-[#E5E7EB] bg-[#F5F7FA] text-[#475467]",
+      text: label ?? "Sem classificação",
+      className: "border-[#E5E7EB] bg-[#F5F7FA] text-[#475467] dark:border-[#1E2A44] dark:bg-[#111C31] dark:text-[#94A3B8]",
       icon: MinusCircle
     }
   } as const;
@@ -158,10 +162,12 @@ export function RiskIndicator({
 
 export function ScoreBadge({
   score,
-  label = "Score de viabilidade"
+  label = "Score de viabilidade",
+  semanticLabel
 }: {
   score: number | null;
   label?: string;
+  semanticLabel?: string;
 }) {
   const normalizedScore =
     typeof score === "number" && Number.isFinite(score)
@@ -170,9 +176,13 @@ export function ScoreBadge({
 
   if (normalizedScore == null) {
     return (
-      <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
-        <p className="mt-2 text-sm font-semibold text-[#475467]">Aguardando consolidacao</p>
+      <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2 dark:border-[#1E2A44] dark:bg-[#111C31]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+          {label}
+        </p>
+        <p className="mt-2 text-sm font-semibold text-[#475467] dark:text-[#94A3B8]">
+          Aguardando consolidação
+        </p>
       </div>
     );
   }
@@ -186,16 +196,22 @@ export function ScoreBadge({
   } as const;
 
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
+    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+        {label}
+      </p>
       <div className="mt-2 flex items-center justify-between gap-3">
         <p className={cn("text-2xl font-semibold tracking-tight", toneClasses[tone])}>
           {normalizedScore}/100
         </p>
-        <span className="inline-flex items-center gap-1 text-xs text-[#475467]">
-          <Clock3 className="h-3.5 w-3.5" />
-          Atualizado
-        </span>
+        {semanticLabel ? (
+          <span className={cn("text-xs font-semibold", toneClasses[tone])}>{semanticLabel}</span>
+        ) : (
+          <span className="inline-flex items-center gap-1 text-xs text-[#475467] dark:text-[#94A3B8]">
+            <Clock3 className="h-3.5 w-3.5" />
+            Atualizado
+          </span>
+        )}
       </div>
     </div>
   );

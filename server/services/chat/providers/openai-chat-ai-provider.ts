@@ -22,6 +22,10 @@ function isRetryableOpenAiError(error: unknown) {
     return true;
   }
 
+  if (error.code === "OPENAI_RATE_LIMIT") {
+    return true;
+  }
+
   if (error.code !== "OPENAI_HTTP_ERROR") {
     return false;
   }

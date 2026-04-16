@@ -14,10 +14,25 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
-import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import { buildAiInputHash } from "@/server/services/ai/ai-hash";
+import {
+  recordAiOrchestrationEvent,
+  recordAiProviderOutcome
+} from "@/server/services/ai/ai-orchestration-metrics";
+import {
+  readAiResponseCache,
+  runWithAiInFlightDedup,
+  writeAiResponseCache
+} from "@/server/services/ai/ai-response-cache";
+import {
+  getRuntimeAiProvider,
+  isRuntimeAiProviderRunnable,
+  type RuntimeAiProvider
+} from "@/server/services/ai/ai-provider-config";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
 import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
+import { generateOpenAiJson, OpenAIRequestError } from "@/server/services/ai/openai-client";
 
 const assistantLogger = logger.child({
   scope: "analysis-assistant-service"
@@ -28,12 +43,15 @@ const assistantAiMaxOutputTokens = Math.min(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 
 const assistantAiTimeoutMs = Math.min(serverEnv.OLLAMA_TIMEOUT_MS, 8000);
 const assistantGeminiTimeoutMs = Math.min(serverEnv.GEMINI_TIMEOUT_MS, 20000);
 const assistantGroqTimeoutMs = Math.min(serverEnv.GROQ_TIMEOUT_MS, 20000);
+const assistantOpenAiTimeoutMs = Math.min(serverEnv.OPENAI_TIMEOUT_MS, 20000);
 const assistantAiCooldownMs = 3 * 60 * 1000;
 const assistantGeminiCooldownMs = 5 * 60 * 1000;
 const assistantGroqCooldownMs = 3 * 60 * 1000;
+const assistantOpenAiCooldownMs = 3 * 60 * 1000;
 let assistantAiCooldownUntil = 0;
 let assistantGeminiCooldownUntil = 0;
 let assistantGroqCooldownUntil = 0;
+let assistantOpenAiCooldownUntil = 0;
 const assistantModeSchema = z.enum(["checklist", "proposal"]);
 
 const assistantListSchema = z
@@ -123,6 +141,11 @@ function hasAssistantAiSignal(analysis: AnalysisDetail) {
   const hasReportInsightSignal = Boolean(parseReportSnapshot(analysis.generatedReports[0]?.contentSnapshot ?? null));
 
   return hasRequirementSignal || hasOpportunitySignal || hasReportInsightSignal;
+}
+
+function countPendingExtractionDocuments(analysis: AnalysisDetail) {
+  return analysis.uploadedDocuments.filter((document) => document.extractionStatus === "PENDING")
+    .length;
 }
 
 function toAssistantListItem(value: unknown) {
@@ -628,13 +651,14 @@ function mapAiPayload(
   };
 }
 
-type AssistantAiProvider = "ollama" | "gemini" | "groq";
+type AssistantAiProvider = "ollama" | "gemini" | "groq" | "openai";
 
 function isModelNotFoundError(error: unknown) {
   if (
     !(error instanceof OllamaRequestError) &&
     !(error instanceof GeminiRequestError) &&
-    !(error instanceof GroqRequestError)
+    !(error instanceof GroqRequestError) &&
+    !(error instanceof OpenAIRequestError)
   ) {
     return false;
   }
@@ -644,7 +668,8 @@ function isModelNotFoundError(error: unknown) {
   return (
     (error.code === "OLLAMA_HTTP_ERROR" ||
       error.code === "GEMINI_HTTP_ERROR" ||
-      error.code === "GROQ_HTTP_ERROR") &&
+      error.code === "GROQ_HTTP_ERROR" ||
+      error.code === "OPENAI_HTTP_ERROR") &&
     error.status === 404 &&
     body.includes("model") &&
     (body.includes("not found") || body.includes("notfound"))
@@ -653,6 +678,7 @@ function isModelNotFoundError(error: unknown) {
 
 function isAiTimeoutError(error: unknown) {
   return (
+    (error instanceof OpenAIRequestError && error.code === "OPENAI_TIMEOUT") ||
     (error instanceof OllamaRequestError && error.code === "OLLAMA_TIMEOUT") ||
     (error instanceof GeminiRequestError && error.code === "GEMINI_TIMEOUT") ||
     (error instanceof GroqRequestError && error.code === "GROQ_TIMEOUT")
@@ -665,6 +691,50 @@ function isGeminiRateLimitError(error: unknown) {
 
 function isGroqRateLimitError(error: unknown) {
   return error instanceof GroqRequestError && error.code === "GROQ_RATE_LIMIT";
+}
+
+function isOpenAiRateLimitError(error: unknown) {
+  return error instanceof OpenAIRequestError && error.code === "OPENAI_RATE_LIMIT";
+}
+
+async function generateAssistantAiResponseWithOpenAi(
+  analysis: AnalysisDetail,
+  question: string,
+  mode: AnalysisAssistantMode
+): Promise<{
+  provider: AssistantAiProvider;
+  model: string;
+  data: z.infer<typeof assistantPayloadSchema>;
+}> {
+  if (!serverEnv.openaiApiKey) {
+    throw new AppError({
+      message: "OPENAI_API_KEY ausente no ambiente.",
+      statusCode: 500,
+      code: "OPENAI_API_KEY_MISSING",
+      exposeMessage: false
+    });
+  }
+
+  const result = await generateOpenAiJson({
+    baseUrl: serverEnv.OPENAI_BASE_URL,
+    apiKey: serverEnv.openaiApiKey,
+    model: serverEnv.OPENAI_MODEL,
+    system: buildAiSystemPrompt(mode),
+    prompt: buildPrompt(analysis, question, mode),
+    schema: assistantPayloadSchema,
+    timeoutMs: assistantOpenAiTimeoutMs,
+    maxTokens: assistantAiMaxOutputTokens,
+    extraHeaders: {
+      "HTTP-Referer": serverEnv.APP_BASE_URL,
+      "X-OpenRouter-Title": "LicitaCheck"
+    }
+  });
+
+  return {
+    provider: "openai",
+    model: result.model,
+    data: result.data
+  };
 }
 
 async function generateAssistantAiResponseWithOllama(
@@ -808,6 +878,10 @@ async function generateAssistantAiResponse(
   mode: AnalysisAssistantMode,
   provider: RuntimeAiProvider
 ) {
+  if (provider === "openai") {
+    return generateAssistantAiResponseWithOpenAi(analysis, question, mode);
+  }
+
   if (provider === "gemini") {
     return generateAssistantAiResponseWithGemini(analysis, question, mode);
   }
@@ -821,6 +895,10 @@ async function generateAssistantAiResponse(
 
 function buildFallbackWarning(error: unknown) {
   const fallbackSuffix = "Foi usada uma resposta assistida deterministica.";
+
+  if (error instanceof AppError && error.code === "OPENAI_API_KEY_MISSING") {
+    return `OPENAI_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
+  }
 
   if (error instanceof AppError && error.code === "GEMINI_API_KEY_MISSING") {
     return `GEMINI_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
@@ -892,6 +970,30 @@ function buildFallbackWarning(error: unknown) {
     return `Groq retornou resposta invalida para esta pergunta. ${fallbackSuffix}`;
   }
 
+  if (error instanceof OpenAIRequestError) {
+    if (error.code === "OPENAI_TIMEOUT") {
+      return `A resposta da IA excedeu o tempo limite (${assistantOpenAiTimeoutMs}ms). ${fallbackSuffix}`;
+    }
+
+    if (error.code === "OPENAI_RATE_LIMIT") {
+      return `OpenAI-compatible atingiu limite de uso (HTTP 429). Aguarde alguns minutos ou ajuste quota/plano. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "OPENAI_UNREACHABLE") {
+      return `Nao foi possivel conectar ao endpoint OpenAI-compatible. Verifique rede/chave e tente novamente. ${fallbackSuffix}`;
+    }
+
+    if (error.code === "OPENAI_HTTP_ERROR") {
+      if (isModelNotFoundError(error)) {
+        return `Modelo OpenAI-compatible ${serverEnv.OPENAI_MODEL} nao encontrado/indisponivel. ${fallbackSuffix}`;
+      }
+
+      return `OpenAI-compatible retornou erro HTTP ${error.status ?? "desconhecido"}. ${fallbackSuffix}`;
+    }
+
+    return `OpenAI-compatible retornou resposta invalida para esta pergunta. ${fallbackSuffix}`;
+  }
+
   if (!(error instanceof OllamaRequestError)) {
     return `Falha ao consultar o modelo de IA neste momento. ${fallbackSuffix}`;
   }
@@ -922,6 +1024,189 @@ function buildFallbackWarning(error: unknown) {
   }
 
   return `Falha ao consultar o modelo de IA neste momento. ${fallbackSuffix}`;
+}
+
+function appendAssistantCacheWarning(warning: string | null) {
+  const suffix = "Resposta reutilizada do cache de IA.";
+  return warning ? `${warning} ${suffix}` : suffix;
+}
+
+function providerLabel(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    return "OpenAI-compatible";
+  }
+
+  if (provider === "gemini") {
+    return "Gemini";
+  }
+
+  if (provider === "groq") {
+    return "Groq";
+  }
+
+  return "Ollama";
+}
+
+function buildAssistantProviderOrder(activeProvider: RuntimeAiProvider) {
+  const candidates: RuntimeAiProvider[] = [activeProvider, "openai", "groq", "gemini", "ollama"];
+
+  return candidates
+    .filter((provider, index, list) => list.indexOf(provider) === index)
+    .filter((provider) => isRuntimeAiProviderRunnable(provider));
+}
+
+function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
+  const now = Date.now();
+
+  if (provider === "openai") {
+    return Math.max(0, assistantOpenAiCooldownUntil - now);
+  }
+
+  if (provider === "ollama") {
+    return Math.max(0, assistantAiCooldownUntil - now);
+  }
+
+  if (provider === "gemini") {
+    return Math.max(0, assistantGeminiCooldownUntil - now);
+  }
+
+  return Math.max(0, assistantGroqCooldownUntil - now);
+}
+
+function clearProviderCooldown(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    assistantOpenAiCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "ollama") {
+    assistantAiCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "gemini") {
+    assistantGeminiCooldownUntil = 0;
+    return;
+  }
+
+  assistantGroqCooldownUntil = 0;
+}
+
+function registerProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
+  if (provider === "openai") {
+    if (isAiTimeoutError(error)) {
+      assistantOpenAiCooldownUntil = Date.now() + assistantOpenAiCooldownMs;
+      return;
+    }
+
+    if (isOpenAiRateLimitError(error) && error instanceof OpenAIRequestError) {
+      assistantOpenAiCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : assistantOpenAiCooldownMs);
+    }
+    return;
+  }
+
+  if (provider === "ollama" && isAiTimeoutError(error)) {
+    assistantAiCooldownUntil = Date.now() + assistantAiCooldownMs;
+    return;
+  }
+
+  if (provider === "gemini" && isGeminiRateLimitError(error) && error instanceof GeminiRequestError) {
+    assistantGeminiCooldownUntil =
+      Date.now() +
+      (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : assistantGeminiCooldownMs);
+    return;
+  }
+
+  if (provider !== "groq") {
+    return;
+  }
+
+  if (isAiTimeoutError(error)) {
+    assistantGroqCooldownUntil = Date.now() + assistantGroqCooldownMs;
+    return;
+  }
+
+  if (isGroqRateLimitError(error) && error instanceof GroqRequestError) {
+    assistantGroqCooldownUntil =
+      Date.now() +
+      (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : assistantGroqCooldownMs);
+  }
+}
+
+function buildProviderAttemptWarning(provider: RuntimeAiProvider, error: unknown) {
+  if (provider === "openai" && isOpenAiRateLimitError(error)) {
+    return "OpenAI-compatible atingiu limite de quota; fallback automatico acionado.";
+  }
+
+  if (provider === "gemini" && isGeminiRateLimitError(error)) {
+    return "Gemini atingiu limite de quota; fallback automatico acionado.";
+  }
+
+  if (provider === "groq" && isGroqRateLimitError(error)) {
+    return "Groq atingiu limite de quota; fallback automatico acionado.";
+  }
+
+  if (isAiTimeoutError(error)) {
+    return `${providerLabel(provider)} excedeu timeout; fallback automatico acionado.`;
+  }
+
+  return `Falha no provedor ${providerLabel(provider)}; fallback automatico acionado.`;
+}
+
+function buildProviderCooldownWarning(provider: RuntimeAiProvider, cooldownMs: number) {
+  const seconds = Math.max(1, Math.ceil(cooldownMs / 1000));
+  return `${providerLabel(provider)} em cooldown (~${seconds}s); fallback automatico acionado.`;
+}
+
+function buildAssistantCacheKey(input: {
+  analysis: AnalysisDetail;
+  mode: AnalysisAssistantMode;
+  question: string;
+  providerOrder: RuntimeAiProvider[];
+}) {
+  const latestReport = input.analysis.generatedReports[0];
+
+  return `assistant:${buildAiInputHash({
+    analysisId: input.analysis.id,
+    mode: input.mode,
+    question: input.question,
+    providers: input.providerOrder,
+    providerModels: {
+      openai: serverEnv.OPENAI_MODEL,
+      ollama: serverEnv.OLLAMA_MODEL,
+      gemini: serverEnv.GEMINI_MODEL,
+      groq: serverEnv.GROQ_MODEL
+    },
+    analysisVersion: {
+      analysisUpdatedAt: input.analysis.updatedAt.toISOString(),
+      opportunityAssessmentUpdatedAt: input.analysis.opportunityAssessment?.updatedAt.toISOString() ?? null,
+      companyCheckUpdatedAt: input.analysis.companyCheck?.updatedAt.toISOString() ?? null,
+      latestReport: latestReport
+        ? {
+            id: latestReport.id,
+            generatedAt: latestReport.generatedAt ? latestReport.generatedAt.toISOString() : null,
+            updatedAt: latestReport.updatedAt.toISOString()
+          }
+        : null,
+      documents: input.analysis.uploadedDocuments.map((document) => ({
+        id: document.id,
+        updatedAt: document.updatedAt.toISOString(),
+        bucket: document.bucket,
+        extractionStatus: document.extractionStatus,
+        category: document.category
+      })),
+      requirements: input.analysis.extractedRequirements.map((requirement) => ({
+        id: requirement.id,
+        updatedAt: requirement.updatedAt.toISOString(),
+        status: requirement.status,
+        manualEdited: requirement.manualEdited,
+        confidence: Number(requirement.confidence.toFixed(4)),
+        matchStatus: requirement.requirementMatch?.status ?? null
+      }))
+    }
+  })}`;
 }
 
 function parseStoredResponse(value: Prisma.JsonValue): AnalysisAssistantResponse | null {
@@ -1091,153 +1376,210 @@ export async function askAnalysisAssistant(input: {
   const normalizedMode: AnalysisAssistantMode =
     input.mode === "proposal" ? "proposal" : "checklist";
   const activeAiProvider = await getRuntimeAiProvider();
-  let assistedResult: AnalysisAssistantResult;
+  const providerOrder = buildAssistantProviderOrder(activeAiProvider);
+  const assistantCacheKey = buildAssistantCacheKey({
+    analysis,
+    mode: normalizedMode,
+    question: normalizedQuestion,
+    providerOrder
+  });
 
-  if (!serverEnv.AI_ANALYSIS_ENABLED) {
+  let assistedResult: AnalysisAssistantResult;
+  const cachedResult = readAiResponseCache<AnalysisAssistantResult>(assistantCacheKey);
+
+  if (cachedResult) {
+    recordAiOrchestrationEvent({
+      scope: "assistant",
+      event: "cache_hit"
+    });
+
     assistedResult = {
-      provider: "deterministic",
-      model: null,
-      generatedAt: new Date().toISOString(),
-      question: normalizedQuestion,
-      mode: normalizedMode,
-      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-      warning:
-        "Assistente IA desativado no ambiente. Foi usada a resposta assistida deterministica."
-    };
-  } else if (activeAiProvider === "ollama" && Date.now() < assistantAiCooldownUntil) {
-    assistedResult = {
-      provider: "deterministic",
-      model: null,
-      generatedAt: new Date().toISOString(),
-      question: normalizedQuestion,
-      mode: normalizedMode,
-      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-      warning:
-        "IA local temporariamente em modo de protecao para evitar lentidao do dispositivo. Tente novamente em alguns minutos."
-    };
-  } else if (activeAiProvider === "gemini" && Date.now() < assistantGeminiCooldownUntil) {
-    assistedResult = {
-      provider: "deterministic",
-      model: null,
-      generatedAt: new Date().toISOString(),
-      question: normalizedQuestion,
-      mode: normalizedMode,
-      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-      warning:
-        "Gemini em cooldown temporario por limite de quota (HTTP 429). Aguarde alguns minutos e tente novamente."
-    };
-  } else if (activeAiProvider === "groq" && Date.now() < assistantGroqCooldownUntil) {
-    assistedResult = {
-      provider: "deterministic",
-      model: null,
-      generatedAt: new Date().toISOString(),
-      question: normalizedQuestion,
-      mode: normalizedMode,
-      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-      warning:
-        "Groq em cooldown temporario por limite/quota. Aguarde alguns minutos e tente novamente."
-    };
-  } else if (!hasAssistantAiSignal(analysis)) {
-    assistedResult = {
-      provider: "deterministic",
-      model: null,
-      generatedAt: new Date().toISOString(),
-      question: normalizedQuestion,
-      mode: normalizedMode,
-      response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-      warning:
-        "Ainda nao ha dados estruturados suficientes para IA nesta analise. Foi usada resposta assistida imediata."
+      ...cachedResult,
+      warning: appendAssistantCacheWarning(cachedResult.warning)
     };
   } else {
-    try {
-      const result = await generateAssistantAiResponse(
-        analysis,
-        normalizedQuestion,
-        normalizedMode,
-        activeAiProvider
-      );
+    recordAiOrchestrationEvent({
+      scope: "assistant",
+      event: "cache_miss"
+    });
 
-      assistedResult = {
-        provider: result.provider,
-        model: result.model,
-        generatedAt: new Date().toISOString(),
-        question: normalizedQuestion,
-        mode: normalizedMode,
-        response: mapAiPayload(result.data, normalizedMode),
-        warning: null
-      };
-      if (activeAiProvider === "ollama") {
-        assistantAiCooldownUntil = 0;
+    const dedupResult = await runWithAiInFlightDedup(assistantCacheKey, async () => {
+      if (!serverEnv.AI_ANALYSIS_ENABLED) {
+        return {
+          provider: "deterministic",
+          model: null,
+          generatedAt: new Date().toISOString(),
+          question: normalizedQuestion,
+          mode: normalizedMode,
+          response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+          warning:
+            "Assistente IA desativado no ambiente. Foi usada a resposta assistida deterministica."
+        } satisfies AnalysisAssistantResult;
       }
 
-      if (activeAiProvider === "gemini") {
-        assistantGeminiCooldownUntil = 0;
+      const pendingExtractionDocuments = countPendingExtractionDocuments(analysis);
+
+      if (!hasAssistantAiSignal(analysis)) {
+        return {
+          provider: "deterministic",
+          model: null,
+          generatedAt: new Date().toISOString(),
+          question: normalizedQuestion,
+          mode: normalizedMode,
+          response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+          warning:
+            pendingExtractionDocuments > 0
+              ? `Existem ${pendingExtractionDocuments} documento(s) em processamento automatico. Aguarde a fila concluir para liberar contexto completo da IA.`
+              : "Ainda nao ha dados estruturados suficientes para IA nesta analise. Foi usada resposta assistida imediata."
+        } satisfies AnalysisAssistantResult;
       }
 
-      if (activeAiProvider === "groq") {
-        assistantGroqCooldownUntil = 0;
-      }
-    } catch (error) {
-      if (activeAiProvider === "ollama" && isAiTimeoutError(error)) {
-        assistantAiCooldownUntil = Date.now() + assistantAiCooldownMs;
-      }
-
-      const geminiError = error instanceof GeminiRequestError ? error : null;
-
-      if (activeAiProvider === "gemini" && isGeminiRateLimitError(error) && geminiError) {
-        assistantGeminiCooldownUntil =
-          Date.now() + (geminiError.retryAfterMs && geminiError.retryAfterMs > 0
-            ? geminiError.retryAfterMs
-            : assistantGeminiCooldownMs);
+      if (providerOrder.length === 0) {
+        return {
+          provider: "deterministic",
+          model: null,
+          generatedAt: new Date().toISOString(),
+          question: normalizedQuestion,
+          mode: normalizedMode,
+          response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
+          warning:
+            "Nenhum provedor de IA disponivel no ambiente atual para o assistente. Foi usada a resposta assistida deterministica."
+        } satisfies AnalysisAssistantResult;
       }
 
-      const groqError = error instanceof GroqRequestError ? error : null;
+      const providerWarnings: string[] = [];
+      let lastError: unknown = null;
 
-      if (activeAiProvider === "groq") {
-        if (isAiTimeoutError(error)) {
-          assistantGroqCooldownUntil = Date.now() + assistantGroqCooldownMs;
-        } else if (isGroqRateLimitError(error) && groqError) {
-          assistantGroqCooldownUntil =
-            Date.now() + (groqError.retryAfterMs && groqError.retryAfterMs > 0
-              ? groqError.retryAfterMs
-              : assistantGroqCooldownMs);
+      if (pendingExtractionDocuments > 0) {
+        providerWarnings.push(
+          `Ha ${pendingExtractionDocuments} documento(s) em processamento na fila; a resposta pode ficar mais completa apos a extracao automatica.`
+        );
+      }
+
+      for (const provider of providerOrder) {
+        const cooldownMs = getProviderCooldownRemainingMs(provider);
+
+        if (cooldownMs > 0) {
+          recordAiProviderOutcome({
+            scope: "assistant",
+            provider,
+            outcome: "cooldown_skip",
+            cooldownMs
+          });
+          providerWarnings.push(buildProviderCooldownWarning(provider, cooldownMs));
+          continue;
+        }
+
+        try {
+          const result = await generateAssistantAiResponse(
+            analysis,
+            normalizedQuestion,
+            normalizedMode,
+            provider
+          );
+
+          clearProviderCooldown(provider);
+          recordAiProviderOutcome({
+            scope: "assistant",
+            provider,
+            outcome: "success"
+          });
+
+          return {
+            provider: result.provider,
+            model: result.model,
+            generatedAt: new Date().toISOString(),
+            question: normalizedQuestion,
+            mode: normalizedMode,
+            response: mapAiPayload(result.data, normalizedMode),
+            warning: providerWarnings.length > 0 ? providerWarnings.join(" ") : null
+          } satisfies AnalysisAssistantResult;
+        } catch (error) {
+          lastError = error;
+          registerProviderCooldown(provider, error);
+          const errorCode =
+            error instanceof OpenAIRequestError ||
+            error instanceof OllamaRequestError ||
+            error instanceof GeminiRequestError ||
+            error instanceof GroqRequestError
+              ? error.code
+              : "unknown";
+          recordAiProviderOutcome({
+            scope: "assistant",
+            provider,
+            outcome: "failure",
+            errorCode,
+            cooldownMs: getProviderCooldownRemainingMs(provider)
+          });
+          providerWarnings.push(buildProviderAttemptWarning(provider, error));
+
+          assistantLogger.warn("Assistant provider attempt failed; trying fallback provider.", {
+            analysisId: input.analysisId,
+            provider,
+            errorCode,
+            status:
+              error instanceof OpenAIRequestError ||
+              error instanceof OllamaRequestError ||
+              error instanceof GeminiRequestError ||
+              error instanceof GroqRequestError
+                ? error.status
+                : undefined,
+            responseBody:
+              error instanceof OpenAIRequestError ||
+              error instanceof OllamaRequestError ||
+              error instanceof GeminiRequestError ||
+              error instanceof GroqRequestError
+                ? error.responseBody
+                : undefined,
+            error
+          });
         }
       }
 
-      assistantLogger.warn("Falling back to deterministic assistant response.", {
-        analysisId: input.analysisId,
-        aiProvider: activeAiProvider,
-        errorCode:
-          error instanceof OllamaRequestError ||
-          error instanceof GeminiRequestError ||
-          error instanceof GroqRequestError
-            ? error.code
-            : "unknown",
-        status:
-          error instanceof OllamaRequestError ||
-          error instanceof GeminiRequestError ||
-          error instanceof GroqRequestError
-            ? error.status
-            : undefined,
-        responseBody:
-          error instanceof OllamaRequestError ||
-          error instanceof GeminiRequestError ||
-          error instanceof GroqRequestError
-            ? error.responseBody
-            : undefined,
-        error
-      });
+      const fallbackWarning = lastError
+        ? buildFallbackWarning(lastError)
+        : "Falha ao consultar o modelo de IA neste momento. Foi usada uma resposta assistida deterministica.";
 
-      assistedResult = {
+      return {
         provider: "deterministic",
         model: null,
         generatedAt: new Date().toISOString(),
         question: normalizedQuestion,
         mode: normalizedMode,
         response: buildDeterministicResponse(analysis, normalizedQuestion, normalizedMode),
-        warning: buildFallbackWarning(error)
-      };
+        warning:
+          providerWarnings.length > 0 ? `${providerWarnings.join(" ")} ${fallbackWarning}` : fallbackWarning
+      } satisfies AnalysisAssistantResult;
+    });
+
+    if (dedupResult.reusedInFlight) {
+      recordAiOrchestrationEvent({
+        scope: "assistant",
+        event: "inflight_reuse"
+      });
     }
+
+    if (!dedupResult.reusedInFlight) {
+      if (dedupResult.value.provider === "deterministic") {
+        recordAiOrchestrationEvent({
+          scope: "assistant",
+          event: "failure"
+        });
+      } else {
+        writeAiResponseCache({
+          key: assistantCacheKey,
+          value: dedupResult.value,
+          ttlSeconds: serverEnv.ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS,
+          maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+        });
+        recordAiOrchestrationEvent({
+          scope: "assistant",
+          event: "generated"
+        });
+      }
+    }
+
+    assistedResult = dedupResult.value;
   }
 
   await persistAssistantResult({

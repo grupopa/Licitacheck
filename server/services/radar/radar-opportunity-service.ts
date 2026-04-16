@@ -22,6 +22,10 @@ import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
 import {
+  isTerminalRadarOpportunityStatus,
+  terminalRadarOpportunityStatusTokens
+} from "@/server/services/radar/radar-opportunity-status-service";
+import {
   createAnalysis,
   ingestDocumentFromBuffer,
   rerunAnalysis
@@ -287,6 +291,10 @@ export type RadarOpportunity = {
   agency: string;
   uf: string | null;
   city: string | null;
+  distanceFromReferenceKm?: number | null;
+  profileFitScore?: number | null;
+  profileFitTier?: "HIGH" | "MEDIUM" | "LOW" | null;
+  profileFitReasons?: string[] | null;
   modality: string | null;
   objectSummary: string;
   estimatedValue: number | null;
@@ -975,16 +983,6 @@ async function searchRadarOpportunitiesFromIndex(
   const daysBackStart = new Date();
   daysBackStart.setDate(daysBackStart.getDate() - input.daysBack);
   const now = new Date();
-  const terminalStatusTokens = [
-    "encerrad",
-    "finalizad",
-    "homologad",
-    "cancelad",
-    "revogad",
-    "anulad",
-    "fracassad",
-    "desert"
-  ];
   const whereClauses: Prisma.RadarOpportunityIndexWhereInput[] = [];
 
   if (queryTokens.length > 0) {
@@ -1064,7 +1062,7 @@ async function searchRadarOpportunitiesFromIndex(
   });
 
   if (onlyOpen) {
-    for (const token of terminalStatusTokens) {
+    for (const token of terminalRadarOpportunityStatusTokens) {
       whereClauses.push({
         NOT: {
           situacaoNormalized: {
@@ -2411,7 +2409,7 @@ export async function importRadarOpportunity(input: {
 
     if (!indexed) {
       throw new AppError({
-        message: "Nao foi possivel carregar detalhes oficiais da oportunidade no PNCP neste momento.",
+        message: "Nao foi possivel carregar detalhes oficiais da licitacao no PNCP neste momento.",
         code: "RADAR_IMPORT_DETAIL_UNAVAILABLE",
         statusCode: 502,
         exposeMessage: true
@@ -2432,7 +2430,7 @@ export async function importRadarOpportunity(input: {
       numeroControlePncp: control,
       error
     });
-    warnings.push("Arquivos da oportunidade indisponiveis no PNCP neste momento.");
+    warnings.push("Arquivos da licitacao indisponiveis no PNCP neste momento.");
     return [];
   });
 
@@ -2461,7 +2459,7 @@ export async function importRadarOpportunity(input: {
     competitorCnpj: parsedControl.cnpj,
     notes:
       input.notes ||
-      "Caso originado pelo Radar de oportunidades com leitura automática inicial.",
+      "Caso originado pelo Radar de licitacoes com leitura automatica inicial.",
     sourceReferences
   });
 
@@ -2945,7 +2943,7 @@ export async function getRadarOpportunityByControl(
 
   if (!detail) {
     throw new AppError({
-      message: "Nao foi possivel localizar os detalhes desta oportunidade no PNCP.",
+      message: "Nao foi possivel localizar os detalhes desta licitacao no PNCP.",
       code: "RADAR_OPPORTUNITY_NOT_FOUND",
       statusCode: 404,
       exposeMessage: true
@@ -3052,18 +3050,7 @@ function isActiveRadarOpportunity(
   }
 ) {
   const status = normalizeLooseText(item.situacaoCompraNome);
-  const terminalStatusTokens = [
-    "encerrad",
-    "finalizad",
-    "homologad",
-    "cancelad",
-    "revogad",
-    "anulad",
-    "fracassad",
-    "desert"
-  ];
-
-  if (terminalStatusTokens.some((token) => status.includes(token))) {
+  if (isTerminalRadarOpportunityStatus({ situacaoNormalized: status })) {
     return false;
   }
 
@@ -3178,9 +3165,7 @@ function buildOpportunityCaseName(item: {
   objetoCompra?: unknown;
   numeroCompra?: string;
 }) {
-  const base = item.numeroCompra
-    ? `Oportunidade ${item.numeroCompra}`
-    : `Oportunidade ${item.numeroControlePNCP}`;
+  const base = item.numeroCompra?.trim() ? item.numeroCompra.trim() : item.numeroControlePNCP.trim();
   const objectSnippet = normalizeTextOrNull(item.objetoCompra) ?? "";
 
   if (!objectSnippet) {
@@ -3217,7 +3202,7 @@ function pickSessionDate(detail: PncpPurchaseDetail): {
 function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileReference[]) {
   const links: Array<{ label: string; url: string }> = [
     {
-      label: "Portal oficial da oportunidade",
+      label: "Portal oficial (PNCP)",
       url: buildPncpOpportunityUrl(detail.numeroControlePNCP)
     }
   ];

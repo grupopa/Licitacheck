@@ -16,7 +16,7 @@
 - [ ] Admin acessa `/admin/privacy` e consegue atualizar status de solicitações LGPD
 - [ ] Criar análise, upload de documento e geração de relatório testados
 - [ ] Radar carrega e falha de provedor externo exibe mensagem amigável
-- [ ] Checkout Mercado Pago desabilitado por padrão, sem quebrar UI
+- [ ] Checkout Stripe desabilitado por padrão, sem quebrar UI
 
 ## 2. Railway setup
 
@@ -55,7 +55,7 @@ EMAIL_FROM=LicitaCheck <no-reply@dominio.com>
 BREVO_API_KEY=<chave-brevo>
 
 AI_ANALYSIS_ENABLED=false
-MP_CHECKOUT_ENABLED=false
+STRIPE_CHECKOUT_ENABLED=false
 
 CRON_SECRET=<segredo-forte>
 
@@ -76,12 +76,12 @@ LGPD_CLEANUP_ENABLED=true
 - Gemini: `GEMINI_API_KEY`, `GEMINI_MODEL`
 - Ollama: `OLLAMA_BASE_URL`, `OLLAMA_MODEL` (endpoint acessível em produção)
 
-### Se habilitar Mercado Pago
+### Se habilitar Stripe
 
-- `MP_CHECKOUT_ENABLED=true`
-- `MP_ACCESS_TOKEN`
-- `NEXT_PUBLIC_MP_PUBLIC_KEY`
-- `MP_WEBHOOK_SECRET` (preferível) ou `MP_WEBHOOK_TOKEN`
+- `STRIPE_CHECKOUT_ENABLED=true`
+- `STRIPE_SECRET_KEY`
+- `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`
+- `STRIPE_WEBHOOK_SECRET`
 
 ## 4. Smoke test checklist (após deploy)
 

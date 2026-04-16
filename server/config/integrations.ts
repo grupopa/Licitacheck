@@ -117,8 +117,8 @@ export function getEmailIntegrationStatus(): IntegrationHealthStatus {
   };
 }
 
-export function getMercadoPagoIntegrationStatus(): IntegrationHealthStatus {
-  if (!serverEnv.MP_CHECKOUT_ENABLED) {
+export function getStripeIntegrationStatus(): IntegrationHealthStatus {
+  if (!serverEnv.STRIPE_CHECKOUT_ENABLED) {
     return {
       enabled: false,
       configured: true,
@@ -127,17 +127,17 @@ export function getMercadoPagoIntegrationStatus(): IntegrationHealthStatus {
   }
 
   const configured =
-    hasValue(serverEnv.mpAccessToken) &&
-    hasValue(serverEnv.mpPublicKey) &&
-    (hasValue(serverEnv.mpWebhookSecret) || hasValue(serverEnv.mpWebhookToken));
+    hasValue(serverEnv.stripeSecretKey) &&
+    hasValue(serverEnv.stripePublishableKey) &&
+    hasValue(serverEnv.stripeWebhookSecret);
 
   return {
     enabled: true,
     configured,
-    mode: "mercado_pago",
+    mode: "stripe",
     reason: configured
       ? undefined
-      : "Configure MP_ACCESS_TOKEN, NEXT_PUBLIC_MP_PUBLIC_KEY e webhook secret/token."
+      : "Configure STRIPE_SECRET_KEY, NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY e STRIPE_WEBHOOK_SECRET."
   };
 }
 
@@ -166,7 +166,7 @@ export function getIntegrationsHealthSnapshot() {
   return {
     ai: getAiIntegrationStatus(),
     email: getEmailIntegrationStatus(),
-    mercadoPago: getMercadoPagoIntegrationStatus(),
+    billing: getStripeIntegrationStatus(),
     monitoring: {
       enabled: serverEnv.MONITORING_V2_ENABLED,
       configured:

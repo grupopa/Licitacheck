@@ -2,14 +2,36 @@
 
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
-import { getRuntimeAiProvider, type RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import { buildAiInputHash } from "@/server/services/ai/ai-hash";
+import {
+  getRuntimeAiProvider,
+  isRuntimeAiProviderRunnable,
+  type RuntimeAiProvider
+} from "@/server/services/ai/ai-provider-config";
+import {
+  readAiResponseCache,
+  runWithAiInFlightDedup,
+  writeAiResponseCache
+} from "@/server/services/ai/ai-response-cache";
 import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gemini-client";
 import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
+import { generateOpenAiJson, OpenAIRequestError } from "@/server/services/ai/openai-client";
 
 const radarAiLogger = logger.child({
   scope: "radar-ai-search-service"
 });
+
+const radarOpenAiCooldownMs = 90_000;
+const radarGroqCooldownMs = 120_000;
+const radarGeminiCooldownMs = 180_000;
+const radarOllamaCooldownMs = 120_000;
+const radarAiInterpretationCacheTtlSeconds = 180;
+const radarAiRerankCacheTtlSeconds = 180;
+let radarOpenAiCooldownUntil = 0;
+let radarGroqCooldownUntil = 0;
+let radarGeminiCooldownUntil = 0;
+let radarOllamaCooldownUntil = 0;
 
 const supportedModalities = [
   "Pregao Eletronico",
@@ -133,6 +155,8 @@ export type RadarRerankResult = {
   applied: boolean;
   topSignals: string[];
   items: RadarOpportunityForRerank[];
+  scoreById: Record<string, number>;
+  justificationById: Record<string, string>;
 };
 
 function normalizeLooseText(value: string | null | undefined) {
@@ -323,6 +347,263 @@ function normalizeModality(value: string | null | undefined) {
   return matched ?? null;
 }
 
+function buildRadarProviderOrder(activeProvider: RuntimeAiProvider) {
+  const candidates: RuntimeAiProvider[] = [activeProvider, "openai", "groq", "gemini", "ollama"];
+  return candidates
+    .filter((provider, index, list) => list.indexOf(provider) === index)
+    .filter((provider) => isRuntimeAiProviderRunnable(provider));
+}
+
+function getRadarProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
+  const now = Date.now();
+
+  if (provider === "openai") {
+    return Math.max(0, radarOpenAiCooldownUntil - now);
+  }
+
+  if (provider === "groq") {
+    return Math.max(0, radarGroqCooldownUntil - now);
+  }
+
+  if (provider === "gemini") {
+    return Math.max(0, radarGeminiCooldownUntil - now);
+  }
+
+  return Math.max(0, radarOllamaCooldownUntil - now);
+}
+
+function clearRadarProviderCooldown(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    radarOpenAiCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "groq") {
+    radarGroqCooldownUntil = 0;
+    return;
+  }
+
+  if (provider === "gemini") {
+    radarGeminiCooldownUntil = 0;
+    return;
+  }
+
+  radarOllamaCooldownUntil = 0;
+}
+
+function registerRadarProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
+  if (provider === "openai") {
+    if (!(error instanceof OpenAIRequestError)) {
+      return;
+    }
+
+    if (error.code === "OPENAI_TIMEOUT" || error.code === "OPENAI_UNREACHABLE") {
+      radarOpenAiCooldownUntil = Date.now() + radarOpenAiCooldownMs;
+      return;
+    }
+
+    if (error.code === "OPENAI_RATE_LIMIT") {
+      radarOpenAiCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : radarOpenAiCooldownMs);
+    }
+    return;
+  }
+
+  if (provider === "groq") {
+    if (!(error instanceof GroqRequestError)) {
+      return;
+    }
+
+    if (error.code === "GROQ_TIMEOUT" || error.code === "GROQ_UNREACHABLE") {
+      radarGroqCooldownUntil = Date.now() + radarGroqCooldownMs;
+      return;
+    }
+
+    if (error.code === "GROQ_RATE_LIMIT") {
+      radarGroqCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : radarGroqCooldownMs);
+    }
+    return;
+  }
+
+  if (provider === "gemini") {
+    if (!(error instanceof GeminiRequestError)) {
+      return;
+    }
+
+    if (error.code === "GEMINI_TIMEOUT" || error.code === "GEMINI_UNREACHABLE") {
+      radarGeminiCooldownUntil = Date.now() + radarGeminiCooldownMs;
+      return;
+    }
+
+    if (error.code === "GEMINI_RATE_LIMIT") {
+      radarGeminiCooldownUntil =
+        Date.now() +
+        (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : radarGeminiCooldownMs);
+    }
+    return;
+  }
+
+  if (
+    error instanceof OllamaRequestError &&
+    (error.code === "OLLAMA_TIMEOUT" || error.code === "OLLAMA_UNREACHABLE")
+  ) {
+    radarOllamaCooldownUntil = Date.now() + radarOllamaCooldownMs;
+  }
+}
+
+function readRadarProviderErrorCode(error: unknown) {
+  if (
+    error instanceof OpenAIRequestError ||
+    error instanceof GeminiRequestError ||
+    error instanceof OllamaRequestError ||
+    error instanceof GroqRequestError
+  ) {
+    return error.code;
+  }
+
+  return "unknown";
+}
+
+function readRadarProviderErrorStatus(error: unknown) {
+  if (
+    error instanceof OpenAIRequestError ||
+    error instanceof GeminiRequestError ||
+    error instanceof OllamaRequestError ||
+    error instanceof GroqRequestError
+  ) {
+    return error.status;
+  }
+
+  return undefined;
+}
+
+async function runRadarAiWithProviderFallback<T>(input: {
+  operation: "query-interpretation" | "rerank";
+  activeProvider?: RuntimeAiProvider;
+  run: (provider: RuntimeAiProvider) => Promise<T>;
+}) {
+  const activeAiProvider = input.activeProvider ?? (await getRuntimeAiProvider());
+  const providerOrder = buildRadarProviderOrder(activeAiProvider);
+
+  for (const provider of providerOrder) {
+    const cooldownRemainingMs = getRadarProviderCooldownRemainingMs(provider);
+
+    if (cooldownRemainingMs > 0) {
+      radarAiLogger.info("Skipping radar AI provider in cooldown.", {
+        operation: input.operation,
+        provider,
+        runtimeProvider: activeAiProvider,
+        cooldownRemainingMs
+      });
+      continue;
+    }
+
+    try {
+      const result = await input.run(provider);
+      clearRadarProviderCooldown(provider);
+      return result;
+    } catch (error) {
+      registerRadarProviderCooldown(provider, error);
+      radarAiLogger.warn("Radar AI provider attempt failed; trying fallback provider.", {
+        operation: input.operation,
+        provider,
+        runtimeProvider: activeAiProvider,
+        cooldownRemainingMs: getRadarProviderCooldownRemainingMs(provider),
+        errorCode: readRadarProviderErrorCode(error),
+        status: readRadarProviderErrorStatus(error),
+        error
+      });
+    }
+  }
+
+  return null;
+}
+
+function buildRadarInterpretationCacheKey(input: {
+  query: string;
+  activeProvider: RuntimeAiProvider;
+}) {
+  const payload = buildAiInputHash({
+    scope: "radar-query-interpretation",
+    query: input.query,
+    activeProvider: input.activeProvider,
+    providerModels: {
+      openai: serverEnv.OPENAI_MODEL,
+      groq: serverEnv.GROQ_MODEL,
+      gemini: serverEnv.GEMINI_MODEL,
+      ollama: serverEnv.OLLAMA_MODEL
+    }
+  });
+
+  return `radar:ai:interpret:${payload}`;
+}
+
+function buildRadarRerankCacheKey(input: {
+  query: string;
+  activeProvider: RuntimeAiProvider;
+  items: RadarOpportunityForRerank[];
+}) {
+  const payload = buildAiInputHash({
+    scope: "radar-rerank",
+    query: input.query,
+    activeProvider: input.activeProvider,
+    providerModels: {
+      openai: serverEnv.OPENAI_MODEL,
+      groq: serverEnv.GROQ_MODEL,
+      gemini: serverEnv.GEMINI_MODEL,
+      ollama: serverEnv.OLLAMA_MODEL
+    },
+    items: input.items.map((item) => ({
+      id: item.numeroControlePncp,
+      caseName: item.caseName,
+      agency: item.agency,
+      uf: item.uf,
+      city: item.city,
+      modality: item.modality,
+      status: item.status,
+      openingAt: item.openingAt,
+      objectSummary: item.objectSummary
+    }))
+  });
+
+  return `radar:ai:rerank:${payload}`;
+}
+
+function mapScoresToObject(scores: Map<string, number>) {
+  const output: Record<string, number> = {};
+
+  for (const [id, score] of scores.entries()) {
+    if (!Number.isFinite(score)) {
+      continue;
+    }
+
+    output[id] = Number(score.toFixed(2));
+  }
+
+  return output;
+}
+
+function mapJustificationsToObject(justifications: Map<string, string> | undefined) {
+  if (!justifications || justifications.size === 0) {
+    return {} as Record<string, string>;
+  }
+
+  const output: Record<string, string> = {};
+  for (const [id, reason] of justifications.entries()) {
+    const normalized = reason.trim();
+    if (!normalized) {
+      continue;
+    }
+
+    output[id] = normalized;
+  }
+
+  return output;
+}
+
 async function aiInterpretation(query: string, provider: RuntimeAiProvider) {
   const systemPrompt =
     "Voce interpreta buscas em linguagem natural para filtros de licitacoes publicas no Brasil.";
@@ -334,13 +615,36 @@ async function aiInterpretation(query: string, provider: RuntimeAiProvider) {
     "- uf: sigla de 2 letras quando houver estado claro.",
     "- city: cidade quando estiver explicita.",
     "- modality: usar apenas lista permitida; quando incerto, null.",
-    "- somente_abertas: true apenas quando pedido indicar oportunidades abertas/em aberto.",
+    "- somente_abertas: true apenas quando pedido indicar licitacoes abertas/em aberto.",
     "- confidence: 0 a 1.",
     "- rationale: frase curta explicando a decisao.",
     "Retorne SOMENTE JSON valido.",
     "",
     `Consulta: ${query}`
   ].join("\n");
+
+  if (provider === "openai") {
+    if (!serverEnv.openaiApiKey) {
+      throw new Error("OPENAI_API_KEY ausente para interpretacao IA no radar.");
+    }
+
+    const result = await generateOpenAiJson({
+      baseUrl: serverEnv.OPENAI_BASE_URL,
+      apiKey: serverEnv.openaiApiKey,
+      model: serverEnv.OPENAI_MODEL,
+      system: systemPrompt,
+      prompt,
+      schema: queryInterpretationSchema,
+      timeoutMs: serverEnv.RADAR_AI_TIMEOUT_MS,
+      maxTokens: 220,
+      extraHeaders: {
+        "HTTP-Referer": serverEnv.APP_BASE_URL,
+        "X-OpenRouter-Title": "LicitaCheck"
+      }
+    });
+
+    return result.data;
+  }
 
   if (provider === "gemini") {
     if (!serverEnv.geminiApiKey) {
@@ -421,13 +725,33 @@ export async function interpretRadarSearchQuery(input: {
     return byRules;
   }
 
-  const activeAiProvider = await getRuntimeAiProvider();
+  const activeProvider = await getRuntimeAiProvider();
+  const cacheKey = buildRadarInterpretationCacheKey({
+    query,
+    activeProvider
+  });
+  const cachedResult = readAiResponseCache<RadarQueryInterpretation>(cacheKey);
 
-  try {
-    const parsed = await aiInterpretation(query, activeAiProvider);
+  if (cachedResult) {
+    return cachedResult;
+  }
+
+  const dedupResult = await runWithAiInFlightDedup(cacheKey, async () => {
+    const parsed = await runRadarAiWithProviderFallback({
+      operation: "query-interpretation",
+      activeProvider,
+      run: (provider) => aiInterpretation(query, provider)
+    });
+
+    if (!parsed) {
+      return null;
+    }
+
     const modality = normalizeModality(parsed.modality);
     const queryTerms = cleanQueryTerms(parsed.query_terms || query, parsed.uf ?? null, modality);
-    const applied = Boolean(parsed.uf || parsed.city || modality || parsed.somente_abertas !== null || queryTerms);
+    const applied = Boolean(
+      parsed.uf || parsed.city || modality || parsed.somente_abertas !== null || queryTerms
+    );
 
     return {
       source: applied ? "ai" : byRules.source,
@@ -440,26 +764,19 @@ export async function interpretRadarSearchQuery(input: {
         typeof parsed.somente_abertas === "boolean" ? parsed.somente_abertas : byRules.somenteAbertas,
       confidence: parsed.confidence ?? byRules.confidence,
       rationale: parsed.rationale ?? byRules.rationale
-    };
-  } catch (error) {
-    radarAiLogger.warn("Radar query interpretation fallback to deterministic mode.", {
-      provider: activeAiProvider,
-      errorCode:
-        error instanceof GeminiRequestError ||
-        error instanceof OllamaRequestError ||
-        error instanceof GroqRequestError
-          ? error.code
-          : "unknown",
-      status:
-        error instanceof GeminiRequestError ||
-        error instanceof OllamaRequestError ||
-        error instanceof GroqRequestError
-          ? error.status
-          : undefined,
-      error
+    } satisfies RadarQueryInterpretation;
+  });
+
+  if (dedupResult.value && !dedupResult.reusedInFlight) {
+    writeAiResponseCache({
+      key: cacheKey,
+      value: dedupResult.value,
+      ttlSeconds: radarAiInterpretationCacheTtlSeconds,
+      maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
     });
-    return byRules;
   }
+
+  return dedupResult.value ?? byRules;
 }
 
 function lexicalScore(item: RadarOpportunityForRerank, query: string) {
@@ -524,7 +841,7 @@ async function aiRerank(
 
   const prompt = [
     "Voce e um analista de licitacoes.",
-    "Classifique relevancia de cada oportunidade para a consulta do usuario.",
+    "Classifique relevancia de cada licitacao para a consulta do usuario.",
     "Retorne JSON com array scores.",
     "Formato:",
     '{ "scores": [ { "id": "id", "relevance": 0-10, "justification": "frase curta" } ] }',
@@ -536,7 +853,30 @@ async function aiRerank(
   ].join("\n");
 
   const systemPrompt =
-    "Voce ranqueia oportunidades de licitacao por relevancia para uma busca comercial.";
+    "Voce ranqueia licitacoes por relevancia para uma busca comercial.";
+
+  if (provider === "openai") {
+    if (!serverEnv.openaiApiKey) {
+      throw new Error("OPENAI_API_KEY ausente para rerank IA no radar.");
+    }
+
+    const result = await generateOpenAiJson({
+      baseUrl: serverEnv.OPENAI_BASE_URL,
+      apiKey: serverEnv.openaiApiKey,
+      model: serverEnv.OPENAI_MODEL,
+      system: systemPrompt,
+      prompt,
+      schema: rerankSchema,
+      timeoutMs: serverEnv.RADAR_AI_TIMEOUT_MS,
+      maxTokens: 420,
+      extraHeaders: {
+        "HTTP-Referer": serverEnv.APP_BASE_URL,
+        "X-OpenRouter-Title": "LicitaCheck"
+      }
+    });
+
+    return result.data;
+  }
 
   if (provider === "gemini") {
     if (!serverEnv.geminiApiKey) {
@@ -600,7 +940,9 @@ export async function rerankRadarOpportunities(input: {
       source: "none",
       applied: false,
       topSignals: [],
-      items: input.items
+      items: input.items,
+      scoreById: {},
+      justificationById: {}
     };
   }
 
@@ -640,7 +982,9 @@ export async function rerankRadarOpportunities(input: {
     const untouchedTail = input.items.slice(limitedItems.length);
     return {
       items: [...sorted, ...untouchedTail],
-      topSignals
+      topSignals,
+      scoreById: mapScoresToObject(scores),
+      justificationById: mapJustificationsToObject(justifications)
     };
   };
 
@@ -650,17 +994,42 @@ export async function rerankRadarOpportunities(input: {
       source: "deterministic",
       applied: true,
       topSignals: sorted.topSignals,
-      items: sorted.items
+      items: sorted.items,
+      scoreById: sorted.scoreById,
+      justificationById: sorted.justificationById
     };
   }
 
-  const activeAiProvider = await getRuntimeAiProvider();
+  const activeProvider = await getRuntimeAiProvider();
+  const cacheKey = buildRadarRerankCacheKey({
+    query,
+    activeProvider,
+    items: limitedItems
+  });
+  const cachedResult = readAiResponseCache<RadarRerankResult>(cacheKey);
 
-  try {
-    const aiScoresPayload = await aiRerank({
-      query,
-      items: limitedItems
-    }, activeAiProvider);
+  if (cachedResult) {
+    return cachedResult;
+  }
+
+  const dedupResult = await runWithAiInFlightDedup(cacheKey, async () => {
+    const aiScoresPayload = await runRadarAiWithProviderFallback({
+      operation: "rerank",
+      activeProvider,
+      run: (provider) =>
+        aiRerank(
+          {
+            query,
+            items: limitedItems
+          },
+          provider
+        )
+    });
+
+    if (!aiScoresPayload) {
+      return null;
+    }
+
     const aiScores = new Map<string, number>();
     const justifications = new Map<string, string>();
 
@@ -687,33 +1056,33 @@ export async function rerankRadarOpportunities(input: {
       source: "ai",
       applied: true,
       topSignals: sorted.topSignals,
-      items: sorted.items
-    };
-  } catch (error) {
-    radarAiLogger.warn("Radar rerank fallback to deterministic mode.", {
-      provider: activeAiProvider,
-      errorCode:
-        error instanceof GeminiRequestError ||
-        error instanceof OllamaRequestError ||
-        error instanceof GroqRequestError
-          ? error.code
-          : "unknown",
-      status:
-        error instanceof GeminiRequestError ||
-        error instanceof OllamaRequestError ||
-        error instanceof GroqRequestError
-          ? error.status
-          : undefined,
-      error
-    });
+      items: sorted.items,
+      scoreById: sorted.scoreById,
+      justificationById: sorted.justificationById
+    } satisfies RadarRerankResult;
+  });
 
+  if (dedupResult.value && !dedupResult.reusedInFlight) {
+    writeAiResponseCache({
+      key: cacheKey,
+      value: dedupResult.value,
+      ttlSeconds: radarAiRerankCacheTtlSeconds,
+      maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+    });
+  }
+
+  if (!dedupResult.value) {
     const sorted = sortByScore(baseScores);
     return {
       source: "deterministic",
       applied: true,
       topSignals: sorted.topSignals,
-      items: sorted.items
+      items: sorted.items,
+      scoreById: sorted.scoreById,
+      justificationById: sorted.justificationById
     };
   }
+
+  return dedupResult.value;
 }
 

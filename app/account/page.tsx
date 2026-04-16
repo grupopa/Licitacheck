@@ -15,8 +15,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { getPlanKeyLabel, getPlanLinkedCnpjLimit } from "@/lib/constants";
 import { formatCnpj } from "@/lib/cnpj";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
+import {
+  canAccessWorkspaceModule,
+  getWorkspaceModuleRequirement
+} from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import { countAnalysesInCurrentPeriod } from "@/server/billing/plan-service";
 import { prisma } from "@/server/db";
@@ -31,11 +36,6 @@ const SUBSCRIPTION_STATUS_LABELS = {
   CANCELED: "Cancelado"
 } as const;
 
-function getSubscriptionStatusLabel(status: unknown) {
-  const key = String(status ?? "").trim().toUpperCase() as keyof typeof SUBSCRIPTION_STATUS_LABELS;
-  return SUBSCRIPTION_STATUS_LABELS[key] ?? SUBSCRIPTION_STATUS_LABELS.ACTIVE;
-}
-
 export default async function AccountPage() {
   const user = await requireCurrentUser();
   const businessProfile = await prisma.userBusinessProfile.findUnique({
@@ -47,7 +47,17 @@ export default async function AccountPage() {
   const usage = await countAnalysesInCurrentPeriod(user.id);
   const privacyOverview = await getUserPrivacyOverview(user.id);
   const subscription = usage.subscription;
-  const canAccessCompetitor = subscription.plan.key !== "FREE_TRIAL";
+  const currentPlanLabel = getPlanKeyLabel(subscription.plan.key);
+  const planLinkedCnpjLimit = getPlanLinkedCnpjLimit(subscription.plan.key);
+  const competitorRequirement = getWorkspaceModuleRequirement(
+    subscription.plan.key,
+    "COMPETITOR_ANALYSIS"
+  );
+  const canAccessCompetitor = canAccessWorkspaceModule(
+    subscription.plan.key,
+    "COMPETITOR_ANALYSIS"
+  );
+  const isEssentialView = !competitorRequirement.allowed;
 
   const billingSummary =
     subscription.plan.key === "FREE_TRIAL"
@@ -71,8 +81,9 @@ export default async function AccountPage() {
                 Bem-vindo, {user.name.split(/\s+/)[0]}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#475467]">
-                Edite seus dados de contato, centralize informações de faturamento e acompanhe o
-                resumo do plano sem poluir o restante da operação.
+                {isEssentialView
+                  ? `Visão essencial da conta no plano ${currentPlanLabel}: perfil, consumo e próximos passos comerciais.`
+                  : "Edite seus dados de contato, centralize informações de faturamento e acompanhe o resumo do plano sem poluir o restante da operação."}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -81,7 +92,7 @@ export default async function AccountPage() {
               </Button>
               <Button asChild variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
                 <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"}>
-                  {canAccessCompetitor ? "Nova análise" : "Nova oportunidade"}
+                  {canAccessCompetitor ? "Nova análise" : "Nova revisão"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -118,6 +129,8 @@ export default async function AccountPage() {
                     businessProfile?.opportunityDigestEmail ??
                     (businessProfile?.opportunityDigestEnabled ? user.email : "")
                 }}
+                planName={subscription.plan.name}
+                planLinkedCnpjLimit={planLinkedCnpjLimit}
               />
             </div>
           </div>
@@ -133,7 +146,7 @@ export default async function AccountPage() {
                     <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">{subscription.plan.name}</h3>
                   </div>
                   <Badge variant="success">
-                    {getSubscriptionStatusLabel(subscription.status)}
+                    {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                   </Badge>
                 </div>
                 <p className="mt-2 text-sm text-[#475467]">
@@ -159,78 +172,101 @@ export default async function AccountPage() {
                   label="Assentos"
                   value={`${subscription.plan.teamSeats} usuário(s) incluídos`}
                 />
-                <SummaryRow
-                  icon={Sparkles}
-                  label="IA assistiva"
-                  value={
-                    subscription.plan.aiEnabled
-                      ? "Habilitada no plano"
-                      : "Não incluída nesta assinatura"
-                  }
-                />
-                <SummaryRow
-                  icon={ShieldCheck}
-                  label="Exportações"
-                  value={
-                    subscription.plan.exportEnabled
-                      ? "Relatórios e impressão liberados"
-                      : "Exportação indisponível"
-                  }
-                />
+                {!isEssentialView ? (
+                  <SummaryRow
+                    icon={Sparkles}
+                    label="IA assistiva"
+                    value={
+                      subscription.plan.aiEnabled
+                        ? "Habilitada no plano"
+                        : "Não incluída nesta assinatura"
+                    }
+                  />
+                ) : null}
+                {!isEssentialView ? (
+                  <SummaryRow
+                    icon={ShieldCheck}
+                    label="Exportações"
+                    value={
+                      subscription.plan.exportEnabled
+                        ? "Relatórios e impressão liberados"
+                        : "Exportação indisponível"
+                    }
+                  />
+                ) : null}
               </div>
             </div>
 
-            {/* Billing summary card */}
-            <div className="rounded-xl border border-[#E5E7EB] bg-white">
-              <div className="border-b border-[#E5E7EB] px-6 py-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">FATURAMENTO</p>
-                <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Resumo comercial</h3>
-                <p className="mt-1 text-sm text-[#475467]">
-                  Altere plano em tempo real na página de preços e conclua a assinatura via Mercado
-                  Pago.
-                </p>
-              </div>
-              <div className="p-6 space-y-4">
-                <InfoBlock
-                  icon={Mail}
-                  label="E-mail de faturamento"
-                  value={user.billingEmail ?? "Não informado"}
-                />
-                <InfoBlock
-                  icon={ReceiptText}
-                  label="Documento"
-                  value={user.billingDocument ?? "Não informado"}
-                />
-                <InfoBlock
-                  icon={BriefcaseBusiness}
-                  label="Empresa"
-                  value={user.companyName ?? "Não informada"}
-                />
-                <InfoBlock
-                  icon={ReceiptText}
-                  label="CNPJ inteligente"
-                  value={businessProfile?.cnpj ? formatCnpj(businessProfile.cnpj) : "Não informado"}
-                />
-                <InfoBlock
-                  icon={Mail}
-                  label="Digest de oportunidades"
-                  value={
-                    businessProfile?.opportunityDigestEnabled
-                      ? `Ativo (${businessProfile.opportunityDigestEmail ?? user.email})`
-                      : "Desativado"
-                  }
-                />
-                <InfoBlock
-                  icon={CreditCard}
-                  label="Modelo de cobrança"
-                  value="Assinatura online via Mercado Pago"
-                />
-                <div className="rounded-lg border border-dashed border-[#E5E7EB] bg-[#F5F7FA] p-4 text-sm leading-relaxed text-[#475467]">
-                  Mantenha os dados de contato e faturamento atualizados para reduzir falhas em
-                  pagamento, suporte e renovação.
+            {isEssentialView ? (
+              <div className="rounded-xl border border-[#E5E7EB] bg-white">
+                <div className="border-b border-[#E5E7EB] px-6 py-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                    PRÓXIMO NÍVEL
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Fluxo avançado</h3>
+                  <p className="mt-1 text-sm text-[#475467]">
+                    A análise de concorrente por CNPJ está disponível a partir do plano{" "}
+                    {competitorRequirement.requiredPlanLabel}.
+                  </p>
+                </div>
+                <div className="p-6">
+                  <Button asChild size="sm" className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                    <Link href="/pricing">Ver upgrade</Link>
+                  </Button>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-xl border border-[#E5E7EB] bg-white">
+                <div className="border-b border-[#E5E7EB] px-6 py-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">FATURAMENTO</p>
+                  <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Resumo comercial</h3>
+                  <p className="mt-1 text-sm text-[#475467]">
+                    Altere plano em tempo real na página de preços e conclua a assinatura via Mercado
+                    Pago.
+                  </p>
+                </div>
+                <div className="p-6 space-y-4">
+                  <InfoBlock
+                    icon={Mail}
+                    label="E-mail de faturamento"
+                    value={user.billingEmail ?? "Não informado"}
+                  />
+                  <InfoBlock
+                    icon={ReceiptText}
+                    label="Documento"
+                    value={user.billingDocument ?? "Não informado"}
+                  />
+                  <InfoBlock
+                    icon={BriefcaseBusiness}
+                    label="Empresa"
+                    value={user.companyName ?? "Não informada"}
+                  />
+                  <InfoBlock
+                    icon={ReceiptText}
+                    label="CNPJ inteligente"
+                    value={businessProfile?.cnpj ? formatCnpj(businessProfile.cnpj) : "Não informado"}
+                  />
+                  <InfoBlock
+                    icon={Mail}
+                    label="Digest de licitacoes"
+                    value={
+                      businessProfile?.opportunityDigestEnabled
+                        ? `Ativo (${businessProfile.opportunityDigestEmail ?? user.email})`
+                        : "Desativado"
+                    }
+                  />
+                  <InfoBlock
+                    icon={CreditCard}
+                    label="Modelo de cobrança"
+                    value="Assinatura online via Mercado Pago"
+                  />
+                  <div className="rounded-lg border border-dashed border-[#E5E7EB] bg-[#F5F7FA] p-4 text-sm leading-relaxed text-[#475467]">
+                    Mantenha os dados de contato e faturamento atualizados para reduzir falhas em
+                    pagamento, suporte e renovação.
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -303,3 +339,4 @@ function InfoBlock({
     </div>
   );
 }
+

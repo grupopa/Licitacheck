@@ -1,6 +1,8 @@
 import { z } from "zod";
 
+import { ADMIN_PERMISSION_VALUES } from "@/lib/admin-permissions";
 import { isValidCnpj } from "@/lib/cnpj";
+import { parseCnpjListInput } from "@/lib/cnpj-list";
 import { OPPORTUNITY_PIPELINE_STAGES } from "@/lib/opportunity-pipeline";
 import {
   getPasswordPolicyIssues,
@@ -47,7 +49,7 @@ export const newOpportunityAnalysisSchema = z.object({
   caseName: z
     .string()
     .trim()
-    .min(3, "Informe um nome para a oportunidade.")
+    .min(3, "Informe um nome para a licitacao.")
     .max(160, "Use até 160 caracteres no nome do caso."),
   agency: z
     .string()
@@ -219,12 +221,198 @@ export const adminUpdateSiteSettingsSchema = z.object({
   marketingHeroSubtitle: z.string().trim().min(10).max(600),
   pricingFootnote: z.string().trim().min(10).max(400),
   marketingHighlights: z.array(z.string().trim().min(3).max(180)).min(3).max(8),
-  aiProvider: z.enum(["ollama", "gemini", "groq"])
+  aiProvider: z.enum(["ollama", "gemini", "groq", "openai"])
 });
 
 export const adminUpdateUserSchema = z.object({
   role: z.enum(["ADMIN", "CUSTOMER"]),
   planKey: z.enum(["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"])
+});
+
+const adminPermissionSchema = z.enum(ADMIN_PERMISSION_VALUES);
+
+export const adminCreatePortalUserSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(3, "Informe o nome do administrador.")
+      .max(120, "Use até 120 caracteres no nome."),
+    email: z.string().trim().email("Informe um e-mail válido."),
+    password: z
+      .string()
+      .min(12, PASSWORD_POLICY_HINT)
+      .max(120, "Use até 120 caracteres na senha."),
+    permissions: z.array(adminPermissionSchema).min(1).max(ADMIN_PERMISSION_VALUES.length)
+  })
+  .superRefine((data, context) => {
+    const issues = getPasswordPolicyIssues(data.password, {
+      email: data.email,
+      name: data.name
+    });
+
+    for (const issue of issues) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["password"],
+        message: issue
+      });
+    }
+  });
+
+export const adminManagedPageKeySchema = z.enum([
+  "landing",
+  "pricing",
+  "terms",
+  "privacy"
+]);
+
+export const adminManagedPageUpdateSchema = z.object({
+  pageKey: adminManagedPageKeySchema,
+  html: z
+    .string()
+    .trim()
+    .max(120000, "O HTML deve ter no máximo 120.000 caracteres."),
+  isPublished: z.boolean()
+});
+
+export const adminUpdatePortalUserPermissionsSchema = z.object({
+  permissions: z.array(adminPermissionSchema).min(1).max(ADMIN_PERMISSION_VALUES.length)
+});
+
+export const adminUserLifecycleActionSchema = z
+  .object({
+    action: z.enum([
+      "BLOCK",
+      "UNBLOCK",
+      "FORCE_LOGOUT",
+      "RESET_PASSWORD",
+      "DELETE",
+      "IMPERSONATE"
+    ]),
+    newPassword: z
+      .string()
+      .trim()
+      .min(12, PASSWORD_POLICY_HINT)
+      .max(120, "Use até 120 caracteres na nova senha.")
+      .optional()
+      .or(z.literal(""))
+  })
+  .superRefine((data, context) => {
+    if (data.action !== "RESET_PASSWORD" && data.newPassword && data.newPassword.length > 0) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["newPassword"],
+        message: "A senha manual só pode ser informada na ação de reset."
+      });
+    }
+  });
+
+export const adminUpdateSubscriptionSchema = z.object({
+  planKey: z.enum(["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"]).optional(),
+  status: z.enum(["TRIALING", "ACTIVE", "PAST_DUE", "CANCELED"]).optional(),
+  currentPeriodEnd: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de fim de período válida."
+    )
+});
+
+export const adminUpdateCompanyProfileSchema = z.object({
+  companyName: z.string().trim().max(160).optional().or(z.literal("")),
+  tradeName: z.string().trim().max(160).optional().or(z.literal("")),
+  primaryCnaeCode: z.string().trim().max(20).optional().or(z.literal("")),
+  primaryCnaeDescription: z.string().trim().max(260).optional().or(z.literal("")),
+  secondaryCnaeCodes: z.array(z.string().trim().min(1).max(20)).max(50).default([]),
+  secondaryCnaeDescriptions: z.array(z.string().trim().min(1).max(260)).max(50).default([]),
+  keywordHints: z.array(z.string().trim().min(1).max(120)).max(80).default([])
+});
+
+export const adminUpdateBidProfileSchema = z
+  .object({
+    mode: z.enum(["DISABLED", "ASSISTED", "AUTO_DRY_RUN", "AUTO_LIVE"]),
+    isEnabled: z.boolean(),
+    minBidCents: z.coerce.number().int().min(0).max(10_000_000_000).nullable().optional(),
+    maxBidCents: z.coerce.number().int().min(0).max(10_000_000_000).nullable().optional(),
+    decrementStepCents: z.coerce.number().int().min(0).max(10_000_000).nullable().optional(),
+    maxRounds: z.coerce.number().int().min(1).max(500),
+    targetWinRate: z.coerce.number().int().min(1).max(100).nullable().optional()
+  })
+  .superRefine((data, context) => {
+    if (
+      typeof data.minBidCents === "number" &&
+      typeof data.maxBidCents === "number" &&
+      data.minBidCents > data.maxBidCents
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["minBidCents"],
+        message: "O piso não pode ser maior que o teto."
+      });
+    }
+  });
+
+export const adminUpdateAiRuntimeSchema = z.object({
+  provider: z.enum(["ollama", "gemini", "groq", "openai"])
+});
+
+export const adminUpdateAnalysisSchema = z
+  .object({
+    status: z.enum(["OPEN", "PENDING_REVIEW", "COMPLETED"]).optional(),
+    overallRisk: z.enum(["LOW", "MEDIUM", "HIGH"]).optional(),
+    opportunityPipelineStage: z
+      .enum([
+        "NOVA_OPORTUNIDADE",
+        "EM_TRIAGEM",
+        "EM_ANALISE",
+        "APROVADA",
+        "DESCARTADA",
+        "ACOMPANHAMENTO"
+      ])
+      .nullable()
+      .optional()
+  })
+  .refine(
+    (value) =>
+      typeof value.status === "string" ||
+      typeof value.overallRisk === "string" ||
+      value.opportunityPipelineStage !== undefined,
+    "Informe ao menos um campo para atualização."
+  );
+
+export const adminUpdateMonitoringItemSchema = z
+  .object({
+    status: z.enum(["ACTIVE", "PAUSED", "ERROR", "EXPIRED", "ARCHIVED"]).optional(),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+    alertChannels: z.array(z.enum(["INAPP", "EMAIL", "WHATSAPP"])).max(3).optional()
+  })
+  .refine(
+    (value) =>
+      typeof value.status === "string" ||
+      typeof value.priority === "string" ||
+      Array.isArray(value.alertChannels),
+    "Informe ao menos um campo para atualização."
+  );
+
+export const adminRunMonitoringItemSchema = z.object({
+  maxEvents: z.coerce.number().int().min(1).max(200).optional()
+});
+
+export const adminUpdateBillingSessionSchema = z.object({
+  status: z.enum(["PENDING", "APPROVED", "REJECTED", "CANCELED"]),
+  paidAt: z
+    .string()
+    .trim()
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de pagamento válida."
+    )
 });
 
 export const accountProfileSchema = z.object({
@@ -267,6 +455,20 @@ export const accountProfileSchema = z.object({
     .optional()
     .or(z.literal(""))
     .refine((value) => !value || isValidCnpj(value), "Informe um CNPJ válido."),
+  additionalBusinessCnpjs: z
+    .string()
+    .trim()
+    .max(1000, "Use ate 1.000 caracteres para CNPJs adicionais.")
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => parseCnpjListInput(value).invalidEntries.length === 0,
+      "Informe apenas CNPJs adicionais validos, separados por virgula ou quebra de linha."
+    )
+    .refine(
+      (value) => parseCnpjListInput(value).normalizedCnpjs.length <= 6,
+      "Informe ate 6 CNPJs adicionais por vez."
+    ),
   opportunityDigestEnabled: z.boolean().default(false),
   opportunityDigestEmail: z
     .string()
@@ -275,6 +477,30 @@ export const accountProfileSchema = z.object({
     .optional()
     .or(z.literal(""))
 });
+
+export const accountChangePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Informe sua senha atual."),
+    newPassword: z.string().min(12, PASSWORD_POLICY_HINT).max(120, "Use ate 120 caracteres na senha."),
+    confirmNewPassword: z.string().min(1, "Confirme a nova senha.")
+  })
+  .superRefine((data, context) => {
+    if (data.newPassword !== data.confirmNewPassword) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["confirmNewPassword"],
+        message: "As senhas nao conferem."
+      });
+    }
+
+    if (data.currentPassword === data.newPassword) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["newPassword"],
+        message: "A nova senha precisa ser diferente da senha atual."
+      });
+    }
+  });
 
 export const uploadDocumentSchema = z.object({
   bucket: z.enum(["EDITAL", "TERMO_REFERENCIA", "QUALIFICACAO", "PROPOSTA_CATALOGO"])
@@ -299,6 +525,65 @@ export const updateDocumentSchema = z.object({
     "UNKNOWN"
   ])
 });
+
+export const qualificationDocumentsQuerySchema = z.object({
+  analysisId: z.string().trim().max(120).optional().or(z.literal("")),
+  category: z
+    .enum([
+      "ALL",
+      "CARTAO_CNPJ",
+      "CERTIDAO_FEDERAL",
+      "CERTIDAO_ESTADUAL",
+      "CERTIDAO_MUNICIPAL",
+      "FGTS",
+      "CNDT",
+      "FALENCIA_CONCORDATA",
+      "ATESTADO_CAPACIDADE_TECNICA",
+      "DECLARACAO",
+      "CONTRATO_SOCIAL",
+      "BALANCO_PATRIMONIAL"
+    ])
+    .optional()
+    .default("ALL"),
+  status: z
+    .enum(["ALL", "OK", "ATENCAO", "VENCIDO", "FALTANTE"])
+    .optional()
+    .default("ALL"),
+  expiryWindow: z
+    .enum(["ALL", "HOJE", "PROXIMOS_7_DIAS", "VENCIDAS"])
+    .optional()
+    .default("ALL"),
+  search: z.string().trim().max(160).optional().or(z.literal(""))
+});
+
+export const qualificationDocumentUpdateSchema = z
+  .object({
+    validationStatus: z.enum(["PENDENTE", "VALIDADO", "REJEITADO"]).optional(),
+    internalNote: z.string().trim().max(1000).optional().or(z.literal("")),
+    issueDate: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal(""))
+      .refine((value) => !value || !Number.isNaN(new Date(value).getTime()), "Data de emissao invalida."),
+    expiryDate: z
+      .string()
+      .trim()
+      .optional()
+      .or(z.literal(""))
+      .refine(
+        (value) => !value || !Number.isNaN(new Date(value).getTime()),
+        "Data de vencimento invalida."
+      )
+  })
+  .refine(
+    (value) =>
+      typeof value.validationStatus === "string" ||
+      value.internalNote !== undefined ||
+      value.issueDate !== undefined ||
+      value.expiryDate !== undefined,
+    "Informe ao menos um campo para atualizacao."
+  );
 
 export const updateRequirementSchema = z.object({
   title: z
@@ -376,6 +661,22 @@ export const radarImportSchema = z.object({
     .min(8, "Informe um número de controle PNCP válido.")
     .max(80),
   notes: z.string().trim().max(1500).optional()
+});
+
+export const opportunityBidProfileUpdateSchema = z.object({
+  mode: z.enum(["DISABLED", "ASSISTED", "AUTO_DRY_RUN", "AUTO_LIVE"]),
+  isEnabled: z.boolean().default(false),
+  initialBidCents: z.coerce.number().int().min(0).max(10_000_000_000).nullable(),
+  minBidCents: z.coerce.number().int().min(0).max(10_000_000_000).nullable(),
+  maxBidCents: z.coerce.number().int().min(0).max(10_000_000_000).nullable(),
+  decrementStepCents: z.coerce.number().int().min(50).max(1_000_000_000).nullable(),
+  maxRounds: z.coerce.number().int().min(3).max(30),
+  targetWinRate: z.coerce.number().int().min(1).max(99).nullable(),
+  strategyNotes: z.array(z.string().trim().min(3).max(240)).max(12).default([])
+});
+
+export const opportunityBidSimulationSchema = z.object({
+  rounds: z.coerce.number().int().min(3).max(30).optional()
 });
 
 export const analysisAssistantPromptSchema = z.object({

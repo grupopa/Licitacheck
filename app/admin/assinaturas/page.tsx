@@ -1,0 +1,48 @@
+import { AdminSubscriptionsManager } from "@/components/admin/admin-subscriptions-manager";
+import { getAllPlansForAdmin } from "@/server/billing/plan-service";
+import { listAdminSubscriptions } from "@/server/admin/admin-control-query-service";
+import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminSubscriptionsPage() {
+  await requireAdminPortalPageAccess("/admin/assinaturas", "BILLING_VIEW");
+  const [subscriptions, plans] = await Promise.all([listAdminSubscriptions(), getAllPlansForAdmin()]);
+  const initialSubscriptions = subscriptions.map((subscription) => ({
+    id: subscription.id,
+    user: {
+      id: subscription.user.id,
+      name: subscription.user.name,
+      email: subscription.user.email
+    },
+    plan: {
+      key: subscription.plan.key,
+      name: subscription.plan.name,
+      priceMonthlyCents: subscription.plan.priceMonthlyCents
+    },
+    status: subscription.status,
+    currentPeriodStart: subscription.currentPeriodStart.toISOString(),
+    currentPeriodEnd: subscription.currentPeriodEnd.toISOString()
+  }));
+  const planOptions = plans.map((plan) => ({
+    key: plan.key,
+    name: plan.name,
+    priceMonthlyCents: plan.priceMonthlyCents
+  }));
+
+  return (
+    <section className="space-y-5">
+      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+        <p className="panel-label">Ciclo comercial</p>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Assinaturas</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Controle de status, vigência e plano contratado por conta.
+        </p>
+      </div>
+      <AdminSubscriptionsManager
+        initialSubscriptions={initialSubscriptions}
+        planOptions={planOptions}
+      />
+    </section>
+  );
+}

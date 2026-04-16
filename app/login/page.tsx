@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import type { Route } from "next";
 
 import { LoginForm } from "@/components/auth/login-form";
 import { SiteHeader } from "@/components/public/site-header";
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getCurrentUser } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +12,7 @@ export default async function LoginPage() {
   const currentUser = await getCurrentUser().catch(() => null);
 
   if (currentUser) {
-    redirect("/onboarding");
+    redirect(buildAppAuthUrl("/onboarding") as Route);
   }
 
   return (

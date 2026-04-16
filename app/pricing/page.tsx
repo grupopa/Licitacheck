@@ -1,6 +1,8 @@
 import { PricingGrid } from "@/components/public/pricing-grid";
 import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
+import { ManagedHtmlContent } from "@/components/public/managed-html-content";
+import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service";
 import { getCurrentUser } from "@/server/auth/session";
 import { listPlans, getSiteSettings } from "@/server/billing/plan-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
@@ -10,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
   const currentUser = await getCurrentUser().catch(() => null);
-  const [plans, siteSettings] = await Promise.all([
+  const [plans, siteSettings, managedPageHtml] = await Promise.all([
     listPlans().catch(() =>
       PLAN_CATALOG.map((plan, index) => ({
         id: `fallback-${plan.key}`,
@@ -21,13 +23,43 @@ export default async function PricingPage() {
         updatedAt: new Date()
       }))
     ),
-    getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS)
+    getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
+    getPublishedManagedPageHtml("pricing").catch(() => null)
   ]);
 
   const pricingFootnote =
     typeof siteSettings.pricingFootnote === "string"
       ? siteSettings.pricingFootnote
       : DEFAULT_SITE_SETTINGS.pricingFootnote;
+
+  if (managedPageHtml) {
+    return (
+      <div className="min-h-screen">
+        <SiteHeader isAuthenticated={Boolean(currentUser)} />
+        <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
+          <ManagedHtmlContent html={managedPageHtml} />
+        </main>
+        <SiteFooter />
+      </div>
+    );
+  }
+  const planGuides = [
+    {
+      title: "Basico",
+      profile: "Quem esta estruturando a operacao",
+      outcome: "1 CNPJ por conta, volume inicial e custo controlado."
+    },
+    {
+      title: "Intermediario",
+      profile: "Quem ja participa de mais editais por mes",
+      outcome: "1 CNPJ por conta com maior volume e IA habilitada."
+    },
+    {
+      title: "Avancado",
+      profile: "Quem precisa governanca e escala comercial",
+      outcome: "Ate 2 CNPJs por conta e suporte prioritario."
+    }
+  ] as const;
 
   return (
     <div className="min-h-screen">
@@ -39,9 +71,21 @@ export default async function PricingPage() {
             Planos do LicitaCheck
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">
-            Escolha o volume operacional e o nível de suporte adequado para sua operação de
-            licitações. Os dados desta página são administráveis no console interno.
+            Comece no teste gratis de 7 dias, valide valor real na sua rotina e depois escolha o
+            plano ideal para o seu momento operacional.
           </p>
+        </section>
+
+        <section className="grid gap-4 lg:grid-cols-3">
+          {planGuides.map((guide) => (
+            <article key={guide.title} className="surface-strong rounded-[24px] p-5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+                {guide.title}
+              </p>
+              <p className="mt-3 text-base font-semibold text-slate-900">{guide.profile}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{guide.outcome}</p>
+            </article>
+          ))}
         </section>
 
         <PricingGrid

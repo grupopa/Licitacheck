@@ -453,7 +453,7 @@ function adjustForOpportunityMode(
     confidenceScore: Math.min(evaluation.confidenceScore, 0.68),
     warnings: uniqueWarnings,
     explanation:
-      "Checklist de oportunidade: requisito identificado no edital para preparo da habilitação. " +
+      "Checklist da licitacao: requisito identificado no edital para preparo da habilitacao. " +
       "Como ainda não houve carga de documentos do licitante, o item fica em revisão manual e não representa conclusão de não conformidade."
   } satisfies ComplianceEvaluation;
 }

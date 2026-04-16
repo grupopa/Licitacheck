@@ -92,9 +92,44 @@ export function computeEventHash(input: {
   eventType: UnifiedEventType;
   normalizedMessage: string;
   processId?: string;
+  item?: string;
+  sourceUrl?: string;
+  externalEventId?: string;
 }) {
-  const value = `${input.portal}|${input.eventType}|${input.processId ?? ""}|${input.normalizedMessage}`;
+  const identity =
+    normalizeIdentityToken(input.externalEventId) ||
+    normalizeIdentityToken(input.processId) ||
+    normalizeIdentityToken(input.item) ||
+    normalizeSourceUrlIdentity(input.sourceUrl) ||
+    "";
+  const value = `${input.portal}|${input.eventType}|${identity}|${input.normalizedMessage}`;
   return createHash("sha256").update(value).digest("hex");
+}
+
+export function computeEventContentHash(input: {
+  portal: string;
+  eventType: UnifiedEventType;
+  normalizedMessage: string;
+}) {
+  const value = `${input.portal}|${input.eventType}|${input.normalizedMessage}`;
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function normalizeIdentityToken(value: string | undefined) {
+  return value?.trim().toLowerCase().replace(/\s+/g, " ") || "";
+}
+
+function normalizeSourceUrlIdentity(value: string | undefined) {
+  if (!value?.trim()) {
+    return "";
+  }
+
+  try {
+    const parsed = new URL(value.trim());
+    return `${parsed.host}${parsed.pathname}`.toLowerCase();
+  } catch {
+    return normalizeIdentityToken(value);
+  }
 }
 
 export function buildUnifiedEvent(input: {

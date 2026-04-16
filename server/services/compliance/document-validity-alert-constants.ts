@@ -1,0 +1,2 @@
+export const DOCUMENT_VALIDITY_ALERT_NOTIFICATION_TITLE = "Alerta diário de validade documental";
+export const DOCUMENT_VALIDITY_ALERT_DEFAULT_ISSUE_PREVIEW_LIMIT = 4;

@@ -90,9 +90,9 @@ export function NewOpportunityWizard() {
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
-              <p className="panel-label">Entrada rapida</p>
+              <p className="panel-label">Entrada estruturada</p>
               <CardTitle className="mt-3 text-3xl md:text-[38px]">
-                Jogue o edital e deixe o sistema montar a leitura
+                Envie o edital e inicie a leitura estruturada do processo
               </CardTitle>
               <p className="mt-3 text-sm leading-7 text-muted-foreground md:text-[15px]">
                 Envie o edital e o termo de referencia. O sistema tenta identificar orgao,

@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { isAppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { getRadarOpportunityByControl } from "@/server/services/radar/radar-opportunity-service";
 
@@ -30,22 +29,10 @@ export async function GET(request: Request) {
       }
     });
   } catch (error) {
-    if (isAppError(error)) {
-      return NextResponse.json(
-        {
-          error: error.message,
-          code: error.code
-        },
-        {
-          status: error.statusCode
-        }
-      );
-    }
-
     return handleApiRouteError({
       error,
       route: "GET /api/radar/opportunity",
-      fallbackMessage: "Falha ao carregar detalhe da oportunidade no Radar."
+      fallbackMessage: "Falha ao carregar detalhe da licitacao no Radar."
     });
   }
 }

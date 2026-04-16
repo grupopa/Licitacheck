@@ -2,7 +2,17 @@ import { jsonrepair } from "jsonrepair";
 
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { buildAiInputHash } from "@/server/services/ai/ai-hash";
+import {
+  recordAiOrchestrationEvent,
+  recordAiProviderOutcome
+} from "@/server/services/ai/ai-orchestration-metrics";
 import { getRuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
+import {
+  readAiResponseCache,
+  runWithAiInFlightDedup,
+  writeAiResponseCache
+} from "@/server/services/ai/ai-response-cache";
 import { GroqRequestError } from "@/server/services/ai/groq-client";
 import {
   OpenAIRequestError,
@@ -13,7 +23,10 @@ import {
   sanitizeChatQuestion,
   sanitizePromptDocumentChunk
 } from "@/server/services/chat/chat-security";
-import type { ChatAiProvider } from "@/server/services/chat/providers/chat-ai-provider";
+import type {
+  ChatAiProvider,
+  ChatAiProviderName
+} from "@/server/services/chat/providers/chat-ai-provider";
 import { GroqChatAiProvider } from "@/server/services/chat/providers/groq-chat-ai-provider";
 import { OpenAiChatAiProvider } from "@/server/services/chat/providers/openai-chat-ai-provider";
 import {
@@ -46,6 +59,12 @@ const chatGroqProvider = serverEnv.groqApiKey
       retryBackoffMs: serverEnv.CHAT_AI_RETRY_BACKOFF_MS
     })
   : null;
+const chatOpenAiCooldownMs = 90_000;
+const chatGroqCooldownMs = 120_000;
+const chatProviderCooldownUntil: Record<ChatAiProviderName, number> = {
+  openai: 0,
+  groq: 0
+};
 
 function buildChatProviders(preferGroq: boolean): ChatAiProvider[] {
   const providers: ChatAiProvider[] = [];
@@ -60,6 +79,63 @@ function buildChatProviders(preferGroq: boolean): ChatAiProvider[] {
   }
 
   return providers;
+}
+
+function providerDisplayName(provider: ChatAiProviderName) {
+  if (provider === "openai") {
+    return "OpenAI";
+  }
+
+  return "Groq";
+}
+
+function getChatProviderCooldownRemainingMs(provider: ChatAiProviderName) {
+  return Math.max(0, chatProviderCooldownUntil[provider] - Date.now());
+}
+
+function clearChatProviderCooldown(provider: ChatAiProviderName) {
+  chatProviderCooldownUntil[provider] = 0;
+}
+
+function registerChatProviderCooldown(provider: ChatAiProviderName, error: unknown) {
+  if (provider === "openai") {
+    if (!(error instanceof OpenAIRequestError)) {
+      return;
+    }
+
+    if (
+      error.code === "OPENAI_TIMEOUT" ||
+      error.code === "OPENAI_UNREACHABLE" ||
+      error.code === "OPENAI_RATE_LIMIT" ||
+      (error.code === "OPENAI_HTTP_ERROR" && error.status === 429)
+    ) {
+      chatProviderCooldownUntil.openai =
+        Date.now() +
+        (error.code === "OPENAI_RATE_LIMIT" && error.retryAfterMs && error.retryAfterMs > 0
+          ? error.retryAfterMs
+          : chatOpenAiCooldownMs);
+    }
+    return;
+  }
+
+  if (!(error instanceof GroqRequestError)) {
+    return;
+  }
+
+  if (error.code === "GROQ_RATE_LIMIT") {
+    chatProviderCooldownUntil.groq =
+      Date.now() + (error.retryAfterMs && error.retryAfterMs > 0 ? error.retryAfterMs : chatGroqCooldownMs);
+    return;
+  }
+
+  if (error.code === "GROQ_TIMEOUT" || error.code === "GROQ_UNREACHABLE") {
+    chatProviderCooldownUntil.groq = Date.now() + chatGroqCooldownMs;
+  }
+}
+
+function buildChatProviderCooldownWarning(provider: ChatAiProviderName, cooldownMs: number) {
+  const seconds = Math.max(1, Math.ceil(cooldownMs / 1000));
+  return `${providerDisplayName(provider)} em cooldown (~${seconds}s); fallback automatico acionado.`;
 }
 
 export type ChatRiskSeverity = "BAIXO" | "MEDIO" | "ALTO";
@@ -908,25 +984,60 @@ function buildQuestionWithContext(input: {
   ].join("\n");
 }
 
-export async function runProcurementChatAnalysis(input: {
-  mode: ProcurementChatMode;
+function appendCacheWarning(warning: string | null) {
+  const suffix = "Resposta reutilizada do cache de IA.";
+  return warning ? `${warning} ${suffix}` : suffix;
+}
+
+function buildChatCacheKey(input: {
+  mode: CanonicalMode;
+  question: string;
+  context: ChatAnalysisContext;
+  chunks: RetrievedContextChunk[];
+  history: OpenAiChatMessage[];
+  providers: Array<ChatAiProvider["provider"]>;
+}) {
+  return `chat:${buildAiInputHash({
+    mode: input.mode,
+    question: input.question,
+    context: input.context,
+    providers: input.providers,
+    providerModels: {
+      openai: serverEnv.OPENAI_MODEL,
+      groq: serverEnv.GROQ_MODEL
+    },
+    chunkWindow: {
+      maxChunks: serverEnv.CHAT_CONTEXT_MAX_CHUNKS,
+      chunkMaxChars: serverEnv.CHAT_CONTEXT_CHUNK_MAX_CHARS
+    },
+    chunks: input.chunks.map((chunk) => ({
+      id: chunk.id,
+      documentName: chunk.documentName,
+      documentBucket: chunk.documentBucket,
+      chunkIndex: chunk.chunkIndex,
+      score: Number(chunk.score.toFixed(4)),
+      content: chunk.content
+    })),
+    history: input.history.map((message) => ({
+      role: message.role,
+      content: message.content
+    }))
+  })}`;
+}
+
+async function executeChatAnalysisWithProviders(input: {
+  mode: CanonicalMode;
   question: string;
   context: ChatAnalysisContext;
   chunks: RetrievedContextChunk[];
   history: OpenAiChatMessage[];
   traceId: string;
-}) {
+  chatProviders: ChatAiProvider[];
+  fallback: ChatStructuredAnalysis;
+}): Promise<ChatAnalysisResult> {
   const startedAt = Date.now();
-  const mode = canonicalMode(input.mode);
-  const fallback = buildFallback({
-    mode,
-    context: input.context,
-    chunks: input.chunks
-  });
-  const activeAiProvider = await getRuntimeAiProvider();
-  const chatProviders = buildChatProviders(activeAiProvider === "groq");
 
-  if (chatProviders.length === 0) {
+  if (input.chatProviders.length === 0) {
     return {
       provider: "deterministic" as const,
       model: null,
@@ -935,31 +1046,44 @@ export async function runProcurementChatAnalysis(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: fallback,
-      formattedText: formatStructuredAnalysis(fallback)
+      structured: input.fallback,
+      formattedText: formatStructuredAnalysis(input.fallback)
     } satisfies ChatAnalysisResult;
   }
 
   const systemPrompt = [
-    buildProcurementAssistantSystemPrompt(mode),
+    buildProcurementAssistantSystemPrompt(input.mode),
     "",
-    buildModePrompt(mode),
+    buildModePrompt(input.mode),
     "",
-    buildOutputContractPrompt(mode)
+    buildOutputContractPrompt(input.mode)
   ].join("\n");
 
   let response: Awaited<ReturnType<ChatAiProvider["generate"]>> | null = null;
   const providerWarnings: string[] = [];
 
-  for (const provider of chatProviders) {
+  for (const provider of input.chatProviders) {
+    const cooldownMs = getChatProviderCooldownRemainingMs(provider.provider);
+
+    if (cooldownMs > 0) {
+      recordAiProviderOutcome({
+        scope: "chat",
+        provider: provider.provider,
+        outcome: "cooldown_skip",
+        cooldownMs
+      });
+      providerWarnings.push(buildChatProviderCooldownWarning(provider.provider, cooldownMs));
+      continue;
+    }
+
     try {
       response = await provider.generate({
-        mode,
+        mode: input.mode,
         traceId: input.traceId,
         systemPrompt,
         history: input.history,
         userPrompt: buildQuestionWithContext({
-          mode,
+          mode: input.mode,
           question: input.question,
           context: input.context,
           chunks: input.chunks
@@ -969,13 +1093,32 @@ export async function runProcurementChatAnalysis(input: {
         maxTokens: 1800,
         temperature: 0.1
       });
+      clearChatProviderCooldown(provider.provider);
+      recordAiProviderOutcome({
+        scope: "chat",
+        provider: provider.provider,
+        outcome: "success"
+      });
       break;
     } catch (error) {
+      registerChatProviderCooldown(provider.provider, error);
+      const errorCode =
+        error instanceof OpenAIRequestError || error instanceof GroqRequestError
+          ? error.code
+          : "unknown";
+      recordAiProviderOutcome({
+        scope: "chat",
+        provider: provider.provider,
+        outcome: "failure",
+        errorCode,
+        cooldownMs: getChatProviderCooldownRemainingMs(provider.provider)
+      });
       providerWarnings.push(providerFailureWarning(provider.provider, error));
       chatAnalysisLogger.warn("Chat provider attempt failed.", {
         traceId: input.traceId,
-        mode,
+        mode: input.mode,
         provider: provider.provider,
+        errorCode,
         error
       });
     }
@@ -994,23 +1137,23 @@ export async function runProcurementChatAnalysis(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: fallback,
-      formattedText: formatStructuredAnalysis(fallback)
+      structured: input.fallback,
+      formattedText: formatStructuredAnalysis(input.fallback)
     } satisfies ChatAnalysisResult;
   }
 
   try {
     const parsed = parseRawJson(response.content);
     const structured = normalizeFromModel({
-      mode,
+      mode: input.mode,
       source: parsed,
-      fallback,
+      fallback: input.fallback,
       chunks: input.chunks
     });
 
     chatAnalysisLogger.info("Structured chat analysis completed.", {
       traceId: input.traceId,
-      mode,
+      mode: input.mode,
       provider: response.provider,
       model: response.model,
       chunks: input.chunks.length,
@@ -1046,7 +1189,7 @@ export async function runProcurementChatAnalysis(input: {
 
     chatAnalysisLogger.warn("Structured analysis fallback to deterministic.", {
       traceId: input.traceId,
-      mode,
+      mode: input.mode,
       latencyMs: Date.now() - startedAt,
       error
     });
@@ -1058,8 +1201,112 @@ export async function runProcurementChatAnalysis(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: fallback,
-      formattedText: formatStructuredAnalysis(fallback)
+      structured: input.fallback,
+      formattedText: formatStructuredAnalysis(input.fallback)
     } satisfies ChatAnalysisResult;
   }
+}
+
+export async function runProcurementChatAnalysis(input: {
+  mode: ProcurementChatMode;
+  question: string;
+  context: ChatAnalysisContext;
+  chunks: RetrievedContextChunk[];
+  history: OpenAiChatMessage[];
+  traceId: string;
+}) {
+  const mode = canonicalMode(input.mode);
+  const fallback = buildFallback({
+    mode,
+    context: input.context,
+    chunks: input.chunks
+  });
+  const activeAiProvider = await getRuntimeAiProvider();
+  const chatProviders = buildChatProviders(activeAiProvider === "groq");
+  if (chatProviders.length === 0) {
+    recordAiOrchestrationEvent({
+      scope: "chat",
+      event: "failure"
+    });
+
+    return executeChatAnalysisWithProviders({
+      mode,
+      question: input.question,
+      context: input.context,
+      chunks: input.chunks,
+      history: input.history,
+      traceId: input.traceId,
+      chatProviders,
+      fallback
+    });
+  }
+
+  const chatCacheKey = buildChatCacheKey({
+    mode,
+    question: input.question,
+    context: input.context,
+    chunks: input.chunks,
+    history: input.history,
+    providers: chatProviders.map((provider) => provider.provider)
+  });
+  const cachedResult = readAiResponseCache<ChatAnalysisResult>(chatCacheKey);
+
+  if (cachedResult) {
+    recordAiOrchestrationEvent({
+      scope: "chat",
+      event: "cache_hit"
+    });
+
+    return {
+      ...cachedResult,
+      warning: appendCacheWarning(cachedResult.warning)
+    } satisfies ChatAnalysisResult;
+  }
+
+  recordAiOrchestrationEvent({
+    scope: "chat",
+    event: "cache_miss"
+  });
+
+  const dedupResult = await runWithAiInFlightDedup(chatCacheKey, () =>
+    executeChatAnalysisWithProviders({
+      mode,
+      question: input.question,
+      context: input.context,
+      chunks: input.chunks,
+      history: input.history,
+      traceId: input.traceId,
+      chatProviders,
+      fallback
+    })
+  );
+
+  if (dedupResult.reusedInFlight) {
+    recordAiOrchestrationEvent({
+      scope: "chat",
+      event: "inflight_reuse"
+    });
+  }
+
+  if (!dedupResult.reusedInFlight) {
+    if (dedupResult.value.provider === "deterministic") {
+      recordAiOrchestrationEvent({
+        scope: "chat",
+        event: "failure"
+      });
+    } else {
+      writeAiResponseCache({
+        key: chatCacheKey,
+        value: dedupResult.value,
+        ttlSeconds: serverEnv.CHAT_AI_RESPONSE_CACHE_TTL_SECONDS,
+        maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+      });
+      recordAiOrchestrationEvent({
+        scope: "chat",
+        event: "generated"
+      });
+    }
+  }
+
+  return dedupResult.value;
 }

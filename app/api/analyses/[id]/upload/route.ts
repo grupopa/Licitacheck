@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { uploadDocumentSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { uploadDocument } from "@/server/services/analysis-service";
+import { uploadDocuments } from "@/server/services/analysis-service";
 import { assertUploadBatchAllowed } from "@/server/services/storage/upload-security";
 
 type Params = {
@@ -28,18 +28,12 @@ export async function POST(request: Request, { params }: Params) {
 
     assertUploadBatchAllowed(files);
 
-    const uploaded = [];
-
-    for (const file of files) {
-      uploaded.push(
-        await uploadDocument({
-          userId: user.id,
-          analysisId: id,
-          bucket: parsed.bucket,
-          file
-        })
-      );
-    }
+    const uploaded = await uploadDocuments({
+      userId: user.id,
+      analysisId: id,
+      bucket: parsed.bucket,
+      files
+    });
 
     revalidatePath("/dashboard");
     revalidatePath("/reports");
@@ -49,7 +43,11 @@ export async function POST(request: Request, { params }: Params) {
     revalidatePath(`/opportunities/${id}/report`);
     revalidatePath("/opportunities");
 
-    return NextResponse.json({ uploaded: uploaded.map((item) => item.id) });
+    return NextResponse.json({
+      queued: uploaded.length,
+      uploaded: uploaded.map((item) => item.id),
+      processing: "ASYNC_QUEUE"
+    });
   } catch (error) {
     return handleApiRouteError({
       error,

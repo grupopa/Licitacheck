@@ -12,6 +12,10 @@ const maxCursorWindow = 300;
 const defaultRequestTimeoutMs = 15_000;
 const minRequestTimeoutMs = 3_000;
 const maxRequestTimeoutMs = 60_000;
+const defaultChatPages = 1;
+const defaultChatPageSize = 20;
+const defaultParticipationPages = 1;
+const defaultParticipationPageSize = 20;
 
 type ComprasGovCursorState = {
   keys: string[];
@@ -20,9 +24,14 @@ type ComprasGovCursorState = {
 
 type ComprasGovChatRecord = {
   chaveMensagemNaOrigem?: unknown;
+  id?: unknown;
   texto?: unknown;
+  mensagem?: unknown;
+  conteudo?: unknown;
   categoria?: unknown;
   dataHora?: unknown;
+  dataMensagem?: unknown;
+  dataHoraMensagem?: unknown;
   identificadorItem?: unknown;
   identificadorRemetente?: unknown;
   identificadorDestinatario?: unknown;
@@ -479,18 +488,41 @@ function buildHeaders(config: Record<string, unknown>) {
 }
 
 function parsePayloadRecords(payload: unknown): ComprasGovChatRecord[] {
-  if (Array.isArray(payload)) {
-    return payload.filter(
+  const filterRecords = (candidate: unknown) => {
+    if (!Array.isArray(candidate)) {
+      return [] as ComprasGovChatRecord[];
+    }
+    return candidate.filter(
       (record): record is ComprasGovChatRecord => Boolean(record && typeof record === "object")
     );
+  };
+
+  if (Array.isArray(payload)) {
+    return filterRecords(payload);
   }
 
   if (payload && typeof payload === "object") {
-    const directEvents = (payload as { events?: unknown }).events;
-    if (Array.isArray(directEvents)) {
-      return directEvents.filter(
-        (record): record is ComprasGovChatRecord => Boolean(record && typeof record === "object")
-      );
+    const container = payload as {
+      events?: unknown;
+      resultado?: unknown;
+      items?: unknown;
+      data?: unknown;
+      content?: unknown;
+      mensagens?: unknown;
+    };
+    const candidates = [
+      container.events,
+      container.resultado,
+      container.items,
+      container.data,
+      container.content,
+      container.mensagens
+    ];
+    for (const candidate of candidates) {
+      const records = filterRecords(candidate);
+      if (records.length > 0) {
+        return records;
+      }
     }
   }
 
@@ -661,12 +693,13 @@ function buildFallbackProcessId(record: ComprasGovChatRecord) {
 }
 
 function buildRecordKey(record: ComprasGovChatRecord, message: string, processId: string) {
-  const externalId = toText(record.chaveMensagemNaOrigem);
+  const externalId = toText(record.chaveMensagemNaOrigem) || toText(record.id);
   if (externalId) {
     return externalId;
   }
 
-  const timestamp = toText(record.dataHora);
+  const timestamp =
+    toText(record.dataHora) || toText(record.dataHoraMensagem) || toText(record.dataMensagem);
   return `${processId}|${timestamp}|${normalizeMonitoringText(message).slice(0, 220)}`;
 }
 
@@ -675,7 +708,11 @@ function parseChatMessage(input: {
   defaultProcessId: string;
   monitoredCnpjDigits: string;
 }): ParsedChatMessage | null {
-  const message = toText(input.record.texto) || toText(input.record.message);
+  const message =
+    toText(input.record.texto) ||
+    toText(input.record.message) ||
+    toText(input.record.mensagem) ||
+    toText(input.record.conteudo);
   if (!message) {
     return null;
   }
@@ -683,7 +720,11 @@ function parseChatMessage(input: {
   const processId =
     toText(input.record.processId) || input.defaultProcessId || buildFallbackProcessId(input.record);
   const item = toText(input.record.identificadorItem) || toText(input.record.lote);
-  const timestamp = parseDateToIso(toText(input.record.dataHora) || undefined);
+  const rawTimestamp =
+    toText(input.record.dataHora) ||
+    toText(input.record.dataHoraMensagem) ||
+    toText(input.record.dataMensagem);
+  const timestamp = parseDateToIso(rawTimestamp || undefined);
   const remetente = onlyDigits(toText(input.record.identificadorRemetente));
   const destinatario = onlyDigits(toText(input.record.identificadorDestinatario));
   const key = buildRecordKey(input.record, message, processId || "unknown");
@@ -739,6 +780,13 @@ async function collectChatMessagesForProcess(input: {
       }, input.requestTimeoutMs);
 
       if (isSessionOrCaptchaFailureStatus(response.status)) {
+        // Captcha token from Compras.gov may expire after first page.
+        // Keep data already collected and only mark sessão expirada if page 0 also failed.
+        if (page > 0 && parsedMessages.length > 0) {
+          diagnostics[`captcha_or_session_failure_page_${page}`] = response.status;
+          break;
+        }
+
         return {
           messages: [],
           sessionExpired: true,
@@ -757,6 +805,9 @@ async function collectChatMessagesForProcess(input: {
 
       if (!response.ok) {
         diagnostics[`status_page_${page}`] = response.status;
+        if (page > 0 && parsedMessages.length > 0) {
+          break;
+        }
         continue;
       }
 
@@ -803,14 +854,14 @@ async function discoverParticipatingProcesses(input: {
   const pages = readConfigPositiveInt(
     input.connectionConfig,
     ["participationPages", "comprasGovParticipationPages"],
-    10,
+    defaultParticipationPages,
     1,
     20
   );
   const pageSize = readConfigPositiveInt(
     input.connectionConfig,
     ["participationPageSize", "comprasGovParticipationPageSize"],
-    20,
+    defaultParticipationPageSize,
     1,
     100
   );
@@ -849,6 +900,12 @@ async function discoverParticipatingProcesses(input: {
       }, input.requestTimeoutMs);
 
       if (isSessionOrCaptchaFailureStatus(response.status)) {
+        // Keep discovered process list when failure happens only after page 0.
+        if (page > 0 && discovered.size > 0) {
+          diagnostics[`captcha_or_session_failure_page_${page}`] = response.status;
+          break;
+        }
+
         return {
           processes: [] as DiscoveredProcess[],
           sessionExpired: true,
@@ -867,6 +924,9 @@ async function discoverParticipatingProcesses(input: {
 
       if (!response.ok) {
         diagnostics[`status_page_${page}`] = response.status;
+        if (page > 0 && discovered.size > 0) {
+          break;
+        }
         continue;
       }
 
@@ -1047,14 +1107,14 @@ export const comprasGovMonitoringStrategy: PortalMonitoringStrategy = {
     const pages = readConfigPositiveInt(
       input.connectionConfig,
       ["pageCount", "pollPages", "comprasGovPages"],
-      10,
+      defaultChatPages,
       1,
       20
     );
     const pageSize = readConfigPositiveInt(
       input.connectionConfig,
       ["pageSize", "pollPageSize", "comprasGovPageSize"],
-      50,
+      defaultChatPageSize,
       1,
       100
     );
