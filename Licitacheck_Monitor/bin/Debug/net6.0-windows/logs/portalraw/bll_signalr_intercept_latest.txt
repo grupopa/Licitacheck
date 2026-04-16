@@ -1,4 +1,4 @@
-[2026-04-16 16:00:16] https://bllcompras.com/signalr/hubs
+[2026-04-16 16:27:43] https://bllcompras.com/signalr/hubs
 /*!
  * ASP.NET SignalR JavaScript Library v2.3.0-rtm
  * http://signalr.net/
