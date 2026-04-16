@@ -42,9 +42,10 @@ export async function POST(request: Request) {
 
     captchaLogger.info("Autorizacion de captcha bem-sucedida para o usuario", { userId: user.id });
 
-    // 2. Montar prompt do Captcha (Igual ao que existia no GeminiService.cs)
-    const promptTexto = !body.instruction
-      ? "PASSO 1: A instrução não foi enviada. Você DEVE ler o texto escrito na barra azul/verde no topo do widget do captcha (ex: 'Selecione as imagens com pinguins'). Use essa leitura como sua instrução principal."
+    // 2. Montar prompt do Captcha
+    const isDelegated = !body.instruction || body.instruction.trim() === "DELEGAR_LEITURA_VISUAL";
+    const promptTexto = isDelegated
+      ? "PASSO 1: A instrução não foi enviada via texto. Você DEVE e TEM QUER ler o texto escrito na barra azul/verde no topo do widget do captcha na propria imagem (ex: 'Clique em todos os itens que normalmente sao vistos ao ar livre'). Use essa leitura como sua instrução principal."
       : `A instrução do desafio é EXATAMENTE esta: "${body.instruction}"`;
 
     const prompt = `Você é um solucionador de hCaptcha. Esta é uma captura de tela do portal Gov.br.

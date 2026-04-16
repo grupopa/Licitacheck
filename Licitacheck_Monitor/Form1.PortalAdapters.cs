@@ -997,6 +997,11 @@ public partial class Form1
                             return;
                         }}
 
+                        const handledByBllProposalRedirect = ensureBllProposalSearch();
+                        if (handledByBllProposalRedirect) {{
+                            return;
+                        }}
+
                         const handledByBllVirtualKeyboard = tryBllVirtualPasswordLogin();
 
                         if (!handledByBllVirtualKeyboard && !handledByBllProfileChooser && (userInput || passInput)) {{
@@ -1009,6 +1014,7 @@ public partial class Form1
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
+                        if (ensureBllProposalSearch()) return;
                         const table = document.querySelector('#tableProposalData') || document.querySelector('table.table-data');
                         if (!table) return;
 
@@ -1060,11 +1066,49 @@ public partial class Form1
                     return false;
                 }}
 
+                function ensureBllProposalSearch() {{
+                    try {{
+                        if (!location.hostname.includes('bllcompras.com')) return false;
+                        if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return false;
+                        if (/Home\/Login/i.test(location.href) || /Base\/ErrorView/i.test(location.href)) return false;
+
+                        const pathname = (location.pathname || '').toLowerCase();
+                        if (pathname.includes('/proposal/proposalsearch')) {{
+                            window.__lc_bll_proposal_redirect_done = true;
+                            return false;
+                        }}
+
+                        const bodyText = normalizeText(document.body ? document.body.innerText || '' : '');
+                        const looksLikeParticipantHome =
+                            pathname.includes('/participant') ||
+                            pathname === '/' ||
+                            pathname.includes('/home') ||
+                            /notificações/i.test(bodyText) ||
+                            /configurações do participante/i.test(bodyText) ||
+                            /banco de conteúdos/i.test(bodyText);
+
+                        if (!looksLikeParticipantHome) return false;
+
+                        const desiredUrl = 'https://bllcompras.com/Proposal/ProposalSearch';
+                        if (window.__lc_bll_last_forced_nav === desiredUrl && (Date.now() - (window.__lc_bll_last_forced_nav_at || 0)) < 12000) {{
+                            return true;
+                        }}
+
+                        window.__lc_bll_last_forced_nav = desiredUrl;
+                        window.__lc_bll_last_forced_nav_at = Date.now();
+                        lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL redirecionando para página de propostas: ' + desiredUrl }});
+                        location.assign(desiredUrl);
+                        return true;
+                    }} catch(e) {{}}
+                    return false;
+                }}
+
                 function probeNextBllMessageButton() {{
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
                         if (closeBllAttentionModal()) return;
+                        if (ensureBllProposalSearch()) return;
 
                         if (!window.__lc_bll_probe_state) {{
                             window.__lc_bll_probe_state = {{

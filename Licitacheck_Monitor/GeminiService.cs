@@ -84,6 +84,7 @@ public class GeminiService
             if (!response.IsSuccessStatusCode)
             {
                 LogIA($"[IA-PROXY] Erro na nuvem ({response.StatusCode}): {responseString}");
+                try { File.WriteAllText(@"d:\buscacnpj\ia_error_debug.txt", $"STATUS: {response.StatusCode}\nBODY: {responseString}"); } catch {}
                 return new List<int>();
             }
 
