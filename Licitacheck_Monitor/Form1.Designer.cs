@@ -38,6 +38,7 @@ namespace Licitacheck_Robot
             this.labelSaasSenha = new System.Windows.Forms.Label();
             this.textBoxSaasSenha = new System.Windows.Forms.TextBox();
             this.buttonSaasLogin = new System.Windows.Forms.Button();
+            this.checkBoxSaveCredentials = new System.Windows.Forms.CheckBox();
 
             this.panelBarraSelecao = new System.Windows.Forms.Panel();
             this.toolbarLayout = new System.Windows.Forms.TableLayoutPanel();
@@ -190,6 +191,7 @@ namespace Licitacheck_Robot
             this.panelLicitacheckLock.Controls.Add(this.labelSaasSenha);
             this.panelLicitacheckLock.Controls.Add(this.textBoxSaasEmail);
             this.panelLicitacheckLock.Controls.Add(this.labelSaasEmail);
+            this.panelLicitacheckLock.Controls.Add(this.checkBoxSaveCredentials);
             this.panelLicitacheckLock.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.panelLicitacheckLock.Font = new System.Drawing.Font("Segoe UI", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
             this.panelLicitacheckLock.ForeColor = System.Drawing.Color.FromArgb(28, 57, 99);
@@ -259,10 +261,23 @@ namespace Licitacheck_Robot
             this.buttonSaasLogin.Location = new System.Drawing.Point(135, 170);
             this.buttonSaasLogin.Name = "buttonSaasLogin";
             this.buttonSaasLogin.Size = new System.Drawing.Size(150, 35);
-            this.buttonSaasLogin.TabIndex = 4;
+            this.buttonSaasLogin.TabIndex = 5;
             this.buttonSaasLogin.Text = "Liberar robô";
             this.buttonSaasLogin.UseVisualStyleBackColor = false;
             this.buttonSaasLogin.Click += new System.EventHandler(this.buttonSaasLogin_Click);
+
+            // 
+            // checkBoxSaveCredentials
+            // 
+            this.checkBoxSaveCredentials.AutoSize = true;
+            this.checkBoxSaveCredentials.Font = new System.Drawing.Font("Segoe UI", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
+            this.checkBoxSaveCredentials.ForeColor = System.Drawing.Color.FromArgb(58, 68, 84);
+            this.checkBoxSaveCredentials.Location = new System.Drawing.Point(130, 140);
+            this.checkBoxSaveCredentials.Name = "checkBoxSaveCredentials";
+            this.checkBoxSaveCredentials.Size = new System.Drawing.Size(117, 19);
+            this.checkBoxSaveCredentials.TabIndex = 4;
+            this.checkBoxSaveCredentials.Text = "Lembrar de mim";
+            this.checkBoxSaveCredentials.UseVisualStyleBackColor = true;
 
             // 
             // tabPageMenuPrata
@@ -861,6 +876,7 @@ namespace Licitacheck_Robot
         private System.Windows.Forms.Label labelSaasSenha;
         private System.Windows.Forms.TextBox textBoxSaasSenha;
         private System.Windows.Forms.Button buttonSaasLogin;
+        private System.Windows.Forms.CheckBox checkBoxSaveCredentials;
 
         private System.Windows.Forms.MenuStrip menuStripBlue;
         private System.Windows.Forms.ToolStripMenuItem menuEmpresas;

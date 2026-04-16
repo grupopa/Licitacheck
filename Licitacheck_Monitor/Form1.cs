@@ -21,6 +21,8 @@ public partial class Form1 : Form
 {
     private string _dbPath = "licitacheck_monitor_vault.db";
     private string _userTier = "None"; // "Basico" ou "Avancado"
+    private string _authEmail = "";
+    private string _authPass = "";
     private string _empresaSelecionadaId = "";
     private string _cnpjSelecionado = "";
     private string _keywordFilter = "";
@@ -83,6 +85,7 @@ public partial class Form1 : Form
     public Form1()
     {
         InitializeComponent();
+        LoadSavedCredentials();
         InitializeInternalDiagnostics();
         this.WindowState = FormWindowState.Maximized;
 
@@ -2662,6 +2665,9 @@ public partial class Form1 : Form
                 }
 
                 _userTier = tier;
+                _authEmail = email;
+                _authPass = senha;
+                SaveCredentials(email, senha, checkBoxSaveCredentials.Checked);
                 _autoPortalBootstrapStarted = false;
                 _pendingAutoPortalBootstrap = false;
                 LogMonitor("AUTH", $"Login Licitacheck validado com sucesso (Tier: {tier}).");
@@ -2675,6 +2681,43 @@ public partial class Form1 : Form
                 LogMonitor("BOOTSTRAP", "Inicialização automática desativada. Aguardando seleção manual do portal.");
             }));
         });
+    }
+
+    private class UserPrefs
+    {
+        public string Email { get; set; } = "";
+        public string Pass { get; set; } = "";
+        public bool Remember { get; set; } = false;
+    }
+
+    private void LoadSavedCredentials()
+    {
+        try 
+        {
+            if (System.IO.File.Exists("user_prefs.json"))
+            {
+                var json = System.IO.File.ReadAllText("user_prefs.json");
+                var prefs = System.Text.Json.JsonSerializer.Deserialize<UserPrefs>(json);
+                if (prefs != null && prefs.Remember)
+                {
+                    textBoxSaasEmail.Text = prefs.Email ?? "";
+                    textBoxSaasSenha.Text = prefs.Pass ?? "";
+                    checkBoxSaveCredentials.Checked = true;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void SaveCredentials(string email, string pass, bool remember)
+    {
+        try 
+        {
+            var prefs = new UserPrefs { Email = remember ? email : "", Pass = remember ? pass : "", Remember = remember };
+            var json = System.Text.Json.JsonSerializer.Serialize(prefs);
+            System.IO.File.WriteAllText("user_prefs.json", json);
+        }
+        catch { }
     }
 
     private static string LoadSaaSBaseUrl()
@@ -6968,7 +7011,7 @@ public partial class Form1 : Form
 
             // 3. Envia ao Gemini/OpenRouter com a instrução real
             var _geminiLocal = new GeminiService();
-            List<int> indices = await _geminiLocal.AnalisarDesafioAsync(base64Screen, instrucao);
+            List<int> indices = await _geminiLocal.AnalisarDesafioAsync(base64Screen, instrucao, _authEmail, _authPass);
 
             if (indices == null || indices.Count == 0)
             {
@@ -7097,7 +7140,7 @@ public partial class Form1 : Form
             Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: IA analisando captcha..."));
 
             // 3. Pede para o Gemini Analisar a imagem COMPLETA + instrução real
-            List<int> indices = await _gemini.AnalisarDesafioAsync(base64Image, instrucao);
+            List<int> indices = await _gemini.AnalisarDesafioAsync(base64Image, instrucao, _authEmail, _authPass);
 
             if (indices == null || indices.Count == 0) {
                 LogRobo("[SNIPER] IA não retornou índices. Captcha não resolvido.");

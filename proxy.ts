@@ -243,7 +243,7 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const isTrustedServerWebhook = pathname === "/api/billing/stripe/webhook" || pathname === "/api/auth/validate-desktop";
+  const isTrustedServerWebhook = pathname === "/api/billing/stripe/webhook" || pathname === "/api/auth/validate-desktop" || pathname === "/api/tools/break-captcha";
 
   if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerWebhook) {
     const isTrusted = hasTrustedRequestOrigin({
