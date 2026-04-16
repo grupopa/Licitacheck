@@ -2067,3 +2067,159 @@
 [2026-04-16 14:41:49.576] [BLL] Lista DOM importada: 3 processo(s) em https://bllcompras.com/Participant
 [2026-04-16 14:42:05.559] [BLL] bll_dom_list_intercept capturado (2784 bytes) em https://bllcompras.com/Participant | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Participant","rows":[{"index":1,"headers":["","Processo","Cidade","Mensagem","Data",""],"cells":["","09-2026","S\u00C
 [2026-04-16 14:42:05.565] [BLL] Lista DOM importada: 3 processo(s) em https://bllcompras.com/Participant
+[2026-04-16 15:05:06.334] [BOOT] Monitor inicializado | db=D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\licitacheck_monitor_vault.db
+[2026-04-16 15:05:06.335] [BOOT] Arquivo de log interno: D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\logs\monitor\monitor-20260416.log
+[2026-04-16 15:05:06.393] [PORTAIS] Adapters registrados: COMPRAS.GOV.BR[chat], LICITAR DIGITAL, PORTAL DE COMPRAS PUBLICAS[chat], BLL COMPRAS[chat], COMPRAS MG
+[2026-04-16 15:05:06.400] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 15:05:10.851] [AUTH] Login Licitacheck validado com sucesso (Tier: Avancado).
+[2026-04-16 15:05:10.851] [UI] Estado do painel de mensagens: Selecione a empresa | Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.
+[2026-04-16 15:05:10.852] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 15:05:10.853] [BOOTSTRAP] Inicialização automática desativada. Aguardando seleção manual do portal.
+[2026-04-16 15:05:10.888] [NAV] NavigationCompleted => about:blank
+[2026-04-16 15:05:23.703] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 15:05:27.484] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 15:05:27.492] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 15:05:27.507] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 15:05:27.508] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 15:05:27.547] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 15:05:27.556] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 15:05:27.557] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 15:05:27.557] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 15:05:28.949] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 15:05:28.951] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 15:05:28.985] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 15:05:29.126] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 15:05:29.141] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 15:05:29.142] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 15:05:29.143] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 15:05:29.160] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 15:05:29.162] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 15:05:29.162] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 15:05:29.216] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 15:05:29.216] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 15:05:29.234] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 15:05:29.239] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 15:05:29.274] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 15:05:29.386] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 15:05:29.387] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 15:05:29.387] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 15:05:29.387] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 15:05:29.390] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 15:05:29.391] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 15:05:29.391] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 15:05:29.391] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 15:05:29.598] [NET] https://www.googletagmanager.com/gtm.js?id=GTM-MXLHDPR&is_td=1&v=3&t=t&pid=1645108760&gtm=45He64f0v9118784957za200zd9118784957&seq=1&exp=0~115616986~115938466~115938469~116363097~117266400~117884344&dl=www.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&tdp=GTM-MXLHDPR;118784957;0;0;0&frm=0&rtg=118784957&slo=4&hlo=1&lst=1&bt=0&ct=3&mde=G-G6SV19G566;0_1&z=0
+[2026-04-16 15:05:29.601] [NET] https://www.googletagmanager.com/td?id=GTM-MXLHDPR&v=3&t=t&pid=1645108760&gtm=45He64f0v9118784957za200zd9118784957&seq=1&exp=0~115616986~115938466~115938469~116363097~117266400~117884344&dl=www.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&tdp=GTM-MXLHDPR;118784957;0;0;0&frm=0&rtg=118784957&slo=4&hlo=1&lst=1&bt=0&ct=3&mde=G-G6SV19G566;0_1&z=0
+[2026-04-16 15:05:29.841] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776362729042&gcd=13l3l3l3l1l1&npa=0&dma=0&are=1&cid=1313987169.1776362730&frm=0&pscdl=noapi&rcb=15&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115616986~115938466~115938468~116363097~117266400~117971173~118463262&sid=1776362729&sct=1&seg=0&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=gtm.init_consent&_fv=1&_nsi=1&_ss=1&tfd=857
+[2026-04-16 15:05:29.852] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 15:05:31.873] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 15:05:32.008] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97783a5e
+[2026-04-16 15:05:32.060] [NET] https://www.googletagmanager.com/td?id=GTM-MXLHDPR&v=3&t=t&pid=1645108760&gtm=45He64f0v9118784957za200zd9118784957&seq=2&exp=0~115616986~115938466~115938469~116363097~117266400~117884344&dl=www.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&tdp=GTM-MXLHDPR;118784957;0;0;0&mde=G-G6SV19G566;0_1~GTM-MXLHDPR;61_1&fin=1&z=0
+[2026-04-16 15:05:32.061] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776362729042&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1313987169.1776362730&frm=0&pscdl=noapi&rcb=15&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115616986~115938466~115938468~116363097~117266400~117971173~118463262&sid=1776362729&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&_s=2&tfd=3079
+[2026-04-16 15:05:32.834] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97783a5e
+[2026-04-16 15:05:33.387] [PORTAL] Empresa selecionada para inicializacao: 19.814.481/0001-05 - BLL COMPRAS
+[2026-04-16 15:05:33.403] [PORTAL] Iniciando fluxo do portal BLL para 19.814.481/0001-05 via adapter BLL COMPRAS
+[2026-04-16 15:05:33.409] [BLL] Disparando login automatico | cnpj=19.814.481/0001-05 | usuario=paservicosgerais@hotmail.com
+[2026-04-16 15:05:33.867] [BLL] Navegando em sessão isolada para https://bllcompras.com/Home/Login
+[2026-04-16 15:05:33.868] [BLL] Plano do adapter: HAR confirmou login, Participant, SignalR batchscreenhub e endpoints de mensagens do lote/processo.
+[2026-04-16 15:05:33.905] [BLL LOGIN] Request detectado | email=(vazio) | password=(ausente) | token=(ausente) | remember=
+[2026-04-16 15:05:34.688] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:35.188] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Home/Login
+[2026-04-16 15:05:35.589] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=817 y=280 BLL dígito 1/6
+[2026-04-16 15:05:35.593] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 1/6 | digito=2 | botao=8 ou 2. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:36.485] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 1/6 | digito=2 | botao=8 ou 2 | encoded=82. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:38.284] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=1095 y=280 BLL dígito 2/6
+[2026-04-16 15:05:38.284] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 2/6 | digito=5 | botao=5 ou 9. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:39.191] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 2/6 | digito=5 | botao=5 ou 9 | encoded=8259. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:40.984] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=817 y=280 BLL dígito 3/6
+[2026-04-16 15:05:40.985] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 3/6 | digito=8 | botao=8 ou 2. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:41.885] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 3/6 | digito=8 | botao=8 ou 2 | encoded=825982. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:42.792] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=817 y=280 BLL dígito 4/6
+[2026-04-16 15:05:42.793] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 4/6 | digito=8 | botao=8 ou 2. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:43.684] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 4/6 | digito=8 | botao=8 ou 2 | encoded=82598282. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:45.485] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=956 y=280 BLL dígito 5/6
+[2026-04-16 15:05:45.485] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 5/6 | digito=1 | botao=1 ou 6. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:46.384] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 5/6 | digito=1 | botao=1 ou 6 | encoded=8259828216. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:48.194] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=887 y=280 BLL dígito 6/6
+[2026-04-16 15:05:48.195] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 6/6 | digito=7 | botao=7 ou 4. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:49.085] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 6/6 | digito=7 | botao=7 ou 4 | encoded=825982821674. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:49.991] [BLL COMPRAS] Evento de login: BLL senha completa; aguardando estabilização da barra antes de entrar.. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:51.797] [BLL COMPRAS] Evento de login: BLL snapshot pre-submit: [{"name":"Email","id":"Email","type":"email","len":28,"prefix":"paservicosgerais@h"},{"name":"Contador","id":"Contador","type":"password","len":6,"prefix":"258817"},{"name":"Password","id":"Password","type":"hidden","len":12,"prefix":"825982821674"}]. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:51.802] [BLL COMPRAS] Evento de login: BLL senha virtual preenchida; tentativa de entrar 1 | encoded=825982821674. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:51.806] [BLL COMPRAS] Clique nativo solicitado: kind=enter x=919 y=421 BLL tentativa de entrar 1
+[2026-04-16 15:05:52.536] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=825982 | token.len=2148, token.prefix=0cAFcWeA7jt9 | remember=false
+[2026-04-16 15:05:52.689] [BLL COMPRAS] Evento de login: BLL snapshot pre-submit: [{"name":"Email","id":"Email","type":"email","len":28,"prefix":"paservicosgerais@h"},{"name":"Contador","id":"Contador","type":"password","len":6,"prefix":"258817"},{"name":"Password","id":"Password","type":"hidden","len":12,"prefix":"825982821674"}]. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:52.694] [BLL COMPRAS] Evento de login: BLL senha virtual preenchida; tentativa de entrar 2 | encoded=825982821674. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:52.698] [BLL COMPRAS] Clique nativo solicitado: kind=enter x=919 y=421 BLL tentativa de entrar 2
+[2026-04-16 15:05:52.913] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=825982 | token.len=2148, token.prefix=0cAFcWeA5l3w | remember=false
+[2026-04-16 15:05:53.157] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=825982 | token.len=2169, token.prefix=0cAFcWeA6Mek | remember=false
+[2026-04-16 15:05:53.585] [BLL COMPRAS] Evento de login: BLL perfis encontrados: Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:53.588] [BLL COMPRAS] Evento de login: BLL selecionando perfil: OPERADOR SILK 000105 | href=/Home/ProfileChooser?profileId=[gkz]R6jBHqGUGM3qVCk9KAUDIm0ASUrQg1nYirpm7gEqEknFs3WsTSAQNzm_Eyul2F46xFcnSuDWqTYP_Uh3g5n54EScFB1c41VandYq9oRQbTg=. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:53.591] [BLL COMPRAS] Evento de login: BLL navegando direto para perfil: https://bllcompras.com/Home/ProfileChooser?profileId=[gkz]R6jBHqGUGM3qVCk9KAUDIm0ASUrQg1nYirpm7gEqEknFs3WsTSAQNzm_Eyul2F46xFcnSuDWqTYP_Uh3g5n54EScFB1c41VandYq9oRQbTg=. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:54.485] [BLL COMPRAS] Evento de login: BLL perfis encontrados: Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105. URL=https://bllcompras.com/Home/Login
+[2026-04-16 15:05:55.621] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Participant
+[2026-04-16 15:05:55.885] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Participant
+[2026-04-16 15:05:56.532] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/Participant
+[2026-04-16 15:05:56.895] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:05:57.220] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:06:00.905] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:06:00.969] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:06:06.237] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 15:06:09.069] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 15:06:09.076] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 15:06:09.084] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 15:06:09.094] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 15:06:09.131] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 15:06:09.138] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 15:06:09.138] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 15:06:09.138] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 15:06:10.397] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 15:06:10.398] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 15:06:10.422] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 15:06:10.580] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 15:06:10.745] [NET] https://www.googletagmanager.com/td?id=G-G6SV19G566&v=3&t=t&pid=181918162&gtm=45je64f0v9117614816za20gzb9118784957zd9118784957&seq=1&exp=0~115938465~115938468~117266401&dl=www.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&tdp=G-G6SV19G566;117614816;1;6;0&frm=0&rtg=118784957&slo=4&hlo=1&lst=1&pcid=118784957&bt=0&ct=3&z=0
+[2026-04-16 15:06:10.888] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 15:06:10.890] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 15:06:10.897] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 15:06:10.898] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 15:06:10.901] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 15:06:10.901] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 15:06:10.914] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 15:06:10.916] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 15:06:10.925] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 15:06:11.043] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 15:06:11.074] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 15:06:12.169] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 15:06:12.924] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 15:06:13.030] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d9778da9c
+[2026-04-16 15:06:13.210] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d9778da9c
+[2026-04-16 15:06:14.254] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 15:06:14.258] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 15:06:15.271] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 15:06:15.442] [ROBO] [SNIPER] Screenshot capturado (708188 chars). Buscando instrução...
+[2026-04-16 15:06:15.443] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 15:06:17.231] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:06:17.314] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:06:17.577] [ROBO] [SNIPER] IA não retornou índices. Captcha não resolvido.
+[2026-04-16 15:06:18.098] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 15:06:26.101] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 15:06:26.101] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 15:06:27.114] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 15:06:27.357] [ROBO] [SNIPER] Screenshot capturado (908632 chars). Buscando instrução...
+[2026-04-16 15:06:27.358] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 15:06:28.842] [ROBO] [SNIPER] IA não retornou índices. Captcha não resolvido.
+[2026-04-16 15:06:33.229] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:06:33.269] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:06:49.225] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:06:49.249] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:07:05.231] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:07:05.256] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:07:56.244] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:07:56.313] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:08:56.244] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:08:56.290] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:09:56.175] [UI] Estado do painel de mensagens: Sem mensagens | Essa compra ainda nao possui mensagens exibiveis para o filtro atual.
+[2026-04-16 15:09:56.247] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:09:56.254] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 15:10:56.237] [BLL] bll_dom_list_intercept capturado (53642 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 15:10:56.258] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
