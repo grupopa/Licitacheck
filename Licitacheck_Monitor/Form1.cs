@@ -2643,9 +2643,13 @@ public partial class Form1 : Form
                 }
                 else
                 {
-                    var root = System.Text.Json.Nodes.JsonNode.Parse(body);
-                    errorMsg = root?["error"]?.GetValue<string>()
-                               ?? "Credenciais incorretas ou conta inativa.";
+                    try {
+                        var root = System.Text.Json.Nodes.JsonNode.Parse(body);
+                        errorMsg = root?["error"]?.GetValue<string>()
+                                   ?? $"Credenciais inválidas. Url: {baseUrl}\nResposta: {body}";
+                    } catch {
+                        errorMsg = $"Aviso: Formato inválido do servidor (vazio ou erro fatal).\nUrl: {baseUrl}\nCorpo recebido: {body}";
+                    }
                 }
             }
             catch (Exception ex)
@@ -2738,7 +2742,7 @@ public partial class Form1 : Form
             }
         }
         catch { }
-        return "https://licitacheck.com.br";
+        return "https://app.licitacheck.com.br";
     }
 
     private void LoadEmpresasIntoGrid()

@@ -71,7 +71,7 @@ Exemplo de resposta válida: [2, 5, 6, 8]
 Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
 
     // 3. Chamada ao Google Gemini REST API (v1beta)
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${serverEnv.GEMINI_API_KEY}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${serverEnv.GEMINI_API_KEY}`;
     
     // Preparar JSON Base64 limpando headers se houver "data:image/png;base64,"
     const base64Data = body.imageBase64.replace(/^data:image\/\w+;base64,/, "");
@@ -103,7 +103,7 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
 
     if (!response.ok) {
       captchaLogger.error("Falha ao comunicar com o Gemini", { error: responseData });
-      return NextResponse.json({ ok: false, error: "Falha na submissão de AI (Gemini)." }, { status: 500 });
+      return NextResponse.json({ ok: false, error: "Falha na submissão de AI (Gemini).", details: responseData }, { status: 500 });
     }
 
     // 4. Extração simples do Array
@@ -113,13 +113,15 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
     try {
       const match = textOutput.match(/\[(.*?)\]/);
       if (match) {
-        indexes = JSON.parse(`[${match[1]}]`) as number[];
+        // Converte index do prompt 1-9 pra 0-8 pro C#
+        indexes = (JSON.parse(`[${match[1]}]`) as number[]).map(val => val - 1);
       }
     } catch {
       indexes = [];
     }
 
-    return NextResponse.json({ ok: true, indexes });
+    captchaLogger.info("Captcha processado com sucesso", { textOutput, indexes });
+    return NextResponse.json({ ok: true, indexes, rawOutput: textOutput });
 
   } catch (error) {
     return handleApiRouteError({
