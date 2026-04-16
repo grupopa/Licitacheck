@@ -114,8 +114,8 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
     try {
       const match = textOutput.match(/\[(.*?)\]/);
       if (match) {
-        // Converte index do prompt 1-9 pra 0-8 pro C#
-        indexes = (JSON.parse(`[${match[1]}]`) as number[]).map(val => val - 1);
+        // Envia os índices originais 1-9. O C# Desktop faz o `index - 1` na hora de calcular o X/Y e o Index do Iframe.
+        indexes = JSON.parse(`[${match[1]}]`) as number[];
       }
     } catch {
       indexes = [];

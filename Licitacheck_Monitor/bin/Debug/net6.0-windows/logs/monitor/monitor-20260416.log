@@ -2954,3 +2954,316 @@
 [2026-04-16 16:13:54.842] [ROBO] [SNIPER] Screenshot capturado (906924 chars). Buscando instrução...
 [2026-04-16 16:13:54.843] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
 [2026-04-16 16:13:58.299] [ROBO] [SNIPER] IA não retornou índices. Captcha não resolvido.
+[2026-04-16 16:24:35.203] [BOOT] Monitor inicializado | db=D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\licitacheck_monitor_vault.db
+[2026-04-16 16:24:35.204] [BOOT] Arquivo de log interno: D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\logs\monitor\monitor-20260416.log
+[2026-04-16 16:24:35.258] [PORTAIS] Adapters registrados: COMPRAS.GOV.BR[chat], LICITAR DIGITAL, PORTAL DE COMPRAS PUBLICAS[chat], BLL COMPRAS[chat], COMPRAS MG
+[2026-04-16 16:24:35.266] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 16:24:40.961] [AUTH] Login Licitacheck validado com sucesso (Tier: Avancado).
+[2026-04-16 16:24:40.962] [UI] Estado do painel de mensagens: Selecione a empresa | Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.
+[2026-04-16 16:24:40.963] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 16:24:40.965] [BOOTSTRAP] Inicialização automática desativada. Aguardando seleção manual do portal.
+[2026-04-16 16:24:40.994] [NAV] NavigationCompleted => about:blank
+[2026-04-16 16:24:48.350] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 16:24:48.351] [EMPRESAS] Cadastro de empresas fechado; lista do monitor recarregada.
+[2026-04-16 16:24:48.351] [BOOTSTRAP] Inicialização automática desativada após recarga do cadastro.
+[2026-04-16 16:24:48.441] [NAV] NavigationCompleted => about:blank
+[2026-04-16 16:24:51.379] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 16:24:55.565] [PORTAL] Empresa selecionada para inicializacao: 19.814.481/0001-05 - BLL COMPRAS
+[2026-04-16 16:24:55.577] [PORTAL] Iniciando fluxo do portal BLL para 19.814.481/0001-05 via adapter BLL COMPRAS
+[2026-04-16 16:24:55.593] [BLL] Disparando login automatico | cnpj=19.814.481/0001-05 | usuario=paservicosgerais@hotmail.com
+[2026-04-16 16:24:55.692] [UI] Estado do painel de mensagens: Aguarde | O monitor esta coletando notificacoes e montando o historico da empresa selecionada.
+[2026-04-16 16:24:56.083] [BLL] Navegando em sessão isolada para https://bllcompras.com/Home/Login
+[2026-04-16 16:24:56.083] [BLL] Plano do adapter: HAR confirmou login, Participant, SignalR batchscreenhub e endpoints de mensagens do lote/processo.
+[2026-04-16 16:24:56.109] [BLL LOGIN] Request detectado | email=(vazio) | password=(ausente) | token=(ausente) | remember=
+[2026-04-16 16:24:57.021] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:24:57.470] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Home/Login
+[2026-04-16 16:24:57.927] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=817 y=280 BLL dígito 1/6
+[2026-04-16 16:24:57.930] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 1/6 | digito=2 | botao=2 ou 4. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:24:58.809] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 1/6 | digito=2 | botao=2 ou 4 | encoded=24. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:00.614] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=887 y=280 BLL dígito 2/6
+[2026-04-16 16:25:00.615] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 2/6 | digito=5 | botao=5 ou 0. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:01.510] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 2/6 | digito=5 | botao=5 ou 0 | encoded=2450. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:03.310] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=1025 y=280 BLL dígito 3/6
+[2026-04-16 16:25:03.310] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 3/6 | digito=8 | botao=8 ou 6. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:03.901] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 16:25:03.912] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 16:25:03.918] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 16:25:03.928] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 16:25:03.977] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 16:25:03.987] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 16:25:03.987] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 16:25:03.988] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 16:25:05.241] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 16:25:05.248] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 16:25:05.274] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 3/6 | digito=8 | botao=8 ou 6 | encoded=245086. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:05.309] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 16:25:05.355] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=1025 y=280 BLL dígito 4/6
+[2026-04-16 16:25:05.356] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 4/6 | digito=8 | botao=8 ou 6. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:05.449] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 16:25:05.468] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 16:25:05.469] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 16:25:05.470] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 16:25:05.476] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 16:25:05.491] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 16:25:05.492] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 16:25:05.493] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 16:25:05.494] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 16:25:05.687] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 16:25:05.688] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 16:25:05.756] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 16:25:06.308] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f1h2v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776367505367&gcd=13l3l3l3l1l1&npa=0&dma=0&are=1&cid=734099710.1776367506&frm=0&pscdl=noapi&rcb=7&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938466~115938468~117266400~117512543~117971173~118128922~118289195&sid=1776367506&sct=1&seg=0&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=gtm.init_consent&_fv=1&_nsi=1&_ss=1&tfd=1017
+[2026-04-16 16:25:06.323] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 16:25:06.359] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 4/6 | digito=8 | botao=8 ou 6 | encoded=24508686. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:07.350] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=956 y=280 BLL dígito 5/6
+[2026-04-16 16:25:07.351] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 5/6 | digito=1 | botao=1 ou 7. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:08.344] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 16:25:08.360] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 5/6 | digito=1 | botao=1 ou 7 | encoded=2450868617. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:08.482] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:25:08.648] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f1h2v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776367505367&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=734099710.1776367506&frm=0&pscdl=noapi&rcb=7&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938466~115938468~117266400~117512543~117971173~118128922~118289195&sid=1776367506&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&_s=2&tfd=3358
+[2026-04-16 16:25:09.451] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:25:10.359] [BLL COMPRAS] Clique nativo solicitado: kind=digit x=956 y=280 BLL dígito 6/6
+[2026-04-16 16:25:10.360] [BLL COMPRAS] Evento de login: BLL clique solicitado para dígito 6/6 | digito=7 | botao=1 ou 7. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:11.355] [BLL COMPRAS] Evento de login: BLL dígito virtual confirmado 6/6 | digito=7 | botao=1 ou 7 | encoded=245086861717. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:12.354] [BLL COMPRAS] Evento de login: BLL senha completa; aguardando estabilização da barra antes de entrar.. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:13.355] [BLL COMPRAS] Evento de login: BLL snapshot pre-submit: [{"name":"Email","id":"Email","type":"email","len":28,"prefix":"paservicosgerais@h"},{"name":"Contador","id":"Contador","type":"password","len":6,"prefix":"258817"},{"name":"Password","id":"Password","type":"hidden","len":12,"prefix":"245086861717"}]. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:13.361] [BLL COMPRAS] Evento de login: BLL senha virtual preenchida; tentativa de entrar 1 | encoded=245086861717. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:13.367] [BLL COMPRAS] Clique nativo solicitado: kind=enter x=919 y=421 BLL tentativa de entrar 1
+[2026-04-16 16:25:14.354] [BLL COMPRAS] Evento de login: BLL snapshot pre-submit: [{"name":"Email","id":"Email","type":"email","len":28,"prefix":"paservicosgerais@h"},{"name":"Contador","id":"Contador","type":"password","len":6,"prefix":"258817"},{"name":"Password","id":"Password","type":"hidden","len":12,"prefix":"245086861717"}]. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:14.360] [BLL COMPRAS] Evento de login: BLL senha virtual preenchida; tentativa de entrar 2 | encoded=245086861717. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:14.365] [BLL COMPRAS] Clique nativo solicitado: kind=enter x=919 y=421 BLL tentativa de entrar 2
+[2026-04-16 16:25:14.447] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 16:25:14.471] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=245086 | token.len=2212, token.prefix=0cAFcWeA6WYP | remember=false
+[2026-04-16 16:25:14.707] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=245086 | token.len=2126, token.prefix=0cAFcWeA6Vsy | remember=false
+[2026-04-16 16:25:14.923] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=245086 | token.len=2148, token.prefix=0cAFcWeA61QE | remember=false
+[2026-04-16 16:25:15.353] [BLL COMPRAS] Evento de login: BLL snapshot pre-submit: [{"name":"Email","id":"Email","type":"email","len":28,"prefix":"paservicosgerais@h"},{"name":"Contador","id":"Contador","type":"password","len":6,"prefix":"258817"},{"name":"Password","id":"Password","type":"hidden","len":12,"prefix":"245086861717"}]. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:15.359] [BLL COMPRAS] Evento de login: BLL senha virtual preenchida; tentativa de entrar 3 | encoded=245086861717. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:15.362] [BLL COMPRAS] Clique nativo solicitado: kind=enter x=919 y=421 BLL tentativa de entrar 3
+[2026-04-16 16:25:15.541] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=245086 | token.len=2148, token.prefix=0cAFcWeA59y5 | remember=false
+[2026-04-16 16:25:15.842] [BLL LOGIN] Request detectado | email=pas***mail.com | password.len=12, password.prefix=245086 | token.len=2126, token.prefix=0cAFcWeA4wFR | remember=false
+[2026-04-16 16:25:16.355] [BLL COMPRAS] Evento de login: BLL perfis encontrados: Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:16.360] [BLL COMPRAS] Evento de login: BLL selecionando perfil: OPERADOR SILK 000105 | href=/Home/ProfileChooser?profileId=[gkz]6UERu58lBk355xyFCVmwYJPuxmlNvuswO_yn1sjCXboLJl_sFRLd/mQjVHGv1E5Fq7_7PEzmQL9WFl6fO/p/YwKYHXkBISRQwJsAuKmpqgQ=. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:16.366] [BLL COMPRAS] Evento de login: BLL navegando direto para perfil: https://bllcompras.com/Home/ProfileChooser?profileId=[gkz]6UERu58lBk355xyFCVmwYJPuxmlNvuswO_yn1sjCXboLJl_sFRLd/mQjVHGv1E5Fq7_7PEzmQL9WFl6fO/p/YwKYHXkBISRQwJsAuKmpqgQ=. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:17.354] [BLL COMPRAS] Evento de login: BLL perfis encontrados: Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105 | Nome do Perfil Ativo REPRESENTANTE LEGAL SIM OPERADOR PA 000107 SIM OPERADOR SILK 000105 SIM | REPRESENTANTE LEGAL | OPERADOR PA 000107 | OPERADOR SILK 000105. URL=https://bllcompras.com/Home/Login
+[2026-04-16 16:25:21.233] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Participant
+[2026-04-16 16:25:21.532] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Participant
+[2026-04-16 16:25:22.450] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 16:25:22.454] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 16:25:23.366] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/Participant
+[2026-04-16 16:25:23.465] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:25:23.697] [ROBO] [SNIPER] Screenshot capturado (908904 chars). Buscando instrução...
+[2026-04-16 16:25:23.699] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:25:23.719] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:24.125] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:28.388] [BLL] bll_dom_list_intercept capturado (80062 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:25:28.442] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:30.021] [ROBO] [SNIPER] IA selecionou imagens: [4, 5, 8]. Clicando...
+[2026-04-16 16:25:30.029] [ROBO] [SNIPER] Fase 1 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:25:32.077] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:25:32.198] [ROBO] [SNIPER] Fase 1 resolvida! Aguardando resultado da página...
+[2026-04-16 16:25:33.360] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DBlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX%2FEXPn5%2Fy3ky11v9TRQN1pl3Kv1%2FM3EVl5viH%2FY5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:34.346] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DBlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX%2FEXPn5%2Fy3ky11v9TRQN1pl3Kv1%2FM3EVl5viH%2FY5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA%3D&param2=7
+[2026-04-16 16:25:34.386] [BLL] bll_batchlist_intercept capturado (34072 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DBlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX%2FEXPn5%2Fy3ky11v9TRQN1pl3Kv1%2FM3EVl5viH%2FY5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:25:34.573] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:25:34.578] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:25:34.871] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DBlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX%2FEXPn5%2Fy3ky11v9TRQN1pl3Kv1%2FM3EVl5viH%2FY5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA%3D&param2=7
+[2026-04-16 16:25:35.058] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]BlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX/EXPn5/y3ky11v9TRQN1pl3Kv1/M3EVl5viH/Y5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA=&Ui... | preview={"Url":"/signalr","ConnectionToken":"VY3LRQvRn1bu9aHd/CRdO+CyBsydAwcyWmvkfvZKOEkelavvmafZ1l/ugeXYKnFbtWsruibMHuiMVMO1ZJgOAbFQTR4z6lJ6t8r1CPWQbHI2pmpEcdA4ckyCGjFyEKRK","ConnectionId
+[2026-04-16 16:25:35.350] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DBlpoUrgGHPauEB0Oehf5Lic8_53NB0C2D_cX%2FEXPn5%2Fy3ky11v9TRQN1pl3Kv1%2FM3EVl5viH%2FY5lexCv7t3c2z0QLXAMWsZmvPK2nzwa6VA%3D&param2=7
+[2026-04-16 16:25:35.675] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:36.004] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:36.213] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 2 em andamento...
+[2026-04-16 16:25:36.213] [ROBO] [SNIPER] Iniciando Fase 2...
+[2026-04-16 16:25:37.226] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:25:37.457] [ROBO] [SNIPER] Screenshot capturado (904492 chars). Buscando instrução...
+[2026-04-16 16:25:37.459] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:25:40.368] [BLL] bll_dom_list_intercept capturado (80056 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:25:40.414] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:41.457] [ROBO] [SNIPER] IA selecionou imagens: [1, 4, 7]. Clicando...
+[2026-04-16 16:25:41.460] [ROBO] [SNIPER] Fase 2 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:25:43.521] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:25:43.679] [ROBO] [SNIPER] Fase 2 resolvida! Aguardando resultado da página...
+[2026-04-16 16:25:45.363] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5D05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:47.633] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0%3D&param2=7
+[2026-04-16 16:25:47.670] [BLL] bll_batchlist_intercept capturado (33965 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5D05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:25:47.681] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 3 em andamento...
+[2026-04-16 16:25:47.682] [ROBO] [SNIPER] Iniciando Fase 3...
+[2026-04-16 16:25:48.326] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:25:48.331] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:25:48.510] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5D05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0%3D&param2=7
+[2026-04-16 16:25:48.691] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:25:48.932] [ROBO] [SNIPER] Screenshot capturado (932740 chars). Buscando instrução...
+[2026-04-16 16:25:48.934] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:25:48.998] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0=&Ui... | preview={"Url":"/signalr","ConnectionToken":"LzOKNUBIuDZH/4jTje9uIxduaGWKeIfzTNE0gp4UlwHWzcBluAxEGcpm4EDkZiidOczo5RWeugE9jHnFZXNSjJWbYiArlhM4G0IAFJqpe0174w6p4wQL/YrN/wH3jg0y","ConnectionId
+[2026-04-16 16:25:49.359] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D05RqHmVn8wnYfb0RJxWzGv12AKXzOcJc0DzGW4Pbib1UR4WPNIc1XtFllTrmhVTQU4mndMQtselxzcT5ciLgmMw6HfFB0D0uq95v6wQZAX0%3D&param2=7
+[2026-04-16 16:25:49.941] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:50.527] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:53.850] [ROBO] [SNIPER] IA selecionou imagens: [2, 5, 7]. Clicando...
+[2026-04-16 16:25:53.852] [ROBO] [SNIPER] Fase 3 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:25:54.369] [BLL] bll_dom_list_intercept capturado (80038 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:25:54.437] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:55.469] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:25:55.576] [ROBO] [SNIPER] Fase 3 resolvida! Aguardando resultado da página...
+[2026-04-16 16:25:59.357] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5D%2FPK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj%2F_acHmliTU4q%2F5AjBjXeQb72I%2Fy8jlb%2F01uYHvLnIHQP0ora4bs_ytUjA9g%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:25:59.581] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 4 em andamento...
+[2026-04-16 16:25:59.582] [ROBO] [SNIPER] Iniciando Fase 4...
+[2026-04-16 16:25:59.985] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D%2FPK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj%2F_acHmliTU4q%2F5AjBjXeQb72I%2Fy8jlb%2F01uYHvLnIHQP0ora4bs_ytUjA9g%3D&param2=7
+[2026-04-16 16:26:00.024] [BLL] bll_batchlist_intercept capturado (33418 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5D%2FPK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj%2F_acHmliTU4q%2F5AjBjXeQb72I%2Fy8jlb%2F01uYHvLnIHQP0ora4bs_ytUjA9g%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:26:00.296] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:26:00.302] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:26:00.484] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5D%2FPK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj%2F_acHmliTU4q%2F5AjBjXeQb72I%2Fy8jlb%2F01uYHvLnIHQP0ora4bs_ytUjA9g%3D&param2=7
+[2026-04-16 16:26:00.587] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:26:00.771] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]/PK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj/_acHmliTU4q/5AjBjXeQb72I/y8jlb/01uYHvLnIHQP0ora4bs_ytUjA9g=&Ui... | preview={"Url":"/signalr","ConnectionToken":"uLsIAlerbbwYSGtAIPyq6pGf/P5argZ4ae2xVW288F1ozgXXS6EfTVrImfp80XYkzMgNkYCJmHWEeVPuv8txlOdM5+S1YHeuz8UKY0eyL4cvi0RThljuO/AtoJrqcYRg","ConnectionId
+[2026-04-16 16:26:00.832] [ROBO] [SNIPER] Screenshot capturado (929132 chars). Buscando instrução...
+[2026-04-16 16:26:00.834] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:26:01.348] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D%2FPK24HUqgkVTfvlVA_zpw5fUrHGQQrRDQPM3atDrvlVkk9Uj%2F_acHmliTU4q%2F5AjBjXeQb72I%2Fy8jlb%2F01uYHvLnIHQP0ora4bs_ytUjA9g%3D&param2=7
+[2026-04-16 16:26:02.208] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:02.538] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:06.364] [BLL] bll_dom_list_intercept capturado (80054 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:26:06.431] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:08.599] [ROBO] [SNIPER] IA selecionou imagens: [0, 3, 6, 7]. Clicando...
+[2026-04-16 16:26:08.603] [ROBO] [SNIPER] Fase 4 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:26:11.110] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:26:11.235] [ROBO] [SNIPER] Fase 4 resolvida! Aguardando resultado da página...
+[2026-04-16 16:26:11.365] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: DISPENSA ELETRÔNICA | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DFXFBsdB307bugMz5inKx%2FE3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0%3D&param2=1. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:12.479] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DFXFBsdB307bugMz5inKx%2FE3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0%3D&param2=1
+[2026-04-16 16:26:12.516] [BLL] bll_batchlist_intercept capturado (33618 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DFXFBsdB307bugMz5inKx%2FE3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0%3D&param2=1 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:26:13.099] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:26:13.104] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:26:13.278] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DFXFBsdB307bugMz5inKx%2FE3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0%3D&param2=1
+[2026-04-16 16:26:13.497] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]FXFBsdB307bugMz5inKx/E3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0=&Ui... | preview={"Url":"/signalr","ConnectionToken":"msuM1w1ITYn+ZwSH49/s7hr9cs07dr2jlmEBsz/UJz+ptt3Mu0VCbpfBkKNX9yD3t7RgEB4eJXD+WbC7Mr+nPY1fFW2rcVZ7coBKxutey9Xb3dLkPKU2rvwtu01xd/r3","ConnectionId
+[2026-04-16 16:26:14.350] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DFXFBsdB307bugMz5inKx%2FE3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPySH_1byivZmvrg0%3D&param2=1
+[2026-04-16 16:26:14.786] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:14.796] [NET RESP] Falha ao ler resposta de https://bllcompras.com/signalr/start?transport=webSockets&clientProtocol=2.1&Pid=[gkz]FXFBsdB307bugMz5inKx/E3bYTwW4yGUhsBOby8_lATz0ItMvaLeGKEbZ_eZTy8a0JsQlm09N6k3aSTUWqyNP9JrMLnPyS...: 0xFFFF8300
+[2026-04-16 16:26:15.191] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:15.237] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 5 em andamento...
+[2026-04-16 16:26:15.238] [ROBO] [SNIPER] Iniciando Fase 5...
+[2026-04-16 16:26:16.242] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:26:16.462] [ROBO] [SNIPER] Screenshot capturado (708800 chars). Buscando instrução...
+[2026-04-16 16:26:16.485] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:26:19.363] [BLL] bll_dom_list_intercept capturado (80064 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:26:19.436] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:21.850] [ROBO] [SNIPER] IA não retornou índices. Captcha não resolvido.
+[2026-04-16 16:26:24.357] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: DISPENSA ELETRÔNICA | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5D4NVl4oDMOU839aHS%2FfUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE%3D&param2=1. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:25.366] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D4NVl4oDMOU839aHS%2FfUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE%3D&param2=1
+[2026-04-16 16:26:25.404] [BLL] bll_batchlist_intercept capturado (32561 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5D4NVl4oDMOU839aHS%2FfUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE%3D&param2=1 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:26:25.680] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:26:25.686] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:26:25.855] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5D4NVl4oDMOU839aHS%2FfUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE%3D&param2=1
+[2026-04-16 16:26:26.075] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]4NVl4oDMOU839aHS/fUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE=&Ui... | preview={"Url":"/signalr","ConnectionToken":"hHbhVrgbxrCwGvLoHSnDKM5d3pm0pvrgRb2+IbCv2f6JDWBuWQylK7aS81MOA275wMN8J3iW3OwV+GBqd7gi198YqHmPc4wICzWx6M7VxkIU0j9VEToAQDQm+81GqErB","ConnectionId
+[2026-04-16 16:26:27.342] [BLL] bll_signalr_intercept capturado (25 bytes) em https://bllcompras.com/signalr/start?transport=webSockets&clientProtocol=2.1&Pid=[gkz]4NVl4oDMOU839aHS/fUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLy... | preview={ "Response": "started" }
+[2026-04-16 16:26:27.353] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5D4NVl4oDMOU839aHS%2FfUIuVS_s4AjHfE7HSipuYI0xwXMw1pKNFjrEzRAD5PHj4h9IFxTtJHjt7YbJrHBH2_M4hS7VC7NLypHTphhdyNOJRE%3D&param2=1
+[2026-04-16 16:26:27.748] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:28.072] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:32.367] [BLL] bll_dom_list_intercept capturado (80100 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:26:32.449] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:37.360] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5Du_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3%2FYaBfCg6jgBoTUME%2FfvJ_HBQRiEcJXEcflyjzs6AkAcfT%2F5DwZu6PhMFrz7iCLk9w5Dbig%2FEs0%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:38.110] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5Du_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3%2FYaBfCg6jgBoTUME%2FfvJ_HBQRiEcJXEcflyjzs6AkAcfT%2F5DwZu6PhMFrz7iCLk9w5Dbig%2FEs0%3D&param2=7
+[2026-04-16 16:26:38.145] [BLL] bll_batchlist_intercept capturado (33961 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5Du_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3%2FYaBfCg6jgBoTUME%2FfvJ_HBQRiEcJXEcflyjzs6AkAcfT%2F5DwZu6PhMFrz7iCLk9w5Dbig%2FEs0%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:26:38.416] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:26:38.421] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:26:38.591] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5Du_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3%2FYaBfCg6jgBoTUME%2FfvJ_HBQRiEcJXEcflyjzs6AkAcfT%2F5DwZu6PhMFrz7iCLk9w5Dbig%2FEs0%3D&param2=7
+[2026-04-16 16:26:38.811] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]u_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3/YaBfCg6jgBoTUME/fvJ_HBQRiEcJXEcflyjzs6AkAcfT/5DwZu6PhMFrz7iCLk9w5Dbig/Es0=&Ui... | preview={"Url":"/signalr","ConnectionToken":"5s3itW2PCunpt3DY/rtNxQVq/QLUe0R8isKBnpDwR3P8gmL3V2/D0Hyg0OKsOROBIedccF8XzlIN7Hs10QHMw1614Pe14EzOpntSg5j60PyHcJbsVeR8KIsGm6YqSo2M","ConnectionId
+[2026-04-16 16:26:38.907] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:26:39.287] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:26:39.354] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5Du_YiI3kjqODQBmWfAZrRKhhvxxcJ8fYr3%2FYaBfCg6jgBoTUME%2FfvJ_HBQRiEcJXEcflyjzs6AkAcfT%2F5DwZu6PhMFrz7iCLk9w5Dbig%2FEs0%3D&param2=7
+[2026-04-16 16:26:39.896] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:40.200] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:40.224] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:26:40.364] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97c11c82
+[2026-04-16 16:26:44.221] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 16:26:44.367] [BLL] bll_dom_list_intercept capturado (80036 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:26:44.424] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:49.367] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5Djau5b7Qp8qB9JI%2FT12Wb0twQfVf6ztjglja%2FkRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:50.152] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5Djau5b7Qp8qB9JI%2FT12Wb0twQfVf6ztjglja%2FkRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA%3D&param2=7
+[2026-04-16 16:26:50.208] [BLL] bll_batchlist_intercept capturado (33930 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5Djau5b7Qp8qB9JI%2FT12Wb0twQfVf6ztjglja%2FkRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:26:50.547] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:26:50.556] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:26:50.776] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5Djau5b7Qp8qB9JI%2FT12Wb0twQfVf6ztjglja%2FkRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA%3D&param2=7
+[2026-04-16 16:26:50.964] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]jau5b7Qp8qB9JI/T12Wb0twQfVf6ztjglja/kRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA=&Ui... | preview={"Url":"/signalr","ConnectionToken":"PdnGi+NpFN6YBsfL3UMXpfVmThqWH2E3OypnFsQKEN91mwt3E3MyRObKVnW74R/ARIupV2h8bhUq5ZWgI3NgBmsQAVioHwCWDYE7YExjcdJ8eCb4LHSyQcXXSoxxf528","ConnectionId
+[2026-04-16 16:26:51.363] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5Djau5b7Qp8qB9JI%2FT12Wb0twQfVf6ztjglja%2FkRRrkTUq9mD32WwCOKvxfe8UOEimVZksmESEIM1rqOr_uSAwxRqlh175uAR3RWyoNDEJmGA%3D&param2=7
+[2026-04-16 16:26:51.901] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:52.212] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 16:26:52.213] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 16:26:52.320] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:53.225] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:26:53.448] [ROBO] [SNIPER] Screenshot capturado (931796 chars). Buscando instrução...
+[2026-04-16 16:26:53.449] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:26:56.373] [BLL] bll_dom_list_intercept capturado (80046 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:26:56.509] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:26:59.044] [ROBO] [SNIPER] IA selecionou imagens: [1, 4, 6, 8]. Clicando...
+[2026-04-16 16:26:59.047] [ROBO] [SNIPER] Fase 1 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:27:01.378] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: DISPENSA ELETRÔNICA | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DqUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA%3D&param2=1. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:01.754] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:27:01.923] [ROBO] [SNIPER] Fase 1 resolvida! Aguardando resultado da página...
+[2026-04-16 16:27:01.949] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DqUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA%3D&param2=1
+[2026-04-16 16:27:01.979] [BLL] bll_batchlist_intercept capturado (33061 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DqUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA%3D&param2=1 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:27:02.142] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:27:02.152] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:27:02.334] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DqUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA%3D&param2=1
+[2026-04-16 16:27:02.541] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]qUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA=&Ui... | preview={"Url":"/signalr","ConnectionToken":"5d/++BbCfpESQDa4q+jAVPW7O5q0YQMMTH2x71cfMWw3X84RRNd8i40RtRMMaGxH+ViGKEpp9s5TFpX1TSr1IjU4fOFLwtq/5xrw53m479WIZ+DavwkNrAMMCkwFF7um","ConnectionId
+[2026-04-16 16:27:03.359] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DqUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl_rri06xsOHzUA%3D&param2=1
+[2026-04-16 16:27:03.871] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:03.882] [NET RESP] Falha ao ler resposta de https://bllcompras.com/signalr/start?transport=webSockets&clientProtocol=2.1&Pid=[gkz]qUA3Pv2fSvAYefDDMs9wprY8Qu3nhmOsGWybcFd9mUPULgIjUQuzeS4umI4PDPZz_vEzP2UIiRJf8bjrfk4rMDW96Q_kWl...: 0xFFFF8300
+[2026-04-16 16:27:04.185] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:05.942] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 2 em andamento...
+[2026-04-16 16:27:05.943] [ROBO] [SNIPER] Iniciando Fase 2...
+[2026-04-16 16:27:06.954] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:27:07.189] [ROBO] [SNIPER] Screenshot capturado (918260 chars). Buscando instrução...
+[2026-04-16 16:27:07.192] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:27:08.362] [BLL] bll_dom_list_intercept capturado (80082 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:27:08.437] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:12.168] [ROBO] [SNIPER] IA selecionou imagens: [7, 8]. Clicando...
+[2026-04-16 16:27:12.170] [ROBO] [SNIPER] Fase 2 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:27:13.365] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: DISPENSA ELETRÔNICA | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DT_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW%2FXLNrnJsZW5ajpevS0j09eeI2g%2Fqw6engcY61oAnWr1uAMZR%2F8%3D&param2=1. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:13.610] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:27:13.708] [ROBO] [SNIPER] Fase 2 resolvida! Aguardando resultado da página...
+[2026-04-16 16:27:14.152] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DT_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW%2FXLNrnJsZW5ajpevS0j09eeI2g%2Fqw6engcY61oAnWr1uAMZR%2F8%3D&param2=1
+[2026-04-16 16:27:14.188] [BLL] bll_batchlist_intercept capturado (33052 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DT_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW%2FXLNrnJsZW5ajpevS0j09eeI2g%2Fqw6engcY61oAnWr1uAMZR%2F8%3D&param2=1 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:27:14.486] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:27:14.491] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:27:14.675] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DT_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW%2FXLNrnJsZW5ajpevS0j09eeI2g%2Fqw6engcY61oAnWr1uAMZR%2F8%3D&param2=1
+[2026-04-16 16:27:15.185] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]T_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW/XLNrnJsZW5ajpevS0j09eeI2g/qw6engcY61oAnWr1uAMZR/8=&Ui... | preview={"Url":"/signalr","ConnectionToken":"nmTRMHcJFmd9xIJptkTEoyEyh+Z2+oiRoSef7g+Aub2UCZ85K0AwtxVRUuFay+HzM4xVza0kT+PO60zs8Op79XSrD/mOWjcYrq3ETdKqjxx1HLXDU3PRYucJJtEUVPZz","ConnectionId
+[2026-04-16 16:27:15.356] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DT_cM1A07XLqdy9ufgTZWHDk4Hf5dOa_0tc2nNQcthR92BGMXYkqVPhKmW%2FXLNrnJsZW5ajpevS0j09eeI2g%2Fqw6engcY61oAnWr1uAMZR%2F8%3D&param2=1
+[2026-04-16 16:27:15.683] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:16.031] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:17.712] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 3 em andamento...
+[2026-04-16 16:27:17.712] [ROBO] [SNIPER] Iniciando Fase 3...
+[2026-04-16 16:27:18.716] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:27:18.953] [ROBO] [SNIPER] Screenshot capturado (914480 chars). Buscando instrução...
+[2026-04-16 16:27:18.955] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:27:20.375] [BLL] bll_dom_list_intercept capturado (80016 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:27:20.545] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:25.367] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: DISPENSA ELETRÔNICA | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DnyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu%2F1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT%2F4%3D&param2=1. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:26.101] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DnyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu%2F1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT%2F4%3D&param2=1
+[2026-04-16 16:27:26.129] [ROBO] [SNIPER] IA selecionou imagens: [0, 1, 6, 7, 8]. Clicando...
+[2026-04-16 16:27:26.132] [ROBO] [SNIPER] Fase 3 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 16:27:26.143] [BLL] bll_batchlist_intercept capturado (33046 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DnyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu%2F1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT%2F4%3D&param2=1 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:27:26.289] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:27:26.294] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:27:26.480] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DnyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu%2F1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT%2F4%3D&param2=1
+[2026-04-16 16:27:26.714] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]nyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu/1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT/4=&Ui... | preview={"Url":"/signalr","ConnectionToken":"LdLWC8XxmRNsuOmmqikvZQa78B8iV8xjfjOBsl4lUzVJd/yPnlvsqVkGm6SzOvnCxrzR7atbzkNaOHAumt6UYTfAp+XawMoLDLieHyovRTbklSUBcc+dBOD3yxideacg","ConnectionId
+[2026-04-16 16:27:27.362] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DnyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu%2F1rHIVPubEFqg9lHEGuM9rPGXXheKE8qZr7qT%2F4%3D&param2=1
+[2026-04-16 16:27:27.806] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:27.816] [NET RESP] Falha ao ler resposta de https://bllcompras.com/signalr/start?transport=webSockets&clientProtocol=2.1&Pid=[gkz]nyANj_1vfNa1YZGfOggF1Exr5UgFfvHKbhJr6GQ_HUTE9i3J9g_6Q5ucrwtTO332Xqwu/1rHIVPubEFqg9lHEGuM9rPGXX...: 0xFFFF8300
+[2026-04-16 16:27:28.105] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:29.452] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 16:27:29.577] [ROBO] [SNIPER] Fase 3 resolvida! Aguardando resultado da página...
+[2026-04-16 16:27:32.362] [BLL] bll_dom_list_intercept capturado (80060 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:27:32.471] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:33.592] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 4 em andamento...
+[2026-04-16 16:27:33.592] [ROBO] [SNIPER] Iniciando Fase 4...
+[2026-04-16 16:27:34.601] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 16:27:34.773] [ROBO] [SNIPER] Screenshot capturado (708800 chars). Buscando instrução...
+[2026-04-16 16:27:34.774] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 16:27:37.353] [BLL COMPRAS] Evento de login: BLL abrindo disputa para coletar mensagens: PREGÃO ELETRÔNICO | href=https://bllcompras.com/BatchList?param1=%5Bgkz%5DwtEpr3kB%2FZXiNeaRWxye_q2uzdhGaI4TBeCY%2FiOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw%3D&param2=7. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:40.652] [ROBO] [SNIPER] IA não retornou índices. Captcha não resolvido.
+[2026-04-16 16:27:42.738] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DwtEpr3kB%2FZXiNeaRWxye_q2uzdhGaI4TBeCY%2FiOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw%3D&param2=7
+[2026-04-16 16:27:42.934] [BLL] bll_batchlist_intercept capturado (33931 bytes) em https://bllcompras.com/BatchList?param1=%5Bgkz%5DwtEpr3kB%2FZXiNeaRWxye_q2uzdhGaI4TBeCY%2FiOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw%3D&param2=7 | preview=  <!DOCTYPE html> <html> <head>     <style>         /* Estilo do popup */         .init-notif-popup {             position: fixed;             bottom: 20px;             r
+[2026-04-16 16:27:43.165] [BLL] bll_signalr_intercept capturado (3736 bytes) em https://bllcompras.com/signalr/hubs | preview=/*!  * ASP.NET SignalR JavaScript Library v2.3.0-rtm  * http://signalr.net/  *  * Copyright (c) .NET Foundation. All rights reserved.  * Licensed under the Apache License, Ver
+[2026-04-16 16:27:43.171] [BLL] Falha na normalizacao de bll_signalr_intercept: '/' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 0.
+[2026-04-16 16:27:43.357] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/BatchList?param1=%5Bgkz%5DwtEpr3kB%2FZXiNeaRWxye_q2uzdhGaI4TBeCY%2FiOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw%3D&param2=7
+[2026-04-16 16:27:43.564] [BLL] bll_signalr_intercept capturado (391 bytes) em https://bllcompras.com/signalr/negotiate?clientProtocol=2.1&Pid=[gkz]wtEpr3kB/ZXiNeaRWxye_q2uzdhGaI4TBeCY/iOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw=&Ui... | preview={"Url":"/signalr","ConnectionToken":"1uHdF1B+SZV84dmkZQifRJA09as5EoVDV5jmUh8aP7NmJycDvbNkbskFeGHKZptEzszEp1Uo9p1VLb+ATin5zgykte+KLLRIHggpEPxGrbx3XnztRoXjjOiXSU5mt5qq","ConnectionId
+[2026-04-16 16:27:44.356] [BLL COMPRAS] Evento de login: BLL redirecionando para página de propostas: https://bllcompras.com/Proposal/ProposalSearch. URL=https://bllcompras.com/BatchList?param1=%5Bgkz%5DwtEpr3kB%2FZXiNeaRWxye_q2uzdhGaI4TBeCY%2FiOVIZiMekSdGKMuEeEckZ9FCwt6Ei9bZ7nw1binrnGbdFOotokWFAFBJJBjNb5RxNDGmmw%3D&param2=7
+[2026-04-16 16:27:44.964] [BLL COMPRAS] Sessao isolada pronta para interceptacao. URL=https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:45.268] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 16:27:49.365] [BLL] bll_dom_list_intercept capturado (80060 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
+[2026-04-16 16:27:49.475] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
