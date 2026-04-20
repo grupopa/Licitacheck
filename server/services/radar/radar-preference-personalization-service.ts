@@ -54,6 +54,38 @@ function buildDefaultModalities() {
   return ["Pregao Eletronico", "Dispensa", "Concorrencia"];
 }
 
+function joinKeywordsWithinLimit(values: string[], maxLength = 220) {
+  const output: string[] = [];
+  let currentLength = 0;
+
+  for (const value of values) {
+    const keyword = value.trim();
+    if (!keyword) {
+      continue;
+    }
+
+    const separatorLength = output.length > 0 ? 2 : 0;
+    const nextLength = currentLength + separatorLength + keyword.length;
+    if (nextLength > maxLength) {
+      continue;
+    }
+
+    output.push(keyword);
+    currentLength = nextLength;
+  }
+
+  return output.join(", ");
+}
+
+function normalizeDaysBack(value: number | null | undefined) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return 7;
+  }
+
+  return Math.min(365, Math.max(1, Math.trunc(parsed)));
+}
+
 export function buildRadarPreferencesFromBusinessProfile(input: {
   snapshot: BusinessProfileSnapshot;
   additionalSnapshots?: BusinessProfileSnapshot[];
@@ -66,7 +98,7 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
     ...extractKeywordTokens(existing?.keywords ?? ""),
     ...snapshots.flatMap((snapshot) => snapshot.keywordHints)
   ]).slice(0, 36);
-  const keywords = mergedKeywords.join(", ");
+  const keywords = joinKeywordsWithinLimit(mergedKeywords);
 
   const recommendedUfs =
     existing?.ufs && existing.ufs.length > 0
@@ -87,7 +119,7 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
     existing?.modalities && existing.modalities.length > 0
       ? unique(existing.modalities).slice(0, 20)
       : buildDefaultModalities();
-  const recommendedDaysBack = input.daysBack ?? existing?.daysBack ?? 7;
+  const recommendedDaysBack = normalizeDaysBack(input.daysBack ?? existing?.daysBack ?? 7);
 
   return radarPreferencesSchema.parse({
     keywords,

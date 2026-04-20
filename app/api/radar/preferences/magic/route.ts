@@ -14,6 +14,21 @@ import {
 } from "@/server/services/radar/radar-preference-personalization-service";
 import { searchRadarOpportunities } from "@/server/services/radar/radar-opportunity-service";
 
+const RADAR_DEFAULT_DAYS_BACK = 7;
+
+function normalizeMagicDaysBack(value: unknown) {
+  if (value === "" || value == null) {
+    return RADAR_DEFAULT_DAYS_BACK;
+  }
+
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) {
+    return RADAR_DEFAULT_DAYS_BACK;
+  }
+
+  return Math.min(365, Math.max(1, Math.trunc(parsed)));
+}
+
 const magicPreferencesSchema = z.object({
   cnpj: z.preprocess(
     (value) => (value == null ? "" : String(value)),
@@ -21,8 +36,8 @@ const magicPreferencesSchema = z.object({
   ),
   apply: z.coerce.boolean().default(true),
   daysBack: z.preprocess(
-    (value) => (value === "" || value == null ? undefined : value),
-    z.coerce.number().int().min(1).max(365).optional()
+    normalizeMagicDaysBack,
+    z.number().int().min(1).max(365).default(RADAR_DEFAULT_DAYS_BACK)
   )
 });
 

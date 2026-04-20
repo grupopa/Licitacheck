@@ -1035,6 +1035,7 @@ export function RadarOpportunitiesPanel() {
 
     startApplyingMagicPreferences(async () => {
       try {
+        const requestPreferences = normalizeRadarPreferences(preferences);
         const result = await fetch("/api/radar/preferences/magic", {
           method: "POST",
           headers: {
@@ -1043,7 +1044,7 @@ export function RadarOpportunitiesPanel() {
           body: JSON.stringify({
             cnpj: normalizedInputCnpj,
             apply: true,
-            daysBack: preferences.daysBack
+            daysBack: requestPreferences.daysBack
           })
         });
 

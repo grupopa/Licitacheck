@@ -214,6 +214,7 @@ export function RadarTimeToValueWizard({
     setFeedback(null);
 
     try {
+      const requestPreferences = normalizePreferences(preferences);
       const response = await fetch("/api/radar/preferences/magic", {
         method: "POST",
         headers: {
@@ -222,7 +223,7 @@ export function RadarTimeToValueWizard({
         body: JSON.stringify({
           cnpj: normalized,
           apply: true,
-          daysBack: preferences.daysBack
+          daysBack: requestPreferences.daysBack
         })
       });
       const payload = (await response.json().catch(() => null)) as RadarMagicResponse | null;

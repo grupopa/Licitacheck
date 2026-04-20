@@ -59,4 +59,24 @@ describe("business profile personalization", () => {
     expect(preferences.keywords).toContain("software");
     expect(preferences.keywords).toContain("limpeza predial");
   });
+
+  it("keeps generated keyword preferences inside the radar validation limit", () => {
+    const preferences = buildRadarPreferencesFromBusinessProfile({
+      snapshot: createSnapshot({
+        keywordHints: Array.from({ length: 40 }, (_, index) => `segmento comercial ${index + 1}`)
+      })
+    });
+
+    expect((preferences.keywords ?? "").length).toBeLessThanOrEqual(220);
+    expect(preferences.keywords ?? "").toContain("segmento comercial 1");
+  });
+
+  it("normalizes invalid daysBack before validating generated preferences", () => {
+    const preferences = buildRadarPreferencesFromBusinessProfile({
+      snapshot: createSnapshot(),
+      daysBack: Number.NaN
+    });
+
+    expect(preferences.daysBack).toBe(7);
+  });
 });
