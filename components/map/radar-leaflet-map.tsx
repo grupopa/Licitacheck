@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import L from "leaflet";
 import {
+  Circle,
   CircleMarker,
   MapContainer,
   TileLayer,
@@ -66,12 +67,17 @@ export function RadarLeafletMap({
   cities,
   selectedCityKey,
   onSelectCity,
-  userCenter
+  userCenter,
+  tacticalRadius
 }: {
   cities: RadarLeafletCityPoint[];
   selectedCityKey: string | null;
   onSelectCity: (key: string) => void;
   userCenter?: { lat: number; lng: number } | null;
+  tacticalRadius?: {
+    center: { lat: number; lng: number };
+    radiusKm: number;
+  } | null;
 }) {
   const [tileProviderIndex, setTileProviderIndex] = useState(0);
   const tileErrorCountRef = useRef(0);
@@ -102,6 +108,7 @@ export function RadarLeafletMap({
         cities={cities}
         selectedPoint={selectedPoint}
         userCenter={userCenter ?? null}
+        tacticalRadius={tacticalRadius ?? null}
       />
       <ZoomControl position="topright" />
       <TileLayer
@@ -128,6 +135,42 @@ export function RadarLeafletMap({
           }
         }}
       />
+
+      {tacticalRadius ? (
+        <>
+          <Circle
+            center={[tacticalRadius.center.lat, tacticalRadius.center.lng]}
+            radius={tacticalRadius.radiusKm * 1000}
+            pathOptions={{
+              color: "#2563eb",
+              fillColor: "#3b82f6",
+              fillOpacity: 0.08,
+              opacity: 0.72,
+              weight: 2
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -10]} opacity={1}>
+              <span className="text-xs font-semibold text-slate-900">
+                Raio tatico de {tacticalRadius.radiusKm} km
+              </span>
+            </Tooltip>
+          </Circle>
+          <CircleMarker
+            center={[tacticalRadius.center.lat, tacticalRadius.center.lng]}
+            radius={6}
+            pathOptions={{
+              color: "#ffffff",
+              fillColor: "#2563eb",
+              fillOpacity: 1,
+              weight: 2
+            }}
+          >
+            <Tooltip direction="top" offset={[0, -8]} opacity={1}>
+              <span className="text-xs font-semibold text-slate-900">Centro do raio</span>
+            </Tooltip>
+          </CircleMarker>
+        </>
+      ) : null}
 
       {cities.map((cityPoint) => {
         const isSelected = selectedCityKey === cityPoint.key;
@@ -194,18 +237,49 @@ export function RadarLeafletMap({
 function MapViewportController({
   cities,
   selectedPoint,
-  userCenter
+  userCenter,
+  tacticalRadius
 }: {
   cities: RadarLeafletCityPoint[];
   selectedPoint: RadarLeafletCityPoint | null;
   userCenter: { lat: number; lng: number } | null;
+  tacticalRadius: {
+    center: { lat: number; lng: number };
+    radiusKm: number;
+  } | null;
 }) {
   const map = useMap();
+  const skipNextSelectedFlyRef = useRef(false);
   const boundsKey = useMemo(() => cities.map((item) => item.key).join("|"), [cities]);
   const selectedKey = selectedPoint?.key ?? null;
   const userCenterKey = userCenter ? `${userCenter.lat}:${userCenter.lng}` : null;
+  const radiusKey = tacticalRadius
+    ? `${tacticalRadius.center.lat}:${tacticalRadius.center.lng}:${tacticalRadius.radiusKm}`
+    : null;
 
   useEffect(() => {
+    if (tacticalRadius) {
+      const tacticalBounds = L.circle(
+        [tacticalRadius.center.lat, tacticalRadius.center.lng],
+        {
+          radius: tacticalRadius.radiusKm * 1000
+        }
+      ).getBounds();
+      const bounds = tacticalBounds;
+
+      for (const city of cities) {
+        bounds.extend([city.lat, city.lng]);
+      }
+
+      skipNextSelectedFlyRef.current = true;
+      map.fitBounds(bounds, {
+        animate: true,
+        padding: [32, 32],
+        maxZoom: 9
+      });
+      return;
+    }
+
     if (selectedPoint) {
       return;
     }
@@ -213,10 +287,15 @@ function MapViewportController({
     map.setView(userCenter ? [userCenter.lat, userCenter.lng] : BRAZIL_CENTER, userCenter ? 8 : 4, {
       animate: true
     });
-  }, [boundsKey, map, selectedPoint, userCenterKey, userCenter]);
+  }, [boundsKey, map, radiusKey, selectedPoint, tacticalRadius, userCenterKey, userCenter, cities]);
 
   useEffect(() => {
     if (!selectedPoint) {
+      return;
+    }
+
+    if (skipNextSelectedFlyRef.current) {
+      skipNextSelectedFlyRef.current = false;
       return;
     }
 

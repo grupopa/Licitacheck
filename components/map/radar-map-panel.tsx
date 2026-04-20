@@ -34,6 +34,12 @@ type MapSummary = {
   totalEstimatedValue: number;
   radiusKm: number;
   referenceUf: string | null;
+  referencePoint: {
+    lat: number;
+    lng: number;
+    uf: string | null;
+    city: string | null;
+  } | null;
 };
 
 type MapStatePoint = {
@@ -117,7 +123,8 @@ const defaultResponse: RadarMapResponse = {
     openSoon48h: 0,
     totalEstimatedValue: 0,
     radiusKm: 600,
-    referenceUf: null
+    referenceUf: null,
+    referencePoint: null
   },
   states: [],
   cities: [],
@@ -498,7 +505,12 @@ export function RadarMapPanel() {
                         ? "border-primary/50 bg-primary/10 text-primary"
                         : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
                     )}
-                    onClick={() => setRadiusKm(option)}
+                    onClick={() => {
+                      setRadiusKm(option);
+                      fetchMap({
+                        radiusKm: option
+                      });
+                    }}
                   >
                     {option} km
                   </button>
@@ -519,7 +531,12 @@ export function RadarMapPanel() {
                         ? "border-primary/50 bg-primary/10 text-primary"
                         : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
                     )}
-                    onClick={() => setDaysBack(option)}
+                    onClick={() => {
+                      setDaysBack(option);
+                      fetchMap({
+                        daysBack: option
+                      });
+                    }}
                   >
                     Ult. {option} dias
                   </button>
@@ -615,6 +632,14 @@ export function RadarMapPanel() {
                     selectedCityKey={selectedCityKey}
                     onSelectCity={setSelectedCityKey}
                     userCenter={userLocation}
+                    tacticalRadius={
+                      payload.summary.referencePoint
+                        ? {
+                            center: payload.summary.referencePoint,
+                            radiusKm: payload.summary.radiusKm
+                          }
+                        : null
+                    }
                   />
                   <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm">
                     {visibleCities.length} pontos exibidos
