@@ -144,15 +144,15 @@ internal sealed class BllComprasPortalAdapter : PortalMonitorAdapterBase
     public override int AutoBootstrapPriority => 70;
     public override bool HasMessageSupportEvidence => true;
     public override PortalBootstrapPlan Plan => new(
-        "https://bllcompras.com/Home/Login",
-        "https://bllcompras.com/Proposal/ProposalSearch",
+        "https://bllcompras.com/Process/ProcessSearchPublic?param1=0",
+        "https://bllcompras.com/Process/ProcessSearchPublic?param1=0",
         "BLL",
         "Acessando BLL Compras...",
-        "HAR confirmou login, Participant, SignalR batchscreenhub e endpoints de mensagens do lote/processo.");
+        "Fluxo BLL público: abre ProcessSearchPublic, depois navega para o link cadastrado da compra e converte para o endpoint de mensagens.");
 
     public override void Start(Form1 form, PortalCredential credential)
     {
-        form.StartGenericPortalNavigation(credential, Plan);
+        form.StartBllComprasPortal(credential);
     }
 }
 
@@ -162,14 +162,14 @@ internal sealed class ComprasMgPortalAdapter : PortalMonitorAdapterBase
     public override IReadOnlyCollection<string> Aliases => new[] { "MG", "PORTAL DE COMPRAS MG", "COMPRASMG" };
     public override int AutoBootstrapPriority => 60;
     public override PortalBootstrapPlan Plan => new(
-        "https://www1.compras.mg.gov.br/processocompra/pregao/consulta/consultaPregoes.html",
-        "https://www1.compras.mg.gov.br/processocompra/pregao/consulta/consultaPregoes.html",
+        "https://www1.compras.mg.gov.br/n/procedimentolei14133/consulta/publico",
+        "https://www1.compras.mg.gov.br/n/procedimentolei14133/consulta/publico",
         "CMG",
         "Acessando Compras MG...",
-        "HAR confirmou sessão autenticada e consulta de pregões; histórico de mensagens ainda depende de HAR da sessão interna.");
+        "Fluxo simplificado: o monitor pode abrir diretamente o link manual da licitação na Lei 14.133 e, se houver hCaptcha, reaproveitar a mesma abordagem visual do Compras.gov.");
 
     public override void Start(Form1 form, PortalCredential credential)
     {
-        form.StartGenericPortalNavigation(credential, Plan);
+        form.StartComprasMgPortal(credential);
     }
 }

@@ -40,6 +40,7 @@ public partial class Form1
     private LinkLabel? _lnkMarcarTodosNaoLidos;
     private LinkLabel? _lnkMarcarCompraNaoLida;
     private ToolStripMenuItem? _menuCompra;
+    private ToolStripMenuItem? _menuSuporte;
     private Label? _lblRadarTotal;
     private Panel? _panelRadarHealthA;
     private Panel? _panelRadarHealthB;
@@ -122,6 +123,12 @@ public partial class Form1
             Name = "menuCompra",
             Text = "Compra"
         };
+        _menuSuporte ??= new ToolStripMenuItem
+        {
+            Name = "menuSuporteTecnico",
+            Text = "Suporte tecnico",
+            Alignment = ToolStripItemAlignment.Right
+        };
         menuEmpresas.Click -= menuEmpresas_Click;
         menuEmpresas.Click += menuEmpresas_Click;
         menuUsuarios.Click -= menuPalavraChave_Click;
@@ -132,11 +139,18 @@ public partial class Form1
         menuSair.Click += menuSair_Click;
         _menuCompra.Click -= menuCompra_Click;
         _menuCompra.Click += menuCompra_Click;
+        _menuSuporte.Click -= MenuSuporte_Click;
+        _menuSuporte.Click += MenuSuporte_Click;
 
         if (!menuStripBlue.Items.Contains(_menuCompra))
         {
             menuStripBlue.Items.Insert(Math.Max(0, menuStripBlue.Items.IndexOf(menuSair)), _menuCompra);
         }
+        if (!menuStripBlue.Items.Contains(_menuSuporte))
+        {
+            menuStripBlue.Items.Add(_menuSuporte);
+        }
+        UpdateSupportMenuVisualState();
 
         if (menuStripBlue.Parent != this)
         {
@@ -971,11 +985,11 @@ public partial class Form1
 
         if (string.IsNullOrWhiteSpace(_savedEmpresaCnpj))
         {
-            SetRadarOverlay("Selecione a empresa", "Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.", false);
+            SetRadarOverlay("Aguarde", "O monitor esta coletando notificacoes e montando o historico da empresa selecionada.", false);
             return;
         }
 
-        if (!btnSyncHistory.Enabled || (_radarCompras.Count == 0 && _compraSelecionada == null))
+        if (_radarCompras.Count == 0 && _compraSelecionada == null)
         {
             SetRadarOverlay("Aguarde", "O monitor esta coletando notificacoes e montando o historico da empresa selecionada.", false);
             return;
@@ -1189,6 +1203,11 @@ public partial class Form1
             ShowSupportAccessGate();
             _chkRadarSuporte.Checked = false;
         }
+    }
+
+    private void MenuSuporte_Click(object? sender, EventArgs e)
+    {
+        ShowSupportAccessGate();
     }
 
     private void UpdateRadarHealthIndicators()

@@ -59,6 +59,7 @@ namespace Licitacheck_Robot
             this.cbPortal.Size = new System.Drawing.Size(200, 23);
             this.cbPortal.SelectedIndex = 0;
             this.cbPortal.TabIndex = 1;
+            this.cbPortal.SelectedIndexChanged += new System.EventHandler(this.cbPortal_SelectedIndexChanged);
 
             this.lblCnpj.AutoSize = true;
             this.lblCnpj.Location = new System.Drawing.Point(50, 50);
@@ -77,7 +78,7 @@ namespace Licitacheck_Robot
 
             this.lblUsuario.AutoSize = true;
             this.lblUsuario.Location = new System.Drawing.Point(40, 110);
-            this.lblUsuario.Text = "Usuário:";
+            this.lblUsuario.Text = "Usuário / CPF:";
             this.txtUsuario.Location = new System.Drawing.Point(100, 107);
             this.txtUsuario.Size = new System.Drawing.Size(150, 23);
             this.txtUsuario.TabIndex = 4;

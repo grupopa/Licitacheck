@@ -16,6 +16,7 @@ public partial class FormEmpresas : Form
         _dbPath = dbPath;
         _userTier = userTier;
         InitializeComponent();
+        AtualizarAjudaPortal();
         LoadGrid();
     }
 
@@ -73,6 +74,12 @@ public partial class FormEmpresas : Form
 
         if (string.IsNullOrEmpty(portal) || portal == "Selecione um portal" || string.IsNullOrEmpty(cnpj) || string.IsNullOrEmpty(senha)) {
             MessageBox.Show("Preencha Portal, CNPJ e Senha obrigatórios."); return;
+        }
+        if (string.Equals(portal, "COMPRAS MG", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(usuario))
+        {
+            MessageBox.Show("No portal Compras MG, preencha o campo Usuário / CPF com o CPF de acesso.", "CPF obrigatório", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            txtUsuario.Focus();
+            return;
         }
 
         using (var conn = new SqliteConnection($"Data Source={_dbPath}"))
@@ -144,6 +151,7 @@ public partial class FormEmpresas : Form
              txtSenha.Text = row.Cells["colSenhaOculta"].Value?.ToString();
              txtWhatsApp.Text = row.Cells["colWhatsApp"].Value?.ToString();
              txtPerfil.Text = row.Cells["colPerfil"].Value?.ToString();
+             AtualizarAjudaPortal();
          }
     }
 
@@ -156,5 +164,26 @@ public partial class FormEmpresas : Form
          txtSenha.Text = "";
          txtPerfil.Text = "";
          txtWhatsApp.Text = "";
+         AtualizarAjudaPortal();
+    }
+
+    private void cbPortal_SelectedIndexChanged(object sender, EventArgs e)
+    {
+        AtualizarAjudaPortal();
+    }
+
+    private void AtualizarAjudaPortal()
+    {
+        var portal = cbPortal.Text?.Trim() ?? string.Empty;
+        if (string.Equals(portal, "COMPRAS MG", StringComparison.OrdinalIgnoreCase))
+        {
+            lblUsuario.Text = "CPF / Login:";
+            txtUsuario.PlaceholderText = "Digite o CPF usado no Compras MG";
+        }
+        else
+        {
+            lblUsuario.Text = "Usuário:";
+            txtUsuario.PlaceholderText = "Login, e-mail ou CPF do portal";
+        }
     }
 }
