@@ -33,6 +33,10 @@ import {
   buildProcurementAssistantSystemPrompt,
   type ProcurementChatMode
 } from "@/server/services/chat/prompts/procurement-assistant-prompt";
+import {
+  analyzeDecision,
+  DecisionFinal
+} from "@/src/modules/decision-engine";
 
 const chatAnalysisLogger = logger.child({
   scope: "chat-analysis-service"
@@ -432,12 +436,6 @@ function normalizeDraftType(value: unknown): DraftType {
   return "internal_executive_summary";
 }
 
-function decisionFromRecommendation(value: ChatDecisionRecommendation): ChatParticipationDecision {
-  if (value === "do_not_participate") return "NAO_PARTICIPAR";
-  if (value === "participate_with_caution") return "CAUTELA";
-  return "PARTICIPAR";
-}
-
 function strengthToRisk(strength: ChatArgumentStrength): ChatRiskSeverity {
   if (strength === "strong") return "ALTO";
   if (strength === "weak") return "BAIXO";
@@ -623,7 +621,7 @@ function buildCommonFromPayload(payload: ChatModePayload): {
     return {
       executiveSummary: payload.payload.rationale,
       decisionRationale: payload.payload.rationale,
-      participationDecision: decisionFromRecommendation(payload.payload.recommendation),
+      participationDecision: "CAUTELA",
       requiredDocuments: payload.payload.critical_requirements,
       riskAnalysis: payload.payload.key_risks.map((item) => ({
         title: item,
@@ -652,9 +650,7 @@ function buildCommonFromPayload(payload: ChatModePayload): {
     return {
       executiveSummary: "Mapa de riscos documental, tecnico, juridico e comercial.",
       decisionRationale: "Priorize mitigacao dos riscos de maior severidade.",
-      participationDecision: payload.payload.risks.some((risk) => risk.severity === "ALTO")
-        ? "CAUTELA"
-        : "PARTICIPAR",
+      participationDecision: "CAUTELA",
       requiredDocuments: [],
       riskAnalysis: payload.payload.risks.map((risk) => ({
         title: risk.title,
@@ -669,7 +665,7 @@ function buildCommonFromPayload(payload: ChatModePayload): {
     return {
       executiveSummary: payload.payload.compliance_overview,
       decisionRationale: payload.payload.recommendation,
-      participationDecision: payload.payload.critical_noncompliance.length > 0 ? "CAUTELA" : "PARTICIPAR",
+      participationDecision: "CAUTELA",
       requiredDocuments: [...payload.payload.missing_documents, ...payload.payload.doubtful_documents],
       riskAnalysis: payload.payload.critical_noncompliance.map((item) => ({
         title: item,
@@ -684,11 +680,7 @@ function buildCommonFromPayload(payload: ChatModePayload): {
     return {
       executiveSummary: payload.payload.main_thesis,
       decisionRationale: payload.payload.rationale,
-      participationDecision:
-        payload.payload.recommendation === "appeal" ||
-        payload.payload.recommendation === "request_diligence"
-          ? "CAUTELA"
-          : "PARTICIPAR",
+      participationDecision: "CAUTELA",
       requiredDocuments: payload.payload.potential_irregularities,
       riskAnalysis: payload.payload.strength_of_each_point.map((item) => ({
         title: item.point,
@@ -865,6 +857,49 @@ function normalizeFromModel(input: {
   } satisfies ChatStructuredAnalysis;
 }
 
+function chatDecisionFromDecisionEngine(decision: DecisionFinal): ChatParticipationDecision {
+  if (decision === DecisionFinal.PARTICIPAR) return "PARTICIPAR";
+  if (decision === DecisionFinal.NAO_PARTICIPAR) return "NAO_PARTICIPAR";
+  return "CAUTELA";
+}
+
+async function applyDecisionEngineToChatAnalysis(input: {
+  analysis: ChatStructuredAnalysis;
+  context: ChatAnalysisContext;
+  chunks: RetrievedContextChunk[];
+}) {
+  const decision = await analyzeDecision({
+    sourceType: "oportunidade",
+    rawText: input.chunks.map((chunk) => chunk.content).join("\n\n"),
+    summary: input.analysis.executiveSummary,
+    objectDescription: input.analysis.headline,
+    organName: input.context.agency,
+    deadlines: {
+      session: input.context.sessionDateIso
+    },
+    extractedRequirements: input.analysis.requiredDocuments,
+    extractedDocuments: input.analysis.requiredDocuments,
+    extractedRisks: input.analysis.riskAnalysis.map((risk) =>
+      [risk.title, risk.impact, risk.mitigation].filter(Boolean).join(" - ")
+    ),
+    signals: {
+      hasMarketEvidence: false,
+      sourceNotes: ["chat-analysis-service"]
+    }
+  });
+
+  return {
+    ...input.analysis,
+    participationDecision: chatDecisionFromDecisionEngine(decision.decision),
+    decisionRationale: decision.executiveMessage,
+    recommendations:
+      decision.nextAction.length > 0
+        ? [decision.nextAction, decision.subheadline, ...input.analysis.recommendations].slice(0, 8)
+        : input.analysis.recommendations,
+    confidenceNote: `Decision Engine: ${decision.confidence}/100. ${input.analysis.confidenceNote}`
+  } satisfies ChatStructuredAnalysis;
+}
+
 function buildFallback(input: {
   mode: CanonicalMode;
   context: ChatAnalysisContext;
@@ -884,7 +919,7 @@ function buildFallback(input: {
       ? `Leitura inicial do edital ${input.context.editalNumber}`
       : `Base insuficiente para avaliar ${input.context.editalNumber}`,
     executiveSummary: common.executiveSummary || "NAO LOCALIZADO COM CLAREZA NO EDITAL.",
-    participationDecision: hasEvidence ? common.participationDecision : "CAUTELA",
+    participationDecision: "CAUTELA",
     decisionRationale: common.decisionRationale || "Necessario revisar edital completo antes da decisao.",
     requiredDocuments: common.requiredDocuments,
     riskAnalysis: common.riskAnalysis,
@@ -1038,6 +1073,12 @@ async function executeChatAnalysisWithProviders(input: {
   const startedAt = Date.now();
 
   if (input.chatProviders.length === 0) {
+    const structured = await applyDecisionEngineToChatAnalysis({
+      analysis: input.fallback,
+      context: input.context,
+      chunks: input.chunks
+    });
+
     return {
       provider: "deterministic" as const,
       model: null,
@@ -1046,8 +1087,8 @@ async function executeChatAnalysisWithProviders(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: input.fallback,
-      formattedText: formatStructuredAnalysis(input.fallback)
+      structured,
+      formattedText: formatStructuredAnalysis(structured)
     } satisfies ChatAnalysisResult;
   }
 
@@ -1129,6 +1170,11 @@ async function executeChatAnalysisWithProviders(input: {
       providerWarnings.length > 0
         ? `${providerWarnings.join(" ")} Resposta fallback gerada localmente.`
         : "Falha inesperada em todos os provedores de IA. Resposta fallback gerada localmente.";
+    const structured = await applyDecisionEngineToChatAnalysis({
+      analysis: input.fallback,
+      context: input.context,
+      chunks: input.chunks
+    });
 
     return {
       provider: "deterministic" as const,
@@ -1137,17 +1183,22 @@ async function executeChatAnalysisWithProviders(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: input.fallback,
-      formattedText: formatStructuredAnalysis(input.fallback)
+      structured,
+      formattedText: formatStructuredAnalysis(structured)
     } satisfies ChatAnalysisResult;
   }
 
   try {
     const parsed = parseRawJson(response.content);
-    const structured = normalizeFromModel({
+    const normalized = normalizeFromModel({
       mode: input.mode,
       source: parsed,
       fallback: input.fallback,
+      chunks: input.chunks
+    });
+    const structured = await applyDecisionEngineToChatAnalysis({
+      analysis: normalized,
+      context: input.context,
       chunks: input.chunks
     });
 
@@ -1193,6 +1244,11 @@ async function executeChatAnalysisWithProviders(input: {
       latencyMs: Date.now() - startedAt,
       error
     });
+    const structured = await applyDecisionEngineToChatAnalysis({
+      analysis: input.fallback,
+      context: input.context,
+      chunks: input.chunks
+    });
 
     return {
       provider: "deterministic" as const,
@@ -1201,8 +1257,8 @@ async function executeChatAnalysisWithProviders(input: {
       rawResponse: null,
       attempts: 0,
       latencyMs: null,
-      structured: input.fallback,
-      formattedText: formatStructuredAnalysis(input.fallback)
+      structured,
+      formattedText: formatStructuredAnalysis(structured)
     } satisfies ChatAnalysisResult;
   }
 }

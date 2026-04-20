@@ -22,6 +22,12 @@ import {
   buildOpportunityCoreTokens,
   buildOpportunityMarketTokens
 } from "@/server/services/opportunity/opportunity-market-normalizer";
+import {
+  analyzeDecision,
+  buildDecisionRecommendationText,
+  computeOpportunityCommercialScore,
+  mapDecisionToOpportunityExecutiveStatus
+} from "@/src/modules/decision-engine";
 
 type OpportunityFinding = {
   title: string;
@@ -1226,148 +1232,6 @@ function buildObjectClarificationPoint(
   };
 }
 
-function buildCommercialScore(input: {
-  competitionLevel: OpportunityCompetitionLevel;
-  clarificationPoints: OpportunityFinding[];
-  impugnationPoints: OpportunityFinding[];
-  requirements: ExtractedRequirement[];
-  pricingInsights: PricingInsightResult[];
-  items: OpportunityItemSnapshot[];
-  objectDiagnostics: OpportunityObjectDiagnostics;
-}) {
-  let score = 72;
-
-  switch (input.competitionLevel) {
-    case "HIGH":
-      score -= 12;
-      break;
-    case "MEDIUM":
-      score -= 4;
-      break;
-    case "LOW":
-      score += 6;
-      break;
-    case "MANUAL_REVIEW":
-      score -= 6;
-      break;
-  }
-
-  score -= Math.min(28, input.impugnationPoints.length * 14);
-  score -= Math.min(18, input.clarificationPoints.length * 6);
-  score -= Math.min(12, input.items.filter((item) => item.quantity == null).length * 5);
-
-  const technicalRequirements = input.requirements.filter(
-    (requirement) =>
-      requirement.category === "QUALIFICACAO_TECNICA" ||
-      normalizeSearchText(requirement.title).includes("atestado")
-  );
-
-  if (technicalRequirements.length > 0) {
-    score -= Math.min(12, 4 + technicalRequirements.length * 2);
-  }
-
-  const realPncpInsights = input.pricingInsights.filter((insight) => insight.source === "pncp_api");
-
-  if (realPncpInsights.length > 0) {
-    score += 8;
-  } else {
-    score -= 6;
-  }
-
-  if (realPncpInsights.some((insight) => insight.referenceCount >= 3)) {
-    score += 4;
-  }
-
-  if (realPncpInsights.some((insight) => insight.homologatedReferenceCount >= 2)) {
-    score += 4;
-  }
-
-  if (input.pricingInsights.some((insight) => insight.averageUnitPriceCents != null)) {
-    score += 2;
-  }
-
-  if (input.objectDiagnostics.readabilityLevel === "HIGH") {
-    score += 4;
-  } else if (input.objectDiagnostics.readabilityLevel === "LOW") {
-    score -= 8;
-  } else if (input.objectDiagnostics.clarityScore < 58) {
-    score -= 2;
-  }
-
-  score -= Math.min(8, input.objectDiagnostics.risks.length * 2);
-
-  return Math.max(18, Math.min(96, Math.round(score)));
-}
-
-function buildExecutiveStatus(input: {
-  commercialScore: number;
-  competitionLevel: OpportunityCompetitionLevel;
-  clarificationPoints: OpportunityFinding[];
-  impugnationPoints: OpportunityFinding[];
-  pricingInsights: PricingInsightResult[];
-  items: OpportunityItemSnapshot[];
-  requirements: ExtractedRequirement[];
-}): OpportunityExecutiveStatus {
-  const realPncpInsights = input.pricingInsights.filter((insight) => insight.source === "pncp_api");
-  const missingQuantities = input.items.filter((item) => item.quantity == null).length;
-  const technicalBarrierCount = input.requirements.filter(
-    (requirement) =>
-      requirement.category === "QUALIFICACAO_TECNICA" ||
-      normalizeSearchText(requirement.title).includes("atestado")
-  ).length;
-
-  if (
-    input.commercialScore >= 78 &&
-    input.impugnationPoints.length === 0 &&
-    input.clarificationPoints.length <= 1 &&
-    realPncpInsights.some((insight) => insight.referenceCount >= 2)
-  ) {
-    return "PRIORIZAR";
-  }
-
-  if (
-    input.commercialScore < 50 ||
-    input.impugnationPoints.length >= 2 ||
-    (technicalBarrierCount >= 2 && missingQuantities > 0) ||
-    (realPncpInsights.length === 0 && input.clarificationPoints.length >= 2)
-  ) {
-    return "NAO_PRIORIZAR";
-  }
-
-  return "ENTRAR_COM_CAUTELA";
-}
-
-function buildCommercialRecommendation(input: {
-  executiveStatus: OpportunityExecutiveStatus;
-  commercialScore: number;
-  competitionLevel: OpportunityCompetitionLevel;
-  clarificationPoints: OpportunityFinding[];
-  impugnationPoints: OpportunityFinding[];
-}) {
-  const competitionCue =
-    input.competitionLevel === "HIGH"
-      ? "em ambiente competitivo pressionado"
-      : input.competitionLevel === "MEDIUM"
-        ? "com disputa moderada"
-        : input.competitionLevel === "LOW"
-          ? "com janela comercial relativamente mais controlada"
-          : "ainda com base de mercado incompleta";
-
-  if (input.executiveStatus === "PRIORIZAR") {
-    return `Priorizar entrada ${competitionCue}. A licitacao parece comercialmente aderente, com boa base de mercado para posicionar preco e organizar habilitacao antes da sessao.`;
-  }
-
-  if (input.executiveStatus === "ENTRAR_COM_CAUTELA") {
-    return `Entrar com cautela ${competitionCue}. Vale avancar se o time fechar preco, cronograma e documentacao critica cedo, sem deixar os pontos de esclarecimento crescerem.`;
-  }
-
-  if (input.impugnationPoints.length > 0 || input.clarificationPoints.length > 0) {
-    return "Nao priorizar neste momento. O edital concentra pontos sensiveis de esclarecimento ou impugnacao e pode consumir energia comercial antes mesmo da proposta.";
-  }
-
-  return `Nao priorizar ${competitionCue}. A licitacao ainda carece de base de mercado ou apresenta risco operacional acima do desejavel para mobilizacao imediata.`;
-}
-
 function summarizeCompetition(insights: PricingInsightResult[]) {
   if (insights.length === 0) {
     return {
@@ -1594,24 +1458,60 @@ export class OpportunityAssessmentService {
       return (total ?? 0) + insight.estimatedTotalPriceCents;
     }, 0);
     const hasRealPncpSignals = pricingInsights.some((insight) => insight.source === "pncp_api");
-    const commercialScore = buildCommercialScore({
+    const realPncpInsights = pricingInsights.filter((insight) => insight.source === "pncp_api");
+    const technicalRequirementCount = input.requirements.filter(
+      (requirement) =>
+        requirement.category === "QUALIFICACAO_TECNICA" ||
+        normalizeSearchText(requirement.title).includes("atestado")
+    ).length;
+    const commercialScoreSignal = computeOpportunityCommercialScore({
       competitionLevel: competition.competitionLevel,
-      clarificationPoints,
-      impugnationPoints,
-      requirements: input.requirements,
-      pricingInsights,
-      items,
-      objectDiagnostics
+      clarificationCount: clarificationPoints.length,
+      impugnationCount: impugnationPoints.length,
+      missingQuantityCount: items.filter((item) => item.quantity == null).length,
+      technicalRequirementCount,
+      hasRealMarketEvidence: realPncpInsights.length > 0,
+      hasDenseMarketEvidence: realPncpInsights.some((insight) => insight.referenceCount >= 3),
+      hasHomologatedMarketEvidence: realPncpInsights.some(
+        (insight) => insight.homologatedReferenceCount >= 2
+      ),
+      hasUnitPriceEvidence: pricingInsights.some((insight) => insight.averageUnitPriceCents != null),
+      objectReadabilityLevel: objectDiagnostics.readabilityLevel,
+      objectClarityScore: objectDiagnostics.clarityScore,
+      objectRiskCount: objectDiagnostics.risks.length
     });
-    const executiveStatus = buildExecutiveStatus({
-      commercialScore,
-      competitionLevel: competition.competitionLevel,
-      clarificationPoints,
-      impugnationPoints,
-      pricingInsights,
-      items,
-      requirements: input.requirements
+    const decisionResult = await analyzeDecision({
+      sourceType: "oportunidade",
+      rawText: combinedText,
+      summary: [
+        objectDiagnostics.summary,
+        competition.competitionSummary,
+        buildMarketSourceSummary(pricingInsights)
+      ].join(" "),
+      objectDescription: procurementObject,
+      estimatedValue: estimatedTotalValueCents ? estimatedTotalValueCents / 100 : null,
+      extractedRequirements: input.requirements.map((requirement) =>
+        [requirement.title, requirement.description].filter(Boolean).join(": ")
+      ),
+      extractedDocuments: requiredDocumentHighlights,
+      extractedRisks: [
+        ...objectDiagnostics.risks,
+        ...clarificationPoints.map((point) => point.title),
+        ...impugnationPoints.map((point) => point.title)
+      ],
+      signals: {
+        commercialScore: commercialScoreSignal,
+        clarificationCount: clarificationPoints.length,
+        impugnationCount: impugnationPoints.length,
+        missingQuantityCount: items.filter((item) => item.quantity == null).length,
+        requirementCount: input.requirements.length,
+        competitionLevel: competition.competitionLevel,
+        hasMarketEvidence: realPncpInsights.length > 0,
+        sourceNotes: ["opportunity-assessment-service"]
+      }
     });
+    const executiveStatus = mapDecisionToOpportunityExecutiveStatus(decisionResult.decision);
+    const commercialScore = decisionResult.score.commercialScore ?? decisionResult.score.opportunityScore;
     const strategyActions = buildStrategyActions({
       executiveStatus,
       competitionLevel: competition.competitionLevel,
@@ -1624,13 +1524,7 @@ export class OpportunityAssessmentService {
       ...strategyActions,
       ...objectDiagnostics.recommendedActions
     ]);
-    const commercialRecommendation = buildCommercialRecommendation({
-      executiveStatus,
-      commercialScore,
-      competitionLevel: competition.competitionLevel,
-      clarificationPoints,
-      impugnationPoints
-    });
+    const commercialRecommendation = buildDecisionRecommendationText(decisionResult);
     const pricingPositioningSummary = buildPricingPositioningSummary(pricingInsights);
     const marketSourceSummary = buildMarketSourceSummary(pricingInsights);
     const sectionAnalyses = buildOpportunitySectionAnalyses({
