@@ -1801,43 +1801,6 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
 
-          {aiSearchSummary ? (
-            <div className="rounded-xl border border-blue-300/70 bg-blue-50 px-3 py-2 text-sm text-blue-800">
-              {aiSearchSummary}
-            </div>
-          ) : null}
-
-          {response.personalization?.distanceEnabled ? (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              Base geografica ativa:{" "}
-              {[response.personalization.referenceCity, response.personalization.referenceUf]
-                .filter(Boolean)
-                .join("/") || response.personalization.referenceUf || "UF de referencia"}
-              . Use a ordenacao &quot;Mais proximas da minha base&quot;.
-            </div>
-          ) : null}
-
-          {response.personalization?.fitEnabled ? (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
-              Compatibilidade de perfil ativa com base em CNAE, palavras-chave e preferencias.
-            </div>
-          ) : null}
-
-          {aiSearchSignals.length > 0 ? (
-            <div className="rounded-xl border border-border/70 bg-white px-3 py-2 dark:bg-[#111C31]">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Sinais de relevancia
-              </p>
-              <div className="mt-2 space-y-1">
-                {aiSearchSignals.map((signal, index) => (
-                  <p key={`${signal}-${index}`} className="text-sm text-slate-700">
-                    {signal}
-                  </p>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
           <div className="flex flex-wrap items-center gap-2">
             {visibleQuickPresetTabs.map((tab) => {
               const active = quickPreset === tab.key;
