@@ -2512,7 +2512,18 @@ export async function importRadarOpportunity(input: {
     await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
   }
 
-  await rerunAnalysis(input.userId, analysis.id);
+  try {
+    await rerunAnalysis(input.userId, analysis.id);
+  } catch (error) {
+    radarLogger.error("Radar import analysis rerun failed after analysis creation.", {
+      analysisId: analysis.id,
+      numeroControlePncp: control,
+      error
+    });
+    warnings.push(
+      "Licitacao importada, mas a leitura automatica inicial falhou. Abra a analise e execute o reprocessamento."
+    );
+  }
 
   return {
     analysisId: analysis.id,
