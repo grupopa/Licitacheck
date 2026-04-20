@@ -210,6 +210,17 @@ type RadarSearchSnapshot = {
   modalities: string[];
 };
 
+type PersistedRadarSearchState = RadarSearchSnapshot & {
+  filterMode: FilterMode;
+  page: number;
+};
+
+type PersistedRadarResponseCache = {
+  searchKey: string;
+  savedAt: string;
+  response: RadarSearchResponse;
+};
+
 const RADAR_DEFAULT_DAYS_BACK = 7;
 
 type ImportExperienceStage =
@@ -239,6 +250,8 @@ const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 const REJECTED_STORAGE_KEY = "licitacheck-radar-rejected";
 const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 const VIEW_MODE_STORAGE_KEY = "licitacheck-radar-view-mode";
+const SEARCH_STATE_STORAGE_KEY = "licitacheck-radar-search-state";
+const SEARCH_RESPONSE_STORAGE_KEY = "licitacheck-radar-search-response";
 const radarModalityOptions = [
   "Pregao Eletronico",
   "Pregao Presencial",
@@ -293,6 +306,108 @@ const importExperienceSteps: Array<{
 ];
 const importAiTimeoutMs = 45_000;
 
+function isFilterMode(value: unknown): value is FilterMode {
+  return (
+    value === "estado" ||
+    value === "cidade" ||
+    value === "modalidade" ||
+    value === "top50" ||
+    value === "favoritos" ||
+    value === "preferencias"
+  );
+}
+
+function readStoredString(value: unknown) {
+  return typeof value === "string" ? value : "";
+}
+
+function readStoredStringArray(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function normalizeStoredRadarSearchState(value: unknown): PersistedRadarSearchState | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const data = value as Record<string, unknown>;
+  const filterMode = isFilterMode(data.filterMode) ? data.filterMode : "estado";
+  const page = Number(data.page);
+
+  return {
+    filterMode,
+    page: Number.isFinite(page) && page > 0 ? Math.floor(page) : 1,
+    query: readStoredString(data.query).trim(),
+    uf: readStoredString(data.uf).trim().toUpperCase(),
+    city: readStoredString(data.city).trim(),
+    modality: readStoredString(data.modality).trim(),
+    daysBack: readStoredString(data.daysBack).trim() || String(RADAR_DEFAULT_DAYS_BACK),
+    codigoModoDisputa: readStoredString(data.codigoModoDisputa).trim(),
+    cnpj: readStoredString(data.cnpj).trim(),
+    codigoUnidadeAdministrativa: readStoredString(data.codigoUnidadeAdministrativa).trim(),
+    idUsuario: readStoredString(data.idUsuario).trim(),
+    somenteAbertas: typeof data.somenteAbertas === "boolean" ? data.somenteAbertas : true,
+    ufs: readStoredStringArray(data.ufs)
+      .map((item) => item.trim().toUpperCase())
+      .filter(Boolean),
+    modalities: readStoredStringArray(data.modalities)
+      .map((item) => item.trim())
+      .filter(Boolean)
+  };
+}
+
+function createRadarSearchCacheKey(
+  mode: FilterMode,
+  snapshot: RadarSearchSnapshot,
+  selectedPage: number
+) {
+  return JSON.stringify({
+    mode,
+    page: selectedPage,
+    query: snapshot.query,
+    uf: snapshot.uf,
+    city: snapshot.city,
+    modality: snapshot.modality,
+    daysBack: snapshot.daysBack,
+    codigoModoDisputa: snapshot.codigoModoDisputa,
+    cnpj: snapshot.cnpj,
+    codigoUnidadeAdministrativa: snapshot.codigoUnidadeAdministrativa,
+    idUsuario: snapshot.idUsuario,
+    somenteAbertas: snapshot.somenteAbertas,
+    ufs: snapshot.ufs,
+    modalities: snapshot.modalities
+  });
+}
+
+function normalizeStoredRadarResponseCache(value: unknown): PersistedRadarResponseCache | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const data = value as Record<string, unknown>;
+  const response = data.response as RadarSearchResponse | undefined;
+
+  if (
+    typeof data.searchKey !== "string" ||
+    typeof data.savedAt !== "string" ||
+    !response ||
+    !Array.isArray(response.items) ||
+    typeof response.total !== "number"
+  ) {
+    return null;
+  }
+
+  return {
+    searchKey: data.searchKey,
+    savedAt: data.savedAt,
+    response
+  };
+}
+
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -338,6 +453,9 @@ export function RadarOpportunitiesPanel() {
   } | null>(null);
   const [rotationOffset, setRotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
   const [bootstrapSearchCompleted, setBootstrapSearchCompleted] = useState(false);
+  const [restoredSearchState, setRestoredSearchState] = useState<PersistedRadarSearchState | null>(
+    null
+  );
   const [showCnpjOnboarding, setShowCnpjOnboarding] = useState(false);
   const [showAdvancedControls, setShowAdvancedControls] = useState(false);
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
@@ -524,6 +642,38 @@ export function RadarOpportunitiesPanel() {
       if (rawViewMode === "grid" || rawViewMode === "list") {
         setViewMode(rawViewMode);
       }
+
+      const rawSearchState = window.localStorage.getItem(SEARCH_STATE_STORAGE_KEY);
+      const storedSearchState = rawSearchState
+        ? normalizeStoredRadarSearchState(JSON.parse(rawSearchState))
+        : null;
+
+      if (storedSearchState) {
+        setRestoredSearchState(storedSearchState);
+        setFilterMode(storedSearchState.filterMode);
+        setQuery(storedSearchState.query);
+        setUf(storedSearchState.uf);
+        setCity(storedSearchState.city);
+        setModality(storedSearchState.modality);
+        setPage(storedSearchState.page);
+
+        const rawCachedResponse = window.localStorage.getItem(SEARCH_RESPONSE_STORAGE_KEY);
+        const cachedResponse = rawCachedResponse
+          ? normalizeStoredRadarResponseCache(JSON.parse(rawCachedResponse))
+          : null;
+        const cacheKey = createRadarSearchCacheKey(
+          storedSearchState.filterMode,
+          storedSearchState,
+          storedSearchState.page
+        );
+
+        if (cachedResponse?.searchKey === cacheKey) {
+          setResponse(cachedResponse.response);
+          const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
+          setAiSearchSummary(aiFeedback.summary);
+          setAiSearchSignals(aiFeedback.signals);
+        }
+      }
     } catch {
       // ignore local storage errors
     }
@@ -558,7 +708,13 @@ export function RadarOpportunitiesPanel() {
       setShowCnpjOnboarding(true);
     }
 
-    if (hasSavedPreferenceSignal) {
+    if (restoredSearchState) {
+      setFilterMode(restoredSearchState.filterMode);
+      fetchRadarData(restoredSearchState.page, {
+        ...restoredSearchState,
+        filterMode: restoredSearchState.filterMode
+      });
+    } else if (hasSavedPreferenceSignal) {
       setFilterMode("preferencias");
       fetchRadarData(1, {
         filterMode: "preferencias",
@@ -574,7 +730,13 @@ export function RadarOpportunitiesPanel() {
 
     setBootstrapSearchCompleted(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preferencesLoaded, bootstrapSearchCompleted, hasRegisteredBusinessCnpj, hasSavedPreferenceSignal]);
+  }, [
+    preferencesLoaded,
+    bootstrapSearchCompleted,
+    hasRegisteredBusinessCnpj,
+    hasSavedPreferenceSignal,
+    restoredSearchState
+  ]);
 
   useEffect(() => {
     const shouldSearchCities = filterMode === "cidade" && /^[A-Z]{2}$/.test(uf.trim().toUpperCase());
@@ -719,6 +881,53 @@ export function RadarOpportunitiesPanel() {
     };
   }
 
+  function persistRadarSearchState(
+    mode: FilterMode,
+    snapshot: RadarSearchSnapshot,
+    selectedPage: number
+  ) {
+    if (mode === "favoritos") {
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(
+        SEARCH_STATE_STORAGE_KEY,
+        JSON.stringify({
+          ...snapshot,
+          filterMode: mode,
+          page: selectedPage
+        })
+      );
+    } catch {
+      // ignore local storage errors
+    }
+  }
+
+  function persistRadarSearchResponse(
+    mode: FilterMode,
+    snapshot: RadarSearchSnapshot,
+    selectedPage: number,
+    payload: RadarSearchResponse
+  ) {
+    if (mode === "favoritos") {
+      return;
+    }
+
+    try {
+      window.localStorage.setItem(
+        SEARCH_RESPONSE_STORAGE_KEY,
+        JSON.stringify({
+          searchKey: createRadarSearchCacheKey(mode, snapshot, selectedPage),
+          savedAt: new Date().toISOString(),
+          response: payload
+        })
+      );
+    } catch {
+      // ignore local storage errors
+    }
+  }
+
   function fetchRadarData(
     customPage?: number,
     overrides?: Partial<RadarSearchSnapshot> & { filterMode?: FilterMode }
@@ -732,6 +941,7 @@ export function RadarOpportunitiesPanel() {
     const mode = overrides?.filterMode ?? filterMode;
     const snapshot = buildCurrentSnapshot(mode, overrides);
     const params = new URLSearchParams();
+    persistRadarSearchState(mode, snapshot, selectedPage);
 
     if (snapshot.query) {
       params.set("query", snapshot.query);
@@ -802,6 +1012,7 @@ export function RadarOpportunitiesPanel() {
 
         const payload = (await result.json()) as RadarSearchResponse;
         setResponse(payload);
+        persistRadarSearchResponse(mode, snapshot, selectedPage, payload);
         setRotationOffset(Math.floor(Math.random() * 10_000));
         const aiFeedback = summarizeRadarAiFeedback(payload.ai);
         setAiSearchSummary(aiFeedback.summary);
