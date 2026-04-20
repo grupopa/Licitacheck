@@ -69,6 +69,13 @@ type CityBucket = {
   seenControls: Set<string>;
 };
 
+type MapReferencePoint = {
+  lat: number;
+  lng: number;
+  uf: string | null;
+  city: string | null;
+};
+
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
     return undefined;
@@ -149,22 +156,49 @@ function resolvePointForCity(uf: string, city: string) {
   };
 }
 
-function calculateDistanceToReference(
+function calculateDistanceToStateReference(
   uf: string,
-  referenceUf: string | null
+  referencePoint: MapReferencePoint | null
 ) {
-  if (!referenceUf) {
+  if (!referencePoint) {
     return null;
   }
 
-  const referencePoint = BRAZIL_STATE_CENTERS[referenceUf];
   const statePoint = BRAZIL_STATE_CENTERS[uf];
 
-  if (!referencePoint || !statePoint) {
+  if (!statePoint) {
     return null;
   }
 
   return haversineDistanceKm(referencePoint, statePoint);
+}
+
+function resolveMapReferencePoint(input: z.infer<typeof querySchema>): MapReferencePoint | null {
+  const referenceUf = input.uf ?? null;
+  if (!referenceUf) {
+    return null;
+  }
+
+  const city = input.city?.trim() || null;
+  const cityPoint = city
+    ? resolveMunicipalityCoordinates({
+        uf: referenceUf,
+        city,
+        codigoIbge: null
+      })
+    : null;
+  const statePoint = BRAZIL_STATE_CENTERS[referenceUf] ?? null;
+  const point = cityPoint ?? statePoint;
+  if (!point) {
+    return null;
+  }
+
+  return {
+    lat: point.lat,
+    lng: point.lng,
+    uf: referenceUf,
+    city
+  };
 }
 
 function resolveScopedUfs(input: z.infer<typeof querySchema>) {
@@ -172,18 +206,19 @@ function resolveScopedUfs(input: z.infer<typeof querySchema>) {
     return null;
   }
 
-  const referencePoint = BRAZIL_STATE_CENTERS[input.uf];
+  const referencePoint = resolveMapReferencePoint(input);
   if (!referencePoint) {
     return [input.uf];
   }
 
+  const stateScopeBufferKm = input.city ? 450 : 0;
   const scoped = BRAZIL_STATES.map((state) => state.uf).filter((uf) => {
     const currentPoint = BRAZIL_STATE_CENTERS[uf];
     if (!currentPoint) {
       return false;
     }
 
-    return haversineDistanceKm(referencePoint, currentPoint) <= input.radiusKm;
+    return haversineDistanceKm(referencePoint, currentPoint) <= input.radiusKm + stateScopeBufferKm;
   });
 
   if (!scoped.includes(input.uf)) {
@@ -220,7 +255,7 @@ function buildRadarMapWhere(input: z.infer<typeof querySchema>) {
     });
   }
 
-  if (input.city) {
+  if (input.city && !input.uf) {
     whereClauses.push({
       cityNormalized: {
         contains: normalizeText(input.city)
@@ -284,6 +319,7 @@ function aggregateMapData(
   totalAvailable: number
 ) {
   const referenceUf = input.uf ?? null;
+  const referencePoint = resolveMapReferencePoint(input);
   const cityBuckets = new Map<string, CityBucket>();
   const nowTimestamp = Date.now();
   const soonLimitTimestamp = nowTimestamp + 1000 * 60 * 60 * 48;
@@ -298,11 +334,6 @@ function aggregateMapData(
       continue;
     }
 
-    const distanceToReferenceKm = calculateDistanceToReference(uf, referenceUf);
-    if (distanceToReferenceKm != null && distanceToReferenceKm > input.radiusKm) {
-      continue;
-    }
-
     const city = (row.city ?? "").trim() || `Capital ${uf}`;
     const point =
       resolveMunicipalityCoordinates({
@@ -311,6 +342,13 @@ function aggregateMapData(
         codigoIbge: row.codigoIbge
       }) ?? resolvePointForCity(uf, city);
     if (!point) {
+      continue;
+    }
+
+    const distanceToReferenceKm = referencePoint
+      ? haversineDistanceKm(referencePoint, point)
+      : null;
+    if (distanceToReferenceKm != null && distanceToReferenceKm > input.radiusKm) {
       continue;
     }
 
@@ -454,7 +492,12 @@ function aggregateMapData(
         lng: city.lng,
         x: projected.x,
         y: projected.y,
-        distanceToReferenceKm: calculateDistanceToReference(city.uf, referenceUf)
+        distanceToReferenceKm: referencePoint
+          ? haversineDistanceKm(referencePoint, {
+              lat: city.lat,
+              lng: city.lng
+            })
+          : null
       };
     })
     .sort((left, right) => right.count - left.count || right.totalEstimatedValue - left.totalEstimatedValue);
@@ -476,7 +519,7 @@ function aggregateMapData(
         lng: center?.lng ?? null,
         x: projected.x,
         y: projected.y,
-        distanceToReferenceKm: calculateDistanceToReference(state.uf, referenceUf)
+        distanceToReferenceKm: calculateDistanceToStateReference(state.uf, referencePoint)
       };
     })
     .sort((left, right) => right.count - left.count);
@@ -484,14 +527,15 @@ function aggregateMapData(
   return {
     generatedAt: new Date().toISOString(),
     summary: {
-      totalOpportunities: totalAvailable,
+      totalOpportunities: referencePoint ? totalCount : totalAvailable,
       sampledOpportunities: totalCount,
       totalCities: cities.length,
       totalStates: states.length,
       openSoon48h,
       totalEstimatedValue: Number(totalEstimatedValue.toFixed(2)),
       radiusKm: input.radiusKm,
-      referenceUf
+      referenceUf,
+      referencePoint
     },
     states,
     cities,
