@@ -22,9 +22,7 @@ function unique(values: string[]) {
   return output;
 }
 
-function getCurrentMonthLookbackDays() {
-  return Math.max(1, new Date().getDate() - 1);
-}
+const RADAR_DEFAULT_DAYS_BACK = 7;
 
 export async function GET(request: Request) {
   try {
@@ -61,7 +59,7 @@ export async function GET(request: Request) {
           ufs: preference?.ufs ?? [],
           modalities: preference?.modalities ?? [],
           city: preference?.city ?? "",
-          daysBack: preference?.daysBack ?? getCurrentMonthLookbackDays()
+          daysBack: preference?.daysBack ?? RADAR_DEFAULT_DAYS_BACK
         },
         businessProfile: businessProfile
           ? {

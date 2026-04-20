@@ -87,7 +87,7 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
     existing?.modalities && existing.modalities.length > 0
       ? unique(existing.modalities).slice(0, 20)
       : buildDefaultModalities();
-  const recommendedDaysBack = input.daysBack ?? existing?.daysBack ?? 180;
+  const recommendedDaysBack = input.daysBack ?? existing?.daysBack ?? 7;
 
   return radarPreferencesSchema.parse({
     keywords,

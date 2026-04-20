@@ -210,11 +210,7 @@ type RadarSearchSnapshot = {
   modalities: string[];
 };
 
-function getCurrentMonthLookbackDays() {
-  return Math.max(1, new Date().getDate() - 1);
-}
-
-const RADAR_DEFAULT_DAYS_BACK = getCurrentMonthLookbackDays();
+const RADAR_DEFAULT_DAYS_BACK = 7;
 
 type ImportExperienceStage =
   | "importing"
@@ -1142,10 +1138,21 @@ export function RadarOpportunitiesPanel() {
           return;
         }
 
-        const payload = (await result.json()) as { analysisId: string };
+        const payload = (await result.json()) as { analysisId: string; asyncProcessing?: boolean };
         setImportExperience((current) =>
           current?.control === control ? { ...current, stage: "preparing" } : current
         );
+
+        if (payload.asyncProcessing) {
+          setImportExperience((current) =>
+            current?.control === control ? { ...current, stage: "success" } : current
+          );
+          await pause(240);
+          router.push(`/opportunities/${payload.analysisId}`);
+          router.refresh();
+          return;
+        }
+
         setImportExperience((current) =>
           current?.control === control ? { ...current, stage: "generating" } : current
         );

@@ -38,6 +38,8 @@ type RadarDecisionHistoryContext = {
   topModalities: string[];
   topAgencies: string[];
   topicTokens: string[];
+  positiveTopicTokens: string[];
+  negativeTopicTokens: string[];
   positiveEngagementRate: number | null;
   sampleSize: number;
   hasSignals: boolean;
@@ -203,6 +205,8 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
       topModalities: [],
       topAgencies: [],
       topicTokens: [],
+      positiveTopicTokens: [],
+      negativeTopicTokens: [],
       positiveEngagementRate: null,
       sampleSize: 0,
       hasSignals: false
@@ -277,6 +281,8 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
     const modalityCounter = new Map<string, number>();
     const agencyCounter = new Map<string, number>();
     const topicCounter = new Map<string, number>();
+    const positiveTopicCounter = new Map<string, number>();
+    const negativeTopicCounter = new Map<string, number>();
     let positiveCount = 0;
     let negativeCount = 0;
 
@@ -323,8 +329,14 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
       const stage = analysis.opportunityPipelineStage ?? "";
       if (positivePipelineStages.has(stage)) {
         positiveCount += 1;
+        for (const token of contentTokens) {
+          positiveTopicCounter.set(token, (positiveTopicCounter.get(token) ?? 0) + 1);
+        }
       } else if (negativePipelineStages.has(stage)) {
         negativeCount += 1;
+        for (const token of contentTokens) {
+          negativeTopicCounter.set(token, (negativeTopicCounter.get(token) ?? 0) + 1);
+        }
       }
     }
 
@@ -336,6 +348,8 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
     const topModalities = pickTopValues(modalityCounter, 8);
     const topAgencies = pickTopValues(agencyCounter, 10);
     const topicTokens = pickTopValues(topicCounter, 18);
+    const positiveTopicTokens = pickTopValues(positiveTopicCounter, 14);
+    const negativeTopicTokens = pickTopValues(negativeTopicCounter, 14);
     const sampleSize = logs.length + analyses.length;
     const hasSignals =
       topUfs.length > 0 ||
@@ -350,6 +364,8 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
       topModalities,
       topAgencies,
       topicTokens,
+      positiveTopicTokens,
+      negativeTopicTokens,
       positiveEngagementRate,
       sampleSize,
       hasSignals
@@ -421,6 +437,20 @@ function evaluateRadarOpportunityHistorySignal(input: {
   }
 
   const searchable = normalizeRadarLooseText(`${input.caseName ?? ""} ${input.objectSummary ?? ""}`);
+  const positiveTopicMatches = context.positiveTopicTokens.filter((token) => searchable.includes(token));
+  const negativeTopicMatches = context.negativeTopicTokens.filter((token) => searchable.includes(token));
+  if (positiveTopicMatches.length > 0) {
+    score += 0.14;
+    matchedSignals += 1;
+    reasons.push(`Tema com avanço anterior: ${positiveTopicMatches.slice(0, 2).join(", ")}.`);
+  }
+
+  if (negativeTopicMatches.length > 0) {
+    score -= 0.12;
+    matchedSignals += 1;
+    reasons.push(`Tema já descartado antes: ${negativeTopicMatches.slice(0, 2).join(", ")}.`);
+  }
+
   const topicMatches = context.topicTokens.filter((token) => searchable.includes(token));
   if (topicMatches.length > 0) {
     score += 0.1;
@@ -468,6 +498,7 @@ export async function resolveRadarPersonalizationContext(
       select: {
         keywordHints: true,
         cnpj: true,
+        additionalCnpjs: true,
         primaryCnaeDescription: true,
         secondaryCnaeDescriptions: true
       }
@@ -477,6 +508,14 @@ export async function resolveRadarPersonalizationContext(
   const businessLocationSnapshot = businessHints?.cnpj
     ? await resolveBusinessProfileSnapshotByCnpj(businessHints.cnpj).catch(() => null)
     : null;
+  const additionalBusinessSnapshots = await Promise.all(
+    (businessHints?.additionalCnpjs ?? []).map((cnpj) =>
+      resolveBusinessProfileSnapshotByCnpj(cnpj).catch(() => null)
+    )
+  );
+  const validAdditionalBusinessSnapshots = additionalBusinessSnapshots.filter(
+    (snapshot): snapshot is NonNullable<typeof snapshot> => Boolean(snapshot)
+  );
 
   const reference = resolveReferenceGeo({
     effectivePayload: input.effectivePayload,
@@ -490,14 +529,25 @@ export async function resolveRadarPersonalizationContext(
   });
   const fitContext = buildRadarOpportunityFitContext({
     preferenceKeywords: preference?.keywords ?? null,
-    keywordHints: businessHints?.keywordHints ?? [],
-    primaryCnaeDescription: businessHints?.primaryCnaeDescription ?? null,
-    secondaryCnaeDescriptions: businessHints?.secondaryCnaeDescriptions ?? [],
+    keywordHints: [
+      ...(businessHints?.keywordHints ?? []),
+      ...validAdditionalBusinessSnapshots.flatMap((snapshot) => snapshot.keywordHints)
+    ],
+    primaryCnaeDescription: [
+      businessHints?.primaryCnaeDescription ?? null,
+      ...validAdditionalBusinessSnapshots.map((snapshot) => snapshot.primaryCnaeDescription)
+    ]
+      .filter((value): value is string => Boolean(value))
+      .join(" "),
+    secondaryCnaeDescriptions: [
+      ...(businessHints?.secondaryCnaeDescriptions ?? []),
+      ...validAdditionalBusinessSnapshots.flatMap((snapshot) => snapshot.secondaryCnaeDescriptions)
+    ],
     ufs: preference?.ufs ?? [],
     city: preference?.city ?? null,
     modalities: preference?.modalities ?? []
   });
-  const daysBack = clampInt(preference?.daysBack, 1, 365, 45);
+  const daysBack = clampInt(preference?.daysBack, 1, 365, 7);
 
   return {
     referencePoint: reference.point,

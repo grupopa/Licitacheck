@@ -20,6 +20,7 @@ import {
 } from "@/server/services/radar/radar-opportunity-fit-service";
 import { createRadarSearchLog } from "@/server/services/radar/radar-search-log-service";
 import {
+  prefetchTopRadarOpportunities,
   searchRadarOpportunities,
   type RadarSearchSource
 } from "@/server/services/radar/radar-opportunity-service";
@@ -41,9 +42,7 @@ function parseBooleanQuery(value: string | null) {
   return undefined;
 }
 
-function getCurrentMonthLookbackDays() {
-  return Math.max(1, new Date().getDate() - 1);
-}
+const RADAR_DEFAULT_DAYS_BACK = 7;
 
 function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
   const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
@@ -228,7 +227,7 @@ export async function GET(request: Request) {
         searchParams.get("codigoUnidadeAdministrativa") ?? undefined,
       idUsuario: searchParams.get("idUsuario") ?? undefined,
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
-      daysBack: searchParams.get("daysBack") ?? String(getCurrentMonthLookbackDays()),
+      daysBack: searchParams.get("daysBack") ?? String(RADAR_DEFAULT_DAYS_BACK),
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined
     });
@@ -416,6 +415,15 @@ export async function GET(request: Request) {
         }
       }
     };
+
+    void Promise.resolve()
+      .then(() =>
+        prefetchTopRadarOpportunities({
+          items: orderedResponseItems,
+          limit: 8
+        })
+      )
+      .catch(() => undefined);
 
     void createRadarSearchLog({
       userId,
