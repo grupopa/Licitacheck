@@ -5,6 +5,7 @@ import type {
   ComplianceStatus,
   DocumentCategory,
   ExtractedRequirement,
+  EditalParsedDocument,
   GeneratedReport,
   OpportunityAssessment,
   PublicSourceCheck,
@@ -23,6 +24,7 @@ export type AnalysisDetail = Analysis & {
   uploadedDocuments: UploadedDocument[];
   extractedRequirements: RequirementWithMatch[];
   generatedReports: GeneratedReport[];
+  editalParsedDocuments?: EditalParsedDocument[];
 };
 
 export type DashboardSnapshot = {

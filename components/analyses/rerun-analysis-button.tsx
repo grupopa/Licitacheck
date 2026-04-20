@@ -12,6 +12,7 @@ type RerunAnalysisButtonProps = {
   idleLabel?: string;
   pendingLabel?: string;
   errorClassName?: string;
+  endpoint?: "rerun" | "reextract";
 } & Omit<ButtonProps, "children" | "onClick">;
 
 export function RerunAnalysisButton({
@@ -20,6 +21,7 @@ export function RerunAnalysisButton({
   pendingLabel = "Reprocessando...",
   className,
   errorClassName,
+  endpoint = "rerun",
   ...buttonProps
 }: RerunAnalysisButtonProps) {
   const router = useRouter();
@@ -31,7 +33,7 @@ export function RerunAnalysisButton({
       setError(null);
 
       try {
-        const response = await fetch(`/api/analyses/${analysisId}/rerun`, {
+        const response = await fetch(`/api/analyses/${analysisId}/${endpoint}`, {
           method: "POST"
         });
 
@@ -66,5 +68,16 @@ export function RerunAnalysisButton({
         <p className={cn("text-xs text-destructive", errorClassName)}>{error}</p>
       ) : null}
     </div>
+  );
+}
+
+export function ReextractDocumentButton(props: Omit<RerunAnalysisButtonProps, "endpoint">) {
+  return (
+    <RerunAnalysisButton
+      {...props}
+      endpoint="reextract"
+      idleLabel={props.idleLabel ?? "Reextrair documento"}
+      pendingLabel={props.pendingLabel ?? "Reextraindo..."}
+    />
   );
 }

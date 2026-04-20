@@ -281,6 +281,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
       aiInsight: report.contentSnapshot
         ? readAiInsightFromSnapshot(report.contentSnapshot)
         : null
-    }))
+    })),
+    parsedDocument: detail.editalParsedDocuments?.[0]?.parsedDocumentJson ?? null
   };
 }

@@ -211,4 +211,5 @@ export type AnalysisDetailView = {
   uploadedDocuments: UploadedDocumentView[];
   extractedRequirements: ExtractedRequirementView[];
   generatedReports: GeneratedReportView[];
+  parsedDocument: unknown | null;
 };
