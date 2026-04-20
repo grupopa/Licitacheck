@@ -276,6 +276,51 @@ export const adminManagedPageUpdateSchema = z.object({
   isPublished: z.boolean()
 });
 
+const editableInternalTextSchema = z.string().trim().min(1).max(500);
+
+export const adminInternalContentUpdateSchema = z.object({
+  onboarding: z.object({
+    eyebrow: editableInternalTextSchema,
+    title: editableInternalTextSchema,
+    essentialDescription: editableInternalTextSchema,
+    advancedDescription: editableInternalTextSchema,
+    activationEssentialTitle: editableInternalTextSchema,
+    activationAdvancedTitle: editableInternalTextSchema,
+    activationEssentialSubtitle: editableInternalTextSchema,
+    activationAdvancedSubtitle: editableInternalTextSchema,
+    showActivation: z.boolean(),
+    checklistTitle: editableInternalTextSchema,
+    checklistEssentialSubtitle: editableInternalTextSchema,
+    checklistAdvancedSubtitle: editableInternalTextSchema,
+    showChecklist: z.boolean(),
+    nextActionTitle: editableInternalTextSchema,
+    nextActionSubtitle: editableInternalTextSchema,
+    nextActionFooter: editableInternalTextSchema,
+    showNextAction: z.boolean()
+  }),
+  sidebar: z.object({
+    operationLabel: editableInternalTextSchema,
+    accountLabel: editableInternalTextSchema,
+    dashboardLabel: editableInternalTextSchema,
+    radarLabel: editableInternalTextSchema,
+    mapLabel: editableInternalTextSchema,
+    monitoringLabel: editableInternalTextSchema,
+    competitorLabel: editableInternalTextSchema,
+    qualificationLabel: editableInternalTextSchema,
+    pipelineLabel: editableInternalTextSchema,
+    biddingLabel: editableInternalTextSchema,
+    reportsLabel: editableInternalTextSchema,
+    toolsLabel: editableInternalTextSchema,
+    adminLabel: editableInternalTextSchema,
+    privacyLabel: editableInternalTextSchema,
+    settingsLabel: editableInternalTextSchema,
+    plansLabel: editableInternalTextSchema,
+    footerTitle: editableInternalTextSchema,
+    footerText: editableInternalTextSchema,
+    showFooter: z.boolean()
+  })
+});
+
 export const adminUpdatePortalUserPermissionsSchema = z.object({
   permissions: z.array(adminPermissionSchema).min(1).max(ADMIN_PERMISSION_VALUES.length)
 });

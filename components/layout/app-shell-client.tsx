@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { WorkspaceVisualEditor } from "@/components/layout/workspace-visual-editor";
 import { AdminControlShell } from "@/components/admin/admin-control-shell";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
+import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade", "/admin-login"]);
 const WORKSPACE_THEME_STORAGE_KEY = "licitacheck:workspace-theme";
@@ -61,7 +63,8 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
 
 export function AppShellClient({
   children,
-  user
+  user,
+  internalContent
 }: {
   children: React.ReactNode;
   user: {
@@ -74,6 +77,7 @@ export function AppShellClient({
     adminPermissions?: AdminPermissionKey[];
     isSuperAdmin?: boolean;
   } | null;
+  internalContent: InternalContentPayload;
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
@@ -141,6 +145,7 @@ export function AppShellClient({
           planName={user.planName}
           planKey={user.planKey}
           theme={theme}
+          copy={internalContent.sidebar}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader
@@ -156,6 +161,7 @@ export function AppShellClient({
             }}
           />
           <main className="flex-1 overflow-x-hidden print:p-0">{children}</main>
+          <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
         </div>
       </div>
     </div>
