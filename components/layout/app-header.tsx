@@ -35,6 +35,7 @@ export function AppHeader({
   const competitorRequirement = getWorkspaceModuleRequirement(planKey, "COMPETITOR_ANALYSIS");
   const isEssentialView = !competitorRequirement.allowed;
   const isDark = theme === "dark";
+  const hasPageHeading = Boolean(pageTitle || pageEyebrow || pageDescription);
 
   return (
     <header
@@ -43,16 +44,23 @@ export function AppHeader({
         isDark ? "border-[#1E2A44] bg-[#0A1324]/95" : "border-[#E5E7EB] bg-white/95"
       )}
     >
-      <div className="flex min-h-[74px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:justify-between lg:px-6">
-        <div className="min-w-0">
-          <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
-            {pageEyebrow ?? "Operacao"}
-          </p>
-          <h1 className={cn("text-xl font-semibold", isDark ? "text-[#E2E8F0]" : "text-[#0B0F1A]")}>{pageTitle ?? "Workspace"}</h1>
-          {pageDescription ? (
-            <p className={cn("mt-1 text-sm leading-6", isDark ? "text-[#94A3B8]" : "text-[#475467]")}>{pageDescription}</p>
-          ) : null}
-        </div>
+      <div
+        className={cn(
+          "flex min-h-[74px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:px-6",
+          hasPageHeading ? "lg:justify-between" : "lg:justify-end"
+        )}
+      >
+        {hasPageHeading ? (
+          <div className="min-w-0">
+            <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
+              {pageEyebrow ?? "Operacao"}
+            </p>
+            <h1 className={cn("text-xl font-semibold", isDark ? "text-[#E2E8F0]" : "text-[#0B0F1A]")}>{pageTitle ?? "Workspace"}</h1>
+            {pageDescription ? (
+              <p className={cn("mt-1 text-sm leading-6", isDark ? "text-[#94A3B8]" : "text-[#475467]")}>{pageDescription}</p>
+            ) : null}
+          </div>
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
           <div

@@ -20,20 +20,15 @@ function isPublicPath(pathname: string) {
 }
 
 type PageHeaderMeta = {
-  title: string;
+  title?: string;
   eyebrow?: string;
   description?: string;
 };
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
-  if (pathname === "/dashboard") return { title: "Dashboard" };
+  if (pathname === "/dashboard") return {};
   if (pathname === "/radar") {
-    return {
-      eyebrow: "Radar de licitacoes",
-      title: "Radar de licitacoes",
-      description:
-        "Filtre por estado, cidade, modalidade e palavra-chave para priorizar licitacoes com rapidez."
-    };
+    return {};
   }
   if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitacao" };
   if (pathname === "/mapa") return { title: "Mapa de licitacoes" };
@@ -45,7 +40,7 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/opportunities/bidding" || pathname.startsWith("/opportunities/bidding/")) {
     return { title: "Lances automaticos" };
   }
-  if (pathname === "/opportunities") return { title: "Pipeline" };
+  if (pathname === "/opportunities") return {};
   if (pathname.startsWith("/opportunities/")) return { title: "Analise de licitacao" };
   if (pathname === "/ferramentas/habilitacao" || pathname.startsWith("/ferramentas/habilitacao/")) {
     return { title: "Centro de habilitacao" };

@@ -1,7 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
 import {
-  ArrowRight,
   CheckCircle2,
   AlertTriangle
 } from "lucide-react";
@@ -12,15 +11,11 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import {
   MetricCard,
   SectionCard,
-  WorkspaceHeader,
   WorkspacePage
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getAnalysisDetailPath } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
-import {
-  canAccessWorkspaceModule
-} from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import {
   getDashboardSnapshot,
@@ -35,10 +30,6 @@ export default async function DashboardPage() {
     getDashboardSnapshot(user.id).catch(() => null),
     listOpportunityAnalyses(user.id).catch(() => null)
   ]);
-  const canAccessCompetitor = canAccessWorkspaceModule(
-    user.subscription.plan.key,
-    "COMPETITOR_ANALYSIS"
-  );
 
   if (!snapshot || !opportunityAnalyses) {
     return <DatabaseUnavailableState />;
@@ -46,8 +37,6 @@ export default async function DashboardPage() {
 
   const pendingAnalyses = snapshot.pendingReviews;
   const highRiskItems = opportunityAnalyses.filter((a) => a.overallRisk === "HIGH").length;
-  const primaryActionHref = (canAccessCompetitor ? "/analyses/new" : "/opportunities/new") as Route;
-  const primaryActionLabel = canAccessCompetitor ? "Nova análise" : "Nova licitacao";
 
   const actionQueue = opportunityAnalyses
     .filter(
@@ -60,20 +49,6 @@ export default async function DashboardPage() {
 
   return (
     <WorkspacePage>
-      <WorkspaceHeader
-        eyebrow="Decisão operacional"
-        title="O que exige atenção agora"
-        description="Painel reduzido para priorizar o que entrar, o que revisar e o que precisa de decisão agora."
-        actions={
-          <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
-            <Link href={primaryActionHref} className="gap-2">
-              {primaryActionLabel}
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        }
-      />
-
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
           label="Decisoes pendentes"
