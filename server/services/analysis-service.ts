@@ -4,6 +4,7 @@ import type {
   DocumentCategory,
   OpportunityPipelineStage,
   Prisma,
+  RequirementCategory,
   UploadedDocument
 } from "@prisma/client";
 
@@ -19,6 +20,12 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
+import {
+  parseDocumentStructure,
+  type ParsedDocument
+} from "@/server/services/parser/parse-document";
+import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
 import {
   countAnalysesInCurrentPeriod,
   ensureUserSubscription
@@ -82,6 +89,12 @@ const detailInclude = {
     orderBy: {
       createdAt: "desc" as const
     }
+  },
+  editalParsedDocuments: {
+    orderBy: {
+      frozenAt: "desc" as const
+    },
+    take: 1
   }
 } satisfies Prisma.AnalysisInclude;
 
@@ -115,6 +128,8 @@ type PreparedIncomingUpload = {
   extraction: Awaited<ReturnType<typeof extractTextFromFile>>;
   classification: ReturnType<typeof classifyDocument>;
 };
+
+type ReprocessMode = "analysis_only" | "reextract_document";
 
 async function mapWithConcurrency<TInput, TOutput>(
   items: readonly TInput[],
@@ -524,6 +539,19 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
         })
       });
 
+      if (item.bucket === "EDITAL") {
+        await prisma.editalFile.create({
+          data: {
+            analysisId: analysis.id,
+            uploadedDocumentId: createdDocument.id,
+            originalName: item.file.name,
+            storagePath: savedFile.storagePath,
+            mimeType: item.mimeType,
+            fileSizeBytes: item.buffer.byteLength
+          }
+        });
+      }
+
       await upsertDocumentChunks({
         analysisId: analysis.id,
         uploadedDocumentId: createdDocument.id,
@@ -838,6 +866,19 @@ export async function uploadDocuments(input: {
               maxAttempts: documentIngestionQueueMaxAttempts
             }
           });
+
+          if (input.bucket === "EDITAL") {
+            await tx.editalFile.create({
+              data: {
+                analysisId: input.analysisId,
+                uploadedDocumentId: document.id,
+                originalName: item.safeOriginalName,
+                storagePath: savedFile.storagePath,
+                mimeType: item.mimeType,
+                fileSizeBytes: item.buffer.byteLength
+              }
+            });
+          }
 
           return document;
         });
@@ -1630,10 +1671,212 @@ export async function updateRequirement(input: {
   await rerunAnalysis(input.userId, input.analysisId);
 }
 
-export async function rerunAnalysis(userId: string, analysisId: string) {
+function readParsedDocumentJson(value: Prisma.JsonValue): ParsedDocument | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const candidate = value as Partial<ParsedDocument>;
+
+  if (!candidate.documentId || !candidate.fields || !candidate.provider) {
+    return null;
+  }
+
+  return candidate as ParsedDocument;
+}
+
+function getParsedFieldString(parsedDocument: ParsedDocument, key: keyof ParsedDocument["fields"]) {
+  const field = parsedDocument.fields[key];
+
+  if (!field || field.status !== "extracted" || field.normalizedValue == null) {
+    return null;
+  }
+
+  return String(field.normalizedValue).trim() || null;
+}
+
+function getParsedFieldDisplay(parsedDocument: ParsedDocument, key: keyof ParsedDocument["fields"]) {
+  const field = parsedDocument.fields[key];
+
+  if (!field || field.status !== "extracted") {
+    return null;
+  }
+
+  return field.displayValue.trim() || null;
+}
+
+function parseFrozenDate(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+async function ensureFrozenParsedDocument(input: {
+  analysisId: string;
+  uploadedDocuments: UploadedDocument[];
+  mode: ReprocessMode;
+}) {
+  const editalDocument = input.uploadedDocuments
+    .filter((document) => document.bucket === "EDITAL")
+    .sort((left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime())[0];
+
+  if (!editalDocument) {
+    return null;
+  }
+
+  if (input.mode === "analysis_only") {
+    const existing = await prisma.editalParsedDocument.findFirst({
+      where: {
+        uploadedDocumentId: editalDocument.id
+      },
+      orderBy: {
+        version: "desc"
+      }
+    });
+
+    if (existing) {
+      return {
+        record: existing,
+        parsedDocument: readParsedDocumentJson(existing.parsedDocumentJson),
+        reused: true
+      };
+    }
+  }
+
+  const buffer = await fileStorage.read(editalDocument.storagePath);
+  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(
+    editalDocument.originalName,
+    editalDocument.mimeType
+  );
+  assertUploadBufferAllowed(editalDocument.originalName, mimeType, buffer);
+
+  const structure = await extractTextFromPDF({
+    documentId: editalDocument.id,
+    buffer,
+    fileSizeBytes: editalDocument.fileSizeBytes
+  });
+  const parsedDocument = parseDocumentStructure({
+    documentId: editalDocument.id,
+    structure
+  });
+  const latest = await prisma.editalParsedDocument.findFirst({
+    where: {
+      uploadedDocumentId: editalDocument.id
+    },
+    orderBy: {
+      version: "desc"
+    },
+    select: {
+      version: true
+    }
+  });
+  const version = (latest?.version ?? 0) + 1;
+  const rawExtraction = await prisma.editalRawExtraction.create({
+    data: {
+      analysisId: input.analysisId,
+      uploadedDocumentId: editalDocument.id,
+      provider: structure.provider,
+      providerRequestId: structure.providerRequestId,
+      durationMs: null,
+      rawResponse: toPrismaJsonValue({
+        rawText: structure.rawText,
+        normalizedText: structure.normalizedText,
+        pages: structure.pages,
+        quality: structure.quality
+      }) as Prisma.InputJsonValue
+    }
+  });
+  const parsedRecord = await prisma.editalParsedDocument.create({
+    data: {
+      analysisId: input.analysisId,
+      uploadedDocumentId: editalDocument.id,
+      rawExtractionId: rawExtraction.id,
+      version,
+      provider: parsedDocument.provider,
+      providerRequestId: parsedDocument.providerRequestId,
+      documentStructureJson: toPrismaJsonValue(parsedDocument.structure) as Prisma.InputJsonValue,
+      parsedDocumentJson: toPrismaJsonValue(parsedDocument) as Prisma.InputJsonValue,
+      warnings: toPrismaJsonValue(parsedDocument.warnings) as Prisma.InputJsonValue,
+      ambiguities: toPrismaJsonValue(parsedDocument.ambiguities) as Prisma.InputJsonValue
+    }
+  });
+
+  analysisLogger.info("Frozen parsed edital document stored.", {
+    analysisId: input.analysisId,
+    uploadedDocumentId: editalDocument.id,
+    rawExtractionId: rawExtraction.id,
+    parsedDocumentId: parsedRecord.id,
+    providerRequestId: structure.providerRequestId,
+    textQuality: structure.quality.textQuality,
+    requiresOcr: structure.quality.requiresOcr,
+    warningCount: parsedDocument.warnings.length,
+    ambiguityCount: parsedDocument.ambiguities.length
+  });
+
+  return {
+    record: parsedRecord,
+    parsedDocument,
+    reused: false
+  };
+}
+
+async function applyFrozenParsedMetadata(input: {
+  analysisId: string;
+  analysis: Pick<Prisma.AnalysisGetPayload<{}>, "agency" | "editalNumber" | "sessionDate">;
+  parsedDocument: ParsedDocument;
+}) {
+  const agency = getParsedFieldDisplay(input.parsedDocument, "organ");
+  const editalNumber = getParsedFieldDisplay(input.parsedDocument, "notice_number");
+  const sessionDate = parseFrozenDate(
+    getParsedFieldString(input.parsedDocument, "session_datetime")
+  );
+  const data: Prisma.AnalysisUpdateInput = {};
+
+  if (agency && agency !== input.analysis.agency) {
+    data.agency = agency;
+  }
+
+  if (editalNumber && editalNumber !== input.analysis.editalNumber) {
+    data.editalNumber = editalNumber;
+  }
+
+  if (sessionDate && sessionDate.getTime() !== input.analysis.sessionDate.getTime()) {
+    data.sessionDate = sessionDate;
+  }
+
+  if (Object.keys(data).length === 0) {
+    return;
+  }
+
+  await prisma.analysis.update({
+    where: {
+      id: input.analysisId
+    },
+    data
+  });
+}
+
+export async function reextractDocument(userId: string, analysisId: string) {
+  return rerunAnalysis(userId, analysisId, {
+    mode: "reextract_document"
+  });
+}
+
+export async function rerunAnalysis(
+  userId: string,
+  analysisId: string,
+  options?: {
+    mode?: ReprocessMode;
+  }
+) {
+  const mode = options?.mode ?? "analysis_only";
   analysisLogger.info("Rerunning analysis.", {
     userId,
-    analysisId
+    analysisId,
+    mode
   });
 
   const initialAnalysis = await prisma.analysis.findFirstOrThrow({
@@ -1651,7 +1894,9 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   if (initialAnalysis.kind === "COMPETITOR_REVIEW") {
     await refreshCompanyCheck(userId, analysisId);
   }
-  await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
+  if (mode === "reextract_document") {
+    await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
+  }
 
   let analysis = await prisma.analysis.findFirstOrThrow({
     where: {
@@ -1665,7 +1910,43 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     }
   });
 
-  const editalText = analysis.uploadedDocuments
+  const frozen = await ensureFrozenParsedDocument({
+    analysisId,
+    uploadedDocuments: analysis.uploadedDocuments,
+    mode
+  });
+
+  if (frozen?.parsedDocument) {
+    await applyFrozenParsedMetadata({
+      analysisId,
+      analysis,
+      parsedDocument: frozen.parsedDocument
+    });
+
+    analysis = await prisma.analysis.findFirstOrThrow({
+      where: {
+        id: analysisId,
+        userId
+      },
+      include: {
+        uploadedDocuments: true,
+        extractedRequirements: true,
+        opportunityAssessment: true
+      }
+    });
+  }
+
+  const editalText = frozen?.parsedDocument
+    ? [
+        getParsedFieldDisplay(frozen.parsedDocument, "main_object"),
+        ...Object.values(frozen.parsedDocument.fields).map((field) => field?.sourceTextSnippet ?? ""),
+        ...Object.values(frozen.parsedDocument.requirements)
+          .flat()
+          .map((requirement) => requirement.sourceTextSnippet)
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : analysis.uploadedDocuments
     .filter((document) => document.bucket === "EDITAL")
     .map((document) => document.extractedText)
     .filter((text): text is string => Boolean(text))
@@ -1677,7 +1958,7 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
     .join("\n");
   const referenceText = [editalText, termText].filter(Boolean).join("\n");
 
-  if (analysis.kind === "OPPORTUNITY_SCOUT" && referenceText) {
+  if (analysis.kind === "OPPORTUNITY_SCOUT" && referenceText && !frozen?.parsedDocument) {
     const mergedMetadata = mergeOpportunityMetadataWithExisting({
       caseName: analysis.caseName,
       agency: analysis.agency,
@@ -1742,36 +2023,63 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   const manualRequirements = analysis.extractedRequirements.filter(
     (requirement) => requirement.manualEdited
   );
-  const detectedRequirements = referenceText
-    ? extractRequirementsFromText(referenceText)
+  const interpretiveOnlyReprocess = mode === "analysis_only" && Boolean(frozen?.reused);
+  const deterministicRequirements = frozen?.parsedDocument
+    ? Object.entries(frozen.parsedDocument.requirements).flatMap(([category, requirements]) =>
+        requirements.map((requirement) => ({
+          category: (
+            category === "technical"
+              ? "QUALIFICACAO_TECNICA"
+              : category === "economic"
+                ? "QUALIFICACAO_ECONOMICO_FINANCEIRA"
+                : category === "fiscal"
+                  ? "REGULARIDADE_FISCAL_TRABALHISTA"
+                  : category === "legal"
+                    ? "HABILITACAO_JURIDICA"
+                    : "OUTROS") as RequirementCategory,
+          title: requirement.title,
+          description: requirement.description,
+          sourceSection: `Pagina ${requirement.sourcePage ?? "N/A"}`,
+          sourceExcerpt: requirement.sourceTextSnippet,
+          confidence: requirement.confidence
+        }))
+      )
     : [];
+  const detectedRequirements =
+    deterministicRequirements.length > 0
+      ? deterministicRequirements
+      : referenceText
+        ? extractRequirementsFromText(referenceText)
+        : [];
 
-  await prisma.requirementMatch.deleteMany({
-    where: {
-      analysisId
-    }
-  });
-
-  await prisma.extractedRequirement.deleteMany({
-    where: {
-      analysisId,
-      manualEdited: false
-    }
-  });
-
-  if (detectedRequirements.length > 0) {
-    await prisma.extractedRequirement.createMany({
-      data: detectedRequirements.map((requirement) => ({
-        analysisId,
-        category: requirement.category,
-        title: requirement.title,
-        description: requirement.description,
-        sourceSection: requirement.sourceSection,
-        sourceExcerpt: requirement.sourceExcerpt,
-        confidence: requirement.confidence,
-        manualEdited: false
-      }))
+  if (!interpretiveOnlyReprocess) {
+    await prisma.requirementMatch.deleteMany({
+      where: {
+        analysisId
+      }
     });
+
+    await prisma.extractedRequirement.deleteMany({
+      where: {
+        analysisId,
+        manualEdited: false
+      }
+    });
+
+    if (detectedRequirements.length > 0) {
+      await prisma.extractedRequirement.createMany({
+        data: detectedRequirements.map((requirement) => ({
+          analysisId,
+          category: requirement.category,
+          title: requirement.title,
+          description: requirement.description,
+          sourceSection: requirement.sourceSection,
+          sourceExcerpt: requirement.sourceExcerpt,
+          confidence: requirement.confidence,
+          manualEdited: false
+        }))
+      });
+    }
   }
 
   const freshAnalysis = await prisma.analysis.findFirstOrThrow({
@@ -1791,7 +2099,7 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   );
   const shouldRunDocumentCompliance =
     freshAnalysis.kind !== "OPPORTUNITY_SCOUT" || hasQualificationUploads;
-  const evaluations = shouldRunDocumentCompliance
+  const evaluations = !interpretiveOnlyReprocess && shouldRunDocumentCompliance
     ? evaluateCompliance({
         requirements: freshAnalysis.extractedRequirements,
         documents: freshAnalysis.uploadedDocuments,
@@ -1820,11 +2128,44 @@ export async function rerunAnalysis(userId: string, analysisId: string) {
   let status: AnalysisStatus;
 
   if (freshAnalysis.kind === "OPPORTUNITY_SCOUT") {
-    const opportunityResult = await opportunityAssessmentService.assess({
-      editalText,
-      termText,
-      requirements: freshAnalysis.extractedRequirements
-    });
+    const opportunityResult =
+      frozen?.parsedDocument
+        ? await runDecisionLlm({
+            analysisId,
+            parsedDocument: frozen.parsedDocument,
+            requirements: freshAnalysis.extractedRequirements
+          })
+        : await opportunityAssessmentService.assess({
+            editalText,
+            termText,
+            requirements: freshAnalysis.extractedRequirements
+          });
+
+    if (frozen?.record) {
+      const startedAt = new Date();
+      await prisma.editalAnalysisRun.create({
+        data: {
+          analysisId,
+          parsedDocumentId: frozen.record.id,
+          runKind: mode,
+          decisionOutput: toPrismaJsonValue({
+            executiveStatus: opportunityResult.executiveStatus,
+            commercialScore: opportunityResult.commercialScore,
+            summary: opportunityResult.summary
+          }),
+          startedAt,
+          finishedAt: new Date(),
+          durationMs: Math.max(0, Date.now() - startedAt.getTime())
+        }
+      });
+
+      analysisLogger.info("LLM analysis run persisted.", {
+        analysisId,
+        parsedDocumentId: frozen.record.id,
+        runKind: mode,
+        decision: opportunityResult.executiveStatus
+      });
+    }
 
     await prisma.opportunityAssessment.upsert({
       where: {

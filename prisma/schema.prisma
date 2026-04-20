@@ -639,6 +639,10 @@ model Analysis {
   chatMessages             ChatMessage[]
   documentChunks           DocumentChunk[]
   bidProfile               OpportunityBidProfile?
+  editalFiles              EditalFile[]
+  editalRawExtractions     EditalRawExtraction[]
+  editalParsedDocuments    EditalParsedDocument[]
+  editalAnalysisRuns       EditalAnalysisRun[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
@@ -755,9 +759,88 @@ model UploadedDocument {
   analysis                 Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
   documentChunks           DocumentChunk[]
   ingestionJob             DocumentIngestionJob?
+  editalFile               EditalFile?
+  rawExtractions           EditalRawExtraction[]
+  parsedDocuments          EditalParsedDocument[]
 
   @@index([analysisId, bucket])
   @@index([analysisId, category])
+}
+
+model EditalFile {
+  id                 String           @id @default(cuid())
+  analysisId         String
+  uploadedDocumentId String           @unique
+  originalName       String
+  storagePath        String
+  mimeType           String
+  fileSizeBytes      Int
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  analysis           Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, createdAt])
+}
+
+model EditalRawExtraction {
+  id                 String           @id @default(cuid())
+  analysisId         String
+  uploadedDocumentId String
+  provider           String
+  providerRequestId  String?
+  durationMs         Int?
+  rawResponse        Json
+  createdAt          DateTime         @default(now())
+  analysis           Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  parsedDocuments    EditalParsedDocument[]
+
+  @@index([analysisId, createdAt])
+  @@index([uploadedDocumentId, createdAt])
+}
+
+model EditalParsedDocument {
+  id                    String               @id @default(cuid())
+  analysisId            String
+  uploadedDocumentId    String
+  rawExtractionId       String?
+  version               Int
+  provider              String
+  providerRequestId     String?
+  documentStructureJson Json
+  parsedDocumentJson    Json
+  warnings              Json?
+  ambiguities           Json?
+  frozenAt              DateTime             @default(now())
+  createdAt             DateTime             @default(now())
+  analysis              Analysis             @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument      UploadedDocument     @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  rawExtraction         EditalRawExtraction? @relation(fields: [rawExtractionId], references: [id], onDelete: SetNull)
+  analysisRuns          EditalAnalysisRun[]
+
+  @@unique([uploadedDocumentId, version])
+  @@index([analysisId, frozenAt])
+  @@index([uploadedDocumentId, frozenAt])
+}
+
+model EditalAnalysisRun {
+  id               String                @id @default(cuid())
+  analysisId       String
+  parsedDocumentId String
+  runKind          String
+  llmProvider      String?
+  llmModel         String?
+  decisionOutput   Json?
+  startedAt        DateTime              @default(now())
+  finishedAt       DateTime?
+  durationMs       Int?
+  createdAt        DateTime              @default(now())
+  analysis         Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  parsedDocument   EditalParsedDocument  @relation(fields: [parsedDocumentId], references: [id], onDelete: Cascade)
+
+  @@index([analysisId, createdAt])
+  @@index([parsedDocumentId, createdAt])
 }
 
 model DocumentIngestionJob {

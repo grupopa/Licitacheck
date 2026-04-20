@@ -1,0 +1,346 @@
+"use client";
+
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+
+import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import type { AnalysisDetailView } from "@/types/view-models";
+
+type ParsedFieldView = {
+  normalizedValue?: string | number | null;
+  displayValue?: string;
+  sourcePage?: number | null;
+  sourceTextSnippet?: string;
+  matchedLabel?: string;
+  status?: "extracted" | "ambiguous" | "missing";
+};
+
+type AuditCandidateView = {
+  sourcePage?: number | null;
+  sectionLabel?: string | null;
+  matchedLabel?: string | null;
+};
+
+type FieldAuditView = {
+  selectedCandidate?: AuditCandidateView | null;
+};
+
+type DecisionLabel = "ENTRAR" | "ENTRAR COM RESSALVAS" | "DESCARTAR";
+
+const FIELD_LABELS: Record<string, string> = {
+  organ: "órgão",
+  notice_number: "edital",
+  process_number: "processo",
+  modality: "modalidade",
+  main_object: "objeto",
+  session_datetime: "data da sessão",
+  proposal_deadline: "prazo de proposta",
+  estimated_total_value: "valor estimado",
+  judgment_criteria: "critério de julgamento"
+};
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function parsedFields(analysis: AnalysisDetailView) {
+  return asRecord(asRecord(analysis.parsedDocument).fields) as Record<string, ParsedFieldView>;
+}
+
+function parsedAudit(analysis: AnalysisDetailView) {
+  return asRecord(asRecord(analysis.parsedDocument).audit) as Record<string, FieldAuditView>;
+}
+
+function fieldValue(field: ParsedFieldView | undefined, fallback: string) {
+  if (!field || field.status === "missing") {
+    return fallback;
+  }
+
+  if (field.status === "ambiguous") {
+    return "Ambíguo";
+  }
+
+  return field.displayValue || fallback;
+}
+
+function pageText(page: number | null | undefined) {
+  return page ? ` (página ${page})` : "";
+}
+
+function trustExplanation(
+  key: "session_datetime" | "estimated_total_value" | "main_object",
+  field: ParsedFieldView | undefined,
+  audit: FieldAuditView | undefined
+) {
+  if (field?.status === "ambiguous") {
+    return "Esse ponto aparece mais de uma vez no edital. Vale conferir para evitar erro na hora de participar.";
+  }
+
+  if (!field || field.status === "missing") {
+    return "Não encontramos esse ponto com segurança.";
+  }
+
+  const page = audit?.selectedCandidate?.sourcePage ?? field.sourcePage;
+
+  if (key === "session_datetime") {
+    return `Data oficial da sessão pública do edital${pageText(page)}.`;
+  }
+
+  if (key === "estimated_total_value") {
+    return `Valor total estimado do edital, não unitário${pageText(page)}.`;
+  }
+
+  return `Descrição principal do que está sendo contratado no edital${pageText(page)}.`;
+}
+
+function decisionLabel(status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null): DecisionLabel {
+  if (status === "PRIORIZAR") {
+    return "ENTRAR";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "ENTRAR COM RESSALVAS";
+  }
+
+  return "DESCARTAR";
+}
+
+function decisionTone(decision: DecisionLabel) {
+  if (decision === "ENTRAR") {
+    return {
+      wrap: "border-emerald-200 bg-emerald-50",
+      text: "text-emerald-800",
+      pill: "bg-emerald-600 text-white",
+      icon: CheckCircle2
+    };
+  }
+
+  if (decision === "ENTRAR COM RESSALVAS") {
+    return {
+      wrap: "border-amber-200 bg-amber-50",
+      text: "text-amber-900",
+      pill: "bg-amber-500 text-white",
+      icon: AlertTriangle
+    };
+  }
+
+  return {
+    wrap: "border-rose-200 bg-rose-50",
+    text: "text-rose-900",
+    pill: "bg-rose-600 text-white",
+    icon: ShieldAlert
+  };
+}
+
+function decisionSummary(decision: DecisionLabel) {
+  if (decision === "ENTRAR") {
+    return "Vale a pena participar. O edital está bem alinhado com sua atuação.";
+  }
+
+  if (decision === "ENTRAR COM RESSALVAS") {
+    return "Pode valer a pena, mas é importante olhar alguns pontos antes de entrar.";
+  }
+
+  return "Melhor não entrar neste edital nas condições atuais.";
+}
+
+function humanFieldName(key: string) {
+  return FIELD_LABELS[key] ?? key.replace(/_/g, " ");
+}
+
+function buildAlerts(analysis: AnalysisDetailView, fields: Record<string, ParsedFieldView>) {
+  return [
+    ...Object.entries(fields)
+      .filter(([, field]) => field.status === "ambiguous")
+      .map(([key]) => `Melhor conferir ${humanFieldName(key)} antes de seguir.`),
+    ...(analysis.opportunityAssessment?.requiredDocumentHighlights ?? []),
+    ...(analysis.opportunityAssessment?.clarificationPoints ?? []).map((point) => point.title)
+  ];
+}
+
+function unique(items: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of items) {
+    const clean = item?.replace(/\s+/g, " ").trim();
+    const key = clean?.toLowerCase();
+
+    if (!clean || !key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    result.push(clean);
+  }
+
+  return result;
+}
+
+function compactReasons(analysis: AnalysisDetailView) {
+  return unique([
+    analysis.opportunityAssessment?.competitionSummary,
+    analysis.opportunityAssessment?.pricingPositioningSummary,
+    analysis.opportunityAssessment?.marketSourceSummary
+  ]).slice(0, 4);
+}
+
+function compactAlerts(analysis: AnalysisDetailView, fields: Record<string, ParsedFieldView>) {
+  return unique(buildAlerts(analysis, fields)).slice(0, 5);
+}
+
+function compactBlockers(analysis: AnalysisDetailView) {
+  return unique([
+    ...(analysis.opportunityAssessment?.strategyActions ?? []),
+    ...(analysis.opportunityAssessment?.impugnationPoints ?? []).map((point) => point.title)
+  ]).slice(0, 3);
+}
+
+export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailView }) {
+  const fields = parsedFields(analysis);
+  const audit = parsedAudit(analysis);
+  const opportunity = analysis.opportunityAssessment;
+  const decision = decisionLabel(opportunity?.executiveStatus ?? null);
+  const tone = decisionTone(decision);
+  const Icon = tone.icon;
+  const reasons = compactReasons(analysis);
+  const alerts = compactAlerts(analysis, fields);
+  const blockers = compactBlockers(analysis);
+  const estimatedValue =
+    fields.estimated_total_value?.status === "extracted" &&
+    typeof fields.estimated_total_value.normalizedValue === "number"
+      ? formatCurrencyBRL(fields.estimated_total_value.normalizedValue)
+      : fieldValue(fields.estimated_total_value, "Não encontrado");
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
+      <section className={`rounded-2xl border px-6 py-10 text-center shadow-sm sm:px-10 ${tone.wrap}`}>
+        <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${tone.pill}`}>
+          <Icon className="h-6 w-6" />
+        </div>
+        <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decision}</p>
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-700 sm:text-lg">
+          {decisionSummary(decision)}
+        </p>
+      </section>
+
+      <section className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
+        <DecisionSection
+          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
+          title="O que joga a favor"
+          empty="Ainda não apareceu um motivo claro para priorizar."
+          items={reasons}
+        />
+
+        <DecisionSection
+          icon={<Info className="h-5 w-5 text-amber-600" />}
+          title="O que você precisa olhar com calma"
+          empty="Nenhum ponto importante apareceu nesta rodada."
+          items={alerts}
+        />
+      </section>
+
+      {blockers.length > 0 ? (
+        <section className="rounded-2xl border border-rose-200 bg-rose-50 p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-600 text-white">
+              <ShieldAlert className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-rose-950">O que pode te impedir de entrar</h2>
+              <p className="text-sm text-rose-800">Leia esses pontos antes de avançar.</p>
+            </div>
+          </div>
+          <ul className="mt-5 space-y-3">
+            {blockers.map((item) => (
+              <li key={item} className="rounded-xl border border-rose-200 bg-white p-4 text-sm font-medium text-rose-950">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Informações básicas</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <BasicInfo
+            className="sm:col-span-3"
+            label="Objeto"
+            value={fieldValue(fields.main_object, opportunity?.procurementObject ?? "Não encontrado")}
+            note={trustExplanation("main_object", fields.main_object, audit.main_object)}
+          />
+          <BasicInfo label="Órgão" value={fieldValue(fields.organ, analysis.agency)} />
+          <BasicInfo
+            label="Data da sessão"
+            value={fieldValue(fields.session_datetime, formatDateTime(analysis.sessionDate))}
+            note={trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime)}
+          />
+          <BasicInfo
+            label="Valor estimado"
+            value={estimatedValue}
+            note={trustExplanation("estimated_total_value", fields.estimated_total_value, audit.estimated_total_value)}
+          />
+        </div>
+      </section>
+
+      <div className="flex flex-wrap justify-center gap-2 pt-1">
+        <RerunAnalysisButton analysisId={analysis.id} size="sm" variant="outline" />
+        <ReextractDocumentButton analysisId={analysis.id} size="sm" variant="outline" />
+      </div>
+    </main>
+  );
+}
+
+function DecisionSection({
+  icon,
+  title,
+  items,
+  empty
+}: {
+  icon: React.ReactNode;
+  title: string;
+  items: string[];
+  empty: string;
+}) {
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="flex items-center gap-3">
+        {icon}
+        <h2 className="text-xl font-bold text-slate-950">{title}</h2>
+      </div>
+      {items.length === 0 ? (
+        <p className="mt-4 text-sm leading-6 text-slate-500">{empty}</p>
+      ) : (
+        <ul className="mt-5 space-y-3">
+          {items.map((item) => (
+            <li key={item} className="flex gap-3 text-sm leading-6 text-slate-700">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function BasicInfo({
+  label,
+  value,
+  note,
+  className
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  className?: string;
+}) {
+  return (
+    <div className={`rounded-xl bg-slate-50 p-4 ${className ?? ""}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-slate-950">{value}</p>
+      {note ? <p className="mt-1 text-xs leading-5 text-slate-500">{note}</p> : null}
+    </div>
+  );
+}
