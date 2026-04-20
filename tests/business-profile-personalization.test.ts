@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { radarSearchSchema } from "@/lib/validators";
 import { buildCnaeKeywordHints } from "@/server/services/account/user-business-profile-service";
 import { buildRadarPreferencesFromBusinessProfile } from "@/server/services/radar/radar-preference-personalization-service";
 import type { BusinessProfileSnapshot } from "@/server/services/account/user-business-profile-service";
@@ -78,5 +79,23 @@ describe("business profile personalization", () => {
     });
 
     expect(preferences.daysBack).toBe(7);
+  });
+
+  it("allows generated radar keywords to be reused as a search query", () => {
+    const preferences = buildRadarPreferencesFromBusinessProfile({
+      snapshot: createSnapshot({
+        keywordHints: Array.from({ length: 40 }, (_, index) => `segmento comercial ${index + 1}`)
+      })
+    });
+
+    const search = radarSearchSchema.parse({
+      query: preferences.keywords,
+      daysBack: preferences.daysBack,
+      somenteAbertas: true,
+      page: 1,
+      pageSize: 30
+    });
+
+    expect(search.query).toBe(preferences.keywords);
   });
 });
