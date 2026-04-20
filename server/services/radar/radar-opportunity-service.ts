@@ -58,6 +58,10 @@ const radarSearchCacheTtlMs = 180_000;
 const radarPersistentCacheOpenTtlMs = 1000 * 60 * 20;
 const radarPersistentCachePublishedTtlMs = 1000 * 60 * 60 * 24;
 const radarPersistentCacheVersion = "v5";
+const radarPrefetchCacheTtlMs = 1000 * 60 * 60 * 6;
+const radarPrefetchCacheMaxEntries = 80;
+const radarPrefetchMaxDocuments = 4;
+const radarImportMaxDocumentsWhenPrefetched = 6;
 const radarIndexSyncStateKey = "pncp-opportunities-open";
 const radarIndexSyncPageSize = 50;
 const radarIndexSyncMaxPagesDefault = 400;
@@ -80,6 +84,8 @@ const radarItemResultsCache = new Map<
   { expiresAt: number; results: PncpPurchaseItemResult[] }
 >();
 const radarItemResultsCacheMaxEntries = 400;
+const radarPrefetchCache = new Map<string, { expiresAt: number; value: RadarPrefetchEntry }>();
+const radarPrefetchInflight = new Map<string, Promise<RadarPrefetchEntry | null>>();
 const trustedResolvedHostCache = new Map<string, { allowed: boolean; expiresAt: number }>();
 const trustedResolvedHostCacheTtlMs = 5 * 60 * 1000;
 const radarCityCodeCache = new Map<string, { code: number | null; expiresAt: number }>();
@@ -284,6 +290,22 @@ type PncpFileReference = {
   sequencialDocumento?: number;
 };
 
+type RadarPrefetchedDocument = {
+  sourceFile: PncpFileReference;
+  fileName: string;
+  contentType: string | null;
+  buffer: Buffer;
+};
+
+type RadarPrefetchEntry = {
+  numeroControlePncp: string;
+  detail: PncpPurchaseDetail;
+  files: PncpFileReference[];
+  documents: RadarPrefetchedDocument[];
+  warnings: string[];
+  prefetchedAt: number;
+};
+
 export type RadarOpportunity = {
   numeroControlePncp: string;
   procurementNumber: string | null;
@@ -361,6 +383,7 @@ export type RadarImportResult = {
   importedFiles: number;
   warnings: string[];
   pncpUrl: string;
+  asyncProcessing: boolean;
 };
 
 export type RadarIndexStatus = {
@@ -2348,27 +2371,53 @@ function matchesRadarScopeFilter(item: PncpSearchItem, input: RadarSearchInput) 
   return true;
 }
 
-export async function importRadarOpportunity(input: {
-  userId: string;
-  numeroControlePncp: string;
-  notes?: string;
-}): Promise<RadarImportResult> {
-  const control = input.numeroControlePncp.trim();
-  const parsedControl = parseNumeroControlePncp(control);
-
-  if (!parsedControl) {
-    throw new AppError({
-      message: "Numero de controle oficial invalido para importacao.",
-      code: "RADAR_INVALID_CONTROL",
-      statusCode: 400
-    });
+function pruneRadarPrefetchCache() {
+  const now = Date.now();
+  for (const [key, entry] of radarPrefetchCache.entries()) {
+    if (entry.expiresAt <= now) {
+      radarPrefetchCache.delete(key);
+    }
   }
 
-  let detail: PncpPurchaseDetail | null = null;
-  const warnings: string[] = [];
+  if (radarPrefetchCache.size <= radarPrefetchCacheMaxEntries) {
+    return;
+  }
 
+  const overflow = radarPrefetchCache.size - radarPrefetchCacheMaxEntries;
+  for (const key of [...radarPrefetchCache.keys()].slice(0, overflow)) {
+    radarPrefetchCache.delete(key);
+  }
+}
+
+function readRadarPrefetchCache(numeroControlePncp: string) {
+  pruneRadarPrefetchCache();
+  const control = numeroControlePncp.trim();
+  const cached = radarPrefetchCache.get(control);
+  if (!cached || cached.expiresAt <= Date.now()) {
+    if (cached) {
+      radarPrefetchCache.delete(control);
+    }
+    return null;
+  }
+
+  return cached.value;
+}
+
+function writeRadarPrefetchCache(entry: RadarPrefetchEntry) {
+  pruneRadarPrefetchCache();
+  radarPrefetchCache.set(entry.numeroControlePncp, {
+    expiresAt: Date.now() + radarPrefetchCacheTtlMs,
+    value: entry
+  });
+}
+
+async function fetchRadarImportDetail(
+  control: string,
+  parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>,
+  warnings: string[]
+) {
   try {
-    detail = await fetchJson<PncpPurchaseDetail>(
+    return await fetchJson<PncpPurchaseDetail>(
       `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
       {
         provider: "pncp-radar",
@@ -2416,11 +2465,17 @@ export async function importRadarOpportunity(input: {
       });
     }
 
-    detail = mapIndexedOpportunityToPurchaseDetail(indexed, parsedControl);
     warnings.push("Detalhes completos indisponiveis no PNCP; analise criada com dados indexados.");
+    return mapIndexedOpportunityToPurchaseDetail(indexed, parsedControl);
   }
+}
 
-  const files = await fetchJson<PncpFileReference[]>(
+async function fetchRadarImportFiles(
+  control: string,
+  parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>,
+  warnings: string[]
+) {
+  return fetchJson<PncpFileReference[]>(
     `https://pncp.gov.br/api/pncp/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}/arquivos`,
     {
       provider: "pncp-radar"
@@ -2433,6 +2488,182 @@ export async function importRadarOpportunity(input: {
     warnings.push("Arquivos da licitacao indisponiveis no PNCP neste momento.");
     return [];
   });
+}
+
+async function prefetchRadarOpportunityDocuments(input: {
+  files: PncpFileReference[];
+  warnings: string[];
+  maxDocuments: number;
+}) {
+  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-prefetch-"));
+  const documents: RadarPrefetchedDocument[] = [];
+
+  try {
+    for (const file of input.files.slice(0, input.maxDocuments)) {
+      if (!file.url) {
+        continue;
+      }
+
+      const downloaded = await downloadPncpFile(file.url, file.titulo);
+      if (!downloaded) {
+        input.warnings.push(`Falha ao pre-carregar arquivo: ${file.titulo ?? file.url}`);
+        continue;
+      }
+
+      const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, input.warnings);
+      for (const flattened of flattenedFiles) {
+        const mimeType = inferMimeType(flattened.fileName, flattened.contentType);
+        if (!isSupportedUploadMimeType(mimeType)) {
+          continue;
+        }
+
+        documents.push({
+          sourceFile: file,
+          fileName: flattened.fileName,
+          contentType: flattened.contentType,
+          buffer: flattened.buffer
+        });
+      }
+    }
+  } finally {
+    await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
+  }
+
+  return documents;
+}
+
+export async function prefetchRadarOpportunity(input: {
+  numeroControlePncp: string;
+  maxDocuments?: number;
+}) {
+  const control = input.numeroControlePncp.trim();
+  const cached = readRadarPrefetchCache(control);
+  if (cached) {
+    return cached;
+  }
+
+  const inFlight = radarPrefetchInflight.get(control);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = (async () => {
+    const parsedControl = parseNumeroControlePncp(control);
+    if (!parsedControl) {
+      return null;
+    }
+
+    const warnings: string[] = [];
+    const detail = await fetchRadarImportDetail(control, parsedControl, warnings);
+    const files = await fetchRadarImportFiles(control, parsedControl, warnings);
+    const documents = await prefetchRadarOpportunityDocuments({
+      files,
+      warnings,
+      maxDocuments: Math.max(
+        0,
+        Math.min(input.maxDocuments ?? radarPrefetchMaxDocuments, radarPrefetchMaxDocuments)
+      )
+    });
+
+    const entry: RadarPrefetchEntry = {
+      numeroControlePncp: control,
+      detail,
+      files,
+      documents,
+      warnings: [...new Set(warnings)],
+      prefetchedAt: Date.now()
+    };
+    writeRadarPrefetchCache(entry);
+    return entry;
+  })()
+    .catch((error) => {
+      radarLogger.warn("Radar opportunity prefetch failed.", {
+        numeroControlePncp: control,
+        error
+      });
+      return null;
+    })
+    .finally(() => {
+      radarPrefetchInflight.delete(control);
+    });
+
+  radarPrefetchInflight.set(control, promise);
+  return promise;
+}
+
+export function prefetchTopRadarOpportunities(input: {
+  items: Array<{
+    numeroControlePncp: string;
+    decisionAction?: string | null;
+    decisionConfidence?: number | null;
+    profileFitScore?: number | null;
+    openingAt?: string | null;
+  }>;
+  limit?: number;
+}) {
+  const limit = Math.max(1, Math.min(input.limit ?? 8, 12));
+  const now = Date.now();
+  const candidates = input.items
+    .filter((item) => {
+      const openingAt = item.openingAt ? Date.parse(item.openingAt) : null;
+      const isOpen = openingAt == null || !Number.isFinite(openingAt) || openingAt >= now;
+      const fit = typeof item.profileFitScore === "number" ? item.profileFitScore : 0;
+      const confidence = typeof item.decisionConfidence === "number" ? item.decisionConfidence : 0;
+      return isOpen && (item.decisionAction === "PRIORIZAR" || fit >= 45 || confidence >= 0.55);
+    })
+    .sort((left, right) => {
+      const leftConfidence = typeof left.decisionConfidence === "number" ? left.decisionConfidence : 0;
+      const rightConfidence = typeof right.decisionConfidence === "number" ? right.decisionConfidence : 0;
+      if (rightConfidence !== leftConfidence) {
+        return rightConfidence - leftConfidence;
+      }
+
+      const leftFit = typeof left.profileFitScore === "number" ? left.profileFitScore : 0;
+      const rightFit = typeof right.profileFitScore === "number" ? right.profileFitScore : 0;
+      return rightFit - leftFit;
+    })
+    .slice(0, limit);
+
+  for (const candidate of candidates) {
+    if (readRadarPrefetchCache(candidate.numeroControlePncp)) {
+      continue;
+    }
+
+    void prefetchRadarOpportunity({
+      numeroControlePncp: candidate.numeroControlePncp
+    });
+  }
+}
+
+export async function importRadarOpportunity(input: {
+  userId: string;
+  numeroControlePncp: string;
+  notes?: string;
+}): Promise<RadarImportResult> {
+  const control = input.numeroControlePncp.trim();
+  const parsedControl = parseNumeroControlePncp(control);
+
+  if (!parsedControl) {
+    throw new AppError({
+      message: "Numero de controle oficial invalido para importacao.",
+      code: "RADAR_INVALID_CONTROL",
+      statusCode: 400
+    });
+  }
+
+  const warnings: string[] = [];
+  const prefetched = readRadarPrefetchCache(control);
+  const detail = prefetched?.detail ?? (await fetchRadarImportDetail(control, parsedControl, warnings));
+  const files = prefetched?.files ?? (await fetchRadarImportFiles(control, parsedControl, warnings));
+
+  if (prefetched) {
+    warnings.push(...prefetched.warnings);
+    radarLogger.info("Using prefetched radar opportunity for import.", {
+      numeroControlePncp: control,
+      prefetchedDocuments: prefetched.documents.length,
+      prefetchedAgeMs: Date.now() - prefetched.prefetchedAt
+    });
+  }
 
   const caseName = buildOpportunityCaseName(detail);
   const agency =
@@ -2463,74 +2694,144 @@ export async function importRadarOpportunity(input: {
     sourceReferences
   });
 
-  const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-"));
-  let importedFiles = 0;
-
-  try {
-    for (const file of files.slice(0, maxDocumentsToDownload)) {
-      if (!file.url) {
-        continue;
-      }
-
-      const downloaded = await downloadPncpFile(file.url, file.titulo);
-
-      if (!downloaded) {
-        warnings.push(`Falha ao baixar arquivo: ${file.titulo ?? file.url}`);
-        continue;
-      }
-
-      const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, warnings);
-
-      for (const flattened of flattenedFiles) {
-        const mimeType = inferMimeType(flattened.fileName, flattened.contentType);
-
-        if (!isSupportedUploadMimeType(mimeType)) {
-          continue;
-        }
-
-        try {
-          await ingestDocumentFromBuffer({
-            userId: input.userId,
-            analysisId: analysis.id,
-            bucket: inferDocumentBucket(file, flattened.fileName),
-            originalName: flattened.fileName,
-            mimeType,
-            buffer: flattened.buffer
-          });
-          importedFiles += 1;
-        } catch (error) {
-          warnings.push(`Arquivo ignorado por validação: ${flattened.fileName}`);
-          radarLogger.warn("Radar file ingestion failed.", {
-            analysisId: analysis.id,
-            fileName: flattened.fileName,
-            error
-          });
-        }
-      }
-    }
-  } finally {
-    await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
-  }
-
-  try {
-    await rerunAnalysis(input.userId, analysis.id);
-  } catch (error) {
-    radarLogger.error("Radar import analysis rerun failed after analysis creation.", {
-      analysisId: analysis.id,
-      numeroControlePncp: control,
-      error
-    });
-    warnings.push(
-      "Licitacao importada, mas a leitura automatica inicial falhou. Abra a analise e execute o reprocessamento."
-    );
-  }
+  void processRadarImportDocumentsInBackground({
+    userId: input.userId,
+    analysisId: analysis.id,
+    numeroControlePncp: control,
+    files,
+    prefetched
+  });
+  warnings.push(
+    "Licitacao criada no pipeline. Documentos e leitura automatica foram iniciados em segundo plano."
+  );
 
   return {
     analysisId: analysis.id,
-    importedFiles,
+    importedFiles: prefetched?.documents.length ?? 0,
     warnings: [...new Set(warnings)],
-    pncpUrl: buildPncpOpportunityUrl(control)
+    pncpUrl: buildPncpOpportunityUrl(control),
+    asyncProcessing: true
   };
+}
+
+async function processRadarImportDocumentsInBackground(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePncp: string;
+  files: PncpFileReference[];
+  prefetched: RadarPrefetchEntry | null;
+}) {
+  const warnings: string[] = [];
+  let importedFiles = 0;
+  const prefetchedSourceUrls = new Set<string>();
+
+  try {
+    for (const prefetchedDocument of input.prefetched?.documents ?? []) {
+      prefetchedSourceUrls.add(prefetchedDocument.sourceFile.url);
+      const mimeType = inferMimeType(prefetchedDocument.fileName, prefetchedDocument.contentType);
+
+      if (!isSupportedUploadMimeType(mimeType)) {
+        continue;
+      }
+
+      try {
+        await ingestDocumentFromBuffer({
+          userId: input.userId,
+          analysisId: input.analysisId,
+          bucket: inferDocumentBucket(prefetchedDocument.sourceFile, prefetchedDocument.fileName),
+          originalName: prefetchedDocument.fileName,
+          mimeType,
+          buffer: prefetchedDocument.buffer
+        });
+        importedFiles += 1;
+      } catch (error) {
+        warnings.push(`Arquivo ignorado por validação: ${prefetchedDocument.fileName}`);
+        radarLogger.warn("Prefetched radar file ingestion failed.", {
+          analysisId: input.analysisId,
+          fileName: prefetchedDocument.fileName,
+          error
+        });
+      }
+    }
+
+    const remainingDownloadLimit = input.prefetched
+      ? Math.max(0, radarImportMaxDocumentsWhenPrefetched - prefetchedSourceUrls.size)
+      : maxDocumentsToDownload;
+    const filesToDownload = input.files
+      .filter((file) => !prefetchedSourceUrls.has(file.url))
+      .slice(0, remainingDownloadLimit);
+    const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-"));
+
+    try {
+      for (const file of filesToDownload) {
+        if (!file.url) {
+          continue;
+        }
+
+        const downloaded = await downloadPncpFile(file.url, file.titulo);
+        if (!downloaded) {
+          warnings.push(`Falha ao baixar arquivo: ${file.titulo ?? file.url}`);
+          continue;
+        }
+
+        const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, warnings);
+        for (const flattened of flattenedFiles) {
+          const mimeType = inferMimeType(flattened.fileName, flattened.contentType);
+
+          if (!isSupportedUploadMimeType(mimeType)) {
+            continue;
+          }
+
+          try {
+            await ingestDocumentFromBuffer({
+              userId: input.userId,
+              analysisId: input.analysisId,
+              bucket: inferDocumentBucket(file, flattened.fileName),
+              originalName: flattened.fileName,
+              mimeType,
+              buffer: flattened.buffer
+            });
+            importedFiles += 1;
+          } catch (error) {
+            warnings.push(`Arquivo ignorado por validação: ${flattened.fileName}`);
+            radarLogger.warn("Radar file ingestion failed.", {
+              analysisId: input.analysisId,
+              fileName: flattened.fileName,
+              error
+            });
+          }
+        }
+      }
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
+    }
+
+    try {
+      await rerunAnalysis(input.userId, input.analysisId);
+    } catch (error) {
+      radarLogger.error("Radar import analysis rerun failed after background document processing.", {
+        analysisId: input.analysisId,
+        numeroControlePncp: input.numeroControlePncp,
+        importedFiles,
+        error
+      });
+      return;
+    }
+
+    radarLogger.info("Radar import background processing completed.", {
+      analysisId: input.analysisId,
+      numeroControlePncp: input.numeroControlePncp,
+      importedFiles,
+      warnings: [...new Set(warnings)]
+    });
+  } catch (error) {
+    radarLogger.error("Radar import background processing failed.", {
+      analysisId: input.analysisId,
+      numeroControlePncp: input.numeroControlePncp,
+      importedFiles,
+      error
+    });
+  }
 }
 
 function mapPurchaseDetailToRadarOpportunity(

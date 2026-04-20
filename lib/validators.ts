@@ -678,7 +678,7 @@ export const radarSearchSchema = z.object({
   codigoUnidadeAdministrativa: z.string().trim().min(1).max(30).optional(),
   idUsuario: z.coerce.number().int().min(1).optional(),
   somenteAbertas: z.boolean().default(true),
-  daysBack: z.coerce.number().int().min(1).max(365).default(365),
+  daysBack: z.coerce.number().int().min(1).max(365).default(7),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(6).max(60).default(12)
 });
@@ -696,7 +696,7 @@ export const radarPreferencesSchema = z.object({
     .max(27),
   modalities: z.array(z.string().trim().min(2).max(120)).max(20),
   city: z.string().trim().max(120).optional().or(z.literal("")),
-  daysBack: z.coerce.number().int().min(1).max(365).default(365)
+  daysBack: z.coerce.number().int().min(1).max(365).default(7)
 });
 
 export const radarImportSchema = z.object({

@@ -85,7 +85,7 @@ function normalizePreferences(input: Partial<WizardPreferences> | null | undefin
       ? input.modalities.map((value) => value.trim()).filter(Boolean).slice(0, 20)
       : defaultModalities,
     city: String(input?.city ?? "").trim(),
-    daysBack: Math.min(365, Math.max(1, Number(input?.daysBack ?? 180) || 180))
+    daysBack: Math.min(365, Math.max(1, Number(input?.daysBack ?? 7) || 7))
   };
 }
 

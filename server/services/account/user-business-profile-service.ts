@@ -316,6 +316,7 @@ async function resolveBusinessProfileSnapshotFresh(
   const keywordHints = buildCnaeKeywordHints({
     primaryCode: primaryCnaeCode,
     primaryDescription: primaryCnaeDescription,
+    secondaryCodes: secondaryCnaeCodes,
     secondaryDescriptions: secondaryCnaeDescriptions
   });
   const locationCity = sanitizeText(brasilApiProfile?.city) ?? null;
@@ -395,6 +396,7 @@ function cloneBusinessProfileSnapshot(snapshot: BusinessProfileSnapshot): Busine
 type CnaeHintsInput = {
   primaryCode: string | null;
   primaryDescription: string | null;
+  secondaryCodes?: string[];
   secondaryDescriptions: string[];
 };
 
@@ -438,6 +440,15 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
     const normalizedTerm = normalizeLooseText(term);
     if (normalizedTerm.length >= 4) {
       keywordSet.add(normalizedTerm);
+    }
+  }
+
+  for (const secondaryCode of input.secondaryCodes ?? []) {
+    for (const term of resolveCnaeCommercialHints(secondaryCode)) {
+      const normalizedTerm = normalizeLooseText(term);
+      if (normalizedTerm.length >= 4) {
+        keywordSet.add(normalizedTerm);
+      }
     }
   }
 

@@ -203,7 +203,7 @@ export function RadarOpportunityDetailPage() {
           return;
         }
 
-        const payload = (await result.json()) as { analysisId: string };
+        const payload = (await result.json()) as { analysisId: string; asyncProcessing?: boolean };
         setImportExperience((current) =>
           current
             ? {
@@ -212,6 +212,19 @@ export function RadarOpportunityDetailPage() {
               }
             : null
         );
+        if (payload.asyncProcessing) {
+          setImportExperience((current) =>
+            current
+              ? {
+                  ...current,
+                  stage: "success"
+                }
+              : null
+          );
+          router.push(`/opportunities/${payload.analysisId}`);
+          router.refresh();
+          return;
+        }
         await pause(280);
         setImportExperience((current) =>
           current
