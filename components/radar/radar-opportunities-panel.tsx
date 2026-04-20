@@ -2169,7 +2169,7 @@ export function RadarOpportunitiesPanel() {
                 : "running"
           }
           progressPercent={resolveImportExperienceProgress(importExperience.stage)}
-          errorMessage="Nao foi possivel concluir a analise agora. Tente novamente."
+          errorMessage={importError ?? "Nao foi possivel concluir a analise agora. Tente novamente."}
           successMessage="Analise concluida com sucesso. Abrindo relatorio..."
           zIndexClassName="z-[79]"
         />

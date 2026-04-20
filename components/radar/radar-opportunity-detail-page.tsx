@@ -80,6 +80,7 @@ const detailImportSteps: Array<{
   { stage: "generating", label: "Gerando analise com IA" },
   { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
 ];
+const detailImportAiTimeoutMs = 45_000;
 
 export function RadarOpportunityDetailPage() {
   const router = useRouter();
@@ -220,9 +221,41 @@ export function RadarOpportunityDetailPage() {
               }
             : null
         );
-        const aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
-          method: "POST"
-        });
+        const aiController = new AbortController();
+        const aiTimeout = window.setTimeout(() => {
+          aiController.abort();
+        }, detailImportAiTimeoutMs);
+
+        let aiResult: Response;
+        try {
+          aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
+            method: "POST",
+            signal: aiController.signal
+          });
+        } catch (fetchError) {
+          if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
+            setImportError(
+              "A IA demorou mais que o esperado. A licitacao foi importada e voce pode gerar o relatorio novamente na tela de detalhes."
+            );
+          } else {
+            setImportError(
+              "Licitacao importada, mas houve falha de comunicacao ao gerar o relatorio IA."
+            );
+          }
+          setImportExperience((current) =>
+            current
+              ? {
+                  ...current,
+                  stage: "error"
+                }
+              : null
+          );
+          router.push(`/opportunities/${payload.analysisId}`);
+          router.refresh();
+          return;
+        } finally {
+          window.clearTimeout(aiTimeout);
+        }
 
         if (!aiResult.ok) {
           const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
@@ -537,7 +570,7 @@ export function RadarOpportunityDetailPage() {
                 : "running"
           }
           progressPercent={resolveDetailImportProgress(importExperience.stage)}
-          errorMessage="Nao foi possivel concluir a analise agora. Tente novamente."
+          errorMessage={importError ?? "Nao foi possivel concluir a analise agora. Tente novamente."}
           successMessage="Analise concluida com sucesso. Abrindo relatorio..."
           onClose={() => setImportExperience(null)}
           zIndexClassName="z-[90]"

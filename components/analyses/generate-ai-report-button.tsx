@@ -22,6 +22,7 @@ const reportGenerationSteps = [
   "Gerando análise com IA",
   "Finalizando e abrindo relatório"
 ] as const;
+const reportGenerationTimeoutMs = 45_000;
 
 function toFriendlyAiError(rawMessage?: string | null) {
   if (!rawMessage?.trim()) {
@@ -74,9 +75,20 @@ export function GenerateAiReportButton({
       }, 1500);
 
       try {
-        const response = await fetch(`/api/analyses/${analysisId}/generate-ai-report`, {
-          method: "POST"
-        });
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => {
+          controller.abort();
+        }, reportGenerationTimeoutMs);
+
+        let response: Response;
+        try {
+          response = await fetch(`/api/analyses/${analysisId}/generate-ai-report`, {
+            method: "POST",
+            signal: controller.signal
+          });
+        } finally {
+          window.clearTimeout(timeout);
+        }
 
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as
@@ -106,8 +118,12 @@ export function GenerateAiReportButton({
         window.setTimeout(() => {
           setShowModal(false);
         }, 1200);
-      } catch {
-        setError("Falha de comunicação ao gerar relatório IA.");
+      } catch (fetchError) {
+        setError(
+          fetchError instanceof DOMException && fetchError.name === "AbortError"
+            ? "A IA demorou mais que o esperado. A análise foi mantida e você pode tentar gerar o relatório novamente."
+            : "Falha de comunicação ao gerar relatório IA."
+        );
         if (showProgressModal) {
           setModalStatus("error");
           setActiveStep(reportGenerationSteps.length - 1);
@@ -135,7 +151,7 @@ export function GenerateAiReportButton({
           activeStep={activeStep}
           status={modalStatus}
           progressPercent={Math.round(((activeStep + 1) / reportGenerationSteps.length) * 100)}
-          errorMessage="Não foi possível concluir a análise agora. Tente novamente."
+          errorMessage={error ?? "Não foi possível concluir a análise agora. Tente novamente."}
           successMessage="Análise concluída com sucesso. Abrindo relatório..."
           onClose={() => setShowModal(false)}
           zIndexClassName="z-[90]"
