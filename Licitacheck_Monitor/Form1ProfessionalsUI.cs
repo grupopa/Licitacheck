@@ -91,10 +91,26 @@ public partial class Form1
 
         if (show)
         {
-            // Verifica limites e centraliza sobre o Grid esquerdo
-            if (gridRadarCompras != null && _pnlLoadingOverlay != null) {
-                _pnlLoadingOverlay.Left = gridRadarCompras.Left + (gridRadarCompras.Width - _pnlLoadingOverlay.Width) / 2;
-                _pnlLoadingOverlay.Top = gridRadarCompras.Top + (gridRadarCompras.Height - _pnlLoadingOverlay.Height) / 2;
+            // Centraliza o card de aguarde na área de detalhes da direita,
+            // alinhando com a posição visual do overlay principal do Radar.
+            if (_pnlLoadingOverlay != null)
+            {
+                var anchorLeft = splitRadar.Left;
+                var anchorTop = splitRadar.Top;
+                var anchorWidth = splitRadar.Width;
+                var anchorHeight = splitRadar.Height;
+
+                if (splitRadar.Visible && splitRadar.Panel2 != null)
+                {
+                    var panel2Width = splitRadar.Width - splitRadar.SplitterDistance - splitRadar.SplitterWidth;
+                    anchorLeft = splitRadar.Left + splitRadar.SplitterDistance + splitRadar.SplitterWidth;
+                    anchorTop = splitRadar.Top;
+                    anchorWidth = Math.Max(220, panel2Width);
+                    anchorHeight = Math.Max(180, splitRadar.Height);
+                }
+
+                _pnlLoadingOverlay.Left = anchorLeft + Math.Max(20, (anchorWidth - _pnlLoadingOverlay.Width) / 2);
+                _pnlLoadingOverlay.Top = anchorTop + Math.Max(44, (anchorHeight - _pnlLoadingOverlay.Height) / 2);
                 _pnlLoadingOverlay.Visible = true;
                 _pnlLoadingOverlay.BringToFront();
             }

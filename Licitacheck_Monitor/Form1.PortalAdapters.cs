@@ -17,6 +17,18 @@ public partial class Form1
     private readonly List<IPortalMonitorAdapter> _portalAdapters = new();
     private readonly Dictionary<string, PortalSessionView> _portalSessionViews = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, WebView2> _portalBrowsers = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<RadarCompra>> _portalManualMonitorQueues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, int> _portalManualMonitorIndices = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _portalManualMonitorCurrentUrls = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _portalManualMonitorLastNavigateAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _portalManualMonitorLastLoginFieldAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, DateTime>> _portalManualMonitorLastSeenAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Dictionary<string, DateTime>> _portalManualMonitorActivityAt = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _portalManualMonitorAdvancePending = new(StringComparer.OrdinalIgnoreCase);
+    private string _lastAutoStartedPortalSelection = string.Empty;
+    private DateTime _lastAutoStartedPortalAt = DateTime.MinValue;
+    private bool _autoStartingPortalSelection;
+    private bool _autoStartDeferredUntilShown;
     private TabControl? _portalSessionTabs;
     private Panel? _portalSessionPanel;
     private string _activePortalName = string.Empty;
@@ -183,6 +195,139 @@ public partial class Form1
         buttonLigarPortal.Text = "Acessar";
         SelectPortalSessionTab(adapter.PortalName);
         UpdatePortalSessionStatus(adapter.PortalName, "Selecionado", "Credencial escolhida. Clique em Acessar para iniciar este portal.", adapter.Plan.LoginUrl, Color.DarkGoldenrod);
+        TryAutoStartKnownStablePortal(adapter);
+    }
+
+    private void TryAutoStartKnownStablePortal(IPortalMonitorAdapter adapter)
+    {
+        // Só inicia automaticamente depois da autenticação do operador.
+        if (string.Equals(_userTier, "None", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        if (_autoStartingPortalSelection)
+        {
+            return;
+        }
+
+        if (!string.Equals(adapter.PortalName, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(adapter.PortalName, "COMPRAS.GOV.BR", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var selectionText = comboBoxPortalToolbar.SelectedItem?.ToString() ?? string.Empty;
+        if (!TryParseEmpresaPortalSelection(selectionText, out var cnpj, out _))
+        {
+            return;
+        }
+
+        var digitsOnly = new string((cnpj ?? string.Empty).Where(char.IsDigit).ToArray());
+        var selectionKey = $"{adapter.PortalName}|{digitsOnly}";
+        if (string.Equals(selectionKey, _lastAutoStartedPortalSelection, StringComparison.OrdinalIgnoreCase) &&
+            (DateTime.Now - _lastAutoStartedPortalAt).TotalSeconds < 10)
+        {
+            return;
+        }
+
+        _lastAutoStartedPortalSelection = selectionKey;
+        _lastAutoStartedPortalAt = DateTime.Now;
+        if (!IsHandleCreated)
+        {
+            if (!_autoStartDeferredUntilShown)
+            {
+                _autoStartDeferredUntilShown = true;
+                Shown += (_, _) =>
+                {
+                    _autoStartDeferredUntilShown = false;
+                    var selectedPortal = comboBoxPortalToolbar.SelectedItem?.ToString() ?? string.Empty;
+                    if (!TryParseEmpresaPortalSelection(selectedPortal, out _, out var selectedPortalName))
+                    {
+                        return;
+                    }
+
+                    var selectedAdapter = ResolvePortalAdapter(selectedPortalName);
+                    if (selectedAdapter != null)
+                    {
+                        TryAutoStartKnownStablePortal(selectedAdapter);
+                    }
+                };
+            }
+
+            LogMonitor("BOOTSTRAP", $"Auto-start adiado até a janela ficar pronta: {adapter.PortalName} ({cnpj}).");
+            return;
+        }
+
+        _autoStartingPortalSelection = true;
+        LogMonitor("BOOTSTRAP", $"Auto-start habilitado para portal estável: {adapter.PortalName} ({cnpj}).");
+
+        BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                if (!buttonLigarPortal.Enabled || string.Equals(buttonLigarPortal.Text, "Acessando...", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
+                buttonLigarPortal.PerformClick();
+            }
+            finally
+            {
+                _autoStartingPortalSelection = false;
+            }
+        }));
+    }
+
+    private void QueueAutoStartForCurrentPortalSelection(string source)
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                var selectionText = comboBoxPortalToolbar.SelectedItem?.ToString() ?? string.Empty;
+                if (!TryParseEmpresaPortalSelection(selectionText, out var cnpj, out var portal))
+                {
+                    LogMonitor("BOOTSTRAP", $"Auto-start ignorado ({source}): nenhuma selecao valida.");
+                    return;
+                }
+
+                var adapter = ResolvePortalAdapter(portal);
+                if (adapter == null)
+                {
+                    LogMonitor("BOOTSTRAP", $"Auto-start ignorado ({source}): portal sem adapter ({portal}).");
+                    return;
+                }
+
+                var isKnownStable =
+                    string.Equals(adapter.PortalName, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(adapter.PortalName, "COMPRAS.GOV.BR", StringComparison.OrdinalIgnoreCase);
+                if (!isKnownStable)
+                {
+                    LogMonitor("BOOTSTRAP", $"Auto-start preservado em modo manual para {adapter.PortalName} ({source}).");
+                    return;
+                }
+
+                if (!buttonLigarPortal.Enabled)
+                {
+                    LogMonitor("BOOTSTRAP", $"Auto-start aguardando botao habilitar para {adapter.PortalName} ({cnpj}).");
+                    return;
+                }
+
+                LogMonitor("BOOTSTRAP", $"Disparando auto-start apos login Licitacheck: {adapter.PortalName} ({cnpj}) | origem={source}");
+                buttonLigarPortal.PerformClick();
+            }
+            catch (Exception ex)
+            {
+                LogMonitor("BOOTSTRAP", $"Falha ao disparar auto-start ({source}): {ex.Message}");
+            }
+        }));
     }
 
     private void UpdatePortalSelectionPlaceholder()
@@ -316,7 +461,65 @@ public partial class Form1
 
     internal void StartLicitarDigitalPortal(PortalCredential credential)
     {
+        _nonComprasMonitorOrchestrator.AssignPortalJobs(credential.Portal, credential.Cnpj);
         _ = StartGenericPortalNavigationAsync(credential, new LicitarDigitalPortalAdapter().Plan);
+    }
+
+    internal void StartBllComprasPortal(PortalCredential credential)
+    {
+        LoadBidsFromDatabase(credential.Cnpj);
+        CleanupBllDatabaseNoise(credential.Cnpj);
+        _nonComprasMonitorOrchestrator.AssignPortalJobs(credential.Portal, credential.Cnpj);
+        PrepareManualPortalMonitorQueue(credential);
+
+        var plan = new BllComprasPortalAdapter().Plan;
+        if (_portalManualMonitorQueues.TryGetValue("BLL COMPRAS", out var queue) && queue.Count > 0)
+        {
+            var firstManualUrl = NormalizeManualNavigationUrl(queue[0].MonitorUrl);
+            if (!string.IsNullOrWhiteSpace(firstManualUrl))
+            {
+                plan = plan with
+                {
+                    LoginUrl = firstManualUrl,
+                    WorkspaceUrl = firstManualUrl,
+                    Notes = "Fluxo BLL direto: abrindo o primeiro link salvo em Compras para iniciar monitoramento sem tela inicial."
+                };
+
+                LogMonitor(
+                    "BLL",
+                    $"BLL iniciará direto no link salvo 1/{queue.Count}: compra={queue[0].NumeroCompra} | comprador={queue[0].Comprador} | url={ShortUrlForLog(firstManualUrl)}");
+            }
+        }
+
+        _ = StartGenericPortalNavigationAsync(credential, plan);
+    }
+
+    internal void StartComprasMgPortal(PortalCredential credential)
+    {
+        LoadBidsFromDatabase(credential.Cnpj);
+        _nonComprasMonitorOrchestrator.AssignPortalJobs(credential.Portal, credential.Cnpj);
+        PrepareManualPortalMonitorQueue(credential);
+
+        var plan = new ComprasMgPortalAdapter().Plan;
+        if (_portalManualMonitorQueues.TryGetValue("COMPRAS MG", out var queue) && queue.Count > 0)
+        {
+            var firstManualUrl = NormalizeMonitorUrl("COMPRAS MG", queue[0].MonitorUrl);
+            if (!string.IsNullOrWhiteSpace(firstManualUrl))
+            {
+                plan = plan with
+                {
+                    LoginUrl = firstManualUrl,
+                    WorkspaceUrl = firstManualUrl,
+                    Notes = "Fluxo manual do Compras MG: abrindo direto o link salvo da licitação para monitorar o histórico, sem depender da busca antiga."
+                };
+
+                LogMonitor(
+                    "CMG",
+                    $"Compras MG iniciará direto pelo link manual 1/{queue.Count}: compra={queue[0].NumeroCompra} | comprador={queue[0].Comprador} | url={ShortUrlForLog(firstManualUrl)}");
+            }
+        }
+
+        _ = StartGenericPortalNavigationAsync(credential, plan);
     }
 
     internal void StartGenericPortalNavigation(PortalCredential credential, PortalBootstrapPlan plan)
@@ -327,6 +530,16 @@ public partial class Form1
     private async Task StartGenericPortalNavigationAsync(PortalCredential credential, PortalBootstrapPlan plan)
     {
         ApplyPortalCredentialState(credential, plan);
+        LoadBidsFromDatabase(credential.Cnpj);
+        if (!string.Equals(credential.Portal, "COMPRAS.GOV.BR", StringComparison.OrdinalIgnoreCase))
+        {
+            _nonComprasMonitorOrchestrator.AssignPortalJobs(credential.Portal, credential.Cnpj);
+            plan = plan with
+            {
+                LoginUrl = _nonComprasMonitorOrchestrator.GetInitialNavigationTarget(credential.Portal, plan.LoginUrl),
+                WorkspaceUrl = _nonComprasMonitorOrchestrator.GetInitialNavigationTarget(credential.Portal, plan.WorkspaceUrl ?? plan.LoginUrl)
+            };
+        }
 
         try
         {
@@ -342,6 +555,528 @@ public partial class Form1
             LogMonitor(plan.LogPrefix, $"Falha ao iniciar sessão isolada: {ex.Message}");
             UpdatePortalSessionStatus(credential.Portal, "Erro", $"Falha ao iniciar WebView isolado: {ex.Message}", plan.LoginUrl, Color.Firebrick);
         }
+    }
+
+    private void PrepareManualPortalMonitorQueue(PortalCredential credential)
+    {
+        var adapter = ResolvePortalAdapter(credential.Portal);
+        var key = adapter?.PortalName ?? credential.Portal;
+        var assignedJobs = _nonComprasMonitorOrchestrator.GetPortalJobsByCnpj(key, credential.Cnpj);
+        HashSet<string>? assignedIds = null;
+        if (assignedJobs.Count > 0)
+        {
+            assignedIds = assignedJobs
+                .Select(job => job.Id.ToString())
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
+        // Fonte da verdade para fila manual: jobs ativos atribuídos do banco.
+        var queue = assignedJobs
+            .Where(job => !string.IsNullOrWhiteSpace(job.MonitorUrl))
+            .OrderBy(job => job.Portal)
+            .ThenBy(job => job.Compra)
+            .ThenBy(job => job.Comprador)
+            .Select(job => ResolveOrCreateManualRadarCompra(key, job.Id.ToString(), string.IsNullOrWhiteSpace(job.Portal) ? key : job.Portal, job.Comprador, job.Compra, job.Codigo, job.Tipo, job.MonitorUrl, job.Itens))
+            .ToList();
+
+        // Fallback local: sem jobs atribuídos ainda, usa o que está no radar em memória.
+        if (queue.Count == 0)
+        {
+            queue = _radarCompras
+                .Where(compra =>
+                    compra.IsManual &&
+                    !string.IsNullOrWhiteSpace(compra.MonitorUrl) &&
+                    adapter != null &&
+                    adapter.Matches(compra.Portal) &&
+                    (assignedIds == null || assignedIds.Count == 0 || assignedIds.Contains(compra.ManualEntryId)))
+                .OrderBy(compra => compra.Portal)
+                .ThenBy(compra => compra.NumeroCompra)
+                .ThenBy(compra => compra.Comprador)
+                .ToList();
+        }
+
+        _portalManualMonitorQueues[key] = queue;
+        _portalManualMonitorIndices[key] = 0;
+        _portalManualMonitorCurrentUrls[key] = string.Empty;
+        _portalManualMonitorLastNavigateAt[key] = DateTime.MinValue;
+        _portalManualMonitorLastLoginFieldAt[key] = DateTime.MinValue;
+        _portalManualMonitorLastSeenAt[key] = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        _portalManualMonitorActivityAt[key] = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        _portalManualMonitorAdvancePending.Remove(key);
+
+        LogMonitor(
+            "PORTAL",
+            $"Fila manual preparada para {key}: {queue.Count} link(s) monitorado(s) para {credential.Cnpj}.");
+        if (queue.Count > 0)
+        {
+            LogMonitor(
+                "PORTAL",
+                $"Fila {key} => {string.Join(" || ", queue.Take(6).Select((c, i) => $"#{i + 1}:{c.NumeroCompra}|{c.Comprador}|{ShortUrlForLog(c.MonitorUrl)}"))}");
+        }
+    }
+
+    private RadarCompra ResolveOrCreateManualRadarCompra(
+        string queueKey,
+        string manualEntryId,
+        string portalName,
+        string? comprador,
+        string? compra,
+        string? codigo,
+        string? tipo,
+        string? monitorUrl,
+        string? itens)
+    {
+        var auctionId = $"MANUAL|{queueKey}|{manualEntryId}";
+        var identityKey = $"MANUAL|{queueKey}|{manualEntryId}";
+        var existing = _radarCompras.FirstOrDefault(compraRadar =>
+            compraRadar.IsManual &&
+            (string.Equals(compraRadar.ManualEntryId, manualEntryId, StringComparison.Ordinal) ||
+             string.Equals(compraRadar.AuctionId, auctionId, StringComparison.Ordinal) ||
+             string.Equals(compraRadar.CompraIdentityKey, identityKey, StringComparison.Ordinal)));
+
+        var resolvedComprador = string.IsNullOrWhiteSpace(comprador) ? $"LINK MANUAL {queueKey}" : comprador.Trim();
+        var resolvedNumero = string.IsNullOrWhiteSpace(compra)
+            ? (string.IsNullOrWhiteSpace(codigo) ? $"Manual {manualEntryId}" : codigo.Trim())
+            : compra.Trim();
+        var resolvedTipo = string.IsNullOrWhiteSpace(tipo) ? "Pregão" : tipo.Trim();
+        var resolvedMonitorUrl = monitorUrl?.Trim() ?? string.Empty;
+        var resolvedItens = itens?.Trim() ?? string.Empty;
+
+        if (existing == null)
+        {
+            existing = new RadarCompra
+            {
+                IsManual = true,
+                ManualEntryId = manualEntryId,
+                Portal = portalName,
+                NumeroCompra = resolvedNumero,
+                Comprador = resolvedComprador,
+                Tipo = resolvedTipo,
+                MonitorUrl = resolvedMonitorUrl,
+                Itens = resolvedItens,
+                AuctionId = auctionId,
+                CompraIdentityKey = identityKey,
+                Orgao = string.IsNullOrWhiteSpace(comprador) ? queueKey : resolvedComprador,
+                Status = "Monitorando"
+            };
+
+            _radarCompras.Add(existing);
+        }
+        else
+        {
+            existing.IsManual = true;
+            existing.ManualEntryId = manualEntryId;
+            existing.Portal = string.IsNullOrWhiteSpace(existing.Portal) ? portalName : existing.Portal;
+            existing.Comprador = MergePortalFieldValue(existing.Comprador, resolvedComprador, "comprador", true);
+            existing.NumeroCompra = MergePortalFieldValue(existing.NumeroCompra, resolvedNumero, "numero", true);
+            existing.Tipo = MergePortalFieldValue(existing.Tipo, resolvedTipo, "tipo", true);
+            existing.Orgao = MergePortalFieldValue(existing.Orgao, string.IsNullOrWhiteSpace(comprador) ? queueKey : resolvedComprador, "orgao", true);
+            if (string.IsNullOrWhiteSpace(existing.AuctionId))
+            {
+                existing.AuctionId = auctionId;
+            }
+
+            if (string.IsNullOrWhiteSpace(existing.CompraIdentityKey))
+            {
+                existing.CompraIdentityKey = identityKey;
+            }
+
+            if (string.IsNullOrWhiteSpace(existing.MonitorUrl))
+            {
+                existing.MonitorUrl = resolvedMonitorUrl;
+            }
+
+            if (string.IsNullOrWhiteSpace(existing.Itens))
+            {
+                existing.Itens = resolvedItens;
+            }
+        }
+
+        UpsertRadarCompraGridRow(existing);
+        return existing;
+    }
+
+    private async Task HandleManualPortalSessionEventAsync(string portalName, string url, string detail)
+    {
+        var adapter = ResolvePortalAdapter(portalName);
+        var key = adapter?.PortalName ?? portalName;
+        if (!_portalManualMonitorQueues.TryGetValue(key, out var queue) || queue.Count == 0)
+        {
+            return;
+        }
+
+        var currentUrl = NormalizeMonitorUrl(key, url);
+        if (string.IsNullOrWhiteSpace(currentUrl))
+        {
+            return;
+        }
+
+        if (detail.Contains("usuário/senha", StringComparison.OrdinalIgnoreCase))
+        {
+            _portalManualMonitorLastLoginFieldAt[key] = DateTime.Now;
+            _nonComprasMonitorOrchestrator.NotifyAttention(key, currentUrl, detail);
+            return;
+        }
+
+        if (_portalManualMonitorLastLoginFieldAt.TryGetValue(key, out var lastLoginAt) &&
+            lastLoginAt != DateTime.MinValue &&
+            (DateTime.Now - lastLoginAt).TotalSeconds < 8)
+        {
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(9000);
+                await NavigateManualPortalEntryAsync(key, advanceFromCurrent: false, "aguardando conclusao do login");
+            });
+            return;
+        }
+
+        var currentIndex = queue.FindIndex(compra =>
+            PortalUrlsReferToSameManualTarget(key, compra.MonitorUrl, currentUrl));
+
+        if (currentIndex >= 0)
+        {
+            _portalManualMonitorIndices[key] = currentIndex;
+            _portalManualMonitorCurrentUrls[key] = currentUrl;
+            RegisterManualPortalSeen(key, currentUrl);
+            _nonComprasMonitorOrchestrator.NotifyNavigation(key, currentUrl);
+            var compraAtual = queue[currentIndex];
+            UpdatePortalSessionStatus(
+                key,
+                "Monitorando",
+                $"Compra manual ativa: {compraAtual.NumeroCompra} | {compraAtual.Comprador}",
+                url,
+                Color.ForestGreen);
+
+            if (_portalManualMonitorAdvancePending.Add(key))
+            {
+                _ = Task.Run(async () =>
+                {
+                    var delay = ResolveManualAdvanceDelay(key, queue.Count, hot: false);
+                    await Task.Delay(delay);
+                    _portalManualMonitorAdvancePending.Remove(key);
+                    await NavigateManualPortalEntryAsync(key, advanceFromCurrent: true, "rodizio automatico");
+                });
+            }
+
+            return;
+        }
+
+        var hasKnownCurrent = _portalManualMonitorCurrentUrls.TryGetValue(key, out var rememberedUrl) &&
+                              !string.IsNullOrWhiteSpace(rememberedUrl);
+        await NavigateManualPortalEntryAsync(
+            key,
+            advanceFromCurrent: hasKnownCurrent,
+            hasKnownCurrent ? "url fora da fila, avancando para proxima compra" : "inicializacao de links manuais");
+    }
+
+    private void QueueBllManualProbeAdvance(string url)
+    {
+        const string key = "BLL COMPRAS";
+        if (!_portalManualMonitorQueues.TryGetValue(key, out var queue) || queue.Count <= 1)
+        {
+            return;
+        }
+
+        var normalizedUrl = NormalizeMonitorUrl(key, url);
+        if (!string.IsNullOrWhiteSpace(normalizedUrl))
+        {
+            RegisterManualPortalActivity(key, normalizedUrl);
+        }
+
+        if (!_portalManualMonitorAdvancePending.Add(key))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(TimeSpan.FromSeconds(3));
+                await NavigateManualPortalEntryAsync(key, advanceFromCurrent: true, "fallback da sonda BLL");
+            }
+            finally
+            {
+                _portalManualMonitorAdvancePending.Remove(key);
+            }
+        });
+    }
+
+    private async Task NavigateManualPortalEntryAsync(string portalName, bool advanceFromCurrent, string reason)
+    {
+        var adapter = ResolvePortalAdapter(portalName);
+        var key = adapter?.PortalName ?? portalName;
+        if (!_portalManualMonitorQueues.TryGetValue(key, out var queue) || queue.Count == 0)
+        {
+            return;
+        }
+
+        if (!_portalBrowsers.TryGetValue(key, out var browser) || browser.CoreWebView2 == null)
+        {
+            return;
+        }
+
+        var minCooldownSeconds = ResolveManualNavigateCooldownSeconds(key, queue.Count);
+        if (_portalManualMonitorLastNavigateAt.TryGetValue(key, out var lastNavigateAt) &&
+            (DateTime.Now - lastNavigateAt).TotalSeconds < minCooldownSeconds)
+        {
+            return;
+        }
+
+        var nextIndex = _portalManualMonitorIndices.TryGetValue(key, out var currentIndex) ? currentIndex : 0;
+        if (advanceFromCurrent)
+        {
+            nextIndex = SelectNextManualPortalIndex(key, queue, currentIndex);
+        }
+
+        var target = queue[nextIndex];
+        var targetUrl = NormalizeManualNavigationUrl(target.MonitorUrl);
+        if (string.IsNullOrWhiteSpace(targetUrl))
+        {
+            return;
+        }
+
+        var browserUrl = NormalizeManualNavigationUrl(browser.Source?.AbsoluteUri ?? browser.CoreWebView2.Source ?? string.Empty);
+        if (string.Equals(browserUrl, targetUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            var distinctIndex = FindNextDistinctManualPortalIndex(queue, nextIndex, browserUrl);
+            if (distinctIndex < 0)
+            {
+                return;
+            }
+
+            nextIndex = distinctIndex;
+            target = queue[nextIndex];
+            targetUrl = NormalizeManualNavigationUrl(target.MonitorUrl);
+            if (string.IsNullOrWhiteSpace(targetUrl))
+            {
+                return;
+            }
+        }
+
+        _portalManualMonitorIndices[key] = nextIndex;
+        _portalManualMonitorCurrentUrls[key] = targetUrl;
+        _portalManualMonitorLastNavigateAt[key] = DateTime.Now;
+        RegisterManualPortalSeen(key, targetUrl);
+        _nonComprasMonitorOrchestrator.NotifyHeartbeat(key, targetUrl);
+
+        LogMonitor(
+            key.StartsWith("BLL", StringComparison.OrdinalIgnoreCase) ? "BLL" : "CMG",
+            $"Navegando para compra manual {nextIndex + 1}/{queue.Count} | compra={target.NumeroCompra} | comprador={target.Comprador} | motivo={reason} | url={ShortUrlForLog(targetUrl)}");
+
+        UpdatePortalSessionStatus(
+            key,
+            "Monitorando",
+            $"Abrindo compra manual {nextIndex + 1}/{queue.Count}: {target.NumeroCompra} | {target.Comprador}",
+            targetUrl,
+            Color.ForestGreen);
+
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => browser.CoreWebView2.Navigate(targetUrl)));
+        }
+        else
+        {
+            browser.CoreWebView2.Navigate(targetUrl);
+        }
+
+        await Task.CompletedTask;
+    }
+
+    private string NormalizeMonitorUrl(string portalName, string url)
+    {
+        var normalized = _nonComprasMonitorOrchestrator.ResolveAdapter(portalName)?.NormalizeMonitorUrl(url);
+        if (!string.IsNullOrWhiteSpace(normalized))
+        {
+            return normalized.Trim().TrimEnd('/');
+        }
+
+        return (url ?? string.Empty).Trim().TrimEnd('/');
+    }
+
+    private static string NormalizeManualNavigationUrl(string url)
+    {
+        return (url ?? string.Empty).Trim().TrimEnd('/');
+    }
+
+    private static double ResolveManualNavigateCooldownSeconds(string portalName, int queueSize)
+    {
+        if (string.Equals(portalName, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase))
+        {
+            if (queueSize >= 20) return 1.5;
+            if (queueSize >= 10) return 2.0;
+            if (queueSize >= 5) return 2.5;
+            return 3.0;
+        }
+
+        return 6.0;
+    }
+
+    private TimeSpan ResolveManualAdvanceDelay(string portalName, int queueSize, bool hot)
+    {
+        if (string.Equals(portalName, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase))
+        {
+            if (hot)
+            {
+                if (queueSize >= 20) return TimeSpan.FromSeconds(1.8);
+                if (queueSize >= 10) return TimeSpan.FromSeconds(2.2);
+                return TimeSpan.FromSeconds(2.8);
+            }
+
+            if (queueSize >= 20) return TimeSpan.FromSeconds(3.0);
+            if (queueSize >= 10) return TimeSpan.FromSeconds(4.0);
+            return TimeSpan.FromSeconds(6.0);
+        }
+
+        return TimeSpan.FromSeconds(18);
+    }
+
+    private void RegisterManualPortalSeen(string portalName, string monitorUrl)
+    {
+        var key = (portalName ?? string.Empty).Trim();
+        var normalizedUrl = NormalizeManualNavigationUrl(monitorUrl);
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(normalizedUrl))
+        {
+            return;
+        }
+
+        if (!_portalManualMonitorLastSeenAt.TryGetValue(key, out var map))
+        {
+            map = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            _portalManualMonitorLastSeenAt[key] = map;
+        }
+
+        map[normalizedUrl] = DateTime.UtcNow;
+    }
+
+    private void RegisterManualPortalActivity(string portalName, string monitorUrl)
+    {
+        var key = (portalName ?? string.Empty).Trim();
+        var normalizedUrl = NormalizeManualNavigationUrl(monitorUrl);
+        if (string.IsNullOrWhiteSpace(key) || string.IsNullOrWhiteSpace(normalizedUrl))
+        {
+            return;
+        }
+
+        if (!_portalManualMonitorActivityAt.TryGetValue(key, out var map))
+        {
+            map = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            _portalManualMonitorActivityAt[key] = map;
+        }
+
+        map[normalizedUrl] = DateTime.UtcNow;
+        RegisterManualPortalSeen(key, normalizedUrl);
+    }
+
+    private int SelectNextManualPortalIndex(string portalName, IReadOnlyList<RadarCompra> queue, int currentIndex)
+    {
+        if (queue.Count <= 1)
+        {
+            return currentIndex < 0 ? 0 : currentIndex;
+        }
+
+        if (!_portalManualMonitorLastSeenAt.TryGetValue(portalName, out var seenAt))
+        {
+            seenAt = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            _portalManualMonitorLastSeenAt[portalName] = seenAt;
+        }
+
+        if (!_portalManualMonitorActivityAt.TryGetValue(portalName, out var activityAt))
+        {
+            activityAt = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+            _portalManualMonitorActivityAt[portalName] = activityAt;
+        }
+
+        var now = DateTime.UtcNow;
+        var bestIndex = (currentIndex + 1) % queue.Count;
+        double bestScore = double.NegativeInfinity;
+
+        for (var i = 0; i < queue.Count; i++)
+        {
+            if (i == currentIndex)
+            {
+                continue;
+            }
+
+            var targetUrl = NormalizeManualNavigationUrl(queue[i].MonitorUrl);
+            if (string.IsNullOrWhiteSpace(targetUrl))
+            {
+                continue;
+            }
+
+            seenAt.TryGetValue(targetUrl, out var lastSeen);
+            activityAt.TryGetValue(targetUrl, out var lastActivity);
+
+            var idleSeconds = lastSeen == default ? 1_000_000 : Math.Max(0, (now - lastSeen).TotalSeconds);
+            var hotAgeSeconds = lastActivity == default ? double.PositiveInfinity : Math.Max(0, (now - lastActivity).TotalSeconds);
+
+            var hotBonus = hotAgeSeconds <= 30 ? 240 :
+                           hotAgeSeconds <= 90 ? 120 :
+                           hotAgeSeconds <= 180 ? 60 :
+                           0;
+
+            var score = idleSeconds + hotBonus;
+            if (score > bestScore)
+            {
+                bestScore = score;
+                bestIndex = i;
+            }
+        }
+
+        return bestIndex;
+    }
+
+    private static int FindNextDistinctManualPortalIndex(IReadOnlyList<RadarCompra> queue, int currentIndex, string currentUrl)
+    {
+        if (queue.Count <= 1)
+        {
+            return -1;
+        }
+
+        for (var offset = 1; offset < queue.Count; offset++)
+        {
+            var candidateIndex = (currentIndex + offset) % queue.Count;
+            var candidateUrl = NormalizeManualNavigationUrl(queue[candidateIndex].MonitorUrl);
+            if (string.IsNullOrWhiteSpace(candidateUrl))
+            {
+                continue;
+            }
+
+            if (!string.Equals(candidateUrl, currentUrl, StringComparison.OrdinalIgnoreCase))
+            {
+                return candidateIndex;
+            }
+        }
+
+        return -1;
+    }
+
+    private bool PortalUrlsReferToSameManualTarget(string portalName, string? savedUrl, string? currentUrl)
+    {
+        var normalizedSaved = NormalizeMonitorUrl(portalName, savedUrl ?? string.Empty);
+        var normalizedCurrent = NormalizeMonitorUrl(portalName, currentUrl ?? string.Empty);
+        if (string.IsNullOrWhiteSpace(normalizedSaved) || string.IsNullOrWhiteSpace(normalizedCurrent))
+        {
+            return false;
+        }
+
+        if (string.Equals(normalizedSaved, normalizedCurrent, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (string.Equals(portalName, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase))
+        {
+            var savedParam1 = ExtractUrlParameter(normalizedSaved, "param1");
+            var currentParam1 = ExtractUrlParameter(normalizedCurrent, "param1");
+            if (!string.IsNullOrWhiteSpace(savedParam1) &&
+                string.Equals(savedParam1, currentParam1, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task<WebView2> EnsurePortalBrowserAsync(PortalCredential credential, PortalBootstrapPlan plan)
@@ -376,6 +1111,14 @@ public partial class Form1
             var url = browser.CoreWebView2.Source;
             UpdatePortalSessionStatus(key, e.IsSuccess ? "Aberto" : "Falha", e.IsSuccess ? "Pagina carregada na sessão isolada." : $"Falha de navegação: {e.WebErrorStatus}", url, e.IsSuccess ? Color.ForestGreen : Color.Firebrick);
             LogMonitor(plan.LogPrefix, $"Sessao isolada NavigationCompleted => {url}");
+            if (e.IsSuccess)
+            {
+                _nonComprasMonitorOrchestrator.NotifyHeartbeat(key, url);
+            }
+            else
+            {
+                _nonComprasMonitorOrchestrator.NotifyError(key, url, $"Falha de navegação: {e.WebErrorStatus}");
+            }
         };
         browser.CoreWebView2.NewWindowRequested += (_, e) =>
         {
@@ -499,6 +1242,7 @@ public partial class Form1
     {
         var usuario = JsonSerializer.Serialize(credential.Usuario ?? string.Empty);
         var senha = JsonSerializer.Serialize(credential.Senha ?? string.Empty);
+        var cnpj = JsonSerializer.Serialize(credential.Cnpj ?? string.Empty);
         var portal = JsonSerializer.Serialize(portalName);
         var perfil = JsonSerializer.Serialize(credential.Perfil ?? string.Empty);
 
@@ -509,6 +1253,7 @@ public partial class Form1
                 const LC_PORTAL = {portal};
                 const LC_USER = {usuario};
                 const LC_PASS = {senha};
+                const LC_CNPJ = {cnpj};
                 const LC_PROFILE = {perfil};
 
                 function lcPost(obj) {{
@@ -618,12 +1363,17 @@ public partial class Form1
                 function requestNativePortalClick(el, kind, detail) {{
                     const center = getElementCenter(el);
                     if (!center) return false;
+                    return requestNativePortalPointClick(center.x, center.y, kind, detail);
+                }}
+
+                function requestNativePortalPointClick(x, y, kind, detail) {{
+                    if (!x || !y) return false;
                     lcPost({{
                         type: 'portal_native_click_request',
                         kind: kind || 'click',
                         detail: detail || '',
-                        x: center.x,
-                        y: center.y,
+                        x: Math.round(x),
+                        y: Math.round(y),
                         url: location.href
                     }});
                     return true;
@@ -675,11 +1425,488 @@ public partial class Form1
                     return params;
                 }}
 
+                function parseComprasMgManualUrlParts() {{
+                    try {{
+                        const match = location.pathname.match(/\/visualizar\/(\d{{4}})\/(\d+)\/(\d+)/i);
+                        if (!match) return null;
+                        return {{
+                            ano: match[1],
+                            numero: match[2],
+                            codigo: match[3]
+                        }};
+                    }} catch (e) {{}}
+                    return null;
+                }}
+
+                function extractComprasMgProcedureId(value) {{
+                    try {{
+                        const text = String(value || '');
+                        const patterns = [
+                            /idProcedimento[""':=\s]+(\d{{2,}})/i,
+                            /procedimentoId[""':=\s]+(\d{{2,}})/i,
+                            /recuperatodos\/(\d{{2,}})/i,
+                            /id-procedimento[""':=\s]+(\d{{2,}})/i
+                        ];
+                        for (const pattern of patterns) {{
+                            const match = text.match(pattern);
+                            if (match && match[1]) return match[1];
+                        }}
+                    }} catch (e) {{}}
+                    return '';
+                }}
+
+                async function probeComprasMgLeiNova() {{
+                    try {{
+                        if (!location.hostname.includes('compras.mg.gov.br')) return false;
+                        if (!(location.pathname || '').includes('/n/procedimentolei14133/consulta/eletronico/visualizar/')) return false;
+                        try {{ sessionStorage.setItem('lc_cmg_current_page_url', location.href); }} catch(e) {{}}
+
+                        const now = Date.now();
+                        const lastProbe = parseInt(sessionStorage.getItem('lc_cmg_probe_at') || '0', 10) || 0;
+                        if ((now - lastProbe) < 6000) return false;
+                        sessionStorage.setItem('lc_cmg_probe_at', String(now));
+
+                        let procedureId = sessionStorage.getItem('lc_cmg_procedure_id') || '';
+                        if (!procedureId) {{
+                            procedureId = extractComprasMgProcedureId(document.documentElement ? document.documentElement.outerHTML : '');
+                        }}
+
+                        const parts = parseComprasMgManualUrlParts();
+                        if (!parts) return false;
+
+                        const visualizeServiceUrl = location.origin + '/servico/procedimentolei14133/consulta/eletronico/' + parts.ano + '/' + parts.numero + '/' + parts.codigo + '?operacao=visualizar';
+                        if (!procedureId) {{
+                            try {{
+                                const visualizeResp = await fetch(visualizeServiceUrl, {{ credentials: 'include' }});
+                                const visualizeText = await visualizeResp.text();
+                                lcPost({{ type: 'cmg_api_intercept', url: visualizeServiceUrl, data: visualizeText, status: visualizeResp.status, pageUrl: location.href }});
+                                const discovered = extractComprasMgProcedureId(visualizeText);
+                                if (discovered) {{
+                                    procedureId = discovered;
+                                    sessionStorage.setItem('lc_cmg_procedure_id', discovered);
+                                }}
+                            }} catch (e) {{}}
+                        }}
+
+                        if (!procedureId) {{
+                            lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'Compras MG aguardando identificação do idProcedimento na página manual.' }});
+                            return false;
+                        }}
+
+                        const lotesUrl = location.origin + '/servico/procedimentolei14133/lote/acoes/recuperatodos/' + procedureId + '?inversaoFase=false&page=1&participanteLote=true&sizePerPage=200&sort=';
+                        try {{
+                            const lotesResp = await fetch(lotesUrl, {{ credentials: 'include' }});
+                            const lotesText = await lotesResp.text();
+                            lcPost({{ type: 'cmg_api_intercept', url: lotesUrl, data: lotesText, status: lotesResp.status, pageUrl: location.href }});
+                        }} catch (e) {{}}
+
+                        const chatUrl = location.origin + '/servico/procedimentolei14133/chat/recuperarHistoricoChat?idProcedimento=' + procedureId;
+                        const chatPayload = JSON.stringify({{
+                            filtros: {{ lote: 'Todos os lotes' }},
+                            ordenacoes: [{{ sortName: 'dataHoraEnvio', sortOrder: 'asc' }}],
+                            sizePerPage: 200
+                        }});
+
+                        try {{
+                            const chatResp = await fetch(chatUrl, {{
+                                method: 'POST',
+                                credentials: 'include',
+                                headers: {{
+                                    'content-type': 'application/json;charset=UTF-8',
+                                    'accept': 'application/json, text/plain, */*'
+                                }},
+                                body: chatPayload
+                            }});
+                            const chatText = await chatResp.text();
+                            lcPost({{ type: 'cmg_chat_intercept', url: chatUrl, data: chatText, status: chatResp.status, pageUrl: location.href }});
+                            return true;
+                        }} catch (e) {{}}
+                    }} catch (e) {{}}
+                    return false;
+                }}
+
+                function findComprasMgCaptchaModal() {{
+                    try {{
+                        const dialogs = Array.from(document.querySelectorAll('.modal, .modal-dialog, .ui-dialog, [role=""dialog""], .swal2-popup, .cdk-overlay-pane'));
+                        return dialogs.find(el => {{
+                            const rect = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+                            const text = normalizeText(el.innerText || el.textContent || '');
+                            return !!rect &&
+                                rect.width > 180 &&
+                                rect.height > 120 &&
+                                /hcaptcha|sou humano|confirmação|confirmar/i.test(text);
+                        }}) || null;
+                    }} catch (e) {{}}
+                    return null;
+                }}
+
+                function monitorComprasMgHcaptcha() {{
+                    try {{
+                        if (!location.hostname.includes('compras.mg.gov.br')) return false;
+
+                        const modal = findComprasMgCaptchaModal();
+                        if (!modal) return false;
+
+                        const modalText = normalizeText(modal.innerText || modal.textContent || '');
+                        const now = Date.now();
+                        const tokenField =
+                            document.querySelector('textarea[name=""h-captcha-response""]') ||
+                            document.querySelector('textarea[id*=""h-captcha-response""]') ||
+                            document.querySelector('textarea[name=""g-recaptcha-response""]');
+                        const tokenReady = !!(tokenField && String(tokenField.value || '').trim().length > 20);
+
+                        const frames = Array.from(document.querySelectorAll('iframe')).filter(frame => {{
+                            const src = String(frame.src || '');
+                            const title = String(frame.title || '');
+                            return /hcaptcha/i.test(src) || /hcaptcha/i.test(title);
+                        }});
+                        const checkboxFrame = frames.find(frame => {{
+                            const rect = frame.getBoundingClientRect ? frame.getBoundingClientRect() : null;
+                            return !!rect && rect.width >= 80 && rect.width <= 360 && rect.height >= 60 && rect.height <= 180;
+                        }}) || null;
+                        const challengeFrame = frames.find(frame => {{
+                            const rect = frame.getBoundingClientRect ? frame.getBoundingClientRect() : null;
+                            return !!rect && rect.width > 250 && rect.height > 250;
+                        }}) || null;
+
+                        if (challengeFrame && (!window.__lc_cmg_last_visual_captcha_at || (now - window.__lc_cmg_last_visual_captcha_at) > 6000)) {{
+                            window.__lc_cmg_last_visual_captcha_at = now;
+                            const rect = challengeFrame.getBoundingClientRect();
+                            lcPost({{
+                                type: 'portal_captcha_status',
+                                url: location.href,
+                                detail: 'Compras MG abriu desafio visual do hCaptcha.'
+                            }});
+                            lcPost({{
+                                type: 'portal_hcaptcha_detected',
+                                x: Math.round(rect.left),
+                                y: Math.round(rect.top),
+                                instrucao: modalText,
+                                url: location.href
+                            }});
+                            return true;
+                        }}
+
+                        if (checkboxFrame && !tokenReady && (!window.__lc_cmg_last_checkbox_click_at || (now - window.__lc_cmg_last_checkbox_click_at) > 7000)) {{
+                            window.__lc_cmg_last_checkbox_click_at = now;
+                            const rect = checkboxFrame.getBoundingClientRect();
+                            const checkboxX = rect.left + Math.max(26, Math.min(40, rect.width * 0.14));
+                            const checkboxY = rect.top + (rect.height / 2);
+                            lcPost({{
+                                type: 'portal_captcha_status',
+                                url: location.href,
+                                detail: 'Compras MG aguardando clique no checkbox do hCaptcha.'
+                            }});
+                            requestNativePortalPointClick(checkboxX, checkboxY, 'captcha_checkbox', 'Compras MG checkbox hCaptcha');
+                            return true;
+                        }}
+
+                        const confirmButton = Array.from(modal.querySelectorAll('button, input[type=""button""], input[type=""submit""], a'))
+                            .find(el => /confirmar/i.test(normalizeText(el.innerText || el.textContent || el.value || '')));
+                        if (tokenReady && confirmButton && !confirmButton.disabled && (!window.__lc_cmg_last_confirm_click_at || (now - window.__lc_cmg_last_confirm_click_at) > 5000)) {{
+                            window.__lc_cmg_last_confirm_click_at = now;
+                            lcPost({{
+                                type: 'portal_captcha_status',
+                                url: location.href,
+                                detail: 'Compras MG hCaptcha validado; confirmando modal.'
+                            }});
+                            requestNativePortalClick(confirmButton, 'captcha_confirm', 'Compras MG confirmar hCaptcha');
+                            try {{ clickElement(confirmButton); }} catch (e) {{}}
+                            return true;
+                        }}
+                    }} catch (e) {{}}
+                    return false;
+                }}
+
                 function getBllCurrentProposalContext() {{
                     try {{
                         const raw = sessionStorage.getItem('lc_bll_current_ctx');
-                        if (!raw) return null;
-                        return JSON.parse(raw);
+                        const current = raw ? JSON.parse(raw) : {{}};
+                        const title = normalizeText(document.title || '');
+                        const bodyText = normalizeText(document.body ? (document.body.innerText || document.body.textContent || '') : '');
+                        const path = (location.pathname || '').toLowerCase();
+
+                        if (location.hostname.includes('bllcompras.com')) {{
+                            const normalizeParamValue = (value) => {{
+                                if (!value) return '';
+                                try {{
+                                    return decodeURIComponent(String(value)).replace(/\s+/g, '+').trim();
+                                }} catch (_e) {{
+                                    return String(value).replace(/\s+/g, '+').trim();
+                                }}
+                            }};
+                            const currentParam1Raw = (new URL(location.href)).searchParams.get('param1') || '';
+                            const currentParam1 = normalizeParamValue(currentParam1Raw);
+
+                            const parseProposalSearchForParam = (html, targetParam1) => {{
+                                try {{
+                                    const parser = new DOMParser();
+                                    const doc = parser.parseFromString(html, 'text/html');
+                                    const table = doc.querySelector('#tableProposalData') || doc.querySelector('table.table-data');
+                                    if (!table) return null;
+
+                                    const headerTexts = Array.from(table.querySelectorAll('thead th'))
+                                        .map(th => normalizeText(th.innerText || th.textContent || ''));
+
+                                    const findCellByHeader = (cells, ...names) => {{
+                                        for (const name of names) {{
+                                            const idx = headerTexts.findIndex(h => h.toLowerCase() === name.toLowerCase());
+                                            if (idx >= 0 && idx < cells.length && cells[idx]) return cells[idx];
+                                        }}
+                                        return '';
+                                    }};
+
+                                    const rows = Array.from(table.querySelectorAll('tbody tr'));
+                                    for (const tr of rows) {{
+                                        const cells = Array.from(tr.querySelectorAll('td'))
+                                            .map(td => normalizeText(td.innerText || td.textContent || ''))
+                                            .filter(Boolean);
+                                        const batchLink = tr.querySelector('a[href*=""/BatchList?param1=""]');
+                                        if (!batchLink) continue;
+
+                                        const href = batchLink.getAttribute('href') || '';
+                                        const hrefAbsolute = new URL(href, 'https://bllcompras.com').toString();
+                                        const rowParam1 = normalizeParamValue((new URL(hrefAbsolute)).searchParams.get('param1') || '');
+                                        if (!rowParam1 || !targetParam1 || rowParam1 !== targetParam1) continue;
+
+                                        const numeroCompra =
+                                            findCellByHeader(cells, 'Processo', 'Edital', 'Nº Edital', 'N° Edital', 'Número', 'Numero', 'Compra') ||
+                                            cells.find(c => /\d{1,7}\s*\/\s*20\d{2}/.test(c)) || '';
+                                        const comprador =
+                                            findCellByHeader(cells, 'Promotor', 'Comprador', 'Órgão', 'Orgao', 'Entidade') ||
+                                            cells[0] || '';
+                                        const tipo = findCellByHeader(cells, 'Modalidade', 'Tipo') || '';
+                                        return {{
+                                            numeroCompra: normalizeText(numeroCompra).replace(/\s+/g, ''),
+                                            comprador: normalizeText(comprador),
+                                            orgao: normalizeText(comprador),
+                                            tipo: normalizeText(tipo)
+                                        }};
+                                    }}
+                                }} catch (_e) {{}}
+                                return null;
+                            }};
+
+                            const shouldLookupFromProposalSearch =
+                                !!currentParam1 &&
+                                (
+                                    !current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra) ||
+                                    !current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)
+                                );
+
+                            if (shouldLookupFromProposalSearch) {{
+                                const cacheKey = 'lc_bll_ctx_by_param1_' + currentParam1;
+                                try {{
+                                    const cacheRaw = sessionStorage.getItem(cacheKey);
+                                    if (cacheRaw) {{
+                                        const cached = JSON.parse(cacheRaw);
+                                        if (cached && typeof cached === 'object') {{
+                                            if (cached.numeroCompra && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                                current.numeroCompra = cached.numeroCompra;
+                                            }}
+                                            if (cached.comprador && (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador))) {{
+                                                current.comprador = cached.comprador;
+                                            }}
+                                            if (cached.orgao && (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao))) {{
+                                                current.orgao = cached.orgao;
+                                            }}
+                                            if (cached.tipo && (!current.tipo || /^preg[aã]o$/i.test(current.tipo))) {{
+                                                current.tipo = cached.tipo;
+                                            }}
+                                        }}
+                                    }}
+                                }} catch (_e) {{}}
+
+                                const inflightKey = '__lc_bll_ctx_lookup_' + currentParam1;
+                                if (!window[inflightKey]) {{
+                                    window[inflightKey] = true;
+                                    fetch('/Proposal/ProposalSearch?param1=0', {{ credentials: 'include' }})
+                                        .then(r => r.text())
+                                        .then(html => {{
+                                            const found = parseProposalSearchForParam(html, currentParam1);
+                                            if (found) {{
+                                                try {{ sessionStorage.setItem(cacheKey, JSON.stringify(found)); }} catch (_e) {{}}
+                                                if (found.numeroCompra && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                                    current.numeroCompra = found.numeroCompra;
+                                                }}
+                                                if (found.comprador && (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador))) {{
+                                                    current.comprador = found.comprador;
+                                                }}
+                                                if (found.orgao && (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao))) {{
+                                                    current.orgao = found.orgao;
+                                                }}
+                                                if (found.tipo && (!current.tipo || /^preg[aã]o$/i.test(current.tipo))) {{
+                                                    current.tipo = found.tipo;
+                                                }}
+                                                try {{ sessionStorage.setItem('lc_bll_current_ctx', JSON.stringify(current)); }} catch(_e) {{}}
+                                                lcPost({{
+                                                    type: 'portal_login_fields_detected',
+                                                    url: location.href,
+                                                    detail: 'BLL contexto enriquecido via ProposalSearch: compra=' + (found.numeroCompra || '') + ' | comprador=' + (found.comprador || '')
+                                                }});
+                                            }}
+                                        }})
+                                        .catch(() => {{}})
+                                        .finally(() => {{ window[inflightKey] = false; }});
+                                }}
+                            }}
+
+                            const titleMatch = title.match(/^(.+?)\s*-\s*(.+?)\s*-\s*bllcompras$/i);
+                            if (titleMatch) {{
+                                if (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra)) {{
+                                    current.numeroCompra = normalizeText(titleMatch[1]);
+                                }}
+                                if (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)) {{
+                                    current.comprador = normalizeText(titleMatch[2]);
+                                }}
+                            }}
+
+                            // Tenta enriquecer contexto diretamente na tela do pregão.
+                            if (path.includes('/process/processview') || path.includes('/batchlist')) {{
+                                const directNumber = normalizeText(
+                                    (document.querySelector('#Number') && (document.querySelector('#Number').value || document.querySelector('#Number').getAttribute('value') || '')) ||
+                                    ''
+                                );
+                                if (directNumber && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                    current.numeroCompra = directNumber.replace(/\s+/g, '');
+                                }}
+
+                                const directPromoter = normalizeText(
+                                    (document.querySelector('#Organization') && (document.querySelector('#Organization').value || document.querySelector('#Organization').getAttribute('value') || '')) ||
+                                    ''
+                                );
+                                if (directPromoter) {{
+                                    if (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)) {{
+                                        current.comprador = directPromoter;
+                                    }}
+                                    if (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao)) {{
+                                        current.orgao = directPromoter;
+                                    }}
+                                }}
+
+                                // Captura pares do layout da ProcessView (label + input/valor na mesma célula).
+                                const fieldPairs = Array.from(document.querySelectorAll('td, div, .form-group'))
+                                    .map(container => {{
+                                        const labelEl = container.querySelector('label');
+                                        if (!labelEl) return null;
+                                        const label = normalizeText(labelEl.innerText || labelEl.textContent || '');
+                                        if (!label) return null;
+
+                                        const inputEl = container.querySelector('input, textarea, select');
+                                        let value = '';
+                                        if (inputEl) {{
+                                            value = normalizeText(inputEl.value || inputEl.getAttribute('value') || inputEl.textContent || '');
+                                        }}
+                                        if (!value) {{
+                                            const text = normalizeText(container.innerText || container.textContent || '');
+                                            value = normalizeText(text.replace(label, ''));
+                                        }}
+                                        if (!value) return null;
+                                        return {{ label, value }};
+                                    }})
+                                    .filter(Boolean);
+
+                                const pickFieldValue = (...names) => {{
+                                    for (const pair of fieldPairs) {{
+                                        const labelNorm = (pair.label || '').toLowerCase();
+                                        if (!labelNorm) continue;
+                                        if (names.some(n => labelNorm.includes((n || '').toLowerCase()))) {{
+                                            return normalizeText(pair.value || '');
+                                        }}
+                                    }}
+                                    return '';
+                                }};
+
+                                const numeroByField = pickFieldValue('nº edital', 'n° edital', 'numero edital', 'edital', 'processo', 'pregão', 'pregao', 'compra');
+                                if (numeroByField && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                    const numeroByFieldMatch = numeroByField.match(/(\d{1,7}\s*\/\s*20\d{2})/i);
+                                    current.numeroCompra = normalizeText(numeroByFieldMatch ? numeroByFieldMatch[1] : numeroByField).replace(/\s+/g, '');
+                                }}
+
+                                const compradorByField = pickFieldValue('promotor', 'comprador', 'órgão', 'orgao', 'entidade');
+                                if (compradorByField) {{
+                                    if (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)) {{
+                                        current.comprador = compradorByField;
+                                    }}
+                                    if (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao)) {{
+                                        current.orgao = compradorByField;
+                                    }}
+                                }}
+
+                                const kvRows = Array.from(document.querySelectorAll('tr'))
+                                    .map(tr => {{
+                                        const cells = Array.from(tr.querySelectorAll('th,td'))
+                                            .map(td => normalizeText(td.innerText || td.textContent || ''))
+                                            .filter(Boolean);
+                                        if (cells.length < 2) return null;
+                                        return {{ label: cells[0], value: cells[1] }};
+                                    }})
+                                    .filter(Boolean);
+
+                                const pickByLabel = (...names) => {{
+                                    for (const row of kvRows) {{
+                                        const labelNorm = (row.label || '').toLowerCase();
+                                        if (!labelNorm) continue;
+                                        if (names.some(n => labelNorm.includes((n || '').toLowerCase()))) {{
+                                            return normalizeText(row.value || '');
+                                        }}
+                                    }}
+                                    return '';
+                                }};
+
+                                const numeroByLabel =
+                                    pickByLabel('processo', 'pregão', 'pregao', 'edital', 'compra', 'nº', 'n°', 'numero') ||
+                                    '';
+                                if (numeroByLabel && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                    const numeroMatchByLabel = numeroByLabel.match(/(\d{1,7}\s*\/\s*20\d{2})/i);
+                                    current.numeroCompra = normalizeText(numeroMatchByLabel ? numeroMatchByLabel[1] : numeroByLabel).replace(/\s+/g, '');
+                                }}
+
+                                const compradorByLabel = pickByLabel('promotor', 'comprador', 'órgão', 'orgao', 'entidade');
+                                if (compradorByLabel) {{
+                                    if (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)) {{
+                                        current.comprador = compradorByLabel;
+                                    }}
+                                    if (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao)) {{
+                                        current.orgao = compradorByLabel;
+                                    }}
+                                }}
+
+                                const numeroMatch =
+                                    bodyText.match(/(?:processo|preg[aã]o|edital|compra)\s*(?:n[oº°]\.?)?\s*[:\-]?\s*(\d{1,7}\s*\/\s*20\d{2})/i) ||
+                                    title.match(/(\d{1,7}\s*\/\s*20\d{2})/i);
+                                if (numeroMatch && (!current.numeroCompra || /^manual\s+\d+/i.test(current.numeroCompra) || /^lote\s+\d+/i.test(current.numeroCompra))) {{
+                                    current.numeroCompra = normalizeText(numeroMatch[1]).replace(/\s+/g, '');
+                                }}
+
+                                if (!current.tipo || /^preg[aã]o$/i.test(current.tipo)) {{
+                                    if (/dispensa/i.test(bodyText)) current.tipo = 'Dispensa';
+                                    else if (/concorr[êe]ncia/i.test(bodyText)) current.tipo = 'Concorrência';
+                                    else if (/preg[aã]o eletr[oô]nico/i.test(bodyText)) current.tipo = 'Pregão Eletrônico';
+                                    else if (/preg[aã]o/i.test(bodyText)) current.tipo = 'Pregão';
+                                }}
+
+                                const orgaoMatch =
+                                    bodyText.match(/(?:promotor|[óo]rg[aã]o|entidade|comprador)\s*[:\-]\s*([^\n\r]+)/i) ||
+                                    title.match(/^.+?\s*-\s*(.+?)\s*-\s*bllcompras$/i);
+                                if (orgaoMatch) {{
+                                    const orgaoValue = normalizeText(orgaoMatch[1] || '');
+                                    if (orgaoValue) {{
+                                        if (!current.comprador || /^bll$/i.test(current.comprador) || /^link manual/i.test(current.comprador)) {{
+                                            current.comprador = orgaoValue;
+                                        }}
+                                        if (!current.orgao || /^bll compras$/i.test(current.orgao) || /^carregando/i.test(current.orgao)) {{
+                                            current.orgao = orgaoValue;
+                                        }}
+                                    }}
+                                }}
+                            }}
+                        }}
+
+                        if (Object.keys(current).length) {{
+                            try {{ sessionStorage.setItem('lc_bll_current_ctx', JSON.stringify(current)); }} catch(e) {{}}
+                            return current;
+                        }}
                     }} catch(e) {{}}
                     return null;
                 }}
@@ -988,7 +2215,8 @@ public partial class Form1
                         if (!url.includes('bllcompras') &&
                             !url.includes('portaldecompraspublicas') &&
                             !url.includes('licitardigital') &&
-                            !url.includes('compras.mg.gov.br')) return;
+                            !url.includes('compras.mg.gov.br') &&
+                            !url.includes('compras.mg')) return;
 
                         if (handleBllProfileDeniedState()) {{
                             return;
@@ -1013,12 +2241,53 @@ public partial class Form1
                             passInput.dispatchEvent(new Event('change', {{ bubbles: true }}));
                         }}
 
+                        const isComprasMg = url.includes('compras.mg.gov.br') || url.includes('compras.mg');
+                        if (isComprasMg) {{
+                            const cpfInput = document.querySelector(
+                                'input[name*=""cpf"" i], input[id*=""cpf"" i], input[placeholder*=""cpf"" i], input[aria-label*=""cpf"" i]'
+                            );
+                            const cnpjInput = document.querySelector(
+                                'input[name*=""cnpj"" i], input[id*=""cnpj"" i], input[placeholder*=""cnpj"" i], input[aria-label*=""cnpj"" i]'
+                            );
+                            if (cpfInput && !cpfInput.value && LC_USER) {{
+                                cpfInput.focus();
+                                cpfInput.value = LC_USER;
+                                cpfInput.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                                cpfInput.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                            }}
+                            if (cnpjInput && !cnpjInput.value && LC_CNPJ) {{
+                                cnpjInput.focus();
+                                cnpjInput.value = LC_CNPJ;
+                                cnpjInput.dispatchEvent(new Event('input', {{ bubbles: true }}));
+                                cnpjInput.dispatchEvent(new Event('change', {{ bubbles: true }}));
+                            }}
+                            probeComprasMgLeiNova();
+                        }}
+
                         const handledByBllProfileChooser = tryBllProfileChooser();
                         if (handledByBllProfileChooser) {{
                             return;
                         }}
 
-                        const handledByBllProposalRedirect = ensureBllProposalSearch();
+                        if (location.hostname.includes('bllcompras.com') &&
+                            (location.pathname || '').toLowerCase().includes('/batchlist/getprocessmessageview')) {{
+                            return;
+                        }}
+
+                        if (location.hostname.includes('bllcompras.com') &&
+                            (location.pathname || '').toLowerCase().includes('/batchlist/getbatchmessageview')) {{
+                            return;
+                        }}
+
+                        if (location.hostname.includes('bllcompras.com') &&
+                            (location.pathname || '').toLowerCase().includes('/process/processview')) {{
+                            return;
+                        }}
+
+                        const currentBllPath = (location.pathname || '').toLowerCase();
+                        const handledByBllProposalRedirect = currentBllPath.includes('/batchlist')
+                            ? false
+                            : ensureBllProposalSearch();
                         if (handledByBllProposalRedirect) {{
                             return;
                         }}
@@ -1035,8 +2304,9 @@ public partial class Form1
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
-                        if (ensureBllProposalSearch()) return;
                         const path = (location.pathname || '').toLowerCase();
+                        if (path.includes('/batchlist/getprocessmessageview') || path.includes('/batchlist/getbatchmessageview') || path.includes('/process/processview')) return;
+                        if (!path.includes('/batchlist') && ensureBllProposalSearch()) return;
                         if (!path.includes('/proposal/proposalsearch')) return;
                         const table = document.querySelector('#tableProposalData');
                         if (!table) return;
@@ -1054,7 +2324,7 @@ public partial class Form1
                         Array.from(table.querySelectorAll('tbody tr')).forEach((tr, index) => {{
                             const cells = Array.from(tr.querySelectorAll('td')).map(td => normalizeText(td.innerText));
                             if (cells.filter(Boolean).length < 2) return;
-                            const clickable = tr.querySelector('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], a[href*=""BatchList""], button[onclick], a[onclick]');
+                            const clickable = tr.querySelector('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], [onclick*=""GetBatchMessageView""], [onclick*=""GetProcessMessageView""], a[href*=""BatchList""], button[onclick], a[onclick]');
                             const actionText = clickable ? ((clickable.getAttribute('onclick') || '') + ' ' + (clickable.getAttribute('href') || '') + ' ' + (clickable.title || '')).trim() : '';
                             const params = extractBllParams(actionText);
                             const batchLink = tr.querySelector('a[href*=""/BatchList?param1=""]');
@@ -1117,6 +2387,10 @@ public partial class Form1
                             return false;
                         }}
 
+                        if (pathname.includes('/batchlist')) {{
+                            return false;
+                        }}
+
                         let forceProposalSearch = false;
                         try {{
                             forceProposalSearch = sessionStorage.getItem('lc_bll_force_proposal_search') === '1';
@@ -1133,7 +2407,7 @@ public partial class Form1
 
                         if (!forceProposalSearch && !looksLikeParticipantHome) return false;
 
-                        const desiredUrl = 'https://bllcompras.com/Proposal/ProposalSearch';
+                        const desiredUrl = 'https://bllcompras.com/Process/ProcessSearchPublic?param1=0';
                         if (window.__lc_bll_last_forced_nav === desiredUrl && (Date.now() - (window.__lc_bll_last_forced_nav_at || 0)) < 12000) {{
                             return true;
                         }}
@@ -1156,6 +2430,14 @@ public partial class Form1
                         if (path.includes('/proposal/proposalsearch')) {{
                             const table = document.querySelector('#tableProposalData');
                             if (!table) return false;
+                            const headerTexts = Array.from(table.querySelectorAll('thead th')).map(th => normalizeText(th.innerText || th.textContent || ''));
+                            const pickCell = (cells, ...names) => {{
+                                for (const name of names) {{
+                                    const idx = headerTexts.findIndex(h => h.toLowerCase() === name.toLowerCase());
+                                    if (idx >= 0 && idx < cells.length && cells[idx]) return cells[idx];
+                                }}
+                                return '';
+                            }};
                             const rawRows = Array.from(table.querySelectorAll('tbody tr'));
                             const searchButton = document.querySelector('#btnProposalSearch, button[onclick*=""ProposalSearch""]');
                             if (searchButton && rawRows.length <= 1) {{
@@ -1172,13 +2454,15 @@ public partial class Form1
                                 const cells = Array.from(tr.querySelectorAll('td')).map(td => normalizeText(td.innerText)).filter(Boolean);
                                 const batchLink = tr.querySelector('a[href*=""/BatchList?param1=""]');
                                 if (!batchLink || cells.length < 2) return null;
+                                const textBlob = cells.join(' | ');
                                 return {{
                                     index,
-                                    comprador: cells[1] || '',
-                                    numeroCompra: cells[2] || '',
-                                    tipo: cells[3] || '',
-                                    status: cells[5] || '',
-                                    href: batchLink.getAttribute('href') || ''
+                                    comprador: pickCell(cells, 'Promotor', 'Comprador', 'Órgão', 'Orgao', 'Entidade') || cells[0] || '',
+                                    numeroCompra: pickCell(cells, 'Processo', 'Edital', 'Nº Edital', 'N° Edital', 'Número', 'Numero', 'Compra') || cells.find(c => /\d+\/\d{4}/.test(c)) || '',
+                                    tipo: pickCell(cells, 'Modalidade', 'Tipo') || '',
+                                    status: pickCell(cells, 'Situação', 'Situacao', 'Status', 'Etapa') || '',
+                                    href: batchLink.getAttribute('href') || '',
+                                    text: textBlob
                                 }};
                             }}).filter(Boolean);
                             if (!rows.length) return false;
@@ -1198,9 +2482,26 @@ public partial class Form1
                             return true;
                         }}
 
+                        if (path.includes('/process/processview')) {{
+                            if (!sessionStorage.getItem('lc_bll_batch_entered_at')) {{
+                                sessionStorage.setItem('lc_bll_batch_entered_at', String(Date.now()));
+                            }}
+                            return false;
+                        }}
+
                         if (path.includes('/batchlist')) {{
                             if (!sessionStorage.getItem('lc_bll_batch_entered_at')) {{
                                 sessionStorage.setItem('lc_bll_batch_entered_at', String(Date.now()));
+                            }}
+                            const lastRealCaptureAt = parseInt(sessionStorage.getItem('lc_bll_last_real_message_capture_at') || '0', 10) || 0;
+                            if (lastRealCaptureAt > 0 && (Date.now() - lastRealCaptureAt) > 2500) {{
+                                sessionStorage.removeItem('lc_bll_last_real_message_capture_at');
+                                sessionStorage.removeItem('lc_bll_batch_entered_at');
+                                sessionStorage.setItem('lc_bll_force_proposal_search', '1');
+                                const proposalUrl = 'https://bllcompras.com/Process/ProcessSearchPublic?param1=0';
+                                lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL ciclo concluído; retornando para propostas para avançar à próxima licitação.' }});
+                                location.assign(proposalUrl);
+                                return true;
                             }}
                             return false;
                         }}
@@ -1212,8 +2513,11 @@ public partial class Form1
                     try {{
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (/ProfileChooser/i.test(location.href) || /Escolha de perfil/i.test(document.body ? document.body.innerText || '' : '')) return;
+                        const directMessagePath = (location.pathname || '').toLowerCase();
+                        if (directMessagePath.includes('/batchlist/getprocessmessageview') || directMessagePath.includes('/batchlist/getbatchmessageview')) return;
                         if (closeBllAttentionModal()) return;
-                        if (ensureBllProposalSearch()) return;
+                        const currentBllPath = (location.pathname || '').toLowerCase();
+                        if (!currentBllPath.includes('/batchlist') && !currentBllPath.includes('/process/processview') && ensureBllProposalSearch()) return;
                         if (cycleBllBatchListNavigation()) return;
 
                         if (!window.__lc_bll_probe_state) {{
@@ -1228,25 +2532,34 @@ public partial class Form1
                         if (state.probing) return;
                         if ((Date.now() - state.lastProbeAt) < 3500) return;
 
-                        const actions = Array.from(document.querySelectorAll(
-                            '[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], a[href*=""BatchListParticipant/ParticipantBatchMessage""], a[href*=""BatchList/GetBatchMessageList""], button[onclick*=""ParticipantBatchMessage""], button[onclick*=""GetBatchMessageList""]'
+                        const allActions = Array.from(document.querySelectorAll(
+                            '[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], [onclick*=""GetBatchMessageView""], [onclick*=""GetProcessMessageView""], [onclick*=""GetMsgCountDetailedView""], [onclick*=""GetAllUnreadMessages""], a[href*=""BatchListParticipant/ParticipantBatchMessage""], a[href*=""BatchList/GetBatchMessageList""], a[href*=""BatchList/GetBatchMessageView""], a[href*=""BatchList/GetProcessMessageView""], a[href*=""BatchList/GetMsgCountDetailedView""], a[href*=""BatchList/GetAllUnreadMessages""], button[onclick*=""ParticipantBatchMessage""], button[onclick*=""GetBatchMessageList""], button[onclick*=""GetBatchMessageView""], button[onclick*=""GetProcessMessageView""], button[onclick*=""GetMsgCountDetailedView""], button[onclick*=""GetAllUnreadMessages""], #msgButton'
                         )).filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+                        const actionKind = (el) => {{
+                            const meta = ((el.getAttribute('onclick') || '') + ' ' + (el.getAttribute('href') || '') + ' ' + (el.id || '')).toLowerCase();
+                            if (meta.includes('getprocessmessageview')) return 'process';
+                            if (meta.includes('getbatchmessageview') || meta.includes('getbatchmessagelist') || meta.includes('participantbatchmessage')) return 'batch';
+                            if (meta.includes('getmsgcountdetailedview') || meta.includes('getallunreadmessages') || (el.id || '') === 'msgButton') return 'summary';
+                            return 'other';
+                        }};
+                        let actions = allActions.filter(el => {{
+                            const kind = actionKind(el);
+                            return kind === 'process' || kind === 'batch';
+                        }});
+                        if (!actions.length) {{
+                            actions = allActions.filter(el => actionKind(el) === 'summary');
+                        }}
                         const path = (location.pathname || '').toLowerCase();
                         const lastMessageCaptureAt = parseInt(sessionStorage.getItem('lc_bll_last_message_capture_at') || '0', 10) || 0;
                         if (path.includes('/batchlist') && lastMessageCaptureAt > 0 && (Date.now() - lastMessageCaptureAt) > 6000) {{
-                            sessionStorage.removeItem('lc_bll_batch_entered_at');
                             sessionStorage.removeItem('lc_bll_last_message_capture_at');
-                            lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL mensagens capturadas; retornando para ProposalSearch.' }});
-                            location.assign('https://bllcompras.com/Proposal/ProposalSearch');
+                            state.lastProbeAt = Date.now();
                             return;
                         }}
                         if (!actions.length) {{
                             const batchEnteredAt = parseInt(sessionStorage.getItem('lc_bll_batch_entered_at') || '0', 10) || 0;
-                            if (path.includes('/batchlist') && batchEnteredAt > 0 && (Date.now() - batchEnteredAt) > 8000) {{
-                                sessionStorage.removeItem('lc_bll_batch_entered_at');
-                                lcPost({{ type: 'portal_login_fields_detected', url: location.href, detail: 'BLL sem botões de mensagem visíveis; retornando para ProposalSearch.' }});
-                                location.assign('https://bllcompras.com/Proposal/ProposalSearch');
-                                return;
+                            if ((path.includes('/batchlist') || path.includes('/process/processview')) && batchEnteredAt > 0 && (Date.now() - batchEnteredAt) > 8000) {{
+                                state.lastProbeAt = Date.now();
                             }}
                             return;
                         }}
@@ -1260,8 +2573,30 @@ public partial class Form1
                         const probeTotal = actions.length;
                         const probeText = normalizeText(item.innerText || item.textContent || item.getAttribute('title') || item.getAttribute('onclick') || '');
 
-                        requestNativePortalClick(item, 'message_probe', 'BLL varredura de mensagens ' + probeIndex + '/' + probeTotal);
-                        try {{ clickElement(item); }} catch(e) {{}}
+                        const kind = actionKind(item);
+                        if (kind === 'process' || kind === 'batch') {{
+                            try {{
+                                const inlineHandler = item.getAttribute('onclick') || '';
+                                if (inlineHandler) {{
+                                    lcPost({{
+                                        type: 'portal_login_fields_detected',
+                                        url: location.href,
+                                        detail: 'BLL executando ação inline de mensagem: ' + kind + ' | ' + probeText
+                                    }});
+                                    (new Function(inlineHandler)).call(item);
+                                }} else if (typeof item.click === 'function') {{
+                                    item.click();
+                                }} else {{
+                                    requestNativePortalClick(item, 'message_probe', 'BLL varredura de mensagens ' + probeIndex + '/' + probeTotal);
+                                }}
+                            }} catch(e) {{
+                                requestNativePortalClick(item, 'message_probe', 'BLL varredura de mensagens ' + probeIndex + '/' + probeTotal);
+                                try {{ clickElement(item); }} catch(_e) {{}}
+                            }}
+                        }} else {{
+                            requestNativePortalClick(item, 'message_probe', 'BLL varredura de mensagens ' + probeIndex + '/' + probeTotal);
+                            try {{ clickElement(item); }} catch(e) {{}}
+                        }}
 
                         lcPost({{
                             type: 'bll_message_probe',
@@ -1281,6 +2616,59 @@ public partial class Form1
                     }}
                 }}
 
+                function publishBllProcessContextSnapshot() {{
+                    try {{
+                        if (!location.hostname.includes('bllcompras.com')) return;
+                        const path = (location.pathname || '').toLowerCase();
+                        if (!path.includes('/process/processview') && !path.includes('/batchlist')) return;
+
+                        const readInputValue = (selector) => {{
+                            const el = document.querySelector(selector);
+                            if (!el) return '';
+                            return normalizeText(el.value || el.getAttribute('value') || el.textContent || '');
+                        }};
+
+                        const readByLabel = (...names) => {{
+                            const containers = Array.from(document.querySelectorAll('td, div, .form-group'));
+                            for (const container of containers) {{
+                                const labelEl = container.querySelector('label');
+                                if (!labelEl) continue;
+                                const label = normalizeText(labelEl.innerText || labelEl.textContent || '').toLowerCase();
+                                if (!label) continue;
+                                if (!names.some(n => label.includes((n || '').toLowerCase()))) continue;
+                                const inputEl = container.querySelector('input, textarea, select');
+                                if (inputEl) {{
+                                    const value = normalizeText(inputEl.value || inputEl.getAttribute('value') || inputEl.textContent || '');
+                                    if (value) return value;
+                                }}
+                                const text = normalizeText(container.innerText || container.textContent || '');
+                                const value = normalizeText(text.replace(labelEl.innerText || labelEl.textContent || '', ''));
+                                if (value) return value;
+                            }}
+                            return '';
+                        }};
+
+                        const comprador = readInputValue('#Organization') || readByLabel('promotor', 'comprador', 'órgão', 'orgao', 'entidade');
+                        const numeroCompra = readInputValue('#Number') || readByLabel('nº edital', 'n° edital', 'numero edital', 'edital', 'processo', 'pregão', 'pregao', 'compra');
+                        const tipo = readInputValue('#Type') || readByLabel('modalidade', 'tipo');
+                        const orgao = comprador;
+
+                        if (!comprador && !numeroCompra) return;
+                        const key = [normalizeText(comprador), normalizeText(numeroCompra), normalizeText(tipo), normalizeText(location.href)].join('|');
+                        if (window.__lc_bll_last_process_ctx_key === key) return;
+                        window.__lc_bll_last_process_ctx_key = key;
+
+                        lcPost({{
+                            type: 'bll_process_context',
+                            url: location.href,
+                            comprador: comprador,
+                            numeroCompra: numeroCompra,
+                            tipo: tipo,
+                            orgao: orgao
+                        }});
+                    }} catch(e) {{}}
+                }}
+
                 const originalFetch = window.fetch;
                 window.fetch = async function(...args) {{
                     const response = await originalFetch.apply(this, args);
@@ -1289,15 +2677,42 @@ public partial class Form1
                         if (url.includes('apipcp.portaldecompraspublicas.com.br/')) {{
                             response.clone().text().then(text => lcPost({{ type: url.includes('/chat') ? 'pcp_chat_intercept' : 'pcp_api_intercept', url, data: text, status: response.status }})).catch(() => {{}});
                         }}
-                        if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || url.includes('bllcompras.com/BatchList/GetBatchMessageList')) {{
-                            try {{ sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now())); }} catch(e) {{}}
-                            response.clone().text().then(text => lcPost({{ type: 'bll_messages_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext() }})).catch(() => {{}});
+                        if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') ||
+                            url.includes('bllcompras.com/BatchList/GetBatchMessageList') ||
+                            url.includes('bllcompras.com/BatchList/GetBatchMessageView') ||
+                            url.includes('bllcompras.com/BatchList/GetProcessMessageView') ||
+                            url.includes('bllcompras.com/BatchList/GetMsgCountDetailedView') ||
+                            url.includes('bllcompras.com/BatchList/GetAllUnreadMessages')) {{
+                            try {{
+                                sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now()));
+                                if (url.includes('GetBatchMessageList') || url.includes('GetBatchMessageView') || url.includes('GetProcessMessageView') || url.includes('ParticipantBatchMessage')) {{
+                                    sessionStorage.setItem('lc_bll_last_real_message_capture_at', String(Date.now()));
+                                }}
+                            }} catch(e) {{}}
+                            response.clone().text().then(text => lcPost({{ type: 'bll_messages_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext(), pageUrl: location.href }})).catch(() => {{}});
                         }}
                         if (url.includes('bllcompras.com/BatchList?')) {{
-                            response.clone().text().then(text => lcPost({{ type: 'bll_batchlist_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext() }})).catch(() => {{}});
+                            response.clone().text().then(text => lcPost({{ type: 'bll_batchlist_intercept', url, data: text, status: response.status, proposalContext: getBllCurrentProposalContext(), pageUrl: location.href }})).catch(() => {{}});
                         }}
                         if (url.includes('bllcompras.com/signalr/')) {{
                             response.clone().text().then(text => lcPost({{ type: 'bll_signalr_intercept', url, data: text, status: response.status }})).catch(() => {{}});
+                        }}
+                        if (url.includes('/servico/procedimentolei14133/')) {{
+                            response.clone().text().then(text => {{
+                                try {{
+                                    const procedureId = extractComprasMgProcedureId(text);
+                                    if (procedureId) {{
+                                        sessionStorage.setItem('lc_cmg_procedure_id', procedureId);
+                                    }}
+                                }} catch (e) {{}}
+                                lcPost({{
+                                    type: url.includes('/chat/recuperarHistoricoChat') ? 'cmg_chat_intercept' : 'cmg_api_intercept',
+                                    url,
+                                    data: text,
+                                    status: response.status,
+                                    pageUrl: location.href
+                                }});
+                            }}).catch(() => {{}});
                         }}
                     }} catch(e) {{}}
                     return response;
@@ -1316,15 +2731,40 @@ public partial class Form1
                             if (url.includes('apipcp.portaldecompraspublicas.com.br/')) {{
                                 lcPost({{ type: url.includes('/chat') ? 'pcp_chat_intercept' : 'pcp_api_intercept', url, data: this.responseText, status: this.status }});
                             }}
-                            if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || url.includes('bllcompras.com/BatchList/GetBatchMessageList')) {{
-                                try {{ sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now())); }} catch(e) {{}}
-                                lcPost({{ type: 'bll_messages_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext() }});
+                            if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') ||
+                                url.includes('bllcompras.com/BatchList/GetBatchMessageList') ||
+                                url.includes('bllcompras.com/BatchList/GetBatchMessageView') ||
+                                url.includes('bllcompras.com/BatchList/GetProcessMessageView') ||
+                                url.includes('bllcompras.com/BatchList/GetMsgCountDetailedView') ||
+                                url.includes('bllcompras.com/BatchList/GetAllUnreadMessages')) {{
+                                try {{
+                                    sessionStorage.setItem('lc_bll_last_message_capture_at', String(Date.now()));
+                                    if (url.includes('GetBatchMessageList') || url.includes('GetBatchMessageView') || url.includes('GetProcessMessageView') || url.includes('ParticipantBatchMessage')) {{
+                                        sessionStorage.setItem('lc_bll_last_real_message_capture_at', String(Date.now()));
+                                    }}
+                                }} catch(e) {{}}
+                                lcPost({{ type: 'bll_messages_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext(), pageUrl: location.href }});
                             }}
                             if (url.includes('bllcompras.com/BatchList?')) {{
-                                lcPost({{ type: 'bll_batchlist_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext() }});
+                                lcPost({{ type: 'bll_batchlist_intercept', url, data: this.responseText, status: this.status, proposalContext: getBllCurrentProposalContext(), pageUrl: location.href }});
                             }}
                             if (url.includes('bllcompras.com/signalr/')) {{
                                 lcPost({{ type: 'bll_signalr_intercept', url, data: this.responseText, status: this.status }});
+                            }}
+                            if (url.includes('/servico/procedimentolei14133/')) {{
+                                try {{
+                                    const procedureId = extractComprasMgProcedureId(this.responseText);
+                                    if (procedureId) {{
+                                        sessionStorage.setItem('lc_cmg_procedure_id', procedureId);
+                                    }}
+                                }} catch (e) {{}}
+                                lcPost({{
+                                    type: url.includes('/chat/recuperarHistoricoChat') ? 'cmg_chat_intercept' : 'cmg_api_intercept',
+                                    url,
+                                    data: this.responseText,
+                                    status: this.status,
+                                    pageUrl: location.href
+                                }});
                             }}
                         }} catch(e) {{}}
                     }});
@@ -1334,6 +2774,9 @@ public partial class Form1
                 setInterval(tryLoginFill, 900);
                 setInterval(scanBllList, 4000);
                 setInterval(probeNextBllMessageButton, 9000);
+                setInterval(publishBllProcessContextSnapshot, 2500);
+                setInterval(probeComprasMgLeiNova, 5000);
+                setInterval(monitorComprasMgHcaptcha, 1800);
                 lcPost({{ type: 'portal_session_ready', url: location.href }});
             }})();
         ";

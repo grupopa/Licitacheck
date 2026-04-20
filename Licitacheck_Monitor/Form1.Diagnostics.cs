@@ -14,6 +14,10 @@ public partial class Form1
     private const string DefaultSupportAdminPassword = "Licitacheck@Support2026";
     private readonly object _monitorLogLock = new();
     private string _monitorLogFilePath = string.Empty;
+    private bool _supportVisualModeEnabled;
+    private TabPage? _supportPreviousTab;
+    private bool _supportPreviousWebViewVisible;
+    private DockStyle _supportPreviousWebViewDock = DockStyle.Fill;
 
     private void InitializeInternalDiagnostics()
     {
@@ -53,6 +57,12 @@ public partial class Form1
 
     private void ShowSupportAccessGate()
     {
+        if (_supportVisualModeEnabled)
+        {
+            ExitSupportVisualMode(notifyUser: true);
+            return;
+        }
+
         using var accessForm = new FormSupportAccess();
         var result = accessForm.ShowDialog(this);
         if (result != DialogResult.OK)
@@ -73,13 +83,59 @@ public partial class Form1
         }
 
         LogMonitor("SUPORTE", "Acesso de suporte liberado com sucesso.");
+        EnterSupportVisualMode();
+    }
 
-        MessageBox.Show("Modo Visual Ativado! Você está vendo o navegador em tempo real.", "Modo Stealth Desativado", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        
+    private void EnterSupportVisualMode()
+    {
+        _supportPreviousTab = tabControlMain.SelectedTab;
+        _supportPreviousWebViewVisible = webView.Visible;
+        _supportPreviousWebViewDock = webView.Dock;
+
+        _supportVisualModeEnabled = true;
+        UpdateSupportMenuVisualState();
         tabControlMain.SelectedTab = tabPageMenuPrata;
         webView.Visible = true;
         webView.Dock = DockStyle.Fill;
         webView.BringToFront();
+        SyncSelectedPortalUi();
+        QueueAutoStartForCurrentPortalSelection("modo-suporte");
+
+        MessageBox.Show(
+            "Modo suporte ativado. Para sair, clique novamente em 'Sair suporte' no menu superior.",
+            "Suporte Ativado",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
+    }
+
+    internal void ExitSupportVisualMode(bool notifyUser)
+    {
+        if (!_supportVisualModeEnabled)
+        {
+            return;
+        }
+
+        _supportVisualModeEnabled = false;
+        UpdateSupportMenuVisualState();
+
+        webView.Dock = _supportPreviousWebViewDock;
+        webView.Visible = _supportPreviousWebViewVisible;
+
+        if (_supportPreviousTab != null && !_supportPreviousTab.IsDisposed)
+        {
+            tabControlMain.SelectedTab = _supportPreviousTab;
+        }
+
+        LogMonitor("SUPORTE", "Modo suporte visual encerrado pelo operador.");
+
+        if (notifyUser)
+        {
+            MessageBox.Show(
+                "Modo suporte desativado.",
+                "Suporte",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
     }
 
     private bool ValidateSupportPassword(string password)
@@ -93,6 +149,16 @@ public partial class Form1
         }
 
         return string.Equals(password, configuredPassword, StringComparison.Ordinal);
+    }
+
+    private void UpdateSupportMenuVisualState()
+    {
+        if (_menuSuporte == null)
+        {
+            return;
+        }
+
+        _menuSuporte.Text = _supportVisualModeEnabled ? "Sair suporte" : "Suporte tecnico";
     }
 
     internal string GetSupportLiveState()

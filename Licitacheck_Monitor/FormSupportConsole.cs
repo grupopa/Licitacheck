@@ -71,15 +71,30 @@ internal sealed class FormSupportConsole : Form
             });
         };
 
+        var btnExitSupport = new Button
+        {
+            Text = "Sair do modo suporte",
+            Location = new Point(556, 10),
+            Size = new Size(152, 28),
+            BackColor = Color.FromArgb(224, 66, 66),
+            ForeColor = Color.White,
+            FlatStyle = FlatStyle.Flat
+        };
+        btnExitSupport.Click += (_, _) =>
+        {
+            _owner.ExitSupportVisualMode(notifyUser: false);
+            Close();
+        };
+
         _lblRefresh = new Label
         {
             AutoSize = true,
-            Location = new Point(570, 16),
+            Location = new Point(718, 16),
             ForeColor = Color.FromArgb(79, 92, 110),
             Text = "Atualizacao ao vivo: ativa"
         };
 
-        topBar.Controls.AddRange(new Control[] { btnRefresh, btnCopy, btnOpenLogs, btnOpenExe, _lblRefresh });
+        topBar.Controls.AddRange(new Control[] { btnRefresh, btnCopy, btnOpenLogs, btnOpenExe, btnExitSupport, _lblRefresh });
 
         var tabs = new TabControl
         {

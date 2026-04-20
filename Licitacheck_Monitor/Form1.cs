@@ -14,6 +14,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Globalization;
+using Microsoft.Web.WebView2.WinForms;
 
 namespace Licitacheck_Robot;
 
@@ -33,6 +34,11 @@ public partial class Form1 : Form
     private string _cnetCaptchaHint = "";
     private string _cnetParticipanteHint = "";
     private bool _cnetComprasUrlNormalized = false;
+    private const string ComprasGovLegacyRedirectUrl = "https://www.comprasnet.gov.br/assinadas/dispensa_eletronica.asp";
+    private string _pendingComprasGovSecureUrl = "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras";
+    private DateTime _lastComprasGovSecureRedirectAt = DateTime.MinValue;
+    private bool _comprasGovSecureSessionEstablished = false;
+    private string _lastComprasGovSessionCompraId = "";
     private bool _globalRadarBootStarted = false;
     private const int MinAnoMonitoramento = 2025;
     private readonly object _responsePayloadLock = new object();
@@ -48,6 +54,8 @@ public partial class Form1 : Form
     private string _lastBllSignalrFingerprint = string.Empty;
     private string _lastBllDomListFingerprint = string.Empty;
     private string _lastBllBatchListFingerprint = string.Empty;
+    private string _lastCmgChatFingerprint = string.Empty;
+    private string _lastCmgApiFingerprint = string.Empty;
     private DateTime _lastParticipacoesAt = DateTime.MinValue;
     private DateTime _lastNotificacoesAt = DateTime.MinValue;
     private DateTime _lastChatAt = DateTime.MinValue;
@@ -59,6 +67,8 @@ public partial class Form1 : Form
     private DateTime _lastBllSignalrAt = DateTime.MinValue;
     private DateTime _lastBllDomListAt = DateTime.MinValue;
     private DateTime _lastBllBatchListAt = DateTime.MinValue;
+    private DateTime _lastCmgChatAt = DateTime.MinValue;
+    private DateTime _lastCmgApiAt = DateTime.MinValue;
     private DateTime _lastChatSweepAt = DateTime.MinValue;
     private DateTime _lastMensagensFeedSweepAt = DateTime.MinValue;
     private bool _chatSweepRunning;
@@ -74,6 +84,11 @@ public partial class Form1 : Form
     private readonly Dictionary<string, string> _compradorOrgaoCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _compradorOrgaoLookupInFlight = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private readonly object _compradorOrgaoLookupLock = new object();
+    private readonly Dictionary<string, (string Comprador, string NumeroCompra, string Tipo, string Orgao)> _bllParamContextCache =
+        new Dictionary<string, (string Comprador, string NumeroCompra, string Tipo, string Orgao)>(StringComparer.Ordinal);
+    private readonly MonitorJobRepository _monitorJobRepository;
+    private readonly MonitorEventPersistenceService _monitorEventPersistence;
+    private readonly NonComprasMonitorOrchestrator _nonComprasMonitorOrchestrator;
 
     // Estado do Radar Master-Detail
     private List<RadarCompra> _radarCompras = new List<RadarCompra>();
@@ -84,6 +99,20 @@ public partial class Form1 : Form
 
     public Form1()
     {
+        _monitorJobRepository = new MonitorJobRepository(_dbPath);
+        _monitorEventPersistence = new MonitorEventPersistenceService(_dbPath);
+        _nonComprasMonitorOrchestrator = new NonComprasMonitorOrchestrator(
+            _monitorJobRepository,
+            _monitorEventPersistence,
+            new INonComprasPortalAdapter[]
+            {
+                new BllMonitorAdapter(),
+                new PcpMonitorAdapter(),
+                new LicitarDigitalMonitorAdapter(),
+                new ComprasMgMonitorAdapter(),
+                new BncMonitorAdapter()
+            });
+
         InitializeComponent();
         LoadSavedCredentials();
         InitializeInternalDiagnostics();
@@ -94,6 +123,7 @@ public partial class Form1 : Form
             panelLicitacheckLock.Top = (tabPageSaas.Height - panelLicitacheckLock.Height) / 2;
         };
         InitializeDatabase();
+        _nonComprasMonitorOrchestrator.JobStatusChanged += HandleNonComprasJobStatusChanged;
         InitializePortalAdapters();
         InitializePortalSessionTabs();
         LoadEmpresasIntoGrid();
@@ -177,6 +207,24 @@ public partial class Form1 : Form
             ";
             cmdCompradorAlias.ExecuteNonQuery();
 
+            var cmdComprasMonitoradas = connection.CreateCommand();
+            cmdComprasMonitoradas.CommandText = @"
+                CREATE TABLE IF NOT EXISTS tbl_compras_monitoradas (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    cnpj TEXT,
+                    portal TEXT,
+                    tipo TEXT,
+                    codigo TEXT,
+                    compra TEXT,
+                    comprador TEXT,
+                    itens TEXT,
+                    monitor_url TEXT,
+                    ativo INTEGER DEFAULT 1,
+                    criado_em TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+            ";
+            cmdComprasMonitoradas.ExecuteNonQuery();
+
             // Cache de Mensagens
             var cmdMsgs = connection.CreateCommand();
             cmdMsgs.CommandText = @"
@@ -258,6 +306,24 @@ public partial class Form1 : Form
                 cmdMigrate.ExecuteNonQuery();
             } catch { }
 
+            try {
+                var cmdMigrate = connection.CreateCommand();
+                cmdMigrate.CommandText = "ALTER TABLE tbl_compras_monitoradas ADD COLUMN itens TEXT DEFAULT '';";
+                cmdMigrate.ExecuteNonQuery();
+            } catch { }
+            try {
+                var cmdMigrate = connection.CreateCommand();
+                cmdMigrate.CommandText = "ALTER TABLE tbl_compras_monitoradas ADD COLUMN monitor_url TEXT DEFAULT '';";
+                cmdMigrate.ExecuteNonQuery();
+            } catch { }
+            try {
+                var cmdMigrate = connection.CreateCommand();
+                cmdMigrate.CommandText = "ALTER TABLE tbl_compras_monitoradas ADD COLUMN ativo INTEGER DEFAULT 1;";
+                cmdMigrate.ExecuteNonQuery();
+            } catch { }
+
+            _monitorJobRepository.EnsureSchema();
+
             try
             {
                 var cmdBackfillAlias = connection.CreateCommand();
@@ -318,6 +384,20 @@ public partial class Form1 : Form
             {
             }
         }
+    }
+
+    private void HandleNonComprasJobStatusChanged(MonitorJob job, string state)
+    {
+        if (job == null || string.IsNullOrWhiteSpace(job.Portal))
+        {
+            return;
+        }
+
+        var detail = string.IsNullOrWhiteSpace(job.Compra)
+            ? $"Job {job.Id} em {state}."
+            : $"Job {job.Id}: {job.Compra} em {state}.";
+
+        LogMonitor("JOB", $"{job.Portal} | {detail}");
     }
 
     private static void EnsureEmpresasPortalCredentialSchema(SqliteConnection connection)
@@ -1886,6 +1966,21 @@ public partial class Form1 : Form
         }
     }
 
+    private string ResolveCurrentCnpjForPersistence(RadarCompra? _ = null)
+    {
+        if (!string.IsNullOrWhiteSpace(_cnpjSelecionado))
+        {
+            return _cnpjSelecionado.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(_savedEmpresaCnpj))
+        {
+            return _savedEmpresaCnpj.Trim();
+        }
+
+        return string.Empty;
+    }
+
     private async Task PersistRadarMensagensBatchAsync(IReadOnlyCollection<RadarMensagemPersistRecord> records)
     {
         if (records.Count == 0)
@@ -1902,7 +1997,11 @@ public partial class Form1 : Form
                 using var tx = conn.BeginTransaction();
                 foreach (var record in records)
                 {
-                    if (string.IsNullOrWhiteSpace(record.CnpjVinculado) ||
+                    var cnpjVinculado = string.IsNullOrWhiteSpace(record.CnpjVinculado)
+                        ? ResolveCurrentCnpjForPersistence()
+                        : record.CnpjVinculado;
+
+                    if (string.IsNullOrWhiteSpace(cnpjVinculado) ||
                         string.IsNullOrWhiteSpace(record.AuctionId) ||
                         string.IsNullOrWhiteSpace(record.Texto))
                     {
@@ -1933,7 +2032,7 @@ public partial class Form1 : Form
                     cmd.Parameters.AddWithValue("$texto", record.Texto);
                     cmd.Parameters.AddWithValue("$lida", record.Lida ? 1 : 0);
                     cmd.Parameters.AddWithValue("$citouEmpresa", record.CitouEmpresa ? 1 : 0);
-                    cmd.Parameters.AddWithValue("$cnpj", record.CnpjVinculado);
+                    cmd.Parameters.AddWithValue("$cnpj", cnpjVinculado);
                     cmd.Parameters.AddWithValue("$hash", BuildRadarMessageHash(record));
                     cmd.ExecuteNonQuery();
                 }
@@ -2338,7 +2437,11 @@ public partial class Form1 : Form
                         }).catch(e => {});
                     }
                     if (url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') ||
-                        url.includes('bllcompras.com/BatchList/GetBatchMessageList')) {
+                        url.includes('bllcompras.com/BatchList/GetBatchMessageList') ||
+                        url.includes('bllcompras.com/BatchList/GetBatchMessageView') ||
+                        url.includes('bllcompras.com/BatchList/GetProcessMessageView') ||
+                        url.includes('bllcompras.com/BatchList/GetMsgCountDetailedView') ||
+                        url.includes('bllcompras.com/BatchList/GetAllUnreadMessages')) {
                         response.clone().text().then(text => {
                             if (window.chrome && window.chrome.webview) {
                                 window.chrome.webview.postMessage(JSON.stringify({ type: 'bll_messages_intercept', url: url, data: text, status: response.status }));
@@ -2438,7 +2541,7 @@ public partial class Form1 : Form
                                 }
                             } catch(e) {}
                         }
-                        if (this._url && (this._url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || this._url.includes('bllcompras.com/BatchList/GetBatchMessageList'))) {
+                        if (this._url && (this._url.includes('bllcompras.com/BatchListParticipant/ParticipantBatchMessage') || this._url.includes('bllcompras.com/BatchList/GetBatchMessageList') || this._url.includes('bllcompras.com/BatchList/GetBatchMessageView') || this._url.includes('bllcompras.com/BatchList/GetProcessMessageView') || this._url.includes('bllcompras.com/BatchList/GetMsgCountDetailedView') || this._url.includes('bllcompras.com/BatchList/GetAllUnreadMessages'))) {
                             try {
                                 if (window.chrome && window.chrome.webview) {
                                     window.chrome.webview.postMessage(JSON.stringify({ type: 'bll_messages_intercept', url: this._url, data: this.responseText, status: this.status }));
@@ -2540,7 +2643,7 @@ public partial class Form1 : Form
                             const cells = Array.from(tr.querySelectorAll('td')).map(td => window._normalizeBllText(td.innerText));
                             if (cells.filter(Boolean).length < 2) return;
 
-                            const clickable = tr.querySelector('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], a[href*=""BatchList""], button[onclick], a[onclick]');
+                            const clickable = tr.querySelector('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], [onclick*=""GetBatchMessageView""], [onclick*=""GetProcessMessageView""], [onclick*=""GetMsgCountDetailedView""], a[href*=""BatchList""], button[onclick], a[onclick]');
                             const actionText = clickable ? ((clickable.getAttribute('onclick') || '') + ' ' + (clickable.getAttribute('href') || '') + ' ' + (clickable.title || '')).trim() : '';
                             const params = window._extractBllParams(actionText);
 
@@ -2574,7 +2677,27 @@ public partial class Form1 : Form
                     try {
                         if (!location.hostname.includes('bllcompras.com')) return;
                         if (window._bllMonitorState.probing) return;
-                        const actions = Array.from(document.querySelectorAll('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""]'))
+                        if (location.href.includes('/Proposal/ProposalSearch')) {
+                            const batchLinks = Array.from(document.querySelectorAll('a[href*=""BatchList?param1=""], [onclick*=""BatchList""], button[onclick*=""BatchList""]'))
+                                .filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
+                            if (batchLinks.length) {
+                                const nextLink = batchLinks[window._bllMonitorState.actionIndex % batchLinks.length];
+                                window._bllMonitorState.actionIndex++;
+                                window._bllMonitorState.probing = true;
+                                nextLink.click();
+                                if (window.chrome && window.chrome.webview) {
+                                    window.chrome.webview.postMessage(JSON.stringify({
+                                        type: 'bll_message_probe',
+                                        url: location.href,
+                                        index: window._bllMonitorState.actionIndex,
+                                        total: batchLinks.length
+                                    }));
+                                }
+                                setTimeout(() => { window._bllMonitorState.probing = false; }, 5000);
+                                return;
+                            }
+                        }
+                        const actions = Array.from(document.querySelectorAll('[onclick*=""ParticipantBatchMessage""], [onclick*=""GetBatchMessageList""], [onclick*=""GetBatchMessageView""], [onclick*=""GetProcessMessageView""], [onclick*=""GetMsgCountDetailedView""], [onclick*=""GetAllUnreadMessages""], #msgButton'))
                             .filter(el => el.offsetWidth > 0 && el.offsetHeight > 0);
                         if (!actions.length) return;
 
@@ -2682,7 +2805,7 @@ public partial class Form1 : Form
                 LoadEmpresasIntoGrid();
                 SyncSelectedPortalUi();
                 UpdatePortalSelectionPlaceholder();
-                LogMonitor("BOOTSTRAP", "Inicialização automática desativada. Aguardando seleção manual do portal.");
+                QueueAutoStartForCurrentPortalSelection("login-licitacheck");
             }));
         });
     }
@@ -2839,6 +2962,16 @@ public partial class Form1 : Form
 
     private void menuCompra_Click(object? sender, EventArgs e)
     {
+        using (var form = new FormCompras(_dbPath))
+        {
+            form.ShowDialog(this);
+        }
+
+        if (!string.IsNullOrWhiteSpace(_cnpjSelecionado))
+        {
+            LoadBidsFromDatabase(_cnpjSelecionado);
+        }
+
         FocusRadarCompraWorkspace();
     }
 
@@ -2889,8 +3022,9 @@ public partial class Form1 : Form
                     razaoSocial = r.GetString(3);
                     perfilSalvo = r.IsDBNull(4) ? "" : r.GetString(4);
                     
-                    // Se o usuário não preencheu o campo login (CPF), usamos o próprio CNPJ como fallback
-                    userString = String.IsNullOrEmpty(usuarioSalvo) ? cnpjSelecionado : usuarioSalvo;
+                    userString = String.IsNullOrEmpty(usuarioSalvo)
+                        ? (string.Equals(portalSelecionado, "COMPRAS MG", StringComparison.OrdinalIgnoreCase) ? string.Empty : cnpjSelecionado)
+                        : usuarioSalvo;
                 }
             }
         }
@@ -2919,10 +3053,20 @@ public partial class Form1 : Form
                     var usuarioSalvo = r.IsDBNull(2) ? string.Empty : r.GetString(2);
                     razaoSocial = r.IsDBNull(3) ? string.Empty : r.GetString(3);
                     perfilSalvo = r.IsDBNull(4) ? string.Empty : r.GetString(4);
-                    userString = string.IsNullOrEmpty(usuarioSalvo) ? cnpjSelecionado : usuarioSalvo;
+                    userString = string.IsNullOrEmpty(usuarioSalvo)
+                        ? (string.Equals(portalSelecionado, "COMPRAS MG", StringComparison.OrdinalIgnoreCase) ? string.Empty : cnpjSelecionado)
+                        : usuarioSalvo;
                     break;
                 }
             }
+        }
+
+        if (string.Equals(portalSelecionado, "COMPRAS MG", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(userString))
+        {
+            LogMonitor("PORTAL", $"Compras MG sem CPF/login cadastrado para {cnpjSelecionado}.");
+            UpdatePortalSessionStatus(portalSelecionado, "Erro", "Compras MG exige CPF/login no cadastro da empresa.", null, Color.Firebrick);
+            MessageBox.Show("No portal Compras MG, preencha o campo Usuário / CPF com o CPF de acesso da empresa.", "CPF obrigatório", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
         }
 
         var adapter = ResolvePortalAdapter(portal);
@@ -2953,6 +3097,7 @@ public partial class Form1 : Form
             using (var conn = new SqliteConnection($"Data Source={_dbPath}")) {
                 conn.Open();
                 LoadCompradorOrgaoCache(conn);
+                _nonComprasMonitorOrchestrator.LoadActiveJobs(cnpj);
                 var cmd = conn.CreateCommand();
                 cmd.CommandText = @"
                     SELECT
@@ -3027,6 +3172,36 @@ public partial class Form1 : Form
                         UpsertRadarCompraGridRow(compra);
                     }
                 }
+
+                foreach (var manualJob in _monitorJobRepository.LoadActiveNonComprasJobs(cnpj))
+                {
+                    var manualId = manualJob.Id.ToString(CultureInfo.InvariantCulture);
+                    var portalManual = manualJob.Portal;
+                    var auctionId = $"MANUAL|{portalManual}|{manualId}";
+                    var identityKey = $"MANUAL|{portalManual}|{manualId}";
+
+                    var compraManual = new RadarCompra
+                    {
+                        AuctionId = auctionId,
+                        CompraIdentityKey = identityKey,
+                        Comprador = string.IsNullOrWhiteSpace(manualJob.Comprador) ? $"LINK MANUAL {portalManual}" : manualJob.Comprador,
+                        NumeroCompra = string.IsNullOrWhiteSpace(manualJob.Compra)
+                            ? (string.IsNullOrWhiteSpace(manualJob.Codigo) ? $"Manual {manualId}" : manualJob.Codigo)
+                            : manualJob.Compra,
+                        Orgao = string.IsNullOrWhiteSpace(manualJob.Comprador) ? "Monitoramento manual" : manualJob.Comprador,
+                        Status = "Monitorando",
+                        Tipo = string.IsNullOrWhiteSpace(manualJob.Tipo) ? "Pregão" : manualJob.Tipo,
+                        Portal = string.IsNullOrWhiteSpace(portalManual) ? "MANUAL" : portalManual,
+                        UltimaLeitura = string.Empty,
+                        IsManual = true,
+                        ManualEntryId = manualId,
+                        MonitorUrl = manualJob.MonitorUrl,
+                        Itens = manualJob.Itens
+                    };
+
+                    _radarCompras.Add(compraManual);
+                    UpsertRadarCompraGridRow(compraManual);
+                }
             }
             LogMonitor("DB CACHE", $"Compras offline carregadas na memoria: {_radarCompras.Count}. Iniciando historico local de mensagens...");
             LoadRadarMessagesFromDatabase(cnpj);
@@ -3058,6 +3233,11 @@ public partial class Form1 : Form
         _savedEmpresaCnpj = cnpj;
         _savedEmpresaRazao = razao;
         _cnpjSelecionado = cnpj; // Sincroniza para o Radar
+        _pendingComprasGovSecureUrl = "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras";
+        _lastComprasGovSecureRedirectAt = DateTime.MinValue;
+        _comprasGovSecureSessionEstablished = false;
+        _lastComprasGovSessionCompraId = string.Empty;
+        _hasJumpedToModernComprasProvider = false;
 
         if(webView.CoreWebView2 != null)
         {
@@ -3143,6 +3323,129 @@ public partial class Form1 : Form
     private string _savedEmpresaCnpj = "";
     private string _savedEmpresaRazao = "";
 
+    private string GetPreferredComprasGovSecureUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(_pendingComprasGovSecureUrl))
+        {
+            return _pendingComprasGovSecureUrl;
+        }
+
+        return "https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras";
+    }
+
+    private string GetComprasGovRecoveryUrl(string reason)
+    {
+        if (reason.Contains("sessao-segura", StringComparison.OrdinalIgnoreCase))
+        {
+            return GetPreferredComprasGovSecureUrl();
+        }
+
+        if (reason.Contains("landing-publica", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("acesso-nao-autorizado", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("govbr-publico", StringComparison.OrdinalIgnoreCase) ||
+            reason.Contains("sso-publico", StringComparison.OrdinalIgnoreCase))
+        {
+            return ComprasGovLegacyRedirectUrl;
+        }
+
+        return GetPreferredComprasGovSecureUrl();
+    }
+
+    private bool LooksLikeComprasGovPublicLanding(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        return url.Contains("www.gov.br/compras/pt-br", StringComparison.OrdinalIgnoreCase) ||
+               url.Contains("www.gov.br/compras/pt-br/", StringComparison.OrdinalIgnoreCase) ||
+               url.Contains("gov.br/compras/pt-br", StringComparison.OrdinalIgnoreCase) ||
+               url.Contains("compras.gov.br", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool LooksLikeComprasGovUnauthorized(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        return url.Contains("acesso-nao-autorizado", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool LooksLikeComprasGovSsoPublicBridge(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            return false;
+        }
+
+        return url.Contains("landing_sso.asp", StringComparison.OrdinalIgnoreCase) ||
+               url.Contains("loginPortalAcessoFornecedor.asp", StringComparison.OrdinalIgnoreCase) ||
+               url.Contains("loginPortalAssocEmpresa.asp", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? TryExtractQueryParameter(string? url, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(parameterName))
+        {
+            return null;
+        }
+
+        try
+        {
+            if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+            {
+                var query = uri.Query;
+                if (string.IsNullOrWhiteSpace(query))
+                {
+                    return null;
+                }
+
+                foreach (var pair in query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = pair.Split('=', 2);
+                    if (parts.Length == 2 && string.Equals(parts[0], parameterName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return Uri.UnescapeDataString(parts[1]);
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        return null;
+    }
+
+    private void ScheduleComprasGovSecureNavigation(string reason, string? currentUrl = null)
+    {
+        if (webView.CoreWebView2 == null)
+        {
+            return;
+        }
+
+        if (DateTime.UtcNow - _lastComprasGovSecureRedirectAt < TimeSpan.FromSeconds(4))
+        {
+            return;
+        }
+
+        if (_comprasGovSecureSessionEstablished &&
+            (reason.Contains("landing-publica", StringComparison.OrdinalIgnoreCase) ||
+             reason.Contains("acesso-nao-autorizado", StringComparison.OrdinalIgnoreCase)))
+        {
+            reason = "sessao-segura";
+        }
+
+        var targetUrl = GetComprasGovRecoveryUrl(reason);
+        _lastComprasGovSecureRedirectAt = DateTime.UtcNow;
+        LogMonitor("COMPRASGOV", $"Forçando navegação para portal seguro ({reason}) => {targetUrl} | origem={ShortUrlForLog(currentUrl ?? string.Empty)}");
+        UpdatePortalSessionStatus("COMPRAS.GOV.BR", "Migrando", $"Redirecionando para a área segura do fornecedor ({reason}).", targetUrl, Color.DarkOrange);
+        webView.CoreWebView2.Navigate(targetUrl);
+    }
+
     private async Task TryJumpToModernComprasPortalAsync(string sourceUrl)
     {
         if (webView.CoreWebView2 == null)
@@ -3152,6 +3455,11 @@ public partial class Form1 : Form
 
         try
         {
+            var fallbackJumpUrl = (LooksLikeComprasGovPublicLanding(sourceUrl) || LooksLikeComprasGovUnauthorized(sourceUrl))
+                ? ComprasGovLegacyRedirectUrl
+                : GetPreferredComprasGovSecureUrl();
+
+            var preferredSecureUrl = fallbackJumpUrl.Replace("\\", "\\\\").Replace("'", "\\'");
             var script = @"
                 (function() {
                     function collectDocs(rootWindow) {
@@ -3170,20 +3478,36 @@ public partial class Form1 : Form
 
                     function pickCandidate(doc) {
                         const candidates = [];
-                        const elements = doc.querySelectorAll('a, button, input[type=button], input[type=submit]');
+                        const elements = doc.querySelectorAll('a, button, input[type=button], input[type=submit], area, span[onclick], div[onclick], td[onclick], li[onclick]');
                         for (const el of elements) {
                             const href = (el.getAttribute('href') || '').trim();
                             const onclick = (el.getAttribute('onclick') || '').trim();
-                            const text = ((el.innerText || el.value || el.textContent || '') + ' ' + href + ' ' + onclick).toLowerCase();
+
+                            const rawText = (el.innerText || el.textContent || el.getAttribute('alt') || el.getAttribute('title') || '').trim().toLowerCase();
+                            const fullText = (rawText + ' ' + href + ' ' + onclick).toLowerCase();
+
+                            // REJEIÇÃO IMEDIATA dos falsos positivos do painel
+                            if (fullText.includes('contrato') || fullText.includes('transparencia') || fullText.includes('aviso') || fullText.includes('mobile') || fullText.includes('aplicativo') || href.includes('gov.br/compras')) {
+                                continue;
+                            }
+
                             let score = 0;
-                            if (text.includes('cnetmobile')) score += 100;
-                            if (text.includes('comprasnet-web')) score += 90;
-                            if (text.includes('portal moderno')) score += 80;
-                            if (text.includes('compras')) score += 20;
-                            if (text.includes('dispensa eletr')) score += 10;
-                            if (text.includes('pregão eletr')) score += 10;
+
+                            // Bônus máximo (Tiro Certo no Menu Principal de Compras):
+                            if (rawText === 'compras' || rawText === 'compras.gov.br') score += 1000;
+
+                            // Padrão CnetMobile/Portal Moderno:
+                            if (fullText.includes('cnetmobile')) score += 100;
+                            if (fullText.includes('comprasnet-web')) score += 90;
+                            if (fullText.includes('portal moderno')) score += 80;
+
+                            // Palavras-chave fracas:
+                            if (fullText.includes('compras')) score += 20;
+                            if (fullText.includes('dispensa eletr')) score += 10;
+                            if (fullText.includes('pregão eletr')) score += 10;
+
                             if (score > 0) {
-                                candidates.push({ el, href, onclick, text, score });
+                                candidates.push({ el, href, onclick, text: rawText, score });
                             }
                         }
                         candidates.sort((a, b) => b.score - a.score);
@@ -3204,18 +3528,15 @@ public partial class Form1 : Form
                         } catch(e) {}
                     }
 
-                    return 'NO_CANDIDATE';
+                    // Fallback Javascript: usa o melhor elo da cadeia atual para preservar o contexto de autorização.
+                    window.top.location.href = '__LC_SECURE_URL__';
+                    return 'FORCED_JAVASCRIPT_JUMP';
                 })();
             ";
+            script = script.Replace("__LC_SECURE_URL__", preferredSecureUrl);
 
             var jumpResult = await webView.CoreWebView2.ExecuteScriptAsync(script);
             LogMonitor("NAV", $"Tentativa de salto para portal moderno a partir de {sourceUrl}: {jumpResult}");
-
-            if (jumpResult.Contains("NO_CANDIDATE", StringComparison.OrdinalIgnoreCase))
-            {
-                LogMonitor("NAV", "Link do portal moderno não achado no HTML. Forçando redirecionamento direto (Hard Jump)...");
-                webView.CoreWebView2.Navigate("https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras");
-            }
         }
         catch (Exception ex)
         {
@@ -3227,6 +3548,14 @@ public partial class Form1 : Form
     private async void CoreWebView2_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
     {
         string url = webView.CoreWebView2.Source;
+        var comprasIdFromUrl = TryExtractQueryParameter(url, "compras-id");
+        if (!string.IsNullOrWhiteSpace(comprasIdFromUrl))
+        {
+            _lastComprasGovSessionCompraId = comprasIdFromUrl;
+            _pendingComprasGovSecureUrl = $"https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-web/seguro/fornecedor/compras?compras-id={comprasIdFromUrl}&compra=";
+            LogMonitor("COMPRASGOV", $"Compras-id capturado da sessão: {comprasIdFromUrl}");
+        }
+
         if (!string.IsNullOrWhiteSpace(_activePortalName))
         {
             UpdatePortalSessionStatus(
@@ -3323,6 +3652,47 @@ public partial class Form1 : Form
              }
         }
 
+        if (url != null && LooksLikeComprasGovPublicLanding(url) && !url.Contains("cnetmobile.estaleiro.serpro.gov.br", StringComparison.OrdinalIgnoreCase))
+        {
+            Invoke(new Action(() =>
+            {
+                buttonLigarPortal.Text = "Acessando área segura...";
+                buttonLigarPortal.BackColor = Color.LightGreen;
+            }));
+
+            if (!_comprasGovSecureSessionEstablished)
+            {
+                ScheduleComprasGovSecureNavigation("landing-publica", url);
+            }
+            else
+            {
+                LogMonitor("COMPRASGOV", $"Página pública detectada após sessão segura. Tentando retomar cnetmobile com a sessão atual. origem={ShortUrlForLog(url)}");
+                ScheduleComprasGovSecureNavigation("sessao-segura", url);
+            }
+        }
+
+        if (url != null && LooksLikeComprasGovSsoPublicBridge(url) && !url.Contains("cnetmobile.estaleiro.serpro.gov.br", StringComparison.OrdinalIgnoreCase))
+        {
+            Invoke(new Action(() =>
+            {
+                buttonLigarPortal.Text = "Entrando pelo legado...";
+                buttonLigarPortal.BackColor = Color.LightGreen;
+            }));
+
+            ScheduleComprasGovSecureNavigation("sso-publico", url);
+        }
+
+        if (url != null && (LooksLikeComprasGovUnauthorized(url) || url.Contains("accessDenied.htm", StringComparison.OrdinalIgnoreCase)))
+        {
+            Invoke(new Action(() =>
+            {
+                buttonLigarPortal.Text = "Recuperando acesso...";
+                buttonLigarPortal.BackColor = Color.LightSalmon;
+            }));
+
+            ScheduleComprasGovSecureNavigation("acesso-nao-autorizado", url);
+        }
+
         if (url != null &&
             (url.Contains("dispensa_eletronica.asp", StringComparison.OrdinalIgnoreCase) ||
              url.Contains("main2.asp", StringComparison.OrdinalIgnoreCase) ||
@@ -3346,6 +3716,7 @@ public partial class Form1 : Form
         // ✅ PORTAL MODERNO CARREGADO — Sucesso total + Interceptador de API
         if(url != null && url.Contains("cnetmobile.estaleiro.serpro.gov.br") && url.Contains("/comprasnet-web/"))
         {
+             _comprasGovSecureSessionEstablished = true;
              UpdatePortalSessionStatus("COMPRAS.GOV.BR", "Monitorando", "Portal moderno ativo. Interceptadores de compras e mensagens ligados.", url, Color.LimeGreen);
              // URL com query string? Não normalizar mais — os parametros de contexto de empresa sao necessarios
              // para autorizacao no portal moderno. Apenas logamos a URL.
@@ -3590,8 +3961,8 @@ public partial class Form1 : Form
                         }}
                     }}, 500);
                 }})();
-            ");
-        }
+        ");
+    }
 
 
         // Injeta o ESPIÃO VISUAL GLOBAL que mapeia OS CLIQUES em qualquer página (Diagnóstico)
@@ -3857,11 +4228,17 @@ public partial class Form1 : Form
             bool isPcpApi = reqUrl.Contains("apipcp.portaldecompraspublicas.com.br/", StringComparison.OrdinalIgnoreCase);
             bool isPcpChat = isPcpApi && reqUrl.Contains("/chat", StringComparison.OrdinalIgnoreCase);
             bool isBllMessages = reqUrl.Contains("bllcompras.com/BatchListParticipant/ParticipantBatchMessage", StringComparison.OrdinalIgnoreCase) ||
-                                 reqUrl.Contains("bllcompras.com/BatchList/GetBatchMessageList", StringComparison.OrdinalIgnoreCase);
+                                 reqUrl.Contains("bllcompras.com/BatchList/GetBatchMessageList", StringComparison.OrdinalIgnoreCase) ||
+                                 reqUrl.Contains("bllcompras.com/BatchList/GetBatchMessageView", StringComparison.OrdinalIgnoreCase) ||
+                                 reqUrl.Contains("bllcompras.com/BatchList/GetProcessMessageView", StringComparison.OrdinalIgnoreCase) ||
+                                 reqUrl.Contains("bllcompras.com/BatchList/GetMsgCountDetailedView", StringComparison.OrdinalIgnoreCase) ||
+                                 reqUrl.Contains("bllcompras.com/BatchList/GetAllUnreadMessages", StringComparison.OrdinalIgnoreCase);
             bool isBllSignalr = reqUrl.Contains("bllcompras.com/signalr/", StringComparison.OrdinalIgnoreCase);
             bool isBllBatchList = reqUrl.Contains("bllcompras.com/BatchList?", StringComparison.OrdinalIgnoreCase);
+            bool isCmgApi = reqUrl.Contains("/servico/procedimentolei14133/", StringComparison.OrdinalIgnoreCase);
+            bool isCmgChat = isCmgApi && reqUrl.Contains("/chat/recuperarHistoricoChat", StringComparison.OrdinalIgnoreCase);
 
-            if (!isParticipacoes && !isNotificacoes && !isMensagensFeed && !isUnreadCount && !isChat && !isPcpApi && !isBllMessages && !isBllSignalr && !isBllBatchList)
+            if (!isParticipacoes && !isNotificacoes && !isMensagensFeed && !isUnreadCount && !isChat && !isPcpApi && !isBllMessages && !isBllSignalr && !isBllBatchList && !isCmgApi)
             {
                 return;
             }
@@ -3911,6 +4288,10 @@ public partial class Form1 : Form
                 if (isBllBatchList)
                 {
                     HandleAlternatePortalPayload("bll_batchlist_intercept", body, reqUrl, (int)response.StatusCode);
+                }
+                else if (isBllMessages)
+                {
+                    HandleAlternatePortalPayload("bll_messages_intercept", body, reqUrl, (int)response.StatusCode);
                 }
 
                 if (isParticipacoes)
@@ -3998,6 +4379,12 @@ public partial class Form1 : Form
                 return;
             }
 
+            if (isCmgApi)
+            {
+                HandleAlternatePortalPayload(isCmgChat ? "cmg_chat_intercept" : "cmg_api_intercept", body, reqUrl, (int)response.StatusCode);
+                return;
+            }
+
             if (ShouldSkipPayload(ref _lastChatFingerprint, ref _lastChatAt, fingerprint, 10))
             {
                 return;
@@ -4044,6 +4431,8 @@ public partial class Form1 : Form
             "bll_signalr_intercept" => ShouldSkipPayload(ref _lastBllSignalrFingerprint, ref _lastBllSignalrAt, fingerprint, 8),
             "bll_dom_list_intercept" => ShouldSkipPayload(ref _lastBllDomListFingerprint, ref _lastBllDomListAt, fingerprint, 15),
             "bll_batchlist_intercept" => ShouldSkipPayload(ref _lastBllBatchListFingerprint, ref _lastBllBatchListAt, fingerprint, 20),
+            "cmg_chat_intercept" => ShouldSkipPayload(ref _lastCmgChatFingerprint, ref _lastCmgChatAt, fingerprint, 10),
+            "cmg_api_intercept" => ShouldSkipPayload(ref _lastCmgApiFingerprint, ref _lastCmgApiAt, fingerprint, 12),
             _ => false
         };
 
@@ -4055,6 +4444,7 @@ public partial class Form1 : Form
         var preview = body.Substring(0, Math.Min(180, body.Length)).Replace(Environment.NewLine, " ");
         var portalLabel = tipo.StartsWith("pcp_", StringComparison.OrdinalIgnoreCase) ? "PCP" :
                           tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase) ? "BLL" :
+                          tipo.StartsWith("cmg_", StringComparison.OrdinalIgnoreCase) ? "CMG" :
                           "PORTAL";
 
         if (statusCode >= 400)
@@ -4072,17 +4462,38 @@ public partial class Form1 : Form
         {
             if (tipo.StartsWith("pcp_", StringComparison.OrdinalIgnoreCase))
             {
+                _nonComprasMonitorOrchestrator.NotifyHeartbeat("PORTAL DE COMPRAS PUBLICAS", requestUrl);
                 UpdatePortalSessionStatus("PORTAL DE COMPRAS PUBLICAS", "Coletando", "API do PCP detectada; enviando dados para o Radar.", requestUrl, Color.LimeGreen);
                 ProcessPortalComprasPublicasPayload(tipo, body, requestUrl);
             }
             else if (tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase))
             {
+                _nonComprasMonitorOrchestrator.NotifyHeartbeat("BLL COMPRAS", requestUrl);
                 UpdatePortalSessionStatus("BLL COMPRAS", "Coletando", "API/lista da BLL detectada; enviando dados para o Radar.", requestUrl, Color.LimeGreen);
                 ProcessPortalBllPayload(tipo, body, requestUrl);
+            }
+            else if (tipo.StartsWith("cmg_", StringComparison.OrdinalIgnoreCase))
+            {
+                _nonComprasMonitorOrchestrator.NotifyHeartbeat("COMPRAS MG", requestUrl);
+                UpdatePortalSessionStatus("COMPRAS MG", "Coletando", "Histórico do Compras MG detectado; enviando dados para o Radar.", requestUrl, Color.LimeGreen);
+                ProcessPortalComprasMgPayload(tipo, body, requestUrl);
             }
         }
         catch (Exception ex)
         {
+            if (tipo.StartsWith("pcp_", StringComparison.OrdinalIgnoreCase))
+            {
+                _nonComprasMonitorOrchestrator.NotifyError("PORTAL DE COMPRAS PUBLICAS", requestUrl, ex.Message);
+            }
+            else if (tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase))
+            {
+                _nonComprasMonitorOrchestrator.NotifyError("BLL COMPRAS", requestUrl, ex.Message);
+            }
+            else if (tipo.StartsWith("cmg_", StringComparison.OrdinalIgnoreCase))
+            {
+                _nonComprasMonitorOrchestrator.NotifyError("COMPRAS MG", requestUrl, ex.Message);
+            }
+
             LogMonitor(portalLabel, $"Falha na normalizacao de {tipo}: {ex.Message}");
         }
     }
@@ -4169,10 +4580,12 @@ public partial class Form1 : Form
         JsonObject? envelope = null;
         JsonObject? proposalContext = null;
         string payloadBody = body;
+        string pageUrl = string.Empty;
         try
         {
             envelope = JsonNode.Parse(body) as JsonObject;
             proposalContext = envelope?["proposalContext"] as JsonObject;
+            pageUrl = envelope?["pageUrl"]?.ToString() ?? string.Empty;
             var wrappedData = envelope?["data"]?.ToString();
             if (!string.IsNullOrWhiteSpace(wrappedData))
             {
@@ -4184,6 +4597,7 @@ public partial class Form1 : Form
             envelope = null;
             proposalContext = null;
             payloadBody = body;
+            pageUrl = string.Empty;
         }
 
         if (tipo.Equals("bll_dom_list_intercept", StringComparison.OrdinalIgnoreCase))
@@ -4198,21 +4612,45 @@ public partial class Form1 : Form
             return;
         }
 
-        var parsed = JsonNode.Parse(payloadBody);
         string html = string.Empty;
+        JsonNode? parsed = null;
+        try
+        {
+            parsed = JsonNode.Parse(payloadBody);
+        }
+        catch
+        {
+            parsed = null;
+        }
 
         if (parsed is JsonObject obj)
         {
             html = obj["html"]?.ToString() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(html))
+            if (string.IsNullOrWhiteSpace(html)) html = obj["data"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(html)) html = obj["Data"]?["html"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(html)) html = obj["Batch"]?["Data"]?["html"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(html)) html = obj["Process"]?["Data"]?["html"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(html)) html = obj["Batch"]?["html"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(html)) html = obj["Process"]?["html"]?.ToString() ?? string.Empty;
+        }
+        else if (payloadBody.TrimStart().StartsWith("<", StringComparison.Ordinal))
+        {
+            html = payloadBody;
+        }
+
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            var htmlInlineMatch = Regex.Match(
+                payloadBody,
+                @"""html""\s*:\s*""(?<html>(?:\\.|[^""])*)""",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            if (htmlInlineMatch.Success)
             {
-                html = obj["Batch"]?["Data"]?["html"]?.ToString() ?? string.Empty;
-            }
-            if (string.IsNullOrWhiteSpace(html))
-            {
-                html = obj["Process"]?["Data"]?["html"]?.ToString() ?? string.Empty;
+                html = htmlInlineMatch.Groups["html"].Value;
             }
         }
+
+        html = DecodeBllEmbeddedHtml(html);
 
         if (string.IsNullOrWhiteSpace(html))
         {
@@ -4232,6 +4670,29 @@ public partial class Form1 : Form
         var contextNumeroCompra = proposalContext?["numeroCompra"]?.ToString() ?? string.Empty;
         var contextComprador = proposalContext?["comprador"]?.ToString() ?? string.Empty;
         var contextTipo = proposalContext?["tipo"]?.ToString() ?? string.Empty;
+        var contextOrgao = proposalContext?["orgao"]?.ToString() ?? string.Empty;
+        var requestParam1 = NormalizeUrlParameterValue(ExtractUrlParameter(requestUrl, "param1"));
+        if (!string.IsNullOrWhiteSpace(requestParam1) &&
+            _bllParamContextCache.TryGetValue(requestParam1, out var cachedContext))
+        {
+            if (IsPlaceholderPortalValue(contextComprador, "comprador"))
+            {
+                contextComprador = cachedContext.Comprador;
+            }
+            if (IsPlaceholderPortalValue(contextNumeroCompra, "numero"))
+            {
+                contextNumeroCompra = cachedContext.NumeroCompra;
+            }
+            if (IsPlaceholderPortalValue(contextTipo, "tipo"))
+            {
+                contextTipo = cachedContext.Tipo;
+            }
+            if (IsPlaceholderPortalValue(contextOrgao, "orgao"))
+            {
+                contextOrgao = cachedContext.Orgao;
+            }
+        }
+
         var compraContexto = _radarCompras.FirstOrDefault(c =>
             string.Equals(c.Portal, "BLL", StringComparison.OrdinalIgnoreCase) &&
             (!string.IsNullOrWhiteSpace(contextNumeroCompra) &&
@@ -4240,26 +4701,546 @@ public partial class Form1 : Form
              c.Comprador.Contains(contextComprador, StringComparison.OrdinalIgnoreCase) ||
              contextComprador.Contains(c.Comprador, StringComparison.OrdinalIgnoreCase)));
 
+        compraContexto ??= ResolveBllManualCompraContext(pageUrl, requestUrl);
+
         if (compraContexto != null)
         {
             auctionId = compraContexto.AuctionId;
             identityKey = string.IsNullOrWhiteSpace(compraContexto.CompraIdentityKey) ? identityKey : compraContexto.CompraIdentityKey;
         }
 
+        var numeroResolved = !IsPlaceholderPortalValue(contextNumeroCompra, "numero")
+            ? contextNumeroCompra
+            : (!IsPlaceholderPortalValue(compraContexto?.NumeroCompra ?? string.Empty, "numero")
+                ? compraContexto!.NumeroCompra
+                : (!string.IsNullOrWhiteSpace(processId) && !processId.Equals("processo", StringComparison.OrdinalIgnoreCase)
+                    ? processId
+                    : $"Lote {loteCodigo}"));
+        var compradorResolved = !IsPlaceholderPortalValue(contextComprador, "comprador")
+            ? contextComprador
+            : (!IsPlaceholderPortalValue(compraContexto?.Comprador ?? string.Empty, "comprador")
+                ? compraContexto!.Comprador
+                : "BLL");
+        var tipoResolved = !IsPlaceholderPortalValue(contextTipo, "tipo")
+            ? contextTipo
+            : (!IsPlaceholderPortalValue(compraContexto?.Tipo ?? string.Empty, "tipo")
+                ? compraContexto!.Tipo
+                : "Pregão");
+        var orgaoResolved = !IsPlaceholderPortalValue(contextOrgao, "orgao")
+            ? contextOrgao
+            : (!IsPlaceholderPortalValue(compraContexto?.Orgao ?? string.Empty, "orgao")
+                ? compraContexto!.Orgao
+                : (string.IsNullOrWhiteSpace(compradorResolved) ? "BLL COMPRAS" : compradorResolved));
+
         var mensagens = new List<(string Item, string DataHora, string Remetente, string Texto)>();
         mensagens.AddRange(ParseBllHtmlMessages(html, "MsgBatch", $"Lote {loteCodigo}", true));
         mensagens.AddRange(ParseBllHtmlMessages(html, "MsgProcess", "-", false));
 
+        if (mensagens.Count == 0 &&
+            (requestUrl.Contains("GetBatchMessageView", StringComparison.OrdinalIgnoreCase) ||
+             requestUrl.Contains("GetBatchMessageList", StringComparison.OrdinalIgnoreCase) ||
+             requestUrl.Contains("GetProcessMessageView", StringComparison.OrdinalIgnoreCase)))
+        {
+            LogMonitor("BLL", $"Payload de mensagens recebido sem linhas normalizadas em {ShortUrlForLog(requestUrl)}");
+        }
+        else if (mensagens.Count > 0)
+        {
+            var logCompra = !string.IsNullOrWhiteSpace(compraContexto?.NumeroCompra)
+                ? compraContexto.NumeroCompra
+                : (contextNumeroCompra ?? string.Empty);
+            var logComprador = !string.IsNullOrWhiteSpace(compraContexto?.Comprador)
+                ? compraContexto.Comprador
+                : (contextComprador ?? string.Empty);
+            LogMonitor(
+                "BLL",
+                $"Mensagens BLL normalizadas: {mensagens.Count} | compra={logCompra} | comprador={logComprador} | origem={ShortUrlForLog(requestUrl)}");
+        }
+
         UpsertAlternatePortalCompra(
             auctionId: auctionId,
             identityKey: identityKey,
-            comprador: compraContexto?.Comprador ?? (string.IsNullOrWhiteSpace(contextComprador) ? "BLL" : contextComprador),
-            numeroCompra: compraContexto?.NumeroCompra ?? (string.IsNullOrWhiteSpace(contextNumeroCompra) ? $"Lote {loteCodigo}" : contextNumeroCompra),
-            orgao: compraContexto?.Orgao ?? (string.IsNullOrWhiteSpace(contextComprador) ? "BLL COMPRAS" : contextComprador),
-            tipo: compraContexto?.Tipo ?? (string.IsNullOrWhiteSpace(contextTipo) ? "Pregão" : contextTipo),
+            comprador: compradorResolved,
+            numeroCompra: numeroResolved,
+            orgao: orgaoResolved,
+            tipo: tipoResolved,
             portal: "BLL",
             status: mensagens.Count > 0 ? "Atualizado" : "Monitorando",
             mensagens: mensagens);
+
+        if (mensagens.Count > 0 && compraContexto?.IsManual == true && _portalManualMonitorAdvancePending.Add("BLL COMPRAS"))
+        {
+            if (!string.IsNullOrWhiteSpace(compraContexto.MonitorUrl))
+            {
+                RegisterManualPortalActivity("BLL COMPRAS", compraContexto.MonitorUrl);
+            }
+            else
+            {
+                RegisterManualPortalActivity("BLL COMPRAS", pageUrl);
+            }
+
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var queueSize = _portalManualMonitorQueues.TryGetValue("BLL COMPRAS", out var queue) ? queue.Count : 1;
+                    var delay = ResolveManualAdvanceDelay("BLL COMPRAS", queueSize, hot: true);
+                    await Task.Delay(delay);
+                    await NavigateManualPortalEntryAsync("BLL COMPRAS", advanceFromCurrent: true, "historico real capturado no BLL");
+                }
+                finally
+                {
+                    _portalManualMonitorAdvancePending.Remove("BLL COMPRAS");
+                }
+            });
+        }
+    }
+
+    private RadarCompra? ResolveBllManualCompraContext(string pageUrl, string requestUrl)
+    {
+        var candidates = _radarCompras
+            .Where(c => c.IsManual && string.Equals(c.Portal, "BLL COMPRAS", StringComparison.OrdinalIgnoreCase) || c.IsManual && string.Equals(c.Portal, "BLL", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            return null;
+        }
+
+        var normalizedPageUrl = NormalizeRadarMonitorUrl(pageUrl);
+        var normalizedRequestUrl = NormalizeRadarMonitorUrl(requestUrl);
+        if (!string.IsNullOrWhiteSpace(normalizedPageUrl))
+        {
+            var byPage = candidates.FirstOrDefault(c =>
+                string.Equals(NormalizeRadarMonitorUrl(c.MonitorUrl), normalizedPageUrl, StringComparison.OrdinalIgnoreCase));
+            if (byPage != null)
+            {
+                return byPage;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(normalizedRequestUrl))
+        {
+            var byRequest = candidates.FirstOrDefault(c =>
+                string.Equals(NormalizeRadarMonitorUrl(c.MonitorUrl), normalizedRequestUrl, StringComparison.OrdinalIgnoreCase));
+            if (byRequest != null)
+            {
+                return byRequest;
+            }
+        }
+
+        if (_portalManualMonitorCurrentUrls.TryGetValue("BLL COMPRAS", out var currentManualUrl) &&
+            !string.IsNullOrWhiteSpace(currentManualUrl))
+        {
+            var byCurrent = candidates.FirstOrDefault(c =>
+                PortalUrlsReferToSameManualTarget("BLL COMPRAS", c.MonitorUrl, currentManualUrl) ||
+                UrlParameterMatches(c.MonitorUrl, currentManualUrl, "token") ||
+                UrlParameterMatches(c.MonitorUrl, currentManualUrl, "param1"));
+            if (byCurrent != null)
+            {
+                return byCurrent;
+            }
+        }
+
+        var requestToken = ExtractUrlParameter(requestUrl, "token");
+        if (!string.IsNullOrWhiteSpace(requestToken))
+        {
+            var byToken = candidates.FirstOrDefault(c =>
+                string.Equals(ExtractUrlParameter(c.MonitorUrl, "token"), requestToken, StringComparison.Ordinal));
+            if (byToken != null)
+            {
+                return byToken;
+            }
+
+            var byTokenNormalized = candidates.FirstOrDefault(c =>
+                UrlParameterMatches(c.MonitorUrl, requestUrl, "token"));
+            if (byTokenNormalized != null)
+            {
+                return byTokenNormalized;
+            }
+        }
+
+        var requestParam1 = ExtractUrlParameter(requestUrl, "param1");
+        if (!string.IsNullOrWhiteSpace(requestParam1))
+        {
+            var byParam1 = candidates.FirstOrDefault(c =>
+                string.Equals(ExtractUrlParameter(c.MonitorUrl, "param1"), requestParam1, StringComparison.Ordinal));
+            if (byParam1 != null)
+            {
+                return byParam1;
+            }
+
+            var byParam1Normalized = candidates.FirstOrDefault(c =>
+                UrlParameterMatches(c.MonitorUrl, requestUrl, "param1") ||
+                UrlParameterMatches(c.MonitorUrl, pageUrl, "param1"));
+            if (byParam1Normalized != null)
+            {
+                return byParam1Normalized;
+            }
+        }
+
+        return ResolveActiveManualCompraContext("BLL COMPRAS", normalizedPageUrl, normalizedRequestUrl);
+    }
+
+    private void ApplyBllProcessContextSnapshot(string pageUrl, string comprador, string numeroCompra, string tipoCompra, string orgao)
+    {
+        var normalizedPageUrl = NormalizeRadarMonitorUrl(pageUrl);
+        var resolvedComprador = (comprador ?? string.Empty).Trim();
+        var resolvedNumero = (numeroCompra ?? string.Empty).Trim();
+        var resolvedTipo = (tipoCompra ?? string.Empty).Trim();
+        var resolvedOrgao = (orgao ?? string.Empty).Trim();
+
+        if (string.IsNullOrWhiteSpace(resolvedComprador) && string.IsNullOrWhiteSpace(resolvedNumero))
+        {
+            return;
+        }
+
+        void ApplyOnUi()
+        {
+            var context = ResolveBllManualCompraContext(normalizedPageUrl, normalizedPageUrl);
+            if (context == null)
+            {
+                return;
+            }
+
+            var changed = false;
+            var nextComprador = MergePortalFieldValue(context.Comprador, resolvedComprador, "comprador", context.IsManual);
+            var nextNumero = MergePortalFieldValue(context.NumeroCompra, resolvedNumero, "numero", context.IsManual);
+            var nextTipo = MergePortalFieldValue(context.Tipo, resolvedTipo, "tipo", context.IsManual);
+            var nextOrgao = MergePortalFieldValue(context.Orgao, string.IsNullOrWhiteSpace(resolvedOrgao) ? resolvedComprador : resolvedOrgao, "orgao", context.IsManual);
+
+            if (!string.Equals(context.Comprador, nextComprador, StringComparison.Ordinal))
+            {
+                context.Comprador = nextComprador;
+                changed = true;
+            }
+            if (!string.Equals(context.NumeroCompra, nextNumero, StringComparison.Ordinal))
+            {
+                context.NumeroCompra = nextNumero;
+                changed = true;
+            }
+            if (!string.Equals(context.Tipo, nextTipo, StringComparison.Ordinal))
+            {
+                context.Tipo = nextTipo;
+                changed = true;
+            }
+            if (!string.Equals(context.Orgao, nextOrgao, StringComparison.Ordinal))
+            {
+                context.Orgao = nextOrgao;
+                changed = true;
+            }
+
+            var param1 = NormalizeUrlParameterValue(ExtractUrlParameter(pageUrl, "param1"));
+            if (!string.IsNullOrWhiteSpace(param1))
+            {
+                _bllParamContextCache[param1] = (
+                    Comprador: context.Comprador,
+                    NumeroCompra: context.NumeroCompra,
+                    Tipo: context.Tipo,
+                    Orgao: context.Orgao);
+            }
+
+            if (!changed)
+            {
+                return;
+            }
+
+            UpsertRadarCompraGridRow(context);
+            UpdateRadarCompraVisual(context);
+            _ = PersistRadarComprasStateAsync(new[] { context.AuctionId });
+            LogMonitor("BLL", $"Contexto da ProcessView aplicado: compra={context.NumeroCompra} | comprador={context.Comprador} | url={ShortUrlForLog(pageUrl)}");
+        }
+
+        if (InvokeRequired)
+        {
+            BeginInvoke((Action)ApplyOnUi);
+            return;
+        }
+
+        ApplyOnUi();
+    }
+
+    private RadarCompra? ResolveActiveManualCompraContext(string portalName, params string[] urlHints)
+    {
+        var adapter = ResolvePortalAdapter(portalName);
+        var key = adapter?.PortalName ?? portalName;
+        if (!_portalManualMonitorQueues.TryGetValue(key, out var queue) || queue.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var hint in urlHints)
+        {
+            if (string.IsNullOrWhiteSpace(hint))
+            {
+                continue;
+            }
+
+            var byHint = queue.FirstOrDefault(compra =>
+                PortalUrlsReferToSameManualTarget(key, compra.MonitorUrl, hint) ||
+                UrlParameterMatches(compra.MonitorUrl, hint, "param1") ||
+                UrlParameterMatches(compra.MonitorUrl, hint, "token"));
+            if (byHint != null)
+            {
+                return byHint;
+            }
+        }
+
+        if (_portalManualMonitorCurrentUrls.TryGetValue(key, out var currentUrl) &&
+            !string.IsNullOrWhiteSpace(currentUrl))
+        {
+            var byCurrent = queue.FirstOrDefault(compra =>
+                PortalUrlsReferToSameManualTarget(key, compra.MonitorUrl, currentUrl) ||
+                UrlParameterMatches(compra.MonitorUrl, currentUrl, "param1") ||
+                UrlParameterMatches(compra.MonitorUrl, currentUrl, "token"));
+            if (byCurrent != null)
+            {
+                return byCurrent;
+            }
+        }
+
+        if (_portalManualMonitorIndices.TryGetValue(key, out var currentIndex) &&
+            currentIndex >= 0 &&
+            currentIndex < queue.Count)
+        {
+            return queue[currentIndex];
+        }
+
+        return queue[0];
+    }
+
+    private static bool UrlParameterMatches(string leftUrl, string rightUrl, string parameterName)
+    {
+        var leftRaw = ExtractUrlParameter(leftUrl, parameterName);
+        var rightRaw = ExtractUrlParameter(rightUrl, parameterName);
+        if (string.IsNullOrWhiteSpace(leftRaw) || string.IsNullOrWhiteSpace(rightRaw))
+        {
+            return false;
+        }
+
+        if (string.Equals(leftRaw, rightRaw, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        var leftNormalized = NormalizeUrlParameterValue(leftRaw);
+        var rightNormalized = NormalizeUrlParameterValue(rightRaw);
+        return !string.IsNullOrWhiteSpace(leftNormalized) &&
+               string.Equals(leftNormalized, rightNormalized, StringComparison.Ordinal);
+    }
+
+    private static string NormalizeUrlParameterValue(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = value.Trim();
+        try
+        {
+            trimmed = Uri.UnescapeDataString(trimmed);
+        }
+        catch
+        {
+        }
+
+        // Alguns endpoints trazem '+' literal no base64 e outros convertem para espaço.
+        return trimmed.Replace(' ', '+');
+    }
+
+    private static string ExtractUrlParameter(string url, string parameterName)
+    {
+        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(parameterName))
+        {
+            return string.Empty;
+        }
+
+        try
+        {
+            var match = Regex.Match(url, $@"(?:\?|&){Regex.Escape(parameterName)}=(?<value>[^&]+)", RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups["value"].Value : string.Empty;
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private void ProcessPortalComprasMgPayload(string tipo, string body, string requestUrl)
+    {
+        JsonObject? envelope = null;
+        string payloadBody = body;
+        string pageUrl = string.Empty;
+
+        try
+        {
+            envelope = JsonNode.Parse(body) as JsonObject;
+            pageUrl = envelope?["pageUrl"]?.ToString() ?? string.Empty;
+            var wrappedData = envelope?["data"]?.ToString();
+            if (!string.IsNullOrWhiteSpace(wrappedData))
+            {
+                payloadBody = wrappedData;
+            }
+        }
+        catch
+        {
+            envelope = null;
+            payloadBody = body;
+            pageUrl = string.Empty;
+        }
+
+        var normalizedPageUrl = ResolveComprasMgPageUrl(pageUrl, requestUrl);
+        var compraContexto = ResolveComprasMgCompraContext(normalizedPageUrl);
+
+        if (tipo.Equals("cmg_api_intercept", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!string.IsNullOrWhiteSpace(compraContexto?.AuctionId))
+            {
+                UpsertAlternatePortalCompra(
+                    auctionId: compraContexto.AuctionId,
+                    identityKey: string.IsNullOrWhiteSpace(compraContexto.CompraIdentityKey) ? compraContexto.AuctionId : compraContexto.CompraIdentityKey,
+                    comprador: compraContexto.Comprador,
+                    numeroCompra: compraContexto.NumeroCompra,
+                    orgao: compraContexto.Orgao,
+                    tipo: compraContexto.Tipo,
+                    portal: "COMPRAS MG",
+                    status: "Monitorando",
+                    mensagens: new List<(string Item, string DataHora, string Remetente, string Texto)>());
+            }
+            return;
+        }
+
+        JsonNode? parsed = null;
+        try
+        {
+            parsed = JsonNode.Parse(payloadBody);
+        }
+        catch
+        {
+            parsed = null;
+        }
+
+        var dados = parsed?["resultado"]?["dados"] as JsonArray;
+        if (dados == null || dados.Count == 0)
+        {
+            LogMonitor("CMG", $"Histórico do Compras MG sem linhas normalizadas em {ShortUrlForLog(requestUrl)}");
+            return;
+        }
+
+        var mensagens = new List<(string Item, string DataHora, string Remetente, string Texto)>();
+        foreach (var node in dados)
+        {
+            if (node is not JsonObject obj)
+            {
+                continue;
+            }
+
+            var texto = obj["texto"]?.ToString() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(texto))
+            {
+                continue;
+            }
+
+            var dataHora = obj["dataHoraEnvio"]?.ToString() ?? DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss");
+            var remetente = obj["remetente"]?["descricao"]?.ToString() ??
+                            obj["remetente"]?["id"]?.ToString() ??
+                            "Sistema Compras MG";
+            var lote = obj["numeroLote"]?.ToString() ?? "-";
+            mensagens.Add((string.IsNullOrWhiteSpace(lote) || lote == "0" ? "-" : lote, dataHora, remetente, texto));
+        }
+
+        if (mensagens.Count == 0)
+        {
+            return;
+        }
+
+        var fallbackAuctionId = $"CMG-{BuildPayloadFingerprint(normalizedPageUrl + "|" + requestUrl).Substring(0, 12)}";
+        var fallbackIdentity = $"CMG|{NormalizeMonitorUrl("COMPRAS MG", normalizedPageUrl)}";
+        var numeroCompra = !string.IsNullOrWhiteSpace(compraContexto?.NumeroCompra)
+            ? compraContexto.NumeroCompra
+            : BuildComprasMgNumeroFromUrl(normalizedPageUrl);
+        var comprador = !string.IsNullOrWhiteSpace(compraContexto?.Comprador)
+            ? compraContexto.Comprador
+            : "COMPRAS MG";
+
+        LogMonitor(
+            "CMG",
+            $"Mensagens Compras MG normalizadas: {mensagens.Count} | compra={numeroCompra} | comprador={comprador} | origem={ShortUrlForLog(requestUrl)}");
+
+        UpsertAlternatePortalCompra(
+            auctionId: compraContexto?.AuctionId ?? fallbackAuctionId,
+            identityKey: !string.IsNullOrWhiteSpace(compraContexto?.CompraIdentityKey) ? compraContexto.CompraIdentityKey : fallbackIdentity,
+            comprador: comprador,
+            numeroCompra: numeroCompra,
+            orgao: !string.IsNullOrWhiteSpace(compraContexto?.Orgao) ? compraContexto.Orgao : comprador,
+            tipo: !string.IsNullOrWhiteSpace(compraContexto?.Tipo) ? compraContexto.Tipo : "Pregão",
+            portal: "COMPRAS MG",
+            status: "Atualizado",
+            mensagens: mensagens);
+    }
+
+    private string ResolveComprasMgPageUrl(string pageUrl, string requestUrl)
+    {
+        var normalizedPage = NormalizeRadarMonitorUrl(pageUrl);
+        if (!string.IsNullOrWhiteSpace(normalizedPage))
+        {
+            return normalizedPage;
+        }
+
+        try
+        {
+            if (requestUrl.Contains("/servico/procedimentolei14133/", StringComparison.OrdinalIgnoreCase))
+            {
+                var current = _portalManualMonitorCurrentUrls.TryGetValue("COMPRAS MG", out var currentUrl)
+                    ? currentUrl
+                    : string.Empty;
+                return NormalizeRadarMonitorUrl(current);
+            }
+        }
+        catch
+        {
+        }
+
+        return NormalizeRadarMonitorUrl(requestUrl);
+    }
+
+    private RadarCompra? ResolveComprasMgCompraContext(string pageUrl)
+    {
+        var normalized = NormalizeRadarMonitorUrl(pageUrl);
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return _radarCompras.FirstOrDefault(c =>
+                c.IsManual &&
+                string.Equals(c.Portal, "COMPRAS MG", StringComparison.OrdinalIgnoreCase));
+        }
+
+        return _radarCompras.FirstOrDefault(c =>
+            c.IsManual &&
+            string.Equals(c.Portal, "COMPRAS MG", StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(NormalizeRadarMonitorUrl(c.MonitorUrl), normalized, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string BuildComprasMgNumeroFromUrl(string pageUrl)
+    {
+        if (string.IsNullOrWhiteSpace(pageUrl))
+        {
+            return "Lei 14.133";
+        }
+
+        var match = Regex.Match(
+            pageUrl,
+            @"/visualizar/(?<ano>\d{4})/(?<numero>\d+)/(?<orgao>\d+)",
+            RegexOptions.IgnoreCase);
+        if (match.Success)
+        {
+            return $"{match.Groups["numero"].Value}/{match.Groups["ano"].Value}";
+        }
+
+        return pageUrl.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "Lei 14.133";
+    }
+
+    private static string NormalizeRadarMonitorUrl(string url)
+    {
+        return (url ?? string.Empty).Trim().TrimEnd('/');
     }
 
     private void ProcessPortalBllDomListPayload(string body, string requestUrl)
@@ -4305,6 +5286,14 @@ public partial class Form1 : Form
             var param2 = obj["param2"]?.ToString() ?? string.Empty;
             var action = obj["action"]?.ToString() ?? string.Empty;
             var text = obj["text"]?.ToString() ?? string.Join(" ", cells);
+            if (string.IsNullOrWhiteSpace(param1))
+            {
+                param1 = ExtractUrlParameter(action, "param1");
+            }
+            if (string.IsNullOrWhiteSpace(param2))
+            {
+                param2 = ExtractUrlParameter(action, "param2");
+            }
 
             if (IsBllProfileChooserArtifact(headers, cells, text, requestUrl))
             {
@@ -4324,6 +5313,16 @@ public partial class Form1 : Form
             if (string.IsNullOrWhiteSpace(numeroCompra))
             {
                 numeroCompra = $"BLL-{BuildPayloadFingerprint(text).Substring(0, 8)}";
+            }
+
+            var normalizedParam1 = NormalizeUrlParameterValue(param1);
+            if (!string.IsNullOrWhiteSpace(normalizedParam1))
+            {
+                _bllParamContextCache[normalizedParam1] = (
+                    Comprador: comprador,
+                    NumeroCompra: numeroCompra,
+                    Tipo: string.IsNullOrWhiteSpace(tipo) ? "Pregão" : tipo,
+                    Orgao: comprador);
             }
 
             var identitySeed = !string.IsNullOrWhiteSpace(param1) || !string.IsNullOrWhiteSpace(param2)
@@ -4389,6 +5388,85 @@ public partial class Form1 : Form
         }
 
         return false;
+    }
+
+    private void CleanupBllDatabaseNoise(string cnpj)
+    {
+        try
+        {
+            var cnpjNormalizado = new string((cnpj ?? string.Empty).Where(char.IsDigit).ToArray());
+            var invalidIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var compra in _radarCompras)
+            {
+                if (!string.Equals(compra.Portal, "BLL", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if ((compra.AuctionId ?? string.Empty).StartsWith("BLL-", StringComparison.OrdinalIgnoreCase))
+                {
+                    invalidIds.Add(compra.AuctionId);
+                }
+            }
+
+            using var conn = new SqliteConnection($"Data Source={_dbPath}");
+            conn.Open();
+            using (var query = conn.CreateCommand())
+            {
+                query.CommandText = @"
+                    SELECT auction_id
+                    FROM tbl_compras_gov
+                    WHERE UPPER(COALESCE(portal, '')) = 'BLL'
+                      AND auction_id LIKE 'BLL-%'
+                      AND ($cnpj = '' OR cnpj_vinculado = $cnpj);";
+                query.Parameters.AddWithValue("$cnpj", cnpjNormalizado);
+                using var reader = query.ExecuteReader();
+                while (reader.Read())
+                {
+                    invalidIds.Add(reader.GetString(0));
+                }
+            }
+
+            if (invalidIds.Count == 0)
+            {
+                return;
+            }
+
+            _radarCompras.RemoveAll(c => invalidIds.Contains(c.AuctionId));
+            for (int i = gridRadarCompras.Rows.Count - 1; i >= 0; i--)
+            {
+                var row = gridRadarCompras.Rows[i];
+                var id = row.Cells["colRadCompId"].Value?.ToString() ?? string.Empty;
+                if (invalidIds.Contains(id))
+                {
+                    gridRadarCompras.Rows.RemoveAt(i);
+                }
+            }
+
+            foreach (var id in invalidIds)
+            {
+                using (var cmdCompra = conn.CreateCommand())
+                {
+                    cmdCompra.CommandText = "DELETE FROM tbl_compras_gov WHERE auction_id = $id;";
+                    cmdCompra.Parameters.AddWithValue("$id", id);
+                    cmdCompra.ExecuteNonQuery();
+                }
+
+                using (var cmdMsg = conn.CreateCommand())
+                {
+                    cmdMsg.CommandText = "DELETE FROM tbl_mensagens_gov WHERE auction_id = $id;";
+                    cmdMsg.Parameters.AddWithValue("$id", id);
+                    cmdMsg.ExecuteNonQuery();
+                }
+            }
+
+            LogMonitor("BLL", $"Limpeza de ruído BLL aplicada: {invalidIds.Count} registro(s) removido(s).");
+        }
+        catch (Exception ex)
+        {
+            LogMonitor("BLL", $"Falha na limpeza de ruído BLL: {ex.Message}");
+        }
     }
 
     private void CleanupBllProfileArtifacts()
@@ -4627,14 +5705,27 @@ public partial class Form1 : Form
     private List<(string Item, string DataHora, string Remetente, string Texto)> ParseBllHtmlMessages(string html, string tbodyId, string defaultItem, bool hasAuthor)
     {
         var result = new List<(string Item, string DataHora, string Remetente, string Texto)>();
+        html = DecodeBllEmbeddedHtml(html);
         var tbodyMatch = Regex.Match(
             html,
-            $@"<tbody\s+id=""{Regex.Escape(tbodyId)}""[^>]*>(?<content>.*?)</tbody>",
+            $@"<tbody[^>]*\bid\s*=\s*[""']?{Regex.Escape(tbodyId)}[""']?[^>]*>(?<content>.*?)</tbody>",
             RegexOptions.IgnoreCase | RegexOptions.Singleline);
 
         if (!tbodyMatch.Success)
         {
-            return result;
+            var sectionTitle = tbodyId.Equals("MsgBatch", StringComparison.OrdinalIgnoreCase)
+                ? "MENSAGENS DO LOTE"
+                : "MENSAGENS DO PROCESSO";
+            var sectionMatch = Regex.Match(
+                html,
+                $@"{Regex.Escape(sectionTitle)}.*?<table[^>]*class\s*=\s*[""'][^""']*table-hover[^""']*[""'][^>]*>.*?<tbody[^>]*>(?<content>.*?)</tbody>",
+                RegexOptions.IgnoreCase | RegexOptions.Singleline);
+            if (!sectionMatch.Success)
+            {
+                return result;
+            }
+
+            tbodyMatch = sectionMatch;
         }
 
         var tbodyContent = tbodyMatch.Groups["content"].Value;
@@ -4680,6 +5771,107 @@ public partial class Form1 : Form
         return Regex.Replace(decoded, @"\s{2,}", " ").Trim();
     }
 
+    private static string DecodeBllEmbeddedHtml(string html)
+    {
+        if (string.IsNullOrWhiteSpace(html))
+        {
+            return string.Empty;
+        }
+
+        var decoded = html;
+        if (decoded.Contains("\\u003c", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("\\u003e", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("\\u0026", StringComparison.OrdinalIgnoreCase) ||
+            decoded.Contains("\\\"", StringComparison.Ordinal))
+        {
+            decoded = decoded
+                .Replace("\\u003c", "<", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\u003e", ">", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\u0027", "'", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\u0026", "&", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\\"", "\"", StringComparison.Ordinal);
+
+            try
+            {
+                decoded = Regex.Unescape(decoded);
+            }
+            catch
+            {
+                // Mantém o texto como veio se alguma sequência não puder ser desempacotada.
+            }
+        }
+
+        return decoded;
+    }
+
+    private static string MergePortalFieldValue(string existing, string incoming, string fieldName, bool isManual)
+    {
+        var current = (existing ?? string.Empty).Trim();
+        var next = (incoming ?? string.Empty).Trim();
+
+        if (string.IsNullOrWhiteSpace(next))
+        {
+            return current;
+        }
+
+        if (string.IsNullOrWhiteSpace(current))
+        {
+            return next;
+        }
+
+        if (string.Equals(current, next, StringComparison.OrdinalIgnoreCase))
+        {
+            return current;
+        }
+
+        if (IsPlaceholderPortalValue(current, fieldName) || (isManual && IsPlaceholderPortalValue(current, fieldName)))
+        {
+            return next;
+        }
+
+        return current;
+    }
+
+    private static bool IsPlaceholderPortalValue(string value, string fieldName)
+    {
+        var normalized = (value ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            return true;
+        }
+
+        if (fieldName.Equals("numero", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized.StartsWith("Manual ", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.StartsWith("Lote ", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("-", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (fieldName.Equals("comprador", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized.StartsWith("LINK MANUAL", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("BLL", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("PCP", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("COMPRAS MG", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (fieldName.Equals("orgao", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized.Equals("Carregando...", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("BLL COMPRAS", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("PORTAL DE COMPRAS PUBLICAS", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("Lei 14.133", StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (fieldName.Equals("tipo", StringComparison.OrdinalIgnoreCase))
+        {
+            return normalized.Equals("Pregão", StringComparison.OrdinalIgnoreCase) ||
+                   normalized.Equals("Dispensa", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return false;
+    }
+
     private void UpsertAlternatePortalCompra(
         string auctionId,
         string identityKey,
@@ -4719,10 +5911,10 @@ public partial class Form1 : Form
             }
             else
             {
-                compra.Comprador = string.IsNullOrWhiteSpace(compra.Comprador) ? comprador : compra.Comprador;
-                compra.NumeroCompra = string.IsNullOrWhiteSpace(compra.NumeroCompra) ? numeroCompra : compra.NumeroCompra;
-                compra.Orgao = string.IsNullOrWhiteSpace(compra.Orgao) || compra.Orgao == "Carregando..." ? orgao : compra.Orgao;
-                compra.Tipo = string.IsNullOrWhiteSpace(compra.Tipo) ? tipo : compra.Tipo;
+                compra.Comprador = MergePortalFieldValue(compra.Comprador, comprador, "comprador", compra.IsManual);
+                compra.NumeroCompra = MergePortalFieldValue(compra.NumeroCompra, numeroCompra, "numero", compra.IsManual);
+                compra.Orgao = MergePortalFieldValue(compra.Orgao, orgao, "orgao", compra.IsManual);
+                compra.Tipo = MergePortalFieldValue(compra.Tipo, tipo, "tipo", compra.IsManual);
                 compra.Portal = portal;
                 compra.Status = status;
                 if (string.IsNullOrWhiteSpace(compra.CompraIdentityKey))
@@ -4756,7 +5948,7 @@ public partial class Form1 : Form
 
                 compra.Mensagens.Add(novaMensagem);
                 compra.UltimaLeitura = PickMostRecentDateValue(compra.UltimaLeitura, mensagem.DataHora);
-                persistMsgs.Add(new RadarMensagemPersistRecord(compra, novaMensagem, _cnpjSelecionado));
+                persistMsgs.Add(new RadarMensagemPersistRecord(compra, novaMensagem, ResolveCurrentCnpjForPersistence(compra)));
                 comprasAtualizadas.Add(compra.AuctionId);
 
                 if (novaMensagem.CitouEmpresa)
@@ -4906,28 +6098,24 @@ public partial class Form1 : Form
                     return;
                 }
 
+                const int batchSize = 1;
+                if (_chatSweepCursor >= totalAuctionIds)
+                {
+                    _chatSweepCursor = 0;
+                }
+
+                targetAuctionIds = new List<string>();
+                for (var i = 0; i < Math.Min(batchSize, totalAuctionIds); i++)
+                {
+                    var idx = (_chatSweepCursor + i) % totalAuctionIds;
+                    targetAuctionIds.Add(allAuctionIds[idx]);
+                }
+
+                _chatSweepCursor = (_chatSweepCursor + targetAuctionIds.Count) % totalAuctionIds;
+
                 if (!_historicoBootstrapExecutado)
                 {
-                    targetAuctionIds = allAuctionIds;
-                    _chatSweepCursor = 0;
-                    LogMonitor("RADAR", $"Bootstrap inicial de historico iniciado (todas as compras): {targetAuctionIds.Count}");
-                }
-                else
-                {
-                    const int batchSize = 1;
-                    if (_chatSweepCursor >= totalAuctionIds)
-                    {
-                        _chatSweepCursor = 0;
-                    }
-
-                    targetAuctionIds = new List<string>();
-                    for (var i = 0; i < Math.Min(batchSize, totalAuctionIds); i++)
-                    {
-                        var idx = (_chatSweepCursor + i) % totalAuctionIds;
-                        targetAuctionIds.Add(allAuctionIds[idx]);
-                    }
-
-                    _chatSweepCursor = (_chatSweepCursor + targetAuctionIds.Count) % totalAuctionIds;
+                    LogMonitor("RADAR", $"Bootstrap inicial de historico em modo suave: {targetAuctionIds.Count}/{totalAuctionIds} compra(s) por ciclo.");
                 }
             }
 
@@ -4936,10 +6124,10 @@ public partial class Form1 : Form
             var participanteHintJson = JsonSerializer.Serialize(_cnetParticipanteHint ?? string.Empty);
             var bearerTokenJson = JsonSerializer.Serialize(_cnetBearerToken ?? string.Empty);
             var bootstrapMode = string.IsNullOrWhiteSpace(specificAuctionId) && !_historicoBootstrapExecutado;
-            var maxPagesPerAuction = !string.IsNullOrWhiteSpace(specificAuctionId) ? 16 : (bootstrapMode ? 10 : 2);
-            var maxItemPagesPerAuction = !string.IsNullOrWhiteSpace(specificAuctionId) ? 12 : (bootstrapMode ? 6 : 2);
-            var maxItemsToProbe = !string.IsNullOrWhiteSpace(specificAuctionId) ? 10 : (bootstrapMode ? 8 : 3);
-            var forceItemProbe = bootstrapMode || !string.IsNullOrWhiteSpace(specificAuctionId);
+            var maxPagesPerAuction = !string.IsNullOrWhiteSpace(specificAuctionId) ? 8 : (bootstrapMode ? 1 : 2);
+            var maxItemPagesPerAuction = !string.IsNullOrWhiteSpace(specificAuctionId) ? 6 : (bootstrapMode ? 1 : 1);
+            var maxItemsToProbe = !string.IsNullOrWhiteSpace(specificAuctionId) ? 6 : (bootstrapMode ? 2 : 2);
+            var forceItemProbe = !string.IsNullOrWhiteSpace(specificAuctionId);
             var maxPagesJson = JsonSerializer.Serialize(maxPagesPerAuction);
             var maxItemPagesJson = JsonSerializer.Serialize(maxItemPagesPerAuction);
             var maxItemsJson = JsonSerializer.Serialize(maxItemsToProbe);
@@ -4971,6 +6159,8 @@ public partial class Form1 : Form
                         }}
                         return [];
                     }};
+
+                    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
                     const extractItems = (arr) => {{
                         const set = new Set();
@@ -5011,6 +6201,7 @@ public partial class Form1 : Form
                             let pages = 0;
                             let status = 200;
                             let fallbackTriggered = false;
+                            let rateLimited = false;
 
                             for (let page = 0; page < maxPagesPerAuction; page++) {{
                                 const pollUrl = `https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v2/chat/${{encodeURIComponent(auctionId)}}?size=100&page=${{page}}&legadoAsp=false${{participante}}${{captcha}}`;
@@ -5036,13 +6227,18 @@ public partial class Form1 : Form
                                     processCapturedItems.add(itemNo);
                                 }}
 
+                                if (response.status === 429) {{
+                                    rateLimited = true;
+                                    break;
+                                }}
+
                                 if (response.status >= 400 || count === 0) {{
                                     break;
                                 }}
-                                await new Promise(resolve => setTimeout(resolve, 120));
+                                await sleep(420);
                             }}
 
-                            if (status >= 400 || captured === 0 || forceItemProbe) {{
+                            if (!rateLimited && (status >= 400 || captured === 0 || forceItemProbe)) {{
                                 fallbackTriggered = true;
                                 const itemList = processCapturedItems.size > 0
                                     ? Array.from(processCapturedItems)
@@ -5069,10 +6265,19 @@ public partial class Form1 : Form
                                             }}));
                                         }}
 
+                                        if (response.status === 429) {{
+                                            rateLimited = true;
+                                            break;
+                                        }}
+
                                         if (response.status >= 400 || count === 0) {{
                                             break;
                                         }}
-                                        await new Promise(resolve => setTimeout(resolve, 110));
+                                        await sleep(520);
+                                    }}
+
+                                    if (rateLimited) {{
+                                        break;
                                     }}
                                 }}
                             }}
@@ -5083,6 +6288,7 @@ public partial class Form1 : Form
                                 captured,
                                 pages,
                                 fallbackTriggered,
+                                rateLimited,
                                 hasCaptcha: !!captchaValor,
                                 hasParticipanteHint: !!(window._radarState?.lastParticipante || participanteHint || ''),
                                 hasBearer: !!bearerToken
@@ -5090,7 +6296,7 @@ public partial class Form1 : Form
                         }} catch (error) {{
                             resultados.push({{ auctionId, status: 0, error: String(error) }});
                         }}
-                        await new Promise(resolve => setTimeout(resolve, 170));
+                        await sleep(950);
                     }}
                     return JSON.stringify(resultados);
                 }})()
@@ -5717,6 +6923,8 @@ public partial class Form1 : Form
                 var url = root["url"]?.ToString() ?? string.Empty;
                 LogMonitor(portal, $"Sessao isolada pronta para interceptacao. URL={ShortUrlForLog(url)}");
                 UpdatePortalSessionStatus(portal, "Pronto", "Script de monitoramento carregado na sessão isolada.", url, Color.DarkGoldenrod);
+                ShowLoadingOverlay(false);
+                _ = HandleManualPortalSessionEventAsync(portal, url, string.Empty);
                 return;
             }
 
@@ -5727,6 +6935,19 @@ public partial class Form1 : Form
                 var detail = root["detail"]?.ToString() ?? "Campos de usuário/senha detectados e preenchidos quando possível.";
                 LogMonitor(portal, $"Evento de login: {detail}. URL={ShortUrlForLog(url)}");
                 UpdatePortalSessionStatus(portal, "Login", detail, url, Color.DodgerBlue);
+                ShowLoadingOverlay(false);
+                _ = HandleManualPortalSessionEventAsync(portal, url, detail);
+                return;
+            }
+
+            if (tipo == "bll_process_context")
+            {
+                var pageUrl = root["url"]?.ToString() ?? string.Empty;
+                var comprador = root["comprador"]?.ToString() ?? string.Empty;
+                var numeroCompra = root["numeroCompra"]?.ToString() ?? string.Empty;
+                var tipoCompra = root["tipo"]?.ToString() ?? string.Empty;
+                var orgao = root["orgao"]?.ToString() ?? string.Empty;
+                ApplyBllProcessContextSnapshot(pageUrl, comprador, numeroCompra, tipoCompra, orgao);
                 return;
             }
 
@@ -5739,6 +6960,30 @@ public partial class Form1 : Form
                 var y = root["y"]?.GetValue<int>() ?? 0;
                 LogMonitor(portal, $"Clique nativo solicitado: kind={kind} x={x} y={y} {detail}".Trim());
                 _ = SimularCliqueCDPPortalAsync(portal, x, y);
+                return;
+            }
+
+            if (tipo == "portal_captcha_status")
+            {
+                var portal = root["portal"]?.ToString() ?? "PORTAL";
+                var url = root["url"]?.ToString() ?? string.Empty;
+                var detail = root["detail"]?.ToString() ?? "Captcha detectado.";
+                LogRobo($"[PORTAL-CAPTCHA] {portal} | {detail} | {ShortUrlForLog(url)}");
+                UpdatePortalSessionStatus(portal, "Captcha", detail, url, Color.DarkOrange);
+                _nonComprasMonitorOrchestrator.NotifyAttention(portal, url, detail);
+                return;
+            }
+
+            if (tipo == "portal_hcaptcha_detected")
+            {
+                var portal = root["portal"]?.ToString() ?? "PORTAL";
+                var x = root["x"]?.GetValue<int>() ?? 0;
+                var y = root["y"]?.GetValue<int>() ?? 0;
+                var instrucao = root["instrucao"]?.ToString() ?? string.Empty;
+                LogRobo($"[PORTAL-CAPTCHA-COORD] {portal} detectado em ({x},{y}) | Instrução: {instrucao}");
+                UpdatePortalSessionStatus(portal, "Captcha", "hCaptcha visual detectado; iniciando solver.", root["url"]?.ToString(), Color.DarkOrange);
+                var portalBrowser = ResolvePortalAutomationBrowser(portal);
+                _ = ResolverHcaptchaPorVisaoAsync(portalBrowser, x, y, instrucao, portal);
                 return;
             }
 
@@ -6039,11 +7284,13 @@ public partial class Form1 : Form
 
             if (tipo == "pcp_chat_intercept" || tipo == "pcp_api_intercept" ||
                 tipo == "bll_messages_intercept" || tipo == "bll_signalr_intercept" ||
-                tipo == "bll_dom_list_intercept" || tipo == "bll_batchlist_intercept")
+                tipo == "bll_dom_list_intercept" || tipo == "bll_batchlist_intercept" ||
+                tipo == "cmg_chat_intercept" || tipo == "cmg_api_intercept")
             {
                 string innerData = root["data"]?.ToString() ?? "";
                 string requestUrl = root["url"]?.ToString() ?? "";
-                if (tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase))
+                if (tipo.StartsWith("bll_", StringComparison.OrdinalIgnoreCase) ||
+                    tipo.StartsWith("cmg_", StringComparison.OrdinalIgnoreCase))
                 {
                     innerData = root.ToJsonString();
                 }
@@ -6055,9 +7302,11 @@ public partial class Form1 : Form
 
             if (tipo == "bll_message_probe")
             {
+                var probeUrl = root["url"]?.ToString() ?? string.Empty;
                 var index = root["index"]?.ToString() ?? "-";
                 var total = root["total"]?.ToString() ?? "-";
                 LogMonitor("BLL", $"Varredura de mensagens em andamento: item {index}/{total}.");
+                QueueBllManualProbeAdvance(probeUrl);
                 return;
             }
             
@@ -6330,7 +7579,7 @@ public partial class Form1 : Form
                     compra.Mensagens.Add(novaMensagem);
                     compra.UltimaLeitura = PickMostRecentDateValue(compra.UltimaLeitura, dataHora);
                     mensagensInseridas++;
-                    mensagensParaPersistir.Add(new RadarMensagemPersistRecord(compra, novaMensagem, _cnpjSelecionado));
+                    mensagensParaPersistir.Add(new RadarMensagemPersistRecord(compra, novaMensagem, ResolveCurrentCnpjForPersistence(compra)));
                     comprasAtualizadas.Add(compra.AuctionId);
                     BringCompraToTop(compra);
 
@@ -7081,10 +8330,21 @@ public partial class Form1 : Form
 
     private async Task ResolverHcaptchaViaDomAsync(string instrucao, List<string> imageUrls)
     {
+        await ResolverHcaptchaViaDomAsync(webView, instrucao, imageUrls, "COMPRAS.GOV.BR");
+    }
+
+    private async Task ResolverHcaptchaViaDomAsync(WebView2? targetBrowser, string instrucao, List<string> imageUrls, string portalLabel)
+    {
         try
         {
-            LogRobo($"[DOM-SOLVER] Iniciando. Instrução: '{instrucao}' | URLs: {imageUrls.Count}");
-            Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: baixando imagens..."));
+            if (targetBrowser?.CoreWebView2 == null)
+            {
+                LogRobo($"[DOM-SOLVER] Browser indisponível para {portalLabel}.");
+                return;
+            }
+
+            LogRobo($"[DOM-SOLVER] Iniciando em {portalLabel}. Instrução: '{instrucao}' | URLs: {imageUrls.Count}");
+            UpdateRobotStatusText("Robô: baixando imagens...");
 
             // 1. Baixa as 9 imagens e converte para base64 (para enviar ao Gemini)
             using var httpClient = new System.Net.Http.HttpClient();
@@ -7116,7 +8376,7 @@ public partial class Form1 : Form
             // Usa screenshot da tela completa (mais confiável que montar manualmente)
             LogRobo("[DOM-SOLVER] Capturando screenshot para análise do Gemini...");
             var captureParams = new JsonObject { ["format"] = "png", ["fromSurface"] = true };
-            string devToolsResult = await webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", captureParams.ToJsonString());
+            string devToolsResult = await targetBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", captureParams.ToJsonString());
             var resultObj = JsonNode.Parse(devToolsResult);
             string base64Screen = resultObj?["data"]?.ToString() ?? "";
 
@@ -7127,7 +8387,7 @@ public partial class Form1 : Form
             }
 
             LogRobo($"[DOM-SOLVER] Screenshot OK. Enviando ao Gemini com instrução: '{instrucao}'");
-            Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: IA analisando captcha..."));
+            UpdateRobotStatusText("Robô: IA analisando captcha...");
 
             // 3. Envia ao Gemini/OpenRouter com a instrução real
             var _geminiLocal = new GeminiService();
@@ -7136,12 +8396,12 @@ public partial class Form1 : Form
             if (indices == null || indices.Count == 0)
             {
                 LogRobo("[DOM-SOLVER] IA não retornou índices. Captcha não resolvido.");
-                Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: captcha falhou"));
+                UpdateRobotStatusText("Robô: captcha falhou");
                 return;
             }
 
             LogRobo($"[DOM-SOLVER] IA selecionou imagens: [{string.Join(", ", indices)}]");
-            Invoke(new Action(() => tabPageMenuPrata.Text = $"Robô: clicando {indices.Count} imagens via DOM..."));
+            UpdateRobotStatusText($"Robô: clicando {indices.Count} imagens via DOM...");
 
             // 4. Clica nos elementos corretos pelo aria-label (sem coordenadas!)
             await Task.Delay(300);
@@ -7161,7 +8421,7 @@ public partial class Form1 : Form
                         return 'not_found_{idx}';
                     }})()
                 ";
-                string clickResult = await webView.CoreWebView2.ExecuteScriptAsync(clickScript);
+                string clickResult = await targetBrowser.CoreWebView2.ExecuteScriptAsync(clickScript);
                 LogRobo($"[DOM-SOLVER] Clique {idx}: {clickResult}");
                 await Task.Delay(new Random().Next(400, 800));
             }
@@ -7184,18 +8444,18 @@ public partial class Form1 : Form
                     return 'not_found';
                 })()
             ";
-            string avancarResult = await webView.CoreWebView2.ExecuteScriptAsync(avancarScript);
+            string avancarResult = await targetBrowser.CoreWebView2.ExecuteScriptAsync(avancarScript);
             LogRobo($"[DOM-SOLVER] Botão Avançar: {avancarResult}");
 
             if (avancarResult.Contains("not_found"))
             {
                 // Último fallback: CDP click na posição conhecida
                 LogRobo("[DOM-SOLVER] Botão não encontrado via JS, usando CDP click (388, 590)");
-                await SimularCliqueCDP(388, 590);
+                await SimularCliqueCDPAsync(targetBrowser, 388, 590);
             }
 
             LogRobo("[DOM-SOLVER] Captcha submetido com sucesso!");
-            Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: captcha enviado!"));
+            UpdateRobotStatusText("Robô: captcha enviado!");
         }
         catch (Exception ex)
         {
@@ -7205,6 +8465,17 @@ public partial class Form1 : Form
 
     private async Task ResolverHcaptchaPorVisaoAsync(int frameX, int frameY, string instrucaoTexto = "")
     {
+        await ResolverHcaptchaPorVisaoAsync(webView, frameX, frameY, instrucaoTexto, "COMPRAS.GOV.BR");
+    }
+
+    private async Task ResolverHcaptchaPorVisaoAsync(WebView2? targetBrowser, int frameX, int frameY, string instrucaoTexto, string portalLabel)
+    {
+        if (targetBrowser?.CoreWebView2 == null)
+        {
+            LogRobo($"[SNIPER] Browser indisponível para {portalLabel}.");
+            return;
+        }
+
         for (int fase = 1; fase <= 15; fase++)
         {
             try
@@ -7219,7 +8490,7 @@ public partial class Form1 : Form
                 ["format"] = "png",
                 ["fromSurface"] = true
             };
-            string devToolsResult = await webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", captureParams.ToJsonString());
+            string devToolsResult = await targetBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureScreenshot", captureParams.ToJsonString());
             var resultObj = JsonNode.Parse(devToolsResult);
             string base64Image = resultObj?["data"]?.ToString() ?? "";
 
@@ -7257,19 +8528,19 @@ public partial class Form1 : Form
             // pedindo para a IA ler o texto no topo do widget caso a instrução venha vazia.
 
             LogRobo($"[SNIPER] Instrução a enviar: '{(string.IsNullOrEmpty(instrucao) ? "DELEGAR_LEITURA_VISUAL" : instrucao)}'. Enviando para IA...");
-            Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: IA analisando captcha..."));
+            UpdateRobotStatusText("Robô: IA analisando captcha...");
 
             // 3. Pede para o Gemini Analisar a imagem COMPLETA + instrução real
             List<int> indices = await _gemini.AnalisarDesafioAsync(base64Image, instrucao, _authEmail, _authPass);
 
             if (indices == null || indices.Count == 0) {
                 LogRobo("[SNIPER] IA não retornou índices. Captcha não resolvido.");
-                Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: captcha falhou"));
+                UpdateRobotStatusText("Robô: captcha falhou");
                 return;
             }
 
             LogRobo($"[SNIPER] IA selecionou imagens: [{string.Join(", ", indices)}]. Clicando...");
-            Invoke(new Action(() => tabPageMenuPrata.Text = $"Robô: clicando {indices.Count} imagens (Fase {fase})..."));
+            UpdateRobotStatusText($"Robô: clicando {indices.Count} imagens (Fase {fase})...");
 
             // 4. Calcula a posição EXATA do iframe do hCaptcha dinamicamente na tela (a cada fase, pois ele pode piscar e mover)
             int startX = 77, startY = 177, step = 116; // fallbacks
@@ -7300,7 +8571,7 @@ public partial class Form1 : Form
                         return '';
                     })()
                 ";
-                string jsonRect = await webView.CoreWebView2.ExecuteScriptAsync(getIframeRectScript);
+                string jsonRect = await targetBrowser.CoreWebView2.ExecuteScriptAsync(getIframeRectScript);
                 jsonRect = jsonRect.Trim('"').Replace("\\", "");
                 if (!string.IsNullOrEmpty(jsonRect) && jsonRect != "null")
                 {
@@ -7334,7 +8605,7 @@ public partial class Form1 : Form
                 int clickY = startY + (row * step) + (step / 2);
 
                 Console.WriteLine($"[SNIPER] Clicando célula {index} em ({clickX},{clickY})");
-                await SimularCliqueCDP(clickX, clickY);
+                await SimularCliqueCDPAsync(targetBrowser, clickX, clickY);
                 await Task.Delay(new Random().Next(300, 700));
             }
 
@@ -7347,7 +8618,7 @@ public partial class Form1 : Form
             } // default extremo se o rect falhou
 
             LogRobo($"[SNIPER] Clicando botão Avançar CDP em ({clickAvancarX},{clickAvancarY})...");
-            await SimularCliqueCDP(clickAvancarX, clickAvancarY);
+            await SimularCliqueCDPAsync(targetBrowser, clickAvancarX, clickAvancarY);
 
             LogRobo($"[SNIPER] Fase {fase} resolvida! Aguardando resultado da página...");
             
@@ -7371,11 +8642,11 @@ public partial class Form1 : Form
                     return 'acabou';
                 })()
             ";
-            string endStatus = (await webView.CoreWebView2.ExecuteScriptAsync(checkEndScript))?.Replace("\"", "");
+            string endStatus = (await targetBrowser.CoreWebView2.ExecuteScriptAsync(checkEndScript))?.Replace("\"", "");
             if (endStatus == "acabou")
             {
                 LogRobo("[SNIPER] Captcha finalizado com sucesso!");
-                Invoke(new Action(() => tabPageMenuPrata.Text = "Robô: captcha enviado!"));
+                UpdateRobotStatusText("Robô: captcha enviado!");
                 break; // Sai do loop de fases
             }
             else
@@ -7393,8 +8664,13 @@ public partial class Form1 : Form
 
     private async Task SimularCliqueCDP(int x, int y)
     {
-        if (webView.CoreWebView2 == null) return;
-        
+        await SimularCliqueCDPAsync(webView, x, y);
+    }
+
+    private async Task SimularCliqueCDPAsync(WebView2? targetBrowser, int x, int y)
+    {
+        if (targetBrowser?.CoreWebView2 == null) return;
+
         // Simula MouseDown
         var mouseDownParams = new JsonObject {
             ["type"] = "mousePressed",
@@ -7403,7 +8679,7 @@ public partial class Form1 : Form
             ["button"] = "left",
             ["clickCount"] = 1
         };
-        await webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseDownParams.ToJsonString());
+        await targetBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseDownParams.ToJsonString());
 
         // Pequeno delay humano
         await Task.Delay(new Random().Next(50, 150));
@@ -7416,7 +8692,30 @@ public partial class Form1 : Form
             ["button"] = "left",
             ["clickCount"] = 1
         };
-        await webView.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseUpParams.ToJsonString());
+        await targetBrowser.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchMouseEvent", mouseUpParams.ToJsonString());
+    }
+
+    private void UpdateRobotStatusText(string text)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action<string>(UpdateRobotStatusText), text);
+            return;
+        }
+
+        tabPageMenuPrata.Text = text;
+    }
+
+    private WebView2? ResolvePortalAutomationBrowser(string portalName)
+    {
+        if (string.Equals(portalName, "COMPRAS.GOV.BR", StringComparison.OrdinalIgnoreCase))
+        {
+            return webView;
+        }
+
+        var adapter = ResolvePortalAdapter(portalName);
+        var key = adapter?.PortalName ?? portalName;
+        return _portalBrowsers.TryGetValue(key, out var browser) ? browser : null;
     }
 
     private sealed class RadarMensagemPersistRecord
@@ -7459,6 +8758,10 @@ public class RadarCompra
     public string Portal { get; set; } = "CN";
     public string UltimaLeitura { get; set; } = "";
     public string Status { get; set; } = "Ativo";
+    public bool IsManual { get; set; } = false;
+    public string ManualEntryId { get; set; } = "";
+    public string MonitorUrl { get; set; } = "";
+    public string Itens { get; set; } = "";
     public List<RadarMensagem> Mensagens { get; set; } = new List<RadarMensagem>();
 }
 
