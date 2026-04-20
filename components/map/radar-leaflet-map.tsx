@@ -259,13 +259,14 @@ function MapViewportController({
 
   useEffect(() => {
     if (tacticalRadius) {
-      const tacticalBounds = L.circle(
-        [tacticalRadius.center.lat, tacticalRadius.center.lng],
-        {
-          radius: tacticalRadius.radiusKm * 1000
-        }
-      ).getBounds();
-      const bounds = tacticalBounds;
+      const latDelta = tacticalRadius.radiusKm / 111;
+      const lngDelta =
+        tacticalRadius.radiusKm /
+        (111 * Math.max(0.2, Math.cos((tacticalRadius.center.lat * Math.PI) / 180)));
+      const bounds = L.latLngBounds([
+        [tacticalRadius.center.lat - latDelta, tacticalRadius.center.lng - lngDelta],
+        [tacticalRadius.center.lat + latDelta, tacticalRadius.center.lng + lngDelta]
+      ]);
 
       for (const city of cities) {
         bounds.extend([city.lat, city.lng]);
