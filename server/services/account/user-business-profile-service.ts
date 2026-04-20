@@ -41,6 +41,37 @@ type ComprasGovSupplierResponse = {
   }>;
 };
 
+type CnpjWsResponse = {
+  razao_social?: string;
+  nome_fantasia?: string;
+  atividade_principal?: {
+    id?: string | number;
+    descricao?: string;
+  };
+  atividades_secundarias?: Array<{
+    id?: string | number;
+    descricao?: string;
+  }>;
+  estabelecimento?: {
+    nome_fantasia?: string;
+    atividade_principal?: {
+      id?: string | number;
+      descricao?: string;
+    };
+    atividades_secundarias?: Array<{
+      id?: string | number;
+      descricao?: string;
+    }>;
+    cidade?: {
+      nome?: string;
+    };
+    estado?: {
+      sigla?: string;
+      nome?: string;
+    };
+  };
+};
+
 export type BusinessProfileSnapshot = {
   cnpj: string;
   companyName: string | null;
@@ -291,16 +322,31 @@ async function resolveBusinessProfileSnapshotFresh(
       return null;
     })
   ]);
+  const cnpjWsProfile =
+    brasilApiProfile?.secondaryEntries?.length
+      ? null
+      : await fetchFromCnpjWs(normalizedCnpj).catch((error) => {
+          businessProfileLogger.warn("CNPJ.ws lookup failed.", {
+            cnpj: normalizedCnpj,
+            error
+          });
+          return null;
+        });
 
   const primaryCnaeCode =
     sanitizeCode(brasilApiProfile?.primaryCode) ??
+    sanitizeCode(cnpjWsProfile?.primaryCode) ??
     sanitizeCode(comprasGovProfile?.primaryCode) ??
     null;
   const primaryCnaeDescription =
     sanitizeText(brasilApiProfile?.primaryDescription) ??
+    sanitizeText(cnpjWsProfile?.primaryDescription) ??
     sanitizeText(comprasGovProfile?.primaryDescription) ??
     null;
-  const secondaryEntries = (brasilApiProfile?.secondaryEntries ?? []).filter(
+  const secondaryEntries = [
+    ...(brasilApiProfile?.secondaryEntries ?? []),
+    ...(cnpjWsProfile?.secondaryEntries ?? [])
+  ].filter(
     (entry) => entry.code || entry.description
   );
   const secondaryCnaeCodes = secondaryEntries.map((entry) => sanitizeCode(entry.code)).filter(Boolean) as string[];
@@ -310,17 +356,21 @@ async function resolveBusinessProfileSnapshotFresh(
 
   const companyName =
     sanitizeText(brasilApiProfile?.companyName) ??
+    sanitizeText(cnpjWsProfile?.companyName) ??
     sanitizeText(comprasGovProfile?.companyName) ??
     null;
-  const tradeName = sanitizeText(brasilApiProfile?.tradeName) ?? companyName;
+  const tradeName =
+    sanitizeText(brasilApiProfile?.tradeName) ??
+    sanitizeText(cnpjWsProfile?.tradeName) ??
+    companyName;
   const keywordHints = buildCnaeKeywordHints({
     primaryCode: primaryCnaeCode,
     primaryDescription: primaryCnaeDescription,
     secondaryCodes: secondaryCnaeCodes,
     secondaryDescriptions: secondaryCnaeDescriptions
   });
-  const locationCity = sanitizeText(brasilApiProfile?.city) ?? null;
-  const locationUf = sanitizeUf(brasilApiProfile?.uf) ?? null;
+  const locationCity = sanitizeText(brasilApiProfile?.city) ?? sanitizeText(cnpjWsProfile?.city) ?? null;
+  const locationUf = sanitizeUf(brasilApiProfile?.uf) ?? sanitizeUf(cnpjWsProfile?.uf) ?? null;
 
   const warning =
     primaryCnaeCode || primaryCnaeDescription
@@ -509,6 +559,35 @@ async function fetchFromComprasGov(cnpj: string) {
     companyName: supplier.nomeRazaoSocialFornecedor ?? null,
     primaryCode: supplier.codigoCnae ?? null,
     primaryDescription: supplier.nomeCnae ?? null
+  };
+}
+
+async function fetchFromCnpjWs(cnpj: string) {
+  const response = await fetchJson<CnpjWsResponse>(
+    `https://publica.cnpj.ws/cnpj/${cnpj}`,
+    {
+      provider: "cnpj-ws",
+      timeoutMs: 12_000
+    }
+  );
+  const estabelecimento = response.estabelecimento;
+  const primaryActivity = estabelecimento?.atividade_principal ?? response.atividade_principal;
+  const secondaryActivities =
+    estabelecimento?.atividades_secundarias ?? response.atividades_secundarias ?? [];
+
+  return {
+    companyName: response.razao_social ?? null,
+    tradeName: estabelecimento?.nome_fantasia ?? response.nome_fantasia ?? null,
+    primaryCode: primaryActivity?.id ?? null,
+    primaryDescription: primaryActivity?.descricao ?? null,
+    city: estabelecimento?.cidade?.nome ?? null,
+    uf: estabelecimento?.estado?.sigla ?? estabelecimento?.estado?.nome ?? null,
+    secondaryEntries: Array.isArray(secondaryActivities)
+      ? secondaryActivities.map((entry) => ({
+          code: entry.id,
+          description: entry.descricao
+        }))
+      : []
   };
 }
 

@@ -653,7 +653,7 @@ export const updateRequirementSchema = z.object({
 });
 
 export const radarSearchSchema = z.object({
-  query: z.string().trim().max(200).optional(),
+  query: z.string().trim().max(220).optional(),
   uf: z
     .string()
     .trim()
