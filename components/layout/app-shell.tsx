@@ -4,10 +4,14 @@ import {
   getAdminPermissionSet
 } from "@/server/admin/admin-permission-service";
 import { isSuperAdminEmail } from "@/server/admin/admin-access-service";
+import { DEFAULT_INTERNAL_CONTENT, getInternalContent } from "@/server/admin/internal-content-service";
 import { getCurrentUser } from "@/server/auth/session";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const currentUser = await getCurrentUser().catch(() => null);
+  const [currentUser, internalContent] = await Promise.all([
+    getCurrentUser().catch(() => null),
+    getInternalContent().catch(() => DEFAULT_INTERNAL_CONTENT)
+  ]);
   let adminPermissions: AdminPermissionKey[] = [];
 
   if (currentUser?.role === "ADMIN") {
@@ -16,6 +20,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppShellClient
+      internalContent={internalContent}
       user={
         currentUser
           ? {

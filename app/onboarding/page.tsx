@@ -18,6 +18,7 @@ import {
   SectionCard
 } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
+import { getInternalContent } from "@/server/admin/internal-content-service";
 import { getUserDocumentValiditySummary } from "@/server/services/compliance/document-validity-service";
 import { prisma } from "@/server/db";
 
@@ -45,6 +46,8 @@ export default async function OnboardingPage() {
     user.subscription.plan.key,
     "CHAT_MONITORING"
   );
+  const internalContent = await getInternalContent();
+  const onboardingCopy = internalContent.onboarding;
   const isEssentialView = !competitorRequirement.allowed;
   const linkedCnpjLimit = getPlanLinkedCnpjLimit(user.subscription.plan.key);
   const [businessProfile, radarPreference, analysesCount, reportsCount, monitoringConnections, monitoringItems, documentValidity] =
@@ -199,21 +202,28 @@ export default async function OnboardingPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Bem-vindo"
-        title="Você não precisa mais entrar no escuro em licitações"
+        eyebrow={onboardingCopy.eyebrow}
+        title={onboardingCopy.title}
         description={
           isEssentialView
-            ? `Visão essencial ativa no plano ${currentPlanLabel}. Foque no cadastro, primeira análise e decisão operacional.`
-            : "Em poucos passos, vamos te mostrar como decidir melhor antes de participar."
+            ? formatInternalCopy(onboardingCopy.essentialDescription, {
+                plan: currentPlanLabel
+              })
+            : onboardingCopy.advancedDescription
         }
       />
 
+      {onboardingCopy.showActivation ? (
         <SectionCard
-          title={isEssentialView ? "Ativação inicial em 5 minutos" : "Ativacao expressa"}
+          title={
+            isEssentialView
+              ? onboardingCopy.activationEssentialTitle
+              : onboardingCopy.activationAdvancedTitle
+          }
           subtitle={
             isEssentialView
-              ? "Preencha CNPJ/CNAE e comece com licitacoes priorizadas no primeiro acesso."
-              : "Wizard guiado para personalizar por CNPJ/CNAE e mostrar licitacoes no primeiro acesso"
+              ? onboardingCopy.activationEssentialSubtitle
+              : onboardingCopy.activationAdvancedSubtitle
           }
         >
         <RadarTimeToValueWizard
@@ -244,13 +254,15 @@ export default async function OnboardingPage() {
           }
         />
       </SectionCard>
+      ) : null}
 
+      {onboardingCopy.showChecklist ? (
       <SectionCard
-        title="Voce esta a poucos passos de comecar"
+        title={onboardingCopy.checklistTitle}
         subtitle={
           isEssentialView
-            ? "Checklist enxuto para comecar rapido sem sobrecarga."
-            : "Checklist pratico para acelerar valor no primeiro uso."
+            ? onboardingCopy.checklistEssentialSubtitle
+            : onboardingCopy.checklistAdvancedSubtitle
         }
       >
         <div className="space-y-5">
@@ -326,10 +338,12 @@ export default async function OnboardingPage() {
           </div>
         </div>
       </SectionCard>
+      ) : null}
 
+      {onboardingCopy.showNextAction ? (
       <SectionCard
-        title="Proxima acao recomendada"
-        subtitle="Uma unica acao principal para continuar sem ruido."
+        title={onboardingCopy.nextActionTitle}
+        subtitle={onboardingCopy.nextActionSubtitle}
       >
         <div className="flex flex-col items-center justify-center gap-4 py-6">
           <p className="text-sm text-[#475467] text-center max-w-md">
@@ -350,10 +364,18 @@ export default async function OnboardingPage() {
           </Button>
 
           <p className="text-xs text-[#98A2B3]">
-            Ative cada etapa para destravar mais valor no dia a dia
+            {onboardingCopy.nextActionFooter}
           </p>
         </div>
       </SectionCard>
+      ) : null}
     </WorkspacePage>
+  );
+}
+
+function formatInternalCopy(template: string, values: Record<string, string>) {
+  return Object.entries(values).reduce(
+    (current, [key, value]) => current.replaceAll(`{${key}}`, value),
+    template
   );
 }

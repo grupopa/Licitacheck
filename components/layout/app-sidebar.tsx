@@ -27,6 +27,7 @@ import {
 } from "@/lib/tool-suite-access";
 import { cn } from "@/lib/utils";
 import { LicitacheckMark } from "@/components/public/brand-logo";
+import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
 type NavItem = {
   href: string;
@@ -39,12 +40,14 @@ export function AppSidebar({
   isAdmin,
   planName,
   planKey,
-  theme
+  theme,
+  copy
 }: {
   isAdmin: boolean;
   planName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   theme: "light" | "dark";
+  copy: InternalContentPayload["sidebar"];
 }) {
   const pathname = usePathname();
   const isDark = theme === "dark";
@@ -61,19 +64,19 @@ export function AppSidebar({
   const primaryItems: NavItem[] = [
     {
       href: "/dashboard",
-      label: "Dashboard",
+      label: copy.dashboardLabel,
       icon: LayoutDashboard
     },
     {
       href: "/radar",
-      label: "Licitacoes",
+      label: copy.radarLabel,
       icon: Compass,
       match: (value: string) => value === "/radar" || value.startsWith("/radar/")
     },
     canAccessMap
       ? {
           href: "/mapa",
-          label: "Mapa",
+          label: copy.mapLabel,
           icon: Map,
           match: (value: string) => value === "/mapa" || value.startsWith("/mapa/")
         }
@@ -81,7 +84,7 @@ export function AppSidebar({
     canAccessCompetitor
       ? {
           href: "/analyses",
-          label: "Analise seu concorrente",
+          label: copy.competitorLabel,
           icon: FileSearch,
           match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
         }
@@ -89,7 +92,7 @@ export function AppSidebar({
     canAccessQualificationCenter
       ? {
           href: "/ferramentas/habilitacao",
-          label: "Habilitacao",
+          label: copy.qualificationLabel,
           icon: FileCheck2,
           match: (value: string) =>
             value === "/ferramentas/habilitacao" || value.startsWith("/ferramentas/habilitacao/")
@@ -97,7 +100,7 @@ export function AppSidebar({
       : null,
     {
       href: "/opportunities",
-      label: "Pipeline",
+      label: copy.pipelineLabel,
       icon: Target,
       match: (value: string) =>
         value === "/opportunities" ||
@@ -106,7 +109,7 @@ export function AppSidebar({
     canAccessBidAutomation
       ? {
       href: "/opportunities/bidding",
-      label: "Lances",
+      label: copy.biddingLabel,
       icon: Gavel,
       match: (value: string) => value === "/opportunities/bidding" || value.startsWith("/opportunities/bidding/")
         }
@@ -114,13 +117,13 @@ export function AppSidebar({
     canAccessReports
       ? {
           href: "/reports",
-          label: "Relatorios",
+          label: copy.reportsLabel,
           icon: FileText
         }
       : null,
     {
       href: "/ferramentas",
-      label: "Ferramentas",
+      label: copy.toolsLabel,
       icon: Lightbulb,
       match: (value: string) => value === "/ferramentas" || value.startsWith("/ferramentas/")
     }
@@ -129,7 +132,7 @@ export function AppSidebar({
   if (canAccessChatMonitoring) {
     primaryItems.splice(3, 0, {
       href: "/monitoring",
-      label: "Monitoramento",
+      label: copy.monitoringLabel,
       icon: Activity,
       match: (value: string) => value === "/monitoring" || value.startsWith("/monitoring/")
     });
@@ -138,12 +141,12 @@ export function AppSidebar({
   const secondaryItems: NavItem[] = [
     {
       href: "/account",
-      label: "Configuracoes",
+      label: copy.settingsLabel,
       icon: Settings
     },
     {
       href: "/pricing",
-      label: "Planos",
+      label: copy.plansLabel,
       icon: WalletCards
     }
   ];
@@ -151,12 +154,12 @@ export function AppSidebar({
   if (isAdmin) {
     secondaryItems.unshift({
       href: "/admin",
-      label: "Admin",
+      label: copy.adminLabel,
       icon: ShieldCheck
     });
     secondaryItems.splice(1, 0, {
       href: "/admin/privacy",
-      label: "Privacidade",
+      label: copy.privacyLabel,
       icon: TriangleAlert,
       match: (value) => value === "/admin/privacy" || value.startsWith("/admin/privacy/")
     });
@@ -190,19 +193,20 @@ export function AppSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto px-3 py-4">
-        <SidebarGroup label="Operacao" theme={theme}>
+        <SidebarGroup label={copy.operationLabel} theme={theme}>
           {primaryItems.map((item) => (
             <SidebarLink key={item.label} item={item} pathname={pathname} theme={theme} />
           ))}
         </SidebarGroup>
 
-        <SidebarGroup label="Conta" theme={theme}>
+        <SidebarGroup label={copy.accountLabel} theme={theme}>
           {secondaryItems.map((item) => (
             <SidebarLink key={item.label} item={item} pathname={pathname} theme={theme} />
           ))}
         </SidebarGroup>
       </div>
 
+      {copy.showFooter ? (
       <div className={cn("border-t px-4 py-4", isDark ? "border-[#1E2A44]" : "border-[#E5E7EB]")}>
         <div
           className={cn(
@@ -211,13 +215,14 @@ export function AppSidebar({
           )}
         >
           <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
-            Fluxo
+            {copy.footerTitle}
           </p>
           <p className={cn("mt-2 text-xs leading-6", isDark ? "text-[#CBD5E1]" : "text-[#475467]")}>
-            Encontrar, avaliar, decidir e agir com trilha operacional clara.
+            {copy.footerText}
           </p>
         </div>
       </div>
+      ) : null}
     </aside>
   );
 }
