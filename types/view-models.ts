@@ -94,10 +94,9 @@ export type GeneratedReportView = {
     executiveHeadline?: string;
     executiveSummary: string;
     fullReport?: string;
-    decisionSuggested?: string;
+    finalDecision?: FinalDecisionV2View;
     difficultyLevel?: "BAIXO" | "MEDIO" | "ALTO";
     riskOutlook?: string;
-    recommendedAction?: string;
     evidenceHighlights?: string[];
     criticalFindings: string[];
     manualReviewFocus: string[];
@@ -111,6 +110,20 @@ export type GeneratedReportView = {
     }>;
     cautionNote: string;
   } | null;
+};
+
+export type FinalDecisionV2View = {
+  decision: "PARTICIPAR" | "DESCARTAR";
+  summary: string;
+  favorPoints: string[];
+  attentionPoints: string[];
+  basicInfo: {
+    objeto: string | null;
+    orgao: string | null;
+    dataSessao: string | null;
+    valorEstimado: string | null;
+  };
+  sourceVersion: "v2";
 };
 
 export type OpportunityCompetitionLevelView =
@@ -177,6 +190,7 @@ export type OpportunityAssessmentView = {
   competitionSummary: string | null;
   executiveStatus: OpportunityExecutiveStatusView | null;
   commercialScore: number | null;
+  finalDecision: FinalDecisionV2View;
   commercialRecommendation: string | null;
   pricingPositioningSummary: string | null;
   marketSourceSummary: string | null;

@@ -23,11 +23,9 @@ import {
   buildOpportunityMarketTokens
 } from "@/server/services/opportunity/opportunity-market-normalizer";
 import {
-  analyzeDecision,
-  buildDecisionRecommendationText,
-  computeOpportunityCommercialScore,
-  mapDecisionToOpportunityExecutiveStatus
-} from "@/src/modules/decision-engine";
+  evaluateOpportunityDecisionV2,
+  mapPublicDecisionToExecutiveStatus
+} from "@/server/services/decision/procurement-decision-engine";
 
 type OpportunityFinding = {
   title: string;
@@ -1464,7 +1462,7 @@ export class OpportunityAssessmentService {
         requirement.category === "QUALIFICACAO_TECNICA" ||
         normalizeSearchText(requirement.title).includes("atestado")
     ).length;
-    const commercialScoreSignal = computeOpportunityCommercialScore({
+    const scoreSignals = {
       competitionLevel: competition.competitionLevel,
       clarificationCount: clarificationPoints.length,
       impugnationCount: impugnationPoints.length,
@@ -1479,39 +1477,34 @@ export class OpportunityAssessmentService {
       objectReadabilityLevel: objectDiagnostics.readabilityLevel,
       objectClarityScore: objectDiagnostics.clarityScore,
       objectRiskCount: objectDiagnostics.risks.length
-    });
-    const decisionResult = await analyzeDecision({
-      sourceType: "oportunidade",
-      rawText: combinedText,
-      summary: [
+    };
+    const decisionResult = evaluateOpportunityDecisionV2({
+      analysisId: "opportunity-assessment",
+      procurementObject,
+      agency: null,
+      sessionDate: null,
+      estimatedValueLabel:
+        estimatedTotalValueCents == null
+          ? null
+          : new Intl.NumberFormat("pt-BR", {
+              style: "currency",
+              currency: "BRL"
+            }).format(estimatedTotalValueCents / 100),
+      scoreSignals,
+      favorPoints: [
         objectDiagnostics.summary,
         competition.competitionSummary,
         buildMarketSourceSummary(pricingInsights)
-      ].join(" "),
-      objectDescription: procurementObject,
-      estimatedValue: estimatedTotalValueCents ? estimatedTotalValueCents / 100 : null,
-      extractedRequirements: input.requirements.map((requirement) =>
-        [requirement.title, requirement.description].filter(Boolean).join(": ")
-      ),
-      extractedDocuments: requiredDocumentHighlights,
-      extractedRisks: [
+      ],
+      attentionPoints: [
         ...objectDiagnostics.risks,
         ...clarificationPoints.map((point) => point.title),
-        ...impugnationPoints.map((point) => point.title)
-      ],
-      signals: {
-        commercialScore: commercialScoreSignal,
-        clarificationCount: clarificationPoints.length,
-        impugnationCount: impugnationPoints.length,
-        missingQuantityCount: items.filter((item) => item.quantity == null).length,
-        requirementCount: input.requirements.length,
-        competitionLevel: competition.competitionLevel,
-        hasMarketEvidence: realPncpInsights.length > 0,
-        sourceNotes: ["opportunity-assessment-service"]
-      }
+        ...impugnationPoints.map((point) => point.title),
+        ...requiredDocumentHighlights
+      ]
     });
-    const executiveStatus = mapDecisionToOpportunityExecutiveStatus(decisionResult.decision);
-    const commercialScore = decisionResult.score.commercialScore ?? decisionResult.score.opportunityScore;
+    const executiveStatus = mapPublicDecisionToExecutiveStatus(decisionResult.finalDecision.decision);
+    const commercialScore = decisionResult.commercialScore;
     const strategyActions = buildStrategyActions({
       executiveStatus,
       competitionLevel: competition.competitionLevel,
@@ -1524,7 +1517,7 @@ export class OpportunityAssessmentService {
       ...strategyActions,
       ...objectDiagnostics.recommendedActions
     ]);
-    const commercialRecommendation = buildDecisionRecommendationText(decisionResult);
+    const commercialRecommendation = decisionResult.finalDecision.summary;
     const pricingPositioningSummary = buildPricingPositioningSummary(pricingInsights);
     const marketSourceSummary = buildMarketSourceSummary(pricingInsights);
     const sectionAnalyses = buildOpportunitySectionAnalyses({
@@ -1550,7 +1543,7 @@ export class OpportunityAssessmentService {
     const summary = [
       `Leitura inicial do objeto: ${procurementObject}.`,
       `Legibilidade do objeto em nivel ${objectDiagnostics.readabilityLevel.toLowerCase()} (${objectDiagnostics.clarityScore}/100).`,
-      `Status executivo ${executiveStatus === "PRIORIZAR" ? "priorizar" : executiveStatus === "ENTRAR_COM_CAUTELA" ? "entrar com cautela" : "nao priorizar"}.`,
+      `Decisao final ${decisionResult.finalDecision.decision.toLowerCase()}.`,
       `Score comercial preliminar ${commercialScore}/100.`,
       commercialRecommendation,
       competition.competitionSummary,

@@ -8,7 +8,7 @@ import { normalizeSearchText } from "@/lib/text";
 import { logger } from "@/server/logging/logger";
 import type { ParsedDocument, ParsedField, ParsedRequirement } from "@/server/services/parser/types";
 
-export type ProcurementDecision = "ENTRAR" | "ENTRAR COM RESSALVAS" | "DESCARTAR";
+export type ProcurementDecision = "PARTICIPAR" | "DESCARTAR";
 
 type RequirementSeverity = "moderate" | "strong";
 
@@ -22,9 +22,30 @@ type RequirementSignal = {
 export type PublicProcurementDecision = {
   decision: ProcurementDecision;
   summary: string;
-  reasons: string[];
-  alerts: string[];
-  blockers: string[];
+  favorPoints: string[];
+  attentionPoints: string[];
+  basicInfo: {
+    objeto: string | null;
+    orgao: string | null;
+    dataSessao: string | null;
+    valorEstimado: string | null;
+  };
+  sourceVersion: "v2";
+};
+
+export type OpportunityDecisionSignalInput = {
+  competitionLevel?: string | null;
+  clarificationCount?: number | null;
+  impugnationCount?: number | null;
+  missingQuantityCount?: number | null;
+  technicalRequirementCount?: number | null;
+  hasRealMarketEvidence?: boolean | null;
+  hasDenseMarketEvidence?: boolean | null;
+  hasHomologatedMarketEvidence?: boolean | null;
+  hasUnitPriceEvidence?: boolean | null;
+  objectReadabilityLevel?: "HIGH" | "MEDIUM" | "LOW" | string | null;
+  objectClarityScore?: number | null;
+  objectRiskCount?: number | null;
 };
 
 type InternalDecisionEvaluation = {
@@ -117,6 +138,104 @@ function unique(items: string[]) {
   }
 
   return result;
+}
+
+export function computeOpportunityCommercialScore(input: OpportunityDecisionSignalInput): number {
+  let score = 72;
+
+  if (input.competitionLevel === "HIGH") {
+    score -= 12;
+  } else if (input.competitionLevel === "MEDIUM") {
+    score -= 4;
+  } else if (input.competitionLevel === "LOW") {
+    score += 6;
+  } else {
+    score -= 6;
+  }
+
+  score -= Math.min(28, Math.max(0, input.impugnationCount ?? 0) * 14);
+  score -= Math.min(18, Math.max(0, input.clarificationCount ?? 0) * 6);
+  score -= Math.min(12, Math.max(0, input.missingQuantityCount ?? 0) * 5);
+  score -= Math.min(
+    12,
+    Math.max(0, input.technicalRequirementCount ?? 0) > 0
+      ? 4 + Math.max(0, input.technicalRequirementCount ?? 0) * 2
+      : 0
+  );
+
+  if (input.hasRealMarketEvidence) {
+    score += 8;
+  } else {
+    score -= 6;
+  }
+
+  if (input.hasDenseMarketEvidence) score += 4;
+  if (input.hasHomologatedMarketEvidence) score += 4;
+  if (input.hasUnitPriceEvidence) score += 2;
+
+  if (input.objectReadabilityLevel === "HIGH") {
+    score += 4;
+  } else if (input.objectReadabilityLevel === "LOW") {
+    score -= 8;
+  } else if ((input.objectClarityScore ?? 100) < 58) {
+    score -= 2;
+  }
+
+  score -= Math.min(8, Math.max(0, input.objectRiskCount ?? 0) * 2);
+
+  return Math.max(18, Math.min(96, Math.round(score)));
+}
+
+export function evaluateOpportunityDecisionV2(input: {
+  analysisId: string;
+  procurementObject: string | null;
+  agency?: string | null;
+  sessionDate?: string | Date | null;
+  estimatedValueLabel?: string | null;
+  scoreSignals: OpportunityDecisionSignalInput;
+  favorPoints: string[];
+  attentionPoints: string[];
+}) {
+  const commercialScore = computeOpportunityCommercialScore(input.scoreSignals);
+  const criticalAttentionCount =
+    (input.scoreSignals.impugnationCount ?? 0) +
+    Math.max(0, (input.scoreSignals.objectRiskCount ?? 0) - 1);
+  const decision: ProcurementDecision =
+    commercialScore >= 60 &&
+    criticalAttentionCount === 0 &&
+    input.scoreSignals.objectReadabilityLevel !== "LOW"
+      ? "PARTICIPAR"
+      : "DESCARTAR";
+  const summary =
+    decision === "PARTICIPAR"
+      ? "Edital recomendado para participação. A leitura comercial atual mostra alinhamento suficiente, sem bloqueios relevantes."
+      : "Edital não recomendado para participação agora. Existem pontos de atenção ou risco comercial que precisam ser resolvidos antes de avançar.";
+
+  const finalDecision: PublicProcurementDecision = {
+    decision,
+    summary,
+    favorPoints: unique(input.favorPoints).slice(0, 6),
+    attentionPoints: unique(input.attentionPoints).slice(0, 8),
+    basicInfo: {
+      objeto: input.procurementObject,
+      orgao: input.agency ?? null,
+      dataSessao: input.sessionDate instanceof Date ? input.sessionDate.toISOString() : input.sessionDate ?? null,
+      valorEstimado: input.estimatedValueLabel ?? null
+    },
+    sourceVersion: "v2"
+  };
+
+  decisionLogger.info("Opportunity decision v2 evaluated.", {
+    analysisId: input.analysisId,
+    decision,
+    commercialScore,
+    attentionPointCount: finalDecision.attentionPoints.length
+  });
+
+  return {
+    finalDecision,
+    commercialScore
+  };
 }
 
 function getField(parsedDocument: ParsedDocument, key: keyof ParsedDocument["fields"]): ParsedField | null {
@@ -260,10 +379,10 @@ function decide(input: {
     input.evaluation.requirementSignals.length > 0 ||
     input.parsedDocument.requiresOcr
   ) {
-    return "ENTRAR COM RESSALVAS";
+    return "DESCARTAR";
   }
 
-  return "ENTRAR";
+  return "PARTICIPAR";
 }
 
 function buildHumanOutput(input: {
@@ -278,14 +397,15 @@ function buildHumanOutput(input: {
     .filter((signal) => signal.severity === "strong" && signal.blocker)
     .map((signal) => signal.blocker as string);
 
-  const reasons = unique([
+  const favorPoints = unique([
     object ? "Objeto compatível o bastante para uma análise comercial" : "",
     estimatedValue != null && estimatedValue >= 2_000_000 ? "Valor estimado interessante" : "",
     input.parsedDocument.items.length > 0 ? "Itens ou lotes foram identificados no edital" : "",
     input.evaluation.requirementSignals.length === 0 ? "Não apareceu exigência fora do comum na habilitação" : ""
   ]).slice(0, 3);
 
-  const alerts = unique([
+  const attentionPoints = unique([
+    ...strongBlockers,
     criticalAmbiguity ? "Tem dado importante ambíguo. Melhor conferir no edital antes de decidir" : "",
     input.parsedDocument.requiresOcr ? "O texto do edital veio com baixa leitura. Vale conferir os pontos principais manualmente" : "",
     ...input.evaluation.requirementSignals.map((signal) => signal.alert),
@@ -293,26 +413,25 @@ function buildHumanOutput(input: {
     "Antes da disputa, confirme se a pasta de habilitação está atualizada"
   ]).slice(0, 5);
 
-  const blockers = unique([
-    ...strongBlockers,
-    criticalAmbiguity ? "Data, prazo ou valor precisa de checagem manual antes de entrar sem ressalvas" : ""
-  ]).slice(0, 3);
-
   const summaryByDecision: Record<ProcurementDecision, string> = {
-    ENTRAR:
+    PARTICIPAR:
       "Vale a pena seguir com essa oportunidade. O edital tem dados principais claros e não apareceu nenhum ponto forte que atrapalhe a entrada.",
-    "ENTRAR COM RESSALVAS":
-      "A oportunidade pode valer a pena, mas tem ponto que merece checagem antes de bater o martelo. Melhor revisar os alertas e confirmar os dados principais.",
     DESCARTAR:
-      "Melhor não priorizar esse edital agora. O esforço ou as exigências parecem altos demais para seguir sem uma revisão bem cuidadosa."
+      "Melhor não priorizar esse edital agora. O esforço, as incertezas ou as exigências parecem altos demais para seguir sem nova revisão."
   };
 
   return {
     decision: input.decision,
     summary: summaryByDecision[input.decision],
-    reasons: reasons.length > 0 ? reasons : ["Há informações suficientes para uma primeira triagem"],
-    alerts,
-    blockers
+    favorPoints: favorPoints.length > 0 ? favorPoints : ["Há informações suficientes para uma primeira triagem"],
+    attentionPoints,
+    basicInfo: {
+      objeto: object || null,
+      orgao: extractedText(getField(input.parsedDocument, "organ")) || null,
+      dataSessao: extractedText(getField(input.parsedDocument, "session_datetime")) || null,
+      valorEstimado: extractedText(getField(input.parsedDocument, "estimated_total_value")) || null
+    },
+    sourceVersion: "v2"
   };
 }
 
@@ -360,15 +479,11 @@ export function evaluateProcurementDecision(input: {
 export function mapPublicDecisionToExecutiveStatus(
   decision: ProcurementDecision
 ): OpportunityExecutiveStatus {
-  if (decision === "ENTRAR") {
+  if (decision === "PARTICIPAR") {
     return "PRIORIZAR";
   }
 
-  if (decision === "DESCARTAR") {
-    return "NAO_PRIORIZAR";
-  }
-
-  return "ENTRAR_COM_CAUTELA";
+  return "NAO_PRIORIZAR";
 }
 
 export function mapDecisionCompetitionLevel(

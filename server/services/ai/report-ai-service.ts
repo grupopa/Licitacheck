@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { type FinalDecisionV2 } from "@/lib/final-decision";
 import type { AiReportInsight, ReportSnapshot } from "@/lib/report-snapshot";
 import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
@@ -211,21 +212,9 @@ function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
   return `Falha ao gerar relatorio via ${provider}.`;
 }
 
-const decisionEnumSchema = z.enum(["PARTICIPATE", "CAUTION", "DO_NOT_PARTICIPATE"]);
+const decisionEnumSchema = z.enum(["PARTICIPAR", "DESCARTAR"]);
 const impactEnumSchema = z.enum(["low", "medium", "high"]);
 const opportunityLevelEnumSchema = z.enum(["high", "medium", "low"]);
-const recommendedActionEnumSchema = z.enum([
-  "STRONG_ENTRY",
-  "CAUTIOUS_ENTRY",
-  "ONLY_IF_ADVANTAGE",
-  "AVOID"
-]);
-const scoreClassificationEnumSchema = z.enum([
-  "PARTICIPAR",
-  "PARTICIPAR_COM_CAUTELA",
-  "ARRISCADO",
-  "NAO_PARTICIPAR"
-]);
 
 type ReportBusinessProfileContext = {
   cnpj: string;
@@ -277,7 +266,6 @@ const decisionOutputSchema = z
         attractiveness: opportunityLevelEnumSchema
       })
       .strict(),
-    recommended_action: recommendedActionEnumSchema,
     final_summary: z.string().trim().min(1).max(500)
   })
   .strict();
@@ -482,31 +470,7 @@ function readItemSnapshotHighlights(value: unknown, maxItems = 16) {
 }
 
 function mapDecisionLabel(decision: z.infer<typeof decisionEnumSchema>) {
-  if (decision === "PARTICIPATE") {
-    return "PARTICIPAR";
-  }
-
-  if (decision === "CAUTION") {
-    return "PARTICIPAR COM RESSALVAS";
-  }
-
-  return "NAO PARTICIPAR";
-}
-
-function mapRecommendedActionLabel(action: z.infer<typeof recommendedActionEnumSchema>) {
-  if (action === "STRONG_ENTRY") {
-    return "Entrada forte";
-  }
-
-  if (action === "CAUTIOUS_ENTRY") {
-    return "Entrada cautelosa";
-  }
-
-  if (action === "ONLY_IF_ADVANTAGE") {
-    return "Entrar apenas com vantagem clara";
-  }
-
-  return "Evitar entrada";
+  return decision;
 }
 
 function mapOpportunityLevelLabel(level: z.infer<typeof opportunityLevelEnumSchema>) {
@@ -532,9 +496,8 @@ function classifyScore(input: {
   criticalRisks: number;
 }) {
   const baseByDecision: Record<z.infer<typeof decisionEnumSchema>, number> = {
-    PARTICIPATE: 82,
-    CAUTION: 63,
-    DO_NOT_PARTICIPATE: 28
+    PARTICIPAR: 82,
+    DESCARTAR: 28
   };
 
   const levelWeight: Record<z.infer<typeof opportunityLevelEnumSchema>, number> = {
@@ -555,16 +518,7 @@ function classifyScore(input: {
     Math.min(100, Math.round(baseByDecision[input.decision] + opportunityBalance + impactAdjustment - riskPenalty))
   );
 
-  let scoreClassification: z.infer<typeof scoreClassificationEnumSchema> = "NAO_PARTICIPAR";
-  if (finalScore >= 80) {
-    scoreClassification = "PARTICIPAR";
-  } else if (finalScore >= 60) {
-    scoreClassification = "PARTICIPAR_COM_CAUTELA";
-  } else if (finalScore >= 40) {
-    scoreClassification = "ARRISCADO";
-  }
-
-  return { finalScore, scoreClassification };
+  return { finalScore };
 }
 
 function buildCompactSection(title: string, lines: string[]) {
@@ -590,7 +544,6 @@ function buildCompactFullReport(input: {
     competition: z.infer<typeof opportunityLevelEnumSchema>;
     attractiveness: z.infer<typeof opportunityLevelEnumSchema>;
   };
-  recommendedAction: string;
   generalInfo: {
     objeto: string;
     orgao: string;
@@ -600,14 +553,8 @@ function buildCompactFullReport(input: {
   };
   executiveSummary: string;
   finalScore: number;
-  scoreClassification: z.infer<typeof scoreClassificationEnumSchema>;
   finalSummary: string;
 }) {
-  const scoreLabel =
-    input.scoreClassification === "PARTICIPAR_COM_CAUTELA"
-      ? "PARTICIPAR COM CAUTELA"
-      : input.scoreClassification;
-
   return [
     buildCompactSection("1. INFORMACOES GERAIS", [
       `Objeto: ${input.generalInfo.objeto}`,
@@ -618,7 +565,7 @@ function buildCompactFullReport(input: {
     buildCompactSection("2. RESUMO INTELIGENTE", [input.executiveSummary]),
     buildCompactSection("3. SCORE FINAL", [
       `${input.finalScore}/100`,
-      `Classificacao: ${scoreLabel}`
+      `Decisao: ${input.decisionLabel}`
     ]),
     buildCompactSection("4. DECISAO", [
       `Classificacao: ${input.decisionLabel}`,
@@ -634,8 +581,7 @@ function buildCompactFullReport(input: {
       `Concorrencia: ${mapOpportunityLevelLabel(input.opportunity.competition)}`,
       `Atratividade: ${mapOpportunityLevelLabel(input.opportunity.attractiveness)}`
     ]),
-    buildCompactSection("8. ACAO RECOMENDADA", [input.recommendedAction]),
-    buildCompactSection("9. CONCLUSAO FINAL", [input.finalSummary])
+    buildCompactSection("8. CONCLUSAO FINAL", [input.finalSummary])
   ].join("\n\n");
 }
 
@@ -1019,7 +965,7 @@ function buildDecisionPrompt(input: {
     "",
     "Return valid JSON only with this exact shape:",
     "{",
-    '  "decision": "PARTICIPATE | CAUTION | DO_NOT_PARTICIPATE",',
+    '  "decision": "PARTICIPAR | DESCARTAR",',
     '  "main_reason": "string, max 300 chars",',
     '  "key_factors": [',
     '    {',
@@ -1034,7 +980,6 @@ function buildDecisionPrompt(input: {
     '    "competition": "high | medium | low",',
     '    "attractiveness": "high | medium | low"',
     "  },",
-    '  "recommended_action": "STRONG_ENTRY | CAUTIOUS_ENTRY | ONLY_IF_ADVANTAGE | AVOID",',
     '  "final_summary": "string, max 500 chars"',
     "}",
     "",
@@ -1211,7 +1156,7 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
 
   if (isGenericOrLowValueText(finalSummary) || hasStrongEnglishSignal(finalSummary)) {
     finalSummary = limitText(
-      `${mainReason}. Acao recomendada: ${mapRecommendedActionLabel(payload.recommended_action)}.`,
+      `${mainReason}. Decisao final: ${payload.decision}.`,
       500
     );
   }
@@ -1240,7 +1185,6 @@ function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: Ext
     key_factors: keyFactors,
     critical_risks: fallbackCriticalRisks,
     opportunity: payload.opportunity,
-    recommended_action: payload.recommended_action,
     final_summary: cleanedSummary
   };
 }
@@ -1483,7 +1427,6 @@ export async function generateAiReportInsight(input: {
         }
 
         const decisionSuggested = mapDecisionLabel(normalizedPayload.decision);
-        const recommendedAction = mapRecommendedActionLabel(normalizedPayload.recommended_action);
         const highImpactFactors = normalizedPayload.key_factors.filter(
           (factor) => factor.impact === "high"
         ).length;
@@ -1494,7 +1437,6 @@ export async function generateAiReportInsight(input: {
           criticalRisks: normalizedPayload.critical_risks.length
         });
         const finalScore = scoreMeta.finalScore;
-        const scoreClassification = scoreMeta.scoreClassification;
         const objectSummary =
           limitText(extractedSignals.object_summary, 420) ||
           limitText(input.snapshot.opportunity?.procurementObject, 420) ||
@@ -1519,10 +1461,32 @@ export async function generateAiReportInsight(input: {
           5,
           220
         );
-        const executiveHeadline = limitText(
-          `${decisionSuggested} | ${recommendedAction}`,
-          110
+        const favorPoints = dedupeByMeaning(
+          [
+            ...normalizedPayload.key_factors
+              .filter((factor) => factor.impact !== "high")
+              .map((factor) => factor.factor),
+            input.snapshot.opportunity?.competitionSummary,
+            input.snapshot.opportunity?.pricingPositioningSummary,
+            input.snapshot.opportunity?.marketSourceSummary
+          ].filter((item): item is string => Boolean(item)),
+          6,
+          220
         );
+        const finalDecision: FinalDecisionV2 = {
+          decision: normalizedPayload.decision,
+          summary: normalizedPayload.final_summary,
+          favorPoints,
+          attentionPoints: dedupeByMeaning([...criticalAlerts, ...pointsOfAttention], 8, 220),
+          basicInfo: {
+            objeto: generalInfo.objeto,
+            orgao: generalInfo.orgao,
+            dataSessao: generalInfo.data,
+            valorEstimado: generalInfo.valorEstimado
+          },
+          sourceVersion: "v2"
+        };
+        const executiveHeadline = limitText(decisionSuggested, 110);
         const executiveSummary = limitText(normalizedPayload.final_summary, 500);
         const riskOutlook = limitText(normalizedPayload.main_reason, 240);
         const technicalAnalysis = limitText(
@@ -1536,9 +1500,14 @@ export async function generateAiReportInsight(input: {
           `Margem ${mapOpportunityLevelLabel(normalizedPayload.opportunity.margin)}, atratividade ${mapOpportunityLevelLabel(normalizedPayload.opportunity.attractiveness)}, concorrencia ${mapOpportunityLevelLabel(normalizedPayload.opportunity.competition)}.`,
           520
         );
-        const strategy = limitText(recommendedAction, 520);
+        const strategy = limitText(
+          normalizedPayload.decision === "PARTICIPAR"
+            ? "Preparar proposta e conferir pontos de atenção antes do envio."
+            : "Não avançar antes de resolver os pontos de atenção identificados.",
+          520
+        );
         const nonParticipationReasons =
-          normalizedPayload.decision === "DO_NOT_PARTICIPATE"
+          normalizedPayload.decision === "DESCARTAR"
             ? dedupeByMeaning(
                 [
                   ...normalizedPayload.critical_risks,
@@ -1568,18 +1537,13 @@ export async function generateAiReportInsight(input: {
           180
         );
         const nextSteps = dedupeByMeaning(
-          [recommendedAction, ...normalizedPayload.key_factors.map((factor) => factor.effect_on_decision)],
+          [strategy, ...normalizedPayload.key_factors.map((factor) => factor.effect_on_decision)],
           5,
           180
         );
 
         const scoreBreakdown = {
-          compatibilidade:
-            normalizedPayload.decision === "PARTICIPATE"
-              ? 18
-              : normalizedPayload.decision === "CAUTION"
-                ? 12
-                : 6,
+          compatibilidade: normalizedPayload.decision === "PARTICIPAR" ? 18 : 6,
           complexidade:
             normalizedPayload.opportunity.competition === "high"
               ? 6
@@ -1625,11 +1589,9 @@ export async function generateAiReportInsight(input: {
           })),
           criticalRisks: criticalAlerts,
           opportunity: normalizedPayload.opportunity,
-          recommendedAction,
           generalInfo,
           executiveSummary,
           finalScore,
-          scoreClassification,
           finalSummary: normalizedPayload.final_summary
         });
 
@@ -1654,14 +1616,12 @@ export async function generateAiReportInsight(input: {
           executiveHeadline,
           executiveSummary,
           fullReport: compactFullReport,
-          decisionSuggested,
+          finalDecision,
           difficultyLevel,
           riskOutlook,
-          recommendedAction,
           generalInfo,
           finalScore,
           scoreBreakdown,
-          scoreClassification,
           criticalAlerts,
           pointsOfAttention,
           technicalAnalysis,
@@ -1677,19 +1637,6 @@ export async function generateAiReportInsight(input: {
           sectionAnalyses,
           cautionNote:
             "Analise sintetica para decisao rapida. Confirmar anexos e edital oficial antes de protocolar proposta.",
-          decisionEngine: {
-            decision: normalizedPayload.decision,
-            mainReason: normalizedPayload.main_reason,
-            keyFactors: normalizedPayload.key_factors.map((factor) => ({
-              factor: factor.factor,
-              impact: factor.impact,
-              effectOnDecision: factor.effect_on_decision
-            })),
-            criticalRisks: normalizedPayload.critical_risks,
-            opportunity: normalizedPayload.opportunity,
-            recommendedAction: normalizedPayload.recommended_action,
-            finalSummary: normalizedPayload.final_summary
-          },
           extractedSignals: {
             objectSummary: extractedSignals.object_summary,
             technicalComplexity: extractedSignals.technical_complexity,

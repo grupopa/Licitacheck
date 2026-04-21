@@ -17,37 +17,10 @@ type Params = {
   }>;
 };
 
-function mapDecisionEngineLabel(value: "PARTICIPATE" | "CAUTION" | "DO_NOT_PARTICIPATE" | undefined) {
-  if (value === "PARTICIPATE") {
-    return { label: "ENTRAR", className: "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]" };
-  }
-
-  if (value === "CAUTION") {
-    return {
-      label: "ENTRAR COM RESSALVAS",
-      className: "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
-    };
-  }
-
-  return { label: "DESCARTAR", className: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]" };
-}
-
-function mapRecommendedActionLabel(
-  value: "STRONG_ENTRY" | "CAUTIOUS_ENTRY" | "ONLY_IF_ADVANTAGE" | "AVOID" | undefined
-) {
-  if (value === "STRONG_ENTRY") {
-    return "Entrar";
-  }
-
-  if (value === "CAUTIOUS_ENTRY") {
-    return "Entrar com ressalvas";
-  }
-
-  if (value === "ONLY_IF_ADVANTAGE") {
-    return "Só entrar se fizer sentido comercial";
-  }
-
-  return "Descartar";
+function decisionClassName(value: "PARTICIPAR" | "DESCARTAR") {
+  return value === "PARTICIPAR"
+    ? "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]"
+    : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
 }
 
 function renderList(items: string[] | undefined) {
@@ -146,15 +119,13 @@ export default async function OpportunityReportPage({ params }: Params) {
   const reportSnapshot = latestReport?.contentSnapshot
     ? parseReportSnapshot(latestReport.contentSnapshot)
     : null;
-  const decisionEngine = aiInsight?.decisionEngine;
   const extractedSignals = aiInsight?.extractedSignals;
   const objectDiagnostics = reportSnapshot?.opportunity?.objectDiagnostics;
   const sectionAnalyses = reportSnapshot?.opportunity?.sectionAnalyses ?? [];
+  const finalDecision = aiInsight?.finalDecision ?? reportSnapshot?.opportunity?.finalDecision;
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
-  const reportReady = fullReport.length > 0 || Boolean(decisionEngine?.finalSummary);
-  const decisionMeta = mapDecisionEngineLabel(decisionEngine?.decision);
-  const actionLabel = mapRecommendedActionLabel(decisionEngine?.recommendedAction);
+  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
 
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
@@ -194,42 +165,34 @@ export default async function OpportunityReportPage({ params }: Params) {
             <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5">
               <p className="panel-label">Decisão executiva</p>
               <h2 className="mt-1 text-xl font-semibold text-[#0B0F1A]">
-                {aiInsight?.executiveHeadline ?? decisionMeta.label}
+                {finalDecision?.decision ?? aiInsight?.executiveHeadline ?? "DESCARTAR"}
               </h2>
               <p className="mt-2 text-sm leading-7 text-[#334155]">
-                {decisionEngine?.finalSummary ??
+                {finalDecision?.summary ??
                   aiInsight?.executiveSummary ??
                   "Sem resumo consolidado nesta rodada."}
               </p>
             </div>
 
-            <div className="grid gap-3 md:grid-cols-4">
+            <div className="grid gap-3 md:grid-cols-3">
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Decisão</p>
                 <span
-                  className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${decisionMeta.className}`}
+                  className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${decisionClassName(finalDecision?.decision ?? "DESCARTAR")}`}
                 >
-                  {decisionMeta.label}
+                  {finalDecision?.decision ?? "DESCARTAR"}
                 </span>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
-                <p className="panel-label">Motivo principal</p>
+                <p className="panel-label">Resumo</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
-                  {decisionEngine?.mainReason ?? aiInsight?.riskOutlook ?? "Não informado"}
+                  {finalDecision?.summary ?? aiInsight?.riskOutlook ?? "Não informado"}
                 </p>
-              </div>
-              <div className="rounded-2xl border border-border bg-white p-4">
-                <p className="panel-label">Ação recomendada</p>
-                <p className="mt-2 text-sm font-medium text-[#0B0F1A]">{actionLabel}</p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Leitura geral</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
-                  {decisionEngine?.decision === "PARTICIPATE"
-                    ? "Cenário favorável"
-                    : decisionEngine?.decision === "CAUTION"
-                      ? "Pede atenção"
-                      : "Não parece bom agora"}
+                  {finalDecision?.decision === "PARTICIPAR" ? "Cenário favorável" : "Não parece bom agora"}
                 </p>
               </div>
             </div>
@@ -241,12 +204,7 @@ export default async function OpportunityReportPage({ params }: Params) {
                   Fatores-chave (top 5)
                 </p>
                 <div className="mt-2">
-                  {renderList(
-                    decisionEngine?.keyFactors?.map(
-                      (factor) =>
-                        `${factor.factor} (${factor.impact}) - ${factor.effectOnDecision}`
-                    ) ?? aiInsight?.pointsOfAttention
-                  )}
+                  {renderList(finalDecision?.favorPoints ?? aiInsight?.evidenceHighlights)}
                 </div>
               </div>
 
@@ -256,7 +214,7 @@ export default async function OpportunityReportPage({ params }: Params) {
                   Riscos críticos
                 </p>
                 <div className="mt-2">
-                  {renderList(decisionEngine?.criticalRisks ?? aiInsight?.criticalAlerts)}
+                  {renderList(finalDecision?.attentionPoints ?? aiInsight?.criticalAlerts)}
                 </div>
               </div>
             </div>
@@ -265,7 +223,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               <p className="panel-label flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Conclusão final</p>
               <p className="mt-2 text-sm leading-7 text-[#0B0F1A]">
                 {aiInsight?.finalConclusion ??
-                  decisionEngine?.finalSummary ??
+                  finalDecision?.summary ??
                   aiInsight?.riskOutlook ??
                   "Sem conclusão consolidada nesta rodada."}
               </p>
@@ -279,11 +237,11 @@ export default async function OpportunityReportPage({ params }: Params) {
                 <div className="rounded-xl border border-border bg-white p-3">
                   <p className="panel-label">Informações gerais</p>
                   <div className="mt-2 grid gap-1 text-sm text-[#0B0F1A]">
-                    <p><span className="font-semibold">Objeto:</span> {aiInsight?.generalInfo?.objeto ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Órgão:</span> {aiInsight?.generalInfo?.orgao ?? analysis.agency}</p>
+                    <p><span className="font-semibold">Objeto:</span> {finalDecision?.basicInfo.objeto ?? aiInsight?.generalInfo?.objeto ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Órgão:</span> {finalDecision?.basicInfo.orgao ?? aiInsight?.generalInfo?.orgao ?? analysis.agency}</p>
                     <p><span className="font-semibold">Modalidade:</span> {aiInsight?.generalInfo?.modalidade ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Data:</span> {aiInsight?.generalInfo?.data ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
-                    <p><span className="font-semibold">Valor estimado:</span> {aiInsight?.generalInfo?.valorEstimado ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Data:</span> {finalDecision?.basicInfo.dataSessao ?? aiInsight?.generalInfo?.data ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
+                    <p><span className="font-semibold">Valor estimado:</span> {finalDecision?.basicInfo.valorEstimado ?? aiInsight?.generalInfo?.valorEstimado ?? "NÃO LOCALIZADO COM CLAREZA NO EDITAL"}</p>
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-white p-3">

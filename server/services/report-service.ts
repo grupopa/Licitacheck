@@ -1,5 +1,10 @@
 import type { PublicSourceCheck } from "@prisma/client";
 
+import {
+  executiveStatusToFinalDecision,
+  uniqueDecisionItems,
+  type FinalDecisionV2
+} from "@/lib/final-decision";
 import type { ReportSnapshot } from "@/lib/report-snapshot";
 import {
   analyzeProcurementObject,
@@ -161,6 +166,53 @@ function formatBrlFromCents(value: number | null | undefined) {
   return brlFormatter.format(value / 100);
 }
 
+function buildFinalDecision(input: {
+  analysis: AnalysisDetail;
+  estimatedTotalValueLabel: string | null;
+  clarificationTitles: string[];
+  impugnationTitles: string[];
+  pricingHighlights: string[];
+  objectRisks: string[];
+}): FinalDecisionV2 {
+  const opportunity = input.analysis.opportunityAssessment;
+  const decision = executiveStatusToFinalDecision(opportunity?.executiveStatus);
+
+  return {
+    decision,
+    summary:
+      opportunity?.commercialRecommendation ??
+      (decision === "PARTICIPAR"
+        ? "Edital recomendado para participação com base na leitura comercial atual."
+        : "Edital não recomendado para participação nas condições atuais."),
+    favorPoints: uniqueDecisionItems(
+      [
+        opportunity?.competitionSummary,
+        opportunity?.pricingPositioningSummary,
+        opportunity?.marketSourceSummary,
+        ...input.pricingHighlights
+      ],
+      6
+    ),
+    attentionPoints: uniqueDecisionItems(
+      [
+        ...input.objectRisks,
+        ...input.clarificationTitles,
+        ...input.impugnationTitles,
+        ...readStringList(opportunity?.requiredDocumentHighlights),
+        ...readStringList(opportunity?.strategyActions)
+      ],
+      8
+    ),
+    basicInfo: {
+      objeto: opportunity?.procurementObject ?? null,
+      orgao: input.analysis.agency ?? null,
+      dataSessao: input.analysis.sessionDate.toISOString(),
+      valorEstimado: input.estimatedTotalValueLabel
+    },
+    sourceVersion: "v2"
+  };
+}
+
 function readItemHighlights(value: unknown, maxItems = 12) {
   return readJsonArray(value)
     .map((item) => {
@@ -281,10 +333,19 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
         : [])
     ];
     const itemHighlights = opportunity ? readItemHighlights(opportunity.itemsSnapshot) : [];
+    const pricingHighlights = opportunity ? readPricingHighlights(opportunity.pricingInsights) : [];
     const itemsCount = opportunity ? readJsonArray(opportunity.itemsSnapshot).length : 0;
     const estimatedTotalValueLabel = opportunity
       ? formatBrlFromCents(opportunity.estimatedTotalValueCents)
       : null;
+    const finalDecision = buildFinalDecision({
+      analysis,
+      estimatedTotalValueLabel,
+      clarificationTitles,
+      impugnationTitles,
+      pricingHighlights,
+      objectRisks: objectDiagnostics?.risks ?? []
+    });
     const summary = opportunity
       ? [
           opportunity.procurementObject
@@ -294,7 +355,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             ? `Legibilidade do objeto em nivel ${objectDiagnostics.readabilityLevel.toLowerCase()} com score ${objectDiagnostics.clarityScore}/100.`
             : "Legibilidade do objeto ainda depende de consolidacao adicional.",
           opportunity.executiveStatus
-            ? `Status executivo ${opportunity.executiveStatus === "PRIORIZAR" ? "priorizar" : opportunity.executiveStatus === "ENTRAR_COM_CAUTELA" ? "entrar com cautela" : "nao priorizar"}.`
+            ? `Decisao final ${finalDecision.decision.toLowerCase()}.`
             : "Status executivo ainda nao consolidado.",
           typeof opportunity.commercialScore === "number"
             ? `Score comercial preliminar ${opportunity.commercialScore}/100.`
@@ -346,6 +407,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             executiveStatus: opportunity.executiveStatus ?? null,
             commercialScore:
               typeof opportunity.commercialScore === "number" ? opportunity.commercialScore : null,
+            finalDecision,
             commercialRecommendation: opportunity.commercialRecommendation ?? null,
             pricingPositioningSummary: opportunity.pricingPositioningSummary ?? null,
             marketSourceSummary: opportunity.marketSourceSummary ?? null,
@@ -355,7 +417,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
                 : null,
             itemsCount,
             itemHighlights,
-            pricingHighlights: readPricingHighlights(opportunity.pricingInsights),
+            pricingHighlights,
             objectDiagnostics: objectDiagnostics ?? undefined,
             sectionAnalyses,
             clarificationTitles,
@@ -376,6 +438,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
               "A competitividade sera estimada apos a leitura do edital e do termo de referencia.",
             executiveStatus: null,
             commercialScore: null,
+            finalDecision,
             commercialRecommendation: null,
             pricingPositioningSummary: null,
             marketSourceSummary: null,

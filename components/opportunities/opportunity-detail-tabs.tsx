@@ -496,7 +496,7 @@ function mapExecutiveStatusLabel(
   }
 
   if (status === "ENTRAR_COM_CAUTELA") {
-    return "Vale analisar";
+    return "Risco alto";
   }
 
   if (status === "NAO_PRIORIZAR") {

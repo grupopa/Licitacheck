@@ -97,12 +97,12 @@ describe("procurement decision engine", () => {
     const visibleText = [
       decision.decision,
       decision.summary,
-      ...decision.reasons,
-      ...decision.alerts,
-      ...decision.blockers
+      ...decision.favorPoints,
+      ...decision.attentionPoints
     ].join(" ");
 
-    expect(decision.decision).toBe("ENTRAR");
+    expect(decision.decision).toBe("PARTICIPAR");
+    expect(decision.sourceVersion).toBe("v2");
     expect(visibleText).not.toMatch(/score|classifica[cç][aã]o|risk model|match level|modelo/i);
   });
 
@@ -112,14 +112,14 @@ describe("procurement decision engine", () => {
       parsedDocument: parsedDocument(),
       requirements: []
     }).output;
-    const visibleText = [...decision.alerts, ...decision.blockers].join(" ");
+    const visibleText = decision.attentionPoints.join(" ");
 
-    expect(decision.decision).toBe("ENTRAR");
+    expect(decision.decision).toBe("PARTICIPAR");
     expect(visibleText).toContain("Confira a validade dos documentos de habilitação antes de entrar");
     expect(visibleText).not.toMatch(/documento pendente|certid[aã]o vencida|documenta[cç][aã]o incompleta|certid[aã]o pendente|ausente/i);
   });
 
-  it("forces ressalvas when critical data is ambiguous", () => {
+  it("discards when critical data is ambiguous", () => {
     const decision = evaluateProcurementDecision({
       analysisId: "analysis-3",
       parsedDocument: parsedDocument({
@@ -134,7 +134,7 @@ describe("procurement decision engine", () => {
       requirements: []
     }).output;
 
-    expect(decision.decision).toBe("ENTRAR COM RESSALVAS");
+    expect(decision.decision).toBe("DESCARTAR");
   });
 
   it("detects non-standard habilitacao without assuming company status", () => {
@@ -165,7 +165,7 @@ describe("procurement decision engine", () => {
       parsedDocument: parsedDocument(),
       requirements
     }).output;
-    const visibleText = [...decision.alerts, ...decision.blockers].join(" ");
+    const visibleText = decision.attentionPoints.join(" ");
 
     expect(signals.length).toBeGreaterThanOrEqual(2);
     expect(visibleText).toMatch(/CREA|respons[aá]vel t[eé]cnico/i);

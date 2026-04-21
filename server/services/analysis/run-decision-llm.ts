@@ -47,15 +47,18 @@ export async function runDecisionLlm(input: {
   const object = fieldText(input.parsedDocument, "main_object") || "Objeto nao estruturado.";
   const estimatedTotalValueCents = fieldNumber(input.parsedDocument, "estimated_total_value");
   const executiveStatus = mapPublicDecisionToExecutiveStatus(decision.output.decision);
+  const attentionPoints = decision.output.attentionPoints;
   const nonStandardCount = decision.internal.requirementSignals.length;
-  const blockers = decision.output.blockers.map((title) => ({
+  const blockers = attentionPoints
+    .filter((title) => /crea|conselho|respons[aá]vel|alvar[aá]|licen[cç]a|amb[ií]guo|baixa leitura/i.test(title))
+    .map((title) => ({
     title,
     description: "Esse ponto pode dificultar a participação e merece conferência antes da decisão.",
     severity: "critical" as const,
     suggestedAction: "Verifique esse ponto no edital antes de avançar.",
     legalBasis: "Exigência encontrada no edital."
   }));
-  const alerts = decision.output.alerts.map((title) => ({
+  const alerts = attentionPoints.map((title) => ({
     title,
     description: "Vale revisar com calma antes de entrar.",
     severity: "attention" as const,
@@ -80,13 +83,12 @@ export async function runDecisionLlm(input: {
     },
     sectionAnalyses: [],
     competitionLevel: mapDecisionCompetitionLevel(nonStandardCount),
-    competitionSummary: decision.output.reasons[0] ?? "Disputa precisa de revisão rápida.",
+    competitionSummary: decision.output.favorPoints[0] ?? "Disputa precisa de revisão rápida.",
     executiveStatus,
-    commercialScore:
-      executiveStatus === "PRIORIZAR" ? 82 : executiveStatus === "ENTRAR_COM_CAUTELA" ? 58 : 28,
+    commercialScore: executiveStatus === "PRIORIZAR" ? 82 : 28,
     commercialRecommendation: decision.output.summary,
-    pricingPositioningSummary: decision.output.reasons[1] ?? "Valor deve ser conferido antes da proposta.",
-    marketSourceSummary: decision.output.reasons[2] ?? "Sem comparação de mercado nesta rodada.",
+    pricingPositioningSummary: decision.output.favorPoints[1] ?? "Valor deve ser conferido antes da proposta.",
+    marketSourceSummary: decision.output.favorPoints[2] ?? "Sem comparação de mercado nesta rodada.",
     estimatedTotalValueCents,
     items: input.parsedDocument.items.map((item) => ({
       itemLabel: item.itemLabel,
@@ -103,9 +105,9 @@ export async function runDecisionLlm(input: {
     pricingInsights: [],
     clarificationPoints: alerts,
     impugnationPoints: blockers,
-    strategyActions: decision.output.blockers,
-    requiredDocumentHighlights: decision.output.alerts,
-    technicalQualificationNote: decision.output.alerts.find((alert) =>
+    strategyActions: blockers.map((blocker) => blocker.title),
+    requiredDocumentHighlights: attentionPoints,
+    technicalQualificationNote: attentionPoints.find((alert) =>
       /crea|conselho|respons[aá]vel|alvar[aá]|licen[cç]a|certifica[cç][aã]o|t[eé]cnica/i.test(alert)
     ) ?? null,
     summary: decision.output.summary
@@ -115,8 +117,8 @@ export async function runDecisionLlm(input: {
     analysisId: input.analysisId,
     decision: result.executiveStatus,
     publicDecision: decision.output.decision,
-    alertCount: decision.output.alerts.length,
-    blockerCount: decision.output.blockers.length
+    attentionPointCount: decision.output.attentionPoints.length,
+    blockerCount: blockers.length
   });
 
   return result;
