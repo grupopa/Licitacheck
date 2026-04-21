@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Building2,
+  Bell,
   type LucideIcon,
   ExternalLink,
   Filter,
@@ -14,12 +15,16 @@ import {
   Loader2,
   MapPin,
   Clock3,
+  MoreHorizontal,
   Rows3,
   Search,
   SlidersHorizontal,
   Sparkles,
   CheckCircle2,
+  AlertTriangle,
+  ShieldAlert,
   Star,
+  UserCircle,
   X,
 } from "lucide-react";
 
@@ -1505,9 +1510,495 @@ export function RadarOpportunitiesPanel() {
     : cnpjProgressStep > 0
       ? Math.min(92, cnpjProgressStep * 24)
       : 0;
+  const statusCounts = useMemo(() => {
+    const counts = {
+      good: 0,
+      analyze: 0,
+      risk: 0
+    };
+
+    for (const item of visibleItems) {
+      const status = resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level);
+
+      if (status.label === "Boa oportunidade") {
+        counts.good += 1;
+      } else if (status.label === "Risco alto") {
+        counts.risk += 1;
+      } else {
+        counts.analyze += 1;
+      }
+    }
+
+    return counts;
+  }, [visibleItems]);
+  const newTodayCount = useMemo(() => {
+    const today = new Date().toDateString();
+    return visibleItems.filter((item) => {
+      const publishedAt = item.publishedAt ? new Date(item.publishedAt) : null;
+      return publishedAt && !Number.isNaN(publishedAt.getTime()) && publishedAt.toDateString() === today;
+    }).length;
+  }, [visibleItems]);
+  const dueTomorrowCount = useMemo(() => {
+    const now = new Date();
+    const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const afterTomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2).getTime();
+
+    return visibleItems.filter((item) => {
+      const timestamp = getOptionalTimestamp(item.closingAt ?? item.openingAt);
+      return timestamp != null && timestamp >= tomorrowStart && timestamp < afterTomorrowStart;
+    }).length;
+  }, [visibleItems]);
+  const technicalRequirementCount = useMemo(
+    () =>
+      visibleItems.filter((item) =>
+        /crea|respons[aá]vel t[eé]cnico|qualifica[cç][aã]o t[eé]cnica|atestado|certifica[cç][aã]o|iso/i.test(
+          `${item.objectSummary} ${item.caseName} ${item.decisionReasons?.join(" ") ?? ""}`
+        )
+      ).length,
+    [visibleItems]
+  );
+  const savedFilterLabels = unique([
+    preferences.keywords.trim() ? "Perfil da empresa" : null,
+    preferences.ufs.length > 0 ? `UFs: ${preferences.ufs.slice(0, 3).join(", ")}` : null,
+    preferences.modalities.length > 0 ? `${preferences.modalities.length} modalidades` : null,
+    filterMode === "favoritos" ? "Favoritos" : null
+  ]);
+  const potentialCount = statusCounts.good + statusCounts.analyze;
+  const dueTodayCount = useMemo(() => {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+
+    return visibleItems.filter((item) => {
+      const timestamp = getOptionalTimestamp(item.closingAt ?? item.openingAt);
+      return timestamp != null && timestamp >= todayStart && timestamp < tomorrowStart;
+    }).length;
+  }, [visibleItems]);
+  const dashboardTabs = [
+    {
+      label: "Todos",
+      count: visibleTotal,
+      active: resultScope === "all" && quickPreset === "all",
+      onClick: () => {
+        setResultScope("all");
+        setQuickPreset("all");
+      }
+    },
+    {
+      label: "Boas oportunidades",
+      count: statusCounts.good,
+      active: resultScope === "all" && quickPreset === "prioritize_ai",
+      onClick: () => {
+        setResultScope("all");
+        setQuickPreset("prioritize_ai");
+      }
+    },
+    {
+      label: "Vale analisar",
+      count: statusCounts.analyze,
+      active: resultScope === "all" && quickPreset === "analyze_ai",
+      onClick: () => {
+        setResultScope("all");
+        setQuickPreset("analyze_ai");
+      }
+    },
+    {
+      label: "Risco alto",
+      count: statusCounts.risk,
+      active: resultScope === "all" && quickPreset === "critical",
+      onClick: () => {
+        setResultScope("all");
+        setQuickPreset("critical");
+      }
+    },
+    {
+      label: "Favoritos",
+      count: savedItems.length,
+      active: resultScope === "saved",
+      onClick: () => setResultScope("saved")
+    }
+  ];
 
   return (
     <>
+      <div className="min-h-screen rounded-[28px] bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:p-6">
+        <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400 text-lg font-black text-slate-950">
+              L
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">
+                Licitacheck
+              </p>
+              <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+                Painel de oportunidades
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="relative min-w-0 sm:w-80">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                aria-label="Buscar oportunidades"
+                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 text-white placeholder:text-slate-400 focus:border-emerald-300/50"
+                placeholder="Buscar por objeto, órgão ou palavra-chave"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    handleSearchSubmit(event as unknown as React.FormEvent<HTMLFormElement>);
+                  }
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+              onClick={() => setShowAdvancedControls((current) => !current)}
+            >
+              <SlidersHorizontal className="mr-2 h-4 w-4" />
+              Filtros
+            </Button>
+            <Button asChild className="h-11 rounded-2xl bg-emerald-400 px-5 text-slate-950 hover:bg-emerald-300">
+              <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
+            </Button>
+            <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14">
+              <Bell className="h-4 w-4" />
+            </button>
+            <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14">
+              <UserCircle className="h-5 w-5" />
+            </button>
+          </div>
+        </header>
+
+        <div className="mt-5 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 px-5 py-4">
+          <p className="text-lg font-semibold text-white">
+            Hoje você tem <span className="text-emerald-300">{potentialCount}</span> oportunidades com potencial real
+          </p>
+          <p className="mt-1 text-sm text-slate-300">
+            Comece pelas boas oportunidades e deixe os casos de risco para uma revisão mais cuidadosa.
+          </p>
+        </div>
+
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {isPending ? (
+            <>
+              <DashboardMetricSkeleton />
+              <DashboardMetricSkeleton />
+              <DashboardMetricSkeleton />
+              <DashboardMetricSkeleton />
+            </>
+          ) : (
+            <>
+              <DashboardMetric label="Oportunidades encontradas" value={String(visibleTotal)} icon={Search} />
+              <DashboardMetric label="Boas oportunidades" value={String(statusCounts.good)} tone="success" icon={CheckCircle2} />
+              <DashboardMetric label="Vale analisar" value={String(statusCounts.analyze)} tone="warning" icon={AlertTriangle} />
+              <DashboardMetric label="Risco alto" value={String(statusCounts.risk)} tone="danger" icon={ShieldAlert} />
+            </>
+          )}
+        </section>
+
+        <section className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06] p-4">
+          <div className="flex flex-wrap items-end gap-3">
+            <FilterSelect
+              label="Modalidade"
+              value={modality}
+              onChange={(value) => {
+                setFilterMode("modalidade");
+                setModality(value);
+              }}
+              options={[{ value: "", label: "Todas" }, ...radarModalityOptions.map((option) => ({ value: option, label: option }))]}
+            />
+            <FilterSelect
+              label="Localização"
+              value={uf}
+              onChange={(value) => {
+                setFilterMode(city ? "cidade" : "estado");
+                setUf(value);
+              }}
+              options={[{ value: "", label: "Todos" }, ...states.map((state) => ({ value: state.uf, label: state.uf }))]}
+            />
+            <div className="min-w-40 flex-1">
+              <label className="text-xs font-medium text-slate-400">Cidade</label>
+              <Input
+                className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
+                placeholder="Todas"
+                value={city}
+                onChange={(event) => {
+                  setFilterMode("cidade");
+                  setCity(event.target.value);
+                }}
+              />
+            </div>
+            <FilterSelect
+              label="Faixa de valor"
+              value={quickPreset === "high_value" ? "high_value" : ""}
+              onChange={(value) => setQuickPreset(value === "high_value" ? "high_value" : "all")}
+              options={[
+                { value: "", label: "Todas" },
+                { value: "high_value", label: "Alto valor" }
+              ]}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+              onClick={() => setShowAdvancedControls((current) => !current)}
+            >
+              <SlidersHorizontal className="mr-2 h-4 w-4" />
+              Mais filtros
+            </Button>
+          </div>
+          {showAdvancedControls ? (
+            <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 md:grid-cols-4">
+              <FilterSelect
+                label="Distância"
+                value={sortBy === "nearest" ? "nearest" : ""}
+                onChange={(value) => value && setSortBy("nearest")}
+                options={[
+                  { value: "", label: "Qualquer" },
+                  { value: "nearest", label: "Mais próximas" }
+                ]}
+              />
+              <FilterSelect
+                label="Prazo"
+                value={quickPreset === "critical" ? "critical" : quickPreset === "open" ? "open" : ""}
+                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
+                options={[
+                  { value: "", label: "Todos" },
+                  { value: "open", label: "Em aberto" },
+                  { value: "critical", label: "Até 48h" }
+                ]}
+              />
+              <FilterSelect
+                label="Risco"
+                value={quickPreset === "critical" ? "critical" : ""}
+                onChange={(value) => setQuickPreset(value === "critical" ? "critical" : "all")}
+                options={[
+                  { value: "", label: "Todos" },
+                  { value: "critical", label: "Risco alto" }
+                ]}
+              />
+              <FilterSelect
+                label="Aderência"
+                value={quickPreset === "prioritize_ai" ? "prioritize_ai" : quickPreset === "analyze_ai" ? "analyze_ai" : ""}
+                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
+                options={[
+                  { value: "", label: "Todas" },
+                  { value: "prioritize_ai", label: "Boa oportunidade" },
+                  { value: "analyze_ai", label: "Vale analisar" }
+                ]}
+              />
+            </div>
+          ) : null}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" className="rounded-2xl" onClick={() => fetchRadarData(1)} disabled={isPending}>
+              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+              Buscar
+            </Button>
+            <Button type="button" size="sm" variant={sortBy === "highest_value" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("highest_value")}>
+              Ordenar por valor
+            </Button>
+            <Button type="button" size="sm" variant={sortBy === "opening_soon" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("opening_soon")}>
+              Ordenar por prazo
+            </Button>
+            <Button type="button" size="sm" variant={sortBy === "decision_confidence" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("decision_confidence")}>
+              Ordenar por prioridade
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="rounded-2xl text-slate-300 hover:bg-white/10 hover:text-white"
+              onClick={() => {
+                setQuery("");
+                setUf("");
+                setCity("");
+                setModality("");
+                setQuickPreset("all");
+                setResultScope("all");
+                setSortBy("relevance");
+              }}
+            >
+              Limpar filtros
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="rounded-2xl text-emerald-200 hover:bg-emerald-400/10 hover:text-emerald-100" onClick={savePreferences}>
+              Salvar filtro
+            </Button>
+          </div>
+        </section>
+
+        <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0">
+            <div className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex gap-2 overflow-x-auto">
+                {dashboardTabs.map((tab) => (
+                  <button
+                    key={tab.label}
+                    type="button"
+                    onClick={tab.onClick}
+                    className={cn(
+                      "whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium transition",
+                      tab.active ? "bg-emerald-300 text-slate-950 shadow-[0_10px_30px_-18px_rgba(110,231,183,0.9)]" : "text-slate-300 hover:bg-white/10 hover:text-white"
+                    )}
+                  >
+                    {tab.label} <span className={cn("ml-1", tab.active ? "text-slate-700" : "text-slate-500")}>({tab.count})</span>
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-label="Ver em grade"
+                  className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-slate-950" : "text-slate-300 hover:bg-white/10")}
+                  onClick={() => handleChangeViewMode("grid")}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Ver em lista"
+                  className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-slate-950" : "text-slate-300 hover:bg-white/10")}
+                  onClick={() => handleChangeViewMode("list")}
+                >
+                  <Rows3 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {isPending ? (
+              <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <div key={index} className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
+                ))}
+              </div>
+            ) : renderItems.length === 0 ? (
+              <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-10 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
+                  <Filter className="h-5 w-5 text-slate-300" />
+                </div>
+                <h2 className="mt-4 text-xl font-semibold text-white">Nenhuma oportunidade encontrada</h2>
+                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
+                  Amplie os filtros ou tente outra busca.
+                </p>
+              </div>
+            ) : (
+              <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
+                {renderItems.map((item) => {
+                  const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
+                  const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
+                  const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
+                  const riskSignal = computeOpportunityRiskSignal(item);
+                  const statusSignal = resolveOpportunityCardStatus(item, riskSignal.level);
+                  const decisionReason =
+                    item.decisionReasons?.[0]?.trim() ||
+                    item.historySignalReasons?.[0]?.trim() ||
+                    item.aiRelevanceJustification?.trim() ||
+                    item.profileFitReasons?.[0]?.trim() ||
+                    defaultOpportunityInsight(item, statusSignal.label);
+                  const editalReference = formatRadarEditalReference(item);
+                  const isFavoriteItem = isFavorite(item.numeroControlePncp);
+                  const isRejectedItem = isRejected(item.numeroControlePncp);
+
+                  if (!safePncpUrl) {
+                    return null;
+                  }
+
+                  return (
+                    <article
+                      key={item.numeroControlePncp}
+                      className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-[#0E1C31]"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="line-clamp-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
+                          {(item.modality ?? "Modalidade não informada").toUpperCase()} • {editalReference}
+                        </p>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            aria-label={isFavoriteItem ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                            disabled={isRejectedItem}
+                            className={cn(
+                              "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
+                              isFavoriteItem ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
+                            )}
+                            onClick={() => toggleFavorite(item)}
+                          >
+                            <Star className={cn("h-4 w-4", isFavoriteItem && "fill-amber-300")} />
+                          </button>
+                          <OpportunityCardMenu
+                            detailHref={detailHref}
+                            pncpUrl={safePncpUrl}
+                            processUrl={safeProcessUrl}
+                            isFavorite={isFavoriteItem}
+                            isRejected={isRejectedItem}
+                            onToggleFavorite={() => toggleFavorite(item)}
+                            onToggleRejected={() => toggleRejected(item)}
+                          />
+                        </div>
+                      </div>
+                      <Link href={detailHref} className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-emerald-200">
+                        {formatRadarCardObject(item)}
+                      </Link>
+                      <div className="mt-4">
+                        <p className="text-2xl font-bold text-emerald-300">{formatCurrency(item.estimatedValue)}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
+                          <MapPin className="h-4 w-4 text-slate-500" />
+                          <span>{formatLocation(item.city, item.uf)}</span>
+                          {typeof item.distanceFromReferenceKm === "number" ? (
+                            <span className="text-slate-500">• {formatDistanceKm(item.distanceFromReferenceKm)}</span>
+                          ) : null}
+                        </div>
+                      </div>
+                      <div className="mt-4 flex items-center justify-between gap-3">
+                        <SignalBadge label={statusSignal.label} tone={statusSignal.tone} />
+                        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                          <Clock3 className="h-3.5 w-3.5" />
+                          {formatOpportunityDeadlineLabel(item)}
+                        </span>
+                      </div>
+                      <p className="mt-4 line-clamp-1 text-sm text-slate-300">{decisionReason}</p>
+                      <Button asChild className="mt-5 h-10 w-full rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300">
+                        <Link href={detailHref}>Ver análise</Link>
+                      </Button>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+            <SmartSidebarCard title="Resumo do dia" items={[
+              `${newTodayCount} oportunidades novas hoje`,
+              `${visibleTotal} editais no radar atual`,
+              `${savedItems.length} favoritos salvos`
+            ]} />
+            <SmartSidebarCard title="Alertas do dia" items={[
+              `${technicalRequirementCount} editais podem exigir revisão técnica`,
+              `${statusCounts.risk} oportunidades com risco alto`,
+              `${quickPresetCounts.critical} editais com prazo apertado`
+            ]} tone="warning" />
+            <SmartSidebarCard title="Vencendo hoje" items={[
+              `${dueTodayCount} editais vencem hoje`,
+              `${dueTomorrowCount} editais vencem amanhã`,
+              `${quickPresetCounts.open} oportunidades ainda em prazo`
+            ]} />
+            <SmartSidebarCard title="Sugestões" items={[
+              statusCounts.good > 0 ? "Comece pelas boas oportunidades" : "Amplie o valor ou localização para achar melhores opções",
+              technicalRequirementCount > 0 ? "Separe os editais com exigência técnica para revisão" : "Salve um filtro com seu perfil ideal",
+              dueTodayCount > 0 ? "Priorize os editais que vencem hoje" : "Ordene por prioridade para acelerar a triagem"
+            ]} />
+            <SmartSidebarCard title="Filtros salvos" items={savedFilterLabels.length ? savedFilterLabels : ["Nenhum filtro salvo ainda"]} />
+          </aside>
+        </section>
+      </div>
+
+      {false ? (
       <div className="grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
         <Card className="surface-strong self-start">
           <CardContent className="space-y-3 pt-2">
@@ -1763,28 +2254,28 @@ export function RadarOpportunitiesPanel() {
                   {businessProfile ? (
                     <div className="rounded-lg border border-border/70 bg-secondary/20 px-2.5 py-2">
                       <p className="text-xs font-semibold text-slate-800">
-                        {businessProfile.tradeName ||
-                          businessProfile.companyName ||
+                        {businessProfile?.tradeName ||
+                          businessProfile?.companyName ||
                           "Empresa vinculada ao CNPJ"}
                       </p>
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         CNAE principal:{" "}
-                        {businessProfile.primaryCnaeDescription || "Nao identificado"}
+                        {businessProfile?.primaryCnaeDescription || "Nao identificado"}
                       </p>
                       <p className="mt-1 text-[11px] text-muted-foreground">
                         CNAEs secundarios:{" "}
-                        {businessProfile.secondaryCnaeDescriptions.length > 0
-                          ? businessProfile.secondaryCnaeDescriptions.slice(0, 3).join(", ")
+                        {(businessProfile?.secondaryCnaeDescriptions.length ?? 0) > 0
+                          ? businessProfile?.secondaryCnaeDescriptions.slice(0, 3).join(", ")
                           : "Nao identificados"}
                       </p>
                       <p className="mt-1 text-[11px] text-muted-foreground">
-                        Keywords geradas: {businessProfile.keywordHints.length}
-                        {businessProfile.locationUf
-                          ? ` · UF base ${businessProfile.locationUf}`
+                        Keywords geradas: {businessProfile?.keywordHints.length ?? 0}
+                        {businessProfile?.locationUf
+                          ? ` · UF base ${businessProfile?.locationUf}`
                           : ""}
                       </p>
-                      {businessProfile.warning ? (
-                        <p className="mt-1 text-[11px] text-amber-700">{businessProfile.warning}</p>
+                      {businessProfile?.warning ? (
+                        <p className="mt-1 text-[11px] text-amber-700">{businessProfile?.warning}</p>
                       ) : null}
                     </div>
                   ) : null}
@@ -2066,8 +2557,7 @@ export function RadarOpportunitiesPanel() {
               const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
               const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
               const riskSignal = computeOpportunityRiskSignal(item);
-              const fitSignal = resolveProfileFitSignal(item);
-              const decisionSignal = resolveDecisionSignal(item);
+              const statusSignal = resolveOpportunityCardStatus(item, riskSignal.level);
               const decisionReason =
                 item.decisionReasons?.[0]?.trim() ||
                 item.historySignalReasons?.[0]?.trim() ||
@@ -2078,7 +2568,6 @@ export function RadarOpportunitiesPanel() {
               const isCardGrid = viewMode === "grid";
               const isFavoriteItem = isFavorite(item.numeroControlePncp);
               const isRejectedItem = isRejected(item.numeroControlePncp);
-              const isCurrentImporting = Boolean(importingControls[item.numeroControlePncp]);
 
               if (!safePncpUrl) {
                 return null;
@@ -2088,200 +2577,76 @@ export function RadarOpportunitiesPanel() {
                 <article
                   key={item.numeroControlePncp}
                   className={cn(
-                    "rounded-[14px] border p-3 transition",
+                    "rounded-[16px] border transition",
                     isCardGrid
-                      ? "min-h-[220px] border-border/70 bg-white p-4 shadow-sm dark:bg-[#111C31]"
-                      : "min-h-[198px] border-border/70 bg-white/90 dark:bg-[#111C31]/90"
+                      ? "min-h-[238px] border-border/70 bg-white p-5 shadow-sm dark:bg-[#111C31]"
+                      : "min-h-[190px] border-border/70 bg-white/90 p-5 dark:bg-[#111C31]/90"
                   )}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p
                         className={cn(
-                          "line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.14em]",
+                          "line-clamp-1 text-[11px] font-semibold uppercase tracking-[0.14em]",
                           "text-muted-foreground"
                         )}
                       >
-                        {(item.modality ?? "Modalidade nao informada").toUpperCase()}
-                      </p>
-                      <p className="mt-0.5 line-clamp-1 text-[11px] font-medium text-slate-600">
-                        {editalReference}
+                        {(item.modality ?? "Modalidade nao informada").toUpperCase()} • {editalReference}
                       </p>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        aria-label={
-                          isFavoriteItem
-                            ? "Remover dos favoritos"
-                            : "Adicionar aos favoritos"
-                        }
-                        className={cn(
-                          "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
-                          isFavoriteItem
-                            ? "border-amber-300 bg-amber-50 text-amber-700"
-                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
-                        )}
-                        onClick={() => toggleFavorite(item)}
-                        disabled={isRejectedItem}
-                      >
-                        <Star
-                          className={cn(
-                            "h-3.5 w-3.5",
-                            isFavoriteItem && "fill-amber-500 text-amber-600"
-                          )}
-                        />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={
-                          isRejectedItem
-                            ? "Remover da lista de rejeitadas"
-                            : "Marcar como rejeitada"
-                        }
-                        className={cn(
-                          "inline-flex h-7 w-7 items-center justify-center rounded-md border transition",
-                          isRejectedItem
-                            ? "border-rose-300 bg-rose-50 text-rose-700"
-                            : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
-                        )}
-                        onClick={() => toggleRejected(item)}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <OpportunityCardMenu
+                      detailHref={detailHref}
+                      pncpUrl={safePncpUrl}
+                      processUrl={safeProcessUrl}
+                      isFavorite={isFavoriteItem}
+                      isRejected={isRejectedItem}
+                      onToggleFavorite={() => toggleFavorite(item)}
+                      onToggleRejected={() => toggleRejected(item)}
+                    />
                   </div>
 
                   <Link
                     href={detailHref}
                     className={cn(
-                      "mt-2 block line-clamp-3 text-[17px] font-medium leading-6 transition",
+                      "mt-4 block line-clamp-2 text-[18px] font-semibold leading-6 transition",
                       "text-slate-900 hover:text-primary dark:text-slate-100 dark:hover:text-primary"
                     )}
                   >
                     {formatRadarCardObject(item)}
                   </Link>
 
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-sm font-medium",
-                        "text-slate-700"
-                      )}
-                    >
-                      <MapPin
-                        className={cn(
-                          "h-3.5 w-3.5",
-                          "text-muted-foreground"
-                        )}
-                      />
-                      {formatLocation(item.city, item.uf)}
-                      {typeof item.distanceFromReferenceKm === "number" ? (
-                        <span className="text-[11px] font-medium text-slate-500">
-                          {" "}
-                          · {formatDistanceKm(item.distanceFromReferenceKm)}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="text-[13px] font-semibold text-emerald-700">
+                  <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[17px] font-bold text-emerald-700">
                       {formatCurrency(item.estimatedValue)}
                     </span>
+                    <span className="text-sm font-medium text-slate-400">•</span>
+                    <span className="inline-flex items-center gap-1 text-sm font-medium text-slate-700">
+                      <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
+                      {formatLocation(item.city, item.uf)}
+                    </span>
+                    {typeof item.distanceFromReferenceKm === "number" ? (
+                      <span className="text-xs font-medium text-slate-500">
+                        {formatDistanceKm(item.distanceFromReferenceKm)}
+                      </span>
+                    ) : null}
                   </div>
 
-                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 text-[12px]",
-                        "text-slate-700"
-                      )}
-                    >
-                      <Clock3
-                        className={cn(
-                          "h-3.5 w-3.5",
-                          "text-muted-foreground"
-                        )}
-                      />
-                      {formatOpportunityDateLabel(item)}
+                  <div className="mt-4 flex items-center justify-between gap-3">
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                      <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
+                      {formatOpportunityDeadlineLabel(item)}
                     </span>
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                      {decisionSignal ? (
-                        <SignalBadge
-                          label={decisionSignal.label}
-                          tone={decisionSignal.tone}
-                          icon={Sparkles}
-                        />
-                      ) : null}
-                      {fitSignal ? (
-                        <SignalBadge label={fitSignal.label} tone={fitSignal.tone} icon={CheckCircle2} />
-                      ) : null}
-                      <SignalBadge
-                        label={`Risco ${riskSignal.level}`}
-                        tone={
-                          riskSignal.level === "ALTO"
-                            ? "danger"
-                            : riskSignal.level === "MEDIO"
-                              ? "warning"
-                              : "success"
-                        }
-                      />
-                    </div>
+                    <SignalBadge label={statusSignal.label} tone={statusSignal.tone} />
                   </div>
 
                   {decisionReason ? (
-                    <p className="mt-2 line-clamp-2 text-[11px] text-slate-600">{decisionReason}</p>
+                    <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600">{decisionReason}</p>
                   ) : null}
 
-                  <div className={cn("mt-2.5 grid gap-1.5", isCardGrid ? "grid-cols-4" : "grid-cols-2")}>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-[11px]"
-                    >
-                      <Link href={detailHref}>Detalhes</Link>
-                    </Button>
-
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="h-7 text-[11px]"
-                    >
-                      <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1">
-                        Portal
-                        <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </Button>
-
-                    {safeProcessUrl ? (
-                      <Button
-                        asChild
-                        variant="outline"
-                        size="sm"
-                        className="h-7 text-[11px]"
-                      >
-                        <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1">
-                          Processo
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </Button>
-                    ) : null}
-
-                    <Button
-                      size="sm"
-                      className={cn("h-7 gap-1 text-[11px]", isCardGrid && "col-span-1")}
-                      disabled={hasImportInFlight || isCurrentImporting}
-                      onClick={() => handleImport(item)}
-                    >
-                      {isCurrentImporting ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3 w-3" />
-                      )}
-                      Analise com IA
-                    </Button>
-                  </div>
+                  <Button asChild size="sm" className="mt-5 h-9 w-full">
+                    <Link href={detailHref}>Ver análise</Link>
+                  </Button>
                 </article>
               );
             })}
@@ -2329,6 +2694,7 @@ export function RadarOpportunitiesPanel() {
         </CardContent>
       </Card>
       </div>
+      ) : null}
 
       {importExperience && !showCnpjOnboarding ? (
         <AnalysisProgressModal
@@ -2858,73 +3224,6 @@ function compareNullableNumbersDesc(left: number | null, right: number | null) {
   return right - left;
 }
 
-function resolveProfileFitSignal(item: RadarOpportunity):
-  | {
-      label: string;
-      tone: "neutral" | "success" | "warning";
-    }
-  | null {
-  if (typeof item.profileFitScore !== "number" || Number.isNaN(item.profileFitScore)) {
-    return null;
-  }
-
-  const clamped = Math.max(0, Math.min(100, Math.round(item.profileFitScore)));
-  if (clamped >= 65) {
-    return {
-      label: `Fit ${clamped}%`,
-      tone: "success"
-    };
-  }
-
-  if (clamped >= 35) {
-    return {
-      label: `Fit ${clamped}%`,
-      tone: "warning"
-    };
-  }
-
-  return {
-    label: `Fit ${clamped}%`,
-    tone: "neutral"
-  };
-}
-
-function resolveDecisionSignal(item: RadarOpportunity):
-  | {
-      label: string;
-      tone: "neutral" | "success" | "warning";
-    }
-  | null {
-  if (
-    !item.decisionAction ||
-    typeof item.decisionConfidence !== "number" ||
-    Number.isNaN(item.decisionConfidence)
-  ) {
-    return null;
-  }
-
-  const confidencePercent = Math.round(Math.max(0, Math.min(1, item.decisionConfidence)) * 100);
-
-  if (item.decisionAction === "PRIORIZAR") {
-    return {
-      label: `Priorizar ${confidencePercent}%`,
-      tone: "success"
-    };
-  }
-
-  if (item.decisionAction === "ANALISAR") {
-    return {
-      label: `Analisar ${confidencePercent}%`,
-      tone: "warning"
-    };
-  }
-
-  return {
-    label: `Monitorar ${confidencePercent}%`,
-    tone: "neutral"
-  };
-}
-
 type OpportunityRiskLevel = "BAIXO" | "MEDIO" | "ALTO";
 
 function computeOpportunityRiskSignal(item: RadarOpportunity): {
@@ -3023,6 +3322,84 @@ function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
   return true;
 }
 
+function resolveOpportunityCardStatus(
+  item: RadarOpportunity,
+  riskLevel: OpportunityRiskLevel
+): {
+  label: "Boa oportunidade" | "Vale analisar" | "Risco alto";
+  tone: "success" | "warning" | "danger";
+} {
+  if (riskLevel === "ALTO") {
+    return {
+      label: "Risco alto",
+      tone: "danger"
+    };
+  }
+
+  const fitScore =
+    typeof item.profileFitScore === "number" && Number.isFinite(item.profileFitScore)
+      ? item.profileFitScore
+      : null;
+  const decisionConfidence =
+    typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)
+      ? item.decisionConfidence
+      : null;
+
+  if (
+    item.decisionAction === "PRIORIZAR" ||
+    (fitScore != null && fitScore >= 65) ||
+    (decisionConfidence != null && decisionConfidence >= 0.75 && item.decisionAction !== "MONITORAR")
+  ) {
+    return {
+      label: "Boa oportunidade",
+      tone: "success"
+    };
+  }
+
+  return {
+    label: "Vale analisar",
+    tone: "warning"
+  };
+}
+
+function unique(items: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const item of items) {
+    const clean = item?.replace(/\s+/g, " ").trim();
+    const key = clean?.toLowerCase();
+
+    if (!clean || !key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    result.push(clean);
+  }
+
+  return result;
+}
+
+function defaultOpportunityInsight(
+  item: RadarOpportunity,
+  status: "Boa oportunidade" | "Vale analisar" | "Risco alto"
+) {
+  if (status === "Risco alto") {
+    return "Prazo ou condição merece atenção antes de avançar";
+  }
+
+  if (/registro de pre[cç]o/i.test(`${item.objectSummary} ${item.caseName}`)) {
+    return "Registro de preço pode aumentar concorrência";
+  }
+
+  if (/crea|respons[aá]vel t[eé]cnico|qualifica[cç][aã]o t[eé]cnica/i.test(`${item.objectSummary} ${item.caseName}`)) {
+    return "Exigência técnica merece revisão";
+  }
+
+  return "Objeto pode estar alinhado com sua atuação";
+}
+
 function getFilterModeLabel(mode: FilterMode) {
   if (mode === "estado") {
     return "Por estado";
@@ -3075,6 +3452,207 @@ function SignalBadge({
       {Icon ? <Icon className="h-3 w-3 shrink-0" /> : null}
       <span className="truncate">{label}</span>
     </span>
+  );
+}
+
+function DashboardMetric({
+  label,
+  value,
+  tone = "neutral",
+  icon: Icon
+}: {
+  label: string;
+  value: string;
+  tone?: "neutral" | "success" | "warning" | "danger";
+  icon: LucideIcon;
+}) {
+  const toneClass =
+    tone === "success"
+      ? {
+          card: "border-emerald-300/20 bg-emerald-300/10",
+          value: "text-emerald-300",
+          icon: "bg-emerald-300/15 text-emerald-200"
+        }
+      : tone === "warning"
+        ? {
+            card: "border-amber-300/20 bg-amber-300/10",
+            value: "text-amber-300",
+            icon: "bg-amber-300/15 text-amber-200"
+          }
+        : tone === "danger"
+          ? {
+              card: "border-rose-300/20 bg-rose-300/10",
+              value: "text-rose-300",
+              icon: "bg-rose-300/15 text-rose-200"
+            }
+          : {
+              card: "border-white/10 bg-white/[0.06]",
+              value: "text-white",
+              icon: "bg-white/10 text-slate-200"
+            };
+
+  return (
+    <div className={cn("rounded-3xl border p-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]", toneClass.card)}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className={cn("text-4xl font-bold tracking-tight", toneClass.value)}>{value}</p>
+          <p className="mt-1 text-sm text-slate-300">{label}</p>
+        </div>
+        <div className={cn("flex h-10 w-10 items-center justify-center rounded-2xl", toneClass.icon)}>
+          <Icon className="h-5 w-5" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DashboardMetricSkeleton() {
+  return (
+    <div className="h-[104px] animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
+  );
+}
+
+function FilterSelect({
+  label,
+  value,
+  onChange,
+  options
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+}) {
+  return (
+    <label className="min-w-36 flex-1 text-xs font-medium text-slate-400">
+      {label}
+      <select
+        className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none transition focus:border-emerald-300/50 dark:[color-scheme:dark]"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {options.map((option) => (
+          <option key={`${label}-${option.value}`} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function SmartSidebarCard({
+  title,
+  items,
+  tone = "neutral"
+}: {
+  title: string;
+  items: string[];
+  tone?: "neutral" | "warning";
+}) {
+  return (
+    <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-5 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
+      <h2 className="text-base font-semibold text-white">{title}</h2>
+      <div className="mt-4 space-y-3">
+        {items.map((item) => (
+          <div
+            key={item}
+            className={cn(
+              "rounded-2xl border px-3 py-2 text-sm leading-5",
+              tone === "warning"
+                ? "border-amber-300/20 bg-amber-300/10 text-amber-100"
+                : "border-white/10 bg-slate-950/30 text-slate-300"
+            )}
+          >
+            {item}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function OpportunityCardMenu({
+  detailHref,
+  pncpUrl,
+  processUrl,
+  isFavorite,
+  isRejected,
+  onToggleFavorite,
+  onToggleRejected
+}: {
+  detailHref: Route;
+  pncpUrl: string;
+  processUrl: string | null;
+  isFavorite: boolean;
+  isRejected: boolean;
+  onToggleFavorite: () => void;
+  onToggleRejected: () => void;
+}) {
+  return (
+    <details className="group relative shrink-0">
+      <summary
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border/70 bg-white text-slate-500 transition hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
+        aria-label="Mais ações"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </summary>
+      <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-white p-1.5 shadow-lg dark:bg-[#111C31]">
+        <MenuLink href={detailHref}>Detalhes</MenuLink>
+        <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink>
+        {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
+          onClick={(event) => {
+            event.preventDefault();
+            onToggleFavorite();
+            event.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+          disabled={isRejected}
+        >
+          <Star className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-500 text-amber-600")} />
+          {isFavorite ? "Remover favorito" : "Favoritar"}
+        </button>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+          onClick={(event) => {
+            event.preventDefault();
+            onToggleRejected();
+            event.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+        >
+          <X className="h-3.5 w-3.5" />
+          {isRejected ? "Remover rejeição" : "Descartar"}
+        </button>
+      </div>
+    </details>
+  );
+}
+
+function MenuLink({ href, children }: { href: Route; children: React.ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+    >
+      {children}
+    </Link>
+  );
+}
+
+function MenuExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+    >
+      {children}
+      <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+    </a>
   );
 }
 
@@ -3133,6 +3711,22 @@ function formatOpportunityDateLabel(item: RadarOpportunity) {
   }
 
   return "Data nao informada";
+}
+
+function formatOpportunityDeadlineLabel(item: RadarOpportunity) {
+  if (item.closingAt) {
+    return `Até ${formatCompactDate(item.closingAt)}`;
+  }
+
+  if (item.openingAt) {
+    return `Até ${formatCompactDate(item.openingAt)}`;
+  }
+
+  if (item.publishedAt) {
+    return `Publicado em ${formatCompactDate(item.publishedAt)}`;
+  }
+
+  return "Prazo não informado";
 }
 
 function formatLocation(city: string | null, uf: string | null) {
