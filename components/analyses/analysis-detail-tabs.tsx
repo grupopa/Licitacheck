@@ -385,7 +385,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
 
         <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente IA</h3>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente</h3>
             <p className="mt-1 text-sm text-[#475467]">
               Chat com contexto dos documentos enviados e resposta orientada para decisao.
             </p>
@@ -395,7 +395,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
 
         <Button asChild variant="outline" className="border-[#E5E7EB]">
           <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-            Abrir versao imprimivel
+            Abrir versão imprimível
             <FileText className="h-4 w-4" />
           </Link>
         </Button>

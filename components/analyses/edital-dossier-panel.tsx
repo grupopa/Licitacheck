@@ -26,6 +26,18 @@ const requirementStatusLabelMap: Record<string, string> = {
   MANUAL_REVIEW: "Revisão manual"
 };
 
+function mapReadinessLabel(value: number) {
+  if (value >= 75) {
+    return "Boa";
+  }
+
+  if (value >= 45) {
+    return "Vale revisar";
+  }
+
+  return "Atenção";
+}
+
 export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView }) {
   const dossier = buildEditalDossierSummary(analysis);
   const highRiskCount = dossier.ineligibilityRisks.filter((risk) => risk.severity === "ALTO").length;
@@ -38,7 +50,7 @@ export function EditalDossierPanel({ analysis }: { analysis: AnalysisDetailView 
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
         <h3 className="text-base font-semibold text-[#0B0F1A]">Prontidão do dossiê</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-          <MetricCard label="Score de prontidão" value={`${dossier.readinessScore}/100`} />
+          <MetricCard label="Leitura da pasta" value={mapReadinessLabel(dossier.readinessScore)} />
           <MetricCard label="Exigências obrigatórias" value={String(dossier.requiredTotal)} />
           <MetricCard label="Riscos altos" value={String(highRiskCount)} />
           <MetricCard label="Checklist pendente" value={String(pendingChecklistCount)} />

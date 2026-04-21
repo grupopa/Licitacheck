@@ -19,35 +19,35 @@ type Params = {
 
 function mapDecisionEngineLabel(value: "PARTICIPATE" | "CAUTION" | "DO_NOT_PARTICIPATE" | undefined) {
   if (value === "PARTICIPATE") {
-    return { label: "PARTICIPAR", className: "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]" };
+    return { label: "ENTRAR", className: "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]" };
   }
 
   if (value === "CAUTION") {
     return {
-      label: "PARTICIPAR COM CAUTELA",
+      label: "ENTRAR COM RESSALVAS",
       className: "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
     };
   }
 
-  return { label: "NAO PARTICIPAR", className: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]" };
+  return { label: "DESCARTAR", className: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]" };
 }
 
 function mapRecommendedActionLabel(
   value: "STRONG_ENTRY" | "CAUTIOUS_ENTRY" | "ONLY_IF_ADVANTAGE" | "AVOID" | undefined
 ) {
   if (value === "STRONG_ENTRY") {
-    return "Entrada forte";
+    return "Entrar";
   }
 
   if (value === "CAUTIOUS_ENTRY") {
-    return "Entrada cautelosa";
+    return "Entrar com ressalvas";
   }
 
   if (value === "ONLY_IF_ADVANTAGE") {
-    return "Somente se houver vantagem";
+    return "Só entrar se fizer sentido comercial";
   }
 
-  return "Evitar entrada";
+  return "Descartar";
 }
 
 function renderList(items: string[] | undefined) {
@@ -67,6 +67,20 @@ function renderList(items: string[] | undefined) {
   );
 }
 
+function humanScoreTone(value: number, max: number) {
+  const ratio = max > 0 ? value / max : 0;
+
+  if (ratio >= 0.75) {
+    return "Favorável";
+  }
+
+  if (ratio >= 0.45) {
+    return "Vale revisar";
+  }
+
+  return "Ponto de atenção";
+}
+
 function ScoreBreakdown({
   breakdown
 }: {
@@ -83,17 +97,17 @@ function ScoreBreakdown({
     | undefined;
 }) {
   if (!breakdown) {
-    return <p className="text-sm text-muted-foreground">Sem detalhamento de score nesta rodada.</p>;
+    return <p className="text-sm text-muted-foreground">Sem detalhes comerciais nesta rodada.</p>;
   }
 
   const rows = [
-    ["Compatibilidade", `${breakdown.compatibilidade}/20`],
-    ["Complexidade", `${breakdown.complexidade}/15`],
-    ["Habilitacao", `${breakdown.habilitacao}/15`],
-    ["Margem", `${breakdown.margem}/20`],
-    ["Concorrencia", `${breakdown.concorrencia}/10`],
-    ["Risco juridico", `${breakdown.riscoJuridico}/10`],
-    ["Operacional", `${breakdown.operacional}/10`]
+    ["Objeto", humanScoreTone(breakdown.compatibilidade, 20)],
+    ["Complexidade", humanScoreTone(15 - breakdown.complexidade, 15)],
+    ["Habilitação", humanScoreTone(breakdown.habilitacao, 15)],
+    ["Margem", humanScoreTone(breakdown.margem, 20)],
+    ["Concorrência", humanScoreTone(10 - breakdown.concorrencia, 10)],
+    ["Risco jurídico", humanScoreTone(10 - breakdown.riscoJuridico, 10)],
+    ["Operação", humanScoreTone(breakdown.operacional, 10)]
   ] as const;
 
   return (
@@ -142,7 +156,7 @@ export default async function ReportPage({ params }: Params) {
       <section className="workspace-intro print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="panel-label">Relatório IA</p>
+            <p className="panel-label">Relatório</p>
             <h1 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">
               Relatório estratégico de licitação
             </h1>
@@ -165,10 +179,9 @@ export default async function ReportPage({ params }: Params) {
       <section className="surface rounded-[24px] border border-border/70 p-4 sm:p-6 print:border-none print:bg-white print:p-0">
         {!reportReady ? (
           <div className="min-h-[360px] rounded-[16px] border border-dashed border-border bg-white/70 p-6">
-            <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhum relatório IA gerado</h2>
+            <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhuma análise gerada</h2>
             <p className="mt-2 text-sm text-muted-foreground">
-              Clique em <span className="font-semibold">Reprocessar análise</span> na tela da
-              análise para montar o relatório no formato novo.
+              Clique em <span className="font-semibold">Reprocessar análise</span> na tela da análise para atualizar a leitura.
             </p>
           </div>
         ) : (
@@ -205,9 +218,13 @@ export default async function ReportPage({ params }: Params) {
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">{actionLabel}</p>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
-                <p className="panel-label">Score final</p>
-                <p className="mt-1 text-3xl font-semibold text-[#0B0F1A]">
-                  {aiInsight?.finalScore ?? "--"}/100
+                <p className="panel-label">Leitura geral</p>
+                <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
+                  {decisionEngine?.decision === "PARTICIPATE"
+                    ? "Cenário favorável"
+                    : decisionEngine?.decision === "CAUTION"
+                      ? "Pede atenção"
+                      : "Não parece bom agora"}
                 </p>
               </div>
             </div>
@@ -265,14 +282,14 @@ export default async function ReportPage({ params }: Params) {
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-white p-3">
-                  <p className="panel-label">Detalhamento do score</p>
+                  <p className="panel-label">Detalhes comerciais</p>
                   <div className="mt-2">
                     <ScoreBreakdown breakdown={aiInsight?.scoreBreakdown} />
                   </div>
                 </div>
                 {extractedSignals ? (
                   <div className="rounded-xl border border-border bg-white p-3 lg:col-span-2">
-                    <p className="panel-label">Sinais extraídos (interno)</p>
+                    <p className="panel-label">Pontos encontrados</p>
                     <div className="mt-2 grid gap-2 text-sm text-[#0B0F1A] sm:grid-cols-3">
                       <p>
                         <span className="font-semibold">Complexidade técnica:</span>{" "}

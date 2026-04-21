@@ -46,18 +46,18 @@ const quickPromptsByMode: Record<
 
 function providerLabel(provider: AnalysisAssistantHistoryItem["provider"]) {
   if (provider === "ollama") {
-    return "IA local (Ollama)";
+    return "Assistente local";
   }
 
   if (provider === "gemini") {
-    return "Gemini API";
+    return "Assistente";
   }
 
   if (provider === "groq") {
-    return "Groq API";
+    return "Assistente";
   }
 
-  return "Deterministica";
+  return "Leitura estruturada";
 }
 
 function modeLabel(mode: AnalysisAssistantMode) {
@@ -585,8 +585,7 @@ export function AnalysisAssistantPanel({
                 <p>Modo: {modeLabel(selectedEntry.mode)}</p>
                 <p>Origem: {providerLabel(selectedEntry.provider)}</p>
                 <p>
-                  {selectedEntry.model ? `Modelo ${selectedEntry.model}` : "Sem modelo IA"} -{" "}
-                  {formatDateTime(selectedEntry.generatedAt)}
+                  Atualizado em {formatDateTime(selectedEntry.generatedAt)}
                 </p>
               </div>
             </div>

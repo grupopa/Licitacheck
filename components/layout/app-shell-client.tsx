@@ -30,27 +30,27 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/radar") {
     return {};
   }
-  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitacao" };
-  if (pathname === "/mapa") return { title: "Mapa de licitacoes" };
-  if (pathname === "/monitoring") return { title: "Monitoramento hibrido" };
-  if (pathname === "/analyses") return { title: "Analises" };
+  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
+  if (pathname === "/mapa") return { title: "Mapa de licitações" };
+  if (pathname === "/monitoring") return { title: "Monitoramento" };
+  if (pathname === "/analyses") return { title: "Análises" };
   if (pathname === "/analyses/new") return { title: "Concorrentes" };
-  if (pathname.startsWith("/analyses/")) return { title: "Analise de concorrente" };
-  if (pathname === "/opportunities/new") return { title: "Nova licitacao" };
+  if (pathname.startsWith("/analyses/")) return { title: "Análise de concorrente" };
+  if (pathname === "/opportunities/new") return { title: "Analisar edital" };
   if (pathname === "/opportunities/bidding" || pathname.startsWith("/opportunities/bidding/")) {
-    return { title: "Lances automaticos" };
+    return { title: "Lances automáticos" };
   }
   if (pathname === "/opportunities") return {};
-  if (pathname.startsWith("/opportunities/")) return { title: "Analise de licitacao" };
+  if (pathname.startsWith("/opportunities/")) return { title: "Análise da licitação" };
   if (pathname === "/ferramentas/habilitacao" || pathname.startsWith("/ferramentas/habilitacao/")) {
-    return { title: "Centro de habilitacao" };
+    return { title: "Habilitação" };
   }
   if (pathname === "/ferramentas" || pathname.startsWith("/ferramentas/")) {
-    return { title: "Ferramentas comerciais" };
+    return { title: "Ferramentas" };
   }
-  if (pathname === "/reports") return { title: "Relatorios" };
-  if (pathname === "/notifications") return { title: "Notificacoes" };
-  if (pathname === "/account") return { title: "Configuracoes" };
+  if (pathname === "/reports") return { title: "Relatórios" };
+  if (pathname === "/notifications") return { title: "Notificações" };
+  if (pathname === "/account") return { title: "Configurações" };
   if (pathname === "/admin") return { title: "Admin" };
   if (pathname.startsWith("/admin/")) return { title: "Admin" };
   return { title: "Workspace" };
@@ -76,7 +76,7 @@ export function AppShellClient({
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
-  const [theme, setTheme] = useState<WorkspaceTheme>("light");
+  const [theme, setTheme] = useState<WorkspaceTheme>("dark");
   const isPublic = !user || isPublicPath(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isDark = theme === "dark";

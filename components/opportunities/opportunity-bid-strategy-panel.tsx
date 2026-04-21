@@ -411,7 +411,7 @@ export function OpportunityBidStrategyPanel({ analysisId }: { analysisId: string
           {suggestion ? (
             <div className="rounded-xl border border-[#D7DEEA] bg-[#F8FAFC] p-3 dark:border-[#2B3A55] dark:bg-[#111C31]">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#64748B] dark:text-[#94A3B8]">
-                Sugerido pela IA
+                Sugestão do sistema
               </p>
               <div className="mt-2 grid gap-2 md:grid-cols-4">
                 <MiniStat

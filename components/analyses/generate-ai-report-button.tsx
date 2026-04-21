@@ -17,16 +17,16 @@ type GenerateAiReportButtonProps = {
 } & Omit<ButtonProps, "children" | "onClick">;
 
 const reportGenerationSteps = [
-  "Importando licitacao para o pipeline",
-  "Consolidando metadados e documentos",
-  "Gerando análise com IA",
-  "Finalizando e abrindo relatório"
+  "Abrindo a licitação no painel",
+  "Organizando documentos e dados",
+  "Identificando pontos importantes",
+  "Preparando a análise"
 ] as const;
 const reportGenerationTimeoutMs = 45_000;
 
 function toFriendlyAiError(rawMessage?: string | null) {
   if (!rawMessage?.trim()) {
-    return "Nao foi possivel gerar o relatorio com IA agora. Tente novamente em instantes.";
+    return "Não foi possível preparar a análise agora. Tente novamente em instantes.";
   }
 
   const normalized = rawMessage.toLowerCase();
@@ -37,7 +37,7 @@ function toFriendlyAiError(rawMessage?: string | null) {
     normalized.includes("verifique chave") ||
     normalized.includes("limite")
   ) {
-    return "A IA ficou temporariamente indisponivel. Tentamos novamente em seguida ou use o relatorio em modo de contingencia.";
+    return "O serviço ficou temporariamente indisponível. Tente novamente em instantes.";
   }
 
   return rawMessage;
@@ -45,8 +45,8 @@ function toFriendlyAiError(rawMessage?: string | null) {
 
 export function GenerateAiReportButton({
   analysisId,
-  idleLabel = "Gerar relatório IA",
-  pendingLabel = "Gerando relatório IA...",
+  idleLabel = "Atualizar análise",
+  pendingLabel = "Atualizando análise...",
   className,
   errorClassName,
   showProgressModal = true,
@@ -121,8 +121,8 @@ export function GenerateAiReportButton({
       } catch (fetchError) {
         setError(
           fetchError instanceof DOMException && fetchError.name === "AbortError"
-            ? "A IA demorou mais que o esperado. A análise foi mantida e você pode tentar gerar o relatório novamente."
-            : "Falha de comunicação ao gerar relatório IA."
+            ? "A análise demorou mais que o esperado. Você pode tentar novamente."
+            : "Falha de comunicação ao atualizar a análise."
         );
         if (showProgressModal) {
           setModalStatus("error");
@@ -141,18 +141,18 @@ export function GenerateAiReportButton({
           open={showModal}
           title={
             modalStatus === "running"
-              ? "Processando licitacao com IA"
+              ? "Analisando o edital..."
               : modalStatus === "success"
-                ? "Relatório pronto"
-                : "Falha ao processar esta licitacao"
+                ? "Análise pronta"
+                : "Falha ao analisar esta licitação"
           }
-          subtitle="Atualizando relatório desta licitacao."
+          subtitle="Atualizando a leitura desta licitação."
           steps={[...reportGenerationSteps]}
           activeStep={activeStep}
           status={modalStatus}
           progressPercent={Math.round(((activeStep + 1) / reportGenerationSteps.length) * 100)}
           errorMessage={error ?? "Não foi possível concluir a análise agora. Tente novamente."}
-          successMessage="Análise concluída com sucesso. Abrindo relatório..."
+          successMessage="Análise concluída. Abrindo a tela..."
           onClose={() => setShowModal(false)}
           zIndexClassName="z-[90]"
         />

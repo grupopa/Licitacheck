@@ -53,7 +53,7 @@ export function AppHeader({
         {hasPageHeading ? (
           <div className="min-w-0">
             <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
-              {pageEyebrow ?? "Operacao"}
+            {pageEyebrow ?? "Operação"}
             </p>
             <h1 className={cn("text-xl font-semibold", isDark ? "text-[#E2E8F0]" : "text-[#0B0F1A]")}>{pageTitle ?? "Workspace"}</h1>
             {pageDescription ? (
@@ -127,7 +127,7 @@ export function AppHeader({
           >
             <Link href="/opportunities/new">
               <Plus className="h-4 w-4" />
-              Nova licitacao
+              Nova licitação
             </Link>
           </Button>
 

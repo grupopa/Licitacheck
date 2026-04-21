@@ -59,13 +59,11 @@ const categoryOptions = Object.entries(DOCUMENT_CATEGORY_LABELS) as Array<
 export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
   return (
     <div className="space-y-6">
-      <Card className="surface-strong border-warning/20 bg-warning/5">
+      <Card className="rounded-2xl border border-amber-400/25 bg-amber-400/10">
         <CardContent className="p-5">
-          <p className="panel-label text-warning-foreground">Evidências oficiais</p>
-          <p className="mt-2 text-sm leading-6 text-slate-700">
-            Use a área <strong>Proposta / catálogo / evidências</strong> para anexar
-            PDF, print ou relatório exportado de diligências manuais como TCU, SICAF
-            e outras consultas externas.
+          <p className="panel-label text-amber-100">Evidências oficiais</p>
+          <p className="mt-2 text-sm leading-6 text-amber-100/85">
+            Anexe PDF, print ou relatório quando precisar guardar uma conferência manual.
           </p>
         </CardContent>
       </Card>
@@ -82,11 +80,11 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
         ))}
       </div>
 
-      <Card className="surface-strong">
+      <Card className="rounded-2xl border border-[#24324F] bg-[#0F172A]">
         <CardHeader className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="panel-label">Carga documental</p>
-            <CardTitle className="mt-2">Arquivos enviados</CardTitle>
+            <p className="panel-label">Documentos</p>
+            <CardTitle className="mt-2 text-[#F8FAFC]">Arquivos enviados</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -97,10 +95,10 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
               description="Envie edital, termo de referência, documentos de habilitação e, quando houver diligência manual, as evidências oficiais da consulta."
             />
           ) : (
-            <div className="overflow-hidden rounded-[30px] border border-border/80 bg-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]">
+            <div className="overflow-hidden rounded-2xl border border-[#24324F] bg-[#111C31]">
               <Table>
-                <TableHeader className="bg-slate-50/90">
-                  <TableRow className="hover:bg-slate-50/90">
+                <TableHeader className="bg-[#0B1220]">
+                  <TableRow className="hover:bg-[#0B1220]">
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Categoria</TableHead>
                     <TableHead>Extração</TableHead>
@@ -203,10 +201,10 @@ function UploadZone({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-[30px] border-2 border-dashed px-5 py-6 transition-all duration-200 ${
+      className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
           ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
-          : "border-border/80 bg-gradient-to-br from-white via-white to-secondary/35"
+          : "border-[#24324F] bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -219,16 +217,15 @@ function UploadZone({
         sendFiles(event.dataTransfer.files);
       }}
     >
-      <div className="absolute right-0 top-0 h-24 w-24 rounded-full bg-primary/5 blur-2xl" />
       <div className="relative flex items-start gap-4">
-        <div className="inline-flex h-14 w-14 items-center justify-center rounded-[22px] border border-primary/10 bg-primary/10">
+        <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
           <FileUp className="h-5 w-5 text-primary" />
         </div>
         <div className="flex-1">
           <p className="panel-label">Upload</p>
-          <h3 className="mt-2 text-xl font-semibold">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
-          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <h3 className="mt-2 text-xl font-semibold text-[#F8FAFC]">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-[#94A3B8]">
             Aceita PDF, DOCX e TXT
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -237,10 +234,14 @@ function UploadZone({
               onClick={() => inputRef.current?.click()}
               disabled={isPending}
             >
-              {isPending ? "Enviando..." : "Selecionar arquivos"}
+              {isPending ? "Analisando o edital..." : "Selecionar arquivos"}
             </Button>
           </div>
-          <p className="mt-2 text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
+          {isPending ? (
+            <p className="mt-3 text-sm text-blue-100">Identificando pontos importantes...</p>
+          ) : (
+            <p className="mt-2 text-xs text-[#94A3B8]">Ou arraste os arquivos para esta área.</p>
+          )}
           <input
             ref={inputRef}
             type="file"

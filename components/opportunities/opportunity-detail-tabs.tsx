@@ -12,7 +12,7 @@ import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCurrencyBRL, formatPercent } from "@/lib/format";
+import { formatCurrencyBRL } from "@/lib/format";
 import type {
   AnalysisDetailView,
   OpportunityFindingView,
@@ -140,7 +140,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                           }
                         />
                         <MiniInfo label="Amostras" value={String(insight.referenceCount)} />
-                        <MiniInfo label="Confianca" value={formatPercent(insight.confidence)} />
+                        <MiniInfo label="Leitura" value={humanConfidence(insight.confidence)} />
                       </div>
                       {insight.summary ? (
                         <p className="mt-3 text-sm leading-6 text-[#475467]">{insight.summary}</p>
@@ -158,14 +158,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               <div className="mt-3 space-y-2">
                 <InfoRow label="Status executivo" value={mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null)} />
                 <InfoRow label="Competicao" value={mapCompetitionLabel(opportunity?.competitionLevel ?? "MANUAL_REVIEW")} />
-                <InfoRow
-                  label="Score comercial"
-                  value={
-                    typeof opportunity?.commercialScore === "number"
-                      ? `${opportunity.commercialScore}/100`
-                      : "Aguardando consolidacao"
-                  }
-                />
+                <InfoRow label="Leitura comercial" value={mapCommercialScoreLabel(opportunity?.commercialScore ?? null)} />
                 <InfoRow
                   label="Valor estimado"
                   value={
@@ -296,7 +289,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
 
         <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente IA</h3>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente</h3>
             <p className="mt-1 text-sm text-[#475467]">
               Faca perguntas com contexto dos documentos para resposta objetiva de decisao.
             </p>
@@ -453,29 +446,61 @@ function mapCompetitionLabel(level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW")
   }
 
   if (level === "MEDIUM") {
-    return "Media";
+    return "Média";
   }
 
   if (level === "HIGH") {
     return "Alta";
   }
 
-  return "Revisao manual";
+  return "Vale conferir";
+}
+
+function humanConfidence(value: number | null | undefined) {
+  if (typeof value !== "number") {
+    return "Vale conferir";
+  }
+
+  if (value >= 0.75) {
+    return "Boa";
+  }
+
+  if (value >= 0.45) {
+    return "Vale conferir";
+  }
+
+  return "Baixa";
+}
+
+function mapCommercialScoreLabel(value: number | null) {
+  if (typeof value !== "number") {
+    return "Aguardando leitura";
+  }
+
+  if (value >= 75) {
+    return "Boa oportunidade";
+  }
+
+  if (value >= 45) {
+    return "Vale analisar";
+  }
+
+  return "Risco alto";
 }
 
 function mapExecutiveStatusLabel(
   status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null
 ) {
   if (status === "PRIORIZAR") {
-    return "Priorizar";
+    return "Boa oportunidade";
   }
 
   if (status === "ENTRAR_COM_CAUTELA") {
-    return "Entrar com cautela";
+    return "Vale analisar";
   }
 
   if (status === "NAO_PRIORIZAR") {
-    return "Nao priorizar";
+    return "Risco alto";
   }
 
   return "Aguardando leitura";

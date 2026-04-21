@@ -382,9 +382,11 @@ function PipelineOpportunityCard({
       ? summarizeOpportunityObject(analysis.procurementObject, 120)
       : null;
   const scoreLabel =
-    analysis.opportunityAssessment?.commercialScore != null
-      ? `${analysis.opportunityAssessment.commercialScore}/100`
-      : "Sem score";
+    decision.tone === "success"
+      ? "Boa oportunidade"
+      : decision.tone === "warning"
+        ? "Vale analisar"
+        : "Risco alto";
   const showInternalStatus = analysis.status !== "OPEN";
   const showApprove = analysis.stage !== "APROVADA";
   const showReject = analysis.stage !== "DESCARTADA";
@@ -463,7 +465,7 @@ function PipelineOpportunityCard({
         <div className={cn("mt-3 rounded-xl border px-3 py-2", accent.panel)}>
           <div className="flex items-center justify-between gap-2">
             <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em]", accent.eyebrow)}>
-              Leitura comercial
+              Decisão
             </p>
             <span className={cn("text-xs font-semibold", accent.value)}>{scoreLabel}</span>
           </div>
@@ -536,7 +538,7 @@ function PipelineOpportunityCard({
 
           <GenerateAiReportButton
             analysisId={analysis.id}
-            idleLabel="Atualizar IA"
+            idleLabel="Atualizar análise"
             pendingLabel="Gerando..."
             variant="ghost"
             size="sm"
