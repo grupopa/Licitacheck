@@ -108,8 +108,8 @@ function decisionLabel(status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZ
 function decisionTone(decision: DecisionLabel) {
   if (decision === "ENTRAR") {
     return {
-      wrap: "border-emerald-200 bg-emerald-50",
-      text: "text-emerald-800",
+      wrap: "border-emerald-400/25 bg-emerald-400/10",
+      text: "text-emerald-300",
       pill: "bg-emerald-600 text-white",
       icon: CheckCircle2
     };
@@ -117,16 +117,16 @@ function decisionTone(decision: DecisionLabel) {
 
   if (decision === "ENTRAR COM RESSALVAS") {
     return {
-      wrap: "border-amber-200 bg-amber-50",
-      text: "text-amber-900",
+      wrap: "border-amber-400/25 bg-amber-400/10",
+      text: "text-amber-200",
       pill: "bg-amber-500 text-white",
       icon: AlertTriangle
     };
   }
 
   return {
-    wrap: "border-rose-200 bg-rose-50",
-    text: "text-rose-900",
+    wrap: "border-rose-400/25 bg-rose-400/10",
+    text: "text-rose-200",
     pill: "bg-rose-600 text-white",
     icon: ShieldAlert
   };
@@ -214,12 +214,12 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
-      <section className={`rounded-2xl border px-6 py-10 text-center shadow-sm sm:px-10 ${tone.wrap}`}>
+      <section className={`rounded-3xl border px-6 py-10 text-center shadow-[0_30px_100px_-60px_rgba(15,23,42,0.9)] sm:px-10 ${tone.wrap}`}>
         <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${tone.pill}`}>
           <Icon className="h-6 w-6" />
         </div>
         <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decision}</p>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-700 sm:text-lg">
+        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
           {decisionSummary(decision)}
         </p>
       </section>
@@ -241,19 +241,19 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
       </section>
 
       {blockers.length > 0 ? (
-        <section className="rounded-2xl border border-rose-200 bg-rose-50 p-6 shadow-sm">
+        <section className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-6 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-600 text-white">
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-rose-950">O que pode te impedir de entrar</h2>
-              <p className="text-sm text-rose-800">Leia esses pontos antes de avançar.</p>
+              <h2 className="text-xl font-bold text-rose-100">O que pode te impedir de entrar</h2>
+              <p className="text-sm text-rose-200/80">Leia esses pontos antes de avançar.</p>
             </div>
           </div>
           <ul className="mt-5 space-y-3">
             {blockers.map((item) => (
-              <li key={item} className="rounded-xl border border-rose-200 bg-white p-4 text-sm font-medium text-rose-950">
+              <li key={item} className="rounded-xl border border-rose-400/30 bg-[#111C31] p-4 text-sm font-medium text-rose-100">
                 {item}
               </li>
             ))}
@@ -261,8 +261,8 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Informações básicas</h2>
+      <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Informações básicas</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <BasicInfo
             className="sm:col-span-3"
@@ -304,18 +304,18 @@ function DecisionSection({
   empty: string;
 }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm">
       <div className="flex items-center gap-3">
         {icon}
-        <h2 className="text-xl font-bold text-slate-950">{title}</h2>
+        <h2 className="text-xl font-bold text-slate-50">{title}</h2>
       </div>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm leading-6 text-slate-500">{empty}</p>
+        <p className="mt-4 text-sm leading-6 text-slate-400">{empty}</p>
       ) : (
         <ul className="mt-5 space-y-3">
           {items.map((item) => (
-            <li key={item} className="flex gap-3 text-sm leading-6 text-slate-700">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-slate-400" />
+            <li key={item} className="flex gap-3 text-sm leading-6 text-slate-300">
+              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
               <span>{item}</span>
             </li>
           ))}
@@ -337,10 +337,10 @@ function BasicInfo({
   className?: string;
 }) {
   return (
-    <div className={`rounded-xl bg-slate-50 p-4 ${className ?? ""}`}>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 text-sm font-semibold text-slate-950">{value}</p>
-      {note ? <p className="mt-1 text-xs leading-5 text-slate-500">{note}</p> : null}
+    <div className={`rounded-xl border border-[#24324F] bg-[#111C31] p-4 ${className ?? ""}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-slate-50">{value}</p>
+      {note ? <p className="mt-1 text-xs leading-5 text-slate-400">{note}</p> : null}
     </div>
   );
 }

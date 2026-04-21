@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Sparkles, UploadCloud } from "lucide-react";
+import { FileText, Loader2, Sparkles, UploadCloud } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,28 +86,27 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
+      <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
               <p className="panel-label">Entrada estruturada</p>
-              <CardTitle className="mt-3 text-3xl md:text-[38px]">
+              <CardTitle className="mt-3 text-3xl text-[#F8FAFC] md:text-[38px]">
                 Envie o edital e inicie a leitura estruturada do processo
               </CardTitle>
-              <p className="mt-3 text-sm leading-7 text-muted-foreground md:text-[15px]">
-                Envie o edital e o termo de referencia. O sistema tenta identificar orgao,
-                numero do edital, data da sessao, objeto, itens, exigencias de habilitacao,
-                pontos de esclarecimento, impugnacao e historico de mercado automaticamente.
+              <p className="mt-3 text-sm leading-7 text-[#94A3B8] md:text-[15px]">
+                Envie o edital. A leitura organiza objeto, prazos, valores e pontos que
+                merecem atenção para você decidir mais rápido.
               </p>
             </div>
-            <div className="grid gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4 text-sm text-[#475467] lg:w-[340px]">
-              <div className="flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
+            <div className="grid gap-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4 text-sm text-[#CBD5E1] lg:w-[340px]">
+              <div className="flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#0B1220] px-4 py-3">
                 <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
-                <span>Preenchimento automatico do caso e leitura comercial logo na entrada.</span>
+                <span>A análise já abre focada em decisão.</span>
               </div>
-              <div className="flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#0B1220] px-4 py-3">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
-                <span>Os campos manuais ficam opcionais, apenas para ajuste fino se precisar.</span>
+                <span>Campos manuais são opcionais. Use só se quiser ajustar algo.</span>
               </div>
             </div>
           </div>
@@ -131,7 +130,7 @@ export function NewOpportunityWizard() {
             />
           </div>
 
-          <div className="rounded-lg border border-[#E5E7EB] bg-white p-5">
+          <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-4 text-left"
@@ -139,12 +138,12 @@ export function NewOpportunityWizard() {
             >
               <div>
                 <p className="panel-label">Revisao opcional</p>
-                <h3 className="mt-2 text-lg font-semibold">Ajustar dados manualmente se quiser</h3>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  Se voce nao preencher nada, vamos inferir orgao, edital, sessao e nome do caso a partir do documento.
+                <h3 className="mt-2 text-lg font-semibold text-[#F8FAFC]">Ajustar dados manualmente se quiser</h3>
+                <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+                  Se você não preencher nada, vamos usar o que aparecer no edital.
                 </p>
               </div>
-              <span className="rounded-full border border-[#E5E7EB] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+              <span className="rounded-full border border-[#24324F] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
                 {showAdvanced ? "Ocultar" : "Mostrar"}
               </span>
             </button>
@@ -154,35 +153,35 @@ export function NewOpportunityWizard() {
                 <Field label="Nome do caso">
                   <Input
                     value={formValues.caseName}
-                    placeholder="Ex.: Participacao em registro de precos para notebooks"
+                    placeholder="Ex.: participação em registro de preços para notebooks"
                     onChange={(event) => updateField("caseName", event.target.value)}
                   />
                 </Field>
-                <Field label="Orgao">
+                <Field label="Órgão">
                   <Input
                     value={formValues.agency}
-                    placeholder="Ex.: Tribunal de Justica do Para"
+                    placeholder="Ex.: Tribunal de Justiça do Pará"
                     onChange={(event) => updateField("agency", event.target.value)}
                   />
                 </Field>
-                <Field label="Numero do edital">
+                <Field label="Número do edital">
                   <Input
                     value={formValues.editalNumber}
                     placeholder="Ex.: PE 014/2026"
                     onChange={(event) => updateField("editalNumber", event.target.value)}
                   />
                 </Field>
-                <Field label="Data da sessao">
+                <Field label="Data da sessão">
                   <Input
                     type="datetime-local"
                     value={formValues.sessionDate}
                     onChange={(event) => updateField("sessionDate", event.target.value)}
                   />
                 </Field>
-                <Field label="Observacoes" className="md:col-span-2">
+                <Field label="Observações" className="md:col-span-2">
                   <Textarea
                     value={formValues.notes}
-                    placeholder="Ex.: dar peso maior para atestado tecnico, esclarecer prazo de entrega e comparar historico do PNCP."
+                    placeholder="Ex.: revisar atestado técnico, prazo de entrega e exigências que podem pesar na decisão."
                     onChange={(event) => updateField("notes", event.target.value)}
                   />
                 </Field>
@@ -202,17 +201,29 @@ export function NewOpportunityWizard() {
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-5 py-5 md:flex-row md:items-center md:justify-between">
+          {isPending ? (
+            <div className="rounded-2xl border border-blue-400/25 bg-blue-400/10 px-5 py-4">
+              <div className="flex items-center gap-3 text-sm font-semibold text-blue-100">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analisando o edital...
+              </div>
+              <p className="mt-2 text-sm text-blue-100/80">
+                Identificando pontos importantes para sua decisão.
+              </p>
+            </div>
+          ) : null}
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-[#24324F] bg-[#111C31] px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="panel-label">Resumo da entrada</p>
-              <p className="mt-2 text-sm leading-6 text-slate-700">
+              <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
                 {totalFiles > 0
-                  ? `${totalFiles} arquivo(s) selecionado(s). A leitura automatica vai criar o caso, subir os documentos e abrir a analise pronta para revisao.`
-                  : "Selecione edital e/ou termo de referencia para iniciar a leitura automatica."}
+                  ? `${totalFiles} arquivo(s) selecionado(s). Vamos abrir a análise pronta para revisão.`
+                  : "Selecione o edital para começar."}
               </p>
             </div>
             <Button onClick={submit} disabled={isPending || totalFiles === 0} className="min-w-[240px]">
-              {isPending ? "Montando leitura..." : "Gerar leitura automatica"}
+              {isPending ? "Analisando..." : "Analisar edital"}
             </Button>
           </div>
         </CardContent>
@@ -248,10 +259,10 @@ function UploadIntakeZone({
 
   return (
     <div
-      className={`rounded-lg border-2 border-dashed px-5 py-6 transition-colors duration-200 ${
+      className={`rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
-          ? "border-[#2563EB] bg-[#EFF6FF]"
-          : "border-[#D0D5DD] bg-[#F8FAFC]"
+          ? "border-[#60A5FA] bg-blue-400/10 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)]"
+          : "border-[#24324F] bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -266,20 +277,20 @@ function UploadIntakeZone({
     >
       <div className="space-y-4">
         <div className="flex items-start gap-4">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-lg border border-[#DBEAFE] bg-[#EFF6FF]">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/25 bg-blue-400/10">
             <UploadCloud className="h-5 w-5 text-primary" />
           </div>
           <div className="flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <p className="panel-label">Upload</p>
               {recommended ? (
-                <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-1 text-xs font-semibold text-[#2563EB]">
+                <span className="rounded-full border border-blue-400/25 bg-blue-400/10 px-3 py-1 text-xs font-semibold text-blue-200">
                   Recomendado
                 </span>
               ) : null}
             </div>
-            <h3 className="mt-2 text-xl font-semibold">{title}</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+            <h3 className="mt-2 text-xl font-semibold text-[#F8FAFC]">{title}</h3>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
           </div>
         </div>
 
@@ -288,7 +299,7 @@ function UploadIntakeZone({
             Selecionar arquivos
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Ou arraste os arquivos para esta área.</p>
+        <p className="text-xs text-[#94A3B8]">Ou arraste os arquivos para esta área.</p>
 
         <input
           ref={inputRef}
@@ -300,20 +311,20 @@ function UploadIntakeZone({
         />
 
         {files.length > 0 ? (
-          <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] px-4 py-4">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
               Arquivos selecionados
             </p>
-            <div className="mt-3 space-y-2 text-sm text-slate-700">
+            <div className="mt-3 space-y-2 text-sm text-[#CBD5E1]">
               {files.map((file) => (
-                <div key={`${file.name}-${file.size}`} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-[#24324F] bg-[#111C31] px-3 py-2">
                   {file.name}
                 </div>
               ))}
             </div>
           </div>
         ) : (
-          <p className="text-sm leading-6 text-muted-foreground">
+          <p className="text-sm leading-6 text-[#94A3B8]">
             Nenhum arquivo selecionado ainda.
           </p>
         )}
@@ -333,7 +344,7 @@ function Field({
 }) {
   return (
     <div className={`space-y-2 ${className ?? ""}`}>
-      <Label>{label}</Label>
+      <Label className="text-[#CBD5E1]">{label}</Label>
       {children}
     </div>
   );

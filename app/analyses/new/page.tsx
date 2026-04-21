@@ -19,14 +19,14 @@ export default async function NewAnalysisPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Análise avançada"
+        eyebrow="Concorrente"
         title="Analisar concorrente"
-        description="Informe os dados do processo e do concorrente para identificar riscos, inconsistências e viabilidade antes da disputa."
+        description="Informe o processo e o CNPJ para entender pontos de atenção antes da disputa."
       />
 
       <SectionCard
         title="Dados do caso"
-        subtitle="Preencha os dados essenciais para abrir a análise."
+        subtitle="Preencha só o essencial para começar."
       >
         <NewAnalysisWizard />
       </SectionCard>

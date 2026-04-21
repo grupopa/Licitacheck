@@ -2,7 +2,19 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ExternalLink, Loader2, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarClock,
+  DollarSign,
+  ExternalLink,
+  FileText,
+  Gavel,
+  Loader2,
+  MapPin,
+  ShieldCheck,
+  Sparkles
+} from "lucide-react";
 
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
@@ -75,10 +87,10 @@ const detailImportSteps: Array<{
   stage: Exclude<DetailImportStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Importando licitacao para o pipeline" },
-  { stage: "preparing", label: "Consolidando metadados e documentos" },
-  { stage: "generating", label: "Gerando analise com IA" },
-  { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
+  { stage: "importing", label: "Abrindo o edital no seu painel" },
+  { stage: "preparing", label: "Organizando documentos e dados" },
+  { stage: "generating", label: "Identificando pontos importantes" },
+  { stage: "finalizing", label: "Preparando sua análise" }
 ];
 const detailImportAiTimeoutMs = 45_000;
 
@@ -107,7 +119,7 @@ export function RadarOpportunityDetailPage() {
       if (!controlNumber) {
         if (active) {
           setItem(null);
-          setError("Numero de controle PNCP nao informado para abrir o detalhe.");
+          setError("Número de controle PNCP não informado para abrir o detalhe.");
         }
         return;
       }
@@ -139,7 +151,7 @@ export function RadarOpportunityDetailPage() {
             setError(
               payload?.error
                 ? `${payload.error} (HTTP ${result.status})`
-                : `Falha ao carregar detalhes desta licitacao. (HTTP ${result.status})`
+                : `Falha ao carregar os detalhes desta licitação. (HTTP ${result.status})`
             );
           }
           return;
@@ -151,7 +163,7 @@ export function RadarOpportunityDetailPage() {
       } catch {
         if (active) {
           setItem(null);
-          setError("Falha de comunicacao ao carregar o detalhe da licitacao.");
+          setError("Falha de comunicação ao carregar o detalhe da licitação.");
         }
       } finally {
         if (active) {
@@ -191,7 +203,7 @@ export function RadarOpportunityDetailPage() {
 
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setImportError(payload?.error ?? "Falha ao importar licitacao.");
+          setImportError(payload?.error ?? "Não foi possível salvar esta licitação.");
           setImportExperience((current) =>
             current
               ? {
@@ -248,11 +260,11 @@ export function RadarOpportunityDetailPage() {
         } catch (fetchError) {
           if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
             setImportError(
-              "A IA demorou mais que o esperado. A licitacao foi importada e voce pode gerar o relatorio novamente na tela de detalhes."
+              "A análise demorou mais que o esperado. A licitação foi salva e você pode tentar novamente na tela de detalhes."
             );
           } else {
             setImportError(
-              "Licitacao importada, mas houve falha de comunicacao ao gerar o relatorio IA."
+              "Licitação salva, mas houve falha ao preparar a análise."
             );
           }
           setImportExperience((current) =>
@@ -274,7 +286,7 @@ export function RadarOpportunityDetailPage() {
           const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
           setImportError(
             aiPayload?.error ??
-              "Licitacao importada, mas houve falha ao gerar o relatorio IA."
+              "Licitação salva, mas houve falha ao preparar a análise."
           );
           setImportExperience((current) =>
             current
@@ -309,7 +321,7 @@ export function RadarOpportunityDetailPage() {
         router.push(`/opportunities/${payload.analysisId}/report`);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicacao ao importar e gerar relatorio IA.");
+        setImportError("Falha de comunicação ao salvar e analisar a licitação.");
         setImportExperience((current) =>
           current
             ? {
@@ -335,142 +347,155 @@ export function RadarOpportunityDetailPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button type="button" variant="outline" className="gap-2" onClick={handleBack}>
           <ArrowLeft className="h-4 w-4" />
           Voltar para lista
         </Button>
         {controlNumber ? (
-          <p className="text-sm font-medium text-muted-foreground">Controle: {controlNumber}</p>
+          <p className="text-sm font-medium text-[#94A3B8]">Controle: {controlNumber}</p>
         ) : null}
       </div>
 
-      <Card className="surface-strong">
-        <CardHeader className="pb-3">
+      <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+        <CardHeader className="border-b border-[#24324F] pb-5">
           <p className="panel-label">Detalhe do edital</p>
-          <CardTitle className="mt-1 text-2xl">
-            {item ? formatRadarEditalTitle(item) : "Detalhe da licitacao"}
+          <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">
+            {item ? formatRadarEditalTitle(item) : "Detalhe da licitação"}
           </CardTitle>
           {item ? (
-            <p className="mt-1 text-base text-muted-foreground">{item.modality ?? "Modalidade nao informada"}</p>
+            <p className="mt-2 text-base text-[#94A3B8]">{item.modality ?? "Modalidade não informada"}</p>
           ) : null}
         </CardHeader>
 
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5 p-5">
           {isLoading ? (
-            <div className="workspace-note flex items-center gap-2">
+            <div className="flex items-center gap-2 rounded-2xl border border-blue-400/25 bg-blue-400/10 px-4 py-3 text-sm text-blue-100">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Carregando dados detalhados do edital...
+              Carregando os dados do edital...
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {error}
             </div>
           ) : null}
 
           {importError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               {importError}
             </div>
           ) : null}
 
           {item ? (
             <>
-              <p className="text-base font-semibold text-slate-900">{item.agency}</p>
+              <section className="grid gap-4 lg:grid-cols-[1fr_360px]">
+                <InfoPanel
+                  icon={FileText}
+                  title="Objeto"
+                  description={item.objectSummary || "Objeto não informado no retorno público."}
+                />
+                <div className="grid gap-3">
+                  <MiniMeta icon={Gavel} label="Órgão" value={item.agency} />
+                  <MiniMeta icon={MapPin} label="Local" value={formatLocation(item.city, item.uf)} />
+                  <MiniMeta icon={DollarSign} label="Valor estimado" value={formatCurrency(item.estimatedValue)} highlight />
+                </div>
+              </section>
 
-              <p className="whitespace-pre-wrap text-base leading-7 text-slate-700">
-                {item.objectSummary || "Objeto nao informado no retorno publico."}
-              </p>
+              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <MiniMeta icon={CalendarClock} label="Abertura" value={formatCompactDate(item.openingAt)} />
+                <MiniMeta icon={CalendarClock} label="Encerramento" value={formatCompactDate(item.closingAt)} />
+                <MiniMeta icon={CalendarClock} label="Publicação" value={formatCompactDate(item.publishedAt)} />
+                <MiniMeta icon={ShieldCheck} label="Situação" value={item.status ?? "Não informado"} />
+              </section>
 
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <MiniMeta label="Local" value={formatLocation(item.city, item.uf)} />
-                <MiniMeta label="Abertura" value={formatCompactDate(item.openingAt)} />
-                <MiniMeta label="Encerramento" value={formatCompactDate(item.closingAt)} />
-                <MiniMeta label="Publicacao" value={formatCompactDate(item.publishedAt)} />
-                <MiniMeta label="Valor" value={formatCurrency(item.estimatedValue)} />
-                <MiniMeta label="Status" value={item.status ?? "Nao informado"} />
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                <MiniMeta label="Itens" value={formatInteger(item.summary.itemsCount)} />
+              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <MiniMeta icon={FileText} label="Itens" value={formatInteger(item.summary.itemsCount)} />
                 <MiniMeta
-                  label="Valor total dos itens"
+                  icon={DollarSign}
+                  label="Total dos itens"
                   value={formatCurrency(item.summary.totalEstimatedItemsValue)}
+                  highlight
                 />
                 <MiniMeta
-                  label="Itens com resultado"
+                  icon={ShieldCheck}
+                  label="Com resultado"
                   value={formatInteger(item.summary.itemsWithPublishedResult)}
                 />
                 <MiniMeta
-                  label="Referencia unitaria media"
+                  icon={DollarSign}
+                  label="Média unitária"
                   value={formatCurrency(item.summary.averageReferenceUnitValue)}
                 />
-              </div>
+              </section>
 
               {item.warnings.length > 0 ? (
-                <div className="space-y-1 rounded-[12px] border border-amber-300/70 bg-amber-50 px-3 py-2">
+                <div className="space-y-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
+                    <AlertTriangle className="h-4 w-4" />
+                    Riscos
+                  </div>
                   {item.warnings.map((warning) => (
-                    <p key={warning} className="text-sm text-amber-800">
+                    <p key={warning} className="text-sm text-amber-100/85">
                       {warning}
                     </p>
                   ))}
                 </div>
               ) : null}
 
-              <div className="rounded-[14px] border border-border/70 bg-secondary/15 px-3 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] px-4 py-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
                   Controle PNCP
                 </p>
-                <p className="mt-1 break-all text-base text-slate-800">{item.numeroControlePncp}</p>
+                <p className="mt-1 break-all text-base text-[#E2E8F0]">{item.numeroControlePncp}</p>
               </div>
 
-              <section className="space-y-2 rounded-[14px] border border-border/70 bg-white/80 p-3">
+              <section className="space-y-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">Itens e valores de referencia</h3>
-                  <p className="text-sm text-muted-foreground">{item.items.length} item(ns)</p>
+                  <h3 className="text-base font-semibold text-[#F8FAFC]">Valores</h3>
+                  <p className="text-sm text-[#94A3B8]">{item.items.length} item(ns)</p>
                 </div>
                 {item.items.length > 0 ? (
-                  <div className="overflow-x-auto rounded-[12px] border border-border/70">
+                  <div className="overflow-x-auto rounded-2xl border border-[#24324F]">
                     <table className="min-w-[980px] text-left text-sm">
-                      <thead className="bg-secondary/20 text-xs uppercase tracking-[0.08em] text-muted-foreground">
+                      <thead className="bg-[#0B1220] text-xs uppercase tracking-[0.08em] text-[#94A3B8]">
                         <tr>
                           <th className="px-2 py-2">Item</th>
-                          <th className="px-2 py-2">Descricao</th>
+                          <th className="px-2 py-2">Descrição</th>
                           <th className="px-2 py-2">Qtd</th>
                           <th className="px-2 py-2">Unidade</th>
                           <th className="px-2 py-2">Valor unit.</th>
                           <th className="px-2 py-2">Valor total</th>
-                          <th className="px-2 py-2">Referencia</th>
+                          <th className="px-2 py-2">Referência</th>
                         </tr>
                       </thead>
                       <tbody>
                         {item.items.map((entry, index) => (
-                          <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-border/70 align-top">
-                            <td className="px-2 py-2 font-medium text-slate-800">
+                          <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-[#24324F] align-top">
+                            <td className="px-2 py-2 font-medium text-[#E2E8F0]">
                               {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
                             </td>
-                            <td className="px-2 py-2 text-slate-700">
+                            <td className="px-2 py-2 text-[#CBD5E1]">
                               <p className="line-clamp-2 max-w-[440px]">{entry.description}</p>
                               {entry.additionalInfo ? (
-                                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                                <p className="mt-1 line-clamp-2 text-xs text-[#94A3B8]">
                                   {entry.additionalInfo}
                                 </p>
                               ) : null}
                             </td>
-                            <td className="px-2 py-2 text-slate-700">
+                            <td className="px-2 py-2 text-[#CBD5E1]">
                               {formatDecimal(entry.quantity)}
                             </td>
-                            <td className="px-2 py-2 text-slate-700">{entry.unit ?? "-"}</td>
-                            <td className="px-2 py-2 text-slate-700">
+                            <td className="px-2 py-2 text-[#CBD5E1]">{entry.unit ?? "-"}</td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">
                               {formatCurrency(entry.estimatedUnitValue)}
                             </td>
-                            <td className="px-2 py-2 text-slate-700">
+                            <td className="px-2 py-2 text-[#CBD5E1]">
                               {formatCurrency(entry.estimatedTotalValue)}
                             </td>
-                            <td className="px-2 py-2 text-slate-700">
+                            <td className="px-2 py-2 text-[#CBD5E1]">
                               {formatReference(entry.reference)}
                             </td>
                           </tr>
@@ -479,26 +504,26 @@ export function RadarOpportunityDetailPage() {
                     </table>
                   </div>
                 ) : (
-                  <div className="rounded-[10px] border border-border/70 bg-secondary/15 px-3 py-2 text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#94A3B8]">
                     Nenhum item estruturado foi retornado pelo PNCP para este processo.
                   </div>
                 )}
               </section>
 
-              <section className="space-y-2 rounded-[14px] border border-border/70 bg-white/80 p-3">
+              <section className="space-y-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-slate-900">Downloads oficiais do edital</h3>
-                  <p className="text-sm text-muted-foreground">{item.documents.length} arquivo(s)</p>
+                  <h3 className="text-base font-semibold text-[#F8FAFC]">Habilitação e arquivos</h3>
+                  <p className="text-sm text-[#94A3B8]">{item.documents.length} arquivo(s)</p>
                 </div>
                 {item.documents.length > 0 ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {item.documents.map((document) => (
                       <div
                         key={document.url}
-                        className="rounded-[10px] border border-border/70 bg-secondary/10 px-3 py-2 text-sm text-slate-800"
+                        className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#CBD5E1]"
                       >
                         <p className="font-medium line-clamp-1">{document.title}</p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
+                        <p className="mt-0.5 text-xs text-[#94A3B8]">
                           {document.type ?? "Documento"}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -506,7 +531,7 @@ export function RadarOpportunityDetailPage() {
                             href={document.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="rounded-md border border-border/70 bg-white px-2 py-1 text-xs font-medium hover:bg-secondary/20"
+                            className="rounded-md border border-[#24324F] bg-[#111C31] px-2 py-1 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
                           >
                             Abrir
                           </a>
@@ -515,7 +540,7 @@ export function RadarOpportunityDetailPage() {
                             target="_blank"
                             rel="noreferrer"
                             download
-                            className="rounded-md border border-border/70 bg-white px-2 py-1 text-xs font-medium hover:bg-secondary/20"
+                            className="rounded-md border border-[#24324F] bg-[#111C31] px-2 py-1 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
                           >
                             Baixar
                           </a>
@@ -524,7 +549,7 @@ export function RadarOpportunityDetailPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="rounded-[10px] border border-border/70 bg-secondary/15 px-3 py-2 text-sm text-muted-foreground">
+                  <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#94A3B8]">
                     Nenhum link publico de arquivo foi retornado pelo PNCP para este edital.
                   </div>
                 )}
@@ -555,7 +580,7 @@ export function RadarOpportunityDetailPage() {
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  Gerar IA
+                  Ver análise
                 </Button>
               </div>
             </>
@@ -567,10 +592,10 @@ export function RadarOpportunityDetailPage() {
           open
           title={
             importExperience.stage === "error"
-              ? "Falha ao processar esta licitacao"
+              ? "Falha ao analisar esta licitação"
               : importExperience.stage === "success"
-                ? "Relatorio pronto"
-                : "Processando licitacao com IA"
+                ? "Análise pronta"
+                : "Analisando o edital..."
           }
           subtitle={importExperience.title}
           steps={detailImportSteps.map((step) => step.label)}
@@ -583,8 +608,8 @@ export function RadarOpportunityDetailPage() {
                 : "running"
           }
           progressPercent={resolveDetailImportProgress(importExperience.stage)}
-          errorMessage={importError ?? "Nao foi possivel concluir a analise agora. Tente novamente."}
-          successMessage="Analise concluida com sucesso. Abrindo relatorio..."
+          errorMessage={importError ?? "Não foi possível concluir a análise agora. Tente novamente."}
+          successMessage="Análise concluída. Abrindo a tela..."
           onClose={() => setImportExperience(null)}
           zIndexClassName="z-[90]"
         />
@@ -593,13 +618,50 @@ export function RadarOpportunityDetailPage() {
   );
 }
 
-function MiniMeta({ label, value }: { label: string; value: string }) {
+function InfoPanel({
+  icon: Icon,
+  title,
+  description
+}: {
+  icon: typeof FileText;
+  title: string;
+  description: string;
+}) {
   return (
-    <div className="rounded-[12px] border border-border/70 bg-secondary/25 px-2.5 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-        {label}
+    <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+      <div className="flex items-center gap-2 text-[#93C5FD]">
+        <Icon className="h-4 w-4" />
+        <h3 className="text-base font-semibold text-[#F8FAFC]">{title}</h3>
+      </div>
+      <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#CBD5E1]">
+        {description}
       </p>
-      <p className="mt-1 line-clamp-1 break-all text-base text-slate-800">{value}</p>
+    </section>
+  );
+}
+
+function MiniMeta({
+  icon: Icon,
+  label,
+  value,
+  highlight = false
+}: {
+  icon: typeof FileText;
+  label: string;
+  value: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#24324F] bg-[#111C31] px-3 py-3">
+      <div className="flex items-center gap-2">
+        <Icon className={highlight ? "h-4 w-4 text-emerald-300" : "h-4 w-4 text-[#94A3B8]"} />
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+        {label}
+        </p>
+      </div>
+      <p className={highlight ? "mt-2 line-clamp-1 break-all text-base font-semibold text-emerald-300" : "mt-2 line-clamp-1 break-all text-base text-[#E2E8F0]"}>
+        {value}
+      </p>
     </div>
   );
 }

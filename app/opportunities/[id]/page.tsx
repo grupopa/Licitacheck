@@ -43,7 +43,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Análise evidenciada"
+        eyebrow="Decisão"
         title={buildOpportunityHeaderTitle({
           caseName: analysis.caseName,
           editalNumber: analysis.editalNumber,
@@ -55,7 +55,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
           <Button asChild variant="outline" className="border-[#E5E7EB]">
             <Link href="/opportunities" className="gap-2">
               <ArrowLeft className="h-4 w-4" />
-              Voltar ao pipeline
+              Voltar
             </Link>
           </Button>
         }

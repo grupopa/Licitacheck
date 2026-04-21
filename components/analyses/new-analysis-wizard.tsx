@@ -164,19 +164,19 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
+    <Card className="rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
               Fluxo guiado
             </p>
-            <CardTitle className="mt-2 text-3xl">{steps[stepIndex].title}</CardTitle>
-            <CardDescription className="mt-2">
+            <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">{steps[stepIndex].title}</CardTitle>
+            <CardDescription className="mt-2 text-[#94A3B8]">
               {steps[stepIndex].description}
             </CardDescription>
           </div>
-          <div className="hidden rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-sm font-semibold text-[#0B0F1A] md:block">
+          <div className="hidden rounded-xl border border-[#24324F] bg-[#111C31] px-4 py-3 text-sm font-semibold text-[#E2E8F0] md:block">
             Etapa {stepIndex + 1} de {steps.length}
           </div>
         </div>
@@ -188,17 +188,17 @@ export function NewAnalysisWizard() {
                 key={step.id}
                 className={`rounded-lg border px-4 py-3 text-sm ${
                   index === stepIndex
-                    ? "border-[#93C5FD] bg-[#EFF6FF]"
+                    ? "border-[#60A5FA] bg-blue-400/10 text-blue-100"
                     : index < stepIndex
-                      ? "border-[#A7F3D0] bg-[#ECFDF3]"
-                      : "border-[#E5E7EB] bg-white"
+                      ? "border-[#34D399] bg-emerald-400/10 text-emerald-100"
+                      : "border-[#24324F] bg-[#111C31] text-[#CBD5E1]"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold">
                   {index < stepIndex ? (
                     <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0B0F1A] text-[10px] text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2563EB] text-[10px] text-white">
                       {index + 1}
                     </span>
                   )}
@@ -229,7 +229,7 @@ export function NewAnalysisWizard() {
                 error={form.formState.errors.caseName?.message}
               >
                 <Input
-                  placeholder="Ex.: Revisão de habilitação do vencedor"
+                  placeholder="Ex.: revisão de habilitação do vencedor"
                   {...form.register("caseName")}
                 />
               </Field>
@@ -272,13 +272,12 @@ export function NewAnalysisWizard() {
                   }}
                 />
               </Field>
-              <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
                   O que acontece depois
                 </p>
-                <p className="mt-3 text-sm text-slate-700">
-                  O sistema consulta dados cadastrais mockados, verifica sinais em PNCP,
-                  CEIS/CNEP, TCU e SICAF e prepara o caso para upload documental.
+                <p className="mt-3 text-sm leading-6 text-[#CBD5E1]">
+                  Vamos organizar o caso e destacar pontos que merecem conferência.
                 </p>
               </div>
             </div>
@@ -291,7 +290,7 @@ export function NewAnalysisWizard() {
                   placeholder="Descreva o contexto, suspeitas iniciais ou pontos prioritários."
                   {...form.register("notes")}
                 />
-                <label className="mt-3 inline-flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#334155]">
+                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#111C31] px-3 py-2 text-sm text-[#CBD5E1]">
                   <input
                     type="checkbox"
                     checked={finalReviewConfirmed}
@@ -304,12 +303,12 @@ export function NewAnalysisWizard() {
                     className="mt-1 h-4 w-4 rounded border-[#CBD5E1]"
                   />
                   <span>
-                    Confirmo que revisei os dados e desejo criar esta analise.
+                    Confirmo que revisei os dados e desejo criar esta análise.
                   </span>
                 </label>
               </Field>
-              <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
                   Resumo
                 </p>
                 <dl className="mt-4 space-y-3 text-sm">
@@ -330,12 +329,12 @@ export function NewAnalysisWizard() {
           ) : null}
 
           {submissionError ? (
-            <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
+            <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               {submissionError}
             </div>
           ) : null}
 
-          <div className="flex flex-col justify-between gap-3 border-t border-[#E5E7EB] pt-6 md:flex-row">
+          <div className="flex flex-col justify-between gap-3 border-t border-[#24324F] pt-6 md:flex-row">
             <Button
               type="button"
               variant="outline"
@@ -386,7 +385,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label className="text-[#CBD5E1]">{label}</Label>
       {children}
       {error ? <p className="text-sm text-destructive">{error}</p> : null}
     </div>
@@ -396,10 +395,10 @@ function Field({
 function SummaryItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="grid gap-1">
-      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+      <dt className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
         {label}
       </dt>
-      <dd className="font-medium text-slate-800">{value}</dd>
+      <dd className="font-medium text-[#E2E8F0]">{value}</dd>
     </div>
   );
 }

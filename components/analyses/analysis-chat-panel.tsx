@@ -460,18 +460,18 @@ function extractionStatusClass(status: ChatContextDocumentView["extractionStatus
 function providerLabel(provider: string) {
   const normalized = String(provider || "").trim().toLowerCase();
   if (normalized === "openai") {
-    return "OpenAI (IA)";
+    return "Assistente";
   }
   if (normalized === "groq") {
-    return "Groq (IA)";
+    return "Assistente";
   }
   if (normalized === "gemini") {
-    return "Gemini (IA)";
+    return "Assistente";
   }
   if (normalized === "ollama") {
-    return "Ollama local (IA)";
+    return "Assistente local";
   }
-  return "Deterministico (sem IA externa)";
+  return "Leitura estruturada";
 }
 
 function providerClass(provider: string) {

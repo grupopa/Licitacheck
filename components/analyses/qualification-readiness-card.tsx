@@ -1,6 +1,6 @@
 import { AlertTriangle, CheckCircle2, Clock3, ShieldAlert } from "lucide-react";
 
-import { RiskIndicator, ScoreBadge } from "@/components/workspace/ops-components";
+import { RiskIndicator } from "@/components/workspace/ops-components";
 import type { QualificationReadinessSummary } from "@/server/services/compliance/qualification-center-service";
 
 function resolveRiskLevel(level: QualificationReadinessSummary["level"]) {
@@ -22,45 +22,48 @@ export function QualificationReadinessCard({
 }) {
   if (!readiness) {
     return (
-      <section className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 dark:border-[#24324F] dark:bg-[#0F172A]">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
-          Prontidao documental
+          Documentos
         </p>
         <p className="mt-2 text-sm text-[#475467]">
-          Aguardando extracao de requisitos para calcular prontidao de habilitacao.
+          Envie os documentos para facilitar a conferência antes da disputa.
         </p>
       </section>
     );
   }
 
   return (
-    <section className="space-y-3 rounded-xl border border-[#E5E7EB] bg-white p-4">
+    <section className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 dark:border-[#24324F] dark:bg-[#0F172A]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
-            Prontidao documental
+            Documentos
           </p>
           <p className="mt-1 text-sm text-[#475467]">
-            Status da habilitacao da empresa para este edital.
+            Um lembrete simples para revisar a pasta antes de entrar.
           </p>
         </div>
         <RiskIndicator
           level={resolveRiskLevel(readiness.level)}
           label={
             readiness.level === "OK"
-              ? "Pronto para habilitacao"
+              ? "Pasta em boa forma"
               : readiness.level === "CRITICO"
-                ? "Pendencias criticas"
-                : "Revisao recomendada"
+                ? "Confira com atenção"
+                : "Vale revisar"
           }
         />
       </div>
 
-      <ScoreBadge
-        score={readiness.readinessScore}
-        label="Score de prontidao"
-        semanticLabel={`${readiness.okCount}/${readiness.requiredCount} requisitos aptos`}
-      />
+      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3 dark:border-[#24324F] dark:bg-[#111C31]">
+        <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+          {readiness.okCount} de {readiness.requiredCount} itens parecem em ordem.
+        </p>
+        <p className="mt-1 text-xs leading-5 text-[#64748B] dark:text-[#94A3B8]">
+          Antes da disputa, confira validade e exigências específicas do edital.
+        </p>
+      </div>
 
       <div className="grid gap-2 sm:grid-cols-2">
         <MiniLine
@@ -77,13 +80,13 @@ export function QualificationReadinessCard({
         />
         <MiniLine
           icon={ShieldAlert}
-          label="Vencidos"
+          label="Vencimento"
           value={String(readiness.expiredCount)}
           tone="text-[#B91C1C]"
         />
         <MiniLine
           icon={AlertTriangle}
-          label="Faltantes"
+          label="Conferir"
           value={String(readiness.missingCount)}
           tone="text-[#B91C1C]"
         />
@@ -92,7 +95,7 @@ export function QualificationReadinessCard({
       {readiness.missingCategories.length > 0 ? (
         <div className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#B91C1C]">
-            Faltando no pacote
+            Vale conferir
           </p>
           <p className="mt-1 text-sm text-[#991B1B]">
             {readiness.missingCategories.slice(0, 3).join(", ")}

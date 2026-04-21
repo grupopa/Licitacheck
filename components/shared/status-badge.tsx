@@ -55,12 +55,12 @@ const config: Record<
     icon: AlertTriangle
   },
   LOW: {
-    label: "Risco baixo",
+    label: "Boa oportunidade",
     className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
     icon: CheckCircle2
   },
   MEDIUM: {
-    label: "Risco medio",
+    label: "Vale analisar",
     className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
     icon: AlertTriangle
   },
@@ -75,12 +75,12 @@ const config: Record<
     icon: CheckCircle2
   },
   ALERT: {
-    label: "Atencao",
+    label: "Vale analisar",
     className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
     icon: AlertTriangle
   },
   RESTRICTED: {
-    label: "Restricao",
+    label: "Risco alto",
     className: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
     icon: Ban
   },
