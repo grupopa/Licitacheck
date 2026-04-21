@@ -42,14 +42,20 @@ export type ParsedFieldKey =
   | "process_number"
   | "modality"
   | "main_object"
+  | "proposal_start"
   | "session_datetime"
   | "session_time"
   | "proposal_deadline"
   | "estimated_total_value"
-  | "judgment_criteria";
+  | "judgment_criteria"
+  | "dispute_mode"
+  | "platform"
+  | "exclusive_me_epp"
+  | "divided_items";
 
 export type ExtractedFieldCandidate = {
   field: ParsedFieldKey;
+  dateContextType?: "INICIO_PROPOSTAS" | "FIM_PROPOSTAS" | "DATA_SESSAO";
   normalizedValue: string | number | null;
   displayValue: string;
   confidence: number;

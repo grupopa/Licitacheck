@@ -3,6 +3,35 @@ import { z } from "zod";
 
 import { finalDecisionV2Schema } from "@/lib/final-decision";
 
+export const editalStructuredAnalysisSchema = z.object({
+  resumo: z.object({
+    orgao: z.string().nullable(),
+    numero_edital: z.string().nullable(),
+    modalidade: z.string().nullable(),
+    objeto: z.string().nullable(),
+    valor_estimado: z.string().nullable(),
+    criterio_julgamento: z.string().nullable(),
+    modo_disputa: z.string().nullable(),
+    plataforma: z.string().nullable()
+  }),
+  execucao: z.string().min(1),
+  prazos: z.object({
+    data_inicio_propostas: z.string().nullable(),
+    data_fim_propostas: z.string().nullable(),
+    data_sessao: z.string().nullable()
+  }),
+  classificacao: z.object({
+    exclusivo_me_epp: z.string().nullable(),
+    dividido_itens: z.string().nullable()
+  }),
+  analise: z.object({
+    pontos_criticos: z.array(z.string()),
+    pontos_favoraveis: z.array(z.string()),
+    lacunas: z.array(z.string())
+  }),
+  decisao: finalDecisionV2Schema
+});
+
 export const aiReportInsightSchema = z.object({
   provider: z.enum(["ollama", "gemini", "groq", "openai"]),
   model: z.string().min(1),
@@ -11,6 +40,7 @@ export const aiReportInsightSchema = z.object({
   executiveHeadline: z.string().min(1).optional(),
   executiveSummary: z.string().min(1),
   fullReport: z.string().min(1).optional(),
+  structuredAnalysis: editalStructuredAnalysisSchema.optional(),
   finalDecision: finalDecisionV2Schema.optional(),
   difficultyLevel: z.enum(["BAIXO", "MEDIO", "ALTO"]).optional(),
   riskOutlook: z.string().min(1).optional(),
@@ -109,6 +139,7 @@ export const reportSnapshotSchema = z.object({
   opportunity: z
     .object({
       procurementObject: z.string().min(1),
+      structuredAnalysis: editalStructuredAnalysisSchema.optional(),
       procurementContext: z.string().nullable(),
       competitionLevel: z.enum(["LOW", "MEDIUM", "HIGH", "MANUAL_REVIEW"]),
       competitionSummary: z.string().min(1),

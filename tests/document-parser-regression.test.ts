@@ -45,6 +45,9 @@ const edital = structureFromPages([
   Recebimento de propostas ate 27/04/2026 as 18:00
   Criterio de julgamento: menor preco por item
   Valor total estimado: R$ 125.000,00
+  Modo de disputa: aberto e fechado
+  Plataforma: Compras.gov.br
+  Participação exclusiva para ME/EPP
   Item 1 aparelho tipo split valor unitario R$ 1.250,00
   `
 ]);
@@ -65,6 +68,52 @@ describe("document parser regressions", () => {
     expect(parsed.fields.session_datetime?.normalizedValue).toBe("2026-04-28T09:00");
     expect(parsed.fields.proposal_deadline?.normalizedValue).toBe("2026-04-27T18:00");
     expect(parsed.fields.session_datetime?.normalizedValue).not.toBe(parsed.fields.proposal_deadline?.normalizedValue);
+    expect(parsed.fields.dispute_mode?.normalizedValue).toBe("aberto e fechado");
+    expect(parsed.fields.platform?.normalizedValue).toContain("Compras.gov.br");
+    expect(parsed.fields.exclusive_me_epp?.normalizedValue).toBe("Sim");
+    expect(parsed.fields.divided_items?.normalizedValue).toBe("Sim");
+  });
+
+  it("classifies proposal start, proposal end and session date by context", () => {
+    const parsed = parseDocumentStructure({
+      documentId: "doc-real-date-context",
+      structure: structureFromPages([
+        `
+        PREGAO ELETRONICO N 12/2026
+        OBJETO: Contratacao de servicos de apoio operacional.
+        Inicio de recebimento de propostas: 22/04/2026 às 05:00
+        Fim de recebimento de propostas: 23/04/2026 às 23:59
+        Abertura da sessao publica: 24/04/2026 às 09:00
+        Valor total estimado: R$ 90.000,00
+        `
+      ])
+    });
+
+    expect(parsed.fields.proposal_start?.normalizedValue).toBe("2026-04-22T05:00");
+    expect(parsed.audit.proposal_start?.selectedCandidate?.dateContextType).toBe("INICIO_PROPOSTAS");
+    expect(parsed.fields.proposal_deadline?.normalizedValue).toBe("2026-04-23T23:59");
+    expect(parsed.audit.proposal_deadline?.selectedCandidate?.dateContextType).toBe("FIM_PROPOSTAS");
+    expect(parsed.fields.session_datetime?.normalizedValue).toBe("2026-04-24T09:00");
+    expect(parsed.audit.session_datetime?.selectedCandidate?.dateContextType).toBe("DATA_SESSAO");
+    expect(parsed.fields.session_datetime?.normalizedValue).not.toBe(parsed.fields.proposal_start?.normalizedValue);
+  });
+
+  it("never promotes proposal start to session when no session is present", () => {
+    const parsed = parseDocumentStructure({
+      documentId: "doc-no-session-start",
+      structure: structureFromPages([
+        `
+        PREGAO ELETRONICO N 13/2026
+        Inicio de recebimento de propostas: 22/04/2026 às 05:00
+        Data limite para envio de propostas: 23/04/2026 às 18:00
+        Valor total estimado: R$ 40.000,00
+        `
+      ])
+    });
+
+    expect(parsed.fields.proposal_start?.normalizedValue).toBe("2026-04-22T05:00");
+    expect(parsed.fields.proposal_deadline?.normalizedValue).toBe("2026-04-23T18:00");
+    expect(parsed.fields.session_datetime?.status).toBe("missing");
   });
 
   it("distinguishes total estimated value from unit price", () => {

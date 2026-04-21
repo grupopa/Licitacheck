@@ -11,6 +11,7 @@ import {
   buildOpportunitySectionAnalyses
 } from "@/server/services/opportunity/opportunity-document-intelligence";
 import type { AnalysisDetail } from "@/types/domain";
+import type { ParsedDocument, ParsedFieldKey } from "@/server/services/parser/types";
 
 const warningMissingRequiredDocument = "Missing required document.";
 const warningNoMatchingUpload =
@@ -166,6 +167,16 @@ function formatBrlFromCents(value: number | null | undefined) {
   return brlFormatter.format(value / 100);
 }
 
+function latestParsedDocument(analysis: AnalysisDetail): ParsedDocument | null {
+  const value = analysis.editalParsedDocuments?.[0]?.parsedDocumentJson;
+  return value && typeof value === "object" ? (value as ParsedDocument) : null;
+}
+
+function parsedDisplay(parsedDocument: ParsedDocument | null, key: ParsedFieldKey) {
+  const field = parsedDocument?.fields[key];
+  return field?.status === "extracted" && field.displayValue ? field.displayValue : null;
+}
+
 function buildFinalDecision(input: {
   analysis: AnalysisDetail;
   estimatedTotalValueLabel: string | null;
@@ -283,6 +294,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
 
   if (analysis.kind === "OPPORTUNITY_SCOUT") {
     const opportunity = analysis.opportunityAssessment;
+    const parsedDocument = latestParsedDocument(analysis);
     const sourceText = buildOpportunitySourceText(analysis);
     const clarificationTitles = opportunity
       ? readFindingTitles(opportunity.clarificationPoints)
@@ -338,7 +350,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     const estimatedTotalValueLabel = opportunity
       ? formatBrlFromCents(opportunity.estimatedTotalValueCents)
       : null;
-    const finalDecision = buildFinalDecision({
+    let finalDecision = buildFinalDecision({
       analysis,
       estimatedTotalValueLabel,
       clarificationTitles,
@@ -346,6 +358,74 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       pricingHighlights,
       objectRisks: objectDiagnostics?.risks ?? []
     });
+    const missingDecisionData = parsedDocument
+      ? uniqueDecisionItems(
+          [
+            !parsedDisplay(parsedDocument, "main_object") ? "objeto" : null,
+            !parsedDisplay(parsedDocument, "estimated_total_value") ? "valor estimado" : null,
+            !parsedDisplay(parsedDocument, "session_datetime") &&
+            !parsedDisplay(parsedDocument, "proposal_deadline")
+              ? "sessão ou fim de propostas"
+              : null
+          ],
+          3
+        )
+      : [];
+
+    if (missingDecisionData.length > 0) {
+      finalDecision = {
+        ...finalDecision,
+        decision: "DESCARTAR",
+        summary: `Decisão bloqueada por dados essenciais ausentes: ${missingDecisionData.join(", ")}.`,
+        attentionPoints: uniqueDecisionItems(
+          [
+            ...finalDecision.attentionPoints,
+            ...missingDecisionData.map((item) => `Dado essencial não localizado: ${item}.`)
+          ],
+          8
+        )
+      };
+    }
+    const structuredAnalysis = {
+      resumo: {
+        orgao: parsedDisplay(parsedDocument, "organ") ?? analysis.agency ?? null,
+        numero_edital: parsedDisplay(parsedDocument, "notice_number") ?? analysis.editalNumber ?? null,
+        modalidade: parsedDisplay(parsedDocument, "modality"),
+        objeto: parsedDisplay(parsedDocument, "main_object") ?? opportunity?.procurementObject ?? null,
+        valor_estimado: parsedDisplay(parsedDocument, "estimated_total_value") ?? estimatedTotalValueLabel,
+        criterio_julgamento: parsedDisplay(parsedDocument, "judgment_criteria"),
+        modo_disputa: parsedDisplay(parsedDocument, "dispute_mode"),
+        plataforma: parsedDisplay(parsedDocument, "platform")
+      },
+      execucao:
+        objectDiagnostics?.summary ??
+        opportunity?.procurementContext ??
+        "Dados de execução não localizados com clareza no edital.",
+      prazos: {
+        data_inicio_propostas: parsedDisplay(parsedDocument, "proposal_start"),
+        data_fim_propostas: parsedDisplay(parsedDocument, "proposal_deadline"),
+        data_sessao: parsedDisplay(parsedDocument, "session_datetime")
+      },
+      classificacao: {
+        exclusivo_me_epp: parsedDisplay(parsedDocument, "exclusive_me_epp"),
+        dividido_itens: parsedDisplay(parsedDocument, "divided_items")
+      },
+      analise: {
+        pontos_criticos: finalDecision.attentionPoints,
+        pontos_favoraveis: finalDecision.favorPoints,
+        lacunas: uniqueDecisionItems(
+          [
+            !parsedDisplay(parsedDocument, "session_datetime") ? "Data da sessão não localizada com clareza." : null,
+            !parsedDisplay(parsedDocument, "proposal_deadline") ? "Fim de recebimento de propostas não localizado com clareza." : null,
+            !parsedDisplay(parsedDocument, "estimated_total_value") ? "Valor estimado não localizado com clareza." : null,
+            !parsedDisplay(parsedDocument, "judgment_criteria") ? "Critério de julgamento não localizado com clareza." : null,
+            !parsedDisplay(parsedDocument, "platform") ? "Plataforma de disputa não localizada com clareza." : null
+          ],
+          6
+        )
+      },
+      decisao: finalDecision
+    };
     const summary = opportunity
       ? [
           opportunity.procurementObject
@@ -399,6 +479,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
         ? {
             procurementObject:
               opportunity.procurementObject ?? "Objeto nao estruturado com confianca suficiente.",
+            structuredAnalysis,
             procurementContext: opportunity.procurementContext ?? null,
             competitionLevel: opportunity.competitionLevel,
             competitionSummary:
@@ -432,6 +513,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           }
         : {
             procurementObject: "Objeto ainda nao estruturado",
+            structuredAnalysis,
             procurementContext: null,
             competitionLevel: "MANUAL_REVIEW",
             competitionSummary:

@@ -112,6 +112,7 @@ export default async function ReportPage({ params }: Params) {
     : null;
   const extractedSignals = aiInsight?.extractedSignals;
   const finalDecision = aiInsight?.finalDecision;
+  const structuredAnalysis = aiInsight?.structuredAnalysis;
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
@@ -189,6 +190,49 @@ export default async function ReportPage({ params }: Params) {
                 </p>
               </div>
             </div>
+
+            {structuredAnalysis ? (
+              <div className="grid gap-3 lg:grid-cols-2">
+                <div className="rounded-2xl border border-border bg-white p-4">
+                  <p className="panel-label">1. Resumo do edital</p>
+                  <div className="mt-2 grid gap-2 text-sm text-[#0B0F1A]">
+                    {Object.entries({
+                      "Órgão": structuredAnalysis.resumo.orgao,
+                      "Edital": structuredAnalysis.resumo.numero_edital,
+                      "Modalidade": structuredAnalysis.resumo.modalidade,
+                      "Objeto": structuredAnalysis.resumo.objeto,
+                      "Valor estimado": structuredAnalysis.resumo.valor_estimado,
+                      "Critério": structuredAnalysis.resumo.criterio_julgamento,
+                      "Modo disputa": structuredAnalysis.resumo.modo_disputa,
+                      "Plataforma": structuredAnalysis.resumo.plataforma
+                    }).map(([label, value]) => (
+                      <p key={label}><span className="font-semibold">{label}:</span> {value ?? "Não localizado"}</p>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border bg-white p-4">
+                  <p className="panel-label">2. Como funciona a execução</p>
+                  <p className="mt-2 text-sm leading-7 text-[#0B0F1A]">{structuredAnalysis.execucao}</p>
+                </div>
+                <div className="rounded-2xl border border-border bg-white p-4">
+                  <p className="panel-label">3. Prazos</p>
+                  <div className="mt-2 grid gap-2 text-sm text-[#0B0F1A]">
+                    <p><span className="font-semibold">Início propostas:</span> {structuredAnalysis.prazos.data_inicio_propostas ?? "Não localizado"}</p>
+                    <p><span className="font-semibold">Fim propostas:</span> {structuredAnalysis.prazos.data_fim_propostas ?? "Não localizado"}</p>
+                    <p><span className="font-semibold">Sessão:</span> {structuredAnalysis.prazos.data_sessao ?? "Não localizada"}</p>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-border bg-white p-4">
+                  <p className="panel-label">4. Classificação</p>
+                  <p className="mt-2 text-sm text-[#0B0F1A]">Exclusivo ME/EPP: {structuredAnalysis.classificacao.exclusivo_me_epp ?? "Não localizado"}</p>
+                  <p className="mt-1 text-sm text-[#0B0F1A]">Itens/lotes: {structuredAnalysis.classificacao.dividido_itens ?? "Não localizado"}</p>
+                </div>
+                <div className="rounded-2xl border border-border bg-white p-4"><p className="panel-label">5. Pontos críticos</p><div className="mt-2">{renderList(structuredAnalysis.analise.pontos_criticos)}</div></div>
+                <div className="rounded-2xl border border-border bg-white p-4"><p className="panel-label">6. Pontos favoráveis</p><div className="mt-2">{renderList(structuredAnalysis.analise.pontos_favoraveis)}</div></div>
+                <div className="rounded-2xl border border-border bg-white p-4"><p className="panel-label">7. Lacunas</p><div className="mt-2">{renderList(structuredAnalysis.analise.lacunas)}</div></div>
+                <div className="rounded-2xl border border-border bg-white p-4"><p className="panel-label">8. Decisão final</p><p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{structuredAnalysis.decisao.decision}</p><p className="mt-2 text-sm leading-7 text-[#0B0F1A]">{structuredAnalysis.decisao.summary}</p></div>
+              </div>
+            ) : null}
 
             <div className="grid gap-3 lg:grid-cols-2">
               <div className="rounded-2xl border border-border bg-white p-4">

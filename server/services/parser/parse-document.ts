@@ -13,17 +13,31 @@ const parserLogger = logger.child({
   scope: "document-parser"
 });
 
-const REQUIRED_FIELDS: ParsedFieldKey[] = [
+const CORE_FIELDS: ParsedFieldKey[] = [
   "organ",
   "notice_number",
   "process_number",
   "modality",
   "main_object",
+  "proposal_start",
   "session_datetime",
   "proposal_deadline",
   "estimated_total_value",
-  "judgment_criteria"
+  "judgment_criteria",
+  "dispute_mode",
+  "platform",
+  "exclusive_me_epp",
+  "divided_items"
 ];
+
+const OPTIONAL_FIELDS = new Set<ParsedFieldKey>([
+  "proposal_start",
+  "dispute_mode",
+  "platform",
+  "exclusive_me_epp",
+  "divided_items"
+]);
+const REQUIRED_FIELDS = CORE_FIELDS.filter((field) => !OPTIONAL_FIELDS.has(field));
 
 export function parseDocumentStructure(input: {
   documentId: string;
@@ -33,7 +47,7 @@ export function parseDocumentStructure(input: {
   const candidates = extractCoreFieldCandidates(input.structure);
   const reconciled = reconcileFieldCandidates({
     candidates,
-    requiredFields: REQUIRED_FIELDS
+    requiredFields: CORE_FIELDS
   });
   const items = extractItems(input.structure);
   const requirements = extractRequirements(input.structure);

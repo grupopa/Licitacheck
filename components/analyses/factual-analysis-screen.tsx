@@ -33,10 +33,15 @@ const FIELD_LABELS: Record<string, string> = {
   process_number: "processo",
   modality: "modalidade",
   main_object: "objeto",
+  proposal_start: "início de propostas",
+  proposal_deadline: "fim de propostas",
   session_datetime: "data da sessão",
-  proposal_deadline: "prazo de proposta",
   estimated_total_value: "valor estimado",
-  judgment_criteria: "critério de julgamento"
+  judgment_criteria: "critério de julgamento",
+  dispute_mode: "modo de disputa",
+  platform: "plataforma",
+  exclusive_me_epp: "exclusivo ME/EPP",
+  divided_items: "dividido em itens"
 };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -68,7 +73,7 @@ function pageText(page: number | null | undefined) {
 }
 
 function trustExplanation(
-  key: "session_datetime" | "estimated_total_value" | "main_object",
+  key: "session_datetime" | "proposal_start" | "proposal_deadline" | "estimated_total_value" | "main_object",
   field: ParsedFieldView | undefined,
   audit: FieldAuditView | undefined
 ) {
@@ -84,6 +89,14 @@ function trustExplanation(
 
   if (key === "session_datetime") {
     return `Data oficial da sessão pública do edital${pageText(page)}.`;
+  }
+
+  if (key === "proposal_start") {
+    return `Início do recebimento/cadastro de propostas. Não é usado como base para risco operacional${pageText(page)}.`;
+  }
+
+  if (key === "proposal_deadline") {
+    return `Fim do recebimento de propostas. Usado como referência apenas quando a sessão não aparece no edital${pageText(page)}.`;
   }
 
   if (key === "estimated_total_value") {
@@ -252,7 +265,17 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
           />
           <BasicInfo label="Órgão" value={fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
           <BasicInfo
-            label="Data da sessão"
+            label="Início propostas"
+            value={fieldValue(fields.proposal_start, "Não encontrado")}
+            note={trustExplanation("proposal_start", fields.proposal_start, audit.proposal_start)}
+          />
+          <BasicInfo
+            label="Fim propostas"
+            value={fieldValue(fields.proposal_deadline, "Não encontrado")}
+            note={trustExplanation("proposal_deadline", fields.proposal_deadline, audit.proposal_deadline)}
+          />
+          <BasicInfo
+            label="Sessão"
             value={fieldValue(fields.session_datetime, formatDateTime(analysis.sessionDate))}
             note={trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime)}
           />
@@ -261,6 +284,11 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
             value={estimatedValue}
             note={trustExplanation("estimated_total_value", fields.estimated_total_value, audit.estimated_total_value)}
           />
+          <BasicInfo label="Critério" value={fieldValue(fields.judgment_criteria, "Não encontrado")} />
+          <BasicInfo label="Modo disputa" value={fieldValue(fields.dispute_mode, "Não encontrado")} />
+          <BasicInfo label="Plataforma" value={fieldValue(fields.platform, "Não encontrado")} />
+          <BasicInfo label="Exclusivo ME/EPP" value={fieldValue(fields.exclusive_me_epp, "Não encontrado")} />
+          <BasicInfo label="Itens/lotes" value={fieldValue(fields.divided_items, "Não encontrado")} />
         </div>
       </section>
 

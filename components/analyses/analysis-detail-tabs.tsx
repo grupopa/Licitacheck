@@ -21,6 +21,14 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
   const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";
   const latestReport = analysis.generatedReports[0];
   const latestAiInsight = latestReport?.aiInsight;
+  const parsedFields =
+    analysis.parsedDocument && typeof analysis.parsedDocument === "object" && "fields" in analysis.parsedDocument
+      ? ((analysis.parsedDocument as { fields?: Record<string, { displayValue?: string; status?: string }> }).fields ?? {})
+      : {};
+  const parsedFieldValue = (key: string) => {
+    const field = parsedFields[key];
+    return field?.status === "extracted" && field.displayValue ? field.displayValue : "Não encontrado";
+  };
 
   const complianceCounts = analysis.extractedRequirements.reduce(
     (accumulator, requirement) => {
@@ -84,6 +92,18 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               <InfoRow label="Orgao" value={analysis.agency} />
               <InfoRow label="Edital" value={analysis.editalNumber} />
               <InfoRow label="Sessao" value={formatDateTime(analysis.sessionDate)} />
+              {isOpportunity ? (
+                <>
+                  <InfoRow label="Início propostas" value={parsedFieldValue("proposal_start")} />
+                  <InfoRow label="Fim propostas" value={parsedFieldValue("proposal_deadline")} />
+                  <InfoRow label="Sessão extraída" value={parsedFieldValue("session_datetime")} />
+                  <InfoRow label="Critério" value={parsedFieldValue("judgment_criteria")} />
+                  <InfoRow label="Modo disputa" value={parsedFieldValue("dispute_mode")} />
+                  <InfoRow label="Plataforma" value={parsedFieldValue("platform")} />
+                  <InfoRow label="Exclusivo ME/EPP" value={parsedFieldValue("exclusive_me_epp")} />
+                  <InfoRow label="Itens/lotes" value={parsedFieldValue("divided_items")} />
+                </>
+              ) : null}
               <InfoRow label="Competidor" value={formatCompanyIdentifier(analysis.competitorCnpj)} />
               <InfoRow label="Fontes consultadas" value={String(analysis.publicSourceChecks.length)} />
             </div>
