@@ -222,6 +222,13 @@ enum OpportunityPipelineStage {
   ACOMPANHAMENTO
 }
 
+enum TenderFeedbackResult {
+  GANHOU
+  PERDEU
+  SEM_RESULTADO
+  NAO_PARTICIPOU
+}
+
 enum BidAutomationMode {
   DISABLED
   ASSISTED
@@ -357,6 +364,7 @@ model User {
   businessProfile           UserBusinessProfile?
   radarDigestLogs           RadarOpportunityDigestLog[]
   opportunityEmailDeliveries OpportunityEmailDelivery[]
+  tenderDecisionFeedbacks    TenderDecisionFeedback[]
   opportunityEmailJobRuns    OpportunityEmailJobRun[]
   emailVerificationTokens   EmailVerificationToken[]
   passwordResetTokens       PasswordResetToken[]
@@ -379,6 +387,28 @@ model User {
   closedDataSubjectRequests DataSubjectRequest[]        @relation("DataSubjectRequestClosedBy")
   createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
+}
+
+model TenderDecisionFeedback {
+  id              String               @id @default(cuid())
+  userId          String
+  analysisId      String?
+  objectSummary   String
+  agency          String?
+  participated    Boolean
+  result          TenderFeedbackResult
+  verdictAtDecision String?
+  scoreAtDecision Float?
+  reason          String?
+  feedbackAt      DateTime             @default(now())
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis        Analysis?            @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+
+  @@index([userId, feedbackAt])
+  @@index([userId, agency])
+  @@index([analysisId])
 }
 
 model AdminPermissionGrant {
@@ -526,6 +556,13 @@ model UserBusinessProfile {
   secondaryCnaeCodes        String[]                    @default([])
   secondaryCnaeDescriptions String[]                    @default([])
   keywordHints              String[]                    @default([])
+  areasOfExpertise          String[]                    @default([])
+  averageTicketValueCents   Int?
+  minimumMarginPercent      Float?
+  operationalCapacity       String                      @default("media")
+  preferredAgencies         String[]                    @default([])
+  restrictedAgencies        String[]                    @default([])
+  avoidedKeywords           String[]                    @default([])
   opportunityDigestEnabled  Boolean                     @default(true)
   opportunityDigestEmail    String?
   immediateOpportunityAlertsEnabled Boolean              @default(true)
@@ -718,6 +755,7 @@ model Analysis {
   editalRawExtractions     EditalRawExtraction[]
   editalParsedDocuments    EditalParsedDocument[]
   editalAnalysisRuns       EditalAnalysisRun[]
+  tenderDecisionFeedbacks  TenderDecisionFeedback[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])

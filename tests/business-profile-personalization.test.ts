@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { radarSearchSchema } from "@/lib/validators";
-import { buildCnaeKeywordHints } from "@/server/services/account/user-business-profile-service";
+import {
+  buildCnaeKeywordHints,
+  buildUserCommercialProfileFromSnapshot
+} from "@/server/services/account/user-business-profile-service";
 import { buildRadarPreferencesFromBusinessProfile } from "@/server/services/radar/radar-preference-personalization-service";
 import type { BusinessProfileSnapshot } from "@/server/services/account/user-business-profile-service";
 
@@ -97,5 +100,29 @@ describe("business profile personalization", () => {
     });
 
     expect(search.query).toBe(preferences.keywords);
+  });
+
+  it("builds an adaptive commercial decision profile from business profile data", () => {
+    const profile = buildUserCommercialProfileFromSnapshot(createSnapshot({
+      primaryCnaeDescription: "Serviços de engenharia",
+      secondaryCnaeDescriptions: ["Instalação e manutenção elétrica"],
+      keywordHints: ["engenharia", "manutencao eletrica"],
+      areasOfExpertise: ["obras eletricas"],
+      averageTicketValue: 120_000,
+      minimumMarginPercent: 20,
+      operationalCapacity: "alta",
+      avoidedKeywords: ["limpeza"]
+    }));
+
+    expect(profile.areasOfExpertise).toEqual(expect.arrayContaining([
+      "obras eletricas",
+      "Serviços de engenharia",
+      "Instalação e manutenção elétrica"
+    ]));
+    expect(profile.averageTicketValue).toBe(120_000);
+    expect(profile.minimumMarginPercent).toBe(20);
+    expect(profile.operationalCapacity).toBe("alta");
+    expect(profile.preferredKeywords).toContain("engenharia");
+    expect(profile.avoidedKeywords).toContain("limpeza");
   });
 });

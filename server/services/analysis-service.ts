@@ -2024,9 +2024,7 @@ async function applyFrozenParsedMetadata(input: {
 }) {
   const agency = getParsedFieldDisplay(input.parsedDocument, "organ");
   const editalNumber = getParsedFieldDisplay(input.parsedDocument, "notice_number");
-  const sessionDate =
-    parseFrozenDate(getParsedFieldString(input.parsedDocument, "session_datetime")) ??
-    parseFrozenDate(getParsedFieldString(input.parsedDocument, "proposal_deadline"));
+  const sessionDate = parseFrozenDate(getParsedFieldString(input.parsedDocument, "session_datetime"));
   const data: Prisma.AnalysisUpdateInput = {};
 
   if (agency && agency !== input.analysis.agency) {
