@@ -36,8 +36,8 @@ export default async function AdminMonitoringPage() {
   }));
 
   return (
-    <section className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+    <section className="admin-page">
+      <div className="admin-header-panel">
         <p className="panel-label">Engine operacional</p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-950">Monitoramento</h1>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -59,7 +59,7 @@ export default async function AdminMonitoringPage() {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
+    <div className="surface px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>

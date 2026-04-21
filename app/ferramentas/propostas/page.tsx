@@ -65,7 +65,7 @@ function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {
           <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">
             Esta ferramenta fica disponivel a partir do plano {requiredPlanLabel}.
           </p>
-          <Button asChild size="sm" className="mt-3 bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+          <Button asChild size="sm" className="mt-3 bg-primary text-primary-foreground hover:bg-primary/95">
             <Link href="/pricing">Fazer upgrade</Link>
           </Button>
         </div>

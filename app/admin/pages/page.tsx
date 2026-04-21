@@ -17,7 +17,7 @@ export default async function AdminPagesPage() {
   ]);
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <section className="hero-panel px-7 py-7">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>

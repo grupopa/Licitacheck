@@ -133,7 +133,7 @@ export function AppShellClient({
   }
 
   return (
-    <div className={isDark ? "min-h-screen bg-[#060B16] text-[#E2E8F0]" : "min-h-screen bg-[#F5F7FA] text-[#0B0F1A]"}>
+    <div className={isDark ? "min-h-screen bg-background text-foreground" : "min-h-screen bg-background text-foreground"}>
       <div className="flex min-h-screen">
         <AppSidebar
           isAdmin={user.isAdmin}
@@ -155,7 +155,9 @@ export function AppShellClient({
               setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
             }}
           />
-          <main className="flex-1 overflow-x-hidden print:p-0">{children}</main>
+          <main className="flex-1 overflow-x-hidden bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.06),transparent_34rem)] print:p-0">
+            {children}
+          </main>
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
         </div>
       </div>

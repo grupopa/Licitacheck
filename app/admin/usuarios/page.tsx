@@ -11,8 +11,8 @@ export default async function AdminUsersPage() {
   const [usersData, plans] = await Promise.all([listManagedUsersForAdmin(), listPlans()]);
 
   return (
-    <section className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+    <section className="admin-page">
+      <div className="admin-header-panel">
         <p className="panel-label">Gestão de ciclo de vida</p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-950">Usuários</h1>
         <p className="mt-2 text-sm text-muted-foreground">

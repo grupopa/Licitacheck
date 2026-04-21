@@ -156,7 +156,7 @@ export function AdminAiOperationsConsole({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-5">
         <MetricCard label="Relatórios recentes" value={String(reports.length)} />
         <MetricCard label="Geração IA" value={String(orchestration.reportGenerated)} />
@@ -168,7 +168,7 @@ export function AdminAiOperationsConsole({
         />
       </div>
 
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+      <div className="admin-panel">
         <p className="panel-label">Roteamento de IA</p>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <label className="space-y-1">
@@ -213,7 +213,7 @@ export function AdminAiOperationsConsole({
           placeholder="Buscar por caso, órgão ou cliente"
         />
 
-        <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/95">
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <table className="w-full border-collapse">
             <thead className="bg-slate-50/90">
               <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
@@ -292,7 +292,7 @@ export function AdminAiOperationsConsole({
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
+    <div className="surface px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>

@@ -30,7 +30,7 @@ export default async function OpportunityBiddingPage() {
           title="Lance automatico com guardrails"
           description="Recurso premium para execucao de lances com estrategia e controle de risco."
           actions={
-            <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Button asChild className="bg-primary text-primary-foreground hover:bg-primary/95">
               <Link href="/pricing">Fazer upgrade</Link>
             </Button>
           }
@@ -53,7 +53,7 @@ export default async function OpportunityBiddingPage() {
                   Faca upgrade para liberar simulacao automatica, configuracao de estrategia e modo live
                   com guardrails.
                 </p>
-                <Button asChild size="sm" className="mt-3 bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                <Button asChild size="sm" className="mt-3 bg-primary text-primary-foreground hover:bg-primary/95">
                   <Link href="/pricing">Ir para planos</Link>
                 </Button>
               </div>
@@ -97,7 +97,7 @@ export default async function OpportunityBiddingPage() {
         title="Lance automatico com guardrails"
         description="Configure estrategia por licitacao, rode simulacao e habilite modo live com limites de risco."
         actions={
-          <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
+          <Button asChild className="bg-success text-success-foreground hover:bg-success/90">
             <Link href="/opportunities/new" className="gap-2">
               <Plus className="h-4 w-4" />
               Nova licitacao

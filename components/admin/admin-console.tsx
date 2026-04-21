@@ -684,7 +684,7 @@ export function AdminConsole({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       {message ? (
         <div
           className={`rounded-[24px] border px-4 py-3 text-sm ${
@@ -704,7 +704,7 @@ export function AdminConsole({
         <MiniMetric label="Usuários com plano" value={String(metrics.subscribed)} />
       </div>
 
-      <Tabs defaultValue="plans" className="space-y-5">
+      <Tabs defaultValue="plans" className="admin-page">
         <TabsList>
           <TabsTrigger value="plans">Planos</TabsTrigger>
           <TabsTrigger value="site">Conteúdo público</TabsTrigger>
@@ -713,7 +713,7 @@ export function AdminConsole({
           <TabsTrigger value="billing">Financeiro</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="plans" className="space-y-5">
+        <TabsContent value="plans" className="admin-page">
           <SectionIntro
             eyebrow="Monetização"
             title="Planos e preços"
@@ -907,7 +907,7 @@ export function AdminConsole({
           </div>
         </TabsContent>
 
-        <TabsContent value="site" className="space-y-5">
+        <TabsContent value="site" className="admin-page">
           <SectionIntro
             eyebrow="Site público"
             title="Conteúdo da landing e preços"
@@ -1040,7 +1040,7 @@ export function AdminConsole({
           </div>
         </TabsContent>
 
-        <TabsContent value="users" className="space-y-5">
+        <TabsContent value="users" className="admin-page">
           <SectionIntro
             eyebrow="Acesso"
             title="Usuários e planos"
@@ -1165,7 +1165,7 @@ export function AdminConsole({
           </Card>
         </TabsContent>
 
-        <TabsContent value="radar" className="space-y-5">
+        <TabsContent value="radar" className="admin-page">
           <SectionIntro
             eyebrow="Observabilidade"
             title="Saúde das buscas do Radar"
@@ -1610,7 +1610,7 @@ export function AdminConsole({
                 <CardTitle className="mt-2">Logs recentes do Radar</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
                   <Table>
                     <TableHeader className="bg-slate-50/90">
                       <TableRow className="hover:bg-slate-50/90">
@@ -1676,7 +1676,7 @@ export function AdminConsole({
                 <CardTitle className="mt-2">Destinatarios habilitados</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
                   <Table>
                     <TableHeader className="bg-slate-50/90">
                       <TableRow className="hover:bg-slate-50/90">
@@ -1731,7 +1731,7 @@ export function AdminConsole({
                 <CardTitle className="mt-2">Historico de disparos</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
                   <Table>
                     <TableHeader className="bg-slate-50/90">
                       <TableRow className="hover:bg-slate-50/90">
@@ -1778,7 +1778,7 @@ export function AdminConsole({
           </div>
         </TabsContent>
 
-        <TabsContent value="billing" className="space-y-5">
+        <TabsContent value="billing" className="admin-page">
           <SectionIntro
             eyebrow="Financeiro"
             title="Transacoes e receita"
@@ -1845,7 +1845,7 @@ export function AdminConsole({
                 <CardTitle className="mt-2">Transacoes recentes</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+                <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
                   <Table>
                     <TableHeader className="bg-slate-50/90">
                       <TableRow className="hover:bg-slate-50/90">

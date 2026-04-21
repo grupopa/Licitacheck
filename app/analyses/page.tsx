@@ -42,7 +42,7 @@ export default async function AnalysesPage() {
           title="Análises de concorrentes"
           description="Módulo avançado para auditoria por CNPJ com evidências documentais e leitura de risco."
           actions={
-            <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Button asChild>
               <Link href="/pricing">Fazer upgrade</Link>
             </Button>
           }
@@ -52,20 +52,20 @@ export default async function AnalysesPage() {
           title="Módulo bloqueado no plano atual"
           subtitle={`Disponível a partir do plano ${competitorRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-5 py-5">
+          <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-[#CBD5E1] bg-white p-2 text-[#64748B]">
+              <span className="icon-tile border-border/80 bg-card text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-[#0B0F1A]">
+                <p className="text-sm font-semibold text-foreground">
                   Auditoria de concorrente indisponível no plano atual
                 </p>
-                <p className="mt-1 text-sm text-[#475467]">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Faça upgrade para liberar análise por CNPJ, trilha documental e relatórios de risco
                   de concorrentes.
                 </p>
-                <Button asChild size="sm" className="mt-3 bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                <Button asChild size="sm" className="mt-3">
                   <Link href="/pricing">Ir para planos</Link>
                 </Button>
               </div>
@@ -89,7 +89,7 @@ export default async function AnalysesPage() {
         title="Análises de concorrentes"
         description="Auditoria por CNPJ com evidências documentais, sinais de risco e recomendação operacional."
         actions={
-          <Button asChild className="bg-[#22C55E] text-white hover:bg-[#16A34A]">
+          <Button asChild>
             <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
               {canAccessCompetitor ? "Novo concorrente" : "Nova licitacao"}
               <ArrowRight className="h-4 w-4" />
@@ -136,19 +136,19 @@ export default async function AnalysesPage() {
               <Link
                 key={analysis.id}
                 href={`/analyses/${analysis.id}` as Route}
-                className="block rounded-lg border border-[#E5E7EB] bg-white px-4 py-4 transition-colors hover:bg-[#F8FAFC]"
+                className="interactive-card block"
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-2">
-                    <h3 className="text-base font-semibold text-[#0B0F1A]">{analysis.caseName}</h3>
-                    <p className="text-sm text-[#475467]">
+                    <h3 className="text-base font-semibold text-foreground">{analysis.caseName}</h3>
+                    <p className="text-sm text-muted-foreground">
                       {analysis.agency} | Edital {analysis.editalNumber}
                     </p>
-                    <p className="text-sm text-[#475467]">
+                    <p className="text-sm text-muted-foreground">
                       {analysis.companyCheck?.companyName ?? "Empresa não consolidada"} |{" "}
                       {formatCompanyIdentifier(analysis.competitorCnpj)}
                     </p>
-                    <p className="text-xs text-[#9CA3AF]">
+                    <p className="text-xs text-muted-foreground">
                       Sessão {formatDateTime(analysis.sessionDate)}
                     </p>
                   </div>

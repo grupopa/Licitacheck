@@ -143,31 +143,31 @@ function ToolIndexCard({
   return (
     <Link
       href={(isLocked ? "/pricing" : tool.href) as Route}
-      className={`rounded-xl border border-[#E5E7EB] bg-white px-4 py-4 transition-colors hover:bg-[#F8FAFC] dark:border-[#1E2A44] dark:bg-[#111C31] dark:hover:bg-[#0F172A] ${
-        isLocked ? "border-dashed border-[#CBD5E1] bg-[#F8FAFC] dark:border-[#2B3A55] dark:bg-[#0F172A]" : ""
+      className={`interactive-card block ${
+        isLocked ? "border-dashed bg-muted/45" : ""
       }`}
     >
       <div className="flex items-start gap-3">
-        <span className="rounded-lg border border-[#DBEAFE] bg-[#EFF6FF] p-2 text-[#2563EB] dark:border-[#1D4ED8]/50 dark:bg-[#1D4ED8]/20 dark:text-[#93C5FD]">
+        <span className="icon-tile">
           <Icon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-base font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+            <p className="text-base font-semibold text-foreground">
               {tool.title}
             </p>
             <span
               className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${
                 isLocked
-                  ? "border-[#CBD5E1] bg-white text-[#64748B] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]"
-                  : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
+                  ? "border-border/80 bg-card text-muted-foreground"
+                  : "border-success/20 bg-success/10 text-success"
               }`}
             >
               {isLocked ? requirement.requiredPlanLabel : "Liberado"}
             </span>
           </div>
-          <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">{tool.description}</p>
-          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-[#2563EB] dark:text-[#93C5FD]">
+          <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
             {isLocked ? "Ver planos" : "Abrir modulo"}
           </p>
         </div>
@@ -186,12 +186,12 @@ function SummaryTile({
   hint: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4 dark:border-[#1E2A44] dark:bg-[#111C31]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9CA3AF] dark:text-[#94A3B8]">
+    <div className="subtle-card bg-card">
+      <p className="panel-label">
         {label}
       </p>
-      <p className="mt-2 text-lg font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{value}</p>
-      <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">{hint}</p>
+      <p className="mt-2 text-lg font-semibold text-foreground">{value}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
     </div>
   );
 }

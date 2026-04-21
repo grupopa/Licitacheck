@@ -24,11 +24,11 @@ export default async function AdminPage() {
   const radarErrorRate = `${data.radarMetrics.errorRatePercent.toFixed(1)}%`;
 
   return (
-    <section className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+    <section className="admin-page">
+      <div className="admin-header-panel">
         <p className="panel-label">Executive overview</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Dashboard administrativo</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
+        <h1 className="mt-2 font-semibold text-foreground">Dashboard administrativo</h1>
+        <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
           Visao central para receita, base ativa e operacao critica sem excesso de widgets.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -48,14 +48,14 @@ export default async function AdminPage() {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
-          <h2 className="text-lg font-semibold text-slate-950">Alertas operacionais</h2>
+        <div className="admin-panel">
+          <h2 className="text-lg font-semibold text-foreground">Alertas operacionais</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             Atualizado em {new Date(operationalAlerts.generatedAt).toLocaleString("pt-BR")}
           </p>
           <div className="mt-3 space-y-2">
             {operationalAlerts.alerts.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3 text-sm text-muted-foreground">
+              <p className="subtle-card border-dashed px-3 py-3 text-sm text-muted-foreground">
                 Sem alertas críticos neste momento.
               </p>
             ) : (
@@ -70,20 +70,20 @@ export default async function AdminPage() {
                         : "rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3"
                   }
                 >
-                  <p className="text-sm font-semibold text-slate-900">{alert.title}</p>
-                  <p className="mt-1 text-xs text-[#475467]">{alert.description}</p>
-                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                  <p className="text-sm font-semibold text-foreground">{alert.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{alert.description}</p>
+                  <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     {alert.metricLabel}
                   </p>
-                  <p className="text-sm font-semibold text-slate-900">{alert.metricValue}</p>
+                  <p className="text-sm font-semibold text-foreground">{alert.metricValue}</p>
                 </article>
               ))
             )}
           </div>
         </div>
 
-        <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
-          <h2 className="text-lg font-semibold text-slate-950">Indicadores de IA e monitoramento</h2>
+        <div className="admin-panel">
+          <h2 className="text-lg font-semibold text-foreground">Indicadores de IA e monitoramento</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <MetricCard
               label="Cache report hit"
@@ -110,9 +110,9 @@ export default async function AdminPage() {
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+    <div className="surface px-4 py-4">
+      <p className="panel-label">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
     </div>
   );
 }
@@ -121,7 +121,7 @@ function QuickLink({ href, label }: { href: string; label: string }) {
   return (
     <Link
       href={href as Route}
-      className="inline-flex rounded-full border border-[#D7DEEA] bg-white px-4 py-2 text-sm font-medium text-slate-900"
+      className="inline-flex rounded-xl border border-border/80 bg-card px-4 py-2 text-sm font-medium text-foreground shadow-sm transition hover:border-primary/35 hover:text-primary"
     >
       {label}
     </Link>

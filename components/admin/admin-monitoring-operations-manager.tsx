@@ -191,7 +191,7 @@ export function AdminMonitoringOperationsManager({
         placeholder="Buscar por portal, URL ou cliente"
       />
 
-      <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/95">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
             <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">

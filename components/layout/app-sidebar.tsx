@@ -169,23 +169,23 @@ export function AppSidebar({
     <aside
       className={cn(
         "sticky top-0 hidden h-screen w-[276px] shrink-0 border-r print:hidden lg:flex lg:flex-col",
-        isDark ? "border-[#1E2A44] bg-[#0A1324]" : "border-[#E5E7EB] bg-white"
+        isDark ? "border-border bg-card/95" : "border-border bg-card/95"
       )}
     >
-      <div className={cn("border-b px-4 py-4", isDark ? "border-[#1E2A44]" : "border-[#E5E7EB]")}>
+      <div className="border-b border-border/80 px-4 py-4">
         <Link
           href={"/dashboard" as Route}
           className={cn(
             "group -m-1 flex items-center gap-3 rounded-xl p-1 transition-colors",
-            isDark ? "hover:bg-[#14213A]" : "hover:bg-[#F5F7FA]"
+            "hover:bg-muted/70"
           )}
         >
           <LicitacheckMark className="h-11 w-11 rounded-xl" />
           <div className="min-w-0">
-            <p className={cn("truncate text-base font-semibold group-hover:text-[#2563EB]", isDark ? "text-[#F8FAFC]" : "text-[#0B0F1A]")}>
+            <p className="truncate text-base font-semibold text-foreground group-hover:text-primary">
               {APP_NAME}
             </p>
-            <p className={cn("mt-0.5 truncate text-xs", isDark ? "text-[#94A3B8]" : "text-[#475467]")}>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground">
               {planName}
             </p>
           </div>
@@ -207,17 +207,16 @@ export function AppSidebar({
       </div>
 
       {copy.showFooter ? (
-      <div className={cn("border-t px-4 py-4", isDark ? "border-[#1E2A44]" : "border-[#E5E7EB]")}>
+      <div className="border-t border-border/80 px-4 py-4">
         <div
           className={cn(
-            "rounded-lg border px-3 py-3",
-            isDark ? "border-[#2B3A55] bg-[#0F172A]" : "border-[#E5E7EB] bg-[#F5F7FA]"
+            "subtle-card px-3 py-3"
           )}
         >
-          <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
+          <p className="panel-label">
             {copy.footerTitle}
           </p>
-          <p className={cn("mt-2 text-xs leading-6", isDark ? "text-[#CBD5E1]" : "text-[#475467]")}>
+          <p className="mt-2 text-xs leading-6 text-muted-foreground">
             {copy.footerText}
           </p>
         </div>
@@ -236,11 +235,9 @@ function SidebarGroup({
   children: React.ReactNode;
   theme: "light" | "dark";
 }) {
-  const isDark = theme === "dark";
-
   return (
     <section className="mb-5">
-      <p className={cn("px-2 text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
+      <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </p>
       <nav className="mt-2 space-y-1">{children}</nav>
@@ -257,7 +254,6 @@ function SidebarLink({
   pathname: string;
   theme: "light" | "dark";
 }) {
-  const isDark = theme === "dark";
   const Icon = item.icon;
   const isActive = item.match
     ? item.match(pathname)
@@ -267,14 +263,10 @@ function SidebarLink({
     <Link
       href={item.href as Route}
       className={cn(
-        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+        "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
         isActive
-          ? isDark
-            ? "bg-[#1E3A8A]/35 text-[#93C5FD]"
-            : "bg-[#EFF6FF] text-[#2563EB]"
-          : isDark
-            ? "text-[#CBD5E1] hover:bg-[#14213A] hover:text-[#F8FAFC]"
-            : "text-[#475467] hover:bg-[#F5F7FA] hover:text-[#0B0F1A]"
+          ? "bg-primary/10 text-primary"
+          : "text-muted-foreground hover:bg-muted/75 hover:text-foreground"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />

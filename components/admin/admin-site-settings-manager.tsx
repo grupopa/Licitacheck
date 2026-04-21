@@ -102,8 +102,8 @@ export function AdminSiteSettingsManager({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+    <div className="admin-page">
+      <div className="admin-panel">
         <p className="panel-label">Parâmetros editáveis</p>
         <h2 className="mt-2 text-xl font-semibold text-slate-950">Configuração comercial e IA</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -187,7 +187,7 @@ export function AdminSiteSettingsManager({
         ) : null}
       </div>
 
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+      <div className="admin-panel">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">{settingsRows.length} parâmetros persistidos.</p>
           <Input

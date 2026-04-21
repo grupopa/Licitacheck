@@ -160,7 +160,7 @@ export function AdminIntegrationsOperationsManager({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Stripe checkout" value={snapshot.stripeEnabled ? "Ativo" : "Inativo"} />
         <MetricCard label="Chaves Stripe" value={snapshot.stripeKeyConfigured ? "OK" : "Pendente"} />
@@ -194,7 +194,7 @@ export function AdminIntegrationsOperationsManager({
         />
       </div>
 
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+      <div className="admin-panel">
         <p className="panel-label">Origem da ingestao ComprasGov</p>
         <div className="mt-3 flex flex-wrap gap-2">
           {snapshot.radarIndexSourceBreakdown.length === 0 ? (
@@ -212,7 +212,7 @@ export function AdminIntegrationsOperationsManager({
         </div>
       </div>
 
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+      <div className="admin-panel">
         <p className="panel-label">Ações operacionais</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={runningAction === "radar-sync"} onClick={runRadarSync}>
@@ -262,7 +262,7 @@ export function AdminIntegrationsOperationsManager({
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
+    <div className="surface px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>

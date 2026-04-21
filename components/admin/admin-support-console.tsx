@@ -187,10 +187,10 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
   }
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <div className="grid gap-5 xl:grid-cols-[380px_minmax(0,1fr)]">
         <div className="space-y-4">
-          <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-4">
+          <div className="admin-panel">
             <p className="panel-label">Novo ticket</p>
             <h2 className="mt-2 text-lg font-semibold text-slate-950">Abrir atendimento</h2>
             <div className="mt-3 space-y-2">
@@ -228,7 +228,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                     priority: event.target.value as TicketPriority
                   }))
                 }
-                className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm"
+                className="h-12 w-full rounded-xl border border-input/90 bg-card px-4 text-sm"
               >
                 <option value="LOW">Prioridade baixa</option>
                 <option value="MEDIUM">Prioridade média</option>
@@ -241,7 +241,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   setCreating((current) => ({ ...current, message: event.target.value }))
                 }
                 placeholder="Descrição inicial"
-                className="min-h-[120px] w-full rounded-[20px] border border-input/90 bg-white/90 px-4 py-3 text-sm outline-none"
+                className="min-h-[120px] w-full rounded-xl border border-input/90 bg-card px-4 py-3 text-sm outline-none"
               />
               <Button onClick={createTicket} disabled={isSaving}>
                 {isSaving ? "Salvando..." : "Criar ticket"}
@@ -249,7 +249,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
             </div>
           </div>
 
-          <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-4">
+          <div className="admin-panel">
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -282,7 +282,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
           </div>
         </div>
 
-        <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+        <div className="admin-panel">
           {!selectedTicket ? (
             <p className="text-sm text-muted-foreground">Selecione um ticket para visualizar.</p>
           ) : (
@@ -341,7 +341,7 @@ export function AdminSupportConsole({ initialTickets }: { initialTickets: Ticket
                   value={replyContent}
                   onChange={(event) => setReplyContent(event.target.value)}
                   placeholder="Responder ticket"
-                  className="min-h-[110px] w-full rounded-[20px] border border-input/90 bg-white/90 px-4 py-3 text-sm outline-none"
+                  className="min-h-[110px] w-full rounded-xl border border-input/90 bg-card px-4 py-3 text-sm outline-none"
                 />
                 <Button className="mt-2" onClick={replyTicket} disabled={isSaving}>
                   {isSaving ? "Salvando..." : "Enviar resposta"}

@@ -224,7 +224,7 @@ export function AdminTeamConsole({ initialUsers }: { initialUsers: AdminTeamUser
   };
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <Card className="surface-strong">
         <CardHeader>
           <p className="panel-label">Equipe</p>
@@ -257,7 +257,7 @@ export function AdminTeamConsole({ initialUsers }: { initialUsers: AdminTeamUser
             </Field>
           </div>
 
-          <div className="rounded-2xl border border-[#D7DEEA] bg-white p-4">
+          <div className="admin-panel">
             <p className="text-sm font-semibold text-slate-900">Permissões iniciais</p>
             <p className="mt-1 text-xs text-muted-foreground">
               Defina exatamente o que este usuário poderá acessar no admin.
@@ -320,7 +320,7 @@ export function AdminTeamConsole({ initialUsers }: { initialUsers: AdminTeamUser
           <CardTitle className="mt-2">Usuários do portal admin</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/90">
+          <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
             <Table>
               <TableHeader className="bg-slate-50/90">
                 <TableRow className="hover:bg-slate-50/90">
@@ -383,7 +383,7 @@ export function AdminTeamConsole({ initialUsers }: { initialUsers: AdminTeamUser
             const isSavingPermissions = savingPermissionsByUserId[user.id] === true;
 
             return (
-              <div key={`permissions-${user.id}`} className="rounded-2xl border border-[#D7DEEA] bg-white p-4">
+              <div key={`permissions-${user.id}`} className="admin-panel">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">{user.name}</p>

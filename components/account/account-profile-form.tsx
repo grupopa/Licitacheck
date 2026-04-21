@@ -399,14 +399,14 @@ export function AccountProfileForm({
           Plano atual: {planName}. Este plano permite ate {planLinkedCnpjLimit} CNPJ(s) por conta.
           Para mais de 2 CNPJs, solicite validacao com o time comercial.
         </p>
-        <div className="rounded-2xl border border-border/70 bg-white/80 px-4 py-3">
+        <div className="subtle-card px-4 py-3">
           <label className="flex cursor-pointer items-start gap-3">
             <input
               type="checkbox"
               className="mt-1 h-4 w-4 rounded border border-border"
               {...form.register("opportunityDigestEnabled")}
             />
-            <span className="text-sm leading-6 text-slate-700">
+            <span className="text-sm leading-6 text-foreground">
               Ativar envio semanal de licitacoes alinhadas ao perfil do CNPJ.
             </span>
           </label>

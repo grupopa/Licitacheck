@@ -1944,7 +1944,7 @@ export function MonitoringV2Dashboard() {
                 Atualizar
               </Button>
               {!COMPRAS_GOV_ONLY_MODE ? (
-                <Button type="button" className="gap-2 bg-[#2563EB] hover:bg-[#1D4ED8]" onClick={() => void runMonitoringNow()} disabled={isRunning}>
+                <Button type="button" className="gap-2 bg-primary hover:bg-primary/95" onClick={() => void runMonitoringNow()} disabled={isRunning}>
                   {isRunning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
                   Executar agora
                 </Button>
@@ -2497,7 +2497,7 @@ export function MonitoringV2Dashboard() {
 
                 <Button
                   type="button"
-                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  className="w-full bg-primary hover:bg-primary/95"
                   disabled={isCreatingItem || !quickDetection || !hasConnectedDetectedPortal}
                   onClick={() => void createMonitoringItem()}
                 >
@@ -3027,7 +3027,7 @@ export function MonitoringV2Dashboard() {
               {!isFocusedPortalSelected || connectionForm.provider === "EMAIL" ? (
                 <Button
                   type="button"
-                  className="w-full bg-[#2563EB] hover:bg-[#1D4ED8]"
+                  className="w-full bg-primary hover:bg-primary/95"
                   disabled={isSavingConnection || isConnectionFormInvalid}
                   onClick={() => void saveConnection()}
                 >

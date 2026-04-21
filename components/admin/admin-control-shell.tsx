@@ -100,6 +100,7 @@ export function AdminControlShell({
   useEffect(() => {
     const persisted = window.localStorage.getItem(ADMIN_THEME_STORAGE_KEY);
     if (persisted === "light" || persisted === "dark") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setTheme(persisted);
     }
   }, []);
@@ -129,18 +130,19 @@ export function AdminControlShell({
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setShowPalette(false);
   }, [pathname]);
 
   const isDark = theme === "dark";
 
   return (
-    <div className={isDark ? "min-h-screen bg-[#030712] text-[#E2E8F0]" : "min-h-screen bg-[#F5F7FA] text-[#0B0F1A]"}>
+    <div className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
-        <aside className={isDark ? "hidden w-[290px] shrink-0 border-r border-[#1F2937] bg-[#0A0F1F] lg:flex lg:flex-col" : "hidden w-[290px] shrink-0 border-r border-[#E5E7EB] bg-white lg:flex lg:flex-col"}>
-          <div className={isDark ? "border-b border-[#1F2937] px-4 py-4" : "border-b border-[#E5E7EB] px-4 py-4"}>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">Admin portal</p>
-            <p className={isDark ? "mt-2 text-lg font-semibold text-white" : "mt-2 text-lg font-semibold text-slate-950"}>
+        <aside className="hidden w-[290px] shrink-0 border-r border-border/80 bg-card/95 lg:flex lg:flex-col">
+          <div className="border-b border-border/80 px-4 py-4">
+            <p className="panel-label">Admin portal</p>
+            <p className="mt-2 text-lg font-semibold text-foreground">
               LicitaCheck Control Center
             </p>
           </div>
@@ -159,12 +161,8 @@ export function AdminControlShell({
                       href={item.href as Route}
                       className={
                         active
-                          ? isDark
-                            ? "flex items-center gap-2 rounded-xl bg-[#1E3A8A]/30 px-3 py-2 text-sm font-semibold text-[#93C5FD]"
-                            : "flex items-center gap-2 rounded-xl bg-[#EFF6FF] px-3 py-2 text-sm font-semibold text-[#1D4ED8]"
-                          : isDark
-                            ? "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-[#CBD5E1] hover:bg-[#111827]"
-                            : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-[#475467] hover:bg-[#F8FAFC]"
+                          ? "flex items-center gap-2 rounded-xl bg-primary/10 px-3 py-2 text-sm font-semibold text-primary"
+                          : "flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground hover:bg-muted/75 hover:text-foreground"
                       }
                     >
                       <Icon className="h-4 w-4" />
@@ -176,17 +174,17 @@ export function AdminControlShell({
             </ul>
           </nav>
 
-          <div className={isDark ? "border-t border-[#1F2937] px-4 py-4" : "border-t border-[#E5E7EB] px-4 py-4"}>
-            <div className={isDark ? "rounded-xl border border-[#1F2937] bg-[#0F172A] px-3 py-3 text-xs text-[#94A3B8]" : "rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3 text-xs text-[#64748B]"}>
+          <div className="border-t border-border/80 px-4 py-4">
+            <div className="subtle-card px-3 py-3 text-xs text-muted-foreground">
               <p className="font-semibold uppercase tracking-[0.16em]">Perfil</p>
               <p className="mt-2 text-sm font-semibold">{user.name}</p>
               <p className="mt-1">{user.email}</p>
               {user.isSuperAdmin ? (
-                <span className="mt-2 inline-flex rounded-full border border-indigo-300/70 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <span className="mt-2 inline-flex rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                   SUPER_ADMIN
                 </span>
               ) : (
-                <span className="mt-2 inline-flex rounded-full border border-[#CBD5E1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#334155]">
+                <span className="mt-2 inline-flex rounded-full border border-border/80 bg-card px-2 py-0.5 text-[11px] font-semibold text-foreground">
                   ADMIN
                 </span>
               )}
@@ -195,7 +193,7 @@ export function AdminControlShell({
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className={isDark ? "sticky top-0 z-30 border-b border-[#1F2937] bg-[#0B1220]/95 px-4 py-3 backdrop-blur" : "sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/95 px-4 py-3 backdrop-blur"}>
+          <header className="sticky top-0 z-30 border-b border-border/80 bg-card/90 px-4 py-3 backdrop-blur">
             <div className="relative flex flex-wrap items-center gap-2">
               <div className="relative min-w-[280px] flex-1">
                 <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-[#94A3B8]" />
@@ -207,11 +205,11 @@ export function AdminControlShell({
                   }}
                   onFocus={() => setShowPalette(true)}
                   placeholder="Buscar módulo admin (Ctrl+K)"
-                  className={isDark ? "bg-[#0F172A] pl-9 text-[#E2E8F0]" : "pl-9"}
+                  className="pl-9"
                 />
 
                 {showPalette ? (
-                  <div className={isDark ? "absolute left-0 right-0 top-[52px] z-50 rounded-xl border border-[#1F2937] bg-[#0B1220] p-2 shadow-xl" : "absolute left-0 right-0 top-[52px] z-50 rounded-xl border border-[#D7DEEA] bg-white p-2 shadow-xl"}>
+                  <div className="absolute left-0 right-0 top-[52px] z-50 rounded-xl border border-border bg-card p-2 shadow-xl">
                     {paletteItems.length === 0 ? (
                       <p className="px-2 py-2 text-sm text-muted-foreground">Nenhum módulo encontrado.</p>
                     ) : (
@@ -220,7 +218,7 @@ export function AdminControlShell({
                           key={`palette-${item.href}`}
                           href={item.href as Route}
                           onClick={() => setShowPalette(false)}
-                          className={isDark ? "block rounded-lg px-3 py-2 text-sm text-[#E2E8F0] hover:bg-[#111827]" : "block rounded-lg px-3 py-2 text-sm text-[#0F172A] hover:bg-[#F8FAFC]"}
+                          className="block rounded-lg px-3 py-2 text-sm text-foreground hover:bg-muted/75"
                         >
                           {item.label}
                         </Link>
@@ -252,7 +250,9 @@ export function AdminControlShell({
             </div>
           </header>
 
-          <main className="flex-1 px-4 py-4 lg:px-6">{children}</main>
+          <main className="flex-1 bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.06),transparent_34rem)] px-4 py-4 lg:px-6">
+            {children}
+          </main>
         </div>
       </div>
     </div>

@@ -318,7 +318,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
       {!isEditing ? (
         <Button
           type="button"
-          className="gap-2 bg-[#2563EB] text-white shadow-xl hover:bg-[#1D4ED8]"
+          className="gap-2 shadow-xl"
           onClick={() => {
             setIsEditing(true);
             setMessage("Clique em um texto ou botão da tela para editar.");

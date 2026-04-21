@@ -28,7 +28,7 @@ export default async function MonitoringPage() {
           title="Recebimento de atualizacoes do monitor local"
           description="Tela dedicada para receber atualizacoes do aplicativo do cliente e distribuir alertas por e-mail e WhatsApp."
           actions={
-            <Button asChild className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Button asChild>
               <Link href="/pricing">Fazer upgrade</Link>
             </Button>
           }
@@ -38,19 +38,19 @@ export default async function MonitoringPage() {
           title="Modulo bloqueado no plano atual"
           subtitle={`Disponivel a partir do plano ${monitoringRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-5 py-5">
+          <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-[#CBD5E1] bg-white p-2 text-[#64748B]">
+              <span className="icon-tile border-border/80 bg-card text-muted-foreground">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-[#0B0F1A]">
+                <p className="text-sm font-semibold text-foreground">
                   Ponte de notificacoes indisponivel no plano atual
                 </p>
-                <p className="mt-1 text-sm text-[#475467]">
+                <p className="mt-1 text-sm text-muted-foreground">
                   Faca upgrade para liberar a ponte de recebimento do monitor local, alertas operacionais e entrega por canais externos.
                 </p>
-                <Button asChild size="sm" className="mt-3 bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                <Button asChild size="sm" className="mt-3">
                   <Link href="/pricing">Ir para planos</Link>
                 </Button>
               </div>

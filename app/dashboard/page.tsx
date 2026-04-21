@@ -91,15 +91,15 @@ export default async function DashboardPage() {
               <Link
                 key={analysis.id}
                 href={`/opportunities/${analysis.id}` as Route}
-                className="block rounded-xl border border-[#E5E7EB] bg-white p-4 hover:bg-[#F8FAFC] dark:border-[#1E2A44] dark:bg-[#0F172A] dark:hover:bg-[#111C31]"
+                className="interactive-card block"
               >
                 <div className="flex justify-between gap-3">
                   <div>
-                    <p className="font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{analysis.caseName}</p>
+                    <p className="font-semibold text-foreground">{analysis.caseName}</p>
 
-                    <p className="text-sm text-[#475467] dark:text-[#94A3B8]">{analysis.agency}</p>
+                    <p className="text-sm text-muted-foreground">{analysis.agency}</p>
 
-                    <p className="text-xs text-[#9CA3AF] dark:text-[#94A3B8]">
+                    <p className="text-xs text-muted-foreground">
                       Sessão {formatDateTime(analysis.sessionDate)}
                     </p>
                   </div>
@@ -128,16 +128,16 @@ export default async function DashboardPage() {
       >
         {snapshot.recentAnalyses.length === 0 ? (
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-              <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+            <div className="subtle-card bg-card">
+              <p className="text-sm font-semibold text-foreground">
                 Comece pelo radar e leve para o pipeline apenas o que merece decisao.
               </p>
-              <p className="mt-2 text-sm text-[#475467] dark:text-[#94A3B8]">
+              <p className="mt-2 text-sm text-muted-foreground">
                 Assim que novos casos forem trabalhados, eles aparecerao aqui para retomada rapida.
               </p>
             </div>
             <div className="flex items-center">
-              <Button asChild variant="outline" className="border-[#E5E7EB]">
+              <Button asChild variant="outline">
                 <Link href="/radar">Abrir radar</Link>
               </Button>
             </div>
@@ -148,16 +148,16 @@ export default async function DashboardPage() {
               <Link
                 key={analysis.id}
                 href={getAnalysisDetailPath(analysis.kind, analysis.id) as Route}
-                className="block rounded-lg border p-3 hover:bg-[#F8FAFC] dark:border-[#1E2A44] dark:hover:bg-[#111C31]"
+                className="interactive-card block p-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+                    <p className="text-sm font-semibold text-foreground">
                       {analysis.caseName}
                     </p>
-                    <p className="text-xs text-[#475467] dark:text-[#94A3B8]">{analysis.agency}</p>
+                    <p className="text-xs text-muted-foreground">{analysis.agency}</p>
                   </div>
-                  <p className="text-xs text-[#98A2B3] dark:text-[#94A3B8]">
+                  <p className="text-xs text-muted-foreground">
                     {formatDateTime(analysis.sessionDate)}
                   </p>
                 </div>

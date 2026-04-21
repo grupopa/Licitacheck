@@ -8,36 +8,36 @@
   :root {
     --font-sans: "Roboto", system-ui, sans-serif;
     --font-display: "Roboto", system-ui, sans-serif;
-    --background: 0 0% 100%;
-    --foreground: 214 39% 15%;
+    --background: 210 33% 98%;
+    --foreground: 222 47% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 214 39% 15%;
+    --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 214 39% 15%;
+    --popover-foreground: 222 47% 11%;
     --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 214 39% 15%;
+    --secondary: 214 32% 93%;
+    --secondary-foreground: 222 47% 11%;
     --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 210 40% 96%;
-    --accent-foreground: 214 39% 15%;
+    --muted-foreground: 215 18% 42%;
+    --accent: 214 95% 96%;
+    --accent-foreground: 221 83% 36%;
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
     --success: 142 71% 45%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
+    --warning-foreground: 38 92% 22%;
+    --border: 214 32% 88%;
+    --input: 214 32% 88%;
     --ring: 221 83% 53%;
-    --radius: 0.75rem;
+    --radius: 0.875rem;
   }
 
   .dark {
-    --background: 219 50% 8%;
+    --background: 222 57% 7%;
     --foreground: 213 31% 91%;
-    --card: 220 39% 11%;
+    --card: 221 43% 11%;
     --card-foreground: 213 31% 91%;
     --popover: 220 39% 11%;
     --popover-foreground: 213 31% 91%;
@@ -55,8 +55,8 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
-    --border: 217 33% 24%;
-    --input: 217 33% 24%;
+    --border: 217 33% 23%;
+    --input: 217 33% 23%;
     --ring: 217 91% 60%;
   }
 
@@ -66,13 +66,7 @@
 
   html {
     scroll-behavior: smooth;
-    font-size: 112.5%;
-  }
-
-  @media (min-width: 1024px) {
-    html {
-      font-size: 115%;
-    }
+    font-size: 100%;
   }
 
   body {
@@ -109,6 +103,18 @@
   h3,
   h4 {
     @apply font-sans font-semibold tracking-tight;
+  }
+
+  h1 {
+    @apply text-3xl leading-tight md:text-4xl;
+  }
+
+  h2 {
+    @apply text-2xl leading-tight;
+  }
+
+  h3 {
+    @apply text-lg leading-snug;
   }
 
   ::selection {
@@ -156,19 +162,63 @@
 
 @layer components {
   .surface {
-    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-sm dark:border-[#1E2A44] dark:bg-[#0F172A];
+    @apply rounded-2xl border border-border/80 bg-card shadow-[0_18px_48px_-34px_rgba(15,23,42,0.55)] dark:border-[#24324F] dark:bg-card;
   }
 
   .surface-strong {
-    @apply rounded-xl border border-[#E5E7EB] bg-white shadow-md dark:border-[#1E2A44] dark:bg-[#0F172A];
+    @apply rounded-2xl border border-border/80 bg-card shadow-[0_24px_80px_-46px_rgba(15,23,42,0.7)] dark:border-[#24324F] dark:bg-card;
   }
 
   .hero-panel {
-    @apply rounded-xl border border-[#E5E7EB] bg-white p-6 dark:border-[#1E2A44] dark:bg-[#0F172A];
+    @apply surface p-6;
   }
 
   .panel-label {
-    @apply text-xs font-semibold uppercase tracking-wider text-[#9CA3AF] dark:text-[#94A3B8];
+    @apply text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .page-shell {
+    @apply mx-auto w-full max-w-[1480px] space-y-6 p-4 sm:p-6 lg:p-8;
+  }
+
+  .page-header {
+    @apply surface-strong px-5 py-5 sm:px-6 sm:py-6;
+  }
+
+  .content-card {
+    @apply surface overflow-hidden;
+  }
+
+  .content-card-header {
+    @apply flex flex-col gap-3 border-b border-border/70 px-5 py-4 sm:flex-row sm:items-end sm:justify-between;
+  }
+
+  .content-card-body {
+    @apply px-5 py-5;
+  }
+
+  .subtle-card {
+    @apply rounded-xl border border-border/70 bg-muted/45 p-4 dark:bg-[#111C31];
+  }
+
+  .interactive-card {
+    @apply rounded-xl border border-border/75 bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_18px_44px_-34px_rgba(37,99,235,0.65)] dark:border-[#24324F] dark:hover:border-primary/45;
+  }
+
+  .icon-tile {
+    @apply inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary;
+  }
+
+  .admin-page {
+    @apply space-y-6;
+  }
+
+  .admin-panel {
+    @apply surface bg-white/95 p-5 dark:bg-card;
+  }
+
+  .admin-header-panel {
+    @apply page-header;
   }
 
   .shimmer {

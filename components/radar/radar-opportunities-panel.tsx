@@ -2105,7 +2105,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-uf-estado"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
+                  className="h-12 w-full rounded-xl border border-input/90 bg-card px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={uf}
                   onChange={(event) => setUf(event.target.value)}
                 >
@@ -2126,7 +2126,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-uf-cidade"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
+                  className="h-12 w-full rounded-xl border border-input/90 bg-card px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={uf}
                   onChange={(event) => {
                     setUf(event.target.value);
@@ -2193,7 +2193,7 @@ export function RadarOpportunitiesPanel() {
                 </Label>
                 <select
                   id="radar-modalidade"
-                  className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
+                  className="h-12 w-full rounded-xl border border-input/90 bg-card px-4 text-sm text-slate-700 outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25 dark:bg-[#111C31] dark:text-slate-100 dark:[color-scheme:dark]"
                   value={modality}
                   onChange={(event) => setModality(event.target.value)}
                 >

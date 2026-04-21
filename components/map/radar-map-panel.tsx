@@ -446,7 +446,7 @@ export function RadarMapPanel() {
               </Label>
               <select
                 id="map-uf"
-                className="h-12 w-full rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
+                className="h-12 w-full rounded-xl border border-input/90 bg-card px-4 text-sm outline-none transition focus:border-primary/40 focus:ring-2 focus:ring-ring/25"
                 value={uf}
                 onChange={(event) => setUf(event.target.value)}
               >

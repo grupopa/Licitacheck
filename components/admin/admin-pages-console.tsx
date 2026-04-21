@@ -360,7 +360,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
   };
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <Card className="surface-strong">
         <CardHeader>
           <p className="panel-label">Páginas públicas</p>
