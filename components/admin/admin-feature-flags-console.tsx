@@ -100,8 +100,8 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
   }
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+    <div className="admin-page">
+      <div className="admin-panel">
         <p className="panel-label">Governança de release</p>
         <h2 className="mt-2 text-xl font-semibold text-slate-950">Feature flags</h2>
         <p className="mt-2 text-sm text-muted-foreground">
@@ -112,7 +112,7 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
           <select
             value={scope}
             onChange={(event) => setScope(event.target.value as Scope)}
-            className="h-12 rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm"
+            className="h-12 rounded-xl border border-input/90 bg-card px-4 text-sm"
           >
             <option value="GLOBAL">Global</option>
             <option value="USER">Por usuário</option>
@@ -128,7 +128,7 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
           <select
             value={enabled ? "true" : "false"}
             onChange={(event) => setEnabled(event.target.value === "true")}
-            className="h-12 rounded-[20px] border border-input/90 bg-white/90 px-4 text-sm"
+            className="h-12 rounded-xl border border-input/90 bg-card px-4 text-sm"
           >
             <option value="true">Habilitada</option>
             <option value="false">Desabilitada</option>
@@ -203,7 +203,7 @@ function FlagsBlock({
   onRemove: (entry: { key: string }) => void;
 }) {
   return (
-    <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+    <div className="admin-panel">
       <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-2">
@@ -241,7 +241,7 @@ function ScopedFlagsBlock({
   onRemove: (scopeKey: string, flagName: string) => void;
 }) {
   return (
-    <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-5">
+    <div className="admin-panel">
       <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-3">

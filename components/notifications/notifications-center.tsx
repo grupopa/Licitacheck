@@ -1,9 +1,14 @@
-﻿"use client";
+"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BellRing, CheckCheck, Loader2, RefreshCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  SectionCard,
+  WorkspaceHeader,
+  WorkspacePage
+} from "@/components/workspace/ops-components";
 import { formatDateTime } from "@/lib/format";
 import type { UserNotificationItem, UserNotificationListResult } from "@/types/notifications";
 
@@ -151,17 +156,13 @@ export function NotificationsCenter() {
   }
 
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        <div className="flex items-end justify-between">
-          <div>
-            <h2 className="text-2xl font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">Notificacoes</h2>
-            <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">
-              {payload.unreadCount} nao lida(s) de {payload.total} notificacao(oes)
-            </p>
-          </div>
-
-          <div className="flex gap-2">
+    <WorkspacePage>
+        <WorkspaceHeader
+          eyebrow="Central"
+          title="Notificações"
+          description={`${payload.unreadCount} nao lida(s) de ${payload.total} notificacao(oes).`}
+          actions={
+            <>
             <Button
               type="button"
               variant="outline"
@@ -181,7 +182,7 @@ export function NotificationsCenter() {
             <Button
               type="button"
               size="sm"
-              className="gap-2 bg-[#22C55E] hover:bg-[#16A34A]"
+              className="gap-2 bg-success hover:bg-success/90"
               onClick={() => void markAllAsRead()}
               disabled={payload.unreadCount === 0 || loading || markingAll || markingId !== null}
             >
@@ -192,23 +193,25 @@ export function NotificationsCenter() {
               )}
               Marcar todas como lidas
             </Button>
-          </div>
-        </div>
+            </>
+          }
+        />
 
         {error ? (
-          <div className="rounded-xl border border-[#FEE2E2] bg-[#FEF2F2] px-4 py-3 text-sm text-[#DC2626] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200">
+          <div className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
             {error}
           </div>
         ) : null}
 
-        {payload.items.length === 0 ? (
-          <div className="flex min-h-[400px] items-center justify-center rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <SectionCard title="Feed de notificações" subtitle="Eventos importantes da operação e do Radar.">
+          {payload.items.length === 0 ? (
+          <div className="flex min-h-[360px] items-center justify-center rounded-2xl border border-dashed border-border bg-muted/45">
             <div className="text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-[#111C31]">
-                <BellRing className="h-6 w-6 text-[#2563EB]" />
+              <div className="icon-tile mx-auto h-12 w-12">
+                <BellRing className="h-6 w-6" />
               </div>
-              <h3 className="mt-4 text-lg font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">Nenhuma notificacao</h3>
-              <p className="mt-2 text-sm text-[#475467] dark:text-[#94A3B8]">Voce nao tem notificacoes no momento</p>
+              <h3 className="mt-4 text-lg font-semibold text-foreground">Nenhuma notificacao</h3>
+              <p className="mt-2 text-sm text-muted-foreground">Voce nao tem notificacoes no momento</p>
             </div>
           </div>
         ) : (
@@ -218,8 +221,8 @@ export function NotificationsCenter() {
                 key={item.id}
                 className={`rounded-xl border p-4 transition-colors ${
                   item.readAt
-                    ? "border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]"
-                    : "border-[#DBEAFE] bg-[#EFF6FF] dark:border-[#1D4ED8]/40 dark:bg-[#1D4ED8]/15"
+                    ? "border-border bg-card"
+                    : "border-primary/25 bg-primary/10"
                 }`}
               >
                 <div className="flex items-start justify-between gap-4">
@@ -227,20 +230,20 @@ export function NotificationsCenter() {
                     <div className="flex items-center gap-2">
                       <span
                         className={`inline-flex h-2 w-2 rounded-full ${
-                          item.readAt ? "bg-[#9CA3AF]" : "bg-[#2563EB]"
+                          item.readAt ? "bg-muted-foreground" : "bg-primary"
                         }`}
                       />
-                      <h4 className="font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+                      <h4 className="font-semibold text-foreground">
                         {formatNotificationTitle(item)}
                       </h4>
-                      <span className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-[#2563EB] dark:bg-[#0F172A] dark:text-[#93C5FD]">
+                      <span className="rounded-md bg-card px-2 py-0.5 text-xs font-medium text-primary">
                         {resolveTypeLabel(item.type)}
                       </span>
                     </div>
-                    <p className="text-sm leading-relaxed text-[#475467] dark:text-[#CBD5E1]">
+                    <p className="text-sm leading-relaxed text-muted-foreground">
                       {formatNotificationMessage(item)}
                     </p>
-                    <p className="text-xs text-[#9CA3AF] dark:text-[#94A3B8]">{formatDateTime(item.createdAt)}</p>
+                    <p className="text-xs text-muted-foreground">{formatDateTime(item.createdAt)}</p>
                   </div>
 
                   <div className="flex shrink-0 gap-2">
@@ -276,8 +279,8 @@ export function NotificationsCenter() {
         )}
 
         {payload.total > payload.pageSize ? (
-          <div className="flex items-center justify-between rounded-xl border border-[#E5E7EB] bg-white px-6 py-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-            <p className="text-sm text-[#475467] dark:text-[#94A3B8]">
+          <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-card px-6 py-4">
+            <p className="text-sm text-muted-foreground">
               Pagina {page} de {pageCount}
             </p>
             <div className="flex gap-2">
@@ -302,7 +305,7 @@ export function NotificationsCenter() {
             </div>
           </div>
         ) : null}
-      </div>
-    </div>
+        </SectionCard>
+    </WorkspacePage>
   );
 }

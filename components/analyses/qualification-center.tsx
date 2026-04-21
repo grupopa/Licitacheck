@@ -528,7 +528,7 @@ export function QualificationCenter({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="surface-strong px-6 py-6">
         <p className="panel-label dark:text-[#94A3B8]">Empresa vinculada</p>
         <h2 className="mt-2 text-xl font-semibold text-slate-950 dark:text-[#E2E8F0]">
           {snapshot.company.companyName || snapshot.company.tradeName || "Empresa sem nome"}
@@ -566,7 +566,7 @@ export function QualificationCenter({
       </section>
 
       {autoFetchResult ? (
-        <section className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-5 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <section className="surface px-6 py-5">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h3 className="text-lg font-semibold text-slate-950 dark:text-[#E2E8F0]">
@@ -676,7 +676,7 @@ export function QualificationCenter({
         />
       </div>
 
-      <section className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-5 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="surface px-6 py-5">
         <div className="flex flex-wrap gap-2">
           {snapshot.checklist.map((row) => (
             <span
@@ -689,7 +689,7 @@ export function QualificationCenter({
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-5 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="surface px-6 py-5">
         <div className="grid gap-3 md:grid-cols-4 xl:grid-cols-5">
           <label className="space-y-1">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8] dark:text-[#94A3B8]">
@@ -783,7 +783,7 @@ export function QualificationCenter({
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-[#D7DEEA] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="surface">
         <header className="border-b border-[#E5E7EB] px-6 py-4 dark:border-[#1E2A44]">
           <h3 className="text-lg font-semibold text-slate-950 dark:text-[#E2E8F0]">
             Upload manual de habilitacao
@@ -874,7 +874,7 @@ export function QualificationCenter({
         </div>
       </section>
 
-      <section className="rounded-[24px] border border-[#D7DEEA] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="surface">
         <header className="border-b border-[#E5E7EB] px-6 py-4 dark:border-[#1E2A44]">
           <h3 className="text-lg font-semibold text-slate-950 dark:text-[#E2E8F0]">
             Central de documentos de habilitacao

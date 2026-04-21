@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -13,8 +13,12 @@ import { AccountProfileForm } from "@/components/account/account-profile-form";
 import { AccountPrivacyCenter } from "@/components/account/account-privacy-center";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import {
+  SectionCard,
+  WorkspaceHeader,
+  WorkspacePage
+} from "@/components/workspace/ops-components";
 import { getPlanKeyLabel, getPlanLinkedCnpjLimit } from "@/lib/constants";
 import { formatCnpj } from "@/lib/cnpj";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
@@ -70,49 +74,35 @@ export default async function AccountPage() {
   );
 
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* Header */}
-        <div className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="max-w-3xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">CONTA</p>
-              <h2 className="mt-2 text-2xl font-semibold text-[#0B0F1A]">
-                Bem-vindo, {user.name.split(/\s+/)[0]}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#475467]">
-                {isEssentialView
-                  ? `Visão essencial da conta no plano ${currentPlanLabel}: perfil, consumo e próximos passos comerciais.`
-                  : "Edite seus dados de contato, centralize informações de faturamento e acompanhe o resumo do plano sem poluir o restante da operação."}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <Button asChild variant="outline">
-                <Link href="/pricing">Ver planos</Link>
-              </Button>
-              <Button asChild variant="outline" className="gap-2 hover:bg-[#22C55E] hover:text-white hover:border-[#22C55E]">
-                <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"}>
-                  {canAccessCompetitor ? "Nova análise" : "Nova revisão"}
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
+    <WorkspacePage>
+      <WorkspaceHeader
+        eyebrow="Conta"
+        title={`Bem-vindo, ${user.name.split(/\s+/)[0]}`}
+        description={
+          isEssentialView
+            ? `Visão essencial da conta no plano ${currentPlanLabel}: perfil, consumo e próximos passos comerciais.`
+            : "Edite seus dados de contato, centralize informações de faturamento e acompanhe o resumo do plano sem poluir o restante da operação."
+        }
+        actions={
+          <>
+            <Button asChild variant="outline">
+              <Link href="/pricing">Ver planos</Link>
+            </Button>
+            <Button asChild className="gap-2">
+              <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"}>
+                {canAccessCompetitor ? "Nova análise" : "Nova revisão"}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </>
+        }
+      />
 
-        {/* Two column layout */}
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_380px]">
-          {/* Left column - Profile form */}
-          <div className="rounded-xl border border-[#E5E7EB] bg-white">
-            <div className="border-b border-[#E5E7EB] px-6 py-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">PERFIL E CONTATO</p>
-              <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Editar conta do cliente</h3>
-              <p className="mt-1 text-sm text-[#475467]">
-                Atualize nome, e-mail de acesso, empresa e dados de faturamento para manter a conta
-                pronta para operação e futura cobrança.
-              </p>
-            </div>
-            <div className="p-6">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_380px]">
+        <SectionCard
+          title="Editar conta do cliente"
+          subtitle="Atualize nome, e-mail de acesso, empresa e dados de faturamento para manter a conta pronta para operação e futura cobrança."
+        >
               <AccountProfileForm
                 defaultValues={{
                   name: user.name,
@@ -135,37 +125,34 @@ export default async function AccountPage() {
                 planName={subscription.plan.name}
                 planLinkedCnpjLimit={planLinkedCnpjLimit}
               />
-            </div>
-          </div>
+        </SectionCard>
 
-          {/* Right column - Plan info */}
-          <div className="space-y-6">
-            {/* Current plan card */}
-            <div className="rounded-xl border border-[#E5E7EB] bg-white">
-              <div className="border-b border-[#E5E7EB] px-6 py-4">
+        <div className="space-y-6">
+          <section className="content-card">
+            <header className="content-card-header">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">PLANO ATUAL</p>
-                    <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">{subscription.plan.name}</h3>
+                    <p className="panel-label">Plano atual</p>
+                    <h3 className="mt-2 text-lg font-semibold text-foreground">{subscription.plan.name}</h3>
                   </div>
                   <Badge variant="success">
                     {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                   </Badge>
                 </div>
-                <p className="mt-2 text-sm text-[#475467]">
+                <p className="mt-2 text-sm text-muted-foreground">
                   {billingSummary}
                 </p>
-              </div>
-              <div className="p-6 space-y-4">
-                <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] p-4">
+            </header>
+            <div className="content-card-body space-y-4">
+                <div className="subtle-card">
                   <div className="flex items-center justify-between gap-3 text-sm">
-                    <span className="font-semibold text-[#0B0F1A]">Uso do ciclo atual</span>
-                    <span className="text-[#9CA3AF]">
+                    <span className="font-semibold text-foreground">Uso do ciclo atual</span>
+                    <span className="text-muted-foreground">
                       {usage.count} / {subscription.plan.analysesPerMonth} análises
                     </span>
                   </div>
                   <Progress className="mt-3" value={usagePercent} />
-                  <p className="mt-3 text-sm leading-relaxed text-[#475467]">
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
                     Acompanhe aqui o consumo mensal do plano para evitar surpresas durante as
                     diligências.
                   </p>
@@ -197,38 +184,40 @@ export default async function AccountPage() {
                     }
                   />
                 ) : null}
-              </div>
             </div>
+          </section>
 
             {isEssentialView ? (
-              <div className="rounded-xl border border-[#E5E7EB] bg-white">
-                <div className="border-b border-[#E5E7EB] px-6 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              <section className="content-card">
+                <header className="content-card-header">
+                  <p className="panel-label">
                     PRÓXIMO NÍVEL
                   </p>
-                  <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Fluxo avançado</h3>
-                  <p className="mt-1 text-sm text-[#475467]">
+                  <h3 className="mt-2 text-lg font-semibold text-foreground">Fluxo avançado</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     A análise de concorrente por CNPJ está disponível a partir do plano{" "}
                     {competitorRequirement.requiredPlanLabel}.
                   </p>
-                </div>
-                <div className="p-6">
-                  <Button asChild size="sm" className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+                </header>
+                <div className="content-card-body">
+                  <Button asChild size="sm">
                     <Link href="/pricing">Ver upgrade</Link>
                   </Button>
                 </div>
-              </div>
+              </section>
             ) : (
-              <div className="rounded-xl border border-[#E5E7EB] bg-white">
-                <div className="border-b border-[#E5E7EB] px-6 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">FATURAMENTO</p>
-                  <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Resumo comercial</h3>
-                  <p className="mt-1 text-sm text-[#475467]">
+              <section className="content-card">
+                <header className="content-card-header">
+                  <div>
+                  <p className="panel-label">Faturamento</p>
+                  <h3 className="mt-2 text-lg font-semibold text-foreground">Resumo comercial</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
                     Altere plano em tempo real na página de preços e conclua a assinatura via Mercado
                     Pago.
                   </p>
-                </div>
-                <div className="p-6 space-y-4">
+                  </div>
+                </header>
+                <div className="content-card-body space-y-4">
                   <InfoBlock
                     icon={Mail}
                     label="E-mail de faturamento"
@@ -263,15 +252,15 @@ export default async function AccountPage() {
                     label="Modelo de cobrança"
                     value="Assinatura online via Mercado Pago"
                   />
-                  <div className="rounded-lg border border-dashed border-[#E5E7EB] bg-[#F5F7FA] p-4 text-sm leading-relaxed text-[#475467]">
+                  <div className="subtle-card border-dashed text-sm leading-relaxed text-muted-foreground">
                     Mantenha os dados de contato e faturamento atualizados para reduzir falhas em
                     pagamento, suporte e renovação.
                   </div>
                 </div>
-              </div>
+              </section>
             )}
-          </div>
         </div>
+      </div>
 
         <AccountPrivacyCenter
           initialOverview={{
@@ -292,8 +281,7 @@ export default async function AccountPage() {
             }))
           }}
         />
-      </div>
-    </div>
+    </WorkspacePage>
   );
 }
 
@@ -307,13 +295,13 @@ function SummaryRow({
   value: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-[#E5E7EB] bg-white p-4">
-      <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
+    <div className="subtle-card flex items-start gap-3 bg-card">
+      <span className="icon-tile">
         <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-[#0B0F1A]">{label}</p>
-        <p className="mt-1 text-sm leading-relaxed text-[#475467]">{value}</p>
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{value}</p>
       </div>
     </div>
   );
@@ -329,14 +317,14 @@ function InfoBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+    <div className="subtle-card bg-card">
       <div className="flex items-center gap-3">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#2563EB]">
+        <span className="icon-tile">
           <Icon className="h-4 w-4" />
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[#0B0F1A]">{label}</p>
-          <p className="mt-1 break-words text-sm leading-relaxed text-[#475467]">{value}</p>
+          <p className="text-sm font-semibold text-foreground">{label}</p>
+          <p className="mt-1 break-words text-sm leading-relaxed text-muted-foreground">{value}</p>
         </div>
       </div>
     </div>

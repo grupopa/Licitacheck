@@ -170,7 +170,7 @@ export function AdminSubscriptionsManager({
         className="h-11 w-full rounded-xl border border-input/90 bg-white px-3 text-sm"
       />
 
-      <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/95">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
             <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">

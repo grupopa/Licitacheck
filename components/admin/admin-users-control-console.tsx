@@ -235,7 +235,7 @@ export function AdminUsersControlConsole({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
         <MetricCard label="Usuários" value={String(summary.total)} />
         <MetricCard label="Bloqueados" value={String(summary.blocked)} />
@@ -245,7 +245,7 @@ export function AdminUsersControlConsole({
         <MetricCard label="Trial" value={String(summary.withTrial)} />
       </div>
 
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white p-4">
+      <div className="admin-panel">
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_repeat(3,max-content)]">
           <Input
             value={query}
@@ -272,7 +272,7 @@ export function AdminUsersControlConsole({
         ) : null}
       </div>
 
-      <div className="overflow-hidden rounded-[24px] border border-border/70 bg-white/95">
+      <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <Table>
           <TableHeader className="bg-slate-50/90">
             <TableRow className="hover:bg-slate-50/90">
@@ -424,7 +424,7 @@ export function AdminUsersControlConsole({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between rounded-[20px] border border-[#D7DEEA] bg-white px-4 py-3 text-sm">
+      <div className="subtle-card flex items-center justify-between px-4 py-3 text-sm">
         <span className="text-muted-foreground">Página {currentPage}/{totalPages} ({filtered.length} resultados)</span>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Anterior</Button>
@@ -437,7 +437,7 @@ export function AdminUsersControlConsole({
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[18px] border border-[#D7DEEA] bg-white px-4 py-4">
+    <div className="surface px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>

@@ -41,7 +41,7 @@ export function AppHeader({
     <header
       className={cn(
         "sticky top-0 z-20 border-b backdrop-blur-sm print:hidden",
-        isDark ? "border-[#1E2A44] bg-[#0A1324]/95" : "border-[#E5E7EB] bg-white/95"
+        "border-border/80 bg-card/90"
       )}
     >
       <div
@@ -52,12 +52,12 @@ export function AppHeader({
       >
         {hasPageHeading ? (
           <div className="min-w-0">
-            <p className={cn("text-[11px] font-semibold uppercase tracking-[0.2em]", isDark ? "text-[#94A3B8]" : "text-[#9CA3AF]")}>
+            <p className="panel-label">
             {pageEyebrow ?? "Operação"}
             </p>
-            <h1 className={cn("text-xl font-semibold", isDark ? "text-[#E2E8F0]" : "text-[#0B0F1A]")}>{pageTitle ?? "Workspace"}</h1>
+            <h1 className="text-xl font-semibold text-foreground">{pageTitle ?? "Workspace"}</h1>
             {pageDescription ? (
-              <p className={cn("mt-1 text-sm leading-6", isDark ? "text-[#94A3B8]" : "text-[#475467]")}>{pageDescription}</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{pageDescription}</p>
             ) : null}
           </div>
         ) : null}
@@ -65,10 +65,7 @@ export function AppHeader({
         <div className="flex flex-wrap items-center gap-2">
           <div
             className={cn(
-              "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold",
-              isDark
-                ? "border-[#2B3A55] bg-[#0F172A] text-[#CBD5E1]"
-                : "border-[#E5E7EB] bg-white text-[#334155]"
+              "inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
             )}
           >
             <span>{`Plano ${planLabel}`}</span>
@@ -94,9 +91,7 @@ export function AppHeader({
               size="sm"
               className={cn(
                 "gap-2",
-                isDark
-                  ? "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                  : "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                "bg-primary text-primary-foreground hover:bg-primary/95"
               )}
             >
               <Link href="/pricing">Fazer upgrade</Link>
@@ -109,9 +104,7 @@ export function AppHeader({
             variant="outline"
             className={cn(
               "gap-2",
-              isDark
-                ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]"
-                : "border-[#E5E7EB]"
+              "border-border/80"
             )}
             onClick={onToggleTheme}
           >
@@ -123,7 +116,7 @@ export function AppHeader({
             asChild
             size="sm"
             variant="outline"
-            className={cn("gap-2", isDark ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]" : "border-[#E5E7EB]")}
+            className="gap-2 border-border/80"
           >
             <Link href="/opportunities/new">
               <Plus className="h-4 w-4" />
@@ -136,7 +129,7 @@ export function AppHeader({
               asChild
               size="sm"
               variant="outline"
-              className={cn("gap-2", isDark ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]" : "border-[#E5E7EB]")}
+              className="gap-2 border-border/80"
             >
               <Link href="/analyses/new">
                 <ArrowRight className="h-4 w-4" />
@@ -150,7 +143,7 @@ export function AppHeader({
               asChild
               size="sm"
               variant="outline"
-              className={cn("gap-2", isDark ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]" : "border-[#E5E7EB]")}
+              className="gap-2 border-border/80"
             >
               <Link href="/admin">
                 <ShieldCheck className="h-4 w-4" />

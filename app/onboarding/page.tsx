@@ -355,7 +355,7 @@ export default async function OnboardingPage() {
           <Button
             asChild
             size="lg"
-            className="bg-[#2563EB] text-white hover:bg-[#1D4ED8] gap-2"
+            className="bg-primary text-primary-foreground hover:bg-primary/95 gap-2"
           >
             <Link href={primaryCtaHref as Route}>
               {primaryCtaLabel}

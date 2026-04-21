@@ -183,7 +183,7 @@ export function AdminCompaniesManager({ initialCompanies }: { initialCompanies: 
           filteredRows.map((row) => {
             const draft = draftById[row.id];
             return (
-              <article key={row.id} className="rounded-[20px] border border-[#D7DEEA] bg-white p-4">
+              <article key={row.id} className="subtle-card bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-semibold text-slate-900">

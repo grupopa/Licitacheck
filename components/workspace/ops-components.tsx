@@ -17,7 +17,7 @@ export function WorkspacePage({
   className?: string;
 }) {
   return (
-    <div className={cn("mx-auto w-full max-w-[1480px] space-y-7 p-4 lg:p-7", className)}>
+    <div className={cn("page-shell", className)}>
       {children}
     </div>
   );
@@ -35,19 +35,19 @@ export function WorkspaceHeader({
   actions?: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-[#E5E7EB] bg-white px-6 py-6 shadow-sm dark:border-[#1E2A44] dark:bg-[#0A1324] dark:shadow-[0_24px_80px_-48px_rgba(15,23,42,0.9)]">
+    <section className="page-header">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+            <p className="panel-label">
               {eyebrow}
             </p>
           ) : null}
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#0B0F1A] dark:text-[#F8FAFC] md:text-3xl">
+          <h1 className="mt-2 font-semibold tracking-tight text-foreground">
             {title}
           </h1>
           {description ? (
-            <p className="mt-2 max-w-3xl text-sm leading-7 text-[#475467] dark:text-[#94A3B8]">
+            <p className="mt-2 max-w-3xl text-sm leading-7 text-muted-foreground">
               {description}
             </p>
           ) : null}
@@ -70,20 +70,20 @@ export function MetricCard({
   tone?: "neutral" | "success" | "warning" | "danger" | "info";
 }) {
   const toneClasses: Record<string, string> = {
-    neutral: "text-[#0B0F1A] dark:text-[#E2E8F0]",
-    success: "text-[#16A34A]",
-    warning: "text-[#D97706]",
-    danger: "text-[#DC2626]",
-    info: "text-[#2563EB]"
+    neutral: "text-foreground",
+    success: "text-success",
+    warning: "text-[#D97706] dark:text-[#FBBF24]",
+    danger: "text-destructive",
+    info: "text-primary"
   };
 
   return (
-    <div className="rounded-2xl border border-[#E5E7EB] bg-white px-5 py-4 shadow-sm dark:border-[#24324F] dark:bg-[#0F172A]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+    <div className="surface px-5 py-4">
+      <p className="panel-label">
         {label}
       </p>
       <p className={cn("mt-2 text-3xl font-semibold tracking-tight", toneClasses[tone])}>{value}</p>
-      {hint ? <p className="mt-2 text-sm leading-6 text-[#475467] dark:text-[#94A3B8]">{hint}</p> : null}
+      {hint ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
@@ -102,15 +102,15 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl border border-[#E5E7EB] bg-white shadow-sm dark:border-[#24324F] dark:bg-[#0F172A]", className)}>
-      <header className="flex flex-col gap-3 border-b border-[#E5E7EB] px-5 py-4 dark:border-[#24324F] sm:flex-row sm:items-end sm:justify-between">
+    <section className={cn("content-card", className)}>
+      <header className="content-card-header">
         <div>
-          <h2 className="text-lg font-semibold text-[#0B0F1A] dark:text-[#F8FAFC]">{title}</h2>
-          {subtitle ? <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">{subtitle}</p> : null}
+          <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </header>
-      <div className="px-5 py-5">{children}</div>
+      <div className="content-card-body">{children}</div>
     </section>
   );
 }
@@ -140,7 +140,7 @@ export function RiskIndicator({
     },
     NEUTRAL: {
       text: label ?? "Sem classificação",
-      className: "border-[#E5E7EB] bg-[#F5F7FA] text-[#475467] dark:border-[#1E2A44] dark:bg-[#111C31] dark:text-[#94A3B8]",
+      className: "border-border/80 bg-muted/60 text-muted-foreground dark:bg-[#111C31]",
       icon: MinusCircle
     }
   } as const;
@@ -176,11 +176,11 @@ export function ScoreBadge({
 
   if (normalizedScore == null) {
     return (
-      <div className="rounded-lg border border-[#E5E7EB] bg-[#F5F7FA] px-3 py-2 dark:border-[#1E2A44] dark:bg-[#111C31]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+      <div className="subtle-card px-3 py-2">
+        <p className="panel-label">
           {label}
         </p>
-        <p className="mt-2 text-sm font-semibold text-[#475467] dark:text-[#94A3B8]">
+        <p className="mt-2 text-sm font-semibold text-muted-foreground">
           Aguardando leitura
         </p>
       </div>
@@ -196,8 +196,8 @@ export function ScoreBadge({
   } as const;
 
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+    <div className="subtle-card bg-card px-3 py-2">
+      <p className="panel-label">
         {label}
       </p>
       <p className={cn("mt-2 text-sm font-semibold", toneClasses[tone])}>

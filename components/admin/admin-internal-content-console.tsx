@@ -96,7 +96,7 @@ export function AdminInternalContentConsole({
         <p className="panel-label">Workspace interno</p>
         <CardTitle className="mt-2">Editor sem código das telas internas</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="admin-page">
         <div className="grid gap-2 md:grid-cols-2">
           {(["onboarding", "sidebar"] as SectionKey[]).map((section) => {
             const isActive = section === activeSection;

@@ -9,8 +9,8 @@ export default async function AdminIntegrationsPage() {
   const integrations = await getAdminIntegrationsSnapshot();
 
   return (
-    <section className="space-y-5">
-      <div className="rounded-[24px] border border-[#D7DEEA] bg-white px-6 py-6">
+    <section className="admin-page">
+      <div className="admin-header-panel">
         <p className="panel-label">Conectividade</p>
         <h1 className="mt-2 text-2xl font-semibold text-slate-950">Integrações</h1>
         <p className="mt-2 text-sm text-muted-foreground">

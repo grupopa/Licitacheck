@@ -238,32 +238,34 @@ export function AccountPrivacyCenter({
   }
 
   return (
-    <section className="rounded-xl border border-[#E5E7EB] bg-white">
-      <div className="border-b border-[#E5E7EB] px-6 py-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">LGPD</p>
-        <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Centro de privacidade da conta</h3>
-        <p className="mt-1 text-sm text-[#475467]">
+    <section className="content-card">
+      <div className="content-card-header">
+        <div>
+        <p className="panel-label">LGPD</p>
+        <h3 className="mt-2 text-lg font-semibold text-foreground">Centro de privacidade da conta</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           Gerencie consentimentos opcionais e abra solicitacoes do titular de dados.
         </p>
+        </div>
       </div>
 
-      <div className="space-y-6 p-6">
+      <div className="content-card-body space-y-6">
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-3 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
-            <p className="text-sm font-semibold text-[#0B0F1A]">Consentimentos obrigatorios</p>
-            <p className="text-xs text-[#64748B]">
+          <div className="subtle-card space-y-3">
+            <p className="text-sm font-semibold text-foreground">Consentimentos obrigatorios</p>
+            <p className="text-xs text-muted-foreground">
               Necessarios para manter a prestacao do servico.
             </p>
             <div className="space-y-2">
               {requiredConsents.map((consent) => (
                 <div
                   key={consent.type}
-                  className="flex items-start justify-between gap-3 rounded-lg border border-[#E5E7EB] bg-white p-3"
+                  className="subtle-card flex items-start justify-between gap-3 bg-card p-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#0B0F1A]">{consent.label}</p>
-                    <p className="mt-1 text-xs text-[#64748B]">{consent.description}</p>
-                    <p className="mt-1 text-[11px] text-[#94A3B8]">Versao {consent.version}</p>
+                    <p className="text-sm font-medium text-foreground">{consent.label}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{consent.description}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Versao {consent.version}</p>
                   </div>
                   <Badge variant={consent.status === "GRANTED" ? "success" : "destructive"}>
                     {consent.status === "GRANTED" ? "Aceito" : "Pendente"}
@@ -283,9 +285,9 @@ export function AccountPrivacyCenter({
             ) : null}
           </div>
 
-          <div className="space-y-4 rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
-            <p className="text-sm font-semibold text-[#0B0F1A]">Consentimentos opcionais</p>
-            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+          <div className="subtle-card space-y-4">
+            <p className="text-sm font-semibold text-foreground">Consentimentos opcionais</p>
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
                 className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
@@ -300,7 +302,7 @@ export function AccountPrivacyCenter({
               <span>Receber comunicacoes comerciais e conteudos por e-mail.</span>
             </label>
 
-            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
                 className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
@@ -331,9 +333,9 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
-          <p className="text-sm font-semibold text-[#0B0F1A]">Solicitacao do titular (LGPD)</p>
-          <p className="mt-1 text-xs text-[#64748B]">
+        <div className="subtle-card bg-card">
+          <p className="text-sm font-semibold text-foreground">Solicitacao do titular (LGPD)</p>
+          <p className="mt-1 text-xs text-muted-foreground">
             Abra pedidos de acesso, correcao, exclusao e demais direitos previstos na LGPD.
           </p>
 
@@ -342,7 +344,7 @@ export function AccountPrivacyCenter({
               <Label htmlFor="dsr-type">Tipo de solicitacao</Label>
               <select
                 id="dsr-type"
-                className="h-11 w-full rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0B0F1A]"
+                className="h-11 w-full rounded-xl border border-input bg-card px-3 text-sm text-foreground"
                 value={requestType}
                 onChange={(event) => setRequestType(event.target.value as RequestType)}
               >
@@ -372,33 +374,33 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#E5E7EB] bg-white p-4">
+        <div className="subtle-card bg-card">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#2563EB]" />
-            <p className="text-sm font-semibold text-[#0B0F1A]">Historico de solicitacoes</p>
+            <ShieldCheck className="h-4 w-4 text-primary" />
+            <p className="text-sm font-semibold text-foreground">Historico de solicitacoes</p>
           </div>
           <div className="mt-3 space-y-2">
             {overview.requests.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-[#E5E7EB] px-3 py-4 text-sm text-[#64748B]">
+              <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
                 Nenhuma solicitacao LGPD aberta ate o momento.
               </p>
             ) : (
               overview.requests.slice(0, 12).map((item) => (
-                <div key={item.id} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                <div key={item.id} className="subtle-card p-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={getRequestStatusVariant(item.status)}>
                       {REQUEST_STATUS_LABELS[item.status]}
                     </Badge>
-                    <span className="text-xs font-medium text-[#334155]">
+                    <span className="text-xs font-medium text-foreground">
                       {REQUEST_TYPE_LABELS[item.type]}
                     </span>
-                    <span className="text-xs text-[#94A3B8]">
+                    <span className="text-xs text-muted-foreground">
                       {formatDateTime(item.requestedAt)}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm text-[#0B0F1A]">{item.requestText}</p>
+                  <p className="mt-2 text-sm text-foreground">{item.requestText}</p>
                   {item.responseText ? (
-                    <p className="mt-2 rounded-md border border-[#E5E7EB] bg-white px-2 py-1 text-sm text-[#475467]">
+                    <p className="mt-2 rounded-md border border-border bg-card px-2 py-1 text-sm text-muted-foreground">
                       Retorno: {item.responseText}
                     </p>
                   ) : null}
@@ -408,7 +410,7 @@ export function AccountPrivacyCenter({
           </div>
         </div>
 
-        <div className="rounded-lg border border-dashed border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-xs text-[#64748B]">
+        <div className="subtle-card border-dashed px-4 py-3 text-xs text-muted-foreground">
           Prazo interno padrao de resposta: ate {overview.dsrSlaDays} dias. Requisicoes podem
           exigir validacao adicional de identidade antes da conclusao.
         </div>
@@ -417,8 +419,8 @@ export function AccountPrivacyCenter({
           <div
             className={
               feedback.tone === "success"
-                ? "rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700"
-                : "rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+                ? "rounded-lg border border-success/20 bg-success/10 px-3 py-2 text-sm text-success"
+                : "rounded-lg border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive"
             }
           >
             {feedback.message}

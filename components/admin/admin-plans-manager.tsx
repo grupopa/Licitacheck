@@ -70,10 +70,10 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
   }
 
   return (
-    <div className="space-y-5">
+    <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {rows.map((row) => (
-          <article key={row.id} className="rounded-[20px] border border-[#D7DEEA] bg-white p-4">
+          <article key={row.id} className="subtle-card bg-card p-4">
             <p className="panel-label">{row.key}</p>
             <Input
               className="mt-2 h-10 rounded-xl"
