@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 
@@ -20,6 +20,7 @@ export type SavedFile = {
 export interface FileStorage {
   save(input: SaveFileInput): Promise<SavedFile>;
   read(storagePath: string): Promise<Buffer>;
+  exists(storagePath: string): Promise<boolean>;
   remove(storagePath: string): Promise<void>;
 }
 
@@ -66,6 +67,17 @@ export class LocalFileStorage implements FileStorage {
     const absolutePath = resolveStoredFilePath(storagePath);
 
     return readFile(absolutePath);
+  }
+
+  async exists(storagePath: string): Promise<boolean> {
+    const absolutePath = resolveStoredFilePath(storagePath);
+
+    try {
+      await access(absolutePath);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }
 
