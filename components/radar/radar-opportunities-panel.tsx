@@ -77,6 +77,8 @@ type RadarOpportunity = {
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
+  analysisStatus?: AnalysisPipelineStatus;
+  analysisId?: string | null;
 };
 
 type RadarSearchResponse = {
@@ -230,11 +232,15 @@ const RADAR_DEFAULT_DAYS_BACK = 7;
 
 type ImportExperienceStage =
   | "importing"
-  | "preparing"
-  | "generating"
-  | "finalizing"
   | "success"
   | "error";
+
+type AnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
+
+type AnalysisPipelineState = {
+  status: AnalysisPipelineStatus;
+  analysisId: string | null;
+};
 
 const defaultState: RadarSearchResponse = {
   items: [],
@@ -304,12 +310,8 @@ const importExperienceSteps: Array<{
   stage: Exclude<ImportExperienceStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Importando licitacao para o pipeline" },
-  { stage: "preparing", label: "Consolidando metadados e documentos" },
-  { stage: "generating", label: "Gerando analise com IA" },
-  { stage: "finalizing", label: "Finalizando e abrindo relatorio" }
+  { stage: "importing", label: "Enviando edital para a fila de analise" }
 ];
-const importAiTimeoutMs = 45_000;
 
 function isFilterMode(value: unknown): value is FilterMode {
   return (
@@ -451,6 +453,10 @@ export function RadarOpportunitiesPanel() {
   const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingControls, setImportingControls] = useState<Record<string, true>>({});
+  const [analysisPipelineState, setAnalysisPipelineState] = useState<
+    Record<string, AnalysisPipelineState>
+  >({});
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [importExperience, setImportExperience] = useState<{
     control: string;
     title: string;
@@ -1314,7 +1320,14 @@ export function RadarOpportunitiesPanel() {
     });
   }
 
-  function handleImport(item: RadarOpportunity) {
+  function showToast(message: string) {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((current) => (current === message ? null : current));
+    }, 2600);
+  }
+
+  function handleImport(item: RadarOpportunity, options?: { reanalyze?: boolean }) {
     const control = item.numeroControlePncp;
     if (importingControls[control]) {
       return;
@@ -1333,19 +1346,24 @@ export function RadarOpportunitiesPanel() {
 
     (async () => {
       try {
-        const result = await fetch("/api/radar/import", {
+        const result = await fetch("/api/analysis/start", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            numeroControlePncp: control
+            editalId: control,
+            reanalyze: Boolean(options?.reanalyze)
           })
         });
 
         if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setImportError(payload?.error ?? "Falha ao importar licitacao.");
+          const payload = (await result.json().catch(() => null)) as
+            | { error?: string; details?: unknown }
+            | null;
+          const message = formatStartAnalysisError(payload);
+          setImportError(message);
+          showToast(message);
           setImportExperience((current) =>
             current?.control === control ? { ...current, stage: "error" } : current
           );
@@ -1355,87 +1373,32 @@ export function RadarOpportunitiesPanel() {
           return;
         }
 
-        const payload = (await result.json()) as { analysisId: string; asyncProcessing?: boolean };
-        setImportExperience((current) =>
-          current?.control === control ? { ...current, stage: "preparing" } : current
-        );
-
-        if (payload.asyncProcessing) {
-          setImportExperience((current) =>
-            current?.control === control ? { ...current, stage: "success" } : current
-          );
-          await pause(240);
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        }
-
-        setImportExperience((current) =>
-          current?.control === control ? { ...current, stage: "generating" } : current
-        );
-
-        const aiController = new AbortController();
-        const aiTimeout = window.setTimeout(() => {
-          aiController.abort();
-        }, importAiTimeoutMs);
-
-        let aiResult: Response;
-        try {
-          aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
-            method: "POST",
-            signal: aiController.signal
-          });
-        } catch (fetchError) {
-          if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
-            setImportError(
-              "A IA demorou mais que o esperado. A licitacao foi importada e voce pode gerar o relatorio novamente na tela de detalhes."
-            );
-          } else {
-            setImportError(
-              "Licitacao importada, mas houve falha de comunicacao ao gerar o relatorio IA."
-            );
+        const payload = (await result.json()) as {
+          editalId: string;
+          analysisId: string | null;
+          status: AnalysisPipelineStatus;
+          message?: string;
+        };
+        setAnalysisPipelineState((current) => ({
+          ...current,
+          [control]: {
+            status: payload.status,
+            analysisId: payload.analysisId
           }
-          setImportExperience((current) =>
-            current?.control === control ? { ...current, stage: "error" } : current
-          );
-          window.setTimeout(() => {
-            setImportExperience((current) => (current?.control === control ? null : current));
-          }, 1700);
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        } finally {
-          window.clearTimeout(aiTimeout);
-        }
-
-        if (!aiResult.ok) {
-          const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
-          setImportError(
-            aiPayload?.error ??
-              "Licitacao importada, mas houve falha ao gerar o relatorio IA."
-          );
-          setImportExperience((current) =>
-            current?.control === control ? { ...current, stage: "error" } : current
-          );
-          window.setTimeout(() => {
-            setImportExperience((current) => (current?.control === control ? null : current));
-          }, 1700);
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        }
-
-        setImportExperience((current) =>
-          current?.control === control ? { ...current, stage: "finalizing" } : current
-        );
+        }));
         setImportExperience((current) =>
           current?.control === control ? { ...current, stage: "success" } : current
         );
+        showToast(payload.message ?? "Edital enviado para análise");
         await pause(240);
-        router.push(`/opportunities/${payload.analysisId}/report`);
+        window.setTimeout(() => {
+          setImportExperience((current) => (current?.control === control ? null : current));
+        }, 900);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicacao ao importar e gerar relatorio IA.");
+        const message = "Falha de comunicacao ao enviar edital para analise.";
+        setImportError(message);
+        showToast(message);
         setImportExperience((current) =>
           current?.control === control ? { ...current, stage: "error" } : current
         );
@@ -1903,6 +1866,13 @@ export function RadarOpportunitiesPanel() {
                   const editalReference = formatRadarEditalReference(item);
                   const isFavoriteItem = isFavorite(item.numeroControlePncp);
                   const isRejectedItem = isRejected(item.numeroControlePncp);
+                  const pipelineState =
+                    analysisPipelineState[item.numeroControlePncp] ??
+                    ({
+                      status: item.analysisStatus ?? "NOT_ANALYZED",
+                      analysisId: item.analysisId ?? null
+                    } satisfies AnalysisPipelineState);
+                  const isStartingAnalysis = Boolean(importingControls[item.numeroControlePncp]);
 
                   if (!safePncpUrl) {
                     return null;
@@ -1962,9 +1932,26 @@ export function RadarOpportunitiesPanel() {
                         </span>
                       </div>
                       <p className="mt-4 line-clamp-1 text-sm text-slate-300">{decisionReason}</p>
-                      <Button asChild className="mt-5 h-10 w-full rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300">
-                        <Link href={detailHref}>Ver análise</Link>
-                      </Button>
+                      <div className="mt-5 grid gap-2">
+                        <Button asChild className="h-10 w-full rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300">
+                          <Link
+                            href={
+                              pipelineState.status === "ANALYZED" && pipelineState.analysisId
+                                ? (`/opportunities/${pipelineState.analysisId}` as Route)
+                                : detailHref
+                            }
+                          >
+                            Ver análise
+                          </Link>
+                        </Button>
+                        <AnalysisActionButton
+                          state={pipelineState}
+                          isLoading={isStartingAnalysis}
+                          onStart={() => handleImport(item)}
+                          onReanalyze={() => handleImport(item, { reanalyze: true })}
+                          className="border-white/15 text-slate-100 hover:bg-white/10"
+                        />
+                      </div>
                     </article>
                   );
                 })}
@@ -2568,6 +2555,13 @@ export function RadarOpportunitiesPanel() {
               const isCardGrid = viewMode === "grid";
               const isFavoriteItem = isFavorite(item.numeroControlePncp);
               const isRejectedItem = isRejected(item.numeroControlePncp);
+              const pipelineState =
+                analysisPipelineState[item.numeroControlePncp] ??
+                ({
+                  status: item.analysisStatus ?? "NOT_ANALYZED",
+                  analysisId: item.analysisId ?? null
+                } satisfies AnalysisPipelineState);
+              const isStartingAnalysis = Boolean(importingControls[item.numeroControlePncp]);
 
               if (!safePncpUrl) {
                 return null;
@@ -2644,9 +2638,25 @@ export function RadarOpportunitiesPanel() {
                     <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600">{decisionReason}</p>
                   ) : null}
 
-                  <Button asChild size="sm" className="mt-5 h-9 w-full">
-                    <Link href={detailHref}>Ver análise</Link>
-                  </Button>
+                  <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                    <Button asChild size="sm" className="h-9 w-full">
+                      <Link
+                        href={
+                          pipelineState.status === "ANALYZED" && pipelineState.analysisId
+                            ? (`/opportunities/${pipelineState.analysisId}` as Route)
+                            : detailHref
+                        }
+                      >
+                        Ver análise
+                      </Link>
+                    </Button>
+                    <AnalysisActionButton
+                      state={pipelineState}
+                      isLoading={isStartingAnalysis}
+                      onStart={() => handleImport(item)}
+                      onReanalyze={() => handleImport(item, { reanalyze: true })}
+                    />
+                  </div>
                 </article>
               );
             })}
@@ -2701,10 +2711,10 @@ export function RadarOpportunitiesPanel() {
           open
           title={
             importExperience.stage === "error"
-              ? "Falha ao processar esta licitacao"
+              ? "Falha ao enviar esta licitacao"
               : importExperience.stage === "success"
-                ? "Relatorio pronto"
-                : "Processando licitacao com IA"
+                ? "Edital enviado"
+                : "Enviando edital para analise"
           }
           subtitle={importExperience.title}
           steps={importExperienceSteps.map((step) => step.label)}
@@ -2718,9 +2728,15 @@ export function RadarOpportunitiesPanel() {
           }
           progressPercent={resolveImportExperienceProgress(importExperience.stage)}
           errorMessage={importError ?? "Nao foi possivel concluir a analise agora. Tente novamente."}
-          successMessage="Analise concluida com sucesso. Abrindo relatorio..."
+          successMessage="Edital enviado para análise"
           zIndexClassName="z-[79]"
         />
+      ) : null}
+
+      {toastMessage ? (
+        <div className="fixed bottom-5 right-5 z-[90] max-w-sm rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 shadow-xl">
+          {toastMessage}
+        </div>
       ) : null}
 
       {showCnpjOnboarding ? (
@@ -3455,6 +3471,63 @@ function SignalBadge({
   );
 }
 
+function AnalysisActionButton({
+  state,
+  isLoading,
+  onStart,
+  onReanalyze,
+  className
+}: {
+  state: AnalysisPipelineState;
+  isLoading: boolean;
+  onStart: () => void;
+  onReanalyze: () => void;
+  className?: string;
+}) {
+  if (isLoading || state.status === "PROCESSING") {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled
+        className={cn("h-9 w-full gap-2", className)}
+      >
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        Em análise...
+      </Button>
+    );
+  }
+
+  if (state.status === "ANALYZED") {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={cn("h-9 w-full gap-2", className)}
+        onClick={onReanalyze}
+      >
+        <Sparkles className="h-3.5 w-3.5" />
+        Reanalisar
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={cn("h-9 w-full gap-2", className)}
+      onClick={onStart}
+    >
+      <Sparkles className="h-3.5 w-3.5" />
+      Analisar edital
+    </Button>
+  );
+}
+
 function DashboardMetric({
   label,
   value,
@@ -3764,8 +3837,22 @@ function resolveImportExperienceProgress(stage: ImportExperienceStage) {
   }
 
   const index = resolveImportExperienceStepIndex(stage);
-  const progressByIndex = [18, 42, 76, 100];
+  const progressByIndex = [72];
   return progressByIndex[index] ?? 18;
+}
+
+function formatStartAnalysisError(payload: { error?: string; details?: unknown } | null) {
+  const message = payload?.error?.trim() || "Falha ao enviar edital para analise.";
+  const detail =
+    typeof payload?.details === "string" && payload.details.trim()
+      ? payload.details.trim()
+      : null;
+
+  if (!detail || detail === message) {
+    return message;
+  }
+
+  return `${message} ${detail}`;
 }
 
 function pause(ms: number) {

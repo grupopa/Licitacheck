@@ -708,6 +708,15 @@ export const radarImportSchema = z.object({
   notes: z.string().trim().max(1500).optional()
 });
 
+export const analysisStartSchema = z.object({
+  editalId: z
+    .string()
+    .trim()
+    .min(8, "Informe um edital válido para análise.")
+    .max(120),
+  reanalyze: z.boolean().optional().default(false)
+});
+
 export const opportunityBidProfileUpdateSchema = z.object({
   mode: z.enum(["DISABLED", "ASSISTED", "AUTO_DRY_RUN", "AUTO_LIVE"]),
   isEnabled: z.boolean().default(false),

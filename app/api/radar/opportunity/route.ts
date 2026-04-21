@@ -3,7 +3,10 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { getRadarOpportunityByControl } from "@/server/services/radar/radar-opportunity-service";
+import {
+  getRadarOpportunityByControl,
+  resolveRadarAnalysisStatesForControls
+} from "@/server/services/radar/radar-opportunity-service";
 
 const radarOpportunityDetailQuerySchema = z.object({
   numeroControlePncp: z
@@ -15,7 +18,7 @@ const radarOpportunityDetailQuerySchema = z.object({
 
 export async function GET(request: Request) {
   try {
-    await requireCurrentUserForApi(request);
+    const user = await requireCurrentUserForApi(request);
 
     const { searchParams } = new URL(request.url);
     const payload = radarOpportunityDetailQuerySchema.parse({
@@ -23,7 +26,17 @@ export async function GET(request: Request) {
     });
 
     const result = await getRadarOpportunityByControl(payload.numeroControlePncp);
-    return NextResponse.json(result, {
+    const analysisStates = await resolveRadarAnalysisStatesForControls({
+      userId: user.id,
+      numeroControlePncp: [payload.numeroControlePncp]
+    });
+    const analysisState = analysisStates[payload.numeroControlePncp];
+
+    return NextResponse.json({
+      ...result,
+      analysisStatus: analysisState?.status ?? "NOT_ANALYZED",
+      analysisId: analysisState?.analysisId ?? null
+    }, {
       headers: {
         "Cache-Control": "private, max-age=120, stale-while-revalidate=300"
       }

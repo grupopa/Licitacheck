@@ -35,6 +35,8 @@ const radarLogger = logger.child({
   scope: "radar-opportunity-service"
 });
 
+const radarAnalysisStartInFlight = new Map<string, Promise<RadarAnalysisStartResult>>();
+
 const defaultModalityIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 const maxDocumentsToDownload = 20;
 const maxExtractedFilesPerArchive = 40;
@@ -326,6 +328,8 @@ export type RadarOpportunity = {
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
+  analysisStatus?: RadarAnalysisPipelineStatus;
+  analysisId?: string | null;
 };
 
 export type RadarOpportunityItemReference = {
@@ -384,6 +388,15 @@ export type RadarImportResult = {
   warnings: string[];
   pncpUrl: string;
   asyncProcessing: boolean;
+};
+
+export type RadarAnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
+
+export type RadarAnalysisStartResult = {
+  editalId: string;
+  analysisId: string | null;
+  status: RadarAnalysisPipelineStatus;
+  message: string;
 };
 
 export type RadarIndexStatus = {
@@ -2712,6 +2725,245 @@ export async function importRadarOpportunity(input: {
     pncpUrl: buildPncpOpportunityUrl(control),
     asyncProcessing: true
   };
+}
+
+export async function startRadarOpportunityAnalysis(input: {
+  userId: string;
+  editalId: string;
+  reanalyze?: boolean;
+}): Promise<RadarAnalysisStartResult> {
+  const inFlightKey = `${input.userId}:${input.editalId.trim()}:${Boolean(input.reanalyze)}`;
+  const inFlight = radarAnalysisStartInFlight.get(inFlightKey);
+
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const promise = startRadarOpportunityAnalysisUnchecked(input).finally(() => {
+    radarAnalysisStartInFlight.delete(inFlightKey);
+  });
+  radarAnalysisStartInFlight.set(inFlightKey, promise);
+
+  return promise;
+}
+
+export async function resolveRadarAnalysisStatesForControls(input: {
+  userId: string;
+  numeroControlePncp: string[];
+}) {
+  const controls = [...new Set(input.numeroControlePncp.map((control) => control.trim()).filter(Boolean))];
+
+  if (controls.length === 0) {
+    return {} as Record<string, AnalysisPipelineStateForControl>;
+  }
+
+  const controlLookup = new Map(
+    controls.map((control) => [control, buildPncpOpportunityUrl(control)] as const)
+  );
+  const candidates = await prisma.analysis.findMany({
+    where: {
+      userId: input.userId,
+      kind: "OPPORTUNITY_SCOUT",
+      sourceReferences: {
+        not: Prisma.JsonNull
+      }
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    take: 1000,
+    include: {
+      opportunityAssessment: true,
+      extractedRequirements: {
+        select: {
+          id: true
+        },
+        take: 1
+      },
+      editalParsedDocuments: {
+        select: {
+          id: true
+        },
+        take: 1
+      }
+    }
+  });
+  const states: Record<string, AnalysisPipelineStateForControl> = {};
+
+  for (const analysis of candidates) {
+    for (const [control, pncpUrl] of controlLookup) {
+      if (states[control]) {
+        continue;
+      }
+
+      if (analysisSourceReferencesIncludePncpControl(analysis.sourceReferences, control, pncpUrl)) {
+        states[control] = {
+          analysisId: analysis.id,
+          status: resolveRadarAnalysisPipelineStatus(analysis)
+        };
+      }
+    }
+  }
+
+  return states;
+}
+
+type AnalysisPipelineStateForControl = {
+  analysisId: string;
+  status: Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED">;
+};
+
+async function startRadarOpportunityAnalysisUnchecked(input: {
+  userId: string;
+  editalId: string;
+  reanalyze?: boolean;
+}): Promise<RadarAnalysisStartResult> {
+  const control = input.editalId.trim();
+  const parsedControl = parseNumeroControlePncp(control);
+
+  if (!parsedControl) {
+    throw new AppError({
+      message: "Numero de controle oficial invalido para analise.",
+      code: "ANALYSIS_START_INVALID_EDITAL",
+      statusCode: 400,
+      exposeMessage: true
+    });
+  }
+
+  const existing = await findExistingRadarAnalysis({
+    userId: input.userId,
+    numeroControlePncp: control
+  });
+
+  if (existing) {
+    const status = resolveRadarAnalysisPipelineStatus(existing);
+
+    if (status === "PROCESSING") {
+      return {
+        editalId: control,
+        analysisId: existing.id,
+        status,
+        message: "Este edital ja esta em analise."
+      };
+    }
+
+    if (!input.reanalyze) {
+      return {
+        editalId: control,
+        analysisId: existing.id,
+        status,
+        message: "Este edital ja possui analise."
+      };
+    }
+
+    void rerunAnalysis(input.userId, existing.id).catch((error) => {
+      radarLogger.error("Radar reanalysis failed after explicit start request.", {
+        analysisId: existing.id,
+        numeroControlePncp: control,
+        error
+      });
+    });
+
+    return {
+      editalId: control,
+      analysisId: existing.id,
+      status: "PROCESSING",
+      message: "Edital reenviado para analise."
+    };
+  }
+
+  const imported = await importRadarOpportunity({
+    userId: input.userId,
+    numeroControlePncp: control
+  });
+
+  return {
+    editalId: control,
+    analysisId: imported.analysisId,
+    status: imported.asyncProcessing ? "PROCESSING" : "ANALYZED",
+    message: "Edital enviado para analise."
+  };
+}
+
+async function findExistingRadarAnalysis(input: {
+  userId: string;
+  numeroControlePncp: string;
+}) {
+  const pncpUrl = buildPncpOpportunityUrl(input.numeroControlePncp);
+  const candidates = await prisma.analysis.findMany({
+    where: {
+      userId: input.userId,
+      kind: "OPPORTUNITY_SCOUT",
+      sourceReferences: {
+        not: Prisma.JsonNull
+      }
+    },
+    orderBy: {
+      createdAt: "desc"
+    },
+    take: 500,
+    include: {
+      opportunityAssessment: true,
+      extractedRequirements: {
+        select: {
+          id: true
+        },
+        take: 1
+      },
+      editalParsedDocuments: {
+        select: {
+          id: true
+        },
+        take: 1
+      }
+    }
+  });
+
+  return (
+    candidates.find((analysis) =>
+      analysisSourceReferencesIncludePncpControl(
+        analysis.sourceReferences,
+        input.numeroControlePncp,
+        pncpUrl
+      )
+    ) ?? null
+  );
+}
+
+function resolveRadarAnalysisPipelineStatus(input: {
+  opportunityAssessment: unknown | null;
+  extractedRequirements: unknown[];
+  editalParsedDocuments: unknown[];
+}): Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED"> {
+  if (
+    input.opportunityAssessment ||
+    input.extractedRequirements.length > 0 ||
+    input.editalParsedDocuments.length > 0
+  ) {
+    return "ANALYZED";
+  }
+
+  return "PROCESSING";
+}
+
+function analysisSourceReferencesIncludePncpControl(
+  sourceReferences: Prisma.JsonValue,
+  numeroControlePncp: string,
+  pncpUrl: string
+) {
+  if (!Array.isArray(sourceReferences)) {
+    return false;
+  }
+
+  return sourceReferences.some((reference) => {
+    if (!reference || typeof reference !== "object" || Array.isArray(reference)) {
+      return false;
+    }
+
+    const url = "url" in reference ? String(reference.url ?? "") : "";
+
+    return url === pncpUrl || url.includes(numeroControlePncp);
+  });
 }
 
 async function processRadarImportDocumentsInBackground(input: {

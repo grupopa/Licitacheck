@@ -21,6 +21,7 @@ import {
 import { createRadarSearchLog } from "@/server/services/radar/radar-search-log-service";
 import {
   prefetchTopRadarOpportunities,
+  resolveRadarAnalysisStatesForControls,
   searchRadarOpportunities,
   type RadarSearchSource
 } from "@/server/services/radar/radar-opportunity-service";
@@ -359,11 +360,32 @@ export async function GET(request: Request) {
           return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
         })
       : enrichedResponseItems;
-    const decisionSummary = summarizeRadarDecisionSignals(orderedResponseItems);
+    const analysisStates = await resolveRadarAnalysisStatesForControls({
+      userId,
+      numeroControlePncp: orderedResponseItems.map((item) => item.numeroControlePncp)
+    });
+    const responseItemsWithAnalysisState = orderedResponseItems.map((item) => {
+      const analysisState = analysisStates[item.numeroControlePncp];
+
+      if (!analysisState) {
+        return {
+          ...item,
+          analysisStatus: "NOT_ANALYZED" as const,
+          analysisId: null
+        };
+      }
+
+      return {
+        ...item,
+        analysisStatus: analysisState.status,
+        analysisId: analysisState.analysisId
+      };
+    });
+    const decisionSummary = summarizeRadarDecisionSignals(responseItemsWithAnalysisState);
     const rerankedItemsCount = Object.keys(rerankResult.scoreById).length;
     const rerankCoverage =
-      rerankResult.applied && orderedResponseItems.length > 0
-        ? Number((rerankedItemsCount / orderedResponseItems.length).toFixed(2))
+      rerankResult.applied && responseItemsWithAnalysisState.length > 0
+        ? Number((rerankedItemsCount / responseItemsWithAnalysisState.length).toFixed(2))
         : null;
     const interpretationApplied =
       interpreted.applied &&
@@ -374,7 +396,7 @@ export async function GET(request: Request) {
         effectivePayload.somenteAbertas !== payload.somenteAbertas);
     const responsePayload = {
       ...result,
-      items: orderedResponseItems,
+      items: responseItemsWithAnalysisState,
       personalization: buildRadarPersonalizationSummary(personalizationContext),
       ai: {
         interpretation: interpretationApplied
@@ -419,7 +441,7 @@ export async function GET(request: Request) {
     void Promise.resolve()
       .then(() =>
         prefetchTopRadarOpportunities({
-          items: orderedResponseItems,
+          items: responseItemsWithAnalysisState,
           limit: 8
         })
       )
@@ -444,7 +466,7 @@ export async function GET(request: Request) {
       source,
       success: true,
       totalResults: result.total,
-      returnedResults: orderedResponseItems.length,
+      returnedResults: responseItemsWithAnalysisState.length,
       durationMs: Date.now() - startedAt
     });
 
