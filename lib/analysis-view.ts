@@ -1,4 +1,9 @@
 import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import {
+  executiveStatusToFinalDecision,
+  uniqueDecisionItems,
+  type FinalDecisionV2
+} from "@/lib/final-decision";
 import type { AnalysisDetail } from "@/types/domain";
 import type {
   AnalysisDetailView,
@@ -165,6 +170,57 @@ function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
     });
 }
 
+const brlFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+
+function formatCents(value: number | null | undefined) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? brlFormatter.format(value / 100)
+    : null;
+}
+
+function buildFinalDecision(detail: AnalysisDetail): FinalDecisionV2 {
+  const assessment = detail.opportunityAssessment;
+  const decision = executiveStatusToFinalDecision(assessment?.executiveStatus);
+
+  return {
+    decision,
+    summary:
+      assessment?.commercialRecommendation ??
+      (decision === "PARTICIPAR"
+        ? "Edital recomendado para participação com base na leitura comercial atual."
+        : "Edital não recomendado para participação nas condições atuais."),
+    favorPoints: uniqueDecisionItems(
+      [
+        assessment?.competitionSummary,
+        assessment?.pricingPositioningSummary,
+        assessment?.marketSourceSummary
+      ],
+      5
+    ),
+    attentionPoints: uniqueDecisionItems(
+      [
+        ...readStringArray(assessment?.requiredDocumentHighlights),
+        ...readOpportunityFindings(assessment?.clarificationPoints).map((point) => point.title),
+        ...readOpportunityFindings(assessment?.impugnationPoints).map((point) => point.title),
+        ...readStringArray(assessment?.strategyActions)
+      ],
+      6
+    ),
+    basicInfo: {
+      objeto: assessment?.procurementObject ?? null,
+      orgao: detail.agency ?? null,
+      dataSessao: detail.sessionDate.toISOString(),
+      valorEstimado: formatCents(assessment?.estimatedTotalValueCents)
+    },
+    sourceVersion: "v2"
+  };
+}
+
 function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmentView | null {
   if (!detail.opportunityAssessment) {
     return null;
@@ -180,6 +236,7 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     executiveStatus: assessment.executiveStatus,
     commercialScore:
       typeof assessment.commercialScore === "number" ? assessment.commercialScore : null,
+    finalDecision: buildFinalDecision(detail),
     commercialRecommendation: assessment.commercialRecommendation,
     pricingPositioningSummary: assessment.pricingPositioningSummary,
     marketSourceSummary: assessment.marketSourceSummary,

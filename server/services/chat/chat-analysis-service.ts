@@ -33,10 +33,6 @@ import {
   buildProcurementAssistantSystemPrompt,
   type ProcurementChatMode
 } from "@/server/services/chat/prompts/procurement-assistant-prompt";
-import {
-  analyzeDecision,
-  DecisionFinal
-} from "@/src/modules/decision-engine";
 
 const chatAnalysisLogger = logger.child({
   scope: "chat-analysis-service"
@@ -857,49 +853,6 @@ function normalizeFromModel(input: {
   } satisfies ChatStructuredAnalysis;
 }
 
-function chatDecisionFromDecisionEngine(decision: DecisionFinal): ChatParticipationDecision {
-  if (decision === DecisionFinal.PARTICIPAR) return "PARTICIPAR";
-  if (decision === DecisionFinal.NAO_PARTICIPAR) return "NAO_PARTICIPAR";
-  return "CAUTELA";
-}
-
-async function applyDecisionEngineToChatAnalysis(input: {
-  analysis: ChatStructuredAnalysis;
-  context: ChatAnalysisContext;
-  chunks: RetrievedContextChunk[];
-}) {
-  const decision = await analyzeDecision({
-    sourceType: "oportunidade",
-    rawText: input.chunks.map((chunk) => chunk.content).join("\n\n"),
-    summary: input.analysis.executiveSummary,
-    objectDescription: input.analysis.headline,
-    organName: input.context.agency,
-    deadlines: {
-      session: input.context.sessionDateIso
-    },
-    extractedRequirements: input.analysis.requiredDocuments,
-    extractedDocuments: input.analysis.requiredDocuments,
-    extractedRisks: input.analysis.riskAnalysis.map((risk) =>
-      [risk.title, risk.impact, risk.mitigation].filter(Boolean).join(" - ")
-    ),
-    signals: {
-      hasMarketEvidence: false,
-      sourceNotes: ["chat-analysis-service"]
-    }
-  });
-
-  return {
-    ...input.analysis,
-    participationDecision: chatDecisionFromDecisionEngine(decision.decision),
-    decisionRationale: decision.executiveMessage,
-    recommendations:
-      decision.nextAction.length > 0
-        ? [decision.nextAction, decision.subheadline, ...input.analysis.recommendations].slice(0, 8)
-        : input.analysis.recommendations,
-    confidenceNote: `Decision Engine: ${decision.confidence}/100. ${input.analysis.confidenceNote}`
-  } satisfies ChatStructuredAnalysis;
-}
-
 function buildFallback(input: {
   mode: CanonicalMode;
   context: ChatAnalysisContext;
@@ -1073,11 +1026,7 @@ async function executeChatAnalysisWithProviders(input: {
   const startedAt = Date.now();
 
   if (input.chatProviders.length === 0) {
-    const structured = await applyDecisionEngineToChatAnalysis({
-      analysis: input.fallback,
-      context: input.context,
-      chunks: input.chunks
-    });
+    const structured = input.fallback;
 
     return {
       provider: "deterministic" as const,
@@ -1170,11 +1119,7 @@ async function executeChatAnalysisWithProviders(input: {
       providerWarnings.length > 0
         ? `${providerWarnings.join(" ")} Resposta fallback gerada localmente.`
         : "Falha inesperada em todos os provedores de IA. Resposta fallback gerada localmente.";
-    const structured = await applyDecisionEngineToChatAnalysis({
-      analysis: input.fallback,
-      context: input.context,
-      chunks: input.chunks
-    });
+    const structured = input.fallback;
 
     return {
       provider: "deterministic" as const,
@@ -1196,11 +1141,7 @@ async function executeChatAnalysisWithProviders(input: {
       fallback: input.fallback,
       chunks: input.chunks
     });
-    const structured = await applyDecisionEngineToChatAnalysis({
-      analysis: normalized,
-      context: input.context,
-      chunks: input.chunks
-    });
+    const structured = normalized;
 
     chatAnalysisLogger.info("Structured chat analysis completed.", {
       traceId: input.traceId,
@@ -1244,11 +1185,7 @@ async function executeChatAnalysisWithProviders(input: {
       latencyMs: Date.now() - startedAt,
       error
     });
-    const structured = await applyDecisionEngineToChatAnalysis({
-      analysis: input.fallback,
-      context: input.context,
-      chunks: input.chunks
-    });
+    const structured = input.fallback;
 
     return {
       provider: "deterministic" as const,

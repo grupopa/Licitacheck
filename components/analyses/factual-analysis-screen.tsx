@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+import { CheckCircle2, Info, ShieldAlert } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
@@ -25,7 +25,7 @@ type FieldAuditView = {
   selectedCandidate?: AuditCandidateView | null;
 };
 
-type DecisionLabel = "ENTRAR" | "ENTRAR COM RESSALVAS" | "DESCARTAR";
+type DecisionLabel = "PARTICIPAR" | "DESCARTAR";
 
 const FIELD_LABELS: Record<string, string> = {
   organ: "órgão",
@@ -93,34 +93,13 @@ function trustExplanation(
   return `Descrição principal do que está sendo contratado no edital${pageText(page)}.`;
 }
 
-function decisionLabel(status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null): DecisionLabel {
-  if (status === "PRIORIZAR") {
-    return "ENTRAR";
-  }
-
-  if (status === "ENTRAR_COM_CAUTELA") {
-    return "ENTRAR COM RESSALVAS";
-  }
-
-  return "DESCARTAR";
-}
-
 function decisionTone(decision: DecisionLabel) {
-  if (decision === "ENTRAR") {
+  if (decision === "PARTICIPAR") {
     return {
       wrap: "border-emerald-400/25 bg-emerald-400/10",
       text: "text-emerald-300",
       pill: "bg-emerald-600 text-white",
       icon: CheckCircle2
-    };
-  }
-
-  if (decision === "ENTRAR COM RESSALVAS") {
-    return {
-      wrap: "border-amber-400/25 bg-amber-400/10",
-      text: "text-amber-200",
-      pill: "bg-amber-500 text-white",
-      icon: AlertTriangle
     };
   }
 
@@ -133,12 +112,8 @@ function decisionTone(decision: DecisionLabel) {
 }
 
 function decisionSummary(decision: DecisionLabel) {
-  if (decision === "ENTRAR") {
+  if (decision === "PARTICIPAR") {
     return "Vale a pena participar. O edital está bem alinhado com sua atuação.";
-  }
-
-  if (decision === "ENTRAR COM RESSALVAS") {
-    return "Pode valer a pena, mas é importante olhar alguns pontos antes de entrar.";
   }
 
   return "Melhor não entrar neste edital nas condições atuais.";
@@ -179,14 +154,18 @@ function unique(items: Array<string | null | undefined>) {
 
 function compactReasons(analysis: AnalysisDetailView) {
   return unique([
+    ...(analysis.opportunityAssessment?.finalDecision.favorPoints ?? []),
     analysis.opportunityAssessment?.competitionSummary,
     analysis.opportunityAssessment?.pricingPositioningSummary,
     analysis.opportunityAssessment?.marketSourceSummary
-  ]).slice(0, 4);
+  ]).slice(0, 5);
 }
 
 function compactAlerts(analysis: AnalysisDetailView, fields: Record<string, ParsedFieldView>) {
-  return unique(buildAlerts(analysis, fields)).slice(0, 5);
+  return unique([
+    ...(analysis.opportunityAssessment?.finalDecision.attentionPoints ?? []),
+    ...buildAlerts(analysis, fields)
+  ]).slice(0, 6);
 }
 
 function compactBlockers(analysis: AnalysisDetailView) {
@@ -200,7 +179,8 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
   const fields = parsedFields(analysis);
   const audit = parsedAudit(analysis);
   const opportunity = analysis.opportunityAssessment;
-  const decision = decisionLabel(opportunity?.executiveStatus ?? null);
+  const finalDecision = opportunity?.finalDecision;
+  const decision = finalDecision?.decision ?? "DESCARTAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;
   const reasons = compactReasons(analysis);
@@ -220,7 +200,7 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
         </div>
         <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decision}</p>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-          {decisionSummary(decision)}
+          {finalDecision?.summary ?? decisionSummary(decision)}
         </p>
       </section>
 
@@ -267,10 +247,10 @@ export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailVi
           <BasicInfo
             className="sm:col-span-3"
             label="Objeto"
-            value={fieldValue(fields.main_object, opportunity?.procurementObject ?? "Não encontrado")}
+            value={fieldValue(fields.main_object, finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado")}
             note={trustExplanation("main_object", fields.main_object, audit.main_object)}
           />
-          <BasicInfo label="Órgão" value={fieldValue(fields.organ, analysis.agency)} />
+          <BasicInfo label="Órgão" value={fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
           <BasicInfo
             label="Data da sessão"
             value={fieldValue(fields.session_datetime, formatDateTime(analysis.sessionDate))}

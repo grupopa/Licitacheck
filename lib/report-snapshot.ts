@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
+import { finalDecisionV2Schema } from "@/lib/final-decision";
+
 export const aiReportInsightSchema = z.object({
   provider: z.enum(["ollama", "gemini", "groq", "openai"]),
   model: z.string().min(1),
@@ -9,10 +11,9 @@ export const aiReportInsightSchema = z.object({
   executiveHeadline: z.string().min(1).optional(),
   executiveSummary: z.string().min(1),
   fullReport: z.string().min(1).optional(),
-  decisionSuggested: z.string().min(1).optional(),
+  finalDecision: finalDecisionV2Schema.optional(),
   difficultyLevel: z.enum(["BAIXO", "MEDIO", "ALTO"]).optional(),
   riskOutlook: z.string().min(1).optional(),
-  recommendedAction: z.string().min(1).optional(),
   evidenceHighlights: z.array(z.string()).optional(),
   criticalFindings: z.array(z.string()),
   manualReviewFocus: z.array(z.string()),
@@ -51,9 +52,6 @@ export const aiReportInsightSchema = z.object({
       operacional: z.number().min(0).max(10)
     })
     .optional(),
-  scoreClassification: z
-    .enum(["PARTICIPAR", "PARTICIPAR_COM_CAUTELA", "ARRISCADO", "NAO_PARTICIPAR"])
-    .optional(),
   criticalAlerts: z.array(z.string()).optional(),
   pointsOfAttention: z.array(z.string()).optional(),
   technicalAnalysis: z.string().min(1).optional(),
@@ -61,29 +59,6 @@ export const aiReportInsightSchema = z.object({
   strategy: z.string().min(1).optional(),
   nonParticipationReasons: z.array(z.string()).optional(),
   finalConclusion: z.string().min(1).optional(),
-  decisionEngine: z
-    .object({
-      decision: z.enum(["PARTICIPATE", "CAUTION", "DO_NOT_PARTICIPATE"]),
-      mainReason: z.string().min(1),
-      keyFactors: z
-        .array(
-          z.object({
-            factor: z.string().min(1),
-            impact: z.enum(["low", "medium", "high"]),
-            effectOnDecision: z.string().min(1)
-          })
-        )
-        .max(5),
-      criticalRisks: z.array(z.string()),
-      opportunity: z.object({
-        margin: z.enum(["high", "medium", "low"]),
-        competition: z.enum(["high", "medium", "low"]),
-        attractiveness: z.enum(["high", "medium", "low"])
-      }),
-      recommendedAction: z.enum(["STRONG_ENTRY", "CAUTIOUS_ENTRY", "ONLY_IF_ADVANTAGE", "AVOID"]),
-      finalSummary: z.string().min(1)
-    })
-    .optional(),
   extractedSignals: z
     .object({
       objectSummary: z.string().min(1),
@@ -142,6 +117,7 @@ export const reportSnapshotSchema = z.object({
         .nullable()
         .optional(),
       commercialScore: z.number().int().nullable().optional(),
+      finalDecision: finalDecisionV2Schema.optional(),
       commercialRecommendation: z.string().nullable().optional(),
       pricingPositioningSummary: z.string().nullable().optional(),
       marketSourceSummary: z.string().nullable().optional(),

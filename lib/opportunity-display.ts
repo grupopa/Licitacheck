@@ -34,10 +34,10 @@ export function resolveExecutiveStatus(
   }
   if (status === "ENTRAR_COM_CAUTELA") {
     return {
-      label: "Entrar com cautela",
-      description: "Licitacao viavel, mas depende de controle mais rigido de risco e prazo.",
-      tone: "warning",
-      colorClass: "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]"
+      label: "Descartar",
+      description: "Registro legado convertido para decisão v2: reprocessar para nova leitura.",
+      tone: "danger",
+      colorClass: "border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]"
     };
   }
   if (status === "NAO_PRIORIZAR") {
@@ -78,7 +78,7 @@ export function resolveDecisionLabel(
     };
   }
   if (executiveStatus === "ENTRAR_COM_CAUTELA") {
-    return { label: "Exige cautela", tone: "warning" };
+    return { label: "Descartar", tone: "danger" };
   }
   if (executiveStatus === "NAO_PRIORIZAR") {
     return { label: "Não priorizar", tone: "danger" };
@@ -87,7 +87,7 @@ export function resolveDecisionLabel(
   if (score === null) return { label: "Aguardando análise", tone: "neutral" };
   if (score >= 75) return { label: "Excelente licitacao", tone: "success" };
   if (score >= 60) return { label: "Boa licitacao", tone: "success" };
-  if (score >= 45) return { label: "Exige cautela", tone: "warning" };
+  if (score >= 45) return { label: "Não priorizar", tone: "danger" };
   return { label: "Não priorizar", tone: "danger" };
 }
 
