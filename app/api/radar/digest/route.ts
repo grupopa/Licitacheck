@@ -57,10 +57,11 @@ export async function POST(request: NextRequest) {
         success: true,
         result: {
           processed: result.processedUsers,
-          sent: result.sentUsers,
-          skipped: result.skippedUsers,
-          failed: result.failedUsers,
-          weekKey: result.weekKey,
+          queued: result.queued,
+          sent: result.sent,
+          skipped: result.skipped,
+          failed: result.failed,
+          weekKey: result.windowKey,
           dryRun
         }
       },

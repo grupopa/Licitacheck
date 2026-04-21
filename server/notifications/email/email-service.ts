@@ -20,6 +20,14 @@ export type SendEmailInput = {
   text: string;
 };
 
+export type SendEmailResult = {
+  provider: "file" | "smtp" | "brevo_api";
+  messageId?: string;
+  accepted?: string[];
+  rejected?: string[];
+  response?: unknown;
+};
+
 function resolveInsideEmailRoot(...segments: string[]) {
   const emailRoot = path.resolve(process.cwd(), serverEnv.emailFileRoot);
   const candidate = path.resolve(emailRoot, ...segments);
@@ -61,7 +69,7 @@ function parseFromAddress(rawFrom: string) {
   });
 }
 
-async function writeEmailToFile(input: SendEmailInput) {
+async function writeEmailToFile(input: SendEmailInput): Promise<SendEmailResult> {
   const folderPath = resolveInsideEmailRoot();
   await mkdir(folderPath, { recursive: true });
 
@@ -83,9 +91,17 @@ async function writeEmailToFile(input: SendEmailInput) {
     subject: input.subject,
     filePath
   });
+
+  return {
+    provider: "file",
+    messageId: fileName,
+    response: {
+      filePath
+    }
+  };
 }
 
-async function sendEmailWithSmtp(input: SendEmailInput) {
+async function sendEmailWithSmtp(input: SendEmailInput): Promise<SendEmailResult> {
   if (
     !serverEnv.emailFrom ||
     !serverEnv.smtpHost ||
@@ -115,13 +131,51 @@ async function sendEmailWithSmtp(input: SendEmailInput) {
   try {
     await transporter.verify();
 
-    await transporter.sendMail({
+    const response = await transporter.sendMail({
       from: serverEnv.emailFrom,
       to: input.to,
       subject: input.subject,
       text: input.text,
       html: input.html
     });
+
+    const accepted = Array.isArray(response.accepted)
+      ? response.accepted.map((value) => String(value))
+      : [];
+    const rejected = Array.isArray(response.rejected)
+      ? response.rejected.map((value) => String(value))
+      : [];
+
+    if (rejected.length > 0 && accepted.length === 0) {
+      throw new AppError({
+        message: "SMTP rejeitou todos os destinatarios do e-mail.",
+        code: "EMAIL_SMTP_RECIPIENT_REJECTED",
+        statusCode: 502,
+        exposeMessage: true,
+        details: {
+          rejected
+        }
+      });
+    }
+
+    emailLogger.info("Sent e-mail via SMTP.", {
+      to: input.to,
+      subject: input.subject,
+      messageId: response.messageId,
+      accepted,
+      rejected
+    });
+
+    return {
+      provider: "smtp",
+      messageId: response.messageId,
+      accepted,
+      rejected,
+      response: {
+        envelope: response.envelope,
+        response: response.response
+      }
+    };
   } catch (error) {
     const smtpError = error as {
       code?: string;
@@ -153,13 +207,9 @@ async function sendEmailWithSmtp(input: SendEmailInput) {
     });
   }
 
-  emailLogger.info("Sent e-mail via SMTP.", {
-    to: input.to,
-    subject: input.subject
-  });
 }
 
-async function sendEmailWithBrevoApi(input: SendEmailInput) {
+async function sendEmailWithBrevoApi(input: SendEmailInput): Promise<SendEmailResult> {
   if (!serverEnv.emailFrom || !serverEnv.brevoApiKey) {
     throw new AppError({
       message: "A entrega por API da Brevo nao esta configurada para este ambiente.",
@@ -186,8 +236,9 @@ async function sendEmailWithBrevoApi(input: SendEmailInput) {
     })
   });
 
+  const bodyText = await response.text().catch(() => "");
+
   if (!response.ok) {
-    const bodyText = await response.text().catch(() => "");
 
     emailLogger.error("Brevo API delivery failed.", {
       status: response.status,
@@ -207,21 +258,43 @@ async function sendEmailWithBrevoApi(input: SendEmailInput) {
     });
   }
 
+  let bodyJson: { messageId?: string; messageIds?: string[] } = {};
+  if (bodyText) {
+    try {
+      bodyJson = (JSON.parse(bodyText) as { messageId?: string; messageIds?: string[] }) ?? {};
+    } catch {
+      bodyJson = {};
+    }
+  }
+
   emailLogger.info("Sent e-mail via Brevo API.", {
     to: input.to,
-    subject: input.subject
+    subject: input.subject,
+    status: response.status,
+    messageId: bodyJson.messageId,
+    messageIds: bodyJson.messageIds
   });
+
+  return {
+    provider: "brevo_api",
+    messageId: bodyJson.messageId ?? bodyJson.messageIds?.[0],
+    accepted: [input.to],
+    rejected: [],
+    response: {
+      status: response.status,
+      statusText: response.statusText,
+      body: bodyJson
+    }
+  };
 }
 
-export async function sendEmail(input: SendEmailInput) {
+export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   if (serverEnv.EMAIL_DELIVERY_MODE === "smtp") {
-    await sendEmailWithSmtp(input);
-    return;
+    return sendEmailWithSmtp(input);
   }
 
   if (serverEnv.EMAIL_DELIVERY_MODE === "brevo_api") {
-    await sendEmailWithBrevoApi(input);
-    return;
+    return sendEmailWithBrevoApi(input);
   }
 
   if (serverEnv.NODE_ENV === "production") {
@@ -234,5 +307,5 @@ export async function sendEmail(input: SendEmailInput) {
     });
   }
 
-  await writeEmailToFile(input);
+  return writeEmailToFile(input);
 }

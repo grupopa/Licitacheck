@@ -3267,3 +3267,395 @@
 [2026-04-16 16:27:45.268] [BLL] Sessao isolada NavigationCompleted => https://bllcompras.com/Proposal/ProposalSearch
 [2026-04-16 16:27:49.365] [BLL] bll_dom_list_intercept capturado (80060 bytes) em https://bllcompras.com/Proposal/ProposalSearch | preview={"type":"bll_dom_list_intercept","url":"https://bllcompras.com/Proposal/ProposalSearch","rows":[{"index":2,"headers":["","Promotor","Processo","Modalidade","Cidade","Situa\u00E7\u0
 [2026-04-16 16:27:49.475] [BLL] Lista DOM importada: 63 processo(s) em https://bllcompras.com/Proposal/ProposalSearch
+[2026-04-16 17:26:46.702] [BOOT] Monitor inicializado | db=D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\licitacheck_monitor_vault.db
+[2026-04-16 17:26:46.705] [BOOT] Arquivo de log interno: D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\logs\monitor\monitor-20260416.log
+[2026-04-16 17:26:46.841] [PORTAIS] Adapters registrados: COMPRAS.GOV.BR[chat], LICITAR DIGITAL, PORTAL DE COMPRAS PUBLICAS[chat], BLL COMPRAS[chat], COMPRAS MG
+[2026-04-16 17:26:46.851] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 17:26:52.549] [AUTH] Login Licitacheck validado com sucesso (Tier: Avancado).
+[2026-04-16 17:26:52.550] [UI] Estado do painel de mensagens: Selecione a empresa | Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.
+[2026-04-16 17:26:52.550] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 17:26:52.552] [BOOTSTRAP] Inicialização automática desativada. Aguardando seleção manual do portal.
+[2026-04-16 17:26:52.604] [NAV] NavigationCompleted => about:blank
+[2026-04-16 17:27:07.970] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 17:27:11.654] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 17:27:11.665] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 17:27:11.682] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 17:27:11.684] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 17:27:11.739] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 17:27:11.750] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 17:27:11.750] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 17:27:11.750] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 17:27:13.212] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 17:27:13.214] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 17:27:13.244] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 17:27:13.609] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 17:27:13.611] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 17:27:13.615] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 17:27:13.617] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 17:27:13.634] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 17:27:13.635] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 17:27:13.639] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 17:27:13.639] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 17:27:13.639] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 17:27:13.639] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 17:27:13.640] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 17:27:13.701] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 17:27:13.828] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 17:27:13.829] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 17:27:13.829] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 17:27:13.836] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 17:27:13.837] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 17:27:13.837] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 17:27:13.837] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 17:27:13.853] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 17:27:14.322] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776371233459&gcd=13l3l3l3l1l1&npa=0&dma=0&are=1&cid=1391351250.1776371234&frm=0&pscdl=noapi&rcb=11&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938466~115938468~117266400~117971173&sid=1776371234&sct=1&seg=0&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=gtm.init_consent&_fv=1&_nsi=1&_ss=1&tfd=1070
+[2026-04-16 17:27:14.335] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 17:27:16.359] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 17:27:16.512] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776371233459&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1391351250.1776371234&frm=0&pscdl=noapi&rcb=11&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938466~115938468~117266400~117971173&sid=1776371234&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&_s=2&tfd=3264
+[2026-04-16 17:27:16.512] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816za20gzb9118784957zd9118784957&_p=1776371233459&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1391351250.1776371234&frm=0&pscdl=noapi&rcb=11&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=3&tag_exp=0~115938466~115938468~117266400&sid=1776371234&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=user_engagement&_et=2159&tfd=3265
+[2026-04-16 17:27:16.610] [NAV] NavigationCompleted => https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 17:27:17.738] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 17:27:17.843] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97fa0464
+[2026-04-16 17:27:18.688] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97fa0464
+[2026-04-16 17:27:21.519] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 17:27:29.525] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 17:27:29.535] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 17:27:30.541] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 17:27:30.800] [ROBO] [SNIPER] Screenshot capturado (900116 chars). Buscando instrução...
+[2026-04-16 17:27:30.802] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 17:27:35.897] [ROBO] [SNIPER] IA selecionou imagens: [2, 6, 8, 9]. Clicando...
+[2026-04-16 17:27:35.904] [ROBO] [SNIPER] Fase 1 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 17:27:38.271] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 17:27:38.387] [ROBO] [SNIPER] Fase 1 resolvida! Aguardando resultado da página...
+[2026-04-16 17:27:42.399] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 2 em andamento...
+[2026-04-16 17:27:42.399] [ROBO] [SNIPER] Iniciando Fase 2...
+[2026-04-16 17:27:43.406] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 17:27:43.618] [ROBO] [SNIPER] Screenshot capturado (905512 chars). Buscando instrução...
+[2026-04-16 17:27:43.619] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 17:27:51.068] [ROBO] [SNIPER] IA selecionou imagens: [5, 6, 8]. Clicando...
+[2026-04-16 17:27:51.071] [ROBO] [SNIPER] Fase 2 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 17:27:53.244] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 17:27:53.324] [ROBO] [SNIPER] Fase 2 resolvida! Aguardando resultado da página...
+[2026-04-16 17:27:53.604] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97fa0464
+[2026-04-16 17:27:53.825] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97fa0464
+[2026-04-16 17:27:57.325] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d97fa0464
+[2026-04-16 17:27:57.434] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 17:27:57.526] [NET] https://www.comprasnet.gov.br/seguro/landing_sso.asp?code=DDoIrd&state=F
+[2026-04-16 17:27:57.787] [NET] https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 17:27:57.982] [ROBO] [SNIPER] Captcha finalizado com sucesso!
+[2026-04-16 17:27:58.033] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 17:27:58.194] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 17:27:59.210] [NET] https://www.comprasnet.gov.br/seguro/loginPortalAssocEmpresa.asp
+[2026-04-16 17:27:59.759] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp?envia=1&compras-id=bb51d560-64eb-4e8c-9746-c493b04e9ad4
+[2026-04-16 17:27:59.952] [NET] https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:27:59.978] [NET] https://www.comprasnet.gov.br/t_top.asp
+[2026-04-16 17:27:59.979] [NET] https://www.comprasnet.gov.br/main2.asp
+[2026-04-16 17:27:59.979] [NET] https://www.comprasnet.gov.br/main.asp
+[2026-04-16 17:28:00.013] [NET] https://www.comprasnet.gov.br/imagens/x2_dot.gif
+[2026-04-16 17:28:00.013] [NET] https://www.comprasnet.gov.br/imagens/T_Indicador.gif
+[2026-04-16 17:28:00.013] [NET] https://www.comprasnet.gov.br/imagens/risco2.gif
+[2026-04-16 17:28:00.017] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026172759
+[2026-04-16 17:28:00.018] [NET] https://www.comprasnet.gov.br/imagens/foldoutmenu2_arrow.gif
+[2026-04-16 17:28:00.019] [NET] https://www.comprasnet.gov.br/imagens/tm_bullet.gif
+[2026-04-16 17:28:00.066] [NET] https://www.comprasnet.gov.br/includes/HorizontalFrames_var.js?16042026172759
+[2026-04-16 17:28:00.066] [NET] https://www.comprasnet.gov.br/img/logo-comprasgovbr-branco.png?16042026172759
+[2026-04-16 17:28:00.067] [NET] https://www.comprasnet.gov.br/img/logo-sicaf-branco.png?16042026172759
+[2026-04-16 17:28:00.070] [NET] https://www.comprasnet.gov.br/img/logo-contratos-branco.png?16042026172759
+[2026-04-16 17:28:00.200] [NET] https://www.comprasnet.gov.br/imagens/tri.gif
+[2026-04-16 17:28:00.297] [NAV] Bypass Mágico: Pulando menu legado e acessando o portal moderno do fornecedor.
+[2026-04-16 17:28:00.298] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:28:00.309] [NAV] Tentativa de salto para portal moderno a partir de https://www.comprasnet.gov.br/intro.htm: "CLICK: https://contratos.comprasnet.gov.br/transparencia "
+[2026-04-16 17:28:00.618] [NET] https://contratos.comprasnet.gov.br/css/backpack-custom.css?v=1
+[2026-04-16 17:28:00.619] [NET] https://contratos.comprasnet.gov.br/vendor/backpack/base/backpack.base.css?v=3
+[2026-04-16 17:28:04.292] [NET] https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/font-awesome/fonts/fontawesome-webfont.woff2?v=4.7.0
+[2026-04-16 17:28:04.317] [NET] https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/font-awesome/fonts/fontawesome-webfont.woff2?v=4.7.0
+[2026-04-16 17:28:04.617] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-VYH7P8MBQ7&gtm=45je64f0h1v882295264za20g&_p=1776371284338&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAI&are=1&cid=1391351250.1776371234&frm=0&pscdl=noapi&rcb=8&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938466~115938469~117266401~117384405&sid=1776371284&sct=1&seg=0&dl=https%3A%2F%2Fcontratos.comprasnet.gov.br%2Ftransparencia&dt=Contratos.gov.br&en=page_view&_fv=1&_ss=1&tfd=4315
+[2026-04-16 17:28:04.642] [NAV] NavigationCompleted => https://contratos.comprasnet.gov.br/transparencia
+[2026-04-16 17:28:09.633] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-VYH7P8MBQ7&gtm=45je64f0h1v882295264za20g&_p=1776371284338&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AEAIAAQ&ae=a&are=1&cid=1391351250.1776371234&frm=0&pscdl=noapi&rcb=8&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=2&tag_exp=0~115938466~115938469~117266401~117384405&sid=1776371284&sct=1&seg=0&dl=https%3A%2F%2Fcontratos.comprasnet.gov.br%2Ftransparencia&dt=Contratos.gov.br&en=scroll&epn.percent_scrolled=90&tfd=9330
+[2026-04-16 17:32:02.022] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 17:32:02.028] [EMPRESAS] Cadastro de empresas fechado; lista do monitor recarregada.
+[2026-04-16 17:32:02.028] [BOOTSTRAP] Inicialização automática desativada após recarga do cadastro.
+[2026-04-16 17:32:02.116] [NAV] NavigationCompleted => about:blank
+[2026-04-16 17:32:04.556] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 17:32:09.292] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 17:32:09.298] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 17:32:09.308] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 17:32:09.308] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 17:32:09.342] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 17:32:09.348] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 17:32:09.348] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 17:32:09.348] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 17:32:10.512] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 17:32:10.513] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 17:32:10.527] [RADAR] Varredura de chat (selecao-manual) executada | lote=1/1 | primeiro=U925532|N90018|A2026 | captchaHint=vazio | participanteHint=vazio | bearerHint=vazio | retorno={}
+[2026-04-16 17:32:10.548] [NET] https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v2/chat/U925532%7CN90018%7CA2026?size=100&page=0&legadoAsp=false
+[2026-04-16 17:32:10.549] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 17:32:10.607] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 17:32:10.607] [RADAR] Sweep mensagens-feed (fallback-selecao-manual) executado | retorno={}
+[2026-04-16 17:32:10.608] [NET] https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:32:10.608] [NET] https://cnetmobile.estaleiro.serpro.gov.br/comprasnet-mensagem/v1/mensagens?size=40&page=0
+[2026-04-16 17:32:10.645] [NET] https://www.comprasnet.gov.br/t_top.asp
+[2026-04-16 17:32:10.645] [NET] https://www.comprasnet.gov.br/main2.asp
+[2026-04-16 17:32:10.646] [NET] https://www.comprasnet.gov.br/main.asp
+[2026-04-16 17:32:10.677] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026173210
+[2026-04-16 17:32:10.677] [NET] https://www.comprasnet.gov.br/includes/HorizontalFrames_var.js?16042026173210
+[2026-04-16 17:32:10.677] [NET] https://www.comprasnet.gov.br/img/logo-comprasgovbr-branco.png?16042026173210
+[2026-04-16 17:32:10.678] [NET] https://www.comprasnet.gov.br/img/logo-sicaf-branco.png?16042026173210
+[2026-04-16 17:32:10.678] [NET] https://www.comprasnet.gov.br/img/logo-contratos-branco.png?16042026173210
+[2026-04-16 17:32:10.694] [NET] https://www.comprasnet.gov.br/imagens/x2_dot.gif
+[2026-04-16 17:32:10.695] [NET] https://www.comprasnet.gov.br/imagens/T_Indicador.gif
+[2026-04-16 17:32:10.695] [NET] https://www.comprasnet.gov.br/imagens/risco2.gif
+[2026-04-16 17:32:10.848] [NET] https://www.comprasnet.gov.br/imagens/tri.gif
+[2026-04-16 17:32:10.972] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 17:32:10.983] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 17:32:11.008] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 17:32:11.156] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 17:32:11.168] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 17:32:11.170] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 17:32:11.171] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 17:32:11.171] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 17:32:11.172] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 17:32:11.186] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 17:32:11.192] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 17:32:15.807] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776371530695&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1391351250.1776371234&frm=1&pscdl=noapi&rcb=8&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938466~115938469~117266400~117971173&sid=1776371234&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fmain2.asp&dr=https%3A%2F%2Fwww.comprasnet.gov.br%2Fintro.htm&dt=Compras.gov.br&_s=1&tfd=5175
+[2026-04-16 17:32:18.953] [NET] https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:32:19.027] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:32:19.028] [NET] https://www.comprasnet.gov.br/t_top.asp
+[2026-04-16 17:32:19.028] [NET] https://www.comprasnet.gov.br/main2.asp
+[2026-04-16 17:32:19.029] [NET] https://www.comprasnet.gov.br/main.asp
+[2026-04-16 17:32:19.279] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026173219
+[2026-04-16 17:32:19.280] [NET] https://www.comprasnet.gov.br/includes/HorizontalFrames_var.js?16042026173219
+[2026-04-16 17:32:19.280] [NET] https://www.comprasnet.gov.br/img/logo-comprasgovbr-branco.png?16042026173219
+[2026-04-16 17:32:19.280] [NET] https://www.comprasnet.gov.br/img/logo-sicaf-branco.png?16042026173219
+[2026-04-16 17:32:19.280] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026173219
+[2026-04-16 17:32:19.281] [NET] https://www.comprasnet.gov.br/img/logo-contratos-branco.png?16042026173219
+[2026-04-16 17:32:19.341] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 17:32:23.551] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 17:32:24.332] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776371539075&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1391351250.1776371234&frm=1&pscdl=noapi&rcb=13&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938465~115938468~117266401~117971173~118131808&sid=1776371234&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fmain2.asp&dr=https%3A%2F%2Fwww.comprasnet.gov.br%2Fintro.htm&dt=Compras.gov.br&_s=1&tfd=5351
+[2026-04-16 17:33:19.321] [NET] https://www.comprasnet.gov.br/main.asp?login=270444950001
+[2026-04-16 17:33:19.377] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026173319
+[2026-04-16 17:34:19.408] [NET] https://www.comprasnet.gov.br/main.asp?login=270444950001
+[2026-04-16 17:34:19.453] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026173419
+[2026-04-16 18:48:25.347] [BOOT] Monitor inicializado | db=D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\licitacheck_monitor_vault.db
+[2026-04-16 18:48:25.350] [BOOT] Arquivo de log interno: D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\logs\monitor\monitor-20260416.log
+[2026-04-16 18:48:25.516] [PORTAIS] Adapters registrados: COMPRAS.GOV.BR[chat], LICITAR DIGITAL, PORTAL DE COMPRAS PUBLICAS[chat], BLL COMPRAS[chat], COMPRAS MG
+[2026-04-16 18:48:25.525] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 18:48:32.149] [AUTH] Login Licitacheck validado com sucesso (Tier: Avancado).
+[2026-04-16 18:48:32.150] [UI] Estado do painel de mensagens: Selecione a empresa | Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.
+[2026-04-16 18:48:32.151] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 18:48:32.152] [BOOTSTRAP] Inicialização automática desativada. Aguardando seleção manual do portal.
+[2026-04-16 18:48:32.210] [NAV] NavigationCompleted => about:blank
+[2026-04-16 18:49:31.250] [SUPORTE] Tentativa de acesso com senha invalida.
+[2026-04-16 18:51:33.271] [SUPORTE] Tentativa de acesso com senha invalida.
+[2026-04-16 18:52:19.460] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 18:52:37.001] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 18:52:37.009] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 18:52:37.022] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 18:52:37.023] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 18:52:37.084] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 18:52:37.092] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 18:52:37.093] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 18:52:37.093] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 18:52:38.668] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 18:52:38.670] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 18:52:38.702] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 18:52:38.858] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 18:52:38.859] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 18:52:38.859] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 18:52:38.860] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 18:52:38.864] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 18:52:38.864] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 18:52:38.865] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 18:52:38.868] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 18:52:38.867] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 18:52:38.868] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 18:52:38.874] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 18:52:39.015] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 18:52:39.126] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 18:52:39.132] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-700.ttf
+[2026-04-16 18:52:39.143] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 18:52:39.144] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 18:52:39.144] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 18:52:39.152] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-600.ttf
+[2026-04-16 18:52:39.153] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-500.ttf
+[2026-04-16 18:52:39.153] [NET] https://www.comprasnet.gov.br/fonts/rawline/font/rawline-400.ttf
+[2026-04-16 18:52:39.628] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776376358793&gcd=13l3l3l3l1l1&npa=0&dma=0&are=1&cid=1653076731.1776376360&frm=0&pscdl=noapi&rcb=1&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938465~115938469~117266401~117512542~117971173&sid=1776376359&sct=1&seg=0&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=gtm.init_consent&_fv=1&_nsi=1&_ss=1&tfd=927
+[2026-04-16 18:52:39.641] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 18:52:41.666] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 18:52:41.905] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d984833de
+[2026-04-16 18:52:41.964] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776376358793&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1653076731.1776376360&frm=0&pscdl=noapi&rcb=1&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938465~115938469~117266401~117512542~117971173&sid=1776376359&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&_s=2&tfd=3262
+[2026-04-16 18:52:41.965] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f0v9117614816za20gzb9118784957zd9118784957&_p=1776376358793&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1653076731.1776376360&frm=0&pscdl=noapi&rcb=1&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=3&tag_exp=0~115938465~115938469~117266401~117512542&sid=1776376359&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=user_engagement&_et=2313&tfd=3263
+[2026-04-16 18:52:42.585] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d984833de
+[2026-04-16 18:52:47.520] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 18:52:55.528] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 18:52:55.537] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 18:52:56.554] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 18:52:56.777] [ROBO] [SNIPER] Screenshot capturado (936464 chars). Buscando instrução...
+[2026-04-16 18:52:56.779] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 18:53:01.673] [ROBO] [SNIPER] IA selecionou imagens: [4, 6, 7, 8, 9]. Clicando...
+[2026-04-16 18:53:01.679] [ROBO] [SNIPER] Fase 1 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 18:53:05.186] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 18:53:05.303] [ROBO] [SNIPER] Fase 1 resolvida! Aguardando resultado da página...
+[2026-04-16 18:53:09.315] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 2 em andamento...
+[2026-04-16 18:53:09.315] [ROBO] [SNIPER] Iniciando Fase 2...
+[2026-04-16 18:53:10.328] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 18:53:10.546] [ROBO] [SNIPER] Screenshot capturado (943984 chars). Buscando instrução...
+[2026-04-16 18:53:10.548] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 18:53:16.025] [ROBO] [SNIPER] IA selecionou imagens: [4, 6, 7, 8]. Clicando...
+[2026-04-16 18:53:16.026] [ROBO] [SNIPER] Fase 2 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 18:53:18.168] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 18:53:18.242] [ROBO] [SNIPER] Fase 2 resolvida! Aguardando resultado da página...
+[2026-04-16 18:53:22.255] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 3 em andamento...
+[2026-04-16 18:53:22.255] [ROBO] [SNIPER] Iniciando Fase 3...
+[2026-04-16 18:53:23.265] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 18:53:23.492] [ROBO] [SNIPER] Screenshot capturado (912768 chars). Buscando instrução...
+[2026-04-16 18:53:23.493] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 18:53:29.905] [ROBO] [SNIPER] IA selecionou imagens: [3, 4, 5, 9]. Clicando...
+[2026-04-16 18:53:29.907] [ROBO] [SNIPER] Fase 3 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 18:53:32.458] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 18:53:32.576] [ROBO] [SNIPER] Fase 3 resolvida! Aguardando resultado da página...
+[2026-04-16 18:53:36.590] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 4 em andamento...
+[2026-04-16 18:53:36.590] [ROBO] [SNIPER] Iniciando Fase 4...
+[2026-04-16 18:53:37.604] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 18:53:37.825] [ROBO] [SNIPER] Screenshot capturado (913480 chars). Buscando instrução...
+[2026-04-16 18:53:37.827] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 18:53:43.464] [ROBO] [SNIPER] IA selecionou imagens: [2, 3, 8, 9]. Clicando...
+[2026-04-16 18:53:43.465] [ROBO] [SNIPER] Fase 4 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 18:53:46.098] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 18:53:46.247] [ROBO] [SNIPER] Fase 4 resolvida! Aguardando resultado da página...
+[2026-04-16 18:53:46.483] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d984833de
+[2026-04-16 18:53:46.672] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d984833de
+[2026-04-16 18:53:50.143] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d984833de
+[2026-04-16 18:53:50.230] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 18:53:50.304] [NET] https://www.comprasnet.gov.br/seguro/landing_sso.asp?code=koDGoC&state=F
+[2026-04-16 18:53:50.609] [NET] https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 18:53:50.776] [ROBO] [SNIPER] Captcha finalizado com sucesso!
+[2026-04-16 18:53:50.831] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 18:53:50.978] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 18:53:51.989] [NET] https://www.comprasnet.gov.br/seguro/loginPortalAssocEmpresa.asp
+[2026-04-16 18:53:52.558] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp?envia=1&compras-id=2da97cc4-7416-49a3-88cd-259cb084bd61
+[2026-04-16 18:53:52.755] [NET] https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 18:53:52.796] [NET] https://www.comprasnet.gov.br/t_top.asp
+[2026-04-16 18:53:52.796] [NET] https://www.comprasnet.gov.br/main2.asp
+[2026-04-16 18:53:52.797] [NET] https://www.comprasnet.gov.br/main.asp
+[2026-04-16 18:53:52.852] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026185352
+[2026-04-16 18:53:52.852] [NET] https://www.comprasnet.gov.br/includes/HorizontalFrames_var.js?16042026185352
+[2026-04-16 18:53:52.853] [NET] https://www.comprasnet.gov.br/img/logo-comprasgovbr-branco.png?16042026185352
+[2026-04-16 18:53:52.853] [NET] https://www.comprasnet.gov.br/img/logo-sicaf-branco.png?16042026185352
+[2026-04-16 18:53:52.853] [NET] https://www.comprasnet.gov.br/img/logo-contratos-branco.png?16042026185352
+[2026-04-16 18:53:52.865] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026185352
+[2026-04-16 18:53:52.867] [NET] https://www.comprasnet.gov.br/imagens/x2_dot.gif
+[2026-04-16 18:53:52.867] [NET] https://www.comprasnet.gov.br/imagens/T_Indicador.gif
+[2026-04-16 18:53:52.867] [NET] https://www.comprasnet.gov.br/imagens/risco2.gif
+[2026-04-16 18:53:52.875] [NET] https://www.comprasnet.gov.br/imagens/foldoutmenu2_arrow.gif
+[2026-04-16 18:53:52.875] [NET] https://www.comprasnet.gov.br/imagens/tm_bullet.gif
+[2026-04-16 18:53:53.036] [NET] https://www.comprasnet.gov.br/imagens/tri.gif
+[2026-04-16 18:53:53.148] [NAV] Bypass Mágico: Pulando menu legado e acessando o portal moderno do fornecedor.
+[2026-04-16 18:53:53.150] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 18:53:53.227] [NAV] Tentativa de salto para portal moderno a partir de https://www.comprasnet.gov.br/intro.htm: "CLICK: https://contratos.comprasnet.gov.br/transparencia "
+[2026-04-16 18:53:56.866] [NET] https://contratos.comprasnet.gov.br/css/backpack-custom.css?v=1
+[2026-04-16 18:53:56.867] [NET] https://contratos.comprasnet.gov.br/vendor/backpack/base/backpack.base.css?v=3
+[2026-04-16 18:53:58.229] [NET] https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/font-awesome/fonts/fontawesome-webfont.woff2?v=4.7.0
+[2026-04-16 18:53:58.764] [NET] https://contratos.comprasnet.gov.br/vendor/adminlte/bower_components/font-awesome/fonts/fontawesome-webfont.woff2?v=4.7.0
+[2026-04-16 18:53:59.130] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-VYH7P8MBQ7&gtm=45je64f1h2v882295264za20g&_p=1776376438781&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAI&are=1&cid=1653076731.1776376360&frm=0&pscdl=noapi&rcb=15&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938465~115938469~116363098~117266401~117384406~117512542~118131810&sid=1776376439&sct=1&seg=0&dl=https%3A%2F%2Fcontratos.comprasnet.gov.br%2Ftransparencia&dt=Contratos.gov.br&en=page_view&_fv=1&_ss=1&tfd=5974
+[2026-04-16 18:53:59.141] [NAV] NavigationCompleted => https://contratos.comprasnet.gov.br/transparencia
+[2026-04-16 18:54:04.148] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-VYH7P8MBQ7&gtm=45je64f1h2v882295264za20g&_p=1776376438781&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AEAIAAQ&ae=a&are=1&cid=1653076731.1776376360&frm=0&pscdl=noapi&rcb=15&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=2&tag_exp=0~115938465~115938469~116363098~117266401~117384406~117512542~118131810&sid=1776376439&sct=1&seg=0&dl=https%3A%2F%2Fcontratos.comprasnet.gov.br%2Ftransparencia&dt=Contratos.gov.br&en=scroll&epn.percent_scrolled=90&tfd=10993
+[2026-04-16 18:54:44.521] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 19:39:01.824] [BOOT] Monitor inicializado | db=D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\licitacheck_monitor_vault.db
+[2026-04-16 19:39:01.825] [BOOT] Arquivo de log interno: D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\logs\monitor\monitor-20260416.log
+[2026-04-16 19:39:01.884] [PORTAIS] Adapters registrados: COMPRAS.GOV.BR[chat], LICITAR DIGITAL, PORTAL DE COMPRAS PUBLICAS[chat], BLL COMPRAS[chat], COMPRAS MG
+[2026-04-16 19:39:01.891] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 19:39:09.069] [AUTH] Login Licitacheck validado com sucesso (Tier: Avancado).
+[2026-04-16 19:39:09.071] [UI] Estado do painel de mensagens: Selecione a empresa | Cadastre ou revise as empresas no menu superior para iniciar o monitoramento.
+[2026-04-16 19:39:09.071] [EMPRESAS] Empresas carregadas no monitor: total=4 | comprasGov=2
+[2026-04-16 19:39:09.072] [BOOTSTRAP] Inicialização automática desativada. Aguardando seleção manual do portal.
+[2026-04-16 19:39:09.106] [NAV] NavigationCompleted => about:blank
+[2026-04-16 19:39:38.596] [SUPORTE] Acesso de suporte liberado com sucesso.
+[2026-04-16 19:39:43.823] [PORTAL] Empresa selecionada para inicializacao: 27.044.495/0001-07 - COMPRAS.GOV.BR
+[2026-04-16 19:39:43.830] [PORTAL] Iniciando fluxo do portal COMPRAS.GOV.BR para 27.044.495/0001-07 via adapter COMPRAS.GOV.BR
+[2026-04-16 19:39:43.844] [COMPRASGOV] Disparando login automatico | cnpj=27.044.495/0001-07 | usuario=07003977605
+[2026-04-16 19:39:43.846] [DB CACHE] Carregando pregões offline salvos para 27.044.495/0001-07 (recorte >= 2025)...
+[2026-04-16 19:39:43.887] [DB CACHE] Compras offline carregadas na memoria: 97. Iniciando historico local de mensagens...
+[2026-04-16 19:39:43.897] [DB CACHE] Mensagens restauradas do cache local: 99
+[2026-04-16 19:39:43.897] [DB CACHE] Historico local de mensagens carregado. Aplicando filtros e destaques...
+[2026-04-16 19:39:43.898] [DB CACHE] Memória offline carregada: 97 licitações | ignoradas por ano: 10
+[2026-04-16 19:39:45.211] [HAR UASG] Cache enriquecido via HAR local: 0 comprador(es) preenchido(s).
+[2026-04-16 19:39:45.213] [COMPRASGOV] Navegando para a tela de login do Compras.gov.
+[2026-04-16 19:39:45.236] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 19:39:45.568] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 19:39:45.669] [UASG API] Nenhum nome encontrado na API oficial para o comprador 926150.
+[2026-04-16 19:39:45.854] [UASG API] Nenhum nome encontrado na API oficial para o comprador 925532.
+[2026-04-16 19:39:45.869] [UASG API] Nenhum nome encontrado na API oficial para o comprador 70014.
+[2026-04-16 19:39:45.876] [UASG API] Nenhum nome encontrado na API oficial para o comprador 988453.
+[2026-04-16 19:39:45.876] [UASG API] Nenhum nome encontrado na API oficial para o comprador 262212.
+[2026-04-16 19:39:45.888] [UASG API] Nenhum nome encontrado na API oficial para o comprador 987439.
+[2026-04-16 19:39:45.891] [UASG API] Nenhum nome encontrado na API oficial para o comprador 160118.
+[2026-04-16 19:39:45.891] [UASG API] Nenhum nome encontrado na API oficial para o comprador 984637.
+[2026-04-16 19:39:45.892] [UASG API] Nenhum nome encontrado na API oficial para o comprador 930285.
+[2026-04-16 19:39:45.895] [UASG API] Nenhum nome encontrado na API oficial para o comprador 153061.
+[2026-04-16 19:39:45.897] [UASG API] Nenhum nome encontrado na API oficial para o comprador 113203.
+[2026-04-16 19:39:46.120] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f1v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776379185323&gcd=13l3l3l3l1l1&npa=0&dma=0&are=1&cid=1933534294.1776379186&frm=0&pscdl=noapi&rcb=18&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=1&tag_exp=0~115938465~115938469~117266400~117384406~117971173~118131808~118289195&sid=1776379186&sct=1&seg=0&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=gtm.init_consent&_fv=1&_nsi=1&_ss=1&tfd=875
+[2026-04-16 19:39:46.143] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp
+[2026-04-16 19:39:48.161] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 19:39:48.306] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f1v9117614816z89118784957za20gzb9118784957zd9118784957&_p=1776379185323&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1933534294.1776379186&frm=0&pscdl=noapi&rcb=18&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&tag_exp=0~115938465~115938469~117266400~117384406~117971173~118131808~118289195&sid=1776379186&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&_s=2&tfd=3068
+[2026-04-16 19:39:48.307] [NET] https://www.google-analytics.com/g/collect?v=2&tid=G-G6SV19G566&gtm=45je64f1v9117614816za20gzb9118784957zd9118784957&_p=1776379185323&gcd=13l3l3l3l1l1&npa=0&dma=0&_eu=AAAAAAQ&are=1&cid=1933534294.1776379186&frm=0&pscdl=noapi&rcb=18&sr=1920x1080&uaa=x86&uab=64&uafvl=Not.A%252FBrand%3B8.0.0.0%7CMicrosoft%2520Edge%2520WebView2%3B147.0.3912.60%7CChromium%3B147.0.7727.56%7CMicrosoft%2520Edge%3B147.0.3912.60&uam=&uamb=0&uap=Windows&uapv=19.0.0&uaw=0&ul=pt-br&_s=3&tag_exp=0~115938465~115938469~117266400~117384406~118131808~118289195&sid=1776379186&sct=1&seg=1&dl=https%3A%2F%2Fwww.comprasnet.gov.br%2Fseguro%2FloginPortalFornecedor.asp&dt=Fa%C3%A7a%20o%20Login%20no%20Compras.gov.br&en=user_engagement&_et=2151&tfd=3069
+[2026-04-16 19:39:48.409] [NAV] NavigationCompleted => https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 19:39:49.444] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 19:39:49.550] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d98735962
+[2026-04-16 19:39:50.321] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d98735962
+[2026-04-16 19:39:53.406] [ROBO] [CAPTCHA] CPF submetido! Instrução recebida: ''. Timer de 8s...
+[2026-04-16 19:40:01.405] [ROBO] [CAPTCHA] Timer disparou! Iniciando Sniper Visual...
+[2026-04-16 19:40:01.411] [ROBO] [SNIPER] Iniciando Fase 1...
+[2026-04-16 19:40:02.416] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 19:40:02.622] [ROBO] [SNIPER] Screenshot capturado (919724 chars). Buscando instrução...
+[2026-04-16 19:40:02.624] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 19:40:07.768] [ROBO] [SNIPER] IA selecionou imagens: [2, 3, 6]. Clicando...
+[2026-04-16 19:40:07.774] [ROBO] [SNIPER] Fase 1 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 19:40:09.677] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 19:40:09.754] [ROBO] [SNIPER] Fase 1 resolvida! Aguardando resultado da página...
+[2026-04-16 19:40:13.763] [ROBO] [SNIPER] Captcha exigindo mais 1 fase. Nova fase 2 em andamento...
+[2026-04-16 19:40:13.764] [ROBO] [SNIPER] Iniciando Fase 2...
+[2026-04-16 19:40:14.773] [ROBO] [SNIPER] Tirando screenshot da tela inteira...
+[2026-04-16 19:40:14.990] [ROBO] [SNIPER] Screenshot capturado (932632 chars). Buscando instrução...
+[2026-04-16 19:40:14.991] [ROBO] [SNIPER] Instrução a enviar: 'DELEGAR_LEITURA_VISUAL'. Enviando para IA...
+[2026-04-16 19:40:20.442] [ROBO] [SNIPER] IA selecionou imagens: [2, 5, 7]. Clicando...
+[2026-04-16 19:40:20.444] [ROBO] [SNIPER] Fase 2 | Iframe dinâmico: X:749,5, Y:109,5, L:400, A:600
+[2026-04-16 19:40:22.124] [ROBO] [SNIPER] Clicando botão Avançar CDP em (1079,664)...
+[2026-04-16 19:40:22.298] [ROBO] [SNIPER] Fase 2 resolvida! Aguardando resultado da página...
+[2026-04-16 19:40:22.610] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d98735962
+[2026-04-16 19:40:22.829] [NAV] NavigationCompleted => https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d98735962
+[2026-04-16 19:40:26.299] [NET] https://sso.acesso.gov.br/login?client_id=comprasnet.gov.br&authorization_id=19d98735962
+[2026-04-16 19:40:26.429] [NET] https://sso.acesso.gov.br/authorize?response_type=code&client_id=comprasnet.gov.br&scope=openid+profile+email+phone+govbr_confiabilidades&state=F&redirect_uri=https://www.comprasnet.gov.br/seguro/landing_sso.asp
+[2026-04-16 19:40:26.542] [NET] https://www.comprasnet.gov.br/seguro/landing_sso.asp?code=E3wb3i&state=F
+[2026-04-16 19:40:27.944] [NET] https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 19:40:28.361] [ROBO] [SNIPER] Captcha finalizado com sucesso!
+[2026-04-16 19:40:28.409] [NET] https://www.comprasnet.gov.br/imagens/login/imagem-login.jpg
+[2026-04-16 19:40:28.527] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 19:40:29.545] [NET] https://www.comprasnet.gov.br/seguro/loginPortalAssocEmpresa.asp
+[2026-04-16 19:40:31.249] [NET] https://www.comprasnet.gov.br/seguro/loginPortalFornecedor.asp?envia=1&compras-id=4e029362-a3f5-43c6-9811-7526b31f2536
+[2026-04-16 19:40:31.356] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginFornecedorSelecEmpresa.asp
+[2026-04-16 19:40:31.360] [NET] https://www.comprasnet.gov.br/seguro/loginPortalAssocEmpresa.asp
+[2026-04-16 19:40:32.493] [NET] https://www.comprasnet.gov.br/seguro/loginPortal.asp?perfil=1
+[2026-04-16 19:40:32.525] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortal.asp?perfil=1
+[2026-04-16 19:40:32.532] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/seguro/loginPortal.asp?perfil=1
+[2026-04-16 19:40:32.533] [NET] https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 19:40:32.562] [NET] https://www.comprasnet.gov.br/t_top.asp
+[2026-04-16 19:40:32.562] [NET] https://www.comprasnet.gov.br/main2.asp
+[2026-04-16 19:40:32.562] [NET] https://www.comprasnet.gov.br/main.asp
+[2026-04-16 19:40:33.048] [NET] https://www.comprasnet.gov.br/imagens/x2_dot.gif
+[2026-04-16 19:40:33.048] [NET] https://www.comprasnet.gov.br/imagens/T_Indicador.gif
+[2026-04-16 19:40:33.049] [NET] https://www.comprasnet.gov.br/imagens/risco2.gif
+[2026-04-16 19:40:33.051] [NET] https://www.comprasnet.gov.br/imagens/foldoutmenu2_arrow.gif
+[2026-04-16 19:40:33.052] [NET] https://www.comprasnet.gov.br/imagens/tm_bullet.gif
+[2026-04-16 19:40:33.459] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026194033
+[2026-04-16 19:40:33.461] [NET] https://www.comprasnet.gov.br/css/styleGOV.css?16042026194032
+[2026-04-16 19:40:33.462] [NET] https://www.comprasnet.gov.br/includes/HorizontalFrames_var.js?16042026194032
+[2026-04-16 19:40:33.462] [NET] https://www.comprasnet.gov.br/img/logo-comprasgovbr-branco.png?16042026194032
+[2026-04-16 19:40:33.463] [NET] https://www.comprasnet.gov.br/img/logo-sicaf-branco.png?16042026194032
+[2026-04-16 19:40:33.463] [NET] https://www.comprasnet.gov.br/img/logo-contratos-branco.png?16042026194032
+[2026-04-16 19:40:33.590] [NET] https://www.comprasnet.gov.br/imagens/tri.gif
+[2026-04-16 19:40:33.691] [NAV] Bypass Mágico: Pulando menu legado e acessando o portal moderno do fornecedor.
+[2026-04-16 19:40:33.693] [NAV] NavigationCompleted => https://www.comprasnet.gov.br/intro.htm
+[2026-04-16 19:40:33.736] [NAV] Tentativa de salto para portal moderno a partir de https://www.comprasnet.gov.br/intro.htm: "CLICK:"
+[2026-04-16 19:40:34.693] [NAV] NavigationCompleted => https://www.gov.br/compras/pt-br/sistemas/conheca-o-compras/aplicativo-compras/comprasnet-mobile
+[2026-04-16 19:41:13.378] [SUPORTE] Acesso de suporte liberado com sucesso.

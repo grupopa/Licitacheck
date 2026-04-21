@@ -514,7 +514,7 @@ export const accountProfileSchema = z.object({
       (value) => parseCnpjListInput(value).normalizedCnpjs.length <= 6,
       "Informe ate 6 CNPJs adicionais por vez."
     ),
-  opportunityDigestEnabled: z.boolean().default(false),
+  opportunityDigestEnabled: z.boolean().default(true),
   opportunityDigestEmail: z
     .string()
     .trim()

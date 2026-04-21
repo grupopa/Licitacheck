@@ -310,6 +310,20 @@ enum MonitoringAlertDeliveryStatus {
   FAILED
 }
 
+enum OpportunityEmailDeliveryType {
+  IMMEDIATE
+  DAILY
+  WEEKLY
+}
+
+enum OpportunityEmailDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  SKIPPED
+}
+
 enum MonitoringWorkerType {
   CONNECTION_VALIDATE
   SESSION_RENEW
@@ -342,6 +356,8 @@ model User {
   radarPreference           RadarPreference?
   businessProfile           UserBusinessProfile?
   radarDigestLogs           RadarOpportunityDigestLog[]
+  opportunityEmailDeliveries OpportunityEmailDelivery[]
+  opportunityEmailJobRuns    OpportunityEmailJobRun[]
   emailVerificationTokens   EmailVerificationToken[]
   passwordResetTokens       PasswordResetToken[]
   assistantMessages         AnalysisAssistantMessage[]
@@ -510,8 +526,11 @@ model UserBusinessProfile {
   secondaryCnaeCodes        String[]                    @default([])
   secondaryCnaeDescriptions String[]                    @default([])
   keywordHints              String[]                    @default([])
-  opportunityDigestEnabled  Boolean                     @default(false)
+  opportunityDigestEnabled  Boolean                     @default(true)
   opportunityDigestEmail    String?
+  immediateOpportunityAlertsEnabled Boolean              @default(true)
+  dailyOpportunityDigestEnabled     Boolean              @default(false)
+  weeklyOpportunityDigestEnabled    Boolean              @default(true)
   lastDigestAttemptAt       DateTime?
   lastCnpjSyncAt            DateTime?
   lastDigestSentAt          DateTime?
@@ -525,6 +544,7 @@ model UserBusinessProfile {
   updatedAt                 DateTime                    @updatedAt
   user                      User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
   digestLogs                RadarOpportunityDigestLog[]
+  opportunityEmailDeliveries OpportunityEmailDelivery[]
 
   @@index([cnpj])
   @@index([opportunityDigestEnabled, lastDigestSentAt])
@@ -546,6 +566,61 @@ model RadarOpportunityDigestLog {
 
   @@unique([userId, weekKey])
   @@index([weekKey, sentAt])
+}
+
+model OpportunityEmailDelivery {
+  id                String                         @id @default(cuid())
+  userId            String
+  businessProfileId String?
+  opportunityId     String
+  editalId          String?
+  deliveryType      OpportunityEmailDeliveryType
+  status            OpportunityEmailDeliveryStatus @default(PENDING)
+  recipientEmail    String
+  score             Float
+  contentHash       String
+  dedupKey          String                         @unique
+  subject           String?
+  attemptCount      Int                            @default(0)
+  maxAttempts       Int                            @default(3)
+  nextAttemptAt     DateTime                       @default(now())
+  lastAttemptAt     DateTime?
+  sentAt            DateTime?
+  failureReason     String?
+  skippedReason     String?
+  providerResponse  Json?
+  metadata          Json?
+  createdAt         DateTime                       @default(now())
+  updatedAt         DateTime                       @updatedAt
+  user              User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessProfile   UserBusinessProfile?           @relation(fields: [businessProfileId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([userId, opportunityId, deliveryType, status])
+  @@index([userId, deliveryType, sentAt])
+  @@index([deliveryType, createdAt])
+}
+
+model OpportunityEmailJobRun {
+  id             String    @id @default(cuid())
+  userId         String?
+  jobType        String
+  windowKey      String
+  lockKey        String    @unique
+  status         String
+  startedAt      DateTime  @default(now())
+  finishedAt     DateTime?
+  lockedUntil    DateTime?
+  summaryJson    Json?
+  errorCode      String?
+  errorMessage   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([jobType, windowKey, status])
+  @@index([status, lockedUntil])
+  @@index([startedAt])
 }
 
 model RadarOpportunityIndex {

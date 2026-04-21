@@ -227,6 +227,7 @@ export async function syncUserBusinessProfile(input: {
       secondaryCnaeDescriptions: snapshot.secondaryCnaeDescriptions,
       keywordHints: snapshot.keywordHints,
       opportunityDigestEnabled: input.digestEnabled,
+      weeklyOpportunityDigestEnabled: input.digestEnabled,
       opportunityDigestEmail: input.digestEmail,
       lastCnpjSyncAt: new Date()
     },
@@ -242,6 +243,7 @@ export async function syncUserBusinessProfile(input: {
       secondaryCnaeDescriptions: snapshot.secondaryCnaeDescriptions,
       keywordHints: snapshot.keywordHints,
       opportunityDigestEnabled: input.digestEnabled,
+      weeklyOpportunityDigestEnabled: input.digestEnabled,
       opportunityDigestEmail: input.digestEmail,
       lastCnpjSyncAt: new Date()
     }
