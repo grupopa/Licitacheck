@@ -56,11 +56,6 @@ const SESSION_PATTERNS = [
   /(\d{2}\/\d{2}\/\d{4})(?:\s*(?:as|a partir de|horario)?\s*(\d{1,2}:\d{2}))?[^.\n]{0,70}(?:sessao|disputa|lances)/i
 ] as const;
 
-const PROPOSAL_END_PATTERNS = [
-  /(?:fim de recebimento|fim do recebimento|encerramento|data limite|prazo final|limite para propostas|recebimento d[ae]s propostas ate|envio de propostas ate)[^0-9\n]{0,50}(\d{2}\/\d{2}\/\d{4})(?:[^0-9]{0,12}(\d{1,2}:\d{2}))?/i,
-  /(\d{2}\/\d{2}\/\d{4})(?:\s*(?:as|às|horario)?\s*(\d{1,2}:\d{2}))?[^.\n]{0,70}(?:fim de recebimento|encerramento|data limite|prazo final|limite para propostas)/i
-] as const;
-
 const OBJECT_PATTERNS = [
   /(?:objeto|objeto da licitacao|objeto da contratacao)[:\s-]+([\s\S]{20,260}?)(?:\n{2,}|1\.|2\.|3\.|4\.|5\.|6\.)/i,
   /registro de precos para ([\s\S]{20,220}?)(?:\n{2,}|1\.|2\.|3\.|4\.)/i,
@@ -141,14 +136,6 @@ function extractSessionDate(text: string) {
   const scope = text.slice(0, 12000);
 
   for (const pattern of SESSION_PATTERNS) {
-    const match = scope.match(pattern);
-
-    if (match?.[1]) {
-      return toDateTimeLocalString(match[1], match[2] ?? null);
-    }
-  }
-
-  for (const pattern of PROPOSAL_END_PATTERNS) {
     const match = scope.match(pattern);
 
     if (match?.[1]) {

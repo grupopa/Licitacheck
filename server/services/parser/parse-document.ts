@@ -1,13 +1,19 @@
 import { logger } from "@/server/logging/logger";
-import { extractCoreFieldCandidates } from "@/server/services/parser/extract-core-fields";
+import { buildBusinessIntelligence } from "@/server/services/business-intelligence/commercial-decision-engine";
+import type {
+  TenderDecisionFeedback,
+  TenderHistoryEntry,
+  UserCommercialProfile
+} from "@/server/services/business-intelligence/types";
 import { extractItems } from "@/server/services/parser/extract-items";
 import { extractRequirements } from "@/server/services/parser/extract-requirements";
-import { reconcileFieldCandidates } from "@/server/services/parser/reconcile";
 import type {
   ParsedDocument,
   ParsedFieldKey,
   TextDocumentStructure
 } from "@/server/services/parser/types";
+import { extractStructuredEdital } from "@/server/services/structured-extraction/extractor";
+import { adaptStructuredExtractionToLegacyFields } from "@/server/services/structured-extraction/legacy-adapter";
 
 const parserLogger = logger.child({
   scope: "document-parser"
@@ -43,15 +49,31 @@ export function parseDocumentStructure(input: {
   documentId: string;
   structure: TextDocumentStructure;
   parsedAt?: Date;
+  userProfile?: UserCommercialProfile | null;
+  history?: TenderHistoryEntry[] | null;
+  feedbackHistory?: TenderDecisionFeedback[] | null;
 }): ParsedDocument {
-  const candidates = extractCoreFieldCandidates(input.structure);
-  const reconciled = reconcileFieldCandidates({
-    candidates,
-    requiredFields: CORE_FIELDS
+  const structured = extractStructuredEdital({
+    documentId: input.documentId,
+    structure: input.structure
+  });
+  const reconciled = adaptStructuredExtractionToLegacyFields({
+    structured,
+    keys: CORE_FIELDS
   });
   const items = extractItems(input.structure);
   const requirements = extractRequirements(input.structure);
-  const warnings: string[] = [...input.structure.quality.warnings];
+  const businessIntelligence = buildBusinessIntelligence({
+    structured,
+    requirements,
+    userProfile: input.userProfile,
+    history: input.history,
+    feedbackHistory: input.feedbackHistory
+  });
+  const warnings: string[] = [
+    ...structured.diagnostics.warnings,
+    ...structured.diagnostics.conflicts
+  ];
 
   for (const field of REQUIRED_FIELDS) {
     const parsedField = reconciled.fields[field];
@@ -66,9 +88,13 @@ export function parseDocumentStructure(input: {
   parserLogger.info("Parsed document structure frozen.", {
     documentId: input.documentId,
     provider: input.structure.provider,
-    candidateCount: candidates.length,
+    candidateCount: structured.diagnostics.evidenceLog.reduce(
+      (total, item) => total + item.candidates.length,
+      0
+    ),
     ambiguityCount: reconciled.ambiguities.length,
-    itemCount: items.length
+    itemCount: items.length,
+    structuredStatus: structured.extractionStatus
   });
 
   return {
@@ -76,7 +102,7 @@ export function parseDocumentStructure(input: {
     provider: input.structure.provider,
     providerRequestId: input.structure.providerRequestId,
     parsedAt: (input.parsedAt ?? new Date()).toISOString(),
-    documentStructureVersion: "2026-04-20.normal-pdf-ranking.v3",
+    documentStructureVersion: "2026-04-21.structured-rag.v1",
     textQuality: input.structure.quality.textQuality,
     requiresOcr: input.structure.quality.requiresOcr,
     fields: reconciled.fields,
@@ -85,6 +111,10 @@ export function parseDocumentStructure(input: {
     warnings,
     ambiguities: reconciled.ambiguities,
     audit: reconciled.audit,
+    structuredExtraction: structured,
+    uiSummary: structured.uiSummary,
+    businessIntelligence,
+    commercialUiSummary: businessIntelligence.uiSummary,
     structure: input.structure
   };
 }

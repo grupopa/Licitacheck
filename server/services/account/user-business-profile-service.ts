@@ -2,6 +2,7 @@ import { normalizeCnpj } from "@/lib/cnpj";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import type { OperationalCapacity, UserCommercialProfile } from "@/server/services/business-intelligence/types";
 import { fetchJson } from "@/server/providers/shared/http-client";
 
 const businessProfileLogger = logger.child({
@@ -84,6 +85,13 @@ export type BusinessProfileSnapshot = {
   locationCity: string | null;
   locationUf: string | null;
   warning: string | null;
+  areasOfExpertise?: string[];
+  averageTicketValue?: number | null;
+  minimumMarginPercent?: number | null;
+  operationalCapacity?: OperationalCapacity;
+  preferredAgencies?: string[];
+  restrictedAgencies?: string[];
+  avoidedKeywords?: string[];
 };
 
 export type SyncedBusinessProfileSnapshot = BusinessProfileSnapshot & {
@@ -441,7 +449,28 @@ function cloneBusinessProfileSnapshot(snapshot: BusinessProfileSnapshot): Busine
     ...snapshot,
     secondaryCnaeCodes: [...snapshot.secondaryCnaeCodes],
     secondaryCnaeDescriptions: [...snapshot.secondaryCnaeDescriptions],
-    keywordHints: [...snapshot.keywordHints]
+    keywordHints: [...snapshot.keywordHints],
+    areasOfExpertise: [...(snapshot.areasOfExpertise ?? [])],
+    preferredAgencies: [...(snapshot.preferredAgencies ?? [])],
+    restrictedAgencies: [...(snapshot.restrictedAgencies ?? [])],
+    avoidedKeywords: [...(snapshot.avoidedKeywords ?? [])]
+  };
+}
+
+export function buildUserCommercialProfileFromSnapshot(snapshot: BusinessProfileSnapshot): UserCommercialProfile {
+  return {
+    areasOfExpertise: [
+      ...(snapshot.areasOfExpertise ?? []),
+      snapshot.primaryCnaeDescription ?? "",
+      ...snapshot.secondaryCnaeDescriptions
+    ].filter(Boolean),
+    averageTicketValue: snapshot.averageTicketValue ?? null,
+    minimumMarginPercent: snapshot.minimumMarginPercent ?? null,
+    operationalCapacity: snapshot.operationalCapacity ?? "media",
+    preferredKeywords: snapshot.keywordHints,
+    avoidedKeywords: snapshot.avoidedKeywords ?? [],
+    preferredAgencies: snapshot.preferredAgencies ?? [],
+    restrictedAgencies: snapshot.restrictedAgencies ?? []
   };
 }
 

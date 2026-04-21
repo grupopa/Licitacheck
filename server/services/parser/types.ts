@@ -136,6 +136,10 @@ export type ParsedDocument = {
     selectedCandidate: ExtractedFieldCandidate | null;
     rejectedAlternatives: ExtractedFieldCandidate[];
   }>>;
+  structuredExtraction?: unknown;
+  uiSummary?: unknown;
+  businessIntelligence?: unknown;
+  commercialUiSummary?: unknown;
   structure: TextDocumentStructure;
 };
 
