@@ -131,6 +131,41 @@ type PreparedIncomingUpload = {
 
 type ReprocessMode = "analysis_only" | "reextract_document";
 
+const ORIGINAL_EDITAL_NOT_FOUND_MESSAGE =
+  "Documento original não localizado para este edital. Reenvie ou reimporte o arquivo para permitir nova extração.";
+
+const rerunAnalysisInclude = {
+  uploadedDocuments: true,
+  extractedRequirements: true,
+  opportunityAssessment: true,
+  editalFiles: {
+    include: {
+      uploadedDocument: true
+    }
+  }
+} satisfies Prisma.AnalysisInclude;
+
+type RerunAnalysisRecord = Prisma.AnalysisGetPayload<{
+  include: typeof rerunAnalysisInclude;
+}>;
+
+type OriginalEditalDocument = {
+  documentId: string;
+  originalName: string;
+  storagePath: string | null;
+  mimeType: string;
+  fileSizeBytes: number;
+  uploadedAt: Date;
+  source: "uploadedDocuments.bucket" | "uploadedDocuments.category" | "editalFiles";
+  storageFields: {
+    filePath: string | null;
+    documentUrl: string | null;
+    storageKey: string | null;
+    blobPath: string | null;
+    storagePath: string | null;
+  };
+};
+
 async function mapWithConcurrency<TInput, TOutput>(
   items: readonly TInput[],
   concurrency: number,
@@ -1714,23 +1749,116 @@ function parseFrozenDate(value: string | null) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-async function ensureFrozenParsedDocument(input: {
+function resolveOriginalEditalDocument(input: {
   analysisId: string;
-  uploadedDocuments: UploadedDocument[];
-  mode: ReprocessMode;
-}) {
-  const editalDocument = input.uploadedDocuments
+  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles">;
+}): OriginalEditalDocument | null {
+  const byBucket = input.analysis.uploadedDocuments
     .filter((document) => document.bucket === "EDITAL")
     .sort((left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime())[0];
 
+  if (byBucket) {
+    return buildOriginalEditalDocument(byBucket, byBucket.storagePath, "uploadedDocuments.bucket");
+  }
+
+  const byCategory = input.analysis.uploadedDocuments
+    .filter((document) => document.category === "EDITAL")
+    .sort((left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime())[0];
+
+  if (byCategory) {
+    return buildOriginalEditalDocument(
+      byCategory,
+      byCategory.storagePath,
+      "uploadedDocuments.category"
+    );
+  }
+
+  const byEditalFile = input.analysis.editalFiles
+    .slice()
+    .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())[0];
+
+  if (byEditalFile) {
+    const storagePath =
+      byEditalFile.storagePath.trim() || byEditalFile.uploadedDocument.storagePath;
+
+    return buildOriginalEditalDocument(
+      byEditalFile.uploadedDocument,
+      storagePath,
+      "editalFiles"
+    );
+  }
+
+  return null;
+}
+
+function buildOriginalEditalDocument(
+  document: UploadedDocument,
+  storagePath: string | null,
+  source: OriginalEditalDocument["source"]
+): OriginalEditalDocument {
+  const normalizedStoragePath = storagePath?.trim() || null;
+
+  return {
+    documentId: document.id,
+    originalName: document.originalName,
+    storagePath: normalizedStoragePath,
+    mimeType: document.mimeType,
+    fileSizeBytes: document.fileSizeBytes,
+    uploadedAt: document.uploadedAt,
+    source,
+    storageFields: {
+      filePath: normalizedStoragePath,
+      documentUrl: null,
+      storageKey: normalizedStoragePath,
+      blobPath: normalizedStoragePath,
+      storagePath: normalizedStoragePath
+    }
+  };
+}
+
+async function ensureFrozenParsedDocument(input: {
+  analysisId: string;
+  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles">;
+  mode: ReprocessMode;
+}) {
+  const editalDocument = resolveOriginalEditalDocument({
+    analysisId: input.analysisId,
+    analysis: input.analysis
+  });
+
   if (!editalDocument) {
+    analysisLogger.warn("Original edital document not found before parsed document freeze.", {
+      analysisId: input.analysisId,
+      mode: input.mode,
+      uploadedDocumentCount: input.analysis.uploadedDocuments.length,
+      editalFileCount: input.analysis.editalFiles.length
+    });
+
+    if (input.mode === "reextract_document") {
+      throw new AppError({
+        message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
+        code: "ORIGINAL_EDITAL_DOCUMENT_NOT_FOUND",
+        statusCode: 409,
+        exposeMessage: true
+      });
+    }
+
     return null;
   }
+
+  analysisLogger.info("Original edital document resolved.", {
+    analysisId: input.analysisId,
+    mode: input.mode,
+    documentId: editalDocument.documentId,
+    originalName: editalDocument.originalName,
+    source: editalDocument.source,
+    storageFields: editalDocument.storageFields
+  });
 
   if (input.mode === "analysis_only") {
     const existing = await prisma.editalParsedDocument.findFirst({
       where: {
-        uploadedDocumentId: editalDocument.id
+        uploadedDocumentId: editalDocument.documentId
       },
       orderBy: {
         version: "desc"
@@ -1746,7 +1874,45 @@ async function ensureFrozenParsedDocument(input: {
     }
   }
 
-  const buffer = await fileStorage.read(editalDocument.storagePath);
+  const storagePath = editalDocument.storagePath?.trim();
+
+  if (!storagePath) {
+    throw new AppError({
+      message: "Caminho do arquivo original do edital está vazio. Reenvie ou reimporte o documento.",
+      code: "ORIGINAL_EDITAL_STORAGE_PATH_EMPTY",
+      statusCode: 409,
+      exposeMessage: true,
+      details: {
+        documentId: editalDocument.documentId,
+        originalName: editalDocument.originalName,
+        storageFields: editalDocument.storageFields
+      }
+    });
+  }
+
+  if (!(await fileStorage.exists(storagePath))) {
+    throw new AppError({
+      message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
+      code: "ORIGINAL_EDITAL_FILE_MISSING_IN_STORAGE",
+      statusCode: 409,
+      exposeMessage: true,
+      details: {
+        documentId: editalDocument.documentId,
+        originalName: editalDocument.originalName,
+        storagePath,
+        source: editalDocument.source
+      }
+    });
+  }
+
+  analysisLogger.info("Starting edital document reextraction.", {
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    originalName: editalDocument.originalName,
+    storagePath
+  });
+
+  const buffer = await fileStorage.read(storagePath);
   const mimeType = resolveAllowedUploadMimeTypeFromBuffer(
     editalDocument.originalName,
     editalDocument.mimeType
@@ -1754,17 +1920,45 @@ async function ensureFrozenParsedDocument(input: {
   assertUploadBufferAllowed(editalDocument.originalName, mimeType, buffer);
 
   const structure = await extractTextFromPDF({
-    documentId: editalDocument.id,
+    documentId: editalDocument.documentId,
     buffer,
     fileSizeBytes: editalDocument.fileSizeBytes
   });
+
+  if (!hasMeaningfulExtractedText(structure.normalizedText)) {
+    throw new AppError({
+      message:
+        "A extração do edital retornou texto vazio ou insuficiente. Verifique se o PDF é pesquisável ou reenvie um arquivo legível.",
+      code: "EDITAL_EXTRACTION_EMPTY",
+      statusCode: 422,
+      exposeMessage: true,
+      details: {
+        documentId: editalDocument.documentId,
+        originalName: editalDocument.originalName,
+        textLength: structure.normalizedText.length,
+        textQuality: structure.quality.textQuality,
+        requiresOcr: structure.quality.requiresOcr,
+        warnings: structure.quality.warnings
+      }
+    });
+  }
+
+  analysisLogger.info("Starting edital document parsing.", {
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    provider: structure.provider,
+    textLength: structure.normalizedText.length,
+    textQuality: structure.quality.textQuality,
+    requiresOcr: structure.quality.requiresOcr
+  });
+
   const parsedDocument = parseDocumentStructure({
-    documentId: editalDocument.id,
+    documentId: editalDocument.documentId,
     structure
   });
   const latest = await prisma.editalParsedDocument.findFirst({
     where: {
-      uploadedDocumentId: editalDocument.id
+      uploadedDocumentId: editalDocument.documentId
     },
     orderBy: {
       version: "desc"
@@ -1777,7 +1971,7 @@ async function ensureFrozenParsedDocument(input: {
   const rawExtraction = await prisma.editalRawExtraction.create({
     data: {
       analysisId: input.analysisId,
-      uploadedDocumentId: editalDocument.id,
+      uploadedDocumentId: editalDocument.documentId,
       provider: structure.provider,
       providerRequestId: structure.providerRequestId,
       durationMs: null,
@@ -1792,7 +1986,7 @@ async function ensureFrozenParsedDocument(input: {
   const parsedRecord = await prisma.editalParsedDocument.create({
     data: {
       analysisId: input.analysisId,
-      uploadedDocumentId: editalDocument.id,
+      uploadedDocumentId: editalDocument.documentId,
       rawExtractionId: rawExtraction.id,
       version,
       provider: parsedDocument.provider,
@@ -1806,7 +2000,7 @@ async function ensureFrozenParsedDocument(input: {
 
   analysisLogger.info("Frozen parsed edital document stored.", {
     analysisId: input.analysisId,
-    uploadedDocumentId: editalDocument.id,
+    uploadedDocumentId: editalDocument.documentId,
     rawExtractionId: rawExtraction.id,
     parsedDocumentId: parsedRecord.id,
     providerRequestId: structure.providerRequestId,
@@ -1873,28 +2067,59 @@ export async function rerunAnalysis(
   }
 ) {
   const mode = options?.mode ?? "analysis_only";
-  analysisLogger.info("Rerunning analysis.", {
+  analysisLogger.info("Starting analysis rerun request.", {
     userId,
+    editalId: analysisId,
     analysisId,
     mode
   });
 
-  const initialAnalysis = await prisma.analysis.findFirstOrThrow({
+  const initialAnalysis = await prisma.analysis.findFirst({
     where: {
       id: analysisId,
       userId
     },
-    include: {
-      uploadedDocuments: true,
-      extractedRequirements: true,
-      opportunityAssessment: true
-    }
+    include: rerunAnalysisInclude
+  });
+
+  if (!initialAnalysis) {
+    analysisLogger.warn("Analysis rerun target not found.", {
+      userId,
+      editalId: analysisId,
+      analysisId,
+      mode
+    });
+
+    throw new AppError({
+      message: "Edital não localizado.",
+      code: "ANALYSIS_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  analysisLogger.info("Analysis rerun target found.", {
+    userId,
+    editalId: analysisId,
+    analysisId,
+    mode,
+    kind: initialAnalysis.kind,
+    caseName: initialAnalysis.caseName,
+    uploadedDocumentCount: initialAnalysis.uploadedDocuments.length,
+    editalFileCount: initialAnalysis.editalFiles.length
   });
 
   if (initialAnalysis.kind === "COMPETITOR_REVIEW") {
     await refreshCompanyCheck(userId, analysisId);
   }
   if (mode === "reextract_document") {
+    analysisLogger.info("Starting stored document reextraction refresh.", {
+      userId,
+      editalId: analysisId,
+      analysisId,
+      documentCount: initialAnalysis.uploadedDocuments.length
+    });
+
     await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
   }
 
@@ -1903,16 +2128,12 @@ export async function rerunAnalysis(
       id: analysisId,
       userId
     },
-    include: {
-      uploadedDocuments: true,
-      extractedRequirements: true,
-      opportunityAssessment: true
-    }
+    include: rerunAnalysisInclude
   });
 
   const frozen = await ensureFrozenParsedDocument({
     analysisId,
-    uploadedDocuments: analysis.uploadedDocuments,
+    analysis,
     mode
   });
 
@@ -1928,11 +2149,7 @@ export async function rerunAnalysis(
         id: analysisId,
         userId
       },
-      include: {
-        uploadedDocuments: true,
-        extractedRequirements: true,
-        opportunityAssessment: true
-      }
+      include: rerunAnalysisInclude
     });
   }
 
@@ -2011,14 +2228,20 @@ export async function rerunAnalysis(
           id: analysisId,
           userId
         },
-        include: {
-          uploadedDocuments: true,
-          extractedRequirements: true,
-          opportunityAssessment: true
-        }
+        include: rerunAnalysisInclude
       });
     }
   }
+
+  analysisLogger.info("Starting analysis interpretation pipeline.", {
+    userId,
+    editalId: analysisId,
+    analysisId,
+    mode,
+    hasFrozenParsedDocument: Boolean(frozen?.parsedDocument),
+    reusedFrozenParsedDocument: Boolean(frozen?.reused),
+    referenceTextLength: referenceText.length
+  });
 
   const manualRequirements = analysis.extractedRequirements.filter(
     (requirement) => requirement.manualEdited
@@ -2087,11 +2310,7 @@ export async function rerunAnalysis(
       id: analysisId,
       userId
     },
-    include: {
-      uploadedDocuments: true,
-      extractedRequirements: true,
-      opportunityAssessment: true
-    }
+    include: rerunAnalysisInclude
   });
 
   const hasQualificationUploads = freshAnalysis.uploadedDocuments.some(

@@ -39,9 +39,9 @@ export function RerunAnalysisButton({
 
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as
-            | { error?: string }
+            | { error?: string; details?: unknown; code?: string }
             | null;
-          setError(payload?.error ?? "Falha ao reprocessar a análise.");
+          setError(formatApiError(payload, endpoint));
           return;
         }
 
@@ -80,4 +80,25 @@ export function ReextractDocumentButton(props: Omit<RerunAnalysisButtonProps, "e
       pendingLabel={props.pendingLabel ?? "Reextraindo..."}
     />
   );
+}
+
+function formatApiError(
+  payload: { error?: string; details?: unknown; code?: string } | null,
+  endpoint: "rerun" | "reextract"
+) {
+  const fallback =
+    endpoint === "reextract"
+      ? "Falha ao reextrair o documento."
+      : "Falha ao reprocessar a análise.";
+  const message = payload?.error?.trim() || fallback;
+  const detail =
+    typeof payload?.details === "string" && payload.details.trim()
+      ? payload.details.trim()
+      : null;
+
+  if (!detail || detail === message) {
+    return message;
+  }
+
+  return `${message} ${detail}`;
 }
