@@ -37,6 +37,8 @@ type RadarOpportunity = {
   status: string | null;
   pncpUrl: string;
   processUrl: string | null;
+  analysisStatus?: AnalysisPipelineStatus;
+  analysisId?: string | null;
   items: RadarOpportunityItem[];
   summary: {
     itemsCount: number;
@@ -77,22 +79,17 @@ type RadarOpportunityDocument = {
 
 type DetailImportStage =
   | "importing"
-  | "preparing"
-  | "generating"
-  | "finalizing"
   | "success"
   | "error";
+
+type AnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
 
 const detailImportSteps: Array<{
   stage: Exclude<DetailImportStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Abrindo o edital no seu painel" },
-  { stage: "preparing", label: "Organizando documentos e dados" },
-  { stage: "generating", label: "Identificando pontos importantes" },
-  { stage: "finalizing", label: "Preparando sua análise" }
+  { stage: "importing", label: "Enviando edital para a fila de análise" }
 ];
-const detailImportAiTimeoutMs = 45_000;
 
 export function RadarOpportunityDetailPage() {
   const router = useRouter();
@@ -106,6 +103,14 @@ export function RadarOpportunityDetailPage() {
     title: string;
     stage: DetailImportStage;
   } | null>(null);
+  const [analysisState, setAnalysisState] = useState<{
+    status: AnalysisPipelineStatus;
+    analysisId: string | null;
+  }>({
+    status: "NOT_ANALYZED",
+    analysisId: null
+  });
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const controlNumber = useMemo(
     () => (searchParams.get("controle") ?? "").trim(),
@@ -158,7 +163,12 @@ export function RadarOpportunityDetailPage() {
         }
 
         if (active) {
-          setItem(payload as RadarOpportunity);
+          const detail = payload as RadarOpportunity;
+          setItem(detail);
+          setAnalysisState({
+            status: detail.analysisStatus ?? "NOT_ANALYZED",
+            analysisId: detail.analysisId ?? null
+          });
         }
       } catch {
         if (active) {
@@ -179,7 +189,14 @@ export function RadarOpportunityDetailPage() {
     };
   }, [controlNumber, router]);
 
-  function handleImport() {
+  function showToast(message: string) {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((current) => (current === message ? null : current));
+    }, 2600);
+  }
+
+  function handleImport(options?: { reanalyze?: boolean }) {
     if (!item) {
       return;
     }
@@ -191,19 +208,24 @@ export function RadarOpportunityDetailPage() {
     });
     startImportTransition(async () => {
       try {
-        const result = await fetch("/api/radar/import", {
+        const result = await fetch("/api/analysis/start", {
           method: "POST",
           headers: {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            numeroControlePncp: item.numeroControlePncp
+            editalId: item.numeroControlePncp,
+            reanalyze: Boolean(options?.reanalyze)
           })
         });
 
         if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setImportError(payload?.error ?? "Não foi possível salvar esta licitação.");
+          const payload = (await result.json().catch(() => null)) as
+            | { error?: string; details?: unknown }
+            | null;
+          const message = formatStartAnalysisError(payload);
+          setImportError(message);
+          showToast(message);
           setImportExperience((current) =>
             current
               ? {
@@ -215,101 +237,16 @@ export function RadarOpportunityDetailPage() {
           return;
         }
 
-        const payload = (await result.json()) as { analysisId: string; asyncProcessing?: boolean };
-        setImportExperience((current) =>
-          current
-            ? {
-                ...current,
-                stage: "preparing"
-              }
-            : null
-        );
-        if (payload.asyncProcessing) {
-          setImportExperience((current) =>
-            current
-              ? {
-                  ...current,
-                  stage: "success"
-                }
-              : null
-          );
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        }
-        await pause(280);
-        setImportExperience((current) =>
-          current
-            ? {
-                ...current,
-                stage: "generating"
-              }
-            : null
-        );
-        const aiController = new AbortController();
-        const aiTimeout = window.setTimeout(() => {
-          aiController.abort();
-        }, detailImportAiTimeoutMs);
-
-        let aiResult: Response;
-        try {
-          aiResult = await fetch(`/api/analyses/${payload.analysisId}/generate-ai-report`, {
-            method: "POST",
-            signal: aiController.signal
-          });
-        } catch (fetchError) {
-          if (fetchError instanceof DOMException && fetchError.name === "AbortError") {
-            setImportError(
-              "A análise demorou mais que o esperado. A licitação foi salva e você pode tentar novamente na tela de detalhes."
-            );
-          } else {
-            setImportError(
-              "Licitação salva, mas houve falha ao preparar a análise."
-            );
-          }
-          setImportExperience((current) =>
-            current
-              ? {
-                  ...current,
-                  stage: "error"
-                }
-              : null
-          );
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        } finally {
-          window.clearTimeout(aiTimeout);
-        }
-
-        if (!aiResult.ok) {
-          const aiPayload = (await aiResult.json().catch(() => null)) as { error?: string } | null;
-          setImportError(
-            aiPayload?.error ??
-              "Licitação salva, mas houve falha ao preparar a análise."
-          );
-          setImportExperience((current) =>
-            current
-              ? {
-                  ...current,
-                  stage: "error"
-                }
-              : null
-          );
-          router.push(`/opportunities/${payload.analysisId}`);
-          router.refresh();
-          return;
-        }
-
-        setImportExperience((current) =>
-          current
-            ? {
-                ...current,
-                stage: "finalizing"
-              }
-            : null
-        );
-        await pause(260);
+        const payload = (await result.json()) as {
+          editalId: string;
+          analysisId: string | null;
+          status: AnalysisPipelineStatus;
+          message?: string;
+        };
+        setAnalysisState({
+          status: payload.status,
+          analysisId: payload.analysisId
+        });
         setImportExperience((current) =>
           current
             ? {
@@ -318,10 +255,14 @@ export function RadarOpportunityDetailPage() {
               }
             : null
         );
-        router.push(`/opportunities/${payload.analysisId}/report`);
+        showToast(payload.message ?? "Edital enviado para análise");
+        await pause(240);
+        window.setTimeout(() => setImportExperience(null), 900);
         router.refresh();
       } catch {
-        setImportError("Falha de comunicação ao salvar e analisar a licitação.");
+        const message = "Falha de comunicação ao enviar edital para análise.";
+        setImportError(message);
+        showToast(message);
         setImportExperience((current) =>
           current
             ? {
@@ -574,14 +515,34 @@ export function RadarOpportunityDetailPage() {
                   </Button>
                 ) : null}
 
-                <Button type="button" size="sm" className="ml-auto gap-1.5" disabled={isImporting} onClick={handleImport}>
-                  {isImporting ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={analysisState.status === "ANALYZED" ? "outline" : "default"}
+                  className="ml-auto gap-1.5"
+                  disabled={isImporting || analysisState.status === "PROCESSING"}
+                  onClick={() =>
+                    handleImport({
+                      reanalyze: analysisState.status === "ANALYZED"
+                    })
+                  }
+                >
+                  {isImporting || analysisState.status === "PROCESSING" ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  Ver análise
+                  {isImporting || analysisState.status === "PROCESSING"
+                    ? "Em análise..."
+                    : analysisState.status === "ANALYZED"
+                      ? "Reanalisar"
+                      : "Analisar edital"}
                 </Button>
+                {analysisState.status === "ANALYZED" && analysisState.analysisId ? (
+                  <Button asChild type="button" size="sm" className="gap-1.5">
+                    <a href={`/opportunities/${analysisState.analysisId}`}>Ver análise</a>
+                  </Button>
+                ) : null}
               </div>
             </>
           ) : null}
@@ -592,10 +553,10 @@ export function RadarOpportunityDetailPage() {
           open
           title={
             importExperience.stage === "error"
-              ? "Falha ao analisar esta licitação"
+              ? "Falha ao enviar esta licitação"
               : importExperience.stage === "success"
-                ? "Análise pronta"
-                : "Analisando o edital..."
+                ? "Edital enviado"
+                : "Enviando edital para análise"
           }
           subtitle={importExperience.title}
           steps={detailImportSteps.map((step) => step.label)}
@@ -609,10 +570,15 @@ export function RadarOpportunityDetailPage() {
           }
           progressPercent={resolveDetailImportProgress(importExperience.stage)}
           errorMessage={importError ?? "Não foi possível concluir a análise agora. Tente novamente."}
-          successMessage="Análise concluída. Abrindo a tela..."
+          successMessage="Edital enviado para análise"
           onClose={() => setImportExperience(null)}
           zIndexClassName="z-[90]"
         />
+      ) : null}
+      {toastMessage ? (
+        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 shadow-xl">
+          {toastMessage}
+        </div>
       ) : null}
     </div>
   );
@@ -834,8 +800,22 @@ function resolveDetailImportProgress(stage: DetailImportStage) {
   }
 
   const index = resolveDetailImportStepIndex(stage);
-  const progressByIndex = [18, 42, 76, 100];
+  const progressByIndex = [72];
   return progressByIndex[index] ?? 18;
+}
+
+function formatStartAnalysisError(payload: { error?: string; details?: unknown } | null) {
+  const message = payload?.error?.trim() || "Falha ao enviar edital para análise.";
+  const detail =
+    typeof payload?.details === "string" && payload.details.trim()
+      ? payload.details.trim()
+      : null;
+
+  if (!detail || detail === message) {
+    return message;
+  }
+
+  return `${message} ${detail}`;
 }
 
 function pause(ms: number) {
