@@ -94,6 +94,7 @@ export type GeneratedReportView = {
     executiveHeadline?: string;
     executiveSummary: string;
     fullReport?: string;
+    structuredAnalysis?: EditalStructuredAnalysisView;
     finalDecision?: FinalDecisionV2View;
     difficultyLevel?: "BAIXO" | "MEDIO" | "ALTO";
     riskOutlook?: string;
@@ -110,6 +111,35 @@ export type GeneratedReportView = {
     }>;
     cautionNote: string;
   } | null;
+};
+
+export type EditalStructuredAnalysisView = {
+  resumo: {
+    orgao: string | null;
+    numero_edital: string | null;
+    modalidade: string | null;
+    objeto: string | null;
+    valor_estimado: string | null;
+    criterio_julgamento: string | null;
+    modo_disputa: string | null;
+    plataforma: string | null;
+  };
+  execucao: string;
+  prazos: {
+    data_inicio_propostas: string | null;
+    data_fim_propostas: string | null;
+    data_sessao: string | null;
+  };
+  classificacao: {
+    exclusivo_me_epp: string | null;
+    dividido_itens: string | null;
+  };
+  analise: {
+    pontos_criticos: string[];
+    pontos_favoraveis: string[];
+    lacunas: string[];
+  };
+  decisao: FinalDecisionV2View;
 };
 
 export type FinalDecisionV2View = {

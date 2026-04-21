@@ -22,6 +22,34 @@ describe("deriveOpportunityIntakeMetadata", () => {
     expect(metadata.caseName).toContain("Participacao -");
   });
 
+  it("does not infer proposal start as session date", () => {
+    const metadata = deriveOpportunityIntakeMetadata({
+      editalText: `
+        PREFEITURA MUNICIPAL DE SANTOS
+        PREGAO ELETRONICO N 012/2026
+        Inicio de recebimento de propostas: 22/04/2026 as 05:00
+        Fim de recebimento de propostas: 23/04/2026 as 23:59
+        Abertura da sessao publica: 24/04/2026 as 09:00
+      `
+    });
+
+    expect(metadata.sessionDate).toBe("2026-04-24T09:00");
+    expect(metadata.sessionDate).not.toBe("2026-04-22T05:00");
+  });
+
+  it("falls back to proposal end when session date is absent", () => {
+    const metadata = deriveOpportunityIntakeMetadata({
+      editalText: `
+        PREGAO ELETRONICO N 013/2026
+        Inicio de recebimento de propostas: 22/04/2026 as 05:00
+        Data limite para envio de propostas: 23/04/2026 as 18:00
+      `
+    });
+
+    expect(metadata.sessionDate).toBe("2026-04-23T18:00");
+    expect(metadata.sessionDate).not.toBe("2026-04-22T05:00");
+  });
+
   it("keeps explicit manual values when they are provided", () => {
     const metadata = deriveOpportunityIntakeMetadata({
       caseName: "Leitura especial",

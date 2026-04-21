@@ -939,6 +939,7 @@ function buildDecisionPrompt(input: {
         }
       : null,
     opportunitySignals: {
+      editalData: input.snapshot.opportunity?.structuredAnalysis ?? null,
       competitionLevel: input.snapshot.opportunity?.competitionLevel ?? null,
       executiveStatus: input.snapshot.opportunity?.executiveStatus ?? null,
       estimatedTotalValueLabel: formatBrlFromCents(input.snapshot.opportunity?.estimatedTotalValueCents),
@@ -985,6 +986,9 @@ function buildDecisionPrompt(input: {
     "",
     "Rules:",
     "- No markdown, no comments, no extra keys.",
+    "- Never use generic phrases. Every item must cite a concrete edital datum, risk, deadline, requirement or missing field from Decision context JSON.",
+    "- Do not decide if core edital data is absent; list the missing data as a critical risk and be conservative.",
+    "- Do not treat proposal start as session date. Use session date first; if absent, use proposal end only as a deadline fallback.",
     "- key_factors max 5.",
     "- No repeated points.",
     "- Portuguese only (pt-BR) for main_reason, key_factors, critical_risks and final_summary.",
@@ -1496,6 +1500,31 @@ export async function generateAiReportInsight(input: {
             .join(" | "),
           520
         );
+        const baseStructuredAnalysis = input.snapshot.opportunity?.structuredAnalysis;
+        const structuredAnalysis = baseStructuredAnalysis
+          ? {
+              ...baseStructuredAnalysis,
+              execucao:
+                technicalAnalysis ||
+                baseStructuredAnalysis.execucao ||
+                "Execução não localizada com clareza no edital.",
+              analise: {
+                pontos_criticos:
+                  finalDecision.attentionPoints.length > 0
+                    ? finalDecision.attentionPoints
+                    : baseStructuredAnalysis.analise.pontos_criticos,
+                pontos_favoraveis:
+                  finalDecision.favorPoints.length > 0
+                    ? finalDecision.favorPoints
+                    : baseStructuredAnalysis.analise.pontos_favoraveis,
+                lacunas:
+                  baseStructuredAnalysis.analise.lacunas.length > 0
+                    ? baseStructuredAnalysis.analise.lacunas
+                    : ["Sem lacunas adicionais localizadas além dos campos estruturados."]
+              },
+              decisao: finalDecision
+            }
+          : undefined;
         const commercialViability = limitText(
           `Margem ${mapOpportunityLevelLabel(normalizedPayload.opportunity.margin)}, atratividade ${mapOpportunityLevelLabel(normalizedPayload.opportunity.attractiveness)}, concorrencia ${mapOpportunityLevelLabel(normalizedPayload.opportunity.competition)}.`,
           520
@@ -1616,6 +1645,7 @@ export async function generateAiReportInsight(input: {
           executiveHeadline,
           executiveSummary,
           fullReport: compactFullReport,
+          structuredAnalysis,
           finalDecision,
           difficultyLevel,
           riskOutlook,

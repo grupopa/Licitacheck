@@ -10,21 +10,60 @@ const DATE_PATTERN = /\b(?<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})(?:\s*(?:as|às|,|
 const MONEY_PATTERN = /r\$\s*(?<value>\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:,\d{2}))/gi;
 const PERFECT_DATE_TIME_PATTERN = /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:\s+\d{1,2}[:h]\d{2})?$/i;
 
-const SESSION_KEYWORDS = ["sessao publica", "abertura da sessao", "inicio da disputa"];
+const PROPOSAL_START_KEYWORDS = [
+  "inicio de recebimento",
+  "inicio do recebimento",
+  "abertura para cadastro",
+  "abertura do cadastro",
+  "inicio para cadastro",
+  "recebimento de propostas a partir",
+  "recebimento das propostas a partir",
+  "inicio de envio",
+  "inicio do envio"
+];
+const PROPOSAL_END_KEYWORDS = [
+  "fim de recebimento",
+  "fim do recebimento",
+  "encerramento",
+  "data limite",
+  "prazo final de proposta",
+  "prazo final das propostas",
+  "limite para propostas",
+  "recebimento de propostas ate",
+  "recebimento das propostas ate",
+  "envio de propostas ate",
+  "ate as",
+  "ate às"
+];
+const SESSION_KEYWORDS = [
+  "sessao publica",
+  "abertura da sessao",
+  "data da sessao",
+  "data da disputa",
+  "inicio da disputa",
+  "disputa",
+  "lances"
+];
 const SESSION_CONFLICT_KEYWORDS = [
   "recebimento de propostas",
+  "recebimento das propostas",
+  "inicio de recebimento",
+  "inicio do recebimento",
+  "abertura para cadastro",
+  "fim de recebimento",
+  "encerramento",
+  "data limite",
   "prazo final de proposta",
   "envio de propostas",
   "vigencia",
   "prazo contratual"
 ];
 const PROPOSAL_KEYWORDS = [
+  ...PROPOSAL_START_KEYWORDS,
+  ...PROPOSAL_END_KEYWORDS,
   "recebimento de propostas",
-  "prazo final de proposta",
-  "envio de propostas",
-  "limite para propostas",
-  "ate as",
-  "ate às"
+  "recebimento das propostas",
+  "envio de propostas"
 ];
 const PROPOSAL_CONFLICT_KEYWORDS = ["sessao publica", "abertura da sessao", "inicio da disputa", "vigencia"];
 const TOTAL_VALUE_KEYWORDS = [
@@ -48,8 +87,8 @@ const REJECT_VALUE_KEYWORDS = [
 const LOT_VALUE_KEYWORDS = ["valor do lote", "valor lote", "lote", "valor total do item", "valor do item"];
 const CORE_SECTION_KEYWORDS = {
   object: ["objeto"],
-  session: ["sessao publica", "abertura", "abertura da sessao", "inicio da disputa"],
-  proposal: ["recebimento de propostas", "propostas", "prazo final de proposta"],
+  session: ["sessao publica", "abertura da sessao", "inicio da disputa", "disputa", "lances"],
+  proposal: ["recebimento de propostas", "recebimento das propostas", "propostas", "prazo final de proposta", "abertura para cadastro"],
   value: ["valor estimado", "valor total estimado", "valor global"],
   qualification: ["qualificacao tecnica", "habilitacao", "exigencias", "condicoes de participacao"],
   notice: ["edital", "processo", "pregao"]
@@ -133,12 +172,17 @@ function sectionRelevance(sectionLabel: string | null, field: ParsedFieldKey) {
   const relevance: Partial<Record<ParsedFieldKey, string[]>> = {
     main_object: ["object"],
     session_datetime: ["session"],
-    proposal_deadline: ["proposal"],
-    estimated_total_value: ["value"],
-    notice_number: ["notice"],
-    process_number: ["notice"],
-    modality: ["notice"],
-    judgment_criteria: ["notice"]
+  proposal_start: ["proposal"],
+  proposal_deadline: ["proposal"],
+  estimated_total_value: ["value"],
+  notice_number: ["notice"],
+  process_number: ["notice"],
+  modality: ["notice"],
+    judgment_criteria: ["notice"],
+    dispute_mode: ["notice"],
+    platform: ["notice"],
+    exclusive_me_epp: ["notice"],
+    divided_items: ["notice"]
   };
 
   return relevance[field]?.includes(sectionLabel) ? 2 : 0;
@@ -268,6 +312,75 @@ function confidenceFromScore(score: number) {
   return Math.max(0.05, Math.min(0.98, 0.24 + score * 0.1));
 }
 
+type DateContextType = "INICIO_PROPOSTAS" | "FIM_PROPOSTAS" | "DATA_SESSAO";
+
+function hasAnyKeyword(context: string, labels: string[]) {
+  return labels.some((label) => context.includes(normalizeSearchText(label)));
+}
+
+function classifyDateContext(input: {
+  beforeDateContext: string;
+  afterDateContext: string;
+  localContext: string;
+}): DateContextType | null {
+  const directContext = `${input.beforeDateContext} ${input.afterDateContext}`;
+  const proposalContext = hasAnyKeyword(input.localContext, [
+    "recebimento de propostas",
+    "recebimento das propostas",
+    "envio de propostas",
+    "propostas",
+    "cadastro"
+  ]);
+
+  if (hasAnyKeyword(directContext, SESSION_KEYWORDS) && !proposalContext) {
+    return "DATA_SESSAO";
+  }
+
+  if (hasAnyKeyword(input.beforeDateContext, SESSION_KEYWORDS)) {
+    return "DATA_SESSAO";
+  }
+
+  if (
+    hasAnyKeyword(input.beforeDateContext, PROPOSAL_END_KEYWORDS) ||
+    /\bate(?:\s+as|\s+às)?\b/.test(input.beforeDateContext)
+  ) {
+    return "FIM_PROPOSTAS";
+  }
+
+  if (
+    hasAnyKeyword(input.beforeDateContext, PROPOSAL_START_KEYWORDS) ||
+    (proposalContext && /\b(?:de|das?|a partir de|inicio|abertura)\b/.test(input.beforeDateContext))
+  ) {
+    return "INICIO_PROPOSTAS";
+  }
+
+  if (proposalContext && /\bate(?:\s+as|\s+às)?\b/.test(input.afterDateContext)) {
+    return "INICIO_PROPOSTAS";
+  }
+
+  if (proposalContext && hasAnyKeyword(input.localContext, PROPOSAL_END_KEYWORDS)) {
+    return "FIM_PROPOSTAS";
+  }
+
+  if (hasAnyKeyword(input.localContext, SESSION_KEYWORDS) && !proposalContext) {
+    return "DATA_SESSAO";
+  }
+
+  return null;
+}
+
+function dateFieldFromContext(type: DateContextType): "proposal_start" | "proposal_deadline" | "session_datetime" {
+  if (type === "INICIO_PROPOSTAS") {
+    return "proposal_start";
+  }
+
+  if (type === "FIM_PROPOSTAS") {
+    return "proposal_deadline";
+  }
+
+  return "session_datetime";
+}
+
 function extractLabeledTextCandidate(
   blocks: PageTextBlock[],
   field: ParsedFieldKey,
@@ -314,25 +427,6 @@ function extractLabeledTextCandidate(
 
 function extractDateCandidates(blocks: PageTextBlock[]) {
   const candidates: ExtractedFieldCandidate[] = [];
-  const contextRules: Array<{
-    field: "session_datetime" | "proposal_deadline";
-    labels: string[];
-    penaltyLabels: string[];
-    method: string;
-  }> = [
-    {
-      field: "session_datetime",
-      labels: SESSION_KEYWORDS,
-      penaltyLabels: SESSION_CONFLICT_KEYWORDS,
-      method: "session-date-context"
-    },
-    {
-      field: "proposal_deadline",
-      labels: PROPOSAL_KEYWORDS,
-      penaltyLabels: PROPOSAL_CONFLICT_KEYWORDS,
-      method: "proposal-deadline-context"
-    }
-  ];
 
   for (const block of blocks) {
     for (const match of block.text.matchAll(DATE_PATTERN)) {
@@ -348,48 +442,66 @@ function extractDateCandidates(blocks: PageTextBlock[]) {
       const contextStart = Math.max(previousDateEnd, matchIndex - 140);
       const localSnippet = enclosingLine(block.text, matchIndex) || snippet(block.text, matchIndex, 180);
       const beforeDateContext = normalizeSearchText(block.text.slice(contextStart, matchIndex));
+      const afterDateContext = normalizeSearchText(block.text.slice(matchIndex + match[0].length, matchIndex + match[0].length + 100));
       const normalizedContext = normalizeSearchText(localSnippet);
+      const dateContextType = classifyDateContext({
+        beforeDateContext,
+        afterDateContext,
+        localContext: normalizedContext
+      });
 
-      for (const rule of contextRules) {
-        const labelsBeforeDate = keywordHits(beforeDateContext, rule.labels);
-
-        if (labelsBeforeDate.length === 0) {
-          continue;
-        }
-
-        const score = scoreCandidate({
-          context: `${beforeDateContext} ${normalizeSearchText(block.text.slice(matchIndex, matchIndex + 80))}`,
-          positiveKeywords: rule.labels,
-          conflictKeywords: rule.penaltyLabels,
-          block,
-          field: rule.field,
-          perfectFormat: PERFECT_DATE_TIME_PATTERN.test(
-            `${match.groups?.date}${match.groups?.time ? ` ${match.groups.time}` : ""}`
-          )
-        });
-
-        if (score <= 0) {
-          continue;
-        }
-
-        candidates.push(
-          makeCandidate({
-            field: rule.field,
-            normalizedValue,
-            displayValue: `${match.groups?.date}${match.groups?.time ? ` ${match.groups.time.replace("h", ":")}` : ""}`,
-            confidence: confidenceFromScore(score),
-            sourcePage: block.pageNumber,
-            sourceTextSnippet: localSnippet,
-            matchedLabel: labelsBeforeDate[0] ?? rule.labels[0],
-            extractionMethod: rule.method,
-            score,
-            blockType: block.blockType,
-            sectionLabel: block.sectionLabel,
-            documentRegion: block.documentRegion,
-            contextRole: block.role === "body" ? "primary" : block.role
-          })
-        );
+      if (!dateContextType) {
+        continue;
       }
+
+      const field = dateFieldFromContext(dateContextType);
+      const labels =
+        dateContextType === "DATA_SESSAO"
+          ? SESSION_KEYWORDS
+          : dateContextType === "FIM_PROPOSTAS"
+            ? PROPOSAL_END_KEYWORDS
+            : PROPOSAL_START_KEYWORDS;
+      const penaltyLabels =
+        dateContextType === "DATA_SESSAO" ? SESSION_CONFLICT_KEYWORDS : PROPOSAL_CONFLICT_KEYWORDS;
+      const labelsBeforeDate = keywordHits(`${beforeDateContext} ${normalizedContext}`, labels);
+      const score = scoreCandidate({
+        context: `${beforeDateContext} ${afterDateContext}`,
+        positiveKeywords: labels,
+        conflictKeywords: penaltyLabels,
+        block,
+        field,
+        perfectFormat: PERFECT_DATE_TIME_PATTERN.test(
+          `${match.groups?.date}${match.groups?.time ? ` ${match.groups.time}` : ""}`
+        )
+      });
+
+      if (score <= 0) {
+        continue;
+      }
+
+      candidates.push(
+        makeCandidate({
+          field,
+          dateContextType,
+          normalizedValue,
+          displayValue: `${match.groups?.date}${match.groups?.time ? ` ${match.groups.time.replace("h", ":")}` : ""}`,
+          confidence: confidenceFromScore(score),
+          sourcePage: block.pageNumber,
+          sourceTextSnippet: localSnippet,
+          matchedLabel: labelsBeforeDate[0] ?? labels[0],
+          extractionMethod:
+            dateContextType === "DATA_SESSAO"
+              ? "session-date-context"
+              : dateContextType === "FIM_PROPOSTAS"
+                ? "proposal-deadline-context"
+                : "proposal-start-context",
+          score,
+          blockType: block.blockType,
+          sectionLabel: block.sectionLabel,
+          documentRegion: block.documentRegion,
+          contextRole: block.role === "body" ? "primary" : block.role
+        })
+      );
     }
   }
 
@@ -451,6 +563,58 @@ function extractValueCandidates(blocks: PageTextBlock[]) {
         })
       );
     }
+  }
+
+  return candidates;
+}
+
+function extractBooleanSignalCandidate(input: {
+  blocks: PageTextBlock[];
+  field: "exclusive_me_epp" | "divided_items";
+  positive: RegExp[];
+  negative: RegExp[];
+  label: string;
+}) {
+  const candidates: ExtractedFieldCandidate[] = [];
+
+  for (const block of input.blocks) {
+    const positiveMatch = input.positive.find((pattern) => pattern.test(block.text));
+    const negativeMatch = input.negative.find((pattern) => pattern.test(block.text));
+    const matched = negativeMatch ?? positiveMatch;
+
+    if (!matched) {
+      continue;
+    }
+
+    const value = negativeMatch ? "Não" : "Sim";
+    const score = Math.max(
+      4,
+      scoreCandidate({
+        context: block.normalizedText,
+        positiveKeywords: [input.label],
+        block,
+        field: input.field,
+        perfectFormat: true
+      })
+    );
+
+    candidates.push(
+      makeCandidate({
+        field: input.field,
+        normalizedValue: value,
+        displayValue: value,
+        confidence: confidenceFromScore(score),
+        sourcePage: block.pageNumber,
+        sourceTextSnippet: block.text.slice(0, 260),
+        matchedLabel: input.label,
+        extractionMethod: `${input.field}-deterministic`,
+        score,
+        blockType: block.blockType,
+        sectionLabel: block.sectionLabel,
+        documentRegion: block.documentRegion,
+        contextRole: block.role === "body" ? "primary" : block.role
+      })
+    );
   }
 
   return candidates;
@@ -579,6 +743,54 @@ export function extractCoreFieldCandidates(document: TextDocumentStructure) {
       ],
       "judgment-criteria-label"
     ),
+    ...extractLabeledTextCandidate(
+      blocks,
+      "dispute_mode",
+      [
+        /(?:modo\s+de\s+disputa|modo\s+da\s+disputa)\s*[:\-]\s*(?<value>aberto\s+e\s+fechado|aberto|fechado|disputa\s+aberta|lances\s+abertos)/gi,
+        /(?<value>aberto\s+e\s+fechado|aberto|fechado|disputa\s+aberta|lances\s+abertos)/gi
+      ],
+      "dispute-mode-label",
+      100
+    ),
+    ...extractLabeledTextCandidate(
+      blocks,
+      "platform",
+      [
+        /(?:plataforma|portal|sistema|local\s+da\s+disputa|endere[cç]o\s+eletr[oô]nico)\s*[:\-]\s*(?<value>compras\.gov\.br|comprasnet|bll|licitanet|bbmnet|portal\s+de\s+compras\s+p[uú]blicas|pncp|[^\n]{4,80}?)(?=\s+(?:participa[cç][aã]o|item|lote|modo|valor|crit[eé]rio|$))/gi,
+        /(?<value>compras\.gov\.br|comprasnet|bll|licitanet|bbmnet|portal\s+de\s+compras\s+p[uú]blicas|pncp)/gi
+      ],
+      "platform-label",
+      140
+    ),
+    ...extractBooleanSignalCandidate({
+      blocks,
+      field: "exclusive_me_epp",
+      label: "exclusivo me/epp",
+      positive: [
+        /exclusiv[ao]\s+(?:para\s+)?(?:microempresas?|me\b|empresas?\s+de\s+pequeno\s+porte|epp\b)/i,
+        /participa[cç][aã]o\s+exclusiva[^.\n]{0,120}(?:me\b|epp\b|microempresa|empresa de pequeno porte)/i,
+        /benef[ií]cio\s+(?:me|epp|lc\s*123)/i
+      ],
+      negative: [
+        /n[aã]o\s+(?:ser[aá]\s+)?exclusiv[ao]\s+(?:para\s+)?(?:me\b|epp\b|microempresas?|empresas?\s+de\s+pequeno\s+porte)/i,
+        /ampla\s+concorr[eê]ncia/i
+      ]
+    }),
+    ...extractBooleanSignalCandidate({
+      blocks,
+      field: "divided_items",
+      label: "dividido em itens/lotes",
+      positive: [
+        /(?:menor\s+pre[cç]o|julgamento)\s+por\s+(?:item|lote|grupo)/i,
+        /dividid[ao]\s+em\s+(?:itens|lotes|grupos)/i,
+        /\b(?:itens?|lotes?|grupos?)\s+\d+\b/i
+      ],
+      negative: [
+        /(?:lote|item)\s+[uú]nico/i,
+        /adjudica[cç][aã]o\s+global/i
+      ]
+    }),
     ...extractDateCandidates(blocks),
     ...extractValueCandidates(blocks)
   );
