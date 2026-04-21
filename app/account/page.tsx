@@ -124,7 +124,10 @@ export default async function AccountPage() {
                   billingDocument: user.billingDocument ?? "",
                   billingAddress: user.billingAddress ?? "",
                   businessCnpj: businessProfile?.cnpj ? formatCnpj(businessProfile.cnpj) : "",
-                  opportunityDigestEnabled: businessProfile?.opportunityDigestEnabled ?? false,
+                  opportunityDigestEnabled:
+                    businessProfile?.weeklyOpportunityDigestEnabled ??
+                    businessProfile?.opportunityDigestEnabled ??
+                    true,
                   opportunityDigestEmail:
                     businessProfile?.opportunityDigestEmail ??
                     (businessProfile?.opportunityDigestEnabled ? user.email : "")

@@ -66,7 +66,8 @@ export async function POST(request: Request) {
         select: {
           cnpj: true,
           opportunityDigestEnabled: true,
-          opportunityDigestEmail: true
+          opportunityDigestEmail: true,
+          weeklyOpportunityDigestEnabled: true
         }
       }),
       prisma.radarPreference.findUnique({
@@ -97,7 +98,10 @@ export async function POST(request: Request) {
     const snapshot = await syncUserBusinessProfile({
       userId: user.id,
       cnpj: normalizedCnpj,
-      digestEnabled: existingProfile?.opportunityDigestEnabled ?? false,
+      digestEnabled:
+        existingProfile?.weeklyOpportunityDigestEnabled ??
+        existingProfile?.opportunityDigestEnabled ??
+        true,
       digestEmail: existingProfile?.opportunityDigestEmail ?? user.email,
       maxLinkedCnpjs: getPlanLinkedCnpjLimit(user.subscription.plan.key)
     });

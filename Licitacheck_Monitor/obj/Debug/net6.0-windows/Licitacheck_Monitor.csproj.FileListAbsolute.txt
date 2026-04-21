@@ -1,7 +1,6 @@
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\runtimes\win-x86\native\WebView2Loader.dll
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\runtimes\win-x64\native\WebView2Loader.dll
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\runtimes\win-arm64\native\WebView2Loader.dll
-D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\Licitacheck_Monitor.exe
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\Licitacheck_Monitor.deps.json
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\Licitacheck_Monitor.runtimeconfig.json
 D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\Licitacheck_Monitor.dll
@@ -44,7 +43,6 @@ D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.Ge
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.AssemblyInfoInputs.cache
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.AssemblyInfo.cs
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.csproj.CoreCompileInputs.cache
-D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.csproj.CopyComplete
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.dll
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\refint\Licitacheck_Monitor.dll
 D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.pdb
@@ -90,3 +88,14 @@ D:\buscacnpj\.tmp\lc_monitor_bll_profile_fallback\Licitacheck_Monitor.deps.json
 D:\buscacnpj\.tmp\lc_monitor_bll_profile_fallback\Licitacheck_Monitor.runtimeconfig.json
 D:\buscacnpj\.tmp\lc_monitor_bll_profile_fallback\Licitacheck_Monitor.dll
 D:\buscacnpj\.tmp\lc_monitor_bll_profile_fallback\Licitacheck_Monitor.pdb
+D:\buscacnpj\Licitacheck_Monitor\bin\Debug\net6.0-windows\Licitacheck_Monitor.exe
+D:\buscacnpj\_tmp_build_validate\runtimes\win-x86\native\WebView2Loader.dll
+D:\buscacnpj\_tmp_build_validate\runtimes\win-x64\native\WebView2Loader.dll
+D:\buscacnpj\_tmp_build_validate\runtimes\win-arm64\native\WebView2Loader.dll
+D:\buscacnpj\_tmp_build_validate\Licitacheck_Monitor.exe
+D:\buscacnpj\_tmp_build_validate\Licitacheck_Monitor.deps.json
+D:\buscacnpj\_tmp_build_validate\Licitacheck_Monitor.runtimeconfig.json
+D:\buscacnpj\_tmp_build_validate\Licitacheck_Monitor.dll
+D:\buscacnpj\_tmp_build_validate\Licitacheck_Monitor.pdb
+D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitacheck_Monitor.sourcelink.json
+D:\buscacnpj\Licitacheck_Monitor\obj\Debug\net6.0-windows\Licitach.8D59CF48.Up2Date

@@ -59,7 +59,7 @@ const shouldRadarDigestRunOnStart =
     ? process.env.NODE_ENV === "production"
     : process.env.RADAR_DIGEST_RUN_ON_START === "true";
 const radarDigestDryRun = process.env.RADAR_DIGEST_DRY_RUN === "true";
-const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "720");
+const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "30");
 const radarDigestIntervalMinutes =
   Number.isFinite(radarDigestIntervalMinutesRaw) &&
   radarDigestIntervalMinutesRaw >= 30 &&
@@ -74,6 +74,8 @@ const radarDigestMaxUsers =
   radarDigestMaxUsersRaw <= 2_000
     ? Math.trunc(radarDigestMaxUsersRaw)
     : 200;
+const opportunityEmailExternalCronEnabled =
+  process.env.OPPORTUNITY_EMAIL_EXTERNAL_CRON_ENABLED === "true";
 const shouldDocumentValidityAlertScheduler =
   process.env.DOCUMENT_VALIDITY_ALERT_SCHEDULER_ENABLED === "true";
 const shouldDocumentValidityAlertRunOnStart =
@@ -366,6 +368,52 @@ async function bootstrapAdminIfConfigured() {
   }
 }
 
+function assertOpportunityEmailRuntimeConfig() {
+  if (process.env.NODE_ENV !== "production") {
+    return;
+  }
+
+  if (!shouldRunBackgroundJobs && !opportunityEmailExternalCronEnabled) {
+    throw new Error(
+      "Opportunity email scheduler is not active. Set APP_ROLE=worker, RUN_BACKGROUND_JOBS_IN_WEB=true, or OPPORTUNITY_EMAIL_EXTERNAL_CRON_ENABLED=true."
+    );
+  }
+
+  if (!shouldRadarDigestScheduler && !opportunityEmailExternalCronEnabled) {
+    throw new Error(
+      "RADAR_DIGEST_SCHEDULER_ENABLED=false disables opportunity e-mail jobs without an external cron fallback."
+    );
+  }
+
+  if (!radarDigestDryRun) {
+    const deliveryMode = process.env.EMAIL_DELIVERY_MODE?.trim();
+    if (deliveryMode !== "smtp" && deliveryMode !== "brevo_api") {
+      throw new Error(
+        "Production opportunity e-mail delivery requires EMAIL_DELIVERY_MODE=smtp or EMAIL_DELIVERY_MODE=brevo_api."
+      );
+    }
+
+    if (!process.env.EMAIL_FROM?.trim()) {
+      throw new Error("Production opportunity e-mail delivery requires EMAIL_FROM.");
+    }
+
+    if (
+      deliveryMode === "smtp" &&
+      (!process.env.SMTP_HOST?.trim() ||
+        !process.env.SMTP_USER?.trim() ||
+        !process.env.SMTP_PASSWORD?.trim())
+    ) {
+      throw new Error(
+        "Production SMTP delivery requires SMTP_HOST, SMTP_USER and SMTP_PASSWORD."
+      );
+    }
+
+    if (deliveryMode === "brevo_api" && !process.env.BREVO_API_KEY?.trim()) {
+      throw new Error("Production Brevo delivery requires BREVO_API_KEY.");
+    }
+  }
+}
+
 async function ensureRuntimeDirectories() {
   const targets = [
     process.env.LOCAL_STORAGE_DIR?.trim() || defaultLocalStorageDir,
@@ -466,7 +514,8 @@ async function runRadarDigest(reason) {
 
   const digestArgs = [
     "tsx",
-    "scripts/send-weekly-opportunity-digest.ts",
+    "scripts/process-opportunity-email-deliveries.ts",
+    "--mode=all",
     `--max-users=${radarDigestMaxUsers}`
   ];
 
@@ -790,6 +839,7 @@ async function main() {
   await enforceUserEmailIdentityIfNeeded();
 
   await bootstrapAdminIfConfigured();
+  assertOpportunityEmailRuntimeConfig();
 
   console.log(`[railway-start] Starting Next.js on 0.0.0.0:${port}.`);
 

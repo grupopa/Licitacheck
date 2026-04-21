@@ -88,7 +88,8 @@ export async function PATCH(request: Request) {
         cnpj: true,
         additionalCnpjs: true,
         opportunityDigestEnabled: true,
-        opportunityDigestEmail: true
+        opportunityDigestEmail: true,
+        weeklyOpportunityDigestEnabled: true
       }
     });
 
@@ -165,7 +166,9 @@ export async function PATCH(request: Request) {
     const previousDigestEmail =
       normalizeOptional(currentBusinessProfile?.opportunityDigestEmail ?? undefined) ??
       currentUser.email;
-    const previousDigestEnabled = currentBusinessProfile?.opportunityDigestEnabled === true;
+    const previousDigestEnabled =
+      (currentBusinessProfile?.weeklyOpportunityDigestEnabled ??
+        currentBusinessProfile?.opportunityDigestEnabled) === true;
     const previousPrimaryCnpj = currentBusinessProfile?.cnpj ?? "";
     const previousAdditionalCnpjs = normalizeCnpjListForCompare(
       currentBusinessProfile?.additionalCnpjs ?? []

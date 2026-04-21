@@ -1,0 +1,1937 @@
+import { createHash, randomUUID } from "node:crypto";
+
+import { Prisma, type OpportunityEmailDeliveryType } from "@prisma/client";
+
+import { normalizeEmailAddress } from "@/server/auth/email-address";
+import { getEmailIntegrationStatus } from "@/server/config/integrations";
+import { serverEnv } from "@/server/config/env";
+import { prisma } from "@/server/db";
+import { AppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
+import { sendEmail } from "@/server/notifications/email/email-service";
+import {
+  applyRadarPersonalizationToOpportunities,
+  resolveRadarPersonalizationContext
+} from "@/server/services/radar/radar-personalization-service";
+import {
+  buildRadarOpportunityDecision,
+  type RadarOpportunityDecisionAction
+} from "@/server/services/radar/radar-opportunity-fit-service";
+import { isTerminalRadarOpportunityStatus } from "@/server/services/radar/radar-opportunity-status-service";
+
+const opportunityEmailLogger = logger.child({
+  scope: "radar-opportunity-email-service"
+});
+
+const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
+const immediateThreshold = 0.85;
+const digestThreshold = 0.6;
+const defaultMaxUsers = 200;
+const defaultCandidatePool = 280;
+const defaultDigestMaxItems = 15;
+const defaultImmediateMaxItems = 10;
+const defaultQueueBatchSize = 50;
+const deliveryLeaseMs = Math.min(
+  Math.max(Number(process.env.OPPORTUNITY_EMAIL_LEASE_MS ?? "900000"), 60_000),
+  30 * 60_000
+);
+const deliveryMaxAttempts = Math.min(
+  Math.max(Number(process.env.OPPORTUNITY_EMAIL_MAX_ATTEMPTS ?? process.env.RADAR_DIGEST_EMAIL_MAX_ATTEMPTS ?? "3"), 1),
+  8
+);
+const deliveryRetryDelayMs = Math.min(
+  Math.max(
+    Number(process.env.OPPORTUNITY_EMAIL_RETRY_DELAY_MS ?? process.env.RADAR_DIGEST_EMAIL_RETRY_DELAY_MS ?? "1500"),
+    500
+  ),
+  60_000
+);
+
+type OpportunityEmailMode = "immediate" | "daily" | "weekly";
+
+type CandidateRow = {
+  numeroControlePncp: string;
+  procurementNumber: string | null;
+  objetoCompra: string | null;
+  agency: string | null;
+  uf: string | null;
+  city: string | null;
+  modalidadeNome: string | null;
+  valorTotalEstimado: number | null;
+  dataPublicacaoPncp: Date | null;
+  dataAberturaProposta: Date | null;
+  dataEncerramentoProposta: Date | null;
+  linkProcessoEletronico: string | null;
+  linkSistemaOrigem: string | null;
+  queryTextNormalized: string | null;
+  situacaoNormalized: string | null;
+  sourceUpdatedAt: Date | null;
+  sourceCapturedAt: Date;
+  createdAt: Date;
+};
+
+type ScoredOpportunity = {
+  opportunityId: string;
+  editalId: string | null;
+  title: string;
+  agency: string;
+  location: string;
+  modality: string;
+  deadline: string | null;
+  estimatedValue: number | null;
+  summary: string;
+  score: number;
+  urgency: "HIGH" | "MEDIUM" | "LOW";
+  reason: string;
+  decisionAction: RadarOpportunityDecisionAction;
+  officialUrl: string;
+  processUrl: string | null;
+  radarUrl: string;
+  contentHash: string;
+  significantUpdatedAt: string | null;
+  sourceUpdatedAt: string | null;
+};
+
+type DispatchSummary = {
+  processedUsers: number;
+  matchedUsers: number;
+  queued: number;
+  sent: number;
+  skipped: number;
+  failed: number;
+  windowKey: string;
+};
+
+export type OpportunityEmailDispatchResult = DispatchSummary & {
+  mode: OpportunityEmailMode;
+};
+
+function mapDeliveryType(mode: OpportunityEmailMode): OpportunityEmailDeliveryType {
+  if (mode === "immediate") {
+    return "IMMEDIATE";
+  }
+
+  if (mode === "daily") {
+    return "DAILY";
+  }
+
+  return "WEEKLY";
+}
+
+function normalizeDeliveryMode(value: string | null | undefined): OpportunityEmailMode {
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (normalized === "immediate" || normalized === "daily" || normalized === "weekly") {
+    return normalized;
+  }
+
+  return "weekly";
+}
+
+function getSaoPauloDateParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: SAO_PAULO_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(date);
+  const read = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  const year = Number(read("year"));
+  const month = Number(read("month"));
+  const day = Number(read("day"));
+  const hour = Number(read("hour"));
+  const minute = Number(read("minute"));
+  const weekdayLabel = read("weekday");
+  const weekday = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(weekdayLabel) + 1;
+
+  return {
+    year,
+    month,
+    day,
+    hour,
+    minute,
+    weekday: weekday > 0 ? weekday : 1,
+    dateKey: `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+  };
+}
+
+function saoPauloLocalDateTimeToUtc(dateKey: string, hour: number) {
+  const utcHour = hour + 3;
+  return new Date(`${dateKey}T${String(utcHour).padStart(2, "0")}:00:00.000Z`);
+}
+
+function addDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setUTCDate(copy.getUTCDate() + days);
+  return copy;
+}
+
+function buildWindow(mode: OpportunityEmailMode, now = new Date()) {
+  const parts = getSaoPauloDateParts(now);
+  if (mode === "daily") {
+    const end = saoPauloLocalDateTimeToUtc(parts.dateKey, 8);
+    return {
+      key: parts.dateKey,
+      startsAt: addDays(end, -1),
+      endsAt: end
+    };
+  }
+
+  if (mode === "weekly") {
+    const todayStart = saoPauloLocalDateTimeToUtc(parts.dateKey, 0);
+    const thisMondayStart = addDays(todayStart, -(parts.weekday - 1));
+    const end = new Date(thisMondayStart);
+    end.setUTCHours(11, 0, 0, 0);
+    return {
+      key: thisMondayStart.toISOString().slice(0, 10),
+      startsAt: addDays(end, -7),
+      endsAt: end
+    };
+  }
+
+  return {
+    key: `${parts.dateKey}T${String(parts.hour).padStart(2, "0")}`,
+    startsAt: new Date(now.getTime() - 60 * 60 * 1000),
+    endsAt: now
+  };
+}
+
+function isScheduledWindowDue(mode: OpportunityEmailMode, now = new Date()) {
+  if (mode === "immediate") {
+    return true;
+  }
+
+  const parts = getSaoPauloDateParts(now);
+  if (mode === "daily") {
+    return parts.hour >= 8;
+  }
+
+  return parts.weekday > 1 || (parts.weekday === 1 && parts.hour >= 8);
+}
+
+type JobLockResult =
+  | {
+      acquired: true;
+      lockKey: string;
+      jobRunId?: string;
+    }
+  | {
+      acquired: false;
+      lockKey: string;
+      reason: string;
+    };
+
+async function acquireJobLock(input: {
+  mode: OpportunityEmailMode;
+  windowKey: string;
+  userId?: string;
+  force?: boolean;
+}): Promise<JobLockResult> {
+  const now = new Date();
+  const lockedUntil = new Date(now.getTime() + 20 * 60 * 1000);
+
+  if (input.force) {
+    const lockKey = `${input.mode}:${input.windowKey}:${input.userId ?? "all"}:forced:${now.getTime()}:${randomUUID()}`;
+    const jobRun = await prisma.opportunityEmailJobRun.create({
+      data: {
+        lockKey,
+        userId: input.userId,
+        jobType: input.mode,
+        windowKey: input.windowKey,
+        status: "RUNNING",
+        startedAt: now,
+        lockedUntil
+      },
+      select: {
+        id: true
+      }
+    });
+
+    return {
+      acquired: true,
+      jobRunId: jobRun.id,
+      lockKey
+    };
+  }
+
+  const lockKey = `${input.mode}:${input.windowKey}:${input.userId ?? "all"}`;
+
+  const existing = await prisma.opportunityEmailJobRun.findUnique({
+    where: { lockKey },
+    select: {
+      id: true,
+      status: true,
+      lockedUntil: true
+    }
+  });
+
+  if (existing?.status === "COMPLETED") {
+    return {
+      acquired: false,
+      lockKey,
+      reason: "already-completed"
+    };
+  }
+
+  if (
+    existing?.status === "RUNNING" &&
+    existing.lockedUntil &&
+    existing.lockedUntil.getTime() > now.getTime()
+  ) {
+    return {
+      acquired: false,
+      lockKey,
+      reason: "already-running"
+    };
+  }
+
+  const jobRun = await prisma.opportunityEmailJobRun.upsert({
+    where: { lockKey },
+    update: {
+      status: "RUNNING",
+      startedAt: now,
+      finishedAt: null,
+      lockedUntil,
+      errorCode: null,
+      errorMessage: null
+    },
+    create: {
+      lockKey,
+      userId: input.userId,
+      jobType: input.mode,
+      windowKey: input.windowKey,
+      status: "RUNNING",
+      startedAt: now,
+      lockedUntil
+    },
+    select: {
+      id: true
+    }
+  });
+
+  return {
+    acquired: true,
+    jobRunId: jobRun.id,
+    lockKey
+  };
+}
+
+async function finishJobLock(input: {
+  jobRunId: string;
+  lockKey: string;
+  mode: OpportunityEmailMode;
+  windowKey: string;
+  userId?: string;
+  status: "COMPLETED" | "FAILED";
+  summary?: Prisma.InputJsonValue;
+  error?: unknown;
+}) {
+  const errorDetails = input.error ? buildErrorDetails(input.error) : null;
+  const attemptedWhere = {
+    id: input.jobRunId
+  };
+
+  const result = await prisma.opportunityEmailJobRun.updateMany({
+      where: attemptedWhere,
+      data: {
+        status: input.status,
+        finishedAt: new Date(),
+        lockedUntil: null,
+        summaryJson: input.summary ?? Prisma.JsonNull,
+        errorCode: errorDetails?.code ?? null,
+        errorMessage: errorDetails?.message ?? null
+      }
+    });
+
+  if (result.count === 0) {
+    const details = {
+      jobRunId: input.jobRunId,
+      lockKey: input.lockKey,
+      mode: input.mode,
+      windowKey: input.windowKey,
+      userId: input.userId,
+      attemptedWhere,
+      status: input.status
+    };
+
+    opportunityEmailLogger.error("Failed to finish opportunity e-mail job run.", {
+      ...details,
+      reason: "job-run-not-found"
+    });
+
+    throw new AppError({
+      message: "Registro de execucao do job de e-mail de oportunidades nao encontrado para finalizacao.",
+      code: "OPPORTUNITY_EMAIL_JOB_RUN_NOT_FOUND",
+      statusCode: 500,
+      exposeMessage: false,
+      details
+    });
+  }
+}
+
+function resolveRecipient(profile: {
+  opportunityDigestEmail: string | null;
+  user: {
+    email: string;
+  };
+}) {
+  const preferred = normalizeEmailAddress(profile.opportunityDigestEmail ?? "");
+  if (isLikelyEmailAddress(preferred)) {
+    return preferred;
+  }
+
+  const fallback = normalizeEmailAddress(profile.user.email);
+  return isLikelyEmailAddress(fallback) ? fallback : null;
+}
+
+function isLikelyEmailAddress(value: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+function shouldSendMode(
+  mode: OpportunityEmailMode,
+  profile: {
+    opportunityDigestEnabled: boolean;
+    immediateOpportunityAlertsEnabled: boolean;
+    dailyOpportunityDigestEnabled: boolean;
+    weeklyOpportunityDigestEnabled: boolean;
+  }
+) {
+  if (mode === "immediate") {
+    return profile.immediateOpportunityAlertsEnabled;
+  }
+
+  if (mode === "daily") {
+    return profile.dailyOpportunityDigestEnabled;
+  }
+
+  return profile.weeklyOpportunityDigestEnabled && profile.opportunityDigestEnabled;
+}
+
+async function logTargetUserSelectionDiagnostics(input: {
+  mode: OpportunityEmailMode;
+  userId: string;
+  windowKey: string;
+  force: boolean;
+}) {
+  const target = await prisma.user.findUnique({
+    where: {
+      id: input.userId
+    },
+    select: {
+      id: true,
+      email: true,
+      emailVerifiedAt: true,
+      businessProfile: {
+        select: {
+          id: true,
+          cnpj: true,
+          opportunityDigestEnabled: true,
+          opportunityDigestEmail: true,
+          immediateOpportunityAlertsEnabled: true,
+          dailyOpportunityDigestEnabled: true,
+          weeklyOpportunityDigestEnabled: true
+        }
+      }
+    }
+  });
+
+  if (!target) {
+    opportunityEmailLogger.warn("Forced opportunity e-mail target user was not found.", {
+      ...input,
+      reason: "user-not-found"
+    });
+    return;
+  }
+
+  const profile = target.businessProfile;
+  if (!profile) {
+    opportunityEmailLogger.warn("Forced opportunity e-mail target user has no business profile.", {
+      ...input,
+      email: target.email,
+      emailVerified: Boolean(target.emailVerifiedAt),
+      reason: "business-profile-missing"
+    });
+    return;
+  }
+
+  const modeEnabled = shouldSendMode(input.mode, profile);
+  const recipient = resolveRecipient({
+    opportunityDigestEmail: profile.opportunityDigestEmail,
+    user: {
+      email: target.email
+    }
+  });
+
+  opportunityEmailLogger.info("Forced opportunity e-mail target user diagnostics.", {
+    ...input,
+    email: target.email,
+    emailVerified: Boolean(target.emailVerifiedAt),
+    businessProfileId: profile.id,
+    hasBusinessProfile: true,
+    hasNonEmptyCnpj: profile.cnpj.trim().length > 0,
+    modeEnabled,
+    hasRecipient: Boolean(recipient),
+    preferences: {
+      opportunityDigestEnabled: profile.opportunityDigestEnabled,
+      immediateOpportunityAlertsEnabled: profile.immediateOpportunityAlertsEnabled,
+      dailyOpportunityDigestEnabled: profile.dailyOpportunityDigestEnabled,
+      weeklyOpportunityDigestEnabled: profile.weeklyOpportunityDigestEnabled
+    }
+  });
+}
+
+export async function dispatchOpportunityEmails(input?: {
+  mode?: OpportunityEmailMode;
+  userId?: string;
+  force?: boolean;
+  dryRun?: boolean;
+  maxUsers?: number;
+  processQueue?: boolean;
+}) {
+  const mode = input?.mode ?? "weekly";
+  const window = buildWindow(mode);
+  const lock =
+    input?.dryRun === true
+      ? {
+          acquired: true,
+          lockKey: `dry-run:${mode}:${window.key}:${input.userId ?? "all"}`
+        } satisfies JobLockResult
+      : await acquireJobLock({
+          mode,
+          windowKey: window.key,
+          userId: input?.userId,
+          force: input?.force === true
+        });
+
+  if (!lock.acquired) {
+    opportunityEmailLogger.info("Opportunity e-mail job skipped by lock.", {
+      mode,
+      windowKey: window.key,
+      reason: lock.reason
+    });
+    return {
+      mode,
+      processedUsers: 0,
+      matchedUsers: 0,
+      queued: 0,
+      sent: 0,
+      skipped: 1,
+      failed: 0,
+      windowKey: window.key
+    } satisfies OpportunityEmailDispatchResult;
+  }
+
+  opportunityEmailLogger.info("Opportunity e-mail job started.", {
+    mode,
+      windowKey: window.key,
+      dryRun: input?.dryRun === true
+  });
+
+  const jobRunId = input?.dryRun === true ? undefined : lock.jobRunId;
+  if (input?.dryRun !== true && !jobRunId) {
+    throw new AppError({
+      message: "Registro de execucao do job de e-mail de oportunidades nao foi criado.",
+      code: "OPPORTUNITY_EMAIL_JOB_RUN_MISSING",
+      statusCode: 500,
+      exposeMessage: false,
+      details: {
+        mode,
+        windowKey: window.key,
+        userId: input?.userId,
+        lockKey: lock.lockKey
+      }
+    });
+  }
+
+  try {
+    if (input?.dryRun !== true) {
+      assertEmailConfiguredForDispatch();
+    }
+
+    const summary = await enqueueOpportunityEmailsForMode({
+      mode,
+      userId: input?.userId,
+      force: input?.force === true,
+      dryRun: input?.dryRun === true,
+      maxUsers: input?.maxUsers,
+      window
+    });
+
+    const queueResult =
+      input?.dryRun === true || input?.processQueue === false
+        ? { sent: 0, failed: 0, skipped: 0 }
+        : await processOpportunityEmailQueue({
+            deliveryType: mapDeliveryType(mode),
+            maxJobs: defaultQueueBatchSize
+          });
+
+    const result = {
+      mode,
+      ...summary,
+      sent: queueResult.sent,
+      failed: summary.failed + queueResult.failed,
+      skipped: summary.skipped + queueResult.skipped
+    } satisfies OpportunityEmailDispatchResult;
+
+    if (input?.dryRun !== true) {
+      if (!jobRunId) {
+        throw new AppError({
+          message: "Registro de execucao do job de e-mail de oportunidades nao foi criado.",
+          code: "OPPORTUNITY_EMAIL_JOB_RUN_MISSING",
+          statusCode: 500,
+          exposeMessage: false,
+          details: {
+            mode,
+            windowKey: window.key,
+            userId: input?.userId,
+            lockKey: lock.lockKey
+          }
+        });
+      }
+      await finishJobLock({
+        jobRunId,
+        lockKey: lock.lockKey,
+        mode,
+        windowKey: window.key,
+        userId: input?.userId,
+        status: "COMPLETED",
+        summary: result as unknown as Prisma.InputJsonValue
+      });
+    }
+
+    opportunityEmailLogger.info("Opportunity e-mail job completed.", result);
+    return result;
+  } catch (error) {
+    if (input?.dryRun !== true && jobRunId) {
+      await finishJobLock({
+        jobRunId,
+        lockKey: lock.lockKey,
+        mode,
+        windowKey: window.key,
+        userId: input?.userId,
+        status: "FAILED",
+        error
+      });
+    }
+    opportunityEmailLogger.error("Opportunity e-mail job failed.", {
+      mode,
+      windowKey: window.key,
+      error
+    });
+    throw error;
+  }
+}
+
+export async function enqueueOpportunityEmailsForMode(input: {
+  mode: OpportunityEmailMode;
+  userId?: string;
+  force?: boolean;
+  dryRun?: boolean;
+  maxUsers?: number;
+  window: {
+    key: string;
+    startsAt: Date;
+    endsAt: Date;
+  };
+}): Promise<DispatchSummary> {
+  const maxUsers = clampInt(input.maxUsers, 1, 2_000, defaultMaxUsers);
+  const targetedRun = Boolean(input.userId);
+  const debugContext = {
+    mode: input.mode,
+    windowKey: input.window.key,
+    userId: input.userId,
+    force: input.force === true,
+    dryRun: input.dryRun === true
+  };
+
+  if (targetedRun) {
+    await logTargetUserSelectionDiagnostics({
+      mode: input.mode,
+      userId: input.userId as string,
+      windowKey: input.window.key,
+      force: input.force === true
+    });
+  }
+
+  const profiles = await prisma.userBusinessProfile.findMany({
+    where: {
+      userId: input.userId,
+      cnpj: {
+        not: ""
+      }
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          emailVerifiedAt: true
+        }
+      }
+    },
+    orderBy: {
+      updatedAt: "desc"
+    },
+    take: maxUsers
+  });
+
+  if (targetedRun && profiles.length === 0) {
+    opportunityEmailLogger.warn("Forced opportunity e-mail run found no eligible business profile.", {
+      ...debugContext,
+      filters: {
+        userId: input.userId,
+        requiresBusinessProfile: true,
+        requiresNonEmptyCnpj: true
+      },
+      reason: "business-profile-missing-or-cnpj-empty"
+    });
+  }
+
+  let processedUsers = 0;
+  let matchedUsers = 0;
+  let queued = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (const profile of profiles) {
+    processedUsers += 1;
+
+    try {
+      if (!profile.user.emailVerifiedAt) {
+        skipped += 1;
+        opportunityEmailLogger.info("Skipped opportunity e-mail for unverified user.", {
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key,
+          force: input.force === true,
+          reason: "email-not-verified"
+        });
+        continue;
+      }
+
+      if (!shouldSendMode(input.mode, profile)) {
+        skipped += 1;
+        opportunityEmailLogger.info("Skipped opportunity e-mail for disabled preference.", {
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key,
+          force: input.force === true,
+          reason: "notification-preference-disabled",
+          preferences: {
+            opportunityDigestEnabled: profile.opportunityDigestEnabled,
+            immediateOpportunityAlertsEnabled: profile.immediateOpportunityAlertsEnabled,
+            dailyOpportunityDigestEnabled: profile.dailyOpportunityDigestEnabled,
+            weeklyOpportunityDigestEnabled: profile.weeklyOpportunityDigestEnabled
+          }
+        });
+        continue;
+      }
+
+      const recipient = resolveRecipient(profile);
+      if (!recipient) {
+        skipped += 1;
+        if (!input.dryRun) {
+          await recordSkippedDelivery({
+            userId: profile.userId,
+            businessProfileId: profile.id,
+            mode: input.mode,
+            windowKey: input.window.key,
+            reason: "recipient-missing"
+          });
+        }
+        continue;
+      }
+
+      const items = await selectScoredOpportunitiesForUser({
+        userId: profile.userId,
+        mode: input.mode,
+        window: input.window
+      });
+
+      if (items.length === 0) {
+        skipped += 1;
+        opportunityEmailLogger.info("Skipped empty opportunity digest.", {
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key,
+          force: input.force === true,
+          reason: "no-qualifying-opportunities"
+        });
+        continue;
+      }
+
+      matchedUsers += 1;
+      const eligibleItems = await filterAlreadyDeliveredItems({
+        userId: profile.userId,
+        mode: input.mode,
+        windowKey: input.window.key,
+        items
+      });
+
+      if (eligibleItems.length === 0) {
+        skipped += 1;
+        opportunityEmailLogger.info("Skipped opportunity e-mail because every item was already delivered.", {
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key
+        });
+        continue;
+      }
+
+      const payload = buildOpportunityEmailPayload({
+        mode: input.mode,
+        recipientName: profile.user.name,
+        windowKey: input.window.key,
+        items: eligibleItems
+      });
+
+      if (input.dryRun) {
+        queued += eligibleItems.length;
+        continue;
+      }
+
+      const batchDedupKeys = eligibleItems.map((item) =>
+        buildDedupKey({
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key,
+          opportunityId: item.opportunityId,
+          contentHash: item.contentHash
+        })
+      );
+      for (const [index, item] of eligibleItems.entries()) {
+        const itemPayload =
+          input.mode === "immediate"
+            ? buildOpportunityEmailPayload({
+                mode: input.mode,
+                recipientName: profile.user.name,
+                windowKey: input.window.key,
+                items: [item]
+              })
+            : payload;
+        const dedupKey = buildDedupKey({
+          userId: profile.userId,
+          mode: input.mode,
+          windowKey: input.window.key,
+          opportunityId: item.opportunityId,
+          contentHash: item.contentHash
+        });
+        await prisma.opportunityEmailDelivery
+          .create({
+            data: {
+              userId: profile.userId,
+              businessProfileId: profile.id,
+              opportunityId: item.opportunityId,
+              editalId: item.editalId,
+              deliveryType: mapDeliveryType(input.mode),
+              status: "PENDING",
+              recipientEmail: recipient,
+              score: item.score,
+              contentHash: item.contentHash,
+              dedupKey,
+              subject: itemPayload.subject,
+              maxAttempts: deliveryMaxAttempts,
+              nextAttemptAt:
+                input.mode === "immediate" || index === 0
+                  ? new Date()
+                  : new Date("9999-12-31T00:00:00.000Z"),
+              metadata: {
+                windowKey: input.window.key,
+                batchDedupKeys,
+                shouldSendEmail: input.mode === "immediate" || index === 0,
+                item,
+                items: eligibleItems,
+                email: itemPayload,
+                mode: input.mode
+              } as Prisma.InputJsonValue
+            }
+          })
+          .then(() => {
+            queued += 1;
+          })
+          .catch((error) => {
+            if (isUniqueConstraintError(error)) {
+              skipped += 1;
+              return;
+            }
+            throw error;
+          });
+      }
+    } catch (error) {
+      failed += 1;
+      opportunityEmailLogger.error("Failed to enqueue opportunity e-mail for user.", {
+        userId: profile.userId,
+        mode: input.mode,
+        error
+      });
+    }
+  }
+
+  return {
+    processedUsers,
+    matchedUsers,
+    queued,
+    sent: 0,
+    skipped,
+    failed,
+    windowKey: input.window.key
+  };
+}
+
+async function selectScoredOpportunitiesForUser(input: {
+  userId: string;
+  mode: OpportunityEmailMode;
+  window: {
+    startsAt: Date;
+    endsAt: Date;
+  };
+}) {
+  const personalizationContext = await resolveRadarPersonalizationContext({
+    userId: input.userId
+  });
+
+  if (!personalizationContext.fitContext.hasSignals) {
+    opportunityEmailLogger.info("No opportunity e-mail candidates selected because user has no personalization signals.", {
+      userId: input.userId,
+      mode: input.mode,
+      windowStart: input.window.startsAt.toISOString(),
+      windowEnd: input.window.endsAt.toISOString(),
+      reason: "personalization-signals-missing"
+    });
+    return [] as ScoredOpportunity[];
+  }
+
+  const preferredUfs = personalizationContext.fitContext.preferredUfs;
+  const windowWhere: Prisma.RadarOpportunityIndexWhereInput = {
+    OR: [
+      {
+        createdAt: {
+          gte: input.window.startsAt,
+          lt: input.window.endsAt
+        }
+      },
+      {
+        sourceUpdatedAt: {
+          gte: input.window.startsAt,
+          lt: input.window.endsAt
+        }
+      }
+    ]
+  };
+  const where: Prisma.RadarOpportunityIndexWhereInput = {
+    ...windowWhere,
+    uf: preferredUfs.length > 0 ? { in: preferredUfs } : undefined
+  };
+  const [rawWindowCount, rows] = await Promise.all([
+    prisma.radarOpportunityIndex.count({
+      where: windowWhere
+    }),
+    prisma.radarOpportunityIndex.findMany({
+      where,
+      select: {
+        numeroControlePncp: true,
+        procurementNumber: true,
+        objetoCompra: true,
+        agency: true,
+        uf: true,
+        city: true,
+        modalidadeNome: true,
+        valorTotalEstimado: true,
+        dataPublicacaoPncp: true,
+        dataAberturaProposta: true,
+        dataEncerramentoProposta: true,
+        linkProcessoEletronico: true,
+        linkSistemaOrigem: true,
+        queryTextNormalized: true,
+        situacaoNormalized: true,
+        sourceUpdatedAt: true,
+        sourceCapturedAt: true,
+        createdAt: true
+      },
+      orderBy: [
+        {
+          dataPublicacaoPncp: "desc"
+        },
+        {
+          dataAberturaProposta: "asc"
+        }
+      ],
+      take: defaultCandidatePool
+    })
+  ]);
+
+  const threshold = input.mode === "immediate" ? immediateThreshold : digestThreshold;
+  const maxItems = input.mode === "immediate" ? defaultImmediateMaxItems : defaultDigestMaxItems;
+
+  const nonTerminalRows = rows.filter((row) => !isTerminalRadarOpportunityStatus(row));
+  const personalizedRows = applyRadarPersonalizationToOpportunities(
+    nonTerminalRows.map((row) => ({
+        candidate: row,
+        numeroControlePncp: row.numeroControlePncp,
+        caseName: row.procurementNumber
+          ? `Edital ${row.procurementNumber}`
+          : `Controle ${row.numeroControlePncp}`,
+        agency: row.agency,
+        objectSummary: row.objetoCompra ?? row.queryTextNormalized ?? "",
+        modality: row.modalidadeNome,
+        uf: row.uf,
+        city: row.city,
+        openingAt: row.dataAberturaProposta?.toISOString() ?? null,
+        estimatedValue: row.valorTotalEstimado ?? null
+      })),
+    personalizationContext
+  );
+
+  const scoredRows = personalizedRows.map((entry) => {
+      const decision = buildRadarOpportunityDecision({
+        fitScore: entry.profileFitScore ?? null,
+        fitReasons: entry.profileFitReasons ?? [],
+        aiRelevanceScore: null,
+        aiJustification: null,
+        historyScore: entry.historySignalScore ?? null,
+        historyReasons: entry.historySignalReasons ?? [],
+        distanceFromReferenceKm: entry.distanceFromReferenceKm ?? null,
+        openingAt: entry.openingAt,
+        hasProfileSignals: personalizationContext.fitContext.hasSignals
+      });
+
+      return {
+        entry,
+        decision
+      };
+    });
+  const qualifyingRows = scoredRows.filter(({ decision }) => decision.confidence >= threshold);
+  const selectedRows = qualifyingRows
+    .sort((left, right) => {
+      if (right.decision.confidence !== left.decision.confidence) {
+        return right.decision.confidence - left.decision.confidence;
+      }
+
+      const leftDeadline = left.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const rightDeadline = right.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      return leftDeadline - rightDeadline;
+    })
+    .slice(0, maxItems);
+
+  opportunityEmailLogger.info("Opportunity e-mail candidate selection completed.", {
+    userId: input.userId,
+    mode: input.mode,
+    threshold,
+    maxItems,
+    windowStart: input.window.startsAt.toISOString(),
+    windowEnd: input.window.endsAt.toISOString(),
+    preferredUfs,
+    rawWindowRows: rawWindowCount,
+    rowsAfterUfFilter: rows.length,
+    ufFilteredRows: rawWindowCount - rows.length,
+    candidateRows: rows.length,
+    terminalFilteredRows: rows.length - nonTerminalRows.length,
+    nonTerminalRows: nonTerminalRows.length,
+    personalizedRows: personalizedRows.length,
+    thresholdFilteredRows: scoredRows.length - qualifyingRows.length,
+    qualifyingRows: qualifyingRows.length,
+    selectedRows: selectedRows.length,
+    reason: selectedRows.length === 0 ? "no-opportunities-meet-threshold-or-window" : "selected"
+  });
+
+  return selectedRows.map(({ entry, decision }) => mapScoredOpportunity(entry.candidate, decision));
+}
+
+function mapScoredOpportunity(
+  candidate: CandidateRow,
+  decision: {
+    confidence: number;
+    action: RadarOpportunityDecisionAction;
+    reasons: string[];
+  }
+): ScoredOpportunity {
+  const title = candidate.procurementNumber
+    ? `Edital ${candidate.procurementNumber}`
+    : `Controle ${candidate.numeroControlePncp}`;
+  const deadline = candidate.dataEncerramentoProposta ?? candidate.dataAberturaProposta;
+  const score = Number(decision.confidence.toFixed(2));
+  const item = {
+    opportunityId: candidate.numeroControlePncp,
+    editalId: candidate.procurementNumber,
+    title,
+    agency: candidate.agency ?? "Orgao nao informado",
+    location: [candidate.city, candidate.uf].filter(Boolean).join("/") || "Local nao informado",
+    modality: candidate.modalidadeNome ?? "Modalidade nao informada",
+    deadline: deadline?.toISOString() ?? null,
+    estimatedValue: candidate.valorTotalEstimado ?? null,
+    summary: truncateText(candidate.objetoCompra ?? candidate.queryTextNormalized ?? "Objeto nao informado.", 280),
+    score,
+    urgency: resolveUrgency(score, deadline),
+    reason: decision.reasons.find((reason) => reason.trim().length > 0) ?? "Alta aderencia ao perfil cadastrado.",
+    decisionAction: decision.action,
+    officialUrl: buildPncpOpportunityUrl(candidate.numeroControlePncp),
+    processUrl: candidate.linkProcessoEletronico ?? candidate.linkSistemaOrigem ?? null,
+    radarUrl: `${serverEnv.APP_BASE_URL}/radar/detalhe?controle=${encodeURIComponent(candidate.numeroControlePncp)}`,
+    significantUpdatedAt: candidate.sourceUpdatedAt?.toISOString() ?? null,
+    sourceUpdatedAt: candidate.sourceUpdatedAt?.toISOString() ?? null
+  };
+
+  return {
+    ...item,
+    contentHash: buildMeaningfulOpportunityHash(candidate)
+  };
+}
+
+function buildMeaningfulOpportunityHash(candidate: CandidateRow) {
+  return buildContentHash({
+    opportunityId: candidate.numeroControlePncp,
+    editalId: candidate.procurementNumber ?? null,
+    sourceUpdatedAt: candidate.sourceUpdatedAt?.toISOString() ?? null,
+    objetoCompra: normalizeHashText(candidate.objetoCompra ?? candidate.queryTextNormalized ?? ""),
+    agency: normalizeHashText(candidate.agency ?? ""),
+    modalidadeNome: normalizeHashText(candidate.modalidadeNome ?? ""),
+    dataAberturaProposta: candidate.dataAberturaProposta?.toISOString() ?? null,
+    dataEncerramentoProposta: candidate.dataEncerramentoProposta?.toISOString() ?? null,
+    linkProcessoEletronico: candidate.linkProcessoEletronico ?? null,
+    linkSistemaOrigem: candidate.linkSistemaOrigem ?? null
+  });
+}
+
+function resolveUrgency(score: number, deadline: Date | null): "HIGH" | "MEDIUM" | "LOW" {
+  const daysToDeadline = deadline
+    ? (deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+    : Number.POSITIVE_INFINITY;
+  if (score >= 0.85 || daysToDeadline <= 5) {
+    return "HIGH";
+  }
+
+  if (score >= 0.72 || daysToDeadline <= 14) {
+    return "MEDIUM";
+  }
+
+  return "LOW";
+}
+
+async function filterAlreadyDeliveredItems(input: {
+  userId: string;
+  mode: OpportunityEmailMode;
+  windowKey: string;
+  items: ScoredOpportunity[];
+}) {
+  const output: ScoredOpportunity[] = [];
+
+  for (const item of input.items) {
+    const alreadyDeliveredSameVersion = await prisma.opportunityEmailDelivery.findFirst({
+      where: {
+        userId: input.userId,
+        opportunityId: item.opportunityId,
+        contentHash: item.contentHash,
+        status: "SENT"
+      },
+      select: {
+        id: true
+      }
+    });
+    if (alreadyDeliveredSameVersion) {
+      continue;
+    }
+
+    const dedupKey = buildDedupKey({
+      userId: input.userId,
+      mode: input.mode,
+      windowKey: input.windowKey,
+      opportunityId: item.opportunityId,
+      contentHash: item.contentHash
+    });
+    const alreadyQueued = await prisma.opportunityEmailDelivery.findUnique({
+      where: {
+        dedupKey
+      },
+      select: {
+        id: true
+      }
+    });
+    if (!alreadyQueued) {
+      output.push(item);
+    }
+  }
+
+  return output;
+}
+
+function buildDedupKey(input: {
+  userId: string;
+  mode: OpportunityEmailMode;
+  windowKey: string;
+  opportunityId: string;
+  contentHash: string;
+}) {
+  return `${input.userId}:OPPORTUNITY:${input.opportunityId}:${input.contentHash}`;
+}
+
+async function recordSkippedDelivery(input: {
+  userId: string;
+  businessProfileId: string;
+  mode: OpportunityEmailMode;
+  windowKey: string;
+  reason: string;
+}) {
+  const dedupKey = `${input.userId}:${mapDeliveryType(input.mode)}:${input.windowKey}:SKIPPED:${input.reason}`;
+  await prisma.opportunityEmailDelivery
+    .upsert({
+      where: {
+        dedupKey
+      },
+      update: {
+        status: "SKIPPED",
+        skippedReason: input.reason
+      },
+      create: {
+        userId: input.userId,
+        businessProfileId: input.businessProfileId,
+        opportunityId: "none",
+        deliveryType: mapDeliveryType(input.mode),
+        status: "SKIPPED",
+        recipientEmail: "",
+        score: 0,
+        contentHash: buildContentHash({ reason: input.reason, windowKey: input.windowKey }),
+        dedupKey,
+        skippedReason: input.reason
+      }
+    })
+    .catch((error) => {
+      opportunityEmailLogger.warn("Failed to record skipped opportunity e-mail.", {
+        userId: input.userId,
+        mode: input.mode,
+        reason: input.reason,
+        error
+      });
+    });
+}
+
+export async function processOpportunityEmailQueue(input?: {
+  deliveryType?: OpportunityEmailDeliveryType;
+  maxJobs?: number;
+}) {
+  const maxJobs = clampInt(input?.maxJobs, 1, 200, defaultQueueBatchSize);
+  const now = new Date();
+  await recoverExpiredProcessingDeliveries(now);
+  const jobs = await prisma.opportunityEmailDelivery.findMany({
+    where: {
+      deliveryType: input?.deliveryType,
+      status: {
+        in: ["PENDING", "FAILED"]
+      },
+      attemptCount: {
+        lt: deliveryMaxAttempts
+      },
+      nextAttemptAt: {
+        lte: now
+      }
+    },
+    orderBy: [
+      {
+        nextAttemptAt: "asc"
+      },
+      {
+        createdAt: "asc"
+      }
+    ],
+    take: maxJobs
+  });
+
+  let sent = 0;
+  let failed = 0;
+  let skipped = 0;
+
+  for (const job of jobs) {
+    const claimed = await prisma.opportunityEmailDelivery.updateMany({
+      where: {
+        id: job.id,
+        status: {
+          in: ["PENDING", "FAILED"]
+        },
+        attemptCount: job.attemptCount
+      },
+      data: {
+        status: "PROCESSING",
+        lastAttemptAt: new Date(),
+        attemptCount: {
+          increment: 1
+        }
+      }
+    });
+
+    if (claimed.count !== 1) {
+      skipped += 1;
+      continue;
+    }
+
+    const metadata = parseDeliveryMetadata(job.metadata);
+    try {
+      if (!metadata?.email) {
+        throw new AppError({
+          code: "OPPORTUNITY_EMAIL_PAYLOAD_MISSING",
+          message: "Payload do e-mail de oportunidade nao encontrado.",
+          statusCode: 500
+        });
+      }
+
+      opportunityEmailLogger.info("Sending opportunity e-mail.", {
+        deliveryId: job.id,
+        userId: job.userId,
+        type: job.deliveryType,
+        opportunityId: job.opportunityId,
+        attempt: job.attemptCount + 1
+      });
+
+      const providerResult = await sendEmail({
+        to: job.recipientEmail,
+        subject: metadata.email.subject,
+        html: metadata.email.html,
+        text: metadata.email.text
+      });
+
+      await prisma.opportunityEmailDelivery.update({
+        where: {
+          id: job.id
+        },
+        data: {
+          status: "SENT",
+          sentAt: new Date(),
+          failureReason: null,
+          providerResponse: {
+            ...providerResult,
+            deliveredAt: new Date().toISOString()
+          } as Prisma.InputJsonValue
+        }
+      });
+      if (
+        metadata.batchDedupKeys.length > 0 &&
+        (job.deliveryType === "DAILY" || job.deliveryType === "WEEKLY")
+      ) {
+        await prisma.opportunityEmailDelivery.updateMany({
+          where: {
+            id: {
+              not: job.id
+            },
+            userId: job.userId,
+            deliveryType: job.deliveryType,
+            status: "PENDING",
+            dedupKey: {
+              in: metadata.batchDedupKeys
+            }
+          },
+          data: {
+            status: "SENT",
+            sentAt: new Date(),
+            failureReason: null,
+            providerResponse: {
+              ...providerResult,
+              deliveredAt: new Date().toISOString(),
+              batchPrimaryDeliveryId: job.id
+            } as Prisma.InputJsonValue
+          }
+        });
+      }
+      if (job.businessProfileId && (job.deliveryType === "DAILY" || job.deliveryType === "WEEKLY")) {
+        await prisma.userBusinessProfile.update({
+          where: {
+            id: job.businessProfileId
+          },
+          data: {
+            lastDigestAttemptAt: new Date(),
+            lastDigestSentAt: new Date(),
+            lastDigestFailureAt: null,
+            lastDigestErrorCode: null,
+            lastDigestErrorMessage: null,
+            lastDigestRecipient: job.recipientEmail,
+            lastDigestWeekKey: metadata.windowKey,
+            lastDigestItemCount: Array.isArray(metadata.items) ? metadata.items.length : 1
+          }
+        });
+      }
+      sent += 1;
+    } catch (error) {
+      const details = buildErrorDetails(error);
+      const nextAttemptCount = job.attemptCount + 1;
+      const permanent = !shouldRetryEmailError(error) || nextAttemptCount >= deliveryMaxAttempts;
+      await prisma.opportunityEmailDelivery.update({
+        where: {
+          id: job.id
+        },
+        data: {
+          status: permanent ? "FAILED" : "PENDING",
+          failureReason: details.message,
+          nextAttemptAt: permanent
+            ? new Date("9999-12-31T00:00:00.000Z")
+            : new Date(Date.now() + deliveryRetryDelayMs * 2 ** Math.max(0, nextAttemptCount - 1)),
+          providerResponse: {
+            provider: serverEnv.EMAIL_DELIVERY_MODE,
+            errorCode: details.code,
+            retryable: !permanent
+          } as Prisma.InputJsonValue
+        }
+      });
+      const batchDedupKeys = metadata?.batchDedupKeys ?? [];
+      if (
+        permanent &&
+        batchDedupKeys.length > 0 &&
+        (job.deliveryType === "DAILY" || job.deliveryType === "WEEKLY")
+      ) {
+        await prisma.opportunityEmailDelivery.updateMany({
+          where: {
+            id: {
+              not: job.id
+            },
+            userId: job.userId,
+            deliveryType: job.deliveryType,
+            status: "PENDING",
+            dedupKey: {
+              in: batchDedupKeys
+            }
+          },
+          data: {
+            status: "FAILED",
+            failureReason: details.message,
+            nextAttemptAt: new Date("9999-12-31T00:00:00.000Z")
+          }
+        });
+      }
+      failed += 1;
+      opportunityEmailLogger.error("Opportunity e-mail delivery failed.", {
+        deliveryId: job.id,
+        userId: job.userId,
+        type: job.deliveryType,
+        opportunityId: job.opportunityId,
+        permanent,
+        error
+      });
+    }
+  }
+
+  return {
+    sent,
+    failed,
+    skipped
+  };
+}
+
+async function recoverExpiredProcessingDeliveries(now = new Date()) {
+  const expiredBefore = new Date(now.getTime() - deliveryLeaseMs);
+  const expired = await prisma.opportunityEmailDelivery.findMany({
+    where: {
+      status: "PROCESSING",
+      lastAttemptAt: {
+        lt: expiredBefore
+      }
+    },
+    select: {
+      id: true,
+      attemptCount: true
+    },
+    take: 200
+  });
+
+  for (const delivery of expired) {
+    const permanent = delivery.attemptCount >= deliveryMaxAttempts;
+    await prisma.opportunityEmailDelivery.update({
+      where: {
+        id: delivery.id
+      },
+      data: {
+        status: permanent ? "FAILED" : "PENDING",
+        nextAttemptAt: permanent ? new Date("9999-12-31T00:00:00.000Z") : now,
+        failureReason: permanent
+          ? "Entrega ficou presa em processamento e excedeu o limite de tentativas."
+          : "Entrega ficou presa em processamento e foi reenfileirada por timeout de lease.",
+        providerResponse: {
+          recoveredAt: now.toISOString(),
+          leaseMs: deliveryLeaseMs,
+          retryable: !permanent
+        } as Prisma.InputJsonValue
+      }
+    });
+  }
+
+  if (expired.length > 0) {
+    opportunityEmailLogger.warn("Recovered expired opportunity e-mail processing leases.", {
+      recovered: expired.length,
+      leaseMs: deliveryLeaseMs
+    });
+  }
+}
+
+export async function dispatchWeeklyOpportunityDigests(input?: {
+  userId?: string;
+  force?: boolean;
+  dryRun?: boolean;
+  maxUsers?: number;
+}) {
+  return dispatchOpportunityEmails({
+    ...input,
+    mode: "weekly"
+  });
+}
+
+export async function sendWeeklyOpportunityDigestForUser(input: {
+  userId: string;
+  weekKey?: string;
+  force?: boolean;
+  dryRun?: boolean;
+}) {
+  const result = await dispatchOpportunityEmails({
+    userId: input.userId,
+    mode: "weekly",
+    force: input.force ?? Boolean(input.weekKey),
+    dryRun: input.dryRun
+  });
+
+  return {
+    sent: result.sent > 0 || (input.dryRun === true && result.queued > 0),
+    recipient: undefined,
+    itemCount: result.queued || result.sent,
+    reason:
+      result.queued > 0 || result.sent > 0
+        ? undefined
+        : result.skipped > 0
+          ? "no-new-opportunities"
+          : "not-sent"
+  };
+}
+
+export async function dispatchOpportunityEmailScheduler(input?: {
+  mode?: OpportunityEmailMode | "all";
+  dryRun?: boolean;
+  maxUsers?: number;
+}) {
+  const mode = input?.mode ?? "all";
+  const modes: OpportunityEmailMode[] =
+    mode === "all" ? ["immediate", "daily", "weekly"] : [normalizeDeliveryMode(mode)];
+  const results: OpportunityEmailDispatchResult[] = [];
+
+  for (const currentMode of modes) {
+    if (!isScheduledWindowDue(currentMode)) {
+      const parts = getSaoPauloDateParts();
+      opportunityEmailLogger.info("Opportunity e-mail schedule skipped because window is not due.", {
+        mode: currentMode,
+        localWeekday: parts.weekday,
+        localHour: parts.hour
+      });
+      continue;
+    }
+
+    results.push(
+      await dispatchOpportunityEmails({
+        mode: currentMode,
+        dryRun: input?.dryRun,
+        maxUsers: input?.maxUsers
+      })
+    );
+  }
+
+  if (mode === "all") {
+    const queueResult = input?.dryRun ? { sent: 0, failed: 0, skipped: 0 } : await processOpportunityEmailQueue();
+    opportunityEmailLogger.info("Opportunity e-mail queue sweep completed.", queueResult);
+  }
+
+  return results;
+}
+
+function assertEmailConfiguredForDispatch() {
+  const emailStatus = getEmailIntegrationStatus();
+  if (!emailStatus.configured) {
+    throw new AppError({
+      message:
+        emailStatus.reason ??
+        "Entrega de e-mail nao configurada para envio de oportunidades.",
+      code: "EMAIL_DELIVERY_NOT_CONFIGURED",
+      statusCode: 503,
+      exposeMessage: true,
+      details: {
+        mode: emailStatus.mode ?? "unknown"
+      }
+    });
+  }
+}
+
+function shouldRetryEmailError(error: unknown) {
+  if (!(error instanceof AppError)) {
+    return true;
+  }
+
+  if (error.code === "EMAIL_DELIVERY_NOT_CONFIGURED") {
+    return false;
+  }
+
+  return (
+    error.code === "EMAIL_SMTP_DELIVERY_FAILED" ||
+    error.code === "EMAIL_BREVO_DELIVERY_FAILED" ||
+    error.statusCode >= 500
+  );
+}
+
+function buildErrorDetails(error: unknown) {
+  if (error instanceof AppError) {
+    return {
+      code: error.code,
+      message: normalizeErrorMessage(error.message)
+    };
+  }
+
+  if (error instanceof Error) {
+    return {
+      code: "OPPORTUNITY_EMAIL_FAILED",
+      message: normalizeErrorMessage(error.message)
+    };
+  }
+
+  return {
+    code: "OPPORTUNITY_EMAIL_FAILED",
+    message: "Falha nao identificada durante envio de e-mail."
+  };
+}
+
+function normalizeErrorMessage(value: string) {
+  const normalized = String(value ?? "").trim().replace(/\s+/g, " ");
+  if (!normalized) {
+    return "Falha nao identificada durante envio de e-mail.";
+  }
+
+  return normalized.length <= 320 ? normalized : `${normalized.slice(0, 319)}...`;
+}
+
+function parseDeliveryMetadata(value: Prisma.JsonValue | null) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  const email = (value as { email?: unknown }).email;
+  if (!email || typeof email !== "object" || Array.isArray(email)) {
+    return null;
+  }
+
+  const payload = email as {
+    subject?: unknown;
+    html?: unknown;
+    text?: unknown;
+  };
+
+  if (
+    typeof payload.subject !== "string" ||
+    typeof payload.html !== "string" ||
+    typeof payload.text !== "string"
+  ) {
+    return null;
+  }
+
+  return {
+    email: {
+      subject: payload.subject,
+      html: payload.html,
+      text: payload.text
+    },
+    windowKey:
+      typeof (value as { windowKey?: unknown }).windowKey === "string"
+        ? (value as { windowKey: string }).windowKey
+        : null,
+    batchDedupKeys: Array.isArray((value as { batchDedupKeys?: unknown }).batchDedupKeys)
+      ? (value as { batchDedupKeys: unknown[] }).batchDedupKeys
+          .map((item) => String(item ?? "").trim())
+          .filter(Boolean)
+      : [],
+    shouldSendEmail:
+      typeof (value as { shouldSendEmail?: unknown }).shouldSendEmail === "boolean"
+        ? (value as { shouldSendEmail: boolean }).shouldSendEmail
+        : true,
+    items: Array.isArray((value as { items?: unknown }).items)
+      ? ((value as { items: unknown[] }).items)
+      : null
+  };
+}
+
+function buildOpportunityEmailPayload(input: {
+  mode: OpportunityEmailMode;
+  recipientName: string;
+  windowKey: string;
+  items: ScoredOpportunity[];
+}) {
+  if (input.mode === "immediate") {
+    return buildImmediateEmail(input);
+  }
+
+  if (input.mode === "daily") {
+    return buildDailyDigestEmail(input);
+  }
+
+  return buildWeeklyDigestEmail(input);
+}
+
+function buildImmediateEmail(input: {
+  recipientName: string;
+  items: ScoredOpportunity[];
+}) {
+  const item = input.items[0];
+  const safeName = escapeHtml(firstName(input.recipientName));
+  const subject = `Alerta LicitaCheck: oportunidade com ${formatScore(item.score)} de aderencia`;
+  const html = buildShellHtml(`
+    <h1 style="margin:0 0 12px;color:#0f172a;font-size:22px;">Oportunidade de alta aderencia</h1>
+    <p style="margin:0 0 16px;color:#334155;">Olá, ${safeName}. Encontramos um edital com sinal forte para sua empresa.</p>
+    ${renderOpportunityCard(item, "Ver análise completa")}
+    <p style="margin:18px 0 0;color:#64748b;font-size:12px;">Enviamos alertas imediatos apenas para oportunidades com aderencia alta.</p>
+  `);
+  const text = [
+    "Oportunidade de alta aderencia",
+    "",
+    `${item.title}`,
+    `Orgao: ${item.agency}`,
+    `Objeto: ${item.summary}`,
+    `Score de aderencia: ${formatScore(item.score)}`,
+    `Prazo: ${formatDatePtBr(item.deadline)}`,
+    `Modalidade: ${item.modality}`,
+    `Por que importa: ${item.reason}`,
+    `Ver analise completa: ${item.radarUrl}`
+  ].join("\n");
+
+  return {
+    subject,
+    html,
+    text
+  };
+}
+
+function buildDailyDigestEmail(input: {
+  recipientName: string;
+  windowKey: string;
+  items: ScoredOpportunity[];
+}) {
+  const safeName = escapeHtml(firstName(input.recipientName));
+  const subject = `Resumo diario LicitaCheck - ${formatDatePtBr(input.windowKey)}`;
+  const html = buildShellHtml(`
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;">Resumo diário de oportunidades</h1>
+    <p style="margin:0 0 14px;color:#334155;">Olá, ${safeName}. Estas são as oportunidades mais relevantes encontradas desde a última rodada diária.</p>
+    ${input.items.map((item) => renderOpportunityCard(item, "Ver análise completa")).join("")}
+  `);
+  const text = [
+    `Resumo diario LicitaCheck - ${formatDatePtBr(input.windowKey)}`,
+    "",
+    ...input.items.flatMap((item, index) => [
+      `${index + 1}. ${item.title}`,
+      `Orgao: ${item.agency}`,
+      `Objeto: ${item.summary}`,
+      `Score de aderencia: ${formatScore(item.score)}`,
+      `Prazo: ${formatDatePtBr(item.deadline)}`,
+      `Modalidade: ${item.modality}`,
+      `Por que e relevante: ${item.reason}`,
+      `Ver analise completa: ${item.radarUrl}`,
+      ""
+    ])
+  ].join("\n");
+
+  return {
+    subject,
+    html,
+    text
+  };
+}
+
+function buildWeeklyDigestEmail(input: {
+  recipientName: string;
+  windowKey: string;
+  items: ScoredOpportunity[];
+}) {
+  const safeName = escapeHtml(firstName(input.recipientName));
+  const high = input.items.filter((item) => item.urgency === "HIGH");
+  const medium = input.items.filter((item) => item.urgency === "MEDIUM");
+  const low = input.items.filter((item) => item.urgency === "LOW");
+  const subject = `Radar semanal LicitaCheck - ${formatDatePtBr(input.windowKey)}`;
+  const html = buildShellHtml(`
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;">Radar semanal de oportunidades</h1>
+    <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}. Selecionamos as melhores oportunidades da semana, já ordenadas por aderência e urgência.</p>
+    <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
+      <p style="margin:0;color:#0f172a;font-weight:700;">Resumo executivo</p>
+      <p style="margin:6px 0 0;color:#334155;">${input.items.length} oportunidade(s) recomendada(s), ${high.length} de alta urgência e ${medium.length} de média urgência.</p>
+    </div>
+    ${renderOpportunitySection("Alta urgência", high)}
+    ${renderOpportunitySection("Média urgência", medium)}
+    ${renderOpportunitySection("Baixa urgência", low)}
+  `);
+  const text = [
+    `Radar semanal LicitaCheck - ${formatDatePtBr(input.windowKey)}`,
+    "",
+    `Resumo executivo: ${input.items.length} oportunidade(s) recomendada(s), ${high.length} de alta urgencia e ${medium.length} de media urgencia.`,
+    "",
+    ...input.items.flatMap((item, index) => [
+      `${index + 1}. ${item.title}`,
+      `Urgencia: ${formatUrgency(item.urgency)}`,
+      `Orgao: ${item.agency}`,
+      `Objeto: ${item.summary}`,
+      `Score de aderencia: ${formatScore(item.score)}`,
+      `Prazo: ${formatDatePtBr(item.deadline)}`,
+      `Modalidade: ${item.modality}`,
+      `Por que e relevante: ${item.reason}`,
+      `Ver analise completa: ${item.radarUrl}`,
+      ""
+    ])
+  ].join("\n");
+
+  return {
+    subject,
+    html,
+    text
+  };
+}
+
+function renderOpportunitySection(title: string, items: ScoredOpportunity[]) {
+  if (items.length === 0) {
+    return "";
+  }
+
+  return `
+    <h2 style="margin:22px 0 10px;color:#0f172a;font-size:18px;">${escapeHtml(title)}</h2>
+    ${items.map((item) => renderOpportunityCard(item, "Ver análise completa")).join("")}
+  `;
+}
+
+function renderOpportunityCard(item: ScoredOpportunity, cta: string) {
+  return `
+    <article style="margin:0 0 14px;padding:16px;border:1px solid #d6dee8;border-radius:8px;background:#ffffff;">
+      <p style="margin:0 0 6px;color:#0f172a;font-size:16px;font-weight:700;">${escapeHtml(item.title)}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Órgão:</strong> ${escapeHtml(item.agency)}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Objeto:</strong> ${escapeHtml(item.summary)}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Score de aderência:</strong> ${escapeHtml(formatScore(item.score))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Prazo:</strong> ${escapeHtml(formatDatePtBr(item.deadline))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Modalidade:</strong> ${escapeHtml(item.modality)}</p>
+      <p style="margin:0 0 12px;color:#0f766e;"><strong>Relevância:</strong> ${escapeHtml(item.reason)}</p>
+      <p style="margin:0;">
+        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">${escapeHtml(cta)}</a>
+      </p>
+    </article>
+  `;
+}
+
+function buildShellHtml(content: string) {
+  return `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px;background:#ffffff;">
+      <div style="margin:0 0 18px;color:#0f172a;font-size:18px;font-weight:800;">LicitaCheck</div>
+      ${content}
+      <p style="margin:22px 0 0;color:#64748b;font-size:12px;">E-mail gerado automaticamente com base no perfil, palavras-chave, categorias, localização e histórico da conta.</p>
+    </div>
+  `;
+}
+
+function formatScore(value: number) {
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
+}
+
+function formatUrgency(value: "HIGH" | "MEDIUM" | "LOW") {
+  if (value === "HIGH") {
+    return "Alta";
+  }
+
+  if (value === "MEDIUM") {
+    return "Media";
+  }
+
+  return "Baixa";
+}
+
+function formatDatePtBr(value: string | null) {
+  if (!value) {
+    return "Nao informado";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: SAO_PAULO_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(date);
+}
+
+function firstName(value: string) {
+  return value.trim().split(/\s+/)[0] || "Cliente";
+}
+
+function truncateText(value: string, maxLength: number) {
+  const normalized = value.trim().replace(/\s+/g, " ");
+  if (normalized.length <= maxLength) {
+    return normalized;
+  }
+
+  return `${normalized.slice(0, maxLength - 1).trim()}...`;
+}
+
+function normalizeHashText(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
+function buildContentHash(value: unknown) {
+  return createHash("sha256").update(stableStringify(value)).digest("hex");
+}
+
+function stableStringify(value: unknown): string {
+  if (value == null || typeof value !== "object") {
+    return JSON.stringify(value);
+  }
+
+  if (Array.isArray(value)) {
+    return `[${value.map((item) => stableStringify(item)).join(",")}]`;
+  }
+
+  return `{${Object.entries(value as Record<string, unknown>)
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, item]) => `${JSON.stringify(key)}:${stableStringify(item)}`)
+    .join(",")}}`;
+}
+
+function buildPncpOpportunityUrl(numeroControlePncp: string) {
+  const match = numeroControlePncp.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+  if (!match) {
+    return "https://pncp.gov.br/app/editais";
+  }
+
+  const cnpj = match[1];
+  const sequencial = Number(match[2]);
+  const ano = match[3];
+  return `https://pncp.gov.br/app/editais/${cnpj}/${ano}/${sequencial}`;
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function isUniqueConstraintError(error: unknown) {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
+}
+
+function clampInt(
+  value: number | undefined | null,
+  min: number,
+  max: number,
+  fallback: number
+) {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) {
+    return fallback;
+  }
+
+  return Math.max(min, Math.min(max, Math.trunc(numeric)));
+}
+
+export const opportunityEmailInternals = {
+  buildWindow,
+  buildDedupKey,
+  buildContentHash,
+  normalizeDeliveryMode
+};

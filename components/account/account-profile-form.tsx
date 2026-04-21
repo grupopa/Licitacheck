@@ -53,7 +53,7 @@ export function AccountProfileForm({
   const [savedValues, setSavedValues] = useState<FormValues>({
     ...defaultValues,
     additionalBusinessCnpjs: defaultValues.additionalBusinessCnpjs ?? "",
-    opportunityDigestEnabled: defaultValues.opportunityDigestEnabled ?? false
+    opportunityDigestEnabled: defaultValues.opportunityDigestEnabled ?? true
   });
   const [submissionState, setSubmissionState] = useState<{
     tone: "success" | "error";
@@ -142,7 +142,7 @@ export function AccountProfileForm({
           opportunityDigestEnabled:
             payload?.user?.opportunityDigestEnabled ??
             payloadValues.opportunityDigestEnabled ??
-            false
+            true
         };
 
         setSavedValues(nextValues);
@@ -228,9 +228,9 @@ export function AccountProfileForm({
       const itemCount = typeof result.itemCount === "number" ? result.itemCount : null;
       if (itemCount === 0) {
         setDigestDispatchState({
-          tone: "success",
+          tone: "error",
           message:
-            "Digest enviado. Esta rodada não encontrou editais com fit alto, mas o e-mail já foi disparado."
+            "Nenhum edital novo atingiu o corte mínimo de aderência. Nenhum e-mail foi enviado."
         });
       } else {
         setDigestDispatchState({
