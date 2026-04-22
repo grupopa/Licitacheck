@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
+import { isAppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { processManualEditalDebug } from "@/server/services/manual-edital-debug/service";
 import { assertUploadBufferAllowed } from "@/server/services/storage/upload-security";
@@ -44,6 +45,17 @@ export async function POST(request: Request) {
       }
     );
   } catch (error) {
+    if (isAppError(error)) {
+      return NextResponse.json(
+        {
+          error: error.exposeMessage ? error.message : "Falha ao executar inspeção manual do edital.",
+          code: error.code,
+          details: error.details ?? error.message
+        },
+        { status: error.statusCode }
+      );
+    }
+
     return handleApiRouteError({
       error,
       route: "POST /api/admin/manual-edital-debug",
