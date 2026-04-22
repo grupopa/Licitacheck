@@ -1,4 +1,5 @@
 import { serverEnv } from "@/server/config/env";
+import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 
 export type IntegrationHealthStatus = {
   enabled: boolean;
@@ -63,8 +64,20 @@ function getMonitoringWhatsappStatus(): IntegrationHealthStatus {
   };
 }
 
-export function isAiProviderConfigured(provider: "openai") {
-  return provider === "openai" && hasValue(serverEnv.openaiApiKey);
+export function isAiProviderConfigured(provider: RuntimeAiProvider) {
+  if (provider === "openai") {
+    return hasValue(serverEnv.openaiApiKey);
+  }
+
+  if (provider === "groq") {
+    return hasValue(serverEnv.groqApiKey);
+  }
+
+  if (provider === "gemini") {
+    return hasValue(serverEnv.geminiApiKey);
+  }
+
+  return hasValue(serverEnv.OLLAMA_BASE_URL);
 }
 
 export function getEmailIntegrationStatus(): IntegrationHealthStatus {

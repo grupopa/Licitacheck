@@ -34,7 +34,12 @@ function normalizeProvider(value: unknown): RuntimeAiProvider | null {
   }
 
   const normalized = value.trim().toLowerCase();
-  if (normalized === "openai") {
+  if (
+    normalized === "openai" ||
+    normalized === "groq" ||
+    normalized === "gemini" ||
+    normalized === "ollama"
+  ) {
     return normalized;
   }
 
@@ -56,7 +61,7 @@ function isLocalhostLikeUrl(value: string) {
 }
 
 function getEnvProvider(): RuntimeAiProvider {
-  return "openai";
+  return normalizeProvider(serverEnv.AI_PROVIDER) ?? "openai";
 }
 
 export function isRuntimeAiProviderRunnable(provider: RuntimeAiProvider) {
