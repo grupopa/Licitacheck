@@ -15,7 +15,10 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   let adminPermissions: AdminPermissionKey[] = [];
 
   if (currentUser?.role === "ADMIN") {
-    adminPermissions = [...(await getAdminPermissionSet(currentUser.id)).values()];
+    adminPermissions = [
+      ...(await getAdminPermissionSet(currentUser.id).catch(() => new Set<AdminPermissionKey>()))
+        .values()
+    ];
   }
 
   return (
