@@ -109,6 +109,35 @@ describe("document parser regressions on structured architecture", () => {
     }
   });
 
+  it("rejects clause text as orgao and does not invent session from proposal deadline", () => {
+    const parsed = structured([
+      `
+      CONTRATACAO DE EMPRESA ESPECIALIZADA NA PRESTACAO DE SERVICOS DE SEGUROS
+      11.2.1 Fiscalizar o cumprimento do contrato e exigir a regularidade da execucao.
+      Recebimento de propostas ate 06/05/2026
+      Valor total estimado: R$ 14.133,00
+      `
+    ]);
+
+    expect(parsed.fields.orgao.value).toBe("");
+    expect(parsed.fields.propostas_fim.value).toBe("2026-05-06 00:00");
+    expect(parsed.fields.sessao_inicio.value).toBe("");
+  });
+
+  it("rejects date-only session candidates that do not include an explicit time", () => {
+    const parsed = structured([
+      `
+      PREGAO ELETRONICO N 91/2026
+      OBJETO: Aquisicao de materiais de limpeza.
+      Sessao publica: 06/05/2026
+      Valor total estimado: R$ 14.133,00
+      `
+    ]);
+
+    expect(parsed.fields.sessao_inicio.value).toBe("");
+    expect(parsed.diagnostics.candidateDates.some((date) => /06\/05\/2026/.test(date.raw) && !date.accepted)).toBe(true);
+  });
+
   it("classifies multiple edital date contexts and restrictive qualification clauses", () => {
     const result = parseDocumentStructure({
       documentId: "doc-date-contexts",

@@ -7,8 +7,9 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
+import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 
-type RuntimeProvider = "openai";
+type RuntimeProvider = RuntimeAiProvider;
 
 type AiReportRow = {
   id: string;
@@ -181,6 +182,9 @@ export function AdminAiOperationsConsole({
               onChange={(event) => setProvider(event.target.value as RuntimeProvider)}
             >
               <option value="openai">OpenRouter/OpenAI-compatible</option>
+              <option value="groq">Groq</option>
+              <option value="gemini">Gemini</option>
+              <option value="ollama">Ollama</option>
             </select>
           </label>
           <Button disabled={savingProvider} onClick={saveProvider}>
@@ -191,12 +195,15 @@ export function AdminAiOperationsConsole({
           </Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          OpenRouter usa o modo OpenAI-compatible. Configure `OPENAI_BASE_URL` e `OPENAI_API_KEY` no
-          ambiente.
+          OpenRouter usa o modo OpenAI-compatible. Groq, Gemini e Ollama dependem das credenciais e base
+          URL do ambiente para ficarem disponíveis em produção.
         </p>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <ProviderTag label="OpenRouter/OpenAI" ready={providerStatus.openai} />
+          <ProviderTag label="Groq" ready={providerStatus.groq} />
+          <ProviderTag label="Gemini" ready={providerStatus.gemini} />
+          <ProviderTag label="Ollama" ready={providerStatus.ollama} />
         </div>
       </div>
 

@@ -11,7 +11,10 @@ import {
 
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
-import { clearRuntimeAiProviderCache } from "@/server/services/ai/ai-provider-config";
+import {
+  clearRuntimeAiProviderCache,
+  type RuntimeAiProvider
+} from "@/server/services/ai/ai-provider-config";
 import { rerunAnalysis } from "@/server/services/analysis-service";
 import { runMonitoringItemNow } from "@/src/modules/monitoring-v2/services/monitoring-orchestrator.service";
 
@@ -202,7 +205,7 @@ export async function updateAdminBidProfileById(input: {
 }
 
 export async function updateAdminAiRuntimeProvider(input: {
-  provider: "openai";
+  provider: RuntimeAiProvider;
 }) {
   const updated = await prisma.siteSetting.upsert({
     where: {

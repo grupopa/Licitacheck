@@ -22,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { PLAN_KEY_LABELS, USER_ROLE_LABELS } from "@/lib/constants";
 import { formatCompanyIdentifier, formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 
 type AdminPlan = {
   id: string;
@@ -59,7 +60,7 @@ type SiteSettings = {
   marketingHeroSubtitle?: string;
   pricingFootnote?: string;
   marketingHighlights?: string[];
-  aiProvider?: "openai";
+  aiProvider?: RuntimeAiProvider;
 };
 
 type RadarMetrics = {
@@ -324,7 +325,7 @@ export function AdminConsole({
     marketingHeroSubtitle: siteSettings.marketingHeroSubtitle ?? "",
     pricingFootnote: siteSettings.pricingFootnote ?? "",
     marketingHighlights: (siteSettings.marketingHighlights ?? []).join("\n"),
-    aiProvider: "openai"
+    aiProvider: siteSettings.aiProvider ?? "openai"
   });
 
   const metrics = useMemo(() => {
@@ -1042,11 +1043,14 @@ export function AdminConsole({
                     onChange={(event) =>
                       setSettingsState((current) => ({
                         ...current,
-                        aiProvider: event.target.value as "openai"
+                        aiProvider: event.target.value as RuntimeAiProvider
                       }))
                     }
                   >
                     <option value="openai">OpenAI-compatible (OpenRouter)</option>
+                    <option value="groq">Groq</option>
+                    <option value="gemini">Gemini</option>
+                    <option value="ollama">Ollama</option>
                   </select>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Esse provedor será usado no Assistente, Chat e Relatórios IA.

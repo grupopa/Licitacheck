@@ -5,8 +5,7 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
-
-type RuntimeAiProvider = "openai";
+import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 
 type PersistedSettingRow = {
   id: string;
@@ -163,6 +162,9 @@ export function AdminSiteSettingsManager({
               }
             >
               <option value="openai">OpenRouter/OpenAI-compatible</option>
+              <option value="groq">Groq</option>
+              <option value="gemini">Gemini</option>
+              <option value="ollama">Ollama</option>
             </select>
           </Field>
         </div>

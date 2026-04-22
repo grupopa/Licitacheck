@@ -507,17 +507,45 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   }
 
   if (env.AI_ANALYSIS_ENABLED) {
-    if (isBlank(env.OPENAI_API_KEY)) {
-      issues.push("OPENAI_API_KEY is required when AI_ANALYSIS_ENABLED=true.");
+    if (env.AI_PROVIDER === "openai") {
+      if (isBlank(env.OPENAI_API_KEY)) {
+        issues.push("OPENAI_API_KEY is required when AI_PROVIDER=openai and AI_ANALYSIS_ENABLED=true.");
+      }
+
+      if (isProduction && isLocalhostLikeUrl(env.OPENAI_BASE_URL)) {
+        issues.push(
+          "OPENAI_BASE_URL points to localhost in production. Use a reachable OpenAI-compatible endpoint or disable AI."
+        );
+      }
     }
 
-    if (
-      env.AI_PROVIDER === "openai" &&
-      isProduction &&
-      isLocalhostLikeUrl(env.OPENAI_BASE_URL)
-    ) {
+    if (env.AI_PROVIDER === "groq") {
+      if (isBlank(env.GROQ_API_KEY)) {
+        issues.push("GROQ_API_KEY is required when AI_PROVIDER=groq and AI_ANALYSIS_ENABLED=true.");
+      }
+
+      if (isProduction && isLocalhostLikeUrl(env.GROQ_BASE_URL)) {
+        issues.push(
+          "GROQ_BASE_URL points to localhost in production. Use a reachable Groq endpoint or disable AI."
+        );
+      }
+    }
+
+    if (env.AI_PROVIDER === "gemini") {
+      if (isBlank(env.GEMINI_API_KEY)) {
+        issues.push("GEMINI_API_KEY is required when AI_PROVIDER=gemini and AI_ANALYSIS_ENABLED=true.");
+      }
+
+      if (isProduction && isLocalhostLikeUrl(env.GEMINI_BASE_URL)) {
+        issues.push(
+          "GEMINI_BASE_URL points to localhost in production. Use a reachable Gemini endpoint or disable AI."
+        );
+      }
+    }
+
+    if (env.AI_PROVIDER === "ollama" && isProduction && isLocalhostLikeUrl(env.OLLAMA_BASE_URL)) {
       issues.push(
-        "OPENAI_BASE_URL points to localhost in production. Use a reachable OpenAI-compatible endpoint or disable AI."
+        "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
       );
     }
   }
