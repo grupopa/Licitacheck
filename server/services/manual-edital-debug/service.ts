@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
 import { prisma } from "@/server/db";
+import { AppError, isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
 import { parseDocumentStructure } from "@/server/services/parser/parse-document";
@@ -23,6 +24,10 @@ const debugLogger = logger.child({ scope: "manual-edital-debug" });
 
 function nowIso() {
   return new Date().toISOString();
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
 }
 
 async function timed<T>(
@@ -58,7 +63,7 @@ async function timed<T>(
       status: "failed",
       completedAt: nowIso(),
       durationMs,
-      error: error instanceof Error ? error.message : String(error)
+      error: errorMessage(error)
     };
     debugLogger.warn("Manual edital debug stage failed.", { stage: key, durationMs, error });
     throw error;
@@ -361,7 +366,31 @@ export async function processManualEditalDebug(input: {
       documentId: `manual-debug-${sha256.slice(0, 12)}`,
       buffer: input.buffer
     })
-  );
+  ).catch((error) => {
+    const sourceDetails = isAppError(error) ? error.details : undefined;
+
+    throw new AppError({
+      message: isAppError(error)
+        ? error.message
+        : "Falha na extracao de texto bruto do PDF. A analise foi abortada antes da IA.",
+      code: isAppError(error) ? error.code : "TEXT_EXTRACTION_FAILED",
+      statusCode: isAppError(error) ? error.statusCode : 422,
+      exposeMessage: true,
+      details: {
+        document: {
+          filename: input.filename,
+          title,
+          sha256,
+          fileSizeBytes: input.buffer.byteLength,
+          persisted: input.persist
+        },
+        pipelineStages: stages,
+        timings,
+        extractionError: errorMessage(error),
+        sourceDetails
+      }
+    });
+  });
   stages.nativeExtraction.payload = {
     method: extraction.method,
     usedFallback: extraction.usedFallback,
