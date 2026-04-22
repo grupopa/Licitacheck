@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const finalDecisionV2Schema = z.object({
-  decision: z.enum(["PARTICIPAR", "DESCARTAR"]),
+  decision: z.enum(["PARTICIPAR", "ANALISAR", "DESCARTAR"]),
   summary: z.string().min(1),
   favorPoints: z.array(z.string()),
   attentionPoints: z.array(z.string()),
@@ -19,7 +19,15 @@ export type FinalDecisionV2 = z.infer<typeof finalDecisionV2Schema>;
 export function executiveStatusToFinalDecision(
   status: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null | undefined
 ) {
-  return status === "PRIORIZAR" ? "PARTICIPAR" : "DESCARTAR";
+  if (status === "PRIORIZAR") {
+    return "PARTICIPAR";
+  }
+
+  if (status === "ENTRAR_COM_CAUTELA") {
+    return "ANALISAR";
+  }
+
+  return "DESCARTAR";
 }
 
 export function uniqueDecisionItems(items: Array<string | null | undefined>, maxItems: number) {

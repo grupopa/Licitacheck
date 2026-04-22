@@ -59,7 +59,7 @@ type SiteSettings = {
   marketingHeroSubtitle?: string;
   pricingFootnote?: string;
   marketingHighlights?: string[];
-  aiProvider?: "ollama" | "gemini" | "groq" | "openai";
+  aiProvider?: "openai";
 };
 
 type RadarMetrics = {
@@ -305,10 +305,12 @@ export function AdminConsole({
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
   const [isSavingSiteSettings, setIsSavingSiteSettings] = useState(false);
   const [digestEmailFilter, setDigestEmailFilter] = useState("");
+  const [selectedDigestUserId, setSelectedDigestUserId] = useState("");
   const [documentValidityPlanFilter, setDocumentValidityPlanFilter] = useState<
     "ALL" | AdminPlan["key"]
   >("ALL");
   const [documentValidityTenantFilter, setDocumentValidityTenantFilter] = useState("");
+  const [isDispatchingRadarDigest, setIsDispatchingRadarDigest] = useState(false);
   const [isDispatchingDocumentAlerts, setIsDispatchingDocumentAlerts] = useState(false);
   const [planState, setPlanState] = useState(plans);
   const [userState, setUserState] = useState(
@@ -322,13 +324,7 @@ export function AdminConsole({
     marketingHeroSubtitle: siteSettings.marketingHeroSubtitle ?? "",
     pricingFootnote: siteSettings.pricingFootnote ?? "",
     marketingHighlights: (siteSettings.marketingHighlights ?? []).join("\n"),
-    aiProvider:
-      siteSettings.aiProvider === "ollama" ||
-      siteSettings.aiProvider === "gemini" ||
-      siteSettings.aiProvider === "groq" ||
-      siteSettings.aiProvider === "openai"
-        ? siteSettings.aiProvider
-        : "groq"
+    aiProvider: "openai"
   });
 
   const metrics = useMemo(() => {
@@ -436,6 +432,14 @@ export function AdminConsole({
         .includes(normalizedDigestEmailFilter)
     );
   }, [normalizedDigestEmailFilter, radarDigest.recentDispatches]);
+  const digestRecipientOptions =
+    filteredDigestRecipients.length > 0
+      ? filteredDigestRecipients
+      : radarDigest.eligibleRecipients;
+  const selectedDigestRecipient =
+    digestRecipientOptions.find((recipient) => recipient.userId === selectedDigestUserId) ??
+    digestRecipientOptions[0] ??
+    null;
 
   const showMessage = (text: string, tone: "success" | "error") => {
     setMessage(text);
@@ -606,6 +610,65 @@ export function AdminConsole({
       showMessage("Falha de comunicação ao disparar alertas documentais.", "error");
     } finally {
       setIsDispatchingDocumentAlerts(false);
+    }
+  };
+
+  const dispatchManualRadarDigest = async () => {
+    const targetUserId = selectedDigestRecipient?.userId;
+
+    if (!targetUserId) {
+      showMessage("Selecione um cliente elegível para disparar o digest manual.", "error");
+      return;
+    }
+
+    setIsDispatchingRadarDigest(true);
+
+    try {
+      const response = await fetch("/api/admin/radar/digest", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          job: "RADAR_DIGEST",
+          userId: targetUserId,
+          dryRun: false,
+          force: true,
+          maxUsers: 1
+        })
+      });
+
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            error?: string;
+            result?: {
+              queued?: number;
+              sent?: number;
+              skipped?: number;
+              failed?: number;
+            };
+          }
+        | null;
+
+      if (!response.ok) {
+        showMessage(payload?.error ?? "Falha ao disparar digest manual do Radar.", "error");
+        return;
+      }
+
+      const sent = payload?.result?.sent ?? 0;
+      const queued = payload?.result?.queued ?? 0;
+      const skipped = payload?.result?.skipped ?? 0;
+      const failed = payload?.result?.failed ?? 0;
+
+      showMessage(
+        `Digest manual disparado para ${selectedDigestRecipient.recipientEmail}: ${sent} enviados, ${queued} enfileirados, ${skipped} ignorados, ${failed} falhas.`,
+        failed > 0 ? "error" : "success"
+      );
+      router.refresh();
+    } catch {
+      showMessage("Falha de comunicação ao disparar digest manual do Radar.", "error");
+    } finally {
+      setIsDispatchingRadarDigest(false);
     }
   };
 
@@ -979,14 +1042,11 @@ export function AdminConsole({
                     onChange={(event) =>
                       setSettingsState((current) => ({
                         ...current,
-                        aiProvider: event.target.value as "ollama" | "gemini" | "groq" | "openai"
+                        aiProvider: event.target.value as "openai"
                       }))
                     }
                   >
                     <option value="openai">OpenAI-compatible (OpenRouter)</option>
-                    <option value="groq">Groq</option>
-                    <option value="gemini">Gemini</option>
-                    <option value="ollama">Ollama (local)</option>
                   </select>
                   <p className="mt-2 text-xs text-muted-foreground">
                     Esse provedor será usado no Assistente, Chat e Relatórios IA.
@@ -1556,6 +1616,34 @@ export function AdminConsole({
                     disabled={filteredDigestDispatches.length === 0}
                   >
                     Exportar historico (CSV)
+                  </Button>
+                </div>
+              </div>
+              <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
+                <Field label="Disparo manual por cliente">
+                  <select
+                    value={selectedDigestRecipient?.userId ?? ""}
+                    onChange={(event) => setSelectedDigestUserId(event.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
+                  >
+                    {digestRecipientOptions.length === 0 ? (
+                      <option value="">Nenhum cliente elegível</option>
+                    ) : (
+                      digestRecipientOptions.map((recipient) => (
+                        <option key={recipient.userId} value={recipient.userId}>
+                          {recipient.userName} · {recipient.recipientEmail} ·{" "}
+                          {formatCompanyIdentifier(recipient.cnpj)}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </Field>
+                <div className="flex flex-wrap gap-2 xl:justify-end">
+                  <Button
+                    onClick={dispatchManualRadarDigest}
+                    disabled={isDispatchingRadarDigest || digestRecipientOptions.length === 0}
+                  >
+                    {isDispatchingRadarDigest ? "Disparando..." : "Disparar digest manual"}
                   </Button>
                 </div>
               </div>

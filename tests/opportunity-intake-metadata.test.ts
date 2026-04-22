@@ -37,7 +37,7 @@ describe("deriveOpportunityIntakeMetadata", () => {
     expect(metadata.sessionDate).not.toBe("2026-04-22T05:00");
   });
 
-  it("falls back to proposal end when session date is absent", () => {
+  it("does not use proposal dates as session when session date is absent", () => {
     const metadata = deriveOpportunityIntakeMetadata({
       editalText: `
         PREGAO ELETRONICO N 013/2026
@@ -46,8 +46,9 @@ describe("deriveOpportunityIntakeMetadata", () => {
       `
     });
 
-    expect(metadata.sessionDate).toBe("2026-04-23T18:00");
+    expect(metadata.inferredSessionDate).toBeNull();
     expect(metadata.sessionDate).not.toBe("2026-04-22T05:00");
+    expect(metadata.sessionDate).not.toBe("2026-04-23T18:00");
   });
 
   it("keeps explicit manual values when they are provided", () => {

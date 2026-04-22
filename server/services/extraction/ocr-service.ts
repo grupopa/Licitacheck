@@ -1,12 +1,16 @@
 import { mkdir } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { execFile } from "child_process";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { promises as fs } from "fs";
+import os from "os";
+import { randomUUID } from "crypto";
+import { promisify } from "util";
 
 import Tesseract from "tesseract.js";
 
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { withTempPdfFile } from "@/server/services/pdf-text/temp-file";
 
 export type OcrPdfResult = {
   text: string;
@@ -40,8 +44,7 @@ const ocrLogger = logger.child({
   scope: "ocr-service",
   engine: "tesseract"
 });
-const require = createRequire(import.meta.url);
-let pdfWorkerConfigured = false;
+const execFileAsync = promisify(execFile);
 
 class TesseractPdfOcrService implements PdfOcrService {
   private workerPromise: Promise<Tesseract.Worker> | null = null;
@@ -141,75 +144,62 @@ export async function renderPdfPages(
   buffer: Buffer,
   options: OcrExtractOptions = {}
 ): Promise<RenderedPdfPagesResult> {
-  const [{ getDocument, GlobalWorkerOptions }, { createCanvas }] = await Promise.all([
-    import("pdfjs-dist/legacy/build/pdf.mjs"),
-    import("@napi-rs/canvas")
-  ]);
   const warnings: string[] = [];
-
-  if (!pdfWorkerConfigured) {
-    const workerPath = require.resolve("pdfjs-dist/legacy/build/pdf.worker.mjs");
-    GlobalWorkerOptions.workerSrc = pathToFileURL(workerPath).toString();
-    pdfWorkerConfigured = true;
-  }
-
-  const loadingTask = getDocument({
-    data: new Uint8Array(buffer),
-    useSystemFonts: true,
-    isEvalSupported: false
-  });
-
-  const document = await loadingTask.promise;
-  const totalPages = document.numPages;
-  const requestedMaxPages =
-    typeof options.maxPages === "number" && Number.isFinite(options.maxPages)
-      ? Math.max(0, Math.floor(options.maxPages))
-      : serverEnv.OCR_MAX_PAGES_PER_DOCUMENT;
-  const maxPages = requestedMaxPages > 0 ? Math.min(totalPages, requestedMaxPages) : totalPages;
-
   const requestedScale =
     typeof options.renderScale === "number" && Number.isFinite(options.renderScale)
       ? options.renderScale
       : serverEnv.OCR_RENDER_SCALE;
   const renderScale = Math.min(4, Math.max(1, requestedScale));
-
+  const dpi = Math.max(72, Math.round(72 * renderScale));
+  const requestedMaxPages =
+    typeof options.maxPages === "number" && Number.isFinite(options.maxPages)
+      ? Math.max(0, Math.floor(options.maxPages))
+      : serverEnv.OCR_MAX_PAGES_PER_DOCUMENT;
   const renderedPages: RenderedPdfPage[] = [];
 
-  if (maxPages < totalPages) {
-    warnings.push(
-      `OCR executado nas primeiras ${maxPages} páginas de ${totalPages}. Ajuste OCR_MAX_PAGES_PER_DOCUMENT para ampliar o limite.`
-    );
-  }
+  await withTempPdfFile(buffer, async (filePath) => {
+    const outputDir = await fs.mkdtemp(path.join(os.tmpdir(), "licitacheck-ocr-render-"));
+    const outputBase = path.join(outputDir, randomUUID());
 
-  try {
-    for (let pageNumber = 1; pageNumber <= maxPages; pageNumber += 1) {
-      const page = await document.getPage(pageNumber);
-      const viewport = page.getViewport({
-        scale: renderScale
-      });
-      const canvas = createCanvas(
-        Math.max(1, Math.ceil(viewport.width)),
-        Math.max(1, Math.ceil(viewport.height))
-      );
-      const context = canvas.getContext("2d");
+    try {
+      const args = ["-r", String(dpi)];
 
-      await page
-        .render({
-          canvas: canvas as unknown as HTMLCanvasElement,
-          canvasContext: context as unknown as CanvasRenderingContext2D,
-          viewport
-        })
-        .promise;
+      if (requestedMaxPages > 0) {
+        args.push("-l", String(requestedMaxPages));
+      }
 
-      renderedPages.push({
-        pageNumber,
-        imageBuffer: canvas.toBuffer("image/png")
+      args.push(filePath, outputBase);
+
+      await execFileAsync("pdftoppm", args, {
+        windowsHide: true,
+        timeout: 60000,
+        maxBuffer: 1024 * 1024
       });
 
-      page.cleanup();
+      const files = (await fs.readdir(outputDir))
+        .filter((entry) => entry.startsWith(path.basename(outputBase)) && entry.endsWith(".ppm"))
+        .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+
+      for (const file of files) {
+        const match = file.match(/-(\d+)\.ppm$/);
+        const pageNumber = match ? Number(match[1]) : renderedPages.length + 1;
+        renderedPages.push({
+          pageNumber,
+          imageBuffer: await fs.readFile(path.join(outputDir, file))
+        });
+      }
+    } finally {
+      await fs.rm(outputDir, {
+        recursive: true,
+        force: true
+      });
     }
-  } finally {
-    await document.destroy();
+  });
+
+  if (requestedMaxPages > 0 && renderedPages.length >= requestedMaxPages) {
+    warnings.push(
+      `OCR executado nas primeiras ${renderedPages.length} páginas renderizadas. Ajuste OCR_MAX_PAGES_PER_DOCUMENT para ampliar o limite.`
+    );
   }
 
   return {

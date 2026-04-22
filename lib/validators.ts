@@ -221,7 +221,7 @@ export const adminUpdateSiteSettingsSchema = z.object({
   marketingHeroSubtitle: z.string().trim().min(10).max(600),
   pricingFootnote: z.string().trim().min(10).max(400),
   marketingHighlights: z.array(z.string().trim().min(3).max(180)).min(3).max(8),
-  aiProvider: z.enum(["ollama", "gemini", "groq", "openai"])
+  aiProvider: z.enum(["openai"])
 });
 
 export const adminUpdateUserSchema = z.object({
@@ -402,7 +402,7 @@ export const adminUpdateBidProfileSchema = z
   });
 
 export const adminUpdateAiRuntimeSchema = z.object({
-  provider: z.enum(["ollama", "gemini", "groq", "openai"])
+  provider: z.enum(["openai"])
 });
 
 export const adminUpdateAnalysisSchema = z

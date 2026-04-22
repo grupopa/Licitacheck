@@ -1048,7 +1048,7 @@ function providerLabel(provider: RuntimeAiProvider) {
 }
 
 function buildAssistantProviderOrder(activeProvider: RuntimeAiProvider) {
-  const candidates: RuntimeAiProvider[] = [activeProvider, "openai", "groq", "gemini", "ollama"];
+  const candidates: RuntimeAiProvider[] = [activeProvider, "openai"];
 
   return candidates
     .filter((provider, index, list) => list.indexOf(provider) === index)

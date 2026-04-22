@@ -255,26 +255,17 @@ export async function listAdminAiAnalyses() {
 }
 
 export async function getAdminAiRuntimeSnapshot() {
-  const [runtimeProvider, settings] = await Promise.all([
+  const [, settings] = await Promise.all([
     getRuntimeAiProvider(),
     getSiteSettings()
   ]);
 
   return {
-    runtimeProvider,
+    runtimeProvider: "openai" as const,
     providerConfigured: {
-      openai: isRuntimeAiProviderRunnable("openai"),
-      groq: isRuntimeAiProviderRunnable("groq"),
-      gemini: isRuntimeAiProviderRunnable("gemini"),
-      ollama: isRuntimeAiProviderRunnable("ollama")
+      openai: isRuntimeAiProviderRunnable("openai")
     },
-    settingProvider:
-      settings.aiProvider === "openai" ||
-      settings.aiProvider === "groq" ||
-      settings.aiProvider === "gemini" ||
-      settings.aiProvider === "ollama"
-        ? settings.aiProvider
-        : null
+    settingProvider: settings.aiProvider === "openai" ? settings.aiProvider : null
   };
 }
 

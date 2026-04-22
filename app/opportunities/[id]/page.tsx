@@ -10,7 +10,10 @@ import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatDateTime } from "@/lib/format";
 import { buildOpportunityHeaderTitle } from "@/lib/opportunity-display";
 import { requireCurrentUser } from "@/server/auth/session";
-import { getAnalysisDetail } from "@/server/services/analysis-service";
+import {
+  getAnalysisDetail,
+  getAnalysisDocumentDiagnostic
+} from "@/server/services/analysis-service";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +42,14 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const opportunity = analysis.opportunityAssessment;
+  const diagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
+  const documentPreparationState = diagnostic?.documentPreparationState ?? null;
+  const documentUnavailableMessage =
+    diagnostic && diagnostic.status !== "OK"
+      ? diagnostic.message
+      : !analysis.parsedDocument
+        ? "Documento original nao localizado para este edital. Reenvie ou reimporte o arquivo para permitir nova extracao."
+        : null;
 
   return (
     <WorkspacePage>
@@ -61,7 +72,11 @@ export default async function OpportunityDetailPage({ params }: Params) {
         }
       />
 
-      <FactualAnalysisScreen analysis={analysis} />
+      <FactualAnalysisScreen
+        analysis={analysis}
+        documentUnavailableMessage={documentUnavailableMessage}
+        documentPreparationState={documentPreparationState}
+      />
     </WorkspacePage>
   );
 }

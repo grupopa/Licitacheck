@@ -1,7 +1,7 @@
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
 
-loadEnv();
+const projectEnv = loadEnv().parsed ?? {};
 
 if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
   loadEnv({ path: ".env.example" });
@@ -50,6 +50,10 @@ function parseBooleanEnv(defaultValue: boolean) {
       return value;
     }, z.boolean())
     .default(defaultValue);
+}
+
+function projectPreferredEnv(key: string) {
+  return Object.prototype.hasOwnProperty.call(projectEnv, key) ? projectEnv[key] : process.env[key];
 }
 
 const serverEnvSchema = z.object({
@@ -124,7 +128,7 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
-  AI_PROVIDER: z.enum(["ollama", "gemini", "groq", "openai"]).default("groq"),
+  AI_PROVIDER: z.enum(["openai"]).default("openai"),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen3:8b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
@@ -277,36 +281,36 @@ const parsed = serverEnvSchema.safeParse({
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
-  AI_ANALYSIS_ENABLED: process.env.AI_ANALYSIS_ENABLED,
-  AI_PROVIDER: process.env.AI_PROVIDER,
-  OLLAMA_BASE_URL: process.env.OLLAMA_BASE_URL,
-  OLLAMA_MODEL: process.env.OLLAMA_MODEL,
-  OLLAMA_TIMEOUT_MS: process.env.OLLAMA_TIMEOUT_MS,
-  OLLAMA_KEEP_ALIVE: process.env.OLLAMA_KEEP_ALIVE,
-  GEMINI_BASE_URL: process.env.GEMINI_BASE_URL,
-  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
-  GEMINI_MODEL: process.env.GEMINI_MODEL,
-  GEMINI_TIMEOUT_MS: process.env.GEMINI_TIMEOUT_MS,
-  GEMINI_MAX_OUTPUT_TOKENS: process.env.GEMINI_MAX_OUTPUT_TOKENS,
-  GROQ_BASE_URL: process.env.GROQ_BASE_URL,
-  GROQ_API_KEY: process.env.GROQ_API_KEY,
-  GROQ_MODEL: process.env.GROQ_MODEL,
-  GROQ_TIMEOUT_MS: process.env.GROQ_TIMEOUT_MS,
-  OPENAI_BASE_URL: process.env.OPENAI_BASE_URL,
-  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  OPENAI_MODEL: process.env.OPENAI_MODEL,
-  OPENAI_TIMEOUT_MS: process.env.OPENAI_TIMEOUT_MS,
-  OPENAI_DOCUMENT_READER_ENABLED: process.env.OPENAI_DOCUMENT_READER_ENABLED,
-  OPENAI_DOCUMENT_READER_MAX_PAGES: process.env.OPENAI_DOCUMENT_READER_MAX_PAGES,
-  OPENAI_DOCUMENT_READER_RENDER_SCALE: process.env.OPENAI_DOCUMENT_READER_RENDER_SCALE,
-  OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: process.env.OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES,
-  OPENAI_DOCUMENT_READER_MIN_CHARACTERS: process.env.OPENAI_DOCUMENT_READER_MIN_CHARACTERS,
-  CHAT_AI_MAX_RETRIES: process.env.CHAT_AI_MAX_RETRIES,
-  CHAT_AI_RETRY_BACKOFF_MS: process.env.CHAT_AI_RETRY_BACKOFF_MS,
-  AI_ORCHESTRATION_CACHE_MAX_ENTRIES: process.env.AI_ORCHESTRATION_CACHE_MAX_ENTRIES,
-  REPORT_AI_CACHE_TTL_SECONDS: process.env.REPORT_AI_CACHE_TTL_SECONDS,
-  CHAT_AI_RESPONSE_CACHE_TTL_SECONDS: process.env.CHAT_AI_RESPONSE_CACHE_TTL_SECONDS,
-  ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS: process.env.ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS,
+  AI_ANALYSIS_ENABLED: projectPreferredEnv("AI_ANALYSIS_ENABLED"),
+  AI_PROVIDER: projectPreferredEnv("AI_PROVIDER"),
+  OLLAMA_BASE_URL: projectPreferredEnv("OLLAMA_BASE_URL"),
+  OLLAMA_MODEL: projectPreferredEnv("OLLAMA_MODEL"),
+  OLLAMA_TIMEOUT_MS: projectPreferredEnv("OLLAMA_TIMEOUT_MS"),
+  OLLAMA_KEEP_ALIVE: projectPreferredEnv("OLLAMA_KEEP_ALIVE"),
+  GEMINI_BASE_URL: projectPreferredEnv("GEMINI_BASE_URL"),
+  GEMINI_API_KEY: projectPreferredEnv("GEMINI_API_KEY"),
+  GEMINI_MODEL: projectPreferredEnv("GEMINI_MODEL"),
+  GEMINI_TIMEOUT_MS: projectPreferredEnv("GEMINI_TIMEOUT_MS"),
+  GEMINI_MAX_OUTPUT_TOKENS: projectPreferredEnv("GEMINI_MAX_OUTPUT_TOKENS"),
+  GROQ_BASE_URL: projectPreferredEnv("GROQ_BASE_URL"),
+  GROQ_API_KEY: projectPreferredEnv("GROQ_API_KEY"),
+  GROQ_MODEL: projectPreferredEnv("GROQ_MODEL"),
+  GROQ_TIMEOUT_MS: projectPreferredEnv("GROQ_TIMEOUT_MS"),
+  OPENAI_BASE_URL: projectPreferredEnv("OPENAI_BASE_URL"),
+  OPENAI_API_KEY: projectPreferredEnv("OPENAI_API_KEY"),
+  OPENAI_MODEL: projectPreferredEnv("OPENAI_MODEL"),
+  OPENAI_TIMEOUT_MS: projectPreferredEnv("OPENAI_TIMEOUT_MS"),
+  OPENAI_DOCUMENT_READER_ENABLED: projectPreferredEnv("OPENAI_DOCUMENT_READER_ENABLED"),
+  OPENAI_DOCUMENT_READER_MAX_PAGES: projectPreferredEnv("OPENAI_DOCUMENT_READER_MAX_PAGES"),
+  OPENAI_DOCUMENT_READER_RENDER_SCALE: projectPreferredEnv("OPENAI_DOCUMENT_READER_RENDER_SCALE"),
+  OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: projectPreferredEnv("OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES"),
+  OPENAI_DOCUMENT_READER_MIN_CHARACTERS: projectPreferredEnv("OPENAI_DOCUMENT_READER_MIN_CHARACTERS"),
+  CHAT_AI_MAX_RETRIES: projectPreferredEnv("CHAT_AI_MAX_RETRIES"),
+  CHAT_AI_RETRY_BACKOFF_MS: projectPreferredEnv("CHAT_AI_RETRY_BACKOFF_MS"),
+  AI_ORCHESTRATION_CACHE_MAX_ENTRIES: projectPreferredEnv("AI_ORCHESTRATION_CACHE_MAX_ENTRIES"),
+  REPORT_AI_CACHE_TTL_SECONDS: projectPreferredEnv("REPORT_AI_CACHE_TTL_SECONDS"),
+  CHAT_AI_RESPONSE_CACHE_TTL_SECONDS: projectPreferredEnv("CHAT_AI_RESPONSE_CACHE_TTL_SECONDS"),
+  ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS: projectPreferredEnv("ASSISTANT_AI_RESPONSE_CACHE_TTL_SECONDS"),
   DOCUMENT_VALIDITY_ALERT_WINDOW_DAYS: process.env.DOCUMENT_VALIDITY_ALERT_WINDOW_DAYS,
   DOCUMENT_VALIDITY_ALERT_MAX_USERS: process.env.DOCUMENT_VALIDITY_ALERT_MAX_USERS,
   DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED: process.env.DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED,
@@ -503,26 +507,8 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   }
 
   if (env.AI_ANALYSIS_ENABLED) {
-    if (env.AI_PROVIDER === "gemini" && isBlank(env.GEMINI_API_KEY)) {
-      issues.push("GEMINI_API_KEY is required when AI_PROVIDER=gemini.");
-    }
-
-    if (env.AI_PROVIDER === "groq" && isBlank(env.GROQ_API_KEY)) {
-      issues.push("GROQ_API_KEY is required when AI_PROVIDER=groq.");
-    }
-
-    if (env.AI_PROVIDER === "openai" && isBlank(env.OPENAI_API_KEY)) {
-      issues.push("OPENAI_API_KEY is required when AI_PROVIDER=openai.");
-    }
-
-    if (
-      env.AI_PROVIDER === "ollama" &&
-      isProduction &&
-      isLocalhostLikeUrl(env.OLLAMA_BASE_URL)
-    ) {
-      issues.push(
-        "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
-      );
+    if (isBlank(env.OPENAI_API_KEY)) {
+      issues.push("OPENAI_API_KEY is required when AI_ANALYSIS_ENABLED=true.");
     }
 
     if (

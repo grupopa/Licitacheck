@@ -8,7 +8,7 @@ import { normalizeSearchText } from "@/lib/text";
 import { logger } from "@/server/logging/logger";
 import type { ParsedDocument, ParsedField, ParsedRequirement } from "@/server/services/parser/types";
 
-export type ProcurementDecision = "PARTICIPAR" | "DESCARTAR";
+export type ProcurementDecision = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
 
 type RequirementSeverity = "moderate" | "strong";
 
@@ -51,10 +51,15 @@ export type OpportunityDecisionSignalInput = {
 type InternalDecisionEvaluation = {
   objectAlignment: number;
   valueAttractiveness: number;
+  viabilityScore: number;
+  extractionConfidence: number;
+  missingFields: string[];
   competition: number;
   restrictions: number;
   ambiguity: number;
   triggeredRules: string[];
+  discardReasons: string[];
+  blockingRequirements: string[];
   requirementSignals: RequirementSignal[];
 };
 
@@ -200,16 +205,26 @@ export function evaluateOpportunityDecisionV2(input: {
   const criticalAttentionCount =
     (input.scoreSignals.impugnationCount ?? 0) +
     Math.max(0, (input.scoreSignals.objectRiskCount ?? 0) - 1);
+  const explicitDiscardReasons = unique([
+    commercialScore < 35 && criticalAttentionCount >= 2
+      ? "Score comercial muito baixo combinado com múltiplos alertas críticos"
+      : "",
+    commercialScore < 30 ? "Score comercial incompatível com priorização" : ""
+  ]);
   const decision: ProcurementDecision =
-    commercialScore >= 60 &&
-    criticalAttentionCount === 0 &&
-    input.scoreSignals.objectReadabilityLevel !== "LOW"
-      ? "PARTICIPAR"
-      : "DESCARTAR";
+    explicitDiscardReasons.length > 0
+      ? "DESCARTAR"
+      : commercialScore >= 60 &&
+          criticalAttentionCount === 0 &&
+          input.scoreSignals.objectReadabilityLevel !== "LOW"
+        ? "PARTICIPAR"
+        : "ANALISAR";
   const summary =
     decision === "PARTICIPAR"
       ? "Edital recomendado para participação. A leitura comercial atual mostra alinhamento suficiente, sem bloqueios relevantes."
-      : "Edital não recomendado para participação agora. Existem pontos de atenção ou risco comercial que precisam ser resolvidos antes de avançar.";
+      : decision === "DESCARTAR"
+        ? "Edital não recomendado para participação agora. Há motivo explícito forte para não priorizar esta oportunidade."
+        : "Vale analisar antes de decidir. Existem pontos de atenção ou dados incompletos que exigem conferência no edital.";
 
   const finalDecision: PublicProcurementDecision = {
     decision,
@@ -229,7 +244,8 @@ export function evaluateOpportunityDecisionV2(input: {
     analysisId: input.analysisId,
     decision,
     commercialScore,
-    attentionPointCount: finalDecision.attentionPoints.length
+    attentionPointCount: finalDecision.attentionPoints.length,
+    discardReasons: explicitDiscardReasons
   });
 
   return {
@@ -256,6 +272,40 @@ function extractedNumber(field: ParsedField | null) {
 function hasCriticalAmbiguity(parsedDocument: ParsedDocument) {
   const critical = new Set(["session_datetime", "proposal_deadline", "estimated_total_value"]);
   return parsedDocument.ambiguities.some((ambiguity) => critical.has(ambiguity.field));
+}
+
+// Campos críticos cuja ausência de fato compromete a decisão.
+// Observação: critério, modo de disputa e plataforma não entram aqui porque
+// a extração estruturada aplica defaults por modalidade quando eles faltam.
+function collectMissingDecisionFields(parsedDocument: ParsedDocument) {
+  return [
+    getField(parsedDocument, "main_object")?.status === "extracted" ? null : "objeto",
+    getField(parsedDocument, "estimated_total_value")?.status === "extracted" ? null : "valor estimado",
+    getField(parsedDocument, "session_datetime")?.status === "extracted" ||
+    getField(parsedDocument, "proposal_deadline")?.status === "extracted"
+      ? null
+      : "sessão ou fim de propostas"
+  ].filter((item): item is string => Boolean(item));
+}
+
+function computeExtractionConfidence(parsedDocument: ParsedDocument) {
+  const decisionFields = [
+    getField(parsedDocument, "main_object"),
+    getField(parsedDocument, "estimated_total_value"),
+    getField(parsedDocument, "session_datetime") ?? getField(parsedDocument, "proposal_deadline")
+  ];
+  const base =
+    decisionFields.reduce((sum, field) => {
+      if (!field || field.status !== "extracted") {
+        return sum;
+      }
+      return sum + Math.max(0, Math.min(1, field.confidence));
+    }, 0) / decisionFields.length;
+
+  const ocrPenalty = parsedDocument.requiresOcr ? 0.15 : 0;
+  const ambiguityPenalty = Math.min(0.2, parsedDocument.ambiguities.length * 0.05);
+
+  return Number(Math.max(0, Math.min(1, base - ocrPenalty - ambiguityPenalty)).toFixed(3));
 }
 
 function collectRequirementTexts(parsedDocument: ParsedDocument, requirements: ExtractedRequirement[]) {
@@ -335,6 +385,18 @@ function evaluateInternally(input: {
   const competition = input.parsedDocument.items.length > 1 ? 8 : 4;
   const restrictions = strongRestrictions * 18 + moderateRestrictions * 7;
   const ambiguity = criticalAmbiguity ? 22 : input.parsedDocument.ambiguities.length > 0 ? 10 : 0;
+  const missingFields = collectMissingDecisionFields(input.parsedDocument);
+  const extractionConfidence = computeExtractionConfidence(input.parsedDocument);
+  const viabilityScore = Math.max(
+    0,
+    Math.min(100, objectAlignment + valueAttractiveness + competition - restrictions)
+  );
+  const blockingRequirements = unique(
+    requirementSignals
+      .filter((signal) => signal.severity === "strong" && signal.blocker)
+      .map((signal) => signal.blocker as string)
+  );
+  const discardReasons: string[] = [];
 
   if (object?.status !== "extracted") triggeredRules.push("object_not_clear");
   if (estimatedValue == null) triggeredRules.push("estimated_value_not_clear");
@@ -346,10 +408,15 @@ function evaluateInternally(input: {
   return {
     objectAlignment,
     valueAttractiveness,
+    viabilityScore,
+    extractionConfidence,
+    missingFields,
     competition,
     restrictions,
     ambiguity,
     triggeredRules,
+    discardReasons,
+    blockingRequirements,
     requirementSignals
   };
 }
@@ -358,28 +425,51 @@ function decide(input: {
   evaluation: InternalDecisionEvaluation;
   parsedDocument: ParsedDocument;
 }): ProcurementDecision {
+  const objectField = getField(input.parsedDocument, "main_object");
   const estimatedValue = extractedNumber(getField(input.parsedDocument, "estimated_total_value"));
   const hasCriticalDataAmbiguity = hasCriticalAmbiguity(input.parsedDocument);
   const strongRestrictionCount = input.evaluation.requirementSignals.filter(
     (signal) => signal.severity === "strong"
   ).length;
+  const objectMissingOrAmbiguous =
+    !objectField || objectField.status === "missing" || objectField.status === "ambiguous";
+  const hasExplicitBlockingDiscard =
+    (estimatedValue != null && estimatedValue < 10_000 && strongRestrictionCount > 0) ||
+    (estimatedValue != null && estimatedValue <= 100_000 && strongRestrictionCount >= 3);
 
-  if (
-    input.evaluation.objectAlignment <= 20 ||
-    (estimatedValue != null && estimatedValue < 500_000 && strongRestrictionCount > 0) ||
-    (strongRestrictionCount >= 3 && input.evaluation.valueAttractiveness <= 14)
-  ) {
+  input.evaluation.discardReasons = unique([
+    estimatedValue != null && estimatedValue < 10_000 && strongRestrictionCount > 0
+      ? "Valor estimado muito baixo combinado com exigência técnica impeditiva"
+      : "",
+    estimatedValue != null && estimatedValue <= 100_000 && strongRestrictionCount >= 3
+      ? "Baixo valor estimado combinado com múltiplas exigências impeditivas"
+      : ""
+  ]);
+
+  if (hasExplicitBlockingDiscard) {
     return "DESCARTAR";
   }
 
+  // Regra: só escalar para ANALISAR quando a extração realmente impede decidir.
+  // Campos secundários (critério, modo de disputa, plataforma) já recebem defaults
+  // por modalidade, então a ausência isolada de um único campo crítico não deve
+  // derrubar a recomendação. Exigências técnicas moderadas também não disparam
+  // ANALISAR sozinhas — apenas exigências fortes (CREA, responsável técnico, etc.).
+  const tooManyMissingCriticalFields = input.evaluation.missingFields.length >= 2;
+  const veryLowConfidence = input.evaluation.extractionConfidence < 0.5;
+  const ocrWithLowConfidence =
+    input.parsedDocument.requiresOcr && input.evaluation.extractionConfidence < 0.7;
+
   if (
     hasCriticalDataAmbiguity ||
+    objectMissingOrAmbiguous ||
     estimatedValue == null ||
+    tooManyMissingCriticalFields ||
+    veryLowConfidence ||
     strongRestrictionCount > 0 ||
-    input.evaluation.requirementSignals.length > 0 ||
-    input.parsedDocument.requiresOcr
+    ocrWithLowConfidence
   ) {
-    return "DESCARTAR";
+    return "ANALISAR";
   }
 
   return "PARTICIPAR";
@@ -396,6 +486,11 @@ function buildHumanOutput(input: {
   const strongBlockers = input.evaluation.requirementSignals
     .filter((signal) => signal.severity === "strong" && signal.blocker)
     .map((signal) => signal.blocker as string);
+  // Alinhado com a regra de decisão: só marcamos "extração incompleta" quando
+  // realmente há 2+ campos críticos ausentes ou confiança muito baixa (<0.5).
+  // Ausência isolada de 1 campo não é motivo para abrir alerta de incompletude.
+  const incompleteExtraction =
+    input.evaluation.missingFields.length >= 2 || input.evaluation.extractionConfidence < 0.5;
 
   const favorPoints = unique([
     object ? "Objeto compatível o bastante para uma análise comercial" : "",
@@ -407,6 +502,8 @@ function buildHumanOutput(input: {
   const attentionPoints = unique([
     ...strongBlockers,
     criticalAmbiguity ? "Tem dado importante ambíguo. Melhor conferir no edital antes de decidir" : "",
+    incompleteExtraction ? "Extração incompleta. Conferir edital antes da decisão final." : "",
+    ...input.evaluation.missingFields.map((field) => `Dado essencial não localizado: ${field}.`),
     input.parsedDocument.requiresOcr ? "O texto do edital veio com baixa leitura. Vale conferir os pontos principais manualmente" : "",
     ...input.evaluation.requirementSignals.map((signal) => signal.alert),
     "Confira a validade dos documentos de habilitação antes de entrar",
@@ -416,8 +513,12 @@ function buildHumanOutput(input: {
   const summaryByDecision: Record<ProcurementDecision, string> = {
     PARTICIPAR:
       "Vale a pena seguir com essa oportunidade. O edital tem dados principais claros e não apareceu nenhum ponto forte que atrapalhe a entrada.",
+    ANALISAR:
+      incompleteExtraction
+        ? "Decisão inconclusiva. Extração incompleta. Conferir edital antes da decisão final."
+        : "Vale analisar com calma. Há pontos de atenção, mas não existe motivo forte suficiente para descartar automaticamente.",
     DESCARTAR:
-      "Melhor não priorizar esse edital agora. O esforço, as incertezas ou as exigências parecem altos demais para seguir sem nova revisão."
+      "Melhor não priorizar esse edital agora. Há motivo explícito forte para descarte nesta triagem."
   };
 
   return {
@@ -465,8 +566,13 @@ export function evaluateProcurementDecision(input: {
       competition: evaluation.competition,
       restrictions: evaluation.restrictions,
       ambiguity: evaluation.ambiguity,
+      viabilityScore: evaluation.viabilityScore,
+      extractionConfidence: evaluation.extractionConfidence,
+      missingFields: evaluation.missingFields,
       triggeredRules: evaluation.triggeredRules,
-      nonStandardRequirementCount: evaluation.requirementSignals.length
+      nonStandardRequirementCount: evaluation.requirementSignals.length,
+      blockingRequirements: evaluation.blockingRequirements,
+      discardReasons: evaluation.discardReasons
     }
   });
 
@@ -481,6 +587,10 @@ export function mapPublicDecisionToExecutiveStatus(
 ): OpportunityExecutiveStatus {
   if (decision === "PARTICIPAR") {
     return "PRIORIZAR";
+  }
+
+  if (decision === "ANALISAR") {
+    return "ENTRAR_COM_CAUTELA";
   }
 
   return "NAO_PRIORIZAR";

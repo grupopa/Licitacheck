@@ -171,10 +171,12 @@ export default async function ReportPage({ params }: Params) {
                   className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
                     finalDecision?.decision === "PARTICIPAR"
                       ? "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]"
-                      : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                      : finalDecision?.decision === "ANALISAR"
+                        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+                        : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
                   }`}
                 >
-                  {finalDecision?.decision ?? "DESCARTAR"}
+                  {finalDecision?.decision ?? "ANALISAR"}
                 </span>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
@@ -186,7 +188,11 @@ export default async function ReportPage({ params }: Params) {
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Leitura geral</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
-                  {finalDecision?.decision === "PARTICIPAR" ? "Cenário favorável" : "Não parece bom agora"}
+                  {finalDecision?.decision === "PARTICIPAR"
+                    ? "Cenário favorável"
+                    : finalDecision?.decision === "ANALISAR"
+                      ? "Conferir edital"
+                      : "Não parece bom agora"}
                 </p>
               </div>
             </div>

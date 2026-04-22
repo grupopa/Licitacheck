@@ -14,6 +14,12 @@ import type {
 } from "@/server/services/parser/types";
 import { extractStructuredEdital } from "@/server/services/structured-extraction/extractor";
 import { adaptStructuredExtractionToLegacyFields } from "@/server/services/structured-extraction/legacy-adapter";
+import {
+  buildStructuredExtractionOutput,
+  buildStructuredMarkdownReport,
+  type ExtractionDocumentContext
+} from "@/server/services/structured-extraction/output";
+import type { StructuredMetadataHints } from "@/server/services/structured-extraction/types";
 
 const parserLogger = logger.child({
   scope: "document-parser"
@@ -49,13 +55,18 @@ export function parseDocumentStructure(input: {
   documentId: string;
   structure: TextDocumentStructure;
   parsedAt?: Date;
+  documentContext?: ExtractionDocumentContext;
+  pageDiagnostics?: unknown[];
+  ocrPagesCount?: number;
   userProfile?: UserCommercialProfile | null;
   history?: TenderHistoryEntry[] | null;
   feedbackHistory?: TenderDecisionFeedback[] | null;
+  metadataHints?: StructuredMetadataHints | null;
 }): ParsedDocument {
   const structured = extractStructuredEdital({
     documentId: input.documentId,
-    structure: input.structure
+    structure: input.structure,
+    metadataHints: input.metadataHints ?? null
   });
   const reconciled = adaptStructuredExtractionToLegacyFields({
     structured,
@@ -63,6 +74,17 @@ export function parseDocumentStructure(input: {
   });
   const items = extractItems(input.structure);
   const requirements = extractRequirements(input.structure);
+  const extractionJson = buildStructuredExtractionOutput({
+    documentId: input.documentId,
+    structure: input.structure,
+    structured,
+    items,
+    requirements,
+    context: input.documentContext,
+    pageDiagnostics: input.pageDiagnostics,
+    ocrPagesCount: input.ocrPagesCount
+  });
+  const markdownReport = buildStructuredMarkdownReport(extractionJson);
   const businessIntelligence = buildBusinessIntelligence({
     structured,
     requirements,
@@ -112,6 +134,8 @@ export function parseDocumentStructure(input: {
     ambiguities: reconciled.ambiguities,
     audit: reconciled.audit,
     structuredExtraction: structured,
+    extractionJson,
+    markdownReport,
     uiSummary: structured.uiSummary,
     businessIntelligence,
     commercialUiSummary: businessIntelligence.uiSummary,

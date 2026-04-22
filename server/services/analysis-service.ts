@@ -7,6 +7,7 @@ import type {
   RequirementCategory,
   UploadedDocument
 } from "@prisma/client";
+import { createHash } from "crypto";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
 import {
@@ -22,9 +23,14 @@ import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
 import {
+  extractPdfTextPipeline,
+  persistRawText
+} from "@/server/services/pdf-text";
+import {
   parseDocumentStructure,
   type ParsedDocument
 } from "@/server/services/parser/parse-document";
+import type { StructuredMetadataHints } from "@/server/services/structured-extraction/types";
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
 import {
   countAnalysesInCurrentPeriod,
@@ -43,6 +49,17 @@ import { evaluateCompliance } from "@/server/services/compliance/compliance-engi
 import { buildDocumentOperationalNotes } from "@/server/services/compliance/document-operational-metadata";
 import { companyCheckService } from "@/server/services/company-check-service";
 import {
+  detectDocumentFormat,
+  downloadOriginalDocumentFromUrl,
+  documentPipelineStatusMessage,
+  isDocumentPipelineError,
+  normalizeStoredMimeType,
+  resolveOriginalSourceUrls,
+  throwDocumentPipelineError,
+  validateDocumentSourceForParse,
+  type DocumentPipelineStatus
+} from "@/server/services/analysis/document-source-gate";
+import {
   extractRequirementsFromText
 } from "@/server/services/extraction/requirement-extractor";
 import {
@@ -51,11 +68,13 @@ import {
 } from "@/server/services/extraction/pdf-text-extractor";
 import { upsertDocumentChunks } from "@/server/services/chat/document-chunk-service";
 import {
-  deriveOpportunityIntakeMetadata,
-  mergeOpportunityMetadataWithExisting
+  deriveOpportunityIntakeMetadata
 } from "@/server/services/opportunity/opportunity-intake-metadata";
-import { opportunityAssessmentService } from "@/server/services/opportunity/opportunity-assessment-service";
 import { buildReportSnapshot } from "@/server/services/report-service";
+import {
+  choosePrimaryPncpAttachment,
+  readPncpAttachmentCollection
+} from "@/server/services/radar/pncp-attachments-store";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import {
   assertUploadBufferAllowed,
@@ -156,7 +175,11 @@ type OriginalEditalDocument = {
   mimeType: string;
   fileSizeBytes: number;
   uploadedAt: Date;
-  source: "uploadedDocuments.bucket" | "uploadedDocuments.category" | "editalFiles";
+  source:
+    | "uploadedDocuments.bucket"
+    | "uploadedDocuments.category"
+    | "uploadedDocuments.fallback"
+    | "editalFiles";
   storageFields: {
     filePath: string | null;
     documentUrl: string | null;
@@ -165,6 +188,182 @@ type OriginalEditalDocument = {
     storagePath: string | null;
   };
 };
+
+type EditalPipelineCheckpoint = {
+  analysisId: string;
+  documentId?: string | null;
+  originalUrl?: string | null;
+  storagePath?: string | null;
+  status?: DocumentPipelineStatus | "OK";
+  message?: string;
+  downloadStarted?: boolean;
+  downloadSucceeded?: boolean;
+  persistedSucceeded?: boolean;
+  fileLocatedForParse?: boolean;
+  textExtractionStarted?: boolean;
+  textExtractionSucceeded?: boolean;
+  structuredExtractionStarted?: boolean;
+  structuredExtractionSucceeded?: boolean;
+  businessIntelligenceStarted?: boolean;
+  businessIntelligenceSucceeded?: boolean;
+  extra?: Record<string, unknown>;
+};
+
+async function resolveAnalysisOriginalSource(sourceReferences: unknown) {
+  const sourceResolution = resolveOriginalSourceUrls(sourceReferences);
+  const pncpControl = extractPncpControlFromSourceReferences(sourceReferences);
+  const attachmentCollection = pncpControl
+    ? await readPncpAttachmentCollection(pncpControl)
+    : null;
+  const primaryAttachment = choosePrimaryPncpAttachment(attachmentCollection);
+
+  if (!sourceResolution.documentUrl && primaryAttachment) {
+    return {
+      sourceResolution: {
+        ...sourceResolution,
+        documentUrl: primaryAttachment.downloadUrl,
+        resolvedDownloadSource: "persistedAttachment" as const
+      },
+      pncpControl,
+      attachmentCollection,
+      primaryAttachment
+    };
+  }
+
+  return {
+    sourceResolution,
+    pncpControl,
+    attachmentCollection,
+    primaryAttachment
+  };
+}
+
+function extractPncpControlFromSourceReferences(sourceReferences: unknown) {
+  if (!Array.isArray(sourceReferences)) {
+    return null;
+  }
+
+  for (const item of sourceReferences) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      continue;
+    }
+
+    const record = item as Record<string, unknown>;
+    const values = [record.url, record.pageUrl, record.documentUrl]
+      .map((value) => (typeof value === "string" ? value.trim() : ""))
+      .filter(Boolean);
+
+    for (const value of values) {
+      const direct = value.match(/\b(\d{14}-1-\d{1,6}\/\d{4})\b/);
+      if (direct?.[1]) {
+        return direct[1];
+      }
+
+      try {
+        const parsed = new URL(value);
+        const pageMatch = parsed.pathname.match(/^\/app\/editais\/(\d{14})\/(\d{4})\/(\d+)/);
+        if (pageMatch?.[1] && pageMatch[2] && pageMatch[3]) {
+          return `${pageMatch[1]}-1-${Number(pageMatch[3])}/${pageMatch[2]}`;
+        }
+
+        const fileMatch = parsed.pathname.match(/\/orgaos\/(\d{14})\/compras\/(\d{4})\/(\d+)\/arquivos\//);
+        if (fileMatch?.[1] && fileMatch[2] && fileMatch[3]) {
+          return `${fileMatch[1]}-1-${Number(fileMatch[3])}/${fileMatch[2]}`;
+        }
+      } catch {
+        continue;
+      }
+    }
+  }
+
+  return null;
+}
+
+// Busca no índice PNCP os metadados oficiais da oportunidade correspondente ao
+// número de controle e monta um `StructuredMetadataHints` que será usado como
+// rede de segurança pela extração estruturada. Metadados oficiais têm score
+// muito baixo (1) no extrator, então qualquer evidência real do PDF prevalece.
+async function buildMetadataHintsFromPncpControl(
+  pncpControl: string | null
+): Promise<StructuredMetadataHints | null> {
+  if (!pncpControl) {
+    return null;
+  }
+
+  try {
+    const record = await prisma.radarOpportunityIndex.findUnique({
+      where: {
+        numeroControlePncp: pncpControl
+      },
+      select: {
+        objetoCompra: true,
+        agency: true,
+        modalidadeNome: true,
+        modoDisputaNome: true,
+        valorTotalEstimado: true,
+        procurementNumber: true,
+        processo: true,
+        codigoUnidadeAdministrativa: true
+      }
+    });
+
+    if (!record) {
+      return null;
+    }
+
+    const numericValue =
+      typeof record.valorTotalEstimado === "number" && Number.isFinite(record.valorTotalEstimado)
+        ? record.valorTotalEstimado
+        : null;
+
+    const hints: StructuredMetadataHints = {
+      source: "PNCP",
+      objeto: record.objetoCompra ?? null,
+      orgao: record.agency ?? null,
+      uasg: record.codigoUnidadeAdministrativa ?? null,
+      tipo_procedimento: record.modalidadeNome ?? null,
+      modo_disputa: record.modoDisputaNome ?? null,
+      numero_compra: record.procurementNumber ?? null,
+      numero_processo: record.processo ?? null,
+      valor_estimado:
+        numericValue != null && numericValue > 0
+          ? { numeric: numericValue }
+          : null
+    };
+
+    return hints;
+  } catch (error) {
+    analysisLogger.warn("Failed to load PNCP metadata hints; continuing without them.", {
+      pncpControl,
+      error: error instanceof Error ? error.message : String(error)
+    });
+    return null;
+  }
+}
+
+function logEditalPipelineCheckpoint(input: EditalPipelineCheckpoint) {
+  analysisLogger.info("Edital analysis pipeline checkpoint.", {
+    editalId: input.analysisId,
+    analysisId: input.analysisId,
+    documentId: input.documentId ?? null,
+    originalUrl: input.originalUrl ?? null,
+    storageKey: input.storagePath ?? null,
+    filePath: input.storagePath ?? null,
+    status: input.status ?? "OK",
+    message: input.message ?? null,
+    downloadStarted: input.downloadStarted ?? false,
+    downloadSucceeded: input.downloadSucceeded ?? false,
+    persistedSucceeded: input.persistedSucceeded ?? false,
+    fileLocatedForParse: input.fileLocatedForParse ?? false,
+    textExtractionStarted: input.textExtractionStarted ?? false,
+    textExtractionSucceeded: input.textExtractionSucceeded ?? false,
+    structuredExtractionStarted: input.structuredExtractionStarted ?? false,
+    structuredExtractionSucceeded: input.structuredExtractionSucceeded ?? false,
+    businessIntelligenceStarted: input.businessIntelligenceStarted ?? false,
+    businessIntelligenceSucceeded: input.businessIntelligenceSucceeded ?? false,
+    ...(input.extra ?? {})
+  });
+}
 
 async function mapWithConcurrency<TInput, TOutput>(
   items: readonly TInput[],
@@ -1385,17 +1584,34 @@ export async function ingestDocumentFromBuffer(input: {
       extractedText: extraction.text
     });
 
-    const createdDocument = await prisma.uploadedDocument.create({
-      data: buildUploadedDocumentCreateInput({
-        analysisId: input.analysisId,
-        originalName: safeOriginalName,
-        storagePath: savedFile.storagePath,
-        mimeType,
-        bucket: input.bucket,
-        extraction,
-        classification,
-        fileSizeBytes: input.buffer.byteLength
-      })
+    const createdDocument = await prisma.$transaction(async (tx) => {
+      const document = await tx.uploadedDocument.create({
+        data: buildUploadedDocumentCreateInput({
+          analysisId: input.analysisId,
+          originalName: safeOriginalName,
+          storagePath: savedFile.storagePath,
+          mimeType,
+          bucket: input.bucket,
+          extraction,
+          classification,
+          fileSizeBytes: input.buffer.byteLength
+        })
+      });
+
+      if (input.bucket === "EDITAL") {
+        await tx.editalFile.create({
+          data: {
+            analysisId: input.analysisId,
+            uploadedDocumentId: document.id,
+            originalName: safeOriginalName,
+            storagePath: savedFile.storagePath,
+            mimeType,
+            fileSizeBytes: input.buffer.byteLength
+          }
+        });
+      }
+
+      return document;
     });
 
     const chunkStartedAt = Date.now();
@@ -1755,7 +1971,7 @@ function resolveOriginalEditalDocument(input: {
 }): OriginalEditalDocument | null {
   const byBucket = input.analysis.uploadedDocuments
     .filter((document) => document.bucket === "EDITAL")
-    .sort((left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime())[0];
+    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
 
   if (byBucket) {
     return buildOriginalEditalDocument(byBucket, byBucket.storagePath, "uploadedDocuments.bucket");
@@ -1763,7 +1979,7 @@ function resolveOriginalEditalDocument(input: {
 
   const byCategory = input.analysis.uploadedDocuments
     .filter((document) => document.category === "EDITAL")
-    .sort((left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime())[0];
+    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
 
   if (byCategory) {
     return buildOriginalEditalDocument(
@@ -1773,9 +1989,21 @@ function resolveOriginalEditalDocument(input: {
     );
   }
 
+  const fallbackDocument = input.analysis.uploadedDocuments
+    .filter((document) => document.bucket === "TERMO_REFERENCIA")
+    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
+
+  if (fallbackDocument) {
+    return buildOriginalEditalDocument(
+      fallbackDocument,
+      fallbackDocument.storagePath,
+      "uploadedDocuments.fallback"
+    );
+  }
+
   const byEditalFile = input.analysis.editalFiles
     .slice()
-    .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())[0];
+    .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())[0];
 
   if (byEditalFile) {
     const storagePath =
@@ -1816,34 +2044,307 @@ function buildOriginalEditalDocument(
   };
 }
 
+async function downloadAndPersistOriginalEditalDocument(input: {
+  userId: string;
+  analysisId: string;
+  pageUrl: string | null;
+  documentUrl: string | null;
+  resolvedDownloadSource?: string;
+}) {
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    originalUrl: input.documentUrl,
+    downloadStarted: true,
+    message: "Starting original edital download for reextraction.",
+    extra: {
+      pageUrl: input.pageUrl,
+      documentUrl: input.documentUrl,
+      resolvedDownloadSource: input.resolvedDownloadSource ?? null
+    }
+  });
+
+  if (!input.documentUrl) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      originalUrl: null,
+      status: "DOCUMENT_URL_MISSING",
+      downloadStarted: false,
+      downloadSucceeded: false,
+      message: "Original edital documentUrl missing; pageUrl will not be downloaded as a document.",
+      extra: {
+        pageUrl: input.pageUrl,
+        documentUrl: null,
+        resolvedDownloadSource: input.resolvedDownloadSource ?? "none"
+      }
+    });
+
+    throwDocumentPipelineError({
+      status: "DOCUMENT_URL_MISSING",
+      details: {
+        analysisId: input.analysisId,
+        pageUrl: input.pageUrl,
+        documentUrl: null,
+        reason: "source_references_have_only_page_url"
+      }
+    });
+  }
+
+  let downloaded: Awaited<ReturnType<typeof downloadOriginalDocumentFromUrl>>;
+
+  try {
+    downloaded = await downloadOriginalDocumentFromUrl({
+      sourceUrl: input.documentUrl
+    });
+  } catch (error) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      originalUrl: input.documentUrl,
+      status: isDocumentPipelineError(error) ? error.code : "DOCUMENT_DOWNLOAD_FAILED",
+      downloadStarted: true,
+      downloadSucceeded: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : documentPipelineStatusMessage("DOCUMENT_DOWNLOAD_FAILED"),
+      extra: {
+        pageUrl: input.pageUrl,
+        documentUrl: input.documentUrl,
+        resolvedDownloadSource: input.resolvedDownloadSource ?? null
+      }
+    });
+
+    throw error;
+  }
+  const safeOriginalName = sanitizeUploadFileName(downloaded.originalName);
+
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    originalUrl: downloaded.sourceUrl,
+    downloadSucceeded: true,
+    message: "Original edital download succeeded.",
+    extra: {
+      editalId: input.analysisId,
+      pageUrl: input.pageUrl,
+      documentUrl: downloaded.sourceUrl,
+      resolvedDownloadSource: input.resolvedDownloadSource ?? null,
+      httpStatus: downloaded.download.httpStatus,
+      statusText: downloaded.download.statusText,
+      contentType: downloaded.download.contentType,
+      contentLength: downloaded.download.contentLength,
+      originalExtension: downloaded.download.originalExtension,
+      firstBytesHex: downloaded.download.firstBytesHex,
+      signatureHex: downloaded.download.signatureHex,
+      signatureAscii: downloaded.download.signatureAscii,
+      detectedFormat: downloaded.download.format,
+      detectedMimeType: downloaded.download.mimeType,
+      originalName: safeOriginalName,
+      bytes: downloaded.buffer.byteLength,
+      mimeType: downloaded.mimeType
+    }
+  });
+
+  let savedFile: Awaited<ReturnType<typeof fileStorage.save>>;
+
+  try {
+    savedFile = await fileStorage.save({
+      analysisId: input.analysisId,
+      originalName: safeOriginalName,
+      buffer: downloaded.buffer
+    });
+  } catch (error) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      originalUrl: downloaded.sourceUrl,
+      status: "DOCUMENT_PERSIST_FAILED",
+      message: documentPipelineStatusMessage("DOCUMENT_PERSIST_FAILED"),
+      extra: {
+        pageUrl: input.pageUrl,
+        documentUrl: downloaded.sourceUrl,
+        resolvedDownloadSource: input.resolvedDownloadSource ?? null
+      }
+    });
+
+    throwDocumentPipelineError({
+      status: "DOCUMENT_PERSIST_FAILED",
+      details: {
+        analysisId: input.analysisId,
+        pageUrl: input.pageUrl,
+        originalUrl: downloaded.sourceUrl,
+        originalName: safeOriginalName
+      },
+      cause: error
+    });
+  }
+
+  try {
+    const document = await prisma.$transaction(async (tx) => {
+      const created = await tx.uploadedDocument.create({
+        data: {
+          analysisId: input.analysisId,
+          originalName: safeOriginalName,
+          storagePath: savedFile.storagePath,
+          mimeType: downloaded.mimeType,
+          bucket: "EDITAL",
+          category: "EDITAL",
+          extractionStatus: "PENDING",
+          classificationConfidence: 1,
+          extractedText: null,
+          unreadable: false,
+          fileSizeBytes: downloaded.buffer.byteLength,
+          notes: "Documento original rebaixado para reextracao estruturada."
+        }
+      });
+
+      await tx.editalFile.create({
+        data: {
+          analysisId: input.analysisId,
+          uploadedDocumentId: created.id,
+          originalName: safeOriginalName,
+          storagePath: savedFile.storagePath,
+          mimeType: downloaded.mimeType,
+          fileSizeBytes: downloaded.buffer.byteLength
+        }
+      });
+
+      await tx.documentIngestionJob.create({
+        data: {
+          userId: input.userId,
+          analysisId: input.analysisId,
+          uploadedDocumentId: created.id,
+          status: "COMPLETED",
+          attemptCount: 1,
+          maxAttempts: documentIngestionQueueMaxAttempts,
+          startedAt: new Date(),
+          finishedAt: new Date(),
+          lastError: null
+        }
+      });
+
+      return created;
+    });
+
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      documentId: document.id,
+      originalUrl: downloaded.sourceUrl,
+      storagePath: savedFile.storagePath,
+      persistedSucceeded: true,
+      message: "Original edital persisted and linked to analysis.",
+      extra: {
+        path: savedFile.absolutePath,
+        fileExists: await fileStorage.exists(savedFile.storagePath),
+        fileSize: (await fileStorage.read(savedFile.storagePath)).byteLength,
+        detectedFormat: downloaded.download.format,
+        detectedMimeType: downloaded.download.mimeType,
+        firstBytesHex: downloaded.download.firstBytesHex,
+        pageUrl: input.pageUrl,
+        documentUrl: downloaded.sourceUrl,
+        resolvedDownloadSource: input.resolvedDownloadSource ?? null
+      }
+    });
+
+    return buildOriginalEditalDocument(document, savedFile.storagePath, "uploadedDocuments.bucket");
+  } catch (error) {
+    await fileStorage.remove(savedFile.storagePath).catch((cleanupError) => {
+      analysisLogger.warn("Failed to remove re-downloaded edital after persistence failure.", {
+        analysisId: input.analysisId,
+        storagePath: savedFile.storagePath,
+        cleanupError
+      });
+    });
+
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      originalUrl: downloaded.sourceUrl,
+      storagePath: savedFile.storagePath,
+      status: "DOCUMENT_PERSIST_FAILED",
+      message: documentPipelineStatusMessage("DOCUMENT_PERSIST_FAILED"),
+      extra: {
+        pageUrl: input.pageUrl,
+        documentUrl: downloaded.sourceUrl,
+        resolvedDownloadSource: input.resolvedDownloadSource ?? null
+      }
+    });
+
+    throwDocumentPipelineError({
+      status: "DOCUMENT_PERSIST_FAILED",
+      details: {
+        analysisId: input.analysisId,
+        originalUrl: downloaded.sourceUrl,
+        storagePath: savedFile.storagePath
+      },
+      cause: error
+    });
+  }
+}
+
 async function ensureFrozenParsedDocument(input: {
   analysisId: string;
-  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles">;
+  userId: string;
+  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles" | "sourceReferences">;
   mode: ReprocessMode;
 }) {
-  const editalDocument = resolveOriginalEditalDocument({
+  let editalDocument = resolveOriginalEditalDocument({
     analysisId: input.analysisId,
     analysis: input.analysis
   });
+  const {
+    sourceResolution,
+    pncpControl,
+    attachmentCollection,
+    primaryAttachment
+  } = await resolveAnalysisOriginalSource(input.analysis.sourceReferences);
+  const originalUrl = sourceResolution.documentUrl;
 
-  if (!editalDocument) {
-    analysisLogger.warn("Original edital document not found before parsed document freeze.", {
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    originalUrl,
+    status: editalDocument ? "OK" : sourceResolution.documentUrl ? "OK" : "DOCUMENT_URL_MISSING",
+    message: "analysisDocumentLookupResult",
+    extra: {
+      analysisDocumentLookupResult: {
+        hasLinkedDocument: Boolean(editalDocument),
+        pncpControl,
+        attachmentsPersisted: attachmentCollection?.attachments.length ?? 0,
+        primaryAttachmentId: primaryAttachment?.id ?? null,
+        pageUrl: sourceResolution.pageUrl,
+        documentUrl: sourceResolution.documentUrl,
+        resolvedDownloadSource: sourceResolution.resolvedDownloadSource
+      }
+    }
+  });
+
+  if (input.mode === "reextract_document") {
+    editalDocument = await downloadAndPersistOriginalEditalDocument({
+      userId: input.userId,
       analysisId: input.analysisId,
-      mode: input.mode,
-      uploadedDocumentCount: input.analysis.uploadedDocuments.length,
-      editalFileCount: input.analysis.editalFiles.length
+      pageUrl: sourceResolution.pageUrl,
+      documentUrl: sourceResolution.documentUrl,
+      resolvedDownloadSource: sourceResolution.resolvedDownloadSource
+    });
+  } else if (!editalDocument) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      originalUrl,
+      status: "DOCUMENT_URL_MISSING",
+      message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
+      extra: {
+        mode: input.mode,
+        uploadedDocumentCount: input.analysis.uploadedDocuments.length,
+        editalFileCount: input.analysis.editalFiles.length
+      }
     });
 
-    if (input.mode === "reextract_document") {
-      throw new AppError({
-        message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
-        code: "ORIGINAL_EDITAL_DOCUMENT_NOT_FOUND",
-        statusCode: 409,
-        exposeMessage: true
-      });
-    }
-
-    return null;
+    throwDocumentPipelineError({
+      status: "DOCUMENT_URL_MISSING",
+      message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
+      details: {
+        analysisId: input.analysisId,
+        originalUrl,
+        uploadedDocumentCount: input.analysis.uploadedDocuments.length,
+        editalFileCount: input.analysis.editalFiles.length
+      }
+    });
   }
 
   analysisLogger.info("Original edital document resolved.", {
@@ -1853,6 +2354,65 @@ async function ensureFrozenParsedDocument(input: {
     originalName: editalDocument.originalName,
     source: editalDocument.source,
     storageFields: editalDocument.storageFields
+  });
+
+  let validatedSource: Awaited<ReturnType<typeof validateDocumentSourceForParse>>;
+
+  try {
+    validatedSource = await validateDocumentSourceForParse({
+      document: editalDocument,
+      storage: fileStorage,
+      requireStructuredPdf: true
+    });
+  } catch (error) {
+    if (
+      input.mode === "reextract_document" &&
+      isDocumentPipelineError(error) &&
+      error.code === "DOCUMENT_NOT_FOUND_IN_STORAGE"
+    ) {
+      editalDocument = await downloadAndPersistOriginalEditalDocument({
+        userId: input.userId,
+        analysisId: input.analysisId,
+        pageUrl: sourceResolution.pageUrl,
+        documentUrl: sourceResolution.documentUrl,
+        resolvedDownloadSource: sourceResolution.resolvedDownloadSource
+      });
+
+      validatedSource = await validateDocumentSourceForParse({
+        document: editalDocument,
+        storage: fileStorage,
+        requireStructuredPdf: true
+      });
+    } else {
+      if (isDocumentPipelineError(error)) {
+        logEditalPipelineCheckpoint({
+          analysisId: input.analysisId,
+          documentId: editalDocument.documentId,
+          originalUrl,
+          storagePath: editalDocument.storagePath,
+          status: error.code,
+          message: error.message
+        });
+      }
+
+      throw error;
+    }
+  }
+
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    originalUrl,
+    storagePath: validatedSource.storagePath,
+    fileLocatedForParse: true,
+    message: "Original edital source validated before parse.",
+    extra: {
+      fileExists: true,
+      fileSize: validatedSource.buffer.byteLength,
+      detectedFormat: detectDocumentFormat(validatedSource.buffer).format,
+      detectedMimeType: detectDocumentFormat(validatedSource.buffer).mimeType,
+      firstBytesHex: detectDocumentFormat(validatedSource.buffer).firstBytesHex
+    }
   });
 
   if (input.mode === "analysis_only") {
@@ -1874,64 +2434,71 @@ async function ensureFrozenParsedDocument(input: {
     }
   }
 
-  const storagePath = editalDocument.storagePath?.trim();
-
-  if (!storagePath) {
-    throw new AppError({
-      message: "Caminho do arquivo original do edital está vazio. Reenvie ou reimporte o documento.",
-      code: "ORIGINAL_EDITAL_STORAGE_PATH_EMPTY",
-      statusCode: 409,
-      exposeMessage: true,
-      details: {
-        documentId: editalDocument.documentId,
-        originalName: editalDocument.originalName,
-        storageFields: editalDocument.storageFields
-      }
-    });
-  }
-
-  if (!(await fileStorage.exists(storagePath))) {
-    throw new AppError({
-      message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
-      code: "ORIGINAL_EDITAL_FILE_MISSING_IN_STORAGE",
-      statusCode: 409,
-      exposeMessage: true,
-      details: {
-        documentId: editalDocument.documentId,
-        originalName: editalDocument.originalName,
-        storagePath,
-        source: editalDocument.source
-      }
-    });
-  }
-
   analysisLogger.info("Starting edital document reextraction.", {
     analysisId: input.analysisId,
     documentId: editalDocument.documentId,
     originalName: editalDocument.originalName,
-    storagePath
+    storagePath: validatedSource.storagePath
   });
 
-  const buffer = await fileStorage.read(storagePath);
-  const mimeType = resolveAllowedUploadMimeTypeFromBuffer(
-    editalDocument.originalName,
-    editalDocument.mimeType
-  );
-  assertUploadBufferAllowed(editalDocument.originalName, mimeType, buffer);
-
-  const structure = await extractTextFromPDF({
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
     documentId: editalDocument.documentId,
-    buffer,
-    fileSizeBytes: editalDocument.fileSizeBytes
+    originalUrl,
+    storagePath: validatedSource.storagePath,
+    textExtractionStarted: true,
+    message: "Starting edital text extraction."
   });
+
+  let extraction: Awaited<ReturnType<typeof extractPdfTextPipeline>>;
+  const extractionStartedAt = Date.now();
+
+  try {
+    extraction = await extractPdfTextPipeline({
+      documentId: editalDocument.documentId,
+      buffer: validatedSource.buffer
+    });
+  } catch (error) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      documentId: editalDocument.documentId,
+      originalUrl,
+      storagePath: validatedSource.storagePath,
+      status: "TEXT_EXTRACTION_FAILED",
+      textExtractionStarted: true,
+      textExtractionSucceeded: false,
+      message: documentPipelineStatusMessage("TEXT_EXTRACTION_FAILED")
+    });
+
+    throwDocumentPipelineError({
+      status: "TEXT_EXTRACTION_FAILED",
+      details: {
+        documentId: editalDocument.documentId,
+        originalName: editalDocument.originalName,
+        storagePath: validatedSource.storagePath
+      },
+      cause: error
+    });
+  }
+
+  const structure = extraction.structure;
 
   if (!hasMeaningfulExtractedText(structure.normalizedText)) {
-    throw new AppError({
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      documentId: editalDocument.documentId,
+      originalUrl,
+      storagePath: validatedSource.storagePath,
+      status: "TEXT_EXTRACTION_FAILED",
+      textExtractionStarted: true,
+      textExtractionSucceeded: false,
+      message: "Edital text extraction returned insufficient text."
+    });
+
+    throwDocumentPipelineError({
+      status: "TEXT_EXTRACTION_FAILED",
       message:
-        "A extração do edital retornou texto vazio ou insuficiente. Verifique se o PDF é pesquisável ou reenvie um arquivo legível.",
-      code: "EDITAL_EXTRACTION_EMPTY",
-      statusCode: 422,
-      exposeMessage: true,
+        "A extracao do edital retornou texto vazio ou insuficiente. Verifique se o PDF e pesquisavel ou reenvie um arquivo legivel.",
       details: {
         documentId: editalDocument.documentId,
         originalName: editalDocument.originalName,
@@ -1943,6 +2510,32 @@ async function ensureFrozenParsedDocument(input: {
     });
   }
 
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    originalUrl,
+    storagePath: validatedSource.storagePath,
+    textExtractionStarted: true,
+    textExtractionSucceeded: true,
+    message: "Edital text extraction succeeded.",
+    extra: {
+      provider: structure.provider,
+      textLength: structure.normalizedText.length,
+      textQuality: structure.quality.textQuality,
+      pdfValid: extraction.logs.pdfValid,
+      isEncrypted: extraction.logs.isEncrypted,
+      isRestricted: extraction.logs.isRestricted,
+      pageCount: extraction.logs.pageCount,
+      totalChars: extraction.logs.totalChars,
+      avgCharsPerPage: extraction.logs.avgCharsPerPage,
+      extractionMethod: extraction.logs.extractionMethod,
+      usedFallback: extraction.logs.usedFallback,
+      ocrPagesCount: extraction.logs.ocrPagesCount,
+      quality: extraction.logs.quality,
+      persisted: false
+    }
+  });
+
   analysisLogger.info("Starting edital document parsing.", {
     analysisId: input.analysisId,
     documentId: editalDocument.documentId,
@@ -1952,10 +2545,6 @@ async function ensureFrozenParsedDocument(input: {
     requiresOcr: structure.quality.requiresOcr
   });
 
-  const parsedDocument = parseDocumentStructure({
-    documentId: editalDocument.documentId,
-    structure
-  });
   const latest = await prisma.editalParsedDocument.findFirst({
     where: {
       uploadedDocumentId: editalDocument.documentId
@@ -1968,20 +2557,41 @@ async function ensureFrozenParsedDocument(input: {
     }
   });
   const version = (latest?.version ?? 0) + 1;
-  const rawExtraction = await prisma.editalRawExtraction.create({
-    data: {
-      analysisId: input.analysisId,
-      uploadedDocumentId: editalDocument.documentId,
-      provider: structure.provider,
-      providerRequestId: structure.providerRequestId,
-      durationMs: null,
-      rawResponse: toPrismaJsonValue({
-        rawText: structure.rawText,
-        normalizedText: structure.normalizedText,
-        pages: structure.pages,
-        quality: structure.quality
-      }) as Prisma.InputJsonValue
+  const rawExtraction = await persistRawText({
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    extraction,
+    durationMs: Math.max(0, Date.now() - extractionStartedAt)
+  });
+
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    originalUrl,
+    storagePath: validatedSource.storagePath,
+    structuredExtractionStarted: true,
+    businessIntelligenceStarted: true,
+    message: "Starting structured extraction and business intelligence from persisted raw text.",
+    extra: {
+      rawExtractionId: rawExtraction.id,
+      persisted: true
     }
+  });
+
+  const metadataHints = await buildMetadataHintsFromPncpControl(pncpControl);
+  const parsedDocument = parseDocumentStructure({
+    documentId: editalDocument.documentId,
+    structure,
+    metadataHints,
+    documentContext: {
+      filename: editalDocument.originalName,
+      sha256: createHash("sha256").update(validatedSource.buffer).digest("hex"),
+      isEncrypted: extraction.validation.isEncrypted,
+      extractionMode: `${extraction.method}${extraction.ocrPages.length > 0 ? "+ocr-fallback" : ""}`,
+      sourcePortal: sourceResolution.resolvedDownloadSource ?? null
+    },
+    pageDiagnostics: extraction.pageDiagnostics,
+    ocrPagesCount: extraction.ocrPages.length
   });
   const parsedRecord = await prisma.editalParsedDocument.create({
     data: {
@@ -1995,6 +2605,23 @@ async function ensureFrozenParsedDocument(input: {
       parsedDocumentJson: toPrismaJsonValue(parsedDocument) as Prisma.InputJsonValue,
       warnings: toPrismaJsonValue(parsedDocument.warnings) as Prisma.InputJsonValue,
       ambiguities: toPrismaJsonValue(parsedDocument.ambiguities) as Prisma.InputJsonValue
+    }
+  });
+
+  logEditalPipelineCheckpoint({
+    analysisId: input.analysisId,
+    documentId: editalDocument.documentId,
+    originalUrl,
+    storagePath: validatedSource.storagePath,
+    structuredExtractionStarted: true,
+    structuredExtractionSucceeded: true,
+    businessIntelligenceStarted: true,
+    businessIntelligenceSucceeded: true,
+    message: "Structured extraction and business intelligence succeeded.",
+    extra: {
+      parsedDocumentId: parsedRecord.id,
+      warningCount: parsedDocument.warnings.length,
+      ambiguityCount: parsedDocument.ambiguities.length
     }
   });
 
@@ -2057,6 +2684,182 @@ export async function reextractDocument(userId: string, analysisId: string) {
   });
 }
 
+export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: string) {
+  const analysis = await prisma.analysis.findFirst({
+    where: {
+      id: analysisId,
+      userId
+    },
+    include: {
+      uploadedDocuments: {
+        orderBy: {
+          uploadedAt: "desc"
+        }
+      },
+      editalFiles: {
+        include: {
+          uploadedDocument: true
+        },
+        orderBy: {
+          createdAt: "desc"
+        }
+      },
+      documentIngestionJobs: {
+        orderBy: {
+          updatedAt: "desc"
+        },
+        take: 5
+      }
+    }
+  });
+
+  if (!analysis) {
+    throw new AppError({
+      message: "Edital não localizado.",
+      code: "ANALYSIS_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  const editalDocument = resolveOriginalEditalDocument({
+    analysisId,
+    analysis
+  });
+  const {
+    sourceResolution,
+    pncpControl,
+    attachmentCollection,
+    primaryAttachment
+  } = await resolveAnalysisOriginalSource(analysis.sourceReferences);
+  const originalUrl = sourceResolution.documentUrl;
+  const storagePath = editalDocument?.storagePath?.trim() || null;
+  let fileExists = false;
+  let storageError: string | null = null;
+  let actualFileSizeBytes: number | null = null;
+  let buffer: Buffer | null = null;
+  let firstPageReadable = false;
+  let firstPageTextSnippet: string | null = null;
+  let pageCount: number | null = null;
+  let parserError: string | null = null;
+
+  if (storagePath) {
+    try {
+      fileExists = await fileStorage.exists(storagePath);
+      if (fileExists) {
+        buffer = await fileStorage.read(storagePath);
+        actualFileSizeBytes = buffer.byteLength;
+      }
+    } catch (error) {
+      storageError = error instanceof Error ? error.message : "Falha ao acessar storage.";
+    }
+  }
+
+  const detected = buffer ? detectDocumentFormat(buffer) : null;
+
+  if (buffer && detected?.format === "pdf") {
+    try {
+      const structure = await extractTextFromPDF({
+        documentId: editalDocument?.documentId ?? analysisId,
+        buffer,
+        fileSizeBytes: buffer.byteLength
+      });
+      pageCount = structure.quality.pageCount;
+      firstPageTextSnippet = structure.pages[0]?.text.slice(0, 1200) ?? "";
+      firstPageReadable = Boolean(firstPageTextSnippet.trim());
+    } catch (error) {
+      parserError = error instanceof Error ? error.message : "Falha ao ler PDF.";
+    }
+  }
+
+  let status: DocumentPipelineStatus | "OK" = "OK";
+  const hasPersistedAttachments = (attachmentCollection?.attachments.length ?? 0) > 0;
+
+  if (!editalDocument && hasPersistedAttachments) {
+    status = "DOCUMENT_URL_MISSING";
+  } else if (!editalDocument) {
+    status = "DOCUMENT_URL_MISSING";
+  } else if (!storagePath || storageError || !fileExists) {
+    status = "DOCUMENT_NOT_FOUND_IN_STORAGE";
+  } else if (editalDocument.fileSizeBytes <= 0 || (actualFileSizeBytes ?? 0) <= 0) {
+    status = "DOCUMENT_EMPTY";
+  } else if (detected && ["html", "json", "xml"].includes(detected.format)) {
+    status = "DOCUMENT_INVALID_DOWNLOAD";
+  } else {
+    const mimeType =
+      detected?.format === "pdf"
+        ? detected.mimeType
+        : normalizeStoredMimeType(editalDocument.originalName, editalDocument.mimeType);
+    if (mimeType !== "application/pdf") {
+      status = "DOCUMENT_UNSUPPORTED";
+    }
+  }
+
+  const lastJob = analysis.documentIngestionJobs[0] ?? null;
+
+  return {
+    analysisId,
+    editalId: analysisId,
+    existsLinkedDocument: Boolean(editalDocument),
+    documentId: editalDocument?.documentId ?? null,
+    originalName: editalDocument?.originalName ?? null,
+    originalUrl,
+    pageUrl: sourceResolution.pageUrl,
+    documentUrl: sourceResolution.documentUrl,
+    resolvedDownloadSource: sourceResolution.resolvedDownloadSource,
+    pncpControl,
+    attachmentsPersisted: attachmentCollection?.attachments.length ?? 0,
+    primaryAttachment: primaryAttachment
+      ? {
+          id: primaryAttachment.id,
+          originalName: primaryAttachment.originalName,
+          sanitizedName: primaryAttachment.sanitizedName,
+          documentUrl: primaryAttachment.downloadUrl,
+          downloadStatus: primaryAttachment.downloadStatus,
+          storageKey: primaryAttachment.storageKey,
+          uploadedDocumentId: primaryAttachment.uploadedDocumentId
+        }
+      : null,
+    documentPreparationState:
+      !editalDocument && hasPersistedAttachments
+        ? "ATTACHMENTS_FOUND_PREPARING"
+        : null,
+    storageKey: storagePath,
+    filePath: storagePath,
+    fileExists,
+    declaredFileSizeBytes: editalDocument?.fileSizeBytes ?? null,
+    actualFileSizeBytes,
+    mimeType: editalDocument?.mimeType ?? null,
+    detectedMimeType: detected?.mimeType ?? null,
+    detectedFormat: detected?.format ?? null,
+    signatureHex: detected?.signatureHex ?? null,
+    signatureAscii: detected?.signatureAscii ?? null,
+    firstBytesHex: detected?.firstBytesHex ?? null,
+    pageCount,
+    parserCanReadFirstPage: firstPageReadable,
+    firstPageTextSnippet,
+    parserError,
+    status,
+    message:
+      !editalDocument && hasPersistedAttachments
+        ? "Anexos encontrados, preparando documento para análise."
+        : status === "OK"
+          ? "Documento original disponivel para parse."
+          : documentPipelineStatusMessage(status),
+    lastDownloadAttemptAt: lastJob?.updatedAt?.toISOString() ?? null,
+    lastIngestionStatus: lastJob?.status ?? null,
+    lastError: storageError ?? lastJob?.lastError ?? null,
+    ingestionJobs: analysis.documentIngestionJobs.map((job) => ({
+      id: job.id,
+      uploadedDocumentId: job.uploadedDocumentId,
+      status: job.status,
+      attemptCount: job.attemptCount,
+      updatedAt: job.updatedAt.toISOString(),
+      lastError: job.lastError
+    }))
+  };
+}
+
 export async function rerunAnalysis(
   userId: string,
   analysisId: string,
@@ -2110,17 +2913,6 @@ export async function rerunAnalysis(
   if (initialAnalysis.kind === "COMPETITOR_REVIEW") {
     await refreshCompanyCheck(userId, analysisId);
   }
-  if (mode === "reextract_document") {
-    analysisLogger.info("Starting stored document reextraction refresh.", {
-      userId,
-      editalId: analysisId,
-      analysisId,
-      documentCount: initialAnalysis.uploadedDocuments.length
-    });
-
-    await refreshStoredDocumentExtractions(initialAnalysis.uploadedDocuments);
-  }
-
   let analysis = await prisma.analysis.findFirstOrThrow({
     where: {
       id: analysisId,
@@ -2131,6 +2923,7 @@ export async function rerunAnalysis(
 
   const frozen = await ensureFrozenParsedDocument({
     analysisId,
+    userId,
     analysis,
     mode
   });
@@ -2151,20 +2944,25 @@ export async function rerunAnalysis(
     });
   }
 
-  const editalText = frozen?.parsedDocument
-    ? [
-        getParsedFieldDisplay(frozen.parsedDocument, "main_object"),
-        ...Object.values(frozen.parsedDocument.fields).map((field) => field?.sourceTextSnippet ?? ""),
-        ...Object.values(frozen.parsedDocument.requirements)
-          .flat()
-          .map((requirement) => requirement.sourceTextSnippet)
-      ]
-        .filter(Boolean)
-        .join("\n")
-    : analysis.uploadedDocuments
-    .filter((document) => document.bucket === "EDITAL")
-    .map((document) => document.extractedText)
-    .filter((text): text is string => Boolean(text))
+  if (!frozen?.parsedDocument) {
+    throwDocumentPipelineError({
+      status: "DOCUMENT_URL_MISSING",
+      message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
+      details: {
+        analysisId,
+        reason: "structured_parse_missing_after_document_gate"
+      }
+    });
+  }
+
+  const editalText = [
+    getParsedFieldDisplay(frozen.parsedDocument, "main_object"),
+    ...Object.values(frozen.parsedDocument.fields).map((field) => field?.sourceTextSnippet ?? ""),
+    ...Object.values(frozen.parsedDocument.requirements)
+      .flat()
+      .map((requirement) => requirement.sourceTextSnippet)
+  ]
+    .filter(Boolean)
     .join("\n");
   const termText = analysis.uploadedDocuments
     .filter((document) => document.bucket === "TERMO_REFERENCIA")
@@ -2172,64 +2970,6 @@ export async function rerunAnalysis(
     .filter((text): text is string => Boolean(text))
     .join("\n");
   const referenceText = [editalText, termText].filter(Boolean).join("\n");
-
-  if (analysis.kind === "OPPORTUNITY_SCOUT" && referenceText && !frozen?.parsedDocument) {
-    const mergedMetadata = mergeOpportunityMetadataWithExisting({
-      caseName: analysis.caseName,
-      agency: analysis.agency,
-      editalNumber: analysis.editalNumber,
-      sessionDate: analysis.sessionDate,
-      notes: analysis.notes,
-      editalText,
-      termText,
-      fileNames: analysis.uploadedDocuments.map((document) => document.originalName)
-    });
-
-    const metadataUpdate: Prisma.AnalysisUpdateInput = {};
-
-    if (mergedMetadata.caseName !== analysis.caseName) {
-      metadataUpdate.caseName = mergedMetadata.caseName;
-    }
-
-    if (mergedMetadata.agency !== analysis.agency) {
-      metadataUpdate.agency = mergedMetadata.agency;
-    }
-
-    if (mergedMetadata.editalNumber !== analysis.editalNumber) {
-      metadataUpdate.editalNumber = mergedMetadata.editalNumber;
-    }
-
-    if (mergedMetadata.sessionDate.getTime() !== analysis.sessionDate.getTime()) {
-      metadataUpdate.sessionDate = mergedMetadata.sessionDate;
-    }
-
-    if (Object.keys(metadataUpdate).length > 0) {
-      analysisLogger.info("Refreshing opportunity metadata during rerun.", {
-        analysisId,
-        previousCaseName: analysis.caseName,
-        nextCaseName: mergedMetadata.caseName,
-        previousAgency: analysis.agency,
-        nextAgency: mergedMetadata.agency,
-        previousEditalNumber: analysis.editalNumber,
-        nextEditalNumber: mergedMetadata.editalNumber
-      });
-
-      await prisma.analysis.update({
-        where: {
-          id: analysisId
-        },
-        data: metadataUpdate
-      });
-
-      analysis = await prisma.analysis.findFirstOrThrow({
-        where: {
-          id: analysisId,
-          userId
-        },
-        include: rerunAnalysisInclude
-      });
-    }
-  }
 
   analysisLogger.info("Starting analysis interpretation pipeline.", {
     userId,
@@ -2345,18 +3085,26 @@ export async function rerunAnalysis(
   let status: AnalysisStatus;
 
   if (freshAnalysis.kind === "OPPORTUNITY_SCOUT") {
-    const opportunityResult =
-      frozen?.parsedDocument
-        ? await runDecisionLlm({
-            analysisId,
-            parsedDocument: frozen.parsedDocument,
-            requirements: freshAnalysis.extractedRequirements
-          })
-        : await opportunityAssessmentService.assess({
-            editalText,
-            termText,
-            requirements: freshAnalysis.extractedRequirements
-          });
+    logEditalPipelineCheckpoint({
+      analysisId,
+      documentId: frozen.record?.uploadedDocumentId ?? null,
+      businessIntelligenceStarted: true,
+      message: "Starting commercial decision from structured extraction."
+    });
+
+    const opportunityResult = await runDecisionLlm({
+      analysisId,
+      parsedDocument: frozen.parsedDocument,
+      requirements: freshAnalysis.extractedRequirements
+    });
+
+    logEditalPipelineCheckpoint({
+      analysisId,
+      documentId: frozen.record?.uploadedDocumentId ?? null,
+      businessIntelligenceStarted: true,
+      businessIntelligenceSucceeded: true,
+      message: "Commercial decision from structured extraction succeeded."
+    });
 
     if (frozen?.record) {
       const startedAt = new Date();
@@ -2570,7 +3318,7 @@ function resolveOpportunityOutcome(input: {
   evaluations: Array<{
     status: "COMPLIANT" | "PARTIALLY_COMPLIANT" | "NON_COMPLIANT" | "MANUAL_REVIEW";
   }>;
-  opportunityResult: Awaited<ReturnType<typeof opportunityAssessmentService.assess>>;
+  opportunityResult: Awaited<ReturnType<typeof runDecisionLlm>>;
   referenceText: string;
 }) {
   const nonCompliantCount = input.hasQualificationUploads
@@ -2587,9 +3335,7 @@ function resolveOpportunityOutcome(input: {
   const lowObjectClarity =
     input.opportunityResult.objectDiagnostics.readabilityLevel === "LOW" || objectClarityScore < 42;
   const mediumObjectClarity =
-    !lowObjectClarity &&
-    (input.opportunityResult.objectDiagnostics.readabilityLevel === "MEDIUM" ||
-      objectClarityScore < 58);
+    !lowObjectClarity && objectClarityScore < 58;
 
   const overallRisk =
     !hasSourceText && !hasRequirements
@@ -3034,4 +3780,3 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
 
   return analysis;
 }
-

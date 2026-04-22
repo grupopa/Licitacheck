@@ -16,6 +16,12 @@ describe("structured extraction parsers", () => {
     ]);
   });
 
+  it("parses edital hour notation without explicit minutes", () => {
+    const dates = parsePortugueseDates("DATA DA SESSÃO PÚBLICA Dia 09/03/2026 às 09h");
+
+    expect(dates[0]?.normalized).toBe("2026-03-09 09:00");
+  });
+
   it("parses BRL money and simple written amounts", () => {
     expect(parseMoneyValues("Valor total estimado: R$ 25.000,00")[0]?.numeric).toBe(25000);
     expect(parseMoneyValues("valor estimado de vinte e cinco mil reais")[0]?.numeric).toBe(25000);

@@ -30,6 +30,19 @@ import {
   ingestDocumentFromBuffer,
   rerunAnalysis
 } from "@/server/services/analysis-service";
+import {
+  detectDocumentFormat,
+  isKnownPublicEditalPageUrl
+} from "@/server/services/analysis/document-source-gate";
+import {
+  choosePrimaryPncpAttachment,
+  persistPncpAttachments,
+  readPncpAttachmentCollection,
+  sanitizePncpAttachmentFileName,
+  updatePncpAttachmentDownloadState,
+  type PncpAttachmentCollection,
+  type PncpPersistedAttachment
+} from "@/server/services/radar/pncp-attachments-store";
 
 const radarLogger = logger.child({
   scope: "radar-opportunity-service"
@@ -366,6 +379,9 @@ export type RadarOpportunityDocumentLink = {
   title: string;
   type: string | null;
   url: string;
+  isPrimary?: boolean;
+  downloadStatus?: string;
+  storageKey?: string | null;
 };
 
 export type RadarOpportunityDetail = RadarOpportunity & {
@@ -2512,7 +2528,7 @@ async function prefetchRadarOpportunityDocuments(input: {
   const documents: RadarPrefetchedDocument[] = [];
 
   try {
-    for (const file of input.files.slice(0, input.maxDocuments)) {
+    for (const file of sortPncpFilesForEditalDiscovery(input.files).slice(0, input.maxDocuments)) {
       if (!file.url) {
         continue;
       }
@@ -2525,7 +2541,7 @@ async function prefetchRadarOpportunityDocuments(input: {
 
       const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, input.warnings);
       for (const flattened of flattenedFiles) {
-        const mimeType = inferMimeType(flattened.fileName, flattened.contentType);
+        const mimeType = inferMimeType(flattened.fileName, flattened.contentType, flattened.buffer);
         if (!isSupportedUploadMimeType(mimeType)) {
           continue;
         }
@@ -2667,7 +2683,26 @@ export async function importRadarOpportunity(input: {
   const warnings: string[] = [];
   const prefetched = readRadarPrefetchCache(control);
   const detail = prefetched?.detail ?? (await fetchRadarImportDetail(control, parsedControl, warnings));
-  const files = prefetched?.files ?? (await fetchRadarImportFiles(control, parsedControl, warnings));
+  const existingAttachmentCollection = await readPncpAttachmentCollection(control);
+  let files =
+    existingAttachmentCollection?.attachments.map(mapPersistedAttachmentToPncpFileReference) ??
+    prefetched?.files ??
+    (await fetchRadarImportFiles(control, parsedControl, warnings));
+
+  const attachmentCollection =
+    existingAttachmentCollection ??
+    (await persistPncpAttachments({
+      editalId: control,
+      files
+    }));
+
+  if (existingAttachmentCollection) {
+    radarLogger.info("attachmentsPersisted", {
+      editalId: control,
+      reusedPersistedAttachments: true,
+      attachmentsPersisted: existingAttachmentCollection.attachments.length
+    });
+  }
 
   if (prefetched) {
     warnings.push(...prefetched.warnings);
@@ -2693,7 +2728,22 @@ export async function importRadarOpportunity(input: {
     );
   }
 
-  const sourceReferences = buildSourceReferences(detail, files);
+  const primaryAttachment = choosePrimaryPncpAttachment(attachmentCollection);
+  radarLogger.info("primaryAttachmentChosen", {
+    editalId: control,
+    primaryAttachment: primaryAttachment
+      ? {
+          id: primaryAttachment.id,
+          originalName: primaryAttachment.originalName,
+          sanitizedName: primaryAttachment.sanitizedName,
+          documentUrl: primaryAttachment.downloadUrl,
+          priority: primaryAttachment.priority
+        }
+      : null
+  });
+  files = attachmentCollection.attachments.map(mapPersistedAttachmentToPncpFileReference);
+
+  const sourceReferences = buildSourceReferences(detail, files, attachmentCollection);
   const analysis = await createAnalysis(input.userId, {
     kind: "OPPORTUNITY_SCOUT",
     caseName,
@@ -2980,14 +3030,23 @@ async function processRadarImportDocumentsInBackground(input: {
   try {
     for (const prefetchedDocument of input.prefetched?.documents ?? []) {
       prefetchedSourceUrls.add(prefetchedDocument.sourceFile.url);
-      const mimeType = inferMimeType(prefetchedDocument.fileName, prefetchedDocument.contentType);
+      await updatePncpAttachmentDownloadState({
+        editalId: input.numeroControlePncp,
+        downloadUrl: prefetchedDocument.sourceFile.url,
+        status: "DOWNLOADING"
+      });
+      const mimeType = inferMimeType(
+        prefetchedDocument.fileName,
+        prefetchedDocument.contentType,
+        prefetchedDocument.buffer
+      );
 
       if (!isSupportedUploadMimeType(mimeType)) {
         continue;
       }
 
       try {
-        await ingestDocumentFromBuffer({
+        const created = await ingestDocumentFromBuffer({
           userId: input.userId,
           analysisId: input.analysisId,
           bucket: inferDocumentBucket(prefetchedDocument.sourceFile, prefetchedDocument.fileName),
@@ -2995,9 +3054,31 @@ async function processRadarImportDocumentsInBackground(input: {
           mimeType,
           buffer: prefetchedDocument.buffer
         });
+        await updatePncpAttachmentDownloadState({
+          editalId: input.numeroControlePncp,
+          downloadUrl: prefetchedDocument.sourceFile.url,
+          status: "DOWNLOADED",
+          storageKey: created.storagePath,
+          filePath: created.storagePath,
+          uploadedDocumentId: created.id,
+          mimeType: created.mimeType
+        });
+        radarLogger.info("documentLinkedToAnalysis", {
+          editalId: input.numeroControlePncp,
+          analysisId: input.analysisId,
+          documentUrl: prefetchedDocument.sourceFile.url,
+          uploadedDocumentId: created.id,
+          storageKey: created.storagePath
+        });
         importedFiles += 1;
       } catch (error) {
         warnings.push(`Arquivo ignorado por validação: ${prefetchedDocument.fileName}`);
+        await updatePncpAttachmentDownloadState({
+          editalId: input.numeroControlePncp,
+          downloadUrl: prefetchedDocument.sourceFile.url,
+          status: "FAILED",
+          error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
+        });
         radarLogger.warn("Prefetched radar file ingestion failed.", {
           analysisId: input.analysisId,
           fileName: prefetchedDocument.fileName,
@@ -3010,6 +3091,8 @@ async function processRadarImportDocumentsInBackground(input: {
       ? Math.max(0, radarImportMaxDocumentsWhenPrefetched - prefetchedSourceUrls.size)
       : maxDocumentsToDownload;
     const filesToDownload = input.files
+      .slice()
+      .sort((left, right) => scorePncpFileForEditalDiscovery(right) - scorePncpFileForEditalDiscovery(left))
       .filter((file) => !prefetchedSourceUrls.has(file.url))
       .slice(0, remainingDownloadLimit);
     const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-"));
@@ -3020,22 +3103,47 @@ async function processRadarImportDocumentsInBackground(input: {
           continue;
         }
 
+        radarLogger.info("downloadAttempted", {
+          editalId: input.numeroControlePncp,
+          analysisId: input.analysisId,
+          documentUrl: file.url,
+          originalName: file.titulo ?? null
+        });
+        await updatePncpAttachmentDownloadState({
+          editalId: input.numeroControlePncp,
+          downloadUrl: file.url,
+          status: "DOWNLOADING"
+        });
         const downloaded = await downloadPncpFile(file.url, file.titulo);
         if (!downloaded) {
           warnings.push(`Falha ao baixar arquivo: ${file.titulo ?? file.url}`);
+          await updatePncpAttachmentDownloadState({
+            editalId: input.numeroControlePncp,
+            downloadUrl: file.url,
+            status: "FAILED",
+            error: "download_returned_null"
+          });
           continue;
         }
+        radarLogger.info("downloadSucceeded", {
+          editalId: input.numeroControlePncp,
+          analysisId: input.analysisId,
+          documentUrl: file.url,
+          fileName: downloaded.fileName,
+          bytes: downloaded.buffer.byteLength,
+          contentType: downloaded.contentType
+        });
 
         const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, warnings);
         for (const flattened of flattenedFiles) {
-          const mimeType = inferMimeType(flattened.fileName, flattened.contentType);
+          const mimeType = inferMimeType(flattened.fileName, flattened.contentType, flattened.buffer);
 
           if (!isSupportedUploadMimeType(mimeType)) {
             continue;
           }
 
           try {
-            await ingestDocumentFromBuffer({
+            const created = await ingestDocumentFromBuffer({
               userId: input.userId,
               analysisId: input.analysisId,
               bucket: inferDocumentBucket(file, flattened.fileName),
@@ -3043,9 +3151,31 @@ async function processRadarImportDocumentsInBackground(input: {
               mimeType,
               buffer: flattened.buffer
             });
+            await updatePncpAttachmentDownloadState({
+              editalId: input.numeroControlePncp,
+              downloadUrl: file.url,
+              status: "DOWNLOADED",
+              storageKey: created.storagePath,
+              filePath: created.storagePath,
+              uploadedDocumentId: created.id,
+              mimeType: created.mimeType
+            });
+            radarLogger.info("documentLinkedToAnalysis", {
+              editalId: input.numeroControlePncp,
+              analysisId: input.analysisId,
+              documentUrl: file.url,
+              uploadedDocumentId: created.id,
+              storageKey: created.storagePath
+            });
             importedFiles += 1;
           } catch (error) {
             warnings.push(`Arquivo ignorado por validação: ${flattened.fileName}`);
+            await updatePncpAttachmentDownloadState({
+              editalId: input.numeroControlePncp,
+              downloadUrl: file.url,
+              status: "FAILED",
+              error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
+            });
             radarLogger.warn("Radar file ingestion failed.", {
               analysisId: input.analysisId,
               fileName: flattened.fileName,
@@ -3306,6 +3436,7 @@ function mapPurchaseDetailToRadarOpportunityDetail(
     items?: PncpPurchaseItem[];
     itemResultsByItemNumber?: Map<number, PncpPurchaseItemResult[]>;
     files?: PncpFileReference[];
+    attachmentCollection?: PncpAttachmentCollection | null;
     warnings?: string[];
   }
 ): RadarOpportunityDetail {
@@ -3330,8 +3461,34 @@ function mapPurchaseDetailToRadarOpportunityDetail(
       return left.itemNumber - right.itemNumber;
     });
 
+  const documents = options?.attachmentCollection
+    ? mapPersistedAttachmentsToDocumentLinks(options.attachmentCollection.attachments)
+    : mapPncpFilesToDocumentLinks(options?.files ?? []);
+
+  return {
+    ...base,
+    items,
+    summary: buildRadarDetailSummary(items),
+    documents,
+    warnings: [...new Set((options?.warnings ?? []).filter((warning) => warning.trim().length > 0))]
+  };
+}
+
+function mapPersistedAttachmentsToDocumentLinks(attachments: PncpPersistedAttachment[]) {
+  return attachments.map((attachment) => ({
+    title: attachment.originalName,
+    type: attachment.documentType,
+    url: attachment.downloadUrl,
+    isPrimary: attachment.isPrimary,
+    downloadStatus: attachment.downloadStatus,
+    storageKey: attachment.storageKey
+  }));
+}
+
+function mapPncpFilesToDocumentLinks(files: PncpFileReference[]) {
   const seenDocumentUrls = new Set<string>();
-  const documents = (options?.files ?? [])
+
+  return files
     .map((file) => mapPncpFileToDocumentLink(file))
     .filter((file): file is RadarOpportunityDocumentLink => file !== null)
     .filter((file) => {
@@ -3342,13 +3499,17 @@ function mapPurchaseDetailToRadarOpportunityDetail(
       seenDocumentUrls.add(file.url);
       return true;
     });
+}
 
+function mapPersistedAttachmentToPncpFileReference(
+  attachment: PncpPersistedAttachment
+): PncpFileReference {
   return {
-    ...base,
-    items,
-    summary: buildRadarDetailSummary(items),
-    documents,
-    warnings: [...new Set((options?.warnings ?? []).filter((warning) => warning.trim().length > 0))]
+    url: attachment.downloadUrl,
+    titulo: attachment.sanitizedName,
+    tipoDocumentoNome: attachment.documentType ?? undefined,
+    tipoDocumentoId: attachment.documentTypeId ?? undefined,
+    sequencialDocumento: Number(attachment.id.split(":").at(-1)) || undefined
   };
 }
 
@@ -3515,6 +3676,15 @@ export async function getRadarOpportunityByControl(
   }
 
   const [items, files] = await Promise.all([itemsPromise, filesPromise]);
+  radarLogger.info("attachmentsListedFromPortal", {
+    editalId: control,
+    attachmentsListedFromPortal: files.length,
+    urls: files.map((file) => file.url).slice(0, 20)
+  });
+  const attachmentCollection = await persistPncpAttachments({
+    editalId: control,
+    files
+  });
 
   if (items.length === 0) {
     warnings.push("Itens detalhados indisponiveis no PNCP neste momento.");
@@ -3562,6 +3732,7 @@ export async function getRadarOpportunityByControl(
     items,
     itemResultsByItemNumber,
     files,
+    attachmentCollection,
     warnings
   });
 
@@ -3763,11 +3934,26 @@ function pickSessionDate(detail: PncpPurchaseDetail): {
   };
 }
 
-function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileReference[]) {
-  const links: Array<{ label: string; url: string }> = [
+function buildSourceReferences(
+  detail: PncpPurchaseDetail,
+  files: PncpFileReference[],
+  attachmentCollection?: PncpAttachmentCollection | null
+) {
+  const pageUrl = buildPncpOpportunityUrl(detail.numeroControlePNCP);
+  const links: Array<{
+    label: string;
+    url: string;
+    type?: "page" | "document";
+    pageUrl?: string;
+    documentUrl?: string;
+    fileName?: string | null;
+    isPrimary?: boolean;
+  }> = [
     {
       label: "Portal oficial (PNCP)",
-      url: buildPncpOpportunityUrl(detail.numeroControlePNCP)
+      url: pageUrl,
+      type: "page",
+      pageUrl
     }
   ];
 
@@ -3789,16 +3975,26 @@ function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileRefere
     });
   }
 
+  const attachmentByUrl = new Map(
+    (attachmentCollection?.attachments ?? []).map((attachment) => [attachment.downloadUrl, attachment])
+  );
+
   for (const file of files.slice(0, maxDocumentsToDownload)) {
     const fileUrl = normalizeSafeExternalUrl(file.url);
 
     if (!fileUrl) {
       continue;
     }
+    const attachment = attachmentByUrl.get(fileUrl);
 
     links.push({
       label: `Arquivo da publicacao: ${file.titulo ?? `Documento ${file.sequencialDocumento ?? "-"}`}`,
-      url: fileUrl
+      url: fileUrl,
+      type: "document",
+      pageUrl,
+      documentUrl: fileUrl,
+      fileName: attachment?.sanitizedName ?? file.titulo ?? null,
+      isPrimary: attachment?.isPrimary ?? false
     });
   }
 
@@ -3808,6 +4004,15 @@ function buildSourceReferences(detail: PncpPurchaseDetail, files: PncpFileRefere
 async function downloadPncpFile(url: string, title?: string) {
   try {
     const trustedUrl = await assertTrustedDownloadUrl(url);
+
+    if (isKnownPublicEditalPageUrl(trustedUrl)) {
+      radarLogger.warn("PNCP page URL ignored as document download source.", {
+        pageUrl: trustedUrl,
+        title
+      });
+      return null;
+    }
+
     const response = await fetch(trustedUrl, {
       method: "GET",
       cache: "no-store",
@@ -3822,6 +4027,18 @@ async function downloadPncpFile(url: string, title?: string) {
     const contentType = response.headers.get("content-type");
     const contentDisposition = response.headers.get("content-disposition");
     const rawBuffer = await readResponseBufferWithLimit(response, maxRemoteDownloadBytes);
+    const detected = detectDocumentFormat(rawBuffer);
+
+    radarLogger.info("PNCP file download inspected.", {
+      documentUrl: trustedUrl,
+      httpStatus: response.status,
+      contentType,
+      contentLength: response.headers.get("content-length"),
+      fileSignature: detected.signatureAscii,
+      detectedFormat: detected.format,
+      detectedMimeType: detected.mimeType
+    });
+
     const fileName = sanitizeDownloadedFileName(
       parseFileNameFromContentDisposition(contentDisposition) ??
         normalizeSuggestedFileName(title) ??
@@ -3877,12 +4094,7 @@ function extractRadarQueryTokens(value: string | undefined) {
 }
 
 function sanitizeDownloadedFileName(value: string) {
-  const baseName = path
-    .basename(value)
-    .trim()
-    .replace(/[^\w.\- ]/g, "_")
-    .replace(/\s+/g, " ")
-    .slice(0, 140);
+  const baseName = sanitizePncpAttachmentFileName(value).slice(0, 140);
 
   return baseName || `${randomUUID()}.bin`;
 }
@@ -4296,6 +4508,15 @@ function inferDocumentBucket(file: PncpFileReference, fileName: string) {
     return "TERMO_REFERENCIA" as const;
   }
 
+  if (
+    merged.includes("estudo tecnico preliminar") ||
+    merged.includes("estudo tecnico") ||
+    merged.includes("etp") ||
+    merged.includes("ato autorizador")
+  ) {
+    return "TERMO_REFERENCIA" as const;
+  }
+
   if (merged.includes("edital") || file.tipoDocumentoId === 2) {
     return "EDITAL" as const;
   }
@@ -4303,7 +4524,61 @@ function inferDocumentBucket(file: PncpFileReference, fileName: string) {
   return "PROPOSTA_CATALOGO" as const;
 }
 
-function inferMimeType(fileName: string, contentType?: string | null) {
+function sortPncpFilesForEditalDiscovery(files: PncpFileReference[]) {
+  return files
+    .slice()
+    .sort((left, right) => scorePncpFileForEditalDiscovery(right) - scorePncpFileForEditalDiscovery(left));
+}
+
+function scorePncpFileForEditalDiscovery(file: PncpFileReference) {
+  const merged = [
+    file.tipoDocumentoNome,
+    file.titulo,
+    file.url,
+    file.sequencialDocumento,
+    file.tipoDocumentoId
+  ]
+    .map((value) => String(value ?? "").toLowerCase())
+    .join(" ");
+
+  let score = 0;
+
+  if (merged.includes("edital")) {
+    score += 100;
+  }
+
+  if (merged.includes("instrumento convocatorio") || merged.includes("aviso")) {
+    score += 40;
+  }
+
+  if (file.tipoDocumentoId === 2) {
+    score += 35;
+  }
+
+  if (merged.includes(".pdf")) {
+    score += 14;
+  }
+
+  if (merged.includes(".zip")) {
+    score += 10;
+  }
+
+  return score;
+}
+
+function inferMimeType(fileName: string, contentType?: string | null, buffer?: Buffer) {
+  if (buffer) {
+    const detected = detectDocumentFormat(buffer);
+
+    if (detected.format === "pdf") {
+      return "application/pdf";
+    }
+
+    if (detected.format === "text") {
+      return "text/plain";
+    }
+  }
+
   const normalizedContentType = contentType?.split(";")[0]?.trim().toLowerCase();
 
   if (normalizedContentType === "application/pdf" || normalizedContentType === "text/plain") {

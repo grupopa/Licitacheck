@@ -143,7 +143,7 @@ export type EditalStructuredAnalysisView = {
 };
 
 export type FinalDecisionV2View = {
-  decision: "PARTICIPAR" | "DESCARTAR";
+  decision: "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
   summary: string;
   favorPoints: string[];
   attentionPoints: string[];

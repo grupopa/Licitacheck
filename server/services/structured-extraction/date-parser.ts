@@ -16,10 +16,10 @@ const MONTHS: Record<string, string> = {
 };
 
 const NUMERIC_DATE_PATTERN =
-  /\b(?<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})(?:\s*(?:as|às|a partir de|,|-)?\s*(?<time>\d{1,2}(?::|h)\d{2})\s*h?)?/gi;
+  /\b(?<date>\d{1,2}[/-]\d{1,2}[/-]\d{2,4})(?:\s*(?:as|às|a partir de|,|-)?\s*(?<time>\d{1,2}(?:(?::|h)\d{2}|h)?)\s*h?)?/gi;
 
 const LONG_DATE_PATTERN =
-  /\b(?<day>\d{1,2})\s+de\s+(?<month>janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(?<year>\d{4})(?:\s*(?:as|às)?\s*(?<time>\d{1,2}(?::|h)\d{2})\s*h?)?/gi;
+  /\b(?<day>\d{1,2})\s+de\s+(?<month>janeiro|fevereiro|mar[cç]o|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s+de\s+(?<year>\d{4})(?:\s*(?:as|às)?\s*(?<time>\d{1,2}(?:(?::|h)\d{2}|h)?)\s*h?)?/gi;
 
 export type ParsedDateOccurrence = {
   raw: string;

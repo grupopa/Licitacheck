@@ -63,20 +63,8 @@ function getMonitoringWhatsappStatus(): IntegrationHealthStatus {
   };
 }
 
-export function isAiProviderConfigured(provider: "ollama" | "gemini" | "groq" | "openai") {
-  if (provider === "gemini") {
-    return hasValue(serverEnv.geminiApiKey);
-  }
-
-  if (provider === "groq") {
-    return hasValue(serverEnv.groqApiKey);
-  }
-
-  if (provider === "openai") {
-    return hasValue(serverEnv.openaiApiKey);
-  }
-
-  return hasValue(serverEnv.OLLAMA_BASE_URL);
+export function isAiProviderConfigured(provider: "openai") {
+  return provider === "openai" && hasValue(serverEnv.openaiApiKey);
 }
 
 export function getEmailIntegrationStatus(): IntegrationHealthStatus {
@@ -180,9 +168,6 @@ export function getIntegrationsHealthSnapshot() {
       whatsapp: getMonitoringWhatsappStatus()
     },
     providers: {
-      ollama: isAiProviderConfigured("ollama"),
-      gemini: isAiProviderConfigured("gemini"),
-      groq: isAiProviderConfigured("groq"),
       openai: isAiProviderConfigured("openai")
     },
     realProviders: {

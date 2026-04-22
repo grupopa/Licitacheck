@@ -194,7 +194,9 @@ function buildFinalDecision(input: {
       opportunity?.commercialRecommendation ??
       (decision === "PARTICIPAR"
         ? "Edital recomendado para participação com base na leitura comercial atual."
-        : "Edital não recomendado para participação nas condições atuais."),
+        : decision === "ANALISAR"
+          ? "Vale analisar antes de decidir. Confira os pontos pendentes no edital."
+          : "Edital não recomendado para participação nas condições atuais."),
     favorPoints: uniqueDecisionItems(
       [
         opportunity?.competitionSummary,
@@ -375,8 +377,8 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     if (missingDecisionData.length > 0) {
       finalDecision = {
         ...finalDecision,
-        decision: "DESCARTAR",
-        summary: `Decisão bloqueada por dados essenciais ausentes: ${missingDecisionData.join(", ")}.`,
+        decision: "ANALISAR",
+        summary: `Extração incompleta. Conferir edital antes da decisão final. Dados a validar: ${missingDecisionData.join(", ")}.`,
         attentionPoints: uniqueDecisionItems(
           [
             ...finalDecision.attentionPoints,

@@ -1,6 +1,13 @@
 import { normalizeSearchText } from "@/lib/text";
 
-const MONEY_PATTERN = /\b(?:r\$\s*)?(?<value>\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:,\d{2}))\b/gi;
+// Captura, em ordem de preferência:
+//  (a) números brasileiros com separador de milhar e centavos: 1.234.567,89
+//  (b) números brasileiros com apenas centavos: 15,50
+//  (c) números brasileiros com apenas separador de milhar: 1.234.567 (comum em editais de dispensa)
+//  (d) números longos puros quando precedidos por "R$": R$ 15000
+// A captura do grupo "rs" (R$) é usada pelo extrator para elevar a confiança.
+const MONEY_PATTERN =
+  /(?<rs>r\$\s*)?(?<value>\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,3}(?:\.\d{3})+|\d+,\d{2}|\d{3,})/gi;
 
 const SMALL_NUMBERS: Record<string, number> = {
   um: 1,
@@ -71,8 +78,18 @@ export function parseMoneyValues(text: string): ParsedMoney[] {
     if (!rawNumber) {
       continue;
     }
+    const hasCurrencyMarker = Boolean(match.groups?.rs);
+    const hasThousands = rawNumber.includes(".");
+    const hasCents = /,\d{2}$/.test(rawNumber);
+
+    // Número "puro" (ex.: "20250") só é aceito como dinheiro quando precedido por "R$".
+    // Isso evita capturar ano, CNPJ, CEP, número de processo ou quantidades.
+    if (!hasThousands && !hasCents && !hasCurrencyMarker) {
+      continue;
+    }
+
     const numeric = parseMoneyNumber(rawNumber);
-    if (numeric == null) {
+    if (numeric == null || numeric <= 0) {
       continue;
     }
     values.push({

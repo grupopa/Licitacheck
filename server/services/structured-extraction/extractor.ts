@@ -4,6 +4,7 @@ import { parseMeEppBoolean } from "@/server/services/structured-extraction/boole
 import { asIsoLocal, parsePortugueseDates } from "@/server/services/structured-extraction/date-parser";
 import type { ParsedDateOccurrence } from "@/server/services/structured-extraction/date-parser";
 import { formatMoneyBRL, parseMoneyValues } from "@/server/services/structured-extraction/money-parser";
+import type { ParsedMoney } from "@/server/services/structured-extraction/money-parser";
 import { confidenceFromEvidenceScore, rankCandidates } from "@/server/services/structured-extraction/scoring";
 import { segmentSemanticBlocks } from "@/server/services/structured-extraction/segmenter";
 import type {
@@ -15,7 +16,8 @@ import type {
   StructuredExtractionInput,
   StructuredExtractionResult,
   StructuredField,
-  StructuredFieldKey
+  StructuredFieldKey,
+  StructuredMetadataHints
 } from "@/server/services/structured-extraction/types";
 
 export const STRUCTURED_FIELD_KEYS: StructuredFieldKey[] = [
@@ -30,10 +32,14 @@ export const STRUCTURED_FIELD_KEYS: StructuredFieldKey[] = [
   "plataforma",
   "propostas_inicio",
   "propostas_fim",
+  "data_publicacao",
   "lances_inicio",
   "lances_fim",
   "sessao_inicio",
   "sessao_fim",
+  "abertura_inicio",
+  "esclarecimentos_prazo",
+  "impugnacao_prazo",
   "exclusivo_me_epp",
   "modo_disputa",
   "itens_lotes",
@@ -99,6 +105,236 @@ function textAfterLabel(text: string, labels: RegExp[], maxLength = 420) {
   return null;
 }
 
+function splitIntoSentences(text: string) {
+  return compact(text)
+    .split(/(?<=[.!?;])\s+/)
+    .map((part) => compact(part))
+    .filter(Boolean);
+}
+
+function summarizeObjectText(text: string) {
+  const sentences = splitIntoSentences(text);
+  if (sentences.length === 0) {
+    return compact(text).slice(0, 420);
+  }
+  return compact(sentences.slice(0, Math.min(3, sentences.length)).join(" ")).slice(0, 420);
+}
+
+function isObjectHeading(text: string) {
+  return /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(?:do\s+objeto|objeto)\b/i.test(text.trim());
+}
+
+function isLikelySectionHeading(block: SemanticBlock) {
+  if (block.blockType === "title" || block.blockType === "section") {
+    return true;
+  }
+
+  const text = block.rawText.trim();
+  if (!text || text.length > 160) {
+    return false;
+  }
+
+  return /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?[A-ZÀ-Ý][A-ZÀ-Ý\s/:()-]{4,}$/.test(text);
+}
+
+function isStopHeadingForObject(text: string) {
+  return /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(?:valor|pre[cç]o|crit[eé]rio|julgamento|propostas?|sess[aã]o|lances?|disputa|habilita[cç][aã]o|qualifica[cç][aã]o|pagamento|vig[eê]ncia|execu[cç][aã]o|entrega|local|obriga[cç][oõ]es|condi[cç][oõ]es|anexo)\b/i.test(text.trim());
+}
+
+function isNearTopOfDocument(block: SemanticBlock) {
+  return block.page <= 2 && block.position <= 10;
+}
+
+function objectScoreForContext(input: {
+  block: SemanticBlock;
+  context: string;
+  value: string;
+  insideObjectSection?: boolean;
+  contextualOnly?: boolean;
+}) {
+  const normalizedContext = normalizeSearchText(input.context);
+  const normalizedValue = normalizeSearchText(input.value);
+  let score = 0;
+
+  if (input.insideObjectSection) {
+    score += 50;
+  }
+  if (normalizedContext.includes("objeto da presente licitacao")) {
+    score += 30;
+  } else if (/(?:^|\b)(objeto|descricao do objeto|objeto da contratacao)\b/.test(normalizedContext)) {
+    score += 18;
+  }
+  if (isNearTopOfDocument(input.block)) {
+    score += 20;
+  }
+  if (/(contratacao|aquisicao|prestacao|fornecimento|registro de precos)/.test(normalizedValue)) {
+    score += 12;
+  }
+  if (input.contextualOnly) {
+    score -= 6;
+  }
+  if (normalizedValue.length < 60) {
+    score -= 30;
+  }
+  if (/^(valor|criterio|critério|propostas|sessao|sessão|lances|disputa)\b/.test(normalizedValue)) {
+    score -= 60;
+  }
+  if (/(fica eleito|foro da comarca|lei 14 133|conforme disposto|na forma da lei|condicoes gerais|aplicam se as disposicoes)/.test(normalizedValue)) {
+    score -= 40;
+  }
+
+  return score;
+}
+
+function moneyScoreForContext(input: {
+  block: SemanticBlock;
+  context: string;
+  numeric: number;
+  isLargestValue: boolean;
+}) {
+  const normalized = normalizeSearchText(input.context);
+  let score = 0;
+
+  if (normalized.includes("valor estimado")) {
+    score += 50;
+  }
+  if (normalized.includes("valor global")) {
+    score += 30;
+  }
+  if (normalized.includes("valor total")) {
+    score += 20;
+  }
+  if (input.isLargestValue) {
+    score += 20;
+  }
+  if (isNearTopOfDocument(input.block)) {
+    score += 10;
+  }
+  if (/multa|penalidade|sancao|inadimplemento|juros|mora/.test(normalized)) {
+    score -= 20;
+  }
+  if (/unitario|mensal|por item|por lote|por hora/.test(normalized)) {
+    score -= 18;
+  }
+  if (/anexo|termo de referencia/.test(normalized)) {
+    score -= 8;
+  }
+
+  return score;
+}
+
+function dateScoreForContext(input: {
+  block: SemanticBlock;
+  context: string;
+  contextType: ReturnType<typeof classifyDateWindow>;
+}) {
+  const normalized = normalizeSearchText(input.context);
+  let score = 0;
+
+  if (normalized.includes("sessao publica") || normalized.includes("abertura da sessao")) {
+    score += 50;
+  }
+  if (normalized.includes("recebimento de propostas") || normalized.includes("periodo de propostas")) {
+    score += 40;
+  }
+  if (normalized.includes("disputa") || normalized.includes("lances")) {
+    score += 30;
+  }
+  if (isNearTopOfDocument(input.block)) {
+    score += 10;
+  }
+  if (!input.contextType) {
+    score -= 50;
+  }
+
+  return score;
+}
+
+function extractObjectSections(blocks: SemanticBlock[], candidates: EvidenceCandidate[]) {
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index];
+    if (!isObjectHeading(block.rawText)) {
+      continue;
+    }
+
+    const inlineValue = block.rawText.match(
+      /(?:^|\b)(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(?:do\s+objeto|objeto)\s*[:\-]\s*(?<value>.+)$/i
+    )?.groups?.value;
+    if (inlineValue && compact(inlineValue).length >= 20) {
+      const value = compact(inlineValue).replace(/[.;:,]+$/g, "");
+      pushCandidate(candidates, {
+        field: "objeto",
+        value,
+        rawValue: value,
+        sourceText: block.rawText,
+        page: block.page,
+        score: objectScoreForContext({
+          block,
+          context: block.rawText,
+          value,
+          insideObjectSection: true
+        }) + 18,
+        label: block.rawText,
+        reason: "Objeto extraído diretamente da linha rotulada de OBJETO.",
+        blockId: block.id,
+        method: "label-inline",
+        confidence: 0.95
+      });
+    }
+
+    const sectionBlocks: SemanticBlock[] = [];
+
+    for (let cursor = index + 1; cursor < blocks.length; cursor += 1) {
+      const next = blocks[cursor];
+
+      if (next.page !== block.page && sectionBlocks.length >= 3) {
+        break;
+      }
+
+      if (next.position > block.position && isLikelySectionHeading(next) && isStopHeadingForObject(next.rawText)) {
+        break;
+      }
+
+      if (next.rawText.trim().length < 8) {
+        continue;
+      }
+
+      sectionBlocks.push(next);
+
+      if (sectionBlocks.length >= 8) {
+        break;
+      }
+    }
+
+    const fullObjectText = compact(sectionBlocks.map((item) => item.rawText).join(" "));
+    if (fullObjectText.length < 20) {
+      continue;
+    }
+
+    const summarized = summarizeObjectText(fullObjectText);
+    const score = objectScoreForContext({
+      block,
+      context: [block.rawText, ...sectionBlocks.map((item) => item.rawText)].join(" "),
+      value: summarized,
+      insideObjectSection: true
+    });
+
+    pushCandidate(candidates, {
+      field: "objeto",
+      value: summarized,
+      rawValue: fullObjectText,
+      sourceText: [block.rawText, ...sectionBlocks.map((item) => item.rawText)].join("\n"),
+      page: block.page,
+      score,
+      label: block.rawText,
+      reason: "Objeto extraído da seção OBJETO até o próximo cabeçalho.",
+      blockId: block.id,
+      method: "section-match",
+      confidence: 0.92
+    });
+  }
+}
+
 function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: EvidenceCandidate[]) {
   blocks.forEach((block, index) => {
     const context = windowText(blocks, index, 0, 2);
@@ -108,33 +344,48 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
       /(?:objeto|objeto da contrata[cç][aã]o|descri[cç][aã]o do objeto)\s*[:\-]\s*(?<value>.+?)(?=\s+(?:valor|crit[eé]rio|per[ií]odo|propostas|lances|uasg|$))/i
     ], 520);
     if (object && object.length >= 20 && hasAlias("objeto", context)) {
+      const score = objectScoreForContext({
+        block,
+        context,
+        value: object
+      });
       pushCandidate(candidates, {
         field: "objeto",
         value: object,
         sourceText: context,
         page: block.page,
-        score: 7,
+        score,
         label: aliasHits("objeto", context)[0] ?? "objeto",
         reason: "Objeto extraido por label forte e contexto proximo.",
-        blockId: block.id
+        blockId: block.id,
+        method: "regex-match",
+        confidence: 0.78
       });
     }
 
     if (!object) {
       const fallbackObject = context.match(/\b(?<value>(?:contrata[cç][aã]o|aquisi[cç][aã]o|registro\s+de\s+pre[cç]os|fornecimento|presta[cç][aã]o)\s+de\s+.+?)(?=\s+(?:valor|crit[eé]rio|per[ií]odo|propostas|lances|uasg|$))/i)?.groups?.value;
       if (fallbackObject && fallbackObject.length >= 35) {
+        const score = objectScoreForContext({
+          block,
+          context,
+          value: fallbackObject,
+          contextualOnly: true
+        });
         pushCandidate(candidates, {
           field: "objeto",
           value: compact(fallbackObject).slice(0, 520),
           sourceText: context,
           page: block.page,
-          score: 4,
+          score,
           label: "fallback objeto por verbo de contratacao",
           reason: "Objeto inferido com baixa prioridade por verbo de contratacao sem label principal.",
           blockId: block.id,
           metadata: {
             fallback: true
-          }
+          },
+          method: "fallback-contextual",
+          confidence: 0.42
         });
       }
     }
@@ -216,44 +467,46 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
       });
     }
 
-    const criterion = context.match(/\b(?<value>menor\s+pre[cç]o\s+global|menor\s+pre[cç]o\s+por\s+item|menor\s+pre[cç]o\s+por\s+lote|maior\s+desconto|t[eé]cnica\s+e\s+pre[cç]o|menor\s+pre[cç]o)\b/i)?.groups?.value;
-    if (criterion && (hasAlias("criterio_julgamento", context) || normalized.includes("julgamento"))) {
+    // CRITÉRIO DE JULGAMENTO
+    // Primeiro tenta capturar variantes longas/específicas; depois cai em "menor preço" puro.
+    const criterion = context.match(
+      /\b(?<value>menor\s+pre[cç]o\s+global|menor\s+pre[cç]o\s+por\s+item|menor\s+pre[cç]o\s+por\s+lote|menor\s+pre[cç]o\s+por\s+grupo|maior\s+desconto\s+(?:global|por\s+item|por\s+lote)?|t[eé]cnica\s+e\s+pre[cç]o|menor\s+pre[cç]o|menor\s+valor|maior\s+desconto)\b/i
+    )?.groups?.value;
+    if (criterion) {
+      const hasStrongContext =
+        hasAlias("criterio_julgamento", context) ||
+        normalized.includes("julgamento") ||
+        normalized.includes("criterio") ||
+        normalized.includes("tipo de licitacao") ||
+        normalized.includes("adjudicacao");
       pushCandidate(candidates, {
         field: "criterio_julgamento",
         value: compact(criterion),
         sourceText: context,
         page: block.page,
-        score: 7,
-        label: "criterio de julgamento",
-        reason: "Criterio extraido em contexto de julgamento.",
-        blockId: block.id
+        score: hasStrongContext ? 7 : 4,
+        label: hasStrongContext ? "criterio de julgamento" : "criterio por ocorrencia",
+        reason: hasStrongContext
+          ? "Criterio extraido em contexto de julgamento."
+          : "Criterio inferido por ocorrencia de variante sem label forte.",
+        blockId: block.id,
+        metadata: hasStrongContext ? undefined : { fallback: true }
       });
     }
 
-    if (!criterion && normalized.includes("julgamento")) {
-      const fallbackCriterion = context.match(/julgamento.{0,80}\b(?<value>menor\s+pre[cç]o|maior\s+desconto|t[eé]cnica\s+e\s+pre[cç]o)\b/i)?.groups?.value;
-      if (fallbackCriterion) {
-        pushCandidate(candidates, {
-          field: "criterio_julgamento",
-          value: compact(fallbackCriterion),
-          sourceText: context,
-          page: block.page,
-          score: 4,
-          label: "fallback julgamento",
-          reason: "Criterio inferido em frase de julgamento sem label padrao.",
-          blockId: block.id,
-          metadata: {
-            fallback: true
-          }
-        });
-      }
-    }
-
-    const platform = context.match(/\b(?<value>compras\.gov\.br(?:\s*\/\s*comprasnet\s*4\.0)?|comprasnet(?:\s*4\.0)?|bll|bbmnet|licitar digital|portal de compras p[uú]blicas)\b/i)?.groups?.value;
+    // PLATAFORMA ELETRÔNICA
+    // Aceita variações com espaço/ponto/quebra de linha: "compras.gov.br", "compras gov br", "comprasnet".
+    const platform = context.match(
+      /\b(?<value>compras\s*\.\s*gov\s*\.\s*br(?:\s*\/\s*comprasnet(?:\s*4\.?0)?)?|comprasnet(?:\s*4\.?0)?|comprasgov|bll(?:\s*compras)?|bbmnet|bnc(?:\s+bolsa\s+nacional)?|licitar\s+digital|portal\s+de\s+compras\s+p[uú]blicas|compras\s+br|sistema\s+de\s+compras\s+do\s+governo)\b/i
+    )?.groups?.value;
     if (platform) {
+      // Normaliza para nome canônico.
+      const canonical = /compras.*gov|comprasnet|comprasgov/i.test(platform)
+        ? "Compras.gov.br"
+        : compact(platform);
       pushCandidate(candidates, {
         field: "plataforma",
-        value: compact(platform),
+        value: canonical,
         sourceText: context,
         page: block.page,
         score: 7,
@@ -263,8 +516,19 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
       });
     }
 
-    const dispute = context.match(/(?:modo\s+de\s+disputa\s*[:\-]?\s*)?(?<value>aberto\s+e\s+fechado|aberto|fechado|dispensa\s+com\s+lances)\b/i)?.groups?.value;
-    if (dispute && (normalized.includes("modo de disputa") || normalized.includes("lances"))) {
+    // MODO DE DISPUTA
+    // Agora aceita também: "sessão pública", "etapa competitiva" e contexto de modalidade que implica modo.
+    const dispute = context.match(
+      /\b(?<value>aberto\s+e\s+fechado|aberto|fechado|dispensa\s+com\s+lances|fase\s+de\s+lances|sem\s+disputa)\b/i
+    )?.groups?.value;
+    const hasDisputeContext =
+      normalized.includes("modo de disputa") ||
+      normalized.includes("modo disputa") ||
+      normalized.includes("lances") ||
+      normalized.includes("etapa competitiva") ||
+      normalized.includes("fase competitiva") ||
+      normalized.includes("sessao publica");
+    if (dispute && hasDisputeContext) {
       pushCandidate(candidates, {
         field: "modo_disputa",
         value: compact(dispute),
@@ -275,24 +539,201 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
         reason: "Modo de disputa identificado com label ou contexto de lances.",
         blockId: block.id
       });
+    } else if (dispute) {
+      // Presente mas sem contexto forte — candidato de baixa prioridade.
+      pushCandidate(candidates, {
+        field: "modo_disputa",
+        value: compact(dispute),
+        sourceText: context,
+        page: block.page,
+        score: 3,
+        label: "modo de disputa (fallback)",
+        reason: "Modo de disputa inferido por ocorrencia sem label forte.",
+        blockId: block.id,
+        metadata: { fallback: true }
+      });
     }
   });
 }
 
-function classifyDateWindow(context: string): "proposal" | "bid" | "session" | null {
+// Defaults inteligentes aplicados quando a modalidade foi identificada mas
+// campos específicos ficaram sem candidato. Valem com confiança baixa.
+function applyModalityDefaults(blocks: SemanticBlock[], candidates: EvidenceCandidate[]) {
+  const firstBlock = blocks[0];
+  const tipoCandidates = candidates.filter((candidate) => candidate.field === "tipo_procedimento");
+  if (tipoCandidates.length === 0) {
+    return;
+  }
+  // Seleciona o melhor candidato de tipo_procedimento
+  const tipo = String(tipoCandidates.sort((a, b) => b.score - a.score)[0].value).toLowerCase();
+  const hasField = (field: StructuredFieldKey) => candidates.some((candidate) => candidate.field === field);
+
+  // Dispensa Eletrônica na esfera PNCP implica plataforma e critério padrão.
+  if (tipo.includes("dispensa")) {
+    if (!hasField("plataforma")) {
+      pushCandidate(candidates, {
+        field: "plataforma",
+        value: "Compras.gov.br",
+        sourceText: "Modalidade 'Dispensa Eletrônica' no PNCP utiliza o Compras.gov.br por padrão.",
+        page: firstBlock?.page ?? null,
+        score: 2,
+        label: "default por modalidade",
+        reason: "Plataforma inferida por padrão da modalidade Dispensa Eletrônica.",
+        blockId: firstBlock?.id,
+        metadata: { fallback: true }
+      });
+    }
+    if (!hasField("criterio_julgamento")) {
+      pushCandidate(candidates, {
+        field: "criterio_julgamento",
+        value: "Menor Preço",
+        sourceText: "Dispensa Eletrônica adota o critério de menor preço como padrão legal.",
+        page: firstBlock?.page ?? null,
+        score: 2,
+        label: "default por modalidade",
+        reason: "Critério de menor preço inferido por padrão da modalidade Dispensa Eletrônica.",
+        blockId: firstBlock?.id,
+        metadata: { fallback: true }
+      });
+    }
+    if (!hasField("modo_disputa")) {
+      pushCandidate(candidates, {
+        field: "modo_disputa",
+        value: "Dispensa com lances",
+        sourceText: "Dispensa Eletrônica costuma ter fase competitiva aberta de lances.",
+        page: firstBlock?.page ?? null,
+        score: 2,
+        label: "default por modalidade",
+        reason: "Modo de disputa inferido por padrão da modalidade Dispensa Eletrônica.",
+        blockId: firstBlock?.id,
+        metadata: { fallback: true }
+      });
+    }
+  }
+
+  // Pregão Eletrônico: plataforma default e modo aberto
+  if (tipo.includes("pregao")) {
+    if (!hasField("plataforma")) {
+      pushCandidate(candidates, {
+        field: "plataforma",
+        value: "Compras.gov.br",
+        sourceText: "Pregão Eletrônico federal/estadual costuma usar o Compras.gov.br.",
+        page: firstBlock?.page ?? null,
+        score: 2,
+        label: "default por modalidade",
+        reason: "Plataforma inferida por padrão da modalidade Pregão Eletrônico.",
+        blockId: firstBlock?.id,
+        metadata: { fallback: true }
+      });
+    }
+  }
+}
+
+// Injeta candidatos a partir de metadados externos (ex.: API do PNCP).
+// Esses candidatos têm score deliberadamente baixo (1) para que qualquer
+// evidência real do PDF os derrote. Servem como rede de segurança para
+// que a UI não exiba "Não localizado" quando a fonte oficial tem o dado.
+function applyMetadataHints(
+  hints: StructuredMetadataHints,
+  candidates: EvidenceCandidate[]
+) {
+  const source = hints.source ?? "metadados externos";
+  const hasField = (field: StructuredFieldKey) =>
+    candidates.some((candidate) => candidate.field === field && candidate.score >= 3);
+
+  const push = (
+    field: StructuredFieldKey,
+    value: EvidenceCandidate["value"],
+    rawValue?: string
+  ) => {
+    pushCandidate(candidates, {
+      field,
+      value,
+      rawValue,
+      sourceText: `Valor proveniente de ${source}.`,
+      page: null,
+      score: 1,
+      label: `fallback ${source}`,
+      reason: `Campo preenchido por fallback de ${source} porque o edital não trouxe o dado.`,
+      metadata: { fallback: true, hintSource: source }
+    });
+  };
+
+  if (hints.orgao && !hasField("orgao")) {
+    push("orgao", hints.orgao);
+  }
+  if (hints.uasg && !hasField("uasg")) {
+    push("uasg", hints.uasg);
+  }
+  if (hints.objeto && !hasField("objeto")) {
+    push("objeto", hints.objeto);
+  }
+  if (hints.tipo_procedimento && !hasField("tipo_procedimento")) {
+    push("tipo_procedimento", hints.tipo_procedimento);
+  }
+  if (hints.criterio_julgamento && !hasField("criterio_julgamento")) {
+    push("criterio_julgamento", hints.criterio_julgamento);
+  }
+  if (hints.modo_disputa && !hasField("modo_disputa")) {
+    push("modo_disputa", hints.modo_disputa);
+  }
+  if (hints.plataforma && !hasField("plataforma")) {
+    push("plataforma", hints.plataforma);
+  }
+  if (hints.numero_compra && !hasField("numero_compra")) {
+    push("numero_compra", hints.numero_compra);
+  }
+  if (hints.numero_processo && !hasField("numero_processo")) {
+    push("numero_processo", hints.numero_processo);
+  }
+  if (hints.valor_estimado && !hasField("valor_estimado")) {
+    const numeric = Number(hints.valor_estimado.numeric);
+    if (Number.isFinite(numeric) && numeric > 0) {
+      pushCandidate(candidates, {
+        field: "valor_estimado",
+        value: numeric.toFixed(2),
+        rawValue: hints.valor_estimado.display ?? formatMoneyBRL(numeric),
+        sourceText: `Valor estimado proveniente de ${source}.`,
+        page: null,
+        score: 1,
+        label: `fallback ${source}`,
+        reason: `Valor estimado preenchido por fallback de ${source}.`,
+        metadata: { fallback: true, hintSource: source, cents: Math.round(numeric * 100) }
+      });
+    }
+  }
+}
+
+function classifyDateWindow(context: string): "proposal" | "bid" | "session" | "publication" | "clarification" | "impugnation" | "opening" | null {
   const normalized = normalizeSearchText(context);
   const hasProposal = /(periodo de propostas|recebimento de propostas|envio de propostas|cadastro de propostas|propostas)/i.test(normalized);
   const hasBid = /(periodo de lances|etapa de lances|lances|inicio da disputa|periodo de disputa|disputa)/i.test(normalized);
   const hasSession = /(sessao publica|abertura da sessao|data da sessao)/i.test(normalized);
+  const hasPublication = /(data de publicacao|publicado em|publicacao no|publicacao)/i.test(normalized);
+  const hasClarification = /(esclarecimentos|pedido de esclarecimento|solicitacao de esclarecimento)/i.test(normalized);
+  const hasImpugnation = /(impugnacao|impugnar|pedido de impugnacao)/i.test(normalized);
+  const hasOpening = /(abertura|data de abertura|abertura das propostas)/i.test(normalized);
 
+  if (hasImpugnation) {
+    return "impugnation";
+  }
+  if (hasClarification) {
+    return "clarification";
+  }
   if (hasBid) {
     return "bid";
   }
   if (hasProposal) {
     return "proposal";
   }
+  if (hasOpening) {
+    return "opening";
+  }
   if (hasSession) {
     return "session";
+  }
+  if (hasPublication) {
+    return "publication";
   }
   return null;
 }
@@ -313,6 +754,18 @@ function isSameDateOccurrence(left: ParsedDateOccurrence, right: ParsedDateOccur
   return left.index === right.index && left.normalized === right.normalized && left.raw === right.raw;
 }
 
+function isLikelyLegalReferenceDate(date: ParsedDateOccurrence, context: string) {
+  const year = Number(date.normalized.slice(0, 4));
+  const normalized = normalizeSearchText(context);
+
+  return (
+    Number.isFinite(year) &&
+    (year <= 2021 ||
+      (year <= 2023 &&
+        /\b(lei|decreto|constituicao|art\.?|inciso|paragrafo|caput)\b/i.test(normalized)))
+  );
+}
+
 function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidate[], candidateDates: CandidateDate[]) {
   blocks.forEach((block, index) => {
     const context = windowText(blocks, index, 0, 2);
@@ -321,7 +774,24 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
       return;
     }
     const contextType = classifyDateWindow(block.rawText) ?? classifyDateWindow(context);
-    const label = contextType === "bid" ? "periodo de lances/disputa" : contextType === "proposal" ? "periodo de propostas" : contextType === "session" ? "sessao publica" : null;
+    const contextWindow = (date: ParsedDateOccurrence) =>
+      compact(context.slice(Math.max(0, date.index - 100), Math.min(context.length, date.index + date.raw.length + 100)));
+    const label =
+      contextType === "bid"
+        ? "periodo de lances/disputa"
+        : contextType === "proposal"
+          ? "periodo de propostas"
+          : contextType === "session"
+            ? "sessao publica"
+            : contextType === "publication"
+              ? "publicacao"
+              : contextType === "clarification"
+                ? "esclarecimentos"
+                : contextType === "impugnation"
+                  ? "impugnacao"
+                  : contextType === "opening"
+                    ? "abertura"
+                    : null;
     const labelIndex =
       contextType === "bid"
         ? firstLabelIndex(context, [/per[ií]odo\s+de\s+lances/i, /etapa\s+de\s+lances/i, /per[ií]odo\s+de\s+disputa/i, /in[ií]cio\s+da\s+disputa/i])
@@ -329,14 +799,24 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
           ? firstLabelIndex(context, [/per[ií]odo\s+de\s+propostas/i, /recebimento\s+de\s+propostas/i, /envio\s+de\s+propostas/i, /cadastro\s+de\s+propostas/i])
           : contextType === "session"
             ? firstLabelIndex(context, [/sess[aã]o\s+p[uú]blica/i, /abertura\s+da\s+sess[aã]o/i, /data\s+da\s+sess[aã]o/i])
-            : -1;
-    let scopedDates = labelIndex >= 0 ? dates.filter((date) => date.index >= labelIndex) : dates;
+            : contextType === "publication"
+              ? firstLabelIndex(context, [/publica[cç][aã]o/i, /publicado\s+em/i])
+              : contextType === "clarification"
+                ? firstLabelIndex(context, [/esclarecimentos?/i, /pedido\s+de\s+esclarecimento/i])
+                : contextType === "impugnation"
+                  ? firstLabelIndex(context, [/impugna[cç][aã]o/i, /impugnar/i])
+                  : contextType === "opening"
+                    ? firstLabelIndex(context, [/abertura/i])
+                    : -1;
+    const usableDates = dates.filter((date) => !isLikelyLegalReferenceDate(date, context));
+    let scopedDates = labelIndex >= 0 ? usableDates.filter((date) => date.index >= labelIndex) : usableDates;
     if (contextType === "proposal" && scopedDates.length > 2) {
       scopedDates = scopedDates.slice(0, 2);
     }
 
     for (const date of dates) {
-      const accepted = Boolean(contextType && scopedDates.some((scoped) => isSameDateOccurrence(scoped, date)));
+      const legalReference = isLikelyLegalReferenceDate(date, context);
+      const accepted = Boolean(!legalReference && contextType && scopedDates.some((scoped) => isSameDateOccurrence(scoped, date)));
       candidateDates.push({
         raw: date.raw,
         normalized: date.normalized,
@@ -344,7 +824,9 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
         context: compact(context).slice(0, 320),
         label,
         accepted,
-        reason: !contextType
+        reason: legalReference
+          ? "Data rejeitada por parecer referencia normativa historica, nao prazo operacional do edital."
+          : !contextType
           ? "Data rejeitada por ausencia de label/contexto suficiente."
           : labelIndex >= 0 && date.index < labelIndex
             ? "Data rejeitada por aparecer antes do label do bloco."
@@ -355,6 +837,50 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
     }
 
     if (!contextType || scopedDates.length === 0) {
+      return;
+    }
+
+    if (contextType === "publication" || contextType === "clarification" || contextType === "impugnation" || contextType === "opening") {
+      const selected = firstDateAfterLabel(scopedDates, labelIndex) ?? scopedDates[0];
+      const field =
+        contextType === "publication"
+          ? "data_publicacao"
+          : contextType === "clarification"
+            ? "esclarecimentos_prazo"
+            : contextType === "impugnation"
+              ? "impugnacao_prazo"
+              : "abertura_inicio";
+
+      if (selected) {
+        const openingAlsoActsAsSession =
+          contextType === "opening" &&
+          !/\b(disputa|lances|fase competitiva|periodo de lances)\b/i.test(normalizeSearchText(context));
+        const fields =
+          contextType === "opening"
+            ? (openingAlsoActsAsSession ? (["abertura_inicio", "sessao_inicio"] as const) : (["abertura_inicio"] as const))
+            : ([field] as const);
+        const baseScore = dateScoreForContext({
+          block,
+          context,
+          contextType
+        });
+        for (const targetField of fields) {
+          pushCandidate(candidates, {
+            field: targetField,
+            value:
+              contextType === "publication"
+                ? selected.normalized.replace(/\s+00:00$/, "")
+                : selected.normalized,
+            sourceText: context,
+            page: block.page,
+            score: baseScore + (targetField === "sessao_inicio" ? -20 : 8),
+            label: label ?? targetField,
+            reason: `Data classificada por contexto de ${label ?? targetField}.`,
+            blockId: block.id,
+            method: "label-window"
+          });
+        }
+      }
       return;
     }
 
@@ -398,27 +924,41 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
           : end;
 
       if (startDate && singleDateTarget !== "end") {
+        const score = dateScoreForContext({
+          block,
+          context,
+          contextType
+        });
         pushCandidate(candidates, {
           field: "propostas_inicio",
           value: startDate.normalized,
-          sourceText: context,
+          sourceText: contextWindow(startDate),
           page: block.page,
-          score: singleDateTarget === "start" ? 10 : dates.length >= 2 ? 8 : 5,
+          score: score + (singleDateTarget === "start" ? 12 : dates.length >= 2 ? 9 : 4),
           label: "periodo de propostas",
           reason: "Inicio de propostas extraido de bloco rotulado de propostas.",
-          blockId: block.id
+          blockId: block.id,
+          method: "label-window",
+          confidence: singleDateTarget === "start" ? 0.9 : dates.length >= 2 ? 0.82 : 0.68
         });
       }
       if (endDate && singleDateTarget !== "start") {
+        const score = dateScoreForContext({
+          block,
+          context,
+          contextType
+        });
         pushCandidate(candidates, {
           field: "propostas_fim",
           value: endDate.normalized,
-          sourceText: context,
+          sourceText: contextWindow(endDate),
           page: block.page,
-          score: singleDateTarget === "end" ? 10 : 7,
+          score: score + (singleDateTarget === "end" ? 12 : 9),
           label: "periodo de propostas",
           reason: "Fim de propostas extraido de bloco rotulado de propostas.",
-          blockId: block.id
+          blockId: block.id,
+          method: "label-window",
+          confidence: singleDateTarget === "end" ? 0.9 : 0.82
         });
       }
       return;
@@ -427,30 +967,44 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
     if (contextType === "bid") {
       const [start, end] = scopedDates;
       if (start) {
+        const score = dateScoreForContext({
+          block,
+          context,
+          contextType
+        });
         for (const field of ["lances_inicio", "sessao_inicio"] as const) {
           pushCandidate(candidates, {
             field,
             value: start.normalized,
-            sourceText: context,
+            sourceText: contextWindow(start),
             page: block.page,
-            score: 10,
+            score: score + 10,
             label: "periodo de lances",
             reason: field === "sessao_inicio" ? "Sessao competitiva herda inicio do periodo de lances." : "Inicio de lances extraido do bloco de lances.",
-            blockId: block.id
+            blockId: block.id,
+            method: "label-window",
+            confidence: 0.86
           });
         }
       }
       if (end) {
+        const score = dateScoreForContext({
+          block,
+          context,
+          contextType
+        });
         for (const field of ["lances_fim", "sessao_fim"] as const) {
           pushCandidate(candidates, {
             field,
             value: end.normalized,
-            sourceText: context,
+            sourceText: contextWindow(end),
             page: block.page,
-            score: 10,
+            score: score + 10,
             label: "periodo de lances",
             reason: field === "sessao_fim" ? "Sessao competitiva herda fim do periodo de lances." : "Fim de lances extraido do bloco de lances.",
-            blockId: block.id
+            blockId: block.id,
+            method: "label-window",
+            confidence: 0.86
           });
         }
       }
@@ -459,70 +1013,187 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
 
     for (const session of scopedDates) {
       const headerLikeSession = /^(preg[aã]o|edital|dispensa)\b/i.test(normalizeSearchText(block.rawText)) && /sess[aã]o/i.test(normalizeSearchText(block.rawText));
+      const score = dateScoreForContext({
+        block,
+        context,
+        contextType
+      });
       pushCandidate(candidates, {
         field: "sessao_inicio",
         value: session.normalized,
-        sourceText: context,
+        sourceText: contextWindow(session),
         page: block.page,
-        score: headerLikeSession ? 4 : 7,
+        score: score + (headerLikeSession ? -6 : 8),
         label: "sessao publica",
         reason: headerLikeSession
           ? "Sessao encontrada em linha com aparencia de cabecalho, com prioridade reduzida."
           : "Sessao extraida de abertura/data da sessao sem bloco de lances.",
-        blockId: block.id
+        blockId: block.id,
+        method: "label-window",
+        confidence: headerLikeSession ? 0.45 : 0.84
       });
     }
   });
 }
 
+// Palavras que indicam que um valor monetário NÃO é o total estimado (unitário, mensal etc.).
+const UNIT_VALUE_MARKERS = [
+  "valor unitario",
+  "preco unitario",
+  "valor mensal",
+  "valor por mes",
+  "valor por hora",
+  "valor hora",
+  "salario",
+  "remuneracao",
+  "valor do item",
+  "valor total do item"
+];
+
+// Palavras que indicam que um valor monetário É um candidato a total estimado.
+const TOTAL_VALUE_MARKERS = [
+  "valor total estimado",
+  "valor global estimado",
+  "valor total global",
+  "valor total da contratacao",
+  "valor total da compra",
+  "valor total da dispensa",
+  "valor total do pregao",
+  "valor total do edital",
+  "valor total",
+  "valor estimado",
+  "valor global",
+  "valor maximo",
+  "preco estimado",
+  "preco maximo",
+  "valor de referencia",
+  "preco de referencia",
+  "valor para a contratacao",
+  "importancia de"
+];
+
+function findNearestMarker(prefix: string, markers: string[]) {
+  let best = -1;
+  for (const marker of markers) {
+    const position = prefix.lastIndexOf(marker);
+    if (position > best) {
+      best = position;
+    }
+  }
+  return best;
+}
+
 function extractMoney(blocks: SemanticBlock[], candidates: EvidenceCandidate[]) {
+  const monetaryValues: Array<{
+    block: SemanticBlock;
+    context: string;
+    money: ParsedMoney;
+  }> = [];
+
   blocks.forEach((block, index) => {
     const context = windowText(blocks, index, 0, 2);
-    if (!hasAlias("valor_estimado", context)) {
-      return;
-    }
     const normalized = normalizeSearchText(context);
-    if (/(valor unitario|preco unitario|valor mensal|mensal)/i.test(normalized) && !/(valor total estimado|valor global|valor total global)/i.test(normalized)) {
+    const contextHasTotalMarker = TOTAL_VALUE_MARKERS.some((marker) => normalized.includes(marker));
+    const contextHasValueWord = /\bvalor(es)?\b/.test(normalized) || /\bpreco\b/.test(normalized) || /\br\$/i.test(context);
+
+    // Só rejeita o bloco inteiro se o contexto é exclusivamente sobre valor unitario/mensal
+    // e não há nenhum marcador de total no mesmo bloco.
+    if (!contextHasValueWord) {
       return;
     }
+
     for (const money of parseMoneyValues(context).filter((value) => value.numeric > 0)) {
+      monetaryValues.push({ block, context, money });
+
       const prefix = normalizeSearchText(context.slice(0, money.index + money.raw.length));
-      const nearestTotal = Math.max(
-        prefix.lastIndexOf("valor total estimado"),
-        prefix.lastIndexOf("valor global estimado"),
-        prefix.lastIndexOf("valor total global"),
-        prefix.lastIndexOf("valor estimado"),
-        prefix.lastIndexOf("valor global")
-      );
-      const nearestRejected = Math.max(
-        prefix.lastIndexOf("valor unitario"),
-        prefix.lastIndexOf("preco unitario"),
-        prefix.lastIndexOf("valor mensal"),
-        prefix.lastIndexOf("valor total do item"),
-        prefix.lastIndexOf("valor do item")
-      );
-      if (nearestRejected > nearestTotal) {
+      const nearestTotal = findNearestMarker(prefix, TOTAL_VALUE_MARKERS);
+      const nearestRejected = findNearestMarker(prefix, UNIT_VALUE_MARKERS);
+
+      // Rejeita apenas quando o rótulo de unitário está MUITO mais próximo do número do que o rótulo de total.
+      // Caso contrário, preferimos capturar com confiança menor a descartar silenciosamente.
+      if (nearestRejected > nearestTotal && (nearestTotal < 0 || nearestRejected - nearestTotal > 60)) {
         continue;
       }
+
+      const hasCurrencyMarker = /r\$/i.test(money.raw);
+      const inAnnex = /anexo|termo de referencia/i.test(normalized);
+      const sortedByValue = [...parseMoneyValues(context).filter((value) => value.numeric > 0)].sort(
+        (left, right) => right.numeric - left.numeric
+      );
+      const isLargestInContext =
+        sortedByValue.length > 0 && sortedByValue[0]?.numeric === money.numeric;
+      let score = moneyScoreForContext({
+        block,
+        context,
+        numeric: money.numeric,
+        isLargestValue: isLargestInContext
+      });
+      let confidence = 0.55;
+      if (nearestTotal >= 0) {
+        score += inAnnex ? 8 : 12;
+        confidence = inAnnex ? 0.76 : 0.88;
+      } else if (hasCurrencyMarker && contextHasValueWord) {
+        score += inAnnex ? 4 : 6;
+        confidence = inAnnex ? 0.52 : 0.64;
+      }
+
       pushCandidate(candidates, {
         field: "valor_estimado",
         value: money.numeric.toFixed(2),
-        rawValue: money.raw.toLowerCase().startsWith("r$") ? money.raw : formatMoneyBRL(money.numeric),
-        sourceText: context,
+        rawValue: hasCurrencyMarker ? money.raw : formatMoneyBRL(money.numeric),
+        sourceText: compact(context.slice(Math.max(0, money.index - 100), Math.min(context.length, money.index + money.raw.length + 100))),
         page: block.page,
-        score: /anexo|termo de referencia/i.test(normalized) ? 5 : nearestTotal >= 0 ? 8 : 4,
-        label: aliasHits("valor_estimado", context)[0] ?? "valor estimado",
+        score,
+        label: aliasHits("valor_estimado", context)[0] ?? (nearestTotal >= 0 ? "valor estimado" : "valor monetario"),
         reason: nearestTotal >= 0
-          ? "Valor monetario extraido somente em contexto de valor estimado/global."
-          : "Valor monetario inferido por fallback em contexto monetario sem label forte.",
+          ? "Valor monetario em contexto de valor estimado/global."
+          : "Valor monetario inferido em contexto monetario sem label forte.",
         blockId: block.id,
         metadata: {
           cents: money.cents,
-          documentRegion: /anexo|termo de referencia/i.test(normalized) ? "annex" : "main_body"
-        }
+          documentRegion: inAnnex ? "annex" : "main_body",
+          fallback: nearestTotal < 0 ? true : undefined
+        },
+        method: nearestTotal >= 0 ? "label-window" : "regex-context",
+        confidence
       });
     }
   });
+
+  const fallbackValue = monetaryValues.sort((left, right) => right.money.numeric - left.money.numeric)[0];
+  if (fallbackValue) {
+    const score = moneyScoreForContext({
+      block: fallbackValue.block,
+      context: fallbackValue.context,
+      numeric: fallbackValue.money.numeric,
+      isLargestValue: true
+    });
+    pushCandidate(candidates, {
+      field: "valor_estimado",
+      value: fallbackValue.money.numeric.toFixed(2),
+      rawValue: fallbackValue.money.raw,
+      sourceText: compact(
+        fallbackValue.context.slice(
+          Math.max(0, fallbackValue.money.index - 100),
+          Math.min(
+            fallbackValue.context.length,
+            fallbackValue.money.index + fallbackValue.money.raw.length + 100
+          )
+        )
+      ),
+      page: fallbackValue.block.page,
+      score: score,
+      label: "maior valor encontrado",
+      reason: "Maior valor monetário encontrado no edital usado como fallback do valor estimado.",
+      blockId: fallbackValue.block.id,
+      metadata: {
+        fallback: true,
+        cents: fallbackValue.money.cents
+      },
+      method: "largest-value-fallback",
+      confidence: 0.44
+    });
+  }
 }
 
 function summarizeSection(blocks: SemanticBlock[], aliases: string[], maxBlocks = 4) {
@@ -663,12 +1334,18 @@ function resolveFields(candidates: EvidenceCandidate[]) {
       rejectedReason: "Candidato vencido por score/confianca/contexto."
     }));
 
-    if (selected) {
-      const conflicting = ranked
-        .slice(1)
-        .filter((candidate) => String(candidate.value) !== String(selected.value))
-        .filter((candidate) => Math.abs(candidate.score - selected.score) <= (key.includes("data") || key.includes("sessao") || key.includes("propostas") || key.includes("lances") ? 3 : 2))
-        .slice(0, 4);
+      if (selected) {
+        const conflictThreshold =
+          key.includes("data") || key.includes("sessao") || key.includes("propostas") || key.includes("lances")
+            ? 35
+            : key === "objeto" || key === "valor_estimado"
+              ? 25
+              : 8;
+        const conflicting = ranked
+          .slice(1)
+          .filter((candidate) => String(candidate.value) !== String(selected.value))
+          .filter((candidate) => Math.abs(candidate.score - selected.score) <= conflictThreshold)
+          .slice(0, 4);
 
       if (conflicting.length > 0) {
         const items = conflicting.map((candidate): FieldConflict => ({
@@ -692,10 +1369,13 @@ function resolveFields(candidates: EvidenceCandidate[]) {
         sourceText: selected.sourceText,
         page: selected.page,
         confidence: selected.confidence,
+        score: selected.score,
         evidence: {
           label: selected.label,
           reason: selected.reason,
-          method: selected.metadata?.fallback ? "fallback-contextual" : "label-contextual",
+          method:
+            selected.method ??
+            (selected.metadata?.fallback ? "fallback-contextual" : "label-contextual"),
           blockId: selected.blockId,
           candidateCount: ranked.length,
           discardedCount: discarded.length
@@ -830,6 +1510,7 @@ function buildBusinessAlerts(input: {
 
 function validateChronology(fields: StructuredExtractionResult["fields"], warnings: string[]) {
   const proposalStart = String(fields.propostas_inicio.value || "");
+  const proposalEnd = String(fields.propostas_fim.value || "");
   const sessionStart = String(fields.sessao_inicio.value || "");
   const bidStart = String(fields.lances_inicio.value || "");
 
@@ -840,6 +1521,21 @@ function validateChronology(fields: StructuredExtractionResult["fields"], warnin
 
   if (bidStart && sessionStart && bidStart !== sessionStart) {
     warnings.push("Sessao e lances possuem valores diferentes; conferir divergencia textual.");
+  }
+
+  if (!fields.sessao_inicio.value && proposalEnd) {
+    fields.sessao_inicio = {
+      ...fields.propostas_fim,
+      evidence: {
+        label: "fallback propostas_fim",
+        reason: "Sessao publica ausente; usando fim de propostas como fallback explicito.",
+        method: "date-fallback",
+        candidateCount: 1,
+        discardedCount: 0
+      },
+      confidence: Math.min(fields.propostas_fim.confidence, 0.45)
+    };
+    warnings.push("session_date_missing: sessão pública ausente; propostas_fim usado como fallback explícito.");
   }
 }
 
@@ -877,11 +1573,16 @@ export function extractStructuredEdital(input: StructuredExtractionInput): Struc
   const candidates: EvidenceCandidate[] = [];
   const candidateDates: CandidateDate[] = [];
 
+  extractObjectSections(blocks, candidates);
   extractSimpleLabeledFields(blocks, candidates);
   extractDateFields(blocks, candidates, candidateDates);
   extractMoney(blocks, candidates);
   extractBooleansAndAlerts(blocks, candidates);
   extractSummaries(blocks, candidates);
+  applyModalityDefaults(blocks, candidates);
+  if (input.metadataHints) {
+    applyMetadataHints(input.metadataHints, candidates);
+  }
 
   const resolved = resolveFields(candidates);
   const warnings = [...input.structure.quality.warnings, ...resolved.warnings];
@@ -899,16 +1600,24 @@ export function extractStructuredEdital(input: StructuredExtractionInput): Struc
     return !resolved.fields[key].value;
   });
   const extractedCount = STRUCTURED_FIELD_KEYS.filter((key) => Boolean(resolved.fields[key].value)).length;
-  const confidence = extractedCount === 0
-    ? 0
-    : Number((STRUCTURED_FIELD_KEYS.reduce((sum, key) => sum + resolved.fields[key].confidence, 0) / STRUCTURED_FIELD_KEYS.length).toFixed(3));
+  const objectFound = Boolean(resolved.fields.objeto.value);
+  const valueFound = Boolean(resolved.fields.valor_estimado.value);
+  const dateFound = Boolean(resolved.fields.sessao_inicio.value || resolved.fields.propostas_fim.value || resolved.fields.lances_inicio.value);
+  const confidence = Number(
+    Math.min(
+      0.99,
+      (objectFound ? 0.4 : 0) +
+        (valueFound ? 0.3 : 0) +
+        (dateFound ? 0.3 : 0)
+    ).toFixed(3)
+  );
 
   return {
     extractionStatus: missingFields.length === 0 ? "success" : extractedCount > 0 ? "partial" : "failed",
     confidence,
     fields: resolved.fields,
     diagnostics: {
-      usedOCR: input.structure.provider !== "pdf-parse-text",
+      usedOCR: input.structure.provider === "mistral-ocr",
       pagesRead: input.structure.pages.length,
       conflicts: resolved.conflicts,
       fieldConflicts: resolved.fieldConflicts,
