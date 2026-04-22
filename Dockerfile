@@ -7,6 +7,7 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     openssl ca-certificates \
     chromium \
+    poppler-utils \
     fonts-liberation \
     fonts-noto-color-emoji \
     libatk-bridge2.0-0 libatk1.0-0 libcups2 libdbus-1-3 \
