@@ -2757,23 +2757,36 @@ export async function importRadarOpportunity(input: {
     sourceReferences
   });
 
+  const primaryImport = await ingestPrimaryRadarAttachmentBeforeReturning({
+    userId: input.userId,
+    analysisId: analysis.id,
+    numeroControlePncp: control,
+    primaryAttachment,
+    prefetched
+  });
+  warnings.push(...primaryImport.warnings);
+
   void processRadarImportDocumentsInBackground({
     userId: input.userId,
     analysisId: analysis.id,
     numeroControlePncp: control,
     files,
-    prefetched
+    prefetched,
+    skipSourceUrls: [...primaryImport.processedSourceUrls]
   });
+
   warnings.push(
-    "Licitacao criada no pipeline. Documentos e leitura automatica foram iniciados em segundo plano."
+    primaryImport.importedFiles > 0
+      ? "Licitacao criada com edital principal ingerido. Anexos complementares seguem em segundo plano."
+      : "Licitacao criada no pipeline. Documentos e leitura automatica foram iniciados em segundo plano."
   );
 
   return {
     analysisId: analysis.id,
-    importedFiles: prefetched?.documents.length ?? 0,
+    importedFiles: primaryImport.importedFiles,
     warnings: [...new Set(warnings)],
     pncpUrl: buildPncpOpportunityUrl(control),
-    asyncProcessing: true
+    asyncProcessing: primaryImport.importedFiles === 0
   };
 }
 
@@ -3022,69 +3035,27 @@ async function processRadarImportDocumentsInBackground(input: {
   numeroControlePncp: string;
   files: PncpFileReference[];
   prefetched: RadarPrefetchEntry | null;
+  skipSourceUrls?: string[];
 }) {
   const warnings: string[] = [];
   let importedFiles = 0;
   const prefetchedSourceUrls = new Set<string>();
+  const skippedSourceUrls = new Set(input.skipSourceUrls ?? []);
 
   try {
     for (const prefetchedDocument of input.prefetched?.documents ?? []) {
-      prefetchedSourceUrls.add(prefetchedDocument.sourceFile.url);
-      await updatePncpAttachmentDownloadState({
-        editalId: input.numeroControlePncp,
-        downloadUrl: prefetchedDocument.sourceFile.url,
-        status: "DOWNLOADING"
-      });
-      const mimeType = inferMimeType(
-        prefetchedDocument.fileName,
-        prefetchedDocument.contentType,
-        prefetchedDocument.buffer
-      );
-
-      if (!isSupportedUploadMimeType(mimeType)) {
+      if (skippedSourceUrls.has(prefetchedDocument.sourceFile.url)) {
         continue;
       }
 
-      try {
-        const created = await ingestDocumentFromBuffer({
-          userId: input.userId,
-          analysisId: input.analysisId,
-          bucket: inferDocumentBucket(prefetchedDocument.sourceFile, prefetchedDocument.fileName),
-          originalName: prefetchedDocument.fileName,
-          mimeType,
-          buffer: prefetchedDocument.buffer
-        });
-        await updatePncpAttachmentDownloadState({
-          editalId: input.numeroControlePncp,
-          downloadUrl: prefetchedDocument.sourceFile.url,
-          status: "DOWNLOADED",
-          storageKey: created.storagePath,
-          filePath: created.storagePath,
-          uploadedDocumentId: created.id,
-          mimeType: created.mimeType
-        });
-        radarLogger.info("documentLinkedToAnalysis", {
-          editalId: input.numeroControlePncp,
-          analysisId: input.analysisId,
-          documentUrl: prefetchedDocument.sourceFile.url,
-          uploadedDocumentId: created.id,
-          storageKey: created.storagePath
-        });
-        importedFiles += 1;
-      } catch (error) {
-        warnings.push(`Arquivo ignorado por validação: ${prefetchedDocument.fileName}`);
-        await updatePncpAttachmentDownloadState({
-          editalId: input.numeroControlePncp,
-          downloadUrl: prefetchedDocument.sourceFile.url,
-          status: "FAILED",
-          error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
-        });
-        radarLogger.warn("Prefetched radar file ingestion failed.", {
-          analysisId: input.analysisId,
-          fileName: prefetchedDocument.fileName,
-          error
-        });
-      }
+      prefetchedSourceUrls.add(prefetchedDocument.sourceFile.url);
+      importedFiles += await ingestPrefetchedRadarDocument({
+        userId: input.userId,
+        analysisId: input.analysisId,
+        numeroControlePncp: input.numeroControlePncp,
+        document: prefetchedDocument,
+        warnings
+      });
     }
 
     const remainingDownloadLimit = input.prefetched
@@ -3093,7 +3064,7 @@ async function processRadarImportDocumentsInBackground(input: {
     const filesToDownload = input.files
       .slice()
       .sort((left, right) => scorePncpFileForEditalDiscovery(right) - scorePncpFileForEditalDiscovery(left))
-      .filter((file) => !prefetchedSourceUrls.has(file.url))
+      .filter((file) => !prefetchedSourceUrls.has(file.url) && !skippedSourceUrls.has(file.url))
       .slice(0, remainingDownloadLimit);
     const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-"));
 
@@ -3103,86 +3074,14 @@ async function processRadarImportDocumentsInBackground(input: {
           continue;
         }
 
-        radarLogger.info("downloadAttempted", {
-          editalId: input.numeroControlePncp,
+        importedFiles += await ingestRadarDownloadedFile({
+          userId: input.userId,
           analysisId: input.analysisId,
-          documentUrl: file.url,
-          originalName: file.titulo ?? null
+          numeroControlePncp: input.numeroControlePncp,
+          file,
+          tempRoot,
+          warnings
         });
-        await updatePncpAttachmentDownloadState({
-          editalId: input.numeroControlePncp,
-          downloadUrl: file.url,
-          status: "DOWNLOADING"
-        });
-        const downloaded = await downloadPncpFile(file.url, file.titulo);
-        if (!downloaded) {
-          warnings.push(`Falha ao baixar arquivo: ${file.titulo ?? file.url}`);
-          await updatePncpAttachmentDownloadState({
-            editalId: input.numeroControlePncp,
-            downloadUrl: file.url,
-            status: "FAILED",
-            error: "download_returned_null"
-          });
-          continue;
-        }
-        radarLogger.info("downloadSucceeded", {
-          editalId: input.numeroControlePncp,
-          analysisId: input.analysisId,
-          documentUrl: file.url,
-          fileName: downloaded.fileName,
-          bytes: downloaded.buffer.byteLength,
-          contentType: downloaded.contentType
-        });
-
-        const flattenedFiles = await normalizeDownloadedFile(downloaded, tempRoot, warnings);
-        for (const flattened of flattenedFiles) {
-          const mimeType = inferMimeType(flattened.fileName, flattened.contentType, flattened.buffer);
-
-          if (!isSupportedUploadMimeType(mimeType)) {
-            continue;
-          }
-
-          try {
-            const created = await ingestDocumentFromBuffer({
-              userId: input.userId,
-              analysisId: input.analysisId,
-              bucket: inferDocumentBucket(file, flattened.fileName),
-              originalName: flattened.fileName,
-              mimeType,
-              buffer: flattened.buffer
-            });
-            await updatePncpAttachmentDownloadState({
-              editalId: input.numeroControlePncp,
-              downloadUrl: file.url,
-              status: "DOWNLOADED",
-              storageKey: created.storagePath,
-              filePath: created.storagePath,
-              uploadedDocumentId: created.id,
-              mimeType: created.mimeType
-            });
-            radarLogger.info("documentLinkedToAnalysis", {
-              editalId: input.numeroControlePncp,
-              analysisId: input.analysisId,
-              documentUrl: file.url,
-              uploadedDocumentId: created.id,
-              storageKey: created.storagePath
-            });
-            importedFiles += 1;
-          } catch (error) {
-            warnings.push(`Arquivo ignorado por validação: ${flattened.fileName}`);
-            await updatePncpAttachmentDownloadState({
-              editalId: input.numeroControlePncp,
-              downloadUrl: file.url,
-              status: "FAILED",
-              error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
-            });
-            radarLogger.warn("Radar file ingestion failed.", {
-              analysisId: input.analysisId,
-              fileName: flattened.fileName,
-              error
-            });
-          }
-        }
       }
     } finally {
       await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
@@ -3214,6 +3113,245 @@ async function processRadarImportDocumentsInBackground(input: {
       error
     });
   }
+}
+
+async function ingestPrimaryRadarAttachmentBeforeReturning(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePncp: string;
+  primaryAttachment: PncpPersistedAttachment | null;
+  prefetched: RadarPrefetchEntry | null;
+}) {
+  const warnings: string[] = [];
+  const processedSourceUrls = new Set<string>();
+  let importedFiles = 0;
+
+  const primaryAttachment = input.primaryAttachment;
+  const primaryUrl = primaryAttachment?.downloadUrl?.trim();
+  if (!primaryAttachment || !primaryUrl) {
+    return {
+      importedFiles,
+      warnings,
+      processedSourceUrls
+    };
+  }
+
+  const prefetchedMatches =
+    input.prefetched?.documents.filter((document) => document.sourceFile.url === primaryUrl) ?? [];
+
+  for (const document of prefetchedMatches) {
+    importedFiles += await ingestPrefetchedRadarDocument({
+      userId: input.userId,
+      analysisId: input.analysisId,
+      numeroControlePncp: input.numeroControlePncp,
+      document,
+      warnings
+    });
+  }
+
+  if (importedFiles === 0) {
+    const tempRoot = await mkdtemp(path.join(os.tmpdir(), "licitacheck-radar-primary-"));
+
+    try {
+      importedFiles += await ingestRadarDownloadedFile({
+        userId: input.userId,
+        analysisId: input.analysisId,
+        numeroControlePncp: input.numeroControlePncp,
+        file: mapPersistedAttachmentToPncpFileReference(primaryAttachment),
+        tempRoot,
+        warnings
+      });
+    } finally {
+      await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+
+  if (importedFiles > 0) {
+    processedSourceUrls.add(primaryUrl);
+
+    try {
+      await rerunAnalysis(input.userId, input.analysisId);
+    } catch (error) {
+      warnings.push("O edital principal foi salvo, mas a reanalise inicial nao concluiu nesta etapa.");
+      radarLogger.error("Primary radar attachment rerun failed.", {
+        analysisId: input.analysisId,
+        numeroControlePncp: input.numeroControlePncp,
+        primaryUrl,
+        error
+      });
+    }
+  }
+
+  return {
+    importedFiles,
+    warnings,
+    processedSourceUrls
+  };
+}
+
+async function ingestPrefetchedRadarDocument(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePncp: string;
+  document: RadarPrefetchedDocument;
+  warnings: string[];
+}) {
+  await updatePncpAttachmentDownloadState({
+    editalId: input.numeroControlePncp,
+    downloadUrl: input.document.sourceFile.url,
+    status: "DOWNLOADING"
+  });
+
+  const mimeType = inferMimeType(
+    input.document.fileName,
+    input.document.contentType,
+    input.document.buffer
+  );
+
+  if (!isSupportedUploadMimeType(mimeType)) {
+    return 0;
+  }
+
+  try {
+    const created = await ingestDocumentFromBuffer({
+      userId: input.userId,
+      analysisId: input.analysisId,
+      bucket: inferDocumentBucket(input.document.sourceFile, input.document.fileName),
+      originalName: input.document.fileName,
+      mimeType,
+      buffer: input.document.buffer
+    });
+    await updatePncpAttachmentDownloadState({
+      editalId: input.numeroControlePncp,
+      downloadUrl: input.document.sourceFile.url,
+      status: "DOWNLOADED",
+      storageKey: created.storagePath,
+      filePath: created.storagePath,
+      uploadedDocumentId: created.id,
+      mimeType: created.mimeType
+    });
+    radarLogger.info("documentLinkedToAnalysis", {
+      editalId: input.numeroControlePncp,
+      analysisId: input.analysisId,
+      documentUrl: input.document.sourceFile.url,
+      uploadedDocumentId: created.id,
+      storageKey: created.storagePath
+    });
+    return 1;
+  } catch (error) {
+    input.warnings.push(`Arquivo ignorado por validação: ${input.document.fileName}`);
+    await updatePncpAttachmentDownloadState({
+      editalId: input.numeroControlePncp,
+      downloadUrl: input.document.sourceFile.url,
+      status: "FAILED",
+      error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
+    });
+    radarLogger.warn("Prefetched radar file ingestion failed.", {
+      analysisId: input.analysisId,
+      fileName: input.document.fileName,
+      error
+    });
+    return 0;
+  }
+}
+
+async function ingestRadarDownloadedFile(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePncp: string;
+  file: PncpFileReference;
+  tempRoot: string;
+  warnings: string[];
+}) {
+  if (!input.file.url) {
+    return 0;
+  }
+
+  let importedFiles = 0;
+
+  radarLogger.info("downloadAttempted", {
+    editalId: input.numeroControlePncp,
+    analysisId: input.analysisId,
+    documentUrl: input.file.url,
+    originalName: input.file.titulo ?? null
+  });
+  await updatePncpAttachmentDownloadState({
+    editalId: input.numeroControlePncp,
+    downloadUrl: input.file.url,
+    status: "DOWNLOADING"
+  });
+  const downloaded = await downloadPncpFile(input.file.url, input.file.titulo);
+  if (!downloaded) {
+    input.warnings.push(`Falha ao baixar arquivo: ${input.file.titulo ?? input.file.url}`);
+    await updatePncpAttachmentDownloadState({
+      editalId: input.numeroControlePncp,
+      downloadUrl: input.file.url,
+      status: "FAILED",
+      error: "download_returned_null"
+    });
+    return 0;
+  }
+
+  radarLogger.info("downloadSucceeded", {
+    editalId: input.numeroControlePncp,
+    analysisId: input.analysisId,
+    documentUrl: input.file.url,
+    fileName: downloaded.fileName,
+    bytes: downloaded.buffer.byteLength,
+    contentType: downloaded.contentType
+  });
+
+  const flattenedFiles = await normalizeDownloadedFile(downloaded, input.tempRoot, input.warnings);
+  for (const flattened of flattenedFiles) {
+    const mimeType = inferMimeType(flattened.fileName, flattened.contentType, flattened.buffer);
+
+    if (!isSupportedUploadMimeType(mimeType)) {
+      continue;
+    }
+
+    try {
+      const created = await ingestDocumentFromBuffer({
+        userId: input.userId,
+        analysisId: input.analysisId,
+        bucket: inferDocumentBucket(input.file, flattened.fileName),
+        originalName: flattened.fileName,
+        mimeType,
+        buffer: flattened.buffer
+      });
+      await updatePncpAttachmentDownloadState({
+        editalId: input.numeroControlePncp,
+        downloadUrl: input.file.url,
+        status: "DOWNLOADED",
+        storageKey: created.storagePath,
+        filePath: created.storagePath,
+        uploadedDocumentId: created.id,
+        mimeType: created.mimeType
+      });
+      radarLogger.info("documentLinkedToAnalysis", {
+        editalId: input.numeroControlePncp,
+        analysisId: input.analysisId,
+        documentUrl: input.file.url,
+        uploadedDocumentId: created.id,
+        storageKey: created.storagePath
+      });
+      importedFiles += 1;
+    } catch (error) {
+      input.warnings.push(`Arquivo ignorado por validação: ${flattened.fileName}`);
+      await updatePncpAttachmentDownloadState({
+        editalId: input.numeroControlePncp,
+        downloadUrl: input.file.url,
+        status: "FAILED",
+        error: error instanceof Error ? error.message : "Falha ao ingerir arquivo."
+      });
+      radarLogger.warn("Radar file ingestion failed.", {
+        analysisId: input.analysisId,
+        fileName: flattened.fileName,
+        error
+      });
+    }
+  }
+
+  return importedFiles;
 }
 
 function mapPurchaseDetailToRadarOpportunity(
