@@ -113,10 +113,11 @@ function resolveInsideStorageRoot(...segments: string[]) {
 
 function resolveStoredFilePath(storagePath: string) {
   const normalized = storagePath.replaceAll("\\", "/").replace(/^\/+/, "");
-  const relativePath = normalized.replace(
-    new RegExp(`^${escapeRegExp(serverEnv.localStorageRoot.replaceAll("\\", "/"))}/?`),
-    ""
-  );
+  const normalizedStorageRoot = serverEnv.localStorageRoot.replaceAll("\\", "/");
+  const storageRootWithoutLeadingSlash = normalizedStorageRoot.replace(/^\/+/, "");
+  const relativePath = normalized
+    .replace(new RegExp(`^${escapeRegExp(normalizedStorageRoot)}/?`), "")
+    .replace(new RegExp(`^${escapeRegExp(storageRootWithoutLeadingSlash)}/?`), "");
 
   if (!relativePath) {
     throw new AppError({
