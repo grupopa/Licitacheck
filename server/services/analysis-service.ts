@@ -73,7 +73,8 @@ import {
 import { buildReportSnapshot } from "@/server/services/report-service";
 import {
   choosePrimaryPncpAttachment,
-  readPncpAttachmentCollection
+  readPncpAttachmentCollection,
+  type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import {
@@ -1968,13 +1969,32 @@ function parseFrozenDate(value: string | null) {
 function resolveOriginalEditalDocument(input: {
   analysisId: string;
   analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles">;
+  primaryAttachment?: PncpPersistedAttachment | null;
 }): OriginalEditalDocument | null {
+  const attachmentStoragePath = input.primaryAttachment?.storageKey?.trim() || null;
+  const withAttachmentStoragePath = (
+    document: UploadedDocument,
+    storagePath: string | null,
+    source: OriginalEditalDocument["source"]
+  ) =>
+    buildOriginalEditalDocument(
+      document,
+      input.primaryAttachment?.uploadedDocumentId === document.id && attachmentStoragePath
+        ? attachmentStoragePath
+        : storagePath,
+      source
+    );
+
   const byBucket = input.analysis.uploadedDocuments
     .filter((document) => document.bucket === "EDITAL")
     .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
 
   if (byBucket) {
-    return buildOriginalEditalDocument(byBucket, byBucket.storagePath, "uploadedDocuments.bucket");
+    return withAttachmentStoragePath(
+      byBucket,
+      byBucket.storagePath,
+      "uploadedDocuments.bucket"
+    );
   }
 
   const byCategory = input.analysis.uploadedDocuments
@@ -1982,7 +2002,7 @@ function resolveOriginalEditalDocument(input: {
     .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
 
   if (byCategory) {
-    return buildOriginalEditalDocument(
+    return withAttachmentStoragePath(
       byCategory,
       byCategory.storagePath,
       "uploadedDocuments.category"
@@ -1994,7 +2014,7 @@ function resolveOriginalEditalDocument(input: {
     .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
 
   if (fallbackDocument) {
-    return buildOriginalEditalDocument(
+    return withAttachmentStoragePath(
       fallbackDocument,
       fallbackDocument.storagePath,
       "uploadedDocuments.fallback"
@@ -2009,11 +2029,32 @@ function resolveOriginalEditalDocument(input: {
     const storagePath =
       byEditalFile.storagePath.trim() || byEditalFile.uploadedDocument.storagePath;
 
-    return buildOriginalEditalDocument(
+    return withAttachmentStoragePath(
       byEditalFile.uploadedDocument,
       storagePath,
       "editalFiles"
     );
+  }
+
+  if (
+    input.primaryAttachment?.uploadedDocumentId &&
+    attachmentStoragePath
+  ) {
+    const linkedDocument = input.analysis.uploadedDocuments.find(
+      (document) => document.id === input.primaryAttachment?.uploadedDocumentId
+    );
+
+    if (linkedDocument) {
+      return buildOriginalEditalDocument(
+        linkedDocument,
+        attachmentStoragePath,
+        linkedDocument.bucket === "EDITAL"
+          ? "uploadedDocuments.bucket"
+          : linkedDocument.category === "EDITAL"
+            ? "uploadedDocuments.category"
+            : "uploadedDocuments.fallback"
+      );
+    }
   }
 
   return null;
@@ -2284,16 +2325,17 @@ async function ensureFrozenParsedDocument(input: {
   analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles" | "sourceReferences">;
   mode: ReprocessMode;
 }) {
-  let editalDocument = resolveOriginalEditalDocument({
-    analysisId: input.analysisId,
-    analysis: input.analysis
-  });
   const {
     sourceResolution,
     pncpControl,
     attachmentCollection,
     primaryAttachment
   } = await resolveAnalysisOriginalSource(input.analysis.sourceReferences);
+  let editalDocument = resolveOriginalEditalDocument({
+    analysisId: input.analysisId,
+    analysis: input.analysis,
+    primaryAttachment
+  });
   const originalUrl = sourceResolution.documentUrl;
 
   logEditalPipelineCheckpoint({
@@ -2722,16 +2764,17 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
     });
   }
 
-  const editalDocument = resolveOriginalEditalDocument({
-    analysisId,
-    analysis
-  });
   const {
     sourceResolution,
     pncpControl,
     attachmentCollection,
     primaryAttachment
   } = await resolveAnalysisOriginalSource(analysis.sourceReferences);
+  const editalDocument = resolveOriginalEditalDocument({
+    analysisId,
+    analysis,
+    primaryAttachment
+  });
   const originalUrl = sourceResolution.documentUrl;
   const storagePath = editalDocument?.storagePath?.trim() || null;
   let fileExists = false;
