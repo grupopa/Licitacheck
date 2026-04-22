@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 
-type RuntimeProvider = "ollama" | "gemini" | "groq" | "openai";
+type RuntimeProvider = "openai";
 
 type AiReportRow = {
   id: string;
@@ -180,10 +180,7 @@ export function AdminAiOperationsConsole({
               value={provider}
               onChange={(event) => setProvider(event.target.value as RuntimeProvider)}
             >
-              <option value="groq">Groq</option>
-              <option value="gemini">Gemini</option>
               <option value="openai">OpenRouter/OpenAI-compatible</option>
-              <option value="ollama">Ollama local</option>
             </select>
           </label>
           <Button disabled={savingProvider} onClick={saveProvider}>
@@ -199,10 +196,7 @@ export function AdminAiOperationsConsole({
         </p>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <ProviderTag label="Groq" ready={providerStatus.groq} />
-          <ProviderTag label="Gemini" ready={providerStatus.gemini} />
           <ProviderTag label="OpenRouter/OpenAI" ready={providerStatus.openai} />
-          <ProviderTag label="Ollama" ready={providerStatus.ollama} />
         </div>
       </div>
 

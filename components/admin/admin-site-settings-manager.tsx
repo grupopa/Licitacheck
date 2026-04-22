@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatDateTime } from "@/lib/format";
 
-type RuntimeAiProvider = "ollama" | "gemini" | "groq" | "openai";
+type RuntimeAiProvider = "openai";
 
 type PersistedSettingRow = {
   id: string;
@@ -162,10 +162,7 @@ export function AdminSiteSettingsManager({
                 }))
               }
             >
-              <option value="groq">Groq</option>
-              <option value="gemini">Gemini</option>
               <option value="openai">OpenRouter/OpenAI-compatible</option>
-              <option value="ollama">Ollama</option>
             </select>
           </Field>
         </div>

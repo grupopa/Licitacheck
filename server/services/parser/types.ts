@@ -1,4 +1,8 @@
-export type DocumentExtractionProviderName = "pdf-parse-text" | "mistral-ocr";
+export type DocumentExtractionProviderName =
+  | "pdf-parse-text"
+  | "pdfjs"
+  | "poppler"
+  | "mistral-ocr";
 
 export type TextQualityStatus = "HIGH" | "MEDIUM" | "LOW";
 
@@ -137,6 +141,8 @@ export type ParsedDocument = {
     rejectedAlternatives: ExtractedFieldCandidate[];
   }>>;
   structuredExtraction?: unknown;
+  extractionJson?: unknown;
+  markdownReport?: string;
   uiSummary?: unknown;
   businessIntelligence?: unknown;
   commercialUiSummary?: unknown;

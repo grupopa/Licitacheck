@@ -71,6 +71,69 @@ function legacyDateContextType(key: ParsedFieldKey) {
   return undefined;
 }
 
+function normalizeComparableText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tokenSet(value: string) {
+  return new Set(
+    normalizeComparableText(value)
+      .split(" ")
+      .filter((token) => token.length > 2)
+  );
+}
+
+function tokenOverlapRatio(left: string, right: string) {
+  const leftTokens = tokenSet(left);
+  const rightTokens = tokenSet(right);
+
+  if (leftTokens.size === 0 || rightTokens.size === 0) {
+    return 0;
+  }
+
+  let overlap = 0;
+  for (const token of leftTokens) {
+    if (rightTokens.has(token)) {
+      overlap += 1;
+    }
+  }
+
+  return overlap / Math.min(leftTokens.size, rightTokens.size);
+}
+
+function areEquivalentCandidateValues(
+  key: ParsedFieldKey,
+  left: string | number | null,
+  right: string | number | null
+) {
+  if (left === right) {
+    return true;
+  }
+
+  if (left == null || right == null) {
+    return false;
+  }
+
+  const leftText = String(left);
+  const rightText = String(right);
+
+  if (normalizeComparableText(leftText) === normalizeComparableText(rightText)) {
+    return true;
+  }
+
+  if (key === "main_object") {
+    return tokenOverlapRatio(leftText, rightText) >= 0.65;
+  }
+
+  return false;
+}
+
 function missingField(): ParsedField {
   return {
     normalizedValue: null,
@@ -136,15 +199,18 @@ export function adaptStructuredExtractionToLegacyFields(input: {
       };
     };
     const topCandidates = evidence?.candidates.map(toLegacyCandidate) ?? [];
-    const distinctTop = new Set(topCandidates.map((candidate) => String(candidate.normalizedValue ?? candidate.displayValue)));
-    const runnerUp = topCandidates.find((candidate) =>
-      String(candidate.normalizedValue ?? candidate.displayValue) !== String(normalizedValue ?? displayValue)
+    const conflictingCandidates = topCandidates.filter((candidate) =>
+      !areEquivalentCandidateValues(
+        key,
+        candidate.normalizedValue ?? candidate.displayValue,
+        normalizedValue ?? displayValue
+      )
     );
+    const runnerUp = conflictingCandidates[0];
     const closeRunnerUp =
       runnerUp &&
-      String(runnerUp.normalizedValue ?? runnerUp.displayValue) !== String(normalizedValue ?? displayValue) &&
-      Math.abs((runnerUp.score ?? 0) - (topCandidates[0]?.score ?? 0)) <= 2;
-    const ambiguous = structuredField.confidence < 0.6 || (distinctTop.size > 1 && Boolean(closeRunnerUp));
+      Math.abs((runnerUp.score ?? 0) - (topCandidates[0]?.score ?? 0)) <= (key === "main_object" || key === "estimated_total_value" || key === "session_datetime" || key === "proposal_deadline" ? 1 : 2);
+    const ambiguous = Boolean(closeRunnerUp);
     const selectedCandidate: ExtractedFieldCandidate = {
       field: key,
       dateContextType: legacyDateContextType(key),
@@ -175,7 +241,13 @@ export function adaptStructuredExtractionToLegacyFields(input: {
       selectedCandidate: ambiguous ? null : selectedCandidate,
       rejectedAlternatives: topCandidates.slice(1).map((candidate) => ({
         ...candidate,
-        rejectionReason: "Candidato vencido pelo extrator estruturado."
+        rejectionReason: areEquivalentCandidateValues(
+          key,
+          candidate.normalizedValue ?? candidate.displayValue,
+          normalizedValue ?? displayValue
+        )
+          ? "Candidato equivalente consolidado pelo extrator estruturado."
+          : "Candidato vencido pelo extrator estruturado."
       }))
     };
   }
@@ -187,7 +259,7 @@ export function adaptStructuredExtractionToLegacyFields(input: {
       .filter((key) => fields[key]?.status === "ambiguous")
       .map((field) => ({
         field,
-        reason: "Campo estruturado abaixo do limiar minimo de confianca.",
+        reason: "Candidatos estruturados conflitantes com pontuacao semelhante.",
         candidates: audit[field]?.topCandidates ?? []
       }))
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Info, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
@@ -25,7 +25,7 @@ type FieldAuditView = {
   selectedCandidate?: AuditCandidateView | null;
 };
 
-type DecisionLabel = "PARTICIPAR" | "DESCARTAR";
+type DecisionLabel = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
 
 const FIELD_LABELS: Record<string, string> = {
   organ: "órgão",
@@ -116,6 +116,15 @@ function decisionTone(decision: DecisionLabel) {
     };
   }
 
+  if (decision === "ANALISAR") {
+    return {
+      wrap: "border-amber-400/25 bg-amber-400/10",
+      text: "text-amber-200",
+      pill: "bg-amber-500 text-slate-950",
+      icon: Info
+    };
+  }
+
   return {
     wrap: "border-rose-400/25 bg-rose-400/10",
     text: "text-rose-200",
@@ -127,6 +136,10 @@ function decisionTone(decision: DecisionLabel) {
 function decisionSummary(decision: DecisionLabel) {
   if (decision === "PARTICIPAR") {
     return "Vale a pena participar. O edital está bem alinhado com sua atuação.";
+  }
+
+  if (decision === "ANALISAR") {
+    return "Decisão inconclusiva. Conferir edital antes da decisão final.";
   }
 
   return "Melhor não entrar neste edital nas condições atuais.";
@@ -188,12 +201,62 @@ function compactBlockers(analysis: AnalysisDetailView) {
   ]).slice(0, 3);
 }
 
-export function FactualAnalysisScreen({ analysis }: { analysis: AnalysisDetailView }) {
+export function FactualAnalysisScreen({
+  analysis,
+  documentUnavailableMessage,
+  documentPreparationState
+}: {
+  analysis: AnalysisDetailView;
+  documentUnavailableMessage?: string | null;
+  documentPreparationState?: string | null;
+}) {
+  if (documentUnavailableMessage) {
+    const isPreparingFromAttachments =
+      documentPreparationState === "ATTACHMENTS_FOUND_PREPARING";
+
+    return (
+      <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
+        <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-6 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="inline-flex rounded-full border border-amber-300/40 bg-amber-300/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-100">
+                  {isPreparingFromAttachments
+                    ? "Anexos encontrados"
+                    : "Documento ausente"}
+                </div>
+                <h1 className="mt-3 text-2xl font-bold text-slate-50">
+                  {isPreparingFromAttachments
+                    ? "Preparando documento para análise."
+                    : "A análise foi bloqueada até localizar o edital original."}
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-100/85">
+                  {documentUnavailableMessage}
+                </p>
+              </div>
+            </div>
+            <ReextractDocumentButton
+              analysisId={analysis.id}
+              size="sm"
+              variant="outline"
+              className="border-amber-300/50 text-amber-100 hover:bg-amber-300/10"
+              idleLabel="Rebaixar documento"
+              pendingLabel="Rebaixando..."
+            />
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   const fields = parsedFields(analysis);
   const audit = parsedAudit(analysis);
   const opportunity = analysis.opportunityAssessment;
   const finalDecision = opportunity?.finalDecision;
-  const decision = finalDecision?.decision ?? "DESCARTAR";
+  const decision = finalDecision?.decision ?? "ANALISAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;
   const reasons = compactReasons(analysis);

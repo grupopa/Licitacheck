@@ -209,8 +209,12 @@ export function proxy(request: NextRequest) {
     const appHostname = APP_AUTH_BASE.hostname.toLowerCase();
     const adminHostname = ADMIN_PORTAL_BASE.hostname.toLowerCase();
     const publicAndAppAreSameHost = publicHostname === appHostname;
+    const adminSharesLocalAppHost =
+      isLocalHostname(requestHostname) &&
+      requestHostname === adminHostname &&
+      (requestHostname === publicHostname || requestHostname === appHostname);
 
-    if (requestHostname === adminHostname || isAdminHostname(requestHostname)) {
+    if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
       if (!isAllowedAdminPortalPath(pathname)) {
         return applySecurityHeaders(
           NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, "/admin-login", ""))

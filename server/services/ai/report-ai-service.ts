@@ -15,6 +15,7 @@ import { GeminiRequestError, generateGeminiJson } from "@/server/services/ai/gem
 import { generateGroqJson, GroqRequestError } from "@/server/services/ai/groq-client";
 import { generateOllamaJson, OllamaRequestError } from "@/server/services/ai/ollama-client";
 import { generateOpenAiJson, OpenAIRequestError } from "@/server/services/ai/openai-client";
+import type { ParsedDocument, ParsedFieldKey } from "@/server/services/parser/types";
 import type { AnalysisDetail } from "@/types/domain";
 
 const reportAiLogger = logger.child({
@@ -212,7 +213,7 @@ function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
   return `Falha ao gerar relatorio via ${provider}.`;
 }
 
-const decisionEnumSchema = z.enum(["PARTICIPAR", "DESCARTAR"]);
+const decisionEnumSchema = z.enum(["PARTICIPAR", "ANALISAR", "DESCARTAR"]);
 const impactEnumSchema = z.enum(["low", "medium", "high"]);
 const opportunityLevelEnumSchema = z.enum(["high", "medium", "low"]);
 
@@ -497,6 +498,7 @@ function classifyScore(input: {
 }) {
   const baseByDecision: Record<z.infer<typeof decisionEnumSchema>, number> = {
     PARTICIPAR: 82,
+    ANALISAR: 55,
     DESCARTAR: 28
   };
 
@@ -530,7 +532,127 @@ function buildCompactSection(title: string, lines: string[]) {
   return `${title}\n${validLines.map((line) => `- ${line}`).join("\n")}`;
 }
 
-function buildCompactFullReport(input: {
+function readParsedDocument(analysis: AnalysisDetail): ParsedDocument | null {
+  const value = analysis.editalParsedDocuments?.[0]?.parsedDocumentJson;
+  return value && typeof value === "object" ? (value as ParsedDocument) : null;
+}
+
+function readParsedFieldDisplay(parsedDocument: ParsedDocument | null, key: ParsedFieldKey) {
+  const field = parsedDocument?.fields[key];
+  return field?.status === "extracted" && field.displayValue ? field.displayValue : null;
+}
+
+function readStructuredExtractionConfidence(parsedDocument: ParsedDocument | null) {
+  const value = parsedDocument?.structuredExtraction;
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const confidence = (value as { confidence?: unknown }).confidence;
+  return typeof confidence === "number" && Number.isFinite(confidence) ? confidence : null;
+}
+
+function readRiskFlags(parsedDocument: ParsedDocument | null) {
+  const extractionJson = parsedDocument?.extractionJson;
+  if (!extractionJson || typeof extractionJson !== "object") {
+    return [];
+  }
+
+  const flags = (extractionJson as { riskFlags?: unknown }).riskFlags;
+  return Array.isArray(flags)
+    ? flags.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+}
+
+function readDisputeDate(parsedDocument: ParsedDocument | null) {
+  const extractionJson = parsedDocument?.extractionJson;
+  if (!extractionJson || typeof extractionJson !== "object") {
+    return null;
+  }
+
+  const dates = (extractionJson as { dates?: unknown }).dates;
+  if (!dates || typeof dates !== "object") {
+    return null;
+  }
+
+  const dispute = (dates as { dispute?: unknown }).dispute;
+  if (!dispute || typeof dispute !== "object") {
+    return null;
+  }
+
+  const value = (dispute as { value?: unknown }).value;
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
+
+function valueOrNotIdentified(value: string | null | undefined) {
+  const cleaned = typeof value === "string" ? value.trim() : "";
+  return cleaned || "Não identificado no edital";
+}
+
+function mapTechnicalLevel(level: z.infer<typeof opportunityLevelEnumSchema>) {
+  if (level === "high") {
+    return "alta";
+  }
+  if (level === "medium") {
+    return "média";
+  }
+  return "baixa";
+}
+
+function classifyObjectType(value: string) {
+  const normalized = normalizeToken(value);
+  const hasProduct = /\b(aquisicao|fornecimento|material|equipamento|insumo|produto|itens)\b/.test(
+    normalized
+  );
+  const hasService = /\b(servico|servicos|prestacao|manutencao|instalacao|suporte|locacao)\b/.test(
+    normalized
+  );
+
+  if (hasProduct && hasService) {
+    return "misto";
+  }
+  if (hasService) {
+    return "serviço";
+  }
+  return "produto";
+}
+
+function classifyAttractiveness(score: number) {
+  if (score >= 80) {
+    return "Alta";
+  }
+  if (score >= 60) {
+    return "Moderada";
+  }
+  return "Baixa";
+}
+
+function strategicDecisionLabel(input: {
+  decisionLabel: string;
+  finalScore: number;
+}) {
+  if (input.decisionLabel === "PARTICIPAR" && input.finalScore >= 80) {
+    return "PRIORIZAR";
+  }
+  return input.decisionLabel;
+}
+
+function formatConfidenceLabel(value: number | null) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return "Não identificado no edital";
+  }
+
+  return `${Math.round(value * 100)}%`;
+}
+
+function buildReportSection(title: string, body: string[]) {
+  return [`## ${title}`, ...body].join("\n");
+}
+
+function buildPremiumFullReport(input: {
+  analysis: AnalysisDetail;
+  snapshot: ReportSnapshot;
+  parsedDocument: ParsedDocument | null;
   decisionLabel: string;
   mainReason: string;
   keyFactors: Array<{
@@ -554,34 +676,217 @@ function buildCompactFullReport(input: {
   executiveSummary: string;
   finalScore: number;
   finalSummary: string;
+  extractedSignals: ExtractionSignals;
+  finalDecision: FinalDecisionV2;
 }) {
+  const structured = input.snapshot.opportunity?.structuredAnalysis;
+  const riskFlags = readRiskFlags(input.parsedDocument);
+  const extractionConfidence = readStructuredExtractionConfidence(input.parsedDocument);
+  const strategicDecision = strategicDecisionLabel({
+    decisionLabel: input.decisionLabel,
+    finalScore: input.finalScore
+  });
+  const proposalStart =
+    structured?.prazos.data_inicio_propostas ?? readParsedFieldDisplay(input.parsedDocument, "proposal_start");
+  const proposalEnd =
+    structured?.prazos.data_fim_propostas ?? readParsedFieldDisplay(input.parsedDocument, "proposal_deadline");
+  const sessionDate =
+    structured?.prazos.data_sessao ?? readParsedFieldDisplay(input.parsedDocument, "session_datetime");
+  const disputeDate = readDisputeDate(input.parsedDocument);
+  const proposalStartLabel = valueOrNotIdentified(proposalStart);
+  const proposalEndLabel = valueOrNotIdentified(proposalEnd);
+  const sessionDateLabel = valueOrNotIdentified(sessionDate);
+  const disputeDateLabel = valueOrNotIdentified(disputeDate);
+  const objectText = valueOrNotIdentified(structured?.resumo.objeto ?? input.generalInfo.objeto);
+  const objectType = classifyObjectType(objectText);
+  const objectComplexity = mapTechnicalLevel(input.extractedSignals.technical_complexity);
+  const execucaoTexto = valueOrNotIdentified(structured?.execucao);
+  const prazoEntrega = dedupeByMeaning(
+    [
+      ...input.extractedSignals.deadlines,
+      ...input.extractedSignals.operational_risks.filter((item) => /prazo|entrega|implantacao|instalacao/i.test(item))
+    ],
+    3,
+    220
+  );
+  const localEntrega = dedupeByMeaning(
+    [
+      ...input.extractedSignals.targeting_signals.filter((item) => /local|unidade|enderec|entrega/i.test(item)),
+      ...input.extractedSignals.operational_risks.filter((item) => /local|unidade|enderec/i.test(item))
+    ],
+    2,
+    180
+  );
+  const installationNeeded =
+    /instal|implant|montagem|adequacao/i.test(objectText) || /instal|implant/i.test(execucaoTexto)
+      ? "Exige instalação/implantação."
+      : "Não identificado no edital";
+  const supportNeeded =
+    /suporte|manutencao|assistencia tecnica|sustentacao/i.test(objectText) ||
+    /suporte|manutencao|assistencia tecnica/i.test(execucaoTexto)
+      ? "Exige suporte ou manutenção."
+      : "Não identificado no edital";
+  const deliveryComplexity =
+    input.extractedSignals.operational_risks.length >= 3 || /implant|integr|multiplas unidades|continuado/i.test(execucaoTexto)
+      ? "complexo"
+      : input.extractedSignals.operational_risks.length >= 1 || /instal|suporte|cronograma/i.test(execucaoTexto)
+        ? "moderado"
+        : "simples";
+  const standardHabilitation = dedupeByMeaning(
+    input.analysis.extractedRequirements
+      .filter((requirement) =>
+        ["HABILITACAO_JURIDICA", "REGULARIDADE_FISCAL_TRABALHISTA"].includes(
+          String(requirement.category)
+        )
+      )
+      .map((requirement) => requirement.title),
+    8,
+    180
+  );
+  const laborHabilitation = dedupeByMeaning(
+    input.analysis.extractedRequirements
+      .filter(
+        (requirement) =>
+          String(requirement.category) === "REGULARIDADE_FISCAL_TRABALHISTA" &&
+          /cndt|trabalhista/i.test(`${requirement.title} ${requirement.description}`)
+      )
+      .map((requirement) => requirement.title),
+    4,
+    180
+  );
+  const differentiatedHabilitation = dedupeByMeaning(
+    [
+      ...input.extractedSignals.critical_requirements,
+      ...input.extractedSignals.qualification_risks,
+      ...input.analysis.extractedRequirements
+        .filter((requirement) => String(requirement.category) === "QUALIFICACAO_TECNICA")
+        .map((requirement) => requirement.title)
+    ],
+    10,
+    220
+  );
+  const restrictionLevel =
+    differentiatedHabilitation.some((item) => /crea|anvisa|iso|fabricante|registro|certifica/i.test(item))
+      ? "alto"
+      : differentiatedHabilitation.length > 0
+        ? "médio"
+        : "baixo";
+  const riskLines = dedupeByMeaning(
+    [
+      differentiatedHabilitation.length > 0
+        ? `Risco técnico: ${differentiatedHabilitation[0]}`
+        : "",
+      input.criticalRisks[0] ? `Risco documental: ${input.criticalRisks[0]}` : "",
+      !proposalEnd || !sessionDate
+        ? "Risco de baixa informação: prazo crítico não identificado."
+        : "",
+      input.extractedSignals.operational_risks[0]
+        ? `Risco de prazo: ${input.extractedSignals.operational_risks[0]}`
+        : "",
+      restrictionLevel !== "baixo"
+        ? `Risco de restrição: exigências diferenciadas com impacto ${restrictionLevel}.`
+        : "",
+      riskFlags.includes("low_confidence_extraction") || (extractionConfidence != null && extractionConfidence < 0.7)
+        ? "Risco de baixa informação: extração ainda exige conferência dirigida."
+        : ""
+    ],
+    6,
+    220
+  );
+  const opportunityLines = dedupeByMeaning(
+    [
+      input.opportunity.competition === "low"
+        ? "Baixa concorrência potencial indicada pelos sinais consolidados."
+        : "",
+      input.snapshot.opportunity?.marketSourceSummary ?? "",
+      input.snapshot.opportunity?.pricingPositioningSummary ?? "",
+      input.snapshot.opportunity?.estimatedTotalValueCents
+        ? `Contrato com valor estimado relevante em ${input.generalInfo.valorEstimado}.`
+        : "",
+      structured?.classificacao.exclusivo_me_epp === "Sim"
+        ? "Edital com benefício ou exclusividade para ME/EPP."
+        : ""
+    ],
+    5,
+    220
+  );
+  const executiveLines = [
+    `Trata-se de ${input.generalInfo.modalidade.toLowerCase()} para ${objectText.charAt(0).toLowerCase()}${objectText.slice(1)}.`,
+    `A recomendação é ${strategicDecision}, com score de viabilidade ${input.finalScore}/100 e atratividade ${classifyAttractiveness(input.finalScore).toLowerCase()}.`,
+    input.mainReason,
+    input.finalDecision.attentionPoints[0] ?? "",
+    differentiatedHabilitation.length > 0
+      ? `A habilitação diferenciada exige ${differentiatedHabilitation[0].toLowerCase()}.`
+      : "A habilitação mapeada permanece predominantemente padrão.",
+    proposalEnd
+      ? `O prazo crítico mais relevante está em ${proposalEndLabel}.`
+      : "Há lacuna em prazo crítico e isso exige conferência imediata.",
+    input.snapshot.opportunity?.pricingPositioningSummary ?? ""
+  ]
+    .filter(Boolean)
+    .slice(0, 7);
+
   return [
-    buildCompactSection("1. INFORMACOES GERAIS", [
-      `Objeto: ${input.generalInfo.objeto}`,
-      `Orgao: ${input.generalInfo.orgao}`,
-      `Modalidade/Data: ${input.generalInfo.modalidade} | ${input.generalInfo.data}`,
-      `Valor estimado: ${input.generalInfo.valorEstimado}`
+    buildReportSection("1. RESUMO EXECUTIVO", executiveLines),
+    buildReportSection("2. DECISÃO ESTRATÉGICA", [
+      `- DECISÃO: ${strategicDecision}`,
+      `- SCORE DE VIABILIDADE: ${input.finalScore}/100`,
+      `- NÍVEL DE CONFIANÇA DA EXTRAÇÃO: ${formatConfidenceLabel(extractionConfidence)}`,
+      `- Fundamentação: ${input.mainReason}`,
+      ...input.keyFactors.slice(0, 3).map((item) => `- ${item.factor}: ${item.effectOnDecision}`)
     ]),
-    buildCompactSection("2. RESUMO INTELIGENTE", [input.executiveSummary]),
-    buildCompactSection("3. SCORE FINAL", [
-      `${input.finalScore}/100`,
-      `Decisao: ${input.decisionLabel}`
+    buildReportSection("3. OBJETO DA LICITAÇÃO", [
+      `- Descrição completa: ${objectText}`,
+      `- Resumo técnico: ${valueOrNotIdentified(input.extractedSignals.object_summary)}`,
+      `- Tipo: ${objectType}`,
+      `- Complexidade: ${objectComplexity}`
     ]),
-    buildCompactSection("4. DECISAO", [
-      `Classificacao: ${input.decisionLabel}`,
-      `Motivo principal: ${input.mainReason}`
+    buildReportSection("4. DATAS CRÍTICAS", [
+      `- Início de propostas: ${proposalStartLabel}`,
+      `- Fim de propostas: ${proposalEndLabel}`,
+      `- Sessão pública: ${sessionDateLabel}`,
+      `- Disputa: ${disputeDateLabel}`,
+      ...(input.finalDecision.attentionPoints
+        .filter((item) => /data|prazo|sessao|proposta|lances/i.test(item))
+        .slice(0, 2)
+        .map((item) => `- Alerta: ${item}`))
     ]),
-    buildCompactSection(
-      "5. FATORES CHAVE",
-      input.keyFactors.map((item) => `${item.factor} (${item.impact}): ${item.effectOnDecision}`)
-    ),
-    buildCompactSection("6. ALERTAS CRITICOS", input.criticalRisks),
-    buildCompactSection("7. VIABILIDADE", [
-      `Margem: ${mapOpportunityLevelLabel(input.opportunity.margin)}`,
-      `Concorrencia: ${mapOpportunityLevelLabel(input.opportunity.competition)}`,
-      `Atratividade: ${mapOpportunityLevelLabel(input.opportunity.attractiveness)}`
+    buildReportSection("5. ANÁLISE DE HABILITAÇÃO", [
+      `- Padrão | Jurídica/Fiscal: ${standardHabilitation.length > 0 ? standardHabilitation.join("; ") : "Não identificado no edital"}`,
+      `- Padrão | Trabalhista: ${laborHabilitation.length > 0 ? laborHabilitation.join("; ") : "Não identificado no edital"}`,
+      `- Diferenciada: ${differentiatedHabilitation.length > 0 ? differentiatedHabilitation.join("; ") : "Não identificado no edital"}`,
+      `- Restrição à participação: ${restrictionLevel === "baixo" ? "não indica restrição relevante além do padrão" : `indica restrição de nível ${restrictionLevel}`}`,
+      `- Nível de dificuldade: ${restrictionLevel}`
     ]),
-    buildCompactSection("8. CONCLUSAO FINAL", [input.finalSummary])
+    buildReportSection("6. EXECUÇÃO E ENTREGA", [
+      `- Prazo de entrega/execução: ${prazoEntrega.length > 0 ? prazoEntrega.join("; ") : "Não identificado no edital"}`,
+      `- Local de entrega/execução: ${localEntrega.length > 0 ? localEntrega.join("; ") : "Não identificado no edital"}`,
+      `- Necessidade de instalação: ${installationNeeded}`,
+      `- Necessidade de suporte: ${supportNeeded}`,
+      `- Exigências operacionais: ${execucaoTexto}`,
+      `- Classificação operacional: ${deliveryComplexity}`
+    ]),
+    buildReportSection("7. ANÁLISE DE RISCOS", [
+      ...(riskLines.length > 0
+        ? riskLines.map((item) => `- ${item}`)
+        : ["- Não identificado no edital"])
+    ]),
+    buildReportSection("8. OPORTUNIDADES IDENTIFICADAS", [
+      ...(opportunityLines.length > 0
+        ? opportunityLines.map((item) => `- ${item}`)
+        : ["- Não identificado no edital"])
+    ]),
+    buildReportSection("9. CONCLUSÃO FINAL", [
+      `- Recomendação: ${strategicDecision}`,
+      `- Justificativa resumida: ${input.finalSummary}`,
+      `- Ação sugerida: ${
+        strategicDecision === "PRIORIZAR" || strategicDecision === "PARTICIPAR"
+          ? "Recomenda-se participação imediata."
+          : strategicDecision === "ANALISAR"
+            ? "Recomenda-se análise detalhada antes de participar."
+            : "Não recomendado para este perfil de empresa."
+      }`
+    ])
   ].join("\n\n");
 }
 
@@ -962,11 +1267,12 @@ function buildDecisionPrompt(input: {
     "Precision is more important than completeness.",
     "All user-facing fields MUST be in Brazilian Portuguese (pt-BR). English output is invalid.",
     "Do not invent legal grounds.",
-    "If uncertain, use conservative and practical judgment.",
+    "If uncertain or extraction is incomplete, choose ANALISAR, not DESCARTAR.",
+    "Choose DESCARTAR only with explicit strong evidence: object outside the company segment, blocking technical/documentary requirement, incompatible value, impossible deadline, or poor probability backed by enough evidence.",
     "",
     "Return valid JSON only with this exact shape:",
     "{",
-    '  "decision": "PARTICIPAR | DESCARTAR",',
+    '  "decision": "PARTICIPAR | ANALISAR | DESCARTAR",',
     '  "main_reason": "string, max 300 chars",',
     '  "key_factors": [',
     '    {',
@@ -987,7 +1293,7 @@ function buildDecisionPrompt(input: {
     "Rules:",
     "- No markdown, no comments, no extra keys.",
     "- Never use generic phrases. Every item must cite a concrete edital datum, risk, deadline, requirement or missing field from Decision context JSON.",
-    "- Do not decide if core edital data is absent; list the missing data as a critical risk and be conservative.",
+    "- Missing fields, low confidence, or partial conflict must produce ANALISAR with a critical risk, never automatic DESCARTAR.",
     "- Do not treat proposal start as session date. Use session date first; if absent, use proposal end only as a deadline fallback.",
     "- key_factors max 5.",
     "- No repeated points.",
@@ -1312,13 +1618,7 @@ export async function generateAiReportInsight(input: {
   }
 
   const activeAiProvider = await getRuntimeAiProvider();
-  const providerCandidates: RuntimeAiProvider[] = [
-    activeAiProvider,
-    "openai",
-    "groq",
-    "gemini",
-    "ollama"
-  ];
+  const providerCandidates: RuntimeAiProvider[] = [activeAiProvider, "openai"];
   const providerOrder = providerCandidates
     .filter((provider, index, list) => list.indexOf(provider) === index)
     .filter((provider) => isRuntimeAiProviderRunnable(provider));
@@ -1327,7 +1627,7 @@ export async function generateAiReportInsight(input: {
     if (input.throwOnFailure) {
       throw new AppError({
         message:
-          "Nenhum provedor de IA disponivel. Configure OPENAI_API_KEY/GROQ_API_KEY (recomendado) ou habilite outro provedor valido.",
+          "Nenhum provedor de IA disponivel. Configure OPENAI_API_KEY para usar OpenRouter/OpenAI-compatible.",
         code: "AI_REPORT_UNAVAILABLE",
         statusCode: 503,
         exposeMessage: true
@@ -1532,7 +1832,9 @@ export async function generateAiReportInsight(input: {
         const strategy = limitText(
           normalizedPayload.decision === "PARTICIPAR"
             ? "Preparar proposta e conferir pontos de atenção antes do envio."
-            : "Não avançar antes de resolver os pontos de atenção identificados.",
+            : normalizedPayload.decision === "ANALISAR"
+              ? "Conferir edital, validar dados ausentes e decidir depois da revisão."
+              : "Não avançar antes de resolver os pontos de atenção identificados.",
           520
         );
         const nonParticipationReasons =
@@ -1572,7 +1874,12 @@ export async function generateAiReportInsight(input: {
         );
 
         const scoreBreakdown = {
-          compatibilidade: normalizedPayload.decision === "PARTICIPAR" ? 18 : 6,
+          compatibilidade:
+            normalizedPayload.decision === "PARTICIPAR"
+              ? 18
+              : normalizedPayload.decision === "ANALISAR"
+                ? 12
+                : 6,
           complexidade:
             normalizedPayload.opportunity.competition === "high"
               ? 6
@@ -1608,7 +1915,11 @@ export async function generateAiReportInsight(input: {
           evidence: [factor.factor]
         }));
 
-        const compactFullReport = buildCompactFullReport({
+        const parsedDocument = readParsedDocument(input.analysis);
+        const premiumFullReport = buildPremiumFullReport({
+          analysis: input.analysis,
+          snapshot: input.snapshot,
+          parsedDocument,
           decisionLabel: decisionSuggested,
           mainReason: normalizedPayload.main_reason,
           keyFactors: normalizedPayload.key_factors.map((factor) => ({
@@ -1621,7 +1932,9 @@ export async function generateAiReportInsight(input: {
           generalInfo,
           executiveSummary,
           finalScore,
-          finalSummary: normalizedPayload.final_summary
+          finalSummary: normalizedPayload.final_summary,
+          extractedSignals,
+          finalDecision
         });
 
         const difficultyLevel =
@@ -1644,7 +1957,7 @@ export async function generateAiReportInsight(input: {
           generatedAt: new Date().toISOString(),
           executiveHeadline,
           executiveSummary,
-          fullReport: compactFullReport,
+          fullReport: premiumFullReport,
           structuredAnalysis,
           finalDecision,
           difficultyLevel,

@@ -9,11 +9,11 @@ function compact(value: string) {
 function classifyRequirement(text: string): ParsedRequirement["category"] {
   const normalized = normalizeSearchText(text);
 
-  if (/(atestado|capacidade tecnica|qualificacao tecnica|cat\b|crea|certificacao|certificado)/i.test(normalized)) {
+  if (/(atestado|capacidade tecnica|qualificacao tecnica|cat\b|crea|cau|crq|anvisa|mapa|inmetro|iso\b|fabricante|parceria|certificacao|certificado|alvara sanitario|licenca sanitaria)/i.test(normalized)) {
     return "technical";
   }
 
-  if (/(balanco|patrimonio liquido|capital social|falencia|recuperacao judicial|economico)/i.test(normalized)) {
+  if (/(balanco|patrimonio liquido|capital social|falencia|recuperacao judicial|economico|indices? contabeis?|liquidez|endividamento)/i.test(normalized)) {
     return "economic";
   }
 
@@ -51,7 +51,7 @@ export function extractRequirements(document: TextDocumentStructure) {
       if (
         activeSection &&
         block.text.length >= 24 &&
-        /(crea|cau|crq|crm|responsavel tecnico|respons[aá]vel t[eé]cnico|alvara sanitario|alvar[aá] sanit[aá]rio|licen[cç]a ambiental|certifica[cç][aã]o|iso\b|atestado de capacidade|qualifica[cç][aã]o t[eé]cnica|equipe t[eé]cnica|profissional habilitado|registro em conselho)/i.test(normalizedBlock)
+        /(crea|cau|crq|crm|anvisa|mapa|inmetro|iso\b|fabricante|parceria|responsavel tecnico|respons[aá]vel t[eé]cnico|alvara sanitario|alvar[aá] sanit[aá]rio|licen[cç]a ambiental|licen[cç]a sanit[aá]ria|certifica[cç][aã]o|atestado de capacidade|qualifica[cç][aã]o t[eé]cnica|equipe t[eé]cnica|profissional habilitado|registro em conselho|balanco|indices? contabeis?)/i.test(normalizedBlock)
       ) {
         const text = compact(block.text);
         const category = classifyRequirement(text);
@@ -75,7 +75,7 @@ export function extractRequirements(document: TextDocumentStructure) {
 
       if (
         text.length < 24 ||
-        !/(habilitacao|regularidade|qualificacao|atestado|certidao|fgts|cndt|balanco|declaracao)/i.test(normalized)
+        !/(habilitacao|regularidade|qualificacao|atestado|certidao|fgts|cndt|balanco|declaracao|crea|cau|crq|anvisa|mapa|inmetro|iso\b|fabricante|parceria|alvara sanitario|licenca sanitaria|indices? contabeis?)/i.test(normalized)
       ) {
         continue;
       }

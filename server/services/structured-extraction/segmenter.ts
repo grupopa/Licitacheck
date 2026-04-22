@@ -3,7 +3,7 @@ import type { SemanticBlock } from "@/server/services/structured-extraction/type
 import type { TextDocumentStructure } from "@/server/services/parser/types";
 
 const HEADING_PATTERN =
-  /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(OBJETO|DO OBJETO|VALOR|PROPOSTAS?|LANCES?|DISPUTA|SESS[AÃ]O|HABILITA[CÇ][AÃ]O|VIG[EÊ]NCIA|EXECU[CÇ][AÃ]O|PAGAMENTO|CRIT[EÉ]RIO|JULGAMENTO|ITENS?|LOTES?|LOCAL)\b/i;
+  /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(OBJETO|DO OBJETO|TERMO DE REFER[ÊE]NCIA|VALOR|PROPOSTAS?|RECEBIMENTO DAS PROPOSTAS|LANCES?|DISPUTA|SESS[AÃ]O|SESS[AÃ]O P[ÚU]BLICA|HABILITA[CÇ][AÃ]O|QUALIFICA[CÇ][AÃ]O T[EÉ]CNICA|VIG[EÊ]NCIA|EXECU[CÇ][AÃ]O|PRAZO|ENTREGA|PAGAMENTO|CRIT[EÉ]RIO|JULGAMENTO|IMPUGNA[CÇ][AÃ]O|ESCLARECIMENTOS?|ITENS?|LOTES?|LOCAL)\b/i;
 
 function compact(value: string) {
   return value.replace(/\s+/g, " ").trim();
@@ -12,7 +12,8 @@ function compact(value: string) {
 function isHeading(line: string) {
   const letters = line.replace(/[^A-Za-zÀ-ÿ]/g, "");
   const uppercaseRatio = letters.length > 0 ? letters.replace(/[^A-ZÀ-Ý]/g, "").length / letters.length : 0;
-  return line.length <= 140 && (HEADING_PATTERN.test(line) || (letters.length >= 5 && uppercaseRatio >= 0.78));
+  const normalized = normalizeSearchText(line);
+  return line.length <= 160 && (HEADING_PATTERN.test(line) || HEADING_PATTERN.test(normalized) || (letters.length >= 5 && uppercaseRatio >= 0.78));
 }
 
 function makeBlock(input: {

@@ -85,4 +85,43 @@ describe("opportunity email service", () => {
 
     expect(right).toBe(left);
   });
+
+  it("builds the compact daily digest format with fallback labels", () => {
+    const email = opportunityEmailInternals.buildDailyDigestEmail({
+      recipientName: "Cliente Teste",
+      windowKey: "2026-04-21",
+      items: [
+        {
+          opportunityId: "opp-1",
+          editalId: "001/2026",
+          title: "Edital 001/2026",
+          agency: "Prefeitura Municipal de Teste",
+          location: "Sao Paulo/SP",
+          modality: "Pregão Eletrônico",
+          deadline: null,
+          estimatedValue: null,
+          summary: "Aquisição de computadores para unidades administrativas.",
+          score: 0.88,
+          urgency: "HIGH",
+          reason: "Alta aderência ao perfil cadastrado.",
+          attentionPoints: ["Prazo curto para envio de proposta.", "Validar especificações técnicas."],
+          decisionAction: "PRIORIZAR",
+          officialUrl: "https://pncp.gov.br/app/editais",
+          processUrl: null,
+          radarUrl: "https://app.exemplo/radar/detalhe?controle=opp-1",
+          contentHash: "hash-1",
+          significantUpdatedAt: null,
+          sourceUpdatedAt: null
+        }
+      ]
+    });
+
+    expect(email.subject).toContain("Licitacheck — Oportunidades do Dia");
+    expect(email.text).toContain("📊 Licitacheck — Oportunidades do Dia");
+    expect(email.text).toContain("- Total analisados: 1");
+    expect(email.text).toContain("💰 Valor: Não informado");
+    expect(email.text).toContain("📅 Prazo: Ver edital");
+    expect(email.text).toContain("🧠 Decisão: PRIORIZAR");
+    expect(email.html).toContain("🔥 Prefeitura Municipal de Teste");
+  });
 });

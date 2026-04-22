@@ -1,5 +1,7 @@
 import { serverEnv } from "@/server/config/env";
+import { isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { PdfTextExtractionError } from "@/server/services/pdf-text/pipeline";
 import {
   extractTextFromPDF,
   normalizePdfText
@@ -94,12 +96,20 @@ export async function extractTextFromFile(
       warnings: [
         ...structure.quality.warnings,
         ...(structure.quality.requiresOcr
-          ? ["PDF marcado para fallback OCR futuro; OCR pago nao foi executado."]
+          ? ["PDF exigiu fallback OCR seletivo durante a extracao."]
           : [])
       ]
     };
   } catch (error) {
-    extractionLogger.warn("pdf-parse extraction failed.", {
+    if (
+      error instanceof PdfTextExtractionError ||
+      (isAppError(error) &&
+        (error.code === "TEXT_EXTRACTION_FAILED" || error.code === "DOCUMENT_INVALID"))
+    ) {
+      throw error;
+    }
+
+    extractionLogger.warn("PDF text extraction failed.", {
       mimeType,
       bytes: buffer.byteLength,
       error
@@ -109,7 +119,7 @@ export async function extractTextFromFile(
       text: "",
       extractionStatus: "MANUAL_REVIEW",
       unreadable: true,
-      warnings: ["Falha na extracao via pdf-parse. Documento marcado para OCR futuro."]
+      warnings: ["Falha na extracao textual de PDF. Documento requer revisao manual."]
     };
   }
 }

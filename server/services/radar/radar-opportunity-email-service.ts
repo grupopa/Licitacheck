@@ -83,6 +83,7 @@ type ScoredOpportunity = {
   score: number;
   urgency: "HIGH" | "MEDIUM" | "LOW";
   reason: string;
+  attentionPoints: string[];
   decisionAction: RadarOpportunityDecisionAction;
   officialUrl: string;
   processUrl: string | null;
@@ -1068,6 +1069,10 @@ function mapScoredOpportunity(
     score,
     urgency: resolveUrgency(score, deadline),
     reason: decision.reasons.find((reason) => reason.trim().length > 0) ?? "Alta aderencia ao perfil cadastrado.",
+    attentionPoints: decision.reasons
+      .map((reason) => truncateText(reason, 120))
+      .filter((reason) => reason.trim().length > 0)
+      .slice(0, 2),
     decisionAction: decision.action,
     officialUrl: buildPncpOpportunityUrl(candidate.numeroControlePncp),
     processUrl: candidate.linkProcessoEletronico ?? candidate.linkSistemaOrigem ?? null,
@@ -1677,7 +1682,7 @@ function buildImmediateEmail(input: {
   const html = buildShellHtml(`
     <h1 style="margin:0 0 12px;color:#0f172a;font-size:22px;">Oportunidade de alta aderencia</h1>
     <p style="margin:0 0 16px;color:#334155;">Olá, ${safeName}. Encontramos um edital com sinal forte para sua empresa.</p>
-    ${renderOpportunityCard(item, "Ver análise completa")}
+    ${renderDigestOpportunityCard(item)}
     <p style="margin:18px 0 0;color:#64748b;font-size:12px;">Enviamos alertas imediatos apenas para oportunidades com aderencia alta.</p>
   `);
   const text = [
@@ -1706,24 +1711,33 @@ function buildDailyDigestEmail(input: {
   items: ScoredOpportunity[];
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `Resumo diario LicitaCheck - ${formatDatePtBr(input.windowKey)}`;
+  const subject = `Licitacheck — Oportunidades do Dia (${formatDatePtBr(input.windowKey)})`;
+  const summary = summarizeDigestItems(input.items);
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;">Resumo diário de oportunidades</h1>
-    <p style="margin:0 0 14px;color:#334155;">Olá, ${safeName}. Estas são as oportunidades mais relevantes encontradas desde a última rodada diária.</p>
-    ${input.items.map((item) => renderOpportunityCard(item, "Ver análise completa")).join("")}
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;">📊 Licitacheck — Oportunidades do Dia</h1>
+    <p style="margin:0 0 14px;color:#334155;">Olá, ${safeName}. Este é o resumo compacto das oportunidades mais relevantes do dia.</p>
+    ${renderDigestSummaryBox(summary)}
+    ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
   `);
   const text = [
-    `Resumo diario LicitaCheck - ${formatDatePtBr(input.windowKey)}`,
+    "📊 Licitacheck — Oportunidades do Dia",
+    "",
+    "Resumo:",
+    `- Total analisados: ${summary.total}`,
+    `- Prioritários: ${summary.prioritized}`,
+    `- Recomendados: ${summary.recommended}`,
+    `- Atenção: ${summary.attention}`,
     "",
     ...input.items.flatMap((item, index) => [
-      `${index + 1}. ${item.title}`,
-      `Orgao: ${item.agency}`,
-      `Objeto: ${item.summary}`,
-      `Score de aderencia: ${formatScore(item.score)}`,
-      `Prazo: ${formatDatePtBr(item.deadline)}`,
-      `Modalidade: ${item.modality}`,
-      `Por que e relevante: ${item.reason}`,
-      `Ver analise completa: ${item.radarUrl}`,
+      `🔥 ${item.agency} — ${compactOpportunityType(item.modality)}`,
+      `📌 Objeto: ${item.summary}`,
+      `💰 Valor: ${formatEstimatedValue(item.estimatedValue)}`,
+      `📅 Prazo: ${formatDigestDeadline(item.deadline)}`,
+      `📊 Score: ${formatDigestScore(item.score)}`,
+      `🧠 Decisão: ${formatDigestDecision(item.decisionAction)}`,
+      "⚠️ Pontos de atenção:",
+      ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
+      `Abrir análise: ${item.radarUrl}`,
       ""
     ])
   ].join("\n");
@@ -1741,36 +1755,33 @@ function buildWeeklyDigestEmail(input: {
   items: ScoredOpportunity[];
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
-  const high = input.items.filter((item) => item.urgency === "HIGH");
-  const medium = input.items.filter((item) => item.urgency === "MEDIUM");
-  const low = input.items.filter((item) => item.urgency === "LOW");
-  const subject = `Radar semanal LicitaCheck - ${formatDatePtBr(input.windowKey)}`;
+  const summary = summarizeDigestItems(input.items);
+  const subject = `Radar semanal Licitacheck - ${formatDatePtBr(input.windowKey)}`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;">Radar semanal de oportunidades</h1>
-    <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}. Selecionamos as melhores oportunidades da semana, já ordenadas por aderência e urgência.</p>
-    <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
-      <p style="margin:0;color:#0f172a;font-weight:700;">Resumo executivo</p>
-      <p style="margin:6px 0 0;color:#334155;">${input.items.length} oportunidade(s) recomendada(s), ${high.length} de alta urgência e ${medium.length} de média urgência.</p>
-    </div>
-    ${renderOpportunitySection("Alta urgência", high)}
-    ${renderOpportunitySection("Média urgência", medium)}
-    ${renderOpportunitySection("Baixa urgência", low)}
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;">📊 Licitacheck — Oportunidades da Semana</h1>
+    <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}. Este é o consolidado enxuto das melhores oportunidades da semana.</p>
+    ${renderDigestSummaryBox(summary)}
+    ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
   `);
   const text = [
-    `Radar semanal LicitaCheck - ${formatDatePtBr(input.windowKey)}`,
+    `📊 Licitacheck — Oportunidades da Semana (${formatDatePtBr(input.windowKey)})`,
     "",
-    `Resumo executivo: ${input.items.length} oportunidade(s) recomendada(s), ${high.length} de alta urgencia e ${medium.length} de media urgencia.`,
+    "Resumo:",
+    `- Total analisados: ${summary.total}`,
+    `- Prioritários: ${summary.prioritized}`,
+    `- Recomendados: ${summary.recommended}`,
+    `- Atenção: ${summary.attention}`,
     "",
     ...input.items.flatMap((item, index) => [
-      `${index + 1}. ${item.title}`,
-      `Urgencia: ${formatUrgency(item.urgency)}`,
-      `Orgao: ${item.agency}`,
-      `Objeto: ${item.summary}`,
-      `Score de aderencia: ${formatScore(item.score)}`,
-      `Prazo: ${formatDatePtBr(item.deadline)}`,
-      `Modalidade: ${item.modality}`,
-      `Por que e relevante: ${item.reason}`,
-      `Ver analise completa: ${item.radarUrl}`,
+      `🔥 ${item.agency} — ${compactOpportunityType(item.modality)}`,
+      `📌 Objeto: ${item.summary}`,
+      `💰 Valor: ${formatEstimatedValue(item.estimatedValue)}`,
+      `📅 Prazo: ${formatDigestDeadline(item.deadline)}`,
+      `📊 Score: ${formatDigestScore(item.score)}`,
+      `🧠 Decisão: ${formatDigestDecision(item.decisionAction)}`,
+      "⚠️ Pontos de atenção:",
+      ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
+      `Abrir análise: ${item.radarUrl}`,
       ""
     ])
   ].join("\n");
@@ -1782,29 +1793,31 @@ function buildWeeklyDigestEmail(input: {
   };
 }
 
-function renderOpportunitySection(title: string, items: ScoredOpportunity[]) {
-  if (items.length === 0) {
-    return "";
-  }
-
+function renderDigestSummaryBox(summary: ReturnType<typeof summarizeDigestItems>) {
   return `
-    <h2 style="margin:22px 0 10px;color:#0f172a;font-size:18px;">${escapeHtml(title)}</h2>
-    ${items.map((item) => renderOpportunityCard(item, "Ver análise completa")).join("")}
+    <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
+      <p style="margin:0 0 8px;color:#0f172a;font-weight:700;">Resumo</p>
+      <p style="margin:0;color:#334155;">Total analisados: ${summary.total} | Prioritários: ${summary.prioritized} | Recomendados: ${summary.recommended} | Atenção: ${summary.attention}</p>
+    </div>
   `;
 }
 
-function renderOpportunityCard(item: ScoredOpportunity, cta: string) {
+function renderDigestOpportunityCard(item: ScoredOpportunity) {
+  const attention = formatDigestAttentionPoints(item);
   return `
     <article style="margin:0 0 14px;padding:16px;border:1px solid #d6dee8;border-radius:8px;background:#ffffff;">
-      <p style="margin:0 0 6px;color:#0f172a;font-size:16px;font-weight:700;">${escapeHtml(item.title)}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Órgão:</strong> ${escapeHtml(item.agency)}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Objeto:</strong> ${escapeHtml(item.summary)}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Score de aderência:</strong> ${escapeHtml(formatScore(item.score))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Prazo:</strong> ${escapeHtml(formatDatePtBr(item.deadline))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Modalidade:</strong> ${escapeHtml(item.modality)}</p>
-      <p style="margin:0 0 12px;color:#0f766e;"><strong>Relevância:</strong> ${escapeHtml(item.reason)}</p>
+      <p style="margin:0 0 8px;color:#0f172a;font-size:16px;font-weight:700;">🔥 ${escapeHtml(item.agency)} — ${escapeHtml(compactOpportunityType(item.modality))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>📌 Objeto:</strong> ${escapeHtml(item.summary)}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>💰 Valor:</strong> ${escapeHtml(formatEstimatedValue(item.estimatedValue))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>📅 Prazo:</strong> ${escapeHtml(formatDigestDeadline(item.deadline))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>📊 Score:</strong> ${escapeHtml(formatDigestScore(item.score))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>🧠 Decisão:</strong> ${escapeHtml(formatDigestDecision(item.decisionAction))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>⚠️ Pontos de atenção:</strong></p>
+      <ul style="margin:0 0 12px 18px;padding:0;color:#334155;">
+        ${attention.map((point) => `<li style="margin:0 0 4px;">${escapeHtml(point)}</li>`).join("")}
+      </ul>
       <p style="margin:0;">
-        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">${escapeHtml(cta)}</a>
+        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">Ver análise completa</a>
       </p>
     </article>
   `;
@@ -1834,6 +1847,65 @@ function formatUrgency(value: "HIGH" | "MEDIUM" | "LOW") {
   }
 
   return "Baixa";
+}
+
+function compactOpportunityType(value: string) {
+  const normalized = value.trim();
+  return normalized.length > 0 ? normalized : "Tipo não informado";
+}
+
+function formatEstimatedValue(value: number | null) {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    return "Não informado";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value);
+}
+
+function formatDigestDeadline(value: string | null) {
+  if (!value) {
+    return "Ver edital";
+  }
+
+  return formatDatePtBr(value);
+}
+
+function formatDigestScore(value: number) {
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}/100`;
+}
+
+function formatDigestDecision(action: RadarOpportunityDecisionAction) {
+  if (action === "PRIORIZAR") {
+    return "PRIORIZAR";
+  }
+
+  if (action === "ANALISAR") {
+    return "ANALISAR";
+  }
+
+  return "ANALISAR";
+}
+
+function formatDigestAttentionPoints(item: ScoredOpportunity) {
+  const points = item.attentionPoints.filter((point) => point.trim().length > 0).slice(0, 2);
+  return points.length > 0 ? points : ["Ver edital para validar detalhes da oportunidade."];
+}
+
+function summarizeDigestItems(items: ScoredOpportunity[]) {
+  const prioritized = items.filter((item) => item.decisionAction === "PRIORIZAR").length;
+  const attention = items.filter((item) => item.decisionAction === "ANALISAR").length;
+
+  return {
+    total: items.length,
+    prioritized,
+    recommended: items.length,
+    attention
+  };
 }
 
 function formatDatePtBr(value: string | null) {
@@ -1933,5 +2005,7 @@ export const opportunityEmailInternals = {
   buildWindow,
   buildDedupKey,
   buildContentHash,
-  normalizeDeliveryMode
+  normalizeDeliveryMode,
+  buildDailyDigestEmail,
+  summarizeDigestItems
 };

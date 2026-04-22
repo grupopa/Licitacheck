@@ -202,7 +202,7 @@ export async function updateAdminBidProfileById(input: {
 }
 
 export async function updateAdminAiRuntimeProvider(input: {
-  provider: "ollama" | "gemini" | "groq" | "openai";
+  provider: "openai";
 }) {
   const updated = await prisma.siteSetting.upsert({
     where: {

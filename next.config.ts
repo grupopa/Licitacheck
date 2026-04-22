@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
     ignoreBuildErrors: ignoreBuildTypeErrors
   },
   serverExternalPackages: [
-    "pdf-parse",
     "@napi-rs/canvas",
     "tesseract.js",
     "7zip-bin",

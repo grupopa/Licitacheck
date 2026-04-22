@@ -103,8 +103,57 @@ describe("document parser regressions on structured architecture", () => {
     for (const key of ["objeto", "valor_estimado", "sessao_inicio", "propostas_fim"] as const) {
       expect(parsed.fields[key].sourceText.length).toBeGreaterThan(0);
       expect(parsed.fields[key].page).toBe(1);
+      expect(parsed.fields[key].score).toBeGreaterThan(0);
       expect(parsed.fields[key].evidence?.reason).toEqual(expect.any(String));
+      expect(parsed.fields[key].evidence?.method).toEqual(expect.any(String));
     }
+  });
+
+  it("classifies multiple edital date contexts and restrictive qualification clauses", () => {
+    const result = parseDocumentStructure({
+      documentId: "doc-date-contexts",
+      structure: structureFromPages([
+        `
+        PREGAO ELETRONICO N 77/2026
+        ORGAO: Prefeitura Municipal de Teste
+        PROCESSO ADMINISTRATIVO N 456/2026
+        OBJETO: Aquisicao de reagentes laboratoriais e materiais de consumo.
+        Data de publicacao: 01/04/2026
+        Inicio de recebimento de propostas: 02/04/2026 as 08:00
+        Fim de recebimento de propostas: 10/04/2026 as 09:00
+        Abertura da sessao publica: 10/04/2026 as 09:30
+        Disputa de lances: 10/04/2026 as 10:00
+        Pedido de esclarecimentos ate 07/04/2026 as 18:00
+        Impugnacao ate 08/04/2026 as 18:00
+        HABILITACAO
+        QUALIFICACAO TECNICA
+        A licitante devera apresentar registro na ANVISA, certificado ISO 9001,
+        declaracao do fabricante, parceria autorizada e atestado tecnico compativel.
+        `
+      ])
+    });
+    const parsed = result.structuredExtraction as StructuredExtractionResult;
+    const output = result.extractionJson as {
+      dates: Record<string, { value?: string | null }>;
+      habilitation: { additionalRestrictiveRequirements: Array<{ description: string }> };
+      riskFlags: string[];
+    };
+
+    expect(parsed.fields.data_publicacao.value).toBe("2026-04-01");
+    expect(parsed.fields.propostas_inicio.value).toBe("2026-04-02 08:00");
+    expect(parsed.fields.propostas_fim.value).toBe("2026-04-10 09:00");
+    expect(parsed.fields.abertura_inicio.value).toBe("2026-04-10 09:30");
+    expect(parsed.fields.sessao_inicio.value).toBe("2026-04-10 10:00");
+    expect(parsed.fields.esclarecimentos_prazo.value).toBe("2026-04-07 18:00");
+    expect(parsed.fields.impugnacao_prazo.value).toBe("2026-04-08 18:00");
+    expect(output.dates.publication.value).toBe("2026-04-01");
+    expect(
+      output.habilitation.additionalRestrictiveRequirements.some((requirement) =>
+        /ANVISA|ISO|fabricante|parceria/i.test(requirement.description)
+      )
+    ).toBe(true);
+    expect(output.riskFlags).toContain("hidden_restrictive_requirement");
+    expect(result.markdownReport).toContain("## Datas críticas");
   });
 
   it("records field conflicts instead of silently overwriting close candidates", () => {

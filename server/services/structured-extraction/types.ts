@@ -12,10 +12,14 @@ export type StructuredFieldKey =
   | "plataforma"
   | "propostas_inicio"
   | "propostas_fim"
+  | "data_publicacao"
   | "lances_inicio"
   | "lances_fim"
   | "sessao_inicio"
   | "sessao_fim"
+  | "abertura_inicio"
+  | "esclarecimentos_prazo"
+  | "impugnacao_prazo"
   | "exclusivo_me_epp"
   | "modo_disputa"
   | "itens_lotes"
@@ -34,6 +38,7 @@ export type StructuredField = {
   sourceText: string;
   page: number | null;
   confidence: number;
+  score?: number;
   evidence?: {
     label: string;
     reason: string;
@@ -69,6 +74,7 @@ export type EvidenceCandidate = {
   blockId?: string;
   rejectedReason?: string;
   metadata?: Record<string, unknown>;
+  method?: string;
 };
 
 export type CandidateDate = {
@@ -140,7 +146,25 @@ export type StructuredExtractionResult = {
   };
 };
 
+// Dicas opcionais vindas de metadados externos (ex.: API do PNCP) usadas como
+// rede de segurança quando a extração do PDF não encontra um campo. Sempre
+// entram com score muito baixo, então perdem para qualquer evidência real do texto.
+export type StructuredMetadataHints = {
+  orgao?: string | null;
+  uasg?: string | null;
+  objeto?: string | null;
+  tipo_procedimento?: string | null;
+  valor_estimado?: { numeric: number; display?: string | null } | null;
+  criterio_julgamento?: string | null;
+  modo_disputa?: string | null;
+  plataforma?: string | null;
+  numero_compra?: string | null;
+  numero_processo?: string | null;
+  source?: string;
+};
+
 export type StructuredExtractionInput = {
   documentId: string;
   structure: TextDocumentStructure;
+  metadataHints?: StructuredMetadataHints | null;
 };

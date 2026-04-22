@@ -4,6 +4,7 @@ import { detectTextBlocks } from "@/server/services/pdf/extract-text";
 import { parseDocumentStructure } from "@/server/services/parser/parse-document";
 import type { TextDocumentStructure } from "@/server/services/parser/types";
 import type { StructuredExtractionResult } from "@/server/services/structured-extraction/types";
+import { evaluateProcurementDecision } from "@/server/services/decision/procurement-decision-engine";
 
 function structureFromPages(pages: string[]): TextDocumentStructure {
   const normalizedPages = pages.map((text, index) => ({
@@ -82,6 +83,58 @@ describe("structured edital extraction real acceptance case", () => {
     expect(structured.fields.sessao_fim.value).toBe("2026-04-27 16:30");
     expect(structured.fields.exclusivo_me_epp.value).toBe("Sim");
     expect(structured.fields.sessao_inicio.value).not.toBe("2026-04-22 05:00");
+    expect(structured.fields.objeto.score).toBeGreaterThan(0);
+    expect(structured.fields.valor_estimado.score).toBeGreaterThan(0);
+    expect(structured.fields.sessao_inicio.score).toBeGreaterThan(0);
     expect(parsed.fields.session_datetime?.normalizedValue).toBe("2026-04-27T10:30");
+    expect(structured.confidence).toBeGreaterThan(0.6);
+  });
+
+  it("extracts objeto from a dedicated OBJETO section and keeps the section text non-empty", () => {
+    const structure = structureFromPages([
+      `
+      PREFEITURA MUNICIPAL DE TESTE
+      1. OBJETO
+      Contratação de empresa especializada para fornecimento de solução integrada de monitoramento,
+      incluindo licenças, implantação, treinamento operacional e suporte técnico continuado.
+      A solução deverá atender às unidades administrativas e operacionais da contratante.
+      2. VALOR ESTIMADO
+      Valor global estimado: R$ 1.250.000,00
+      3. RECEBIMENTO DE PROPOSTAS
+      Recebimento de propostas até 15/05/2026 às 09:00h.
+      4. SESSÃO PÚBLICA
+      Sessão pública em 15/05/2026 às 10:00h.
+      `
+    ]);
+
+    const parsed = parseDocumentStructure({
+      documentId: "object-section-case",
+      structure
+    });
+
+    expect(parsed.fields.main_object?.status).toBe("extracted");
+    expect(parsed.fields.main_object?.displayValue).toMatch(/Contratação de empresa especializada/i);
+    expect(parsed.fields.main_object?.sourceTextSnippet).toMatch(/monitoramento/i);
+    expect(parsed.fields.main_object?.displayValue).not.toBe("Nao encontrado");
+  });
+
+  it("raises extraction confidence and avoids default ANALISAR when object value and dates are present", () => {
+    const parsed = parseDocumentStructure({
+      documentId: "uberlandia-real-case",
+      structure: realCase
+    });
+    const structured = parsed.structuredExtraction as StructuredExtractionResult;
+    const decision = evaluateProcurementDecision({
+      analysisId: "uberlandia-real-case",
+      parsedDocument: parsed,
+      requirements: []
+    });
+
+    expect(structured.confidence).toBeGreaterThan(0.6);
+    expect(decision.internal.extractionConfidence).toBeGreaterThan(0.6);
+    expect(decision.internal.missingFields).not.toEqual(
+      expect.arrayContaining(["objeto", "valor estimado", "sessão ou fim de propostas"])
+    );
+    expect(decision.output.decision).not.toBe("ANALISAR");
   });
 });

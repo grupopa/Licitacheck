@@ -17,10 +17,28 @@ type Params = {
   }>;
 };
 
-function decisionClassName(value: "PARTICIPAR" | "DESCARTAR") {
-  return value === "PARTICIPAR"
-    ? "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]"
-    : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
+function decisionClassName(value: "PARTICIPAR" | "ANALISAR" | "DESCARTAR") {
+  if (value === "PARTICIPAR") {
+    return "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]";
+  }
+
+  if (value === "ANALISAR") {
+    return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  }
+
+  return "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
+}
+
+function decisionReading(value: "PARTICIPAR" | "ANALISAR" | "DESCARTAR" | undefined) {
+  if (value === "PARTICIPAR") {
+    return "Cenário favorável";
+  }
+
+  if (value === "ANALISAR") {
+    return "Conferir edital";
+  }
+
+  return "Não parece bom agora";
 }
 
 function renderList(items: string[] | undefined) {
@@ -167,7 +185,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5">
               <p className="panel-label">Decisão executiva</p>
               <h2 className="mt-1 text-xl font-semibold text-[#0B0F1A]">
-                {finalDecision?.decision ?? aiInsight?.executiveHeadline ?? "DESCARTAR"}
+                {finalDecision?.decision ?? aiInsight?.executiveHeadline ?? "ANALISAR"}
               </h2>
               <p className="mt-2 text-sm leading-7 text-[#334155]">
                 {finalDecision?.summary ??
@@ -180,9 +198,9 @@ export default async function OpportunityReportPage({ params }: Params) {
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Decisão</p>
                 <span
-                  className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${decisionClassName(finalDecision?.decision ?? "DESCARTAR")}`}
+                  className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${decisionClassName(finalDecision?.decision ?? "ANALISAR")}`}
                 >
-                  {finalDecision?.decision ?? "DESCARTAR"}
+                  {finalDecision?.decision ?? "ANALISAR"}
                 </span>
               </div>
               <div className="rounded-2xl border border-border bg-white p-4">
@@ -194,7 +212,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Leitura geral</p>
                 <p className="mt-2 text-sm font-medium text-[#0B0F1A]">
-                  {finalDecision?.decision === "PARTICIPAR" ? "Cenário favorável" : "Não parece bom agora"}
+                  {decisionReading(finalDecision?.decision)}
                 </p>
               </div>
             </div>

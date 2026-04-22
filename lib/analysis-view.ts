@@ -193,7 +193,9 @@ function buildFinalDecision(detail: AnalysisDetail): FinalDecisionV2 {
       assessment?.commercialRecommendation ??
       (decision === "PARTICIPAR"
         ? "Edital recomendado para participação com base na leitura comercial atual."
-        : "Edital não recomendado para participação nas condições atuais."),
+        : decision === "ANALISAR"
+          ? "Vale analisar antes de decidir. Confira os pontos pendentes no edital."
+          : "Edital não recomendado para participação nas condições atuais."),
     favorPoints: uniqueDecisionItems(
       [
         assessment?.competitionSummary,

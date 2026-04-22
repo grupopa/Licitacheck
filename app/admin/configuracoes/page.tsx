@@ -15,10 +15,8 @@ function parseStringArray(value: unknown, fallback: string[] = []) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : fallback;
 }
 
-function parseAiProvider(value: unknown): "ollama" | "gemini" | "groq" | "openai" {
-  return value === "ollama" || value === "gemini" || value === "groq" || value === "openai"
-    ? value
-    : "groq";
+function parseAiProvider(value: unknown): "openai" {
+  return "openai";
 }
 
 export default async function AdminSettingsPage() {
