@@ -92,6 +92,7 @@ export function ManualEditalDebugConsole() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorDetails, setErrorDetails] = useState<unknown>(null);
   const [result, setResult] = useState<DebugResult | null>(null);
 
   async function process(mode: "full" | "extraction" | "analysis" | "ui" = "full") {
@@ -101,6 +102,7 @@ export function ManualEditalDebugConsole() {
     }
     setLoading(mode);
     setError(null);
+    setErrorDetails(null);
 
     try {
       const formData = new FormData();
@@ -117,10 +119,12 @@ export function ManualEditalDebugConsole() {
         ok?: boolean;
         result?: DebugResult;
         error?: string;
+        details?: unknown;
       } | null;
 
       if (!response.ok || !payload?.result) {
         setError(payload?.error ?? "Falha ao processar edital.");
+        setErrorDetails(payload?.details ?? null);
         return;
       }
       setResult(payload.result);
@@ -170,7 +174,12 @@ export function ManualEditalDebugConsole() {
             {loading ? "Processando..." : "Processar"}
           </Button>
         </div>
-        {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
+        {error ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm font-medium text-red-600">{error}</p>
+            {errorDetails ? <JsonBlock title="Detalhes técnicos" value={errorDetails} /> : null}
+          </div>
+        ) : null}
       </section>
 
       {result ? (
