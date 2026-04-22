@@ -8,38 +8,46 @@ import { DEFAULT_INTERNAL_CONTENT, getInternalContent } from "@/server/admin/int
 import { getCurrentUser } from "@/server/auth/session";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
-  const [currentUser, internalContent] = await Promise.all([
-    getCurrentUser().catch(() => null),
-    getInternalContent().catch(() => DEFAULT_INTERNAL_CONTENT)
-  ]);
-  let adminPermissions: AdminPermissionKey[] = [];
+  try {
+    const [currentUser, internalContent] = await Promise.all([
+      getCurrentUser().catch(() => null),
+      getInternalContent().catch(() => DEFAULT_INTERNAL_CONTENT)
+    ]);
+    let adminPermissions: AdminPermissionKey[] = [];
 
-  if (currentUser?.role === "ADMIN") {
-    adminPermissions = [
-      ...(await getAdminPermissionSet(currentUser.id).catch(() => new Set<AdminPermissionKey>()))
-        .values()
-    ];
+    if (currentUser?.role === "ADMIN") {
+      adminPermissions = [
+        ...(await getAdminPermissionSet(currentUser.id).catch(() => new Set<AdminPermissionKey>()))
+          .values()
+      ];
+    }
+
+    return (
+      <AppShellClient
+        internalContent={internalContent}
+        user={
+          currentUser
+            ? {
+              name: currentUser.name,
+              id: currentUser.id,
+              email: currentUser.email,
+              planName: currentUser.subscription.plan.name,
+              planKey: currentUser.subscription.plan.key,
+              isAdmin: currentUser.role === "ADMIN",
+              adminPermissions,
+              isSuperAdmin: currentUser.role === "ADMIN" ? isSuperAdminEmail(currentUser.email) : false
+            }
+        : null
+        }
+      >
+        {children}
+      </AppShellClient>
+    );
+  } catch {
+    return (
+      <AppShellClient internalContent={DEFAULT_INTERNAL_CONTENT} user={null}>
+        {children}
+      </AppShellClient>
+    );
   }
-
-  return (
-    <AppShellClient
-      internalContent={internalContent}
-      user={
-        currentUser
-          ? {
-            name: currentUser.name,
-            id: currentUser.id,
-            email: currentUser.email,
-            planName: currentUser.subscription.plan.name,
-            planKey: currentUser.subscription.plan.key,
-            isAdmin: currentUser.role === "ADMIN",
-            adminPermissions,
-            isSuperAdmin: currentUser.role === "ADMIN" ? isSuperAdminEmail(currentUser.email) : false
-          }
-      : null
-      }
-    >
-      {children}
-    </AppShellClient>
-  );
 }
