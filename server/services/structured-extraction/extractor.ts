@@ -71,6 +71,10 @@ function compact(value: string) {
   return value.replace(/\s+/g, " ").trim();
 }
 
+function stripNumberingPrefix(value: string) {
+  return value.replace(/^\s*\d+(?:\.\d+)*\s*[-.)]?\s*/g, "").trim();
+}
+
 function emptyField(): StructuredField {
   return {
     value: "",
@@ -181,6 +185,61 @@ function objectScoreForContext(input: {
   }
   if (/(fica eleito|foro da comarca|lei 14 133|conforme disposto|na forma da lei|condicoes gerais|aplicam se as disposicoes)/.test(normalizedValue)) {
     score -= 40;
+  }
+
+  return score;
+}
+
+function isLikelyOrganName(value: string) {
+  const compactValue = compact(value);
+  const normalized = normalizeSearchText(stripNumberingPrefix(compactValue));
+
+  if (!normalized || normalized.length < 6) {
+    return false;
+  }
+
+  if (/^\d+(?:\.\d+)*\b/.test(compactValue) && !/(prefeitura|municipio|camara|secretaria|tribunal|minist[eé]rio|universidade|governo|instituto|fundacao|consorcio|autarquia|superintendencia|empresa)/i.test(compactValue)) {
+    return false;
+  }
+
+  if (/(fiscalizar|cumprimento|executar|designado|contratada|contratado|pagamento|obrigacoes|responsavel|licitante|fornecedor)\b/.test(normalized)) {
+    return false;
+  }
+
+  if (/\b(art|inciso|paragrafo|capitulo|subitem|item)\b/.test(normalized)) {
+    return false;
+  }
+
+  return /(prefeitura|municipio|camara|secretaria|tribunal|minist[eé]rio|universidade|governo|instituto|fundacao|consorcio|autarquia|superintendencia|companhia|empresa|policia|hospital|departamento|assembleia)\b/.test(normalized);
+}
+
+function organScoreForContext(input: {
+  block: SemanticBlock;
+  context: string;
+  value: string;
+  matchedByLabel: boolean;
+}) {
+  const normalizedContext = normalizeSearchText(input.context);
+  const normalizedValue = normalizeSearchText(stripNumberingPrefix(input.value));
+  let score = 0;
+
+  if (input.matchedByLabel) {
+    score += 50;
+  }
+  if (isNearTopOfDocument(input.block)) {
+    score += 20;
+  }
+  if (/^(prefeitura|municipio|camara|secretaria|tribunal|minist[eé]rio|universidade|governo|instituto|fundacao|consorcio|autarquia|superintendencia|assembleia)\b/.test(normalizedValue)) {
+    score += 28;
+  }
+  if (normalizedContext.includes("orgao") || normalizedContext.includes("contratante") || normalizedContext.includes("unidade compradora")) {
+    score += 10;
+  }
+  if (!isLikelyOrganName(input.value)) {
+    score -= 70;
+  }
+  if (normalizedValue.length < 10) {
+    score -= 25;
   }
 
   return score;
@@ -395,16 +454,22 @@ function extractSimpleLabeledFields(blocks: SemanticBlock[], candidates: Evidenc
     ], 180);
     const prefeitura = context.match(/\b(prefeitura municipal de [A-Za-zÀ-ÿ\s]{3,80})\b/i)?.[1];
     const organValue = organ ?? prefeitura;
-    if (organValue) {
+    if (organValue && isLikelyOrganName(organValue)) {
       pushCandidate(candidates, {
         field: "orgao",
-        value: compact(organValue),
+        value: compact(stripNumberingPrefix(organValue)),
         sourceText: context,
         page: block.page,
-        score: organ ? 7 : 5,
+        score: organScoreForContext({
+          block,
+          context,
+          value: organValue,
+          matchedByLabel: Boolean(organ)
+        }),
         label: organ ? "orgao/contratante" : "prefeitura",
         reason: "Orgao localizado em label institucional.",
-        blockId: block.id
+        blockId: block.id,
+        method: organ ? "label-window" : "regex-context"
       });
     }
 
@@ -766,6 +831,10 @@ function isLikelyLegalReferenceDate(date: ParsedDateOccurrence, context: string)
   );
 }
 
+function hasExplicitTime(date: ParsedDateOccurrence) {
+  return /\b\d{1,2}(?::\d{2}|h\d{2}|h)\b/i.test(date.raw);
+}
+
 function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidate[], candidateDates: CandidateDate[]) {
   blocks.forEach((block, index) => {
     const context = windowText(blocks, index, 0, 2);
@@ -808,7 +877,20 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
                   : contextType === "opening"
                     ? firstLabelIndex(context, [/abertura/i])
                     : -1;
-    const usableDates = dates.filter((date) => !isLikelyLegalReferenceDate(date, context));
+    const usableDates = dates.filter((date) => {
+      if (isLikelyLegalReferenceDate(date, context)) {
+        return false;
+      }
+
+      if (
+        (contextType === "session" || contextType === "bid" || contextType === "opening") &&
+        !hasExplicitTime(date)
+      ) {
+        return false;
+      }
+
+      return true;
+    });
     let scopedDates = labelIndex >= 0 ? usableDates.filter((date) => date.index >= labelIndex) : usableDates;
     if (contextType === "proposal" && scopedDates.length > 2) {
       scopedDates = scopedDates.slice(0, 2);
@@ -826,6 +908,8 @@ function extractDateFields(blocks: SemanticBlock[], candidates: EvidenceCandidat
         accepted,
         reason: legalReference
           ? "Data rejeitada por parecer referencia normativa historica, nao prazo operacional do edital."
+          : (contextType === "session" || contextType === "bid" || contextType === "opening") && !hasExplicitTime(date)
+            ? "Data rejeitada porque o contexto operacional exige horario explicito."
           : !contextType
           ? "Data rejeitada por ausencia de label/contexto suficiente."
           : labelIndex >= 0 && date.index < labelIndex
@@ -1524,18 +1608,7 @@ function validateChronology(fields: StructuredExtractionResult["fields"], warnin
   }
 
   if (!fields.sessao_inicio.value && proposalEnd) {
-    fields.sessao_inicio = {
-      ...fields.propostas_fim,
-      evidence: {
-        label: "fallback propostas_fim",
-        reason: "Sessao publica ausente; usando fim de propostas como fallback explicito.",
-        method: "date-fallback",
-        candidateCount: 1,
-        discardedCount: 0
-      },
-      confidence: Math.min(fields.propostas_fim.confidence, 0.45)
-    };
-    warnings.push("session_date_missing: sessão pública ausente; propostas_fim usado como fallback explícito.");
+    warnings.push("session_date_missing: sessão pública não identificada com segurança; fim de propostas não será promovido automaticamente.");
   }
 }
 
@@ -1606,9 +1679,16 @@ export function extractStructuredEdital(input: StructuredExtractionInput): Struc
   const confidence = Number(
     Math.min(
       0.99,
-      (objectFound ? 0.4 : 0) +
-        (valueFound ? 0.3 : 0) +
-        (dateFound ? 0.3 : 0)
+      (objectFound ? Math.max(0.1, resolved.fields.objeto.confidence) * 0.4 : 0) +
+        (valueFound ? Math.max(0.1, resolved.fields.valor_estimado.confidence) * 0.3 : 0) +
+        (dateFound
+          ? Math.max(
+              resolved.fields.sessao_inicio.confidence,
+              resolved.fields.propostas_fim.confidence,
+              resolved.fields.lances_inicio.confidence,
+              0.1
+            ) * 0.3
+          : 0)
     ).toFixed(3)
   );
 

@@ -1,3 +1,4 @@
+import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 import Link from "next/link";
 
 import { AdminSiteSettingsManager } from "@/components/admin/admin-site-settings-manager";
@@ -15,7 +16,16 @@ function parseStringArray(value: unknown, fallback: string[] = []) {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : fallback;
 }
 
-function parseAiProvider(value: unknown): "openai" {
+function parseAiProvider(value: unknown): RuntimeAiProvider {
+  if (
+    value === "openai" ||
+    value === "groq" ||
+    value === "gemini" ||
+    value === "ollama"
+  ) {
+    return value;
+  }
+
   return "openai";
 }
 

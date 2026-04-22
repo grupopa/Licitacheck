@@ -65,15 +65,51 @@ function getEnvProvider(): RuntimeAiProvider {
 }
 
 export function isRuntimeAiProviderRunnable(provider: RuntimeAiProvider) {
-  if (isBlank(serverEnv.openaiApiKey)) {
+  if (provider === "openai") {
+    if (isBlank(serverEnv.openaiApiKey) || isBlank(serverEnv.OPENAI_BASE_URL)) {
+      return false;
+    }
+
+    if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OPENAI_BASE_URL)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  if (provider === "groq") {
+    if (isBlank(serverEnv.groqApiKey) || isBlank(serverEnv.GROQ_BASE_URL)) {
+      return false;
+    }
+
+    if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.GROQ_BASE_URL)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  if (provider === "gemini") {
+    if (isBlank(serverEnv.geminiApiKey) || isBlank(serverEnv.GEMINI_BASE_URL)) {
+      return false;
+    }
+
+    if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.GEMINI_BASE_URL)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  if (isBlank(serverEnv.OLLAMA_BASE_URL)) {
     return false;
   }
 
-  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OPENAI_BASE_URL)) {
+  if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.OLLAMA_BASE_URL)) {
     return false;
   }
 
-  return provider === "openai" && !isBlank(serverEnv.OPENAI_BASE_URL);
+  return true;
 }
 
 export async function getRuntimeAiProvider(): Promise<RuntimeAiProvider> {
