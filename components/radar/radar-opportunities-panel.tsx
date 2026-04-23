@@ -1590,10 +1590,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Todos",
       count: visibleItems.length,
-      countLabel:
-        resultScope === "all" && visibleTotal > visibleItems.length
-          ? `${visibleItems.length}/${visibleTotal}`
-          : String(visibleItems.length),
+      countLabel: String(visibleItems.length),
       active: resultScope === "all" && quickPreset === "all",
       onClick: () => {
         setResultScope("all");
@@ -1951,33 +1948,6 @@ export function RadarOpportunitiesPanel() {
                     Exibindo <span className="font-semibold text-white">{renderedCount}</span> de{" "}
                     <span className="font-semibold text-white">{visibleTotal}</span> oportunidades encontradas.
                   </p>
-                  {canPaginateResults ? (
-                    <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#07111F] p-1 text-slate-200">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-                        disabled={response.page <= 1 || isPending}
-                        onClick={() => setPage((current) => Math.max(1, current - 1))}
-                      >
-                        Anterior
-                      </Button>
-                      <span className="px-2 text-xs font-semibold text-slate-300">
-                        Página {response.page} de {totalPages}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-                        disabled={response.page >= totalPages || isPending}
-                        onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                      >
-                        Próxima
-                      </Button>
-                    </div>
-                  ) : null}
                 </div>
                 <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
                   {renderItems.map((item) => {
