@@ -2,7 +2,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, Loader2, Sparkles } from "lucide-react";
 
 import type { BrazilState } from "@/lib/brazil-geo";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 
 type WizardPreferences = {
   keywords: string;
@@ -58,6 +60,11 @@ type RadarMagicResponse = {
 type RadarPreferencesSaveResponse = {
   error?: string;
   preferences?: Partial<WizardPreferences>;
+};
+
+type RadarPreferencesHydrationResponse = {
+  preferences?: Partial<WizardPreferences>;
+  businessProfile?: WizardBusinessProfile;
 };
 
 type RadarOpportunitiesResponse = {
@@ -151,6 +158,7 @@ export function RadarTimeToValueWizard({
   initialBusinessProfile: WizardBusinessProfile;
   initialPreferences: Partial<WizardPreferences> | null;
 }) {
+  const router = useRouter();
   const [stepIndex, setStepIndex] = useState(initialBusinessProfile?.cnpj ? 1 : 0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSearching, setIsSearching] = useState(false);
@@ -167,6 +175,43 @@ export function RadarTimeToValueWizard({
   const [previewItems, setPreviewItems] = useState<OpportunityPreviewItem[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function hydrateSavedPreferences() {
+      try {
+        const response = await fetch("/api/radar/preferences", {
+          method: "GET",
+          cache: "no-store"
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | RadarPreferencesHydrationResponse
+          | null;
+
+        if (!response.ok || cancelled) {
+          return;
+        }
+
+        const normalized = normalizePreferences(payload?.preferences);
+        setPreferences(normalized);
+        setBusinessProfile(payload?.businessProfile ?? initialBusinessProfile);
+
+        if (payload?.businessProfile?.cnpj) {
+          setMagicCnpj(formatCnpj(payload.businessProfile.cnpj));
+          setStepIndex((current) => (current < 1 ? 1 : current));
+        }
+      } catch {
+        // Keep server-provided initial values when client hydration fails.
+      }
+    }
+
+    void hydrateSavedPreferences();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialBusinessProfile]);
 
   const steps = useMemo(
     () => [
@@ -279,6 +324,9 @@ export function RadarTimeToValueWizard({
       queryParams.set("daysBack", String(preferences.daysBack));
       queryParams.set("page", "1");
       queryParams.set("pageSize", "30");
+      if (preferences.keywords.trim()) {
+        queryParams.set("query", preferences.keywords.trim());
+      }
 
       if (preferences.city.trim()) {
         queryParams.set("city", preferences.city.trim());
@@ -332,6 +380,7 @@ export function RadarTimeToValueWizard({
       setPreviewItems(prioritized.slice(0, 8));
       setStepIndex(3);
       setFeedback("Onboarding concluido. Licitacoes do seu perfil foram priorizadas.");
+      router.refresh();
     } catch {
       setError("Falha de comunicacao ao salvar onboarding e buscar licitacoes.");
     } finally {
@@ -404,9 +453,9 @@ export function RadarTimeToValueWizard({
 
             <div className="space-y-2">
               <Label htmlFor="wizard-keywords">Palavras-chave do perfil</Label>
-              <Input
+              <Textarea
                 id="wizard-keywords"
-                placeholder="Ex.: software, terceirizacao, manutencao"
+                placeholder="Ex.: software, terceirizacao, manutencao, notebook, mouse, teclado"
                 value={preferences.keywords}
                 onChange={(event) =>
                   setPreferences((current) => ({
@@ -415,9 +464,10 @@ export function RadarTimeToValueWizard({
                   }))
                 }
                 disabled={stepIndex < 1 || isSearching}
+                rows={4}
               />
               <p className="text-xs text-[#64748B]">
-                Ajuste os termos comerciais que definem seu fit no Radar.
+                Edite livremente as palavras-chave. Separe por virgula para orientar melhor o Radar e o digest.
               </p>
             </div>
 

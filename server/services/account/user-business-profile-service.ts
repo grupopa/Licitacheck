@@ -503,19 +503,39 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
     "o",
     "as",
     "os",
+    "outras",
+    "outros",
+    "principalmente",
+    "prestados",
+    "prestado",
+    "empresa",
+    "empresas",
+    "especificadas",
+    "especificado",
+    "anteriormente",
+    "nao",
+    "não",
+    "geral",
+    "gerais",
+    "comercio",
+    "comercio varejista",
+    "comercio atacadista",
     "servicos",
     "servico",
     "atividade",
     "atividades"
   ]);
-  const merged = [input.primaryDescription ?? "", ...input.secondaryDescriptions]
-    .join(" ")
-    .trim();
-  const normalized = normalizeLooseText(merged);
-  const tokens = normalized
-    .split(" ")
-    .filter((token) => token.length >= 4 && !stopWords.has(token));
-  const keywordSet = new Set<string>(tokens);
+  const keywordSet = new Set<string>();
+
+  for (const term of extractCommercialDescriptionHints(input.primaryDescription, stopWords)) {
+    keywordSet.add(term);
+  }
+
+  for (const description of input.secondaryDescriptions) {
+    for (const term of extractCommercialDescriptionHints(description, stopWords)) {
+      keywordSet.add(term);
+    }
+  }
 
   for (const term of resolveCnaeCommercialHints(input.primaryCode)) {
     const normalizedTerm = normalizeLooseText(term);
@@ -659,6 +679,18 @@ function resolveCnaeCommercialHints(primaryCode: string | null) {
   const prefix4 = code.slice(0, 4);
 
   const byPrefix4: Record<string, string[]> = {
+    "4651": [
+      "suprimentos para informatica",
+      "equipamentos de informatica",
+      "notebook",
+      "computador",
+      "desktop",
+      "monitor",
+      "teclado",
+      "mouse",
+      "caixa de som",
+      "perifericos de informatica"
+    ],
     "6201": ["software", "sistema", "desenvolvimento", "suporte tecnico", "tecnologia da informacao"],
     "6202": ["consultoria em ti", "infraestrutura de ti", "servicos de tecnologia"],
     "6203": ["gestao de ti", "servicos de hospedagem", "suporte de sistemas"],
@@ -709,6 +741,55 @@ function resolveCnaeCommercialHints(primaryCode: string | null) {
   ];
 
   return [...new Set([...specific, ...generic, ...base])].slice(0, 24);
+}
+
+function extractCommercialDescriptionHints(description: string | null, stopWords: Set<string>) {
+  const normalized = normalizeLooseText(description ?? "");
+  if (!normalized) {
+    return [] as string[];
+  }
+
+  const ignoredFragments = [
+    "outras atividades de servicos prestados principalmente as empresas nao especificadas anteriormente",
+    "outras atividades de servicos prestados principalmente as empresas",
+    "nao especificadas anteriormente"
+  ];
+
+  if (ignoredFragments.some((fragment) => normalized.includes(fragment))) {
+    return [] as string[];
+  }
+
+  const phraseSeeds = normalized
+    .split(/[,;/]| e /g)
+    .map((part) => part.trim())
+    .filter((part) => part.length >= 5)
+    .map((part) =>
+      part
+        .split(" ")
+        .filter((token) => token.length >= 4 && !stopWords.has(token))
+        .join(" ")
+        .trim()
+    )
+    .filter((part) => part.length >= 5);
+
+  const compactTokens = normalized
+    .split(" ")
+    .filter((token) => token.length >= 4 && !stopWords.has(token))
+    .slice(0, 6);
+
+  const result = new Set<string>();
+
+  for (const phrase of phraseSeeds) {
+    if (phrase.length >= 5) {
+      result.add(phrase);
+    }
+  }
+
+  for (const token of compactTokens) {
+    result.add(token);
+  }
+
+  return [...result].slice(0, 8);
 }
 
 function normalizeLooseText(value: string) {
