@@ -178,6 +178,17 @@ function unique(items: Array<string | null | undefined>) {
   return result;
 }
 
+function isInternalAnalysisMarker(value: string) {
+  const normalized = value.trim().toLowerCase();
+  return normalized.startsWith("analysis_stage:") || normalized.startsWith("source:");
+}
+
+function hasStageMarker(analysis: AnalysisDetailView, marker: string) {
+  return (analysis.opportunityAssessment?.strategyActions ?? []).some(
+    (item) => item.trim().toLowerCase() === marker
+  );
+}
+
 function compactReasons(analysis: AnalysisDetailView) {
   return unique([
     ...(analysis.opportunityAssessment?.finalDecision.favorPoints ?? []),
@@ -196,8 +207,15 @@ function compactAlerts(analysis: AnalysisDetailView, fields: Record<string, Pars
 
 function compactBlockers(analysis: AnalysisDetailView) {
   return unique([
-    ...(analysis.opportunityAssessment?.strategyActions ?? []),
-    ...(analysis.opportunityAssessment?.impugnationPoints ?? []).map((point) => point.title)
+    ...(analysis.opportunityAssessment?.impugnationPoints ?? [])
+      .filter((point) => point.severity === "critical")
+      .map((point) => point.title),
+    ...(analysis.opportunityAssessment?.strategyActions ?? []).filter(
+      (item) =>
+        !isInternalAnalysisMarker(item) &&
+        !/valida[cç][aã]o documental pendente/i.test(item) &&
+        !/pncp/i.test(item)
+    )
   ]).slice(0, 3);
 }
 
@@ -260,6 +278,23 @@ export function FactualAnalysisScreen({
   const tone = decisionTone(decision);
   const Icon = tone.icon;
   const hasParsedDocument = Boolean(analysis.parsedDocument);
+  const hasFailedEnrichment = hasStageMarker(analysis, "analysis_stage:failed_enrichment");
+  const validationStatusLabel = hasFailedEnrichment
+    ? "Validação documental pendente"
+    : hasParsedDocument
+      ? "Validação documental concluída"
+      : "Pré-análise PNCP";
+  const validationTitle = hasFailedEnrichment
+    ? "Pré-análise mantida; validação do edital pendente."
+    : hasParsedDocument
+      ? "Dados do edital combinados com a base do PNCP."
+      : "Pré-análise pronta com base nos dados do PNCP.";
+  const validationDescription = hasFailedEnrichment
+    ? "O edital ainda será reprocessado automaticamente. A decisão comercial acima usa os dados oficiais do PNCP disponíveis."
+    : hasParsedDocument
+      ? "A recomendação já considera enriquecimento documental disponível."
+      : "Validação do edital em andamento. Informações documentais sendo complementadas automaticamente.";
+  const validationSource = hasParsedDocument && !hasFailedEnrichment ? "PNCP + edital" : "PNCP";
   const reasons = compactReasons(analysis);
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
@@ -292,21 +327,17 @@ export function FactualAnalysisScreen({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-200">
-                {hasParsedDocument ? "Validação documental concluída" : "Pré-análise PNCP"}
+                {validationStatusLabel}
               </p>
               <h2 className="mt-2 text-xl font-bold text-slate-50">
-                {hasParsedDocument
-                  ? "Dados do edital combinados com a base do PNCP."
-                  : "Pré-análise pronta com base nos dados do PNCP."}
+                {validationTitle}
               </h2>
               <p className="mt-2 text-sm leading-6 text-sky-100/85">
-                {hasParsedDocument
-                  ? "A recomendação já considera enriquecimento documental disponível."
-                  : "Validação do edital em andamento. Informações documentais sendo complementadas automaticamente."}
+                {validationDescription}
               </p>
             </div>
             <div className="rounded-xl border border-sky-300/30 bg-[#0F172A]/80 px-4 py-3 text-sm text-sky-100">
-              Fonte atual: <span className="font-semibold">{hasParsedDocument ? "PNCP + edital" : "PNCP"}</span>
+              Fonte atual: <span className="font-semibold">{validationSource}</span>
             </div>
           </div>
         </section>
