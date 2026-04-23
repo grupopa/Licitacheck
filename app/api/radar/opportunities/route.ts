@@ -96,6 +96,24 @@ function parseOpportunityOpeningTimestamp(value: string | null | undefined) {
   return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
 }
 
+function dedupeRadarOpportunitiesByControl<T extends { numeroControlePncp: string }>(items: T[]) {
+  const seen = new Set<string>();
+  const deduped: T[] = [];
+
+  for (const item of items) {
+    const key = item.numeroControlePncp.trim();
+
+    if (!key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    deduped.push(item);
+  }
+
+  return deduped;
+}
+
 function summarizeRadarDecisionSignals(
   items: Array<{
     decisionConfidence?: number | null;
@@ -364,7 +382,8 @@ export async function GET(request: Request) {
       userId,
       numeroControlePncp: orderedResponseItems.map((item) => item.numeroControlePncp)
     });
-    const responseItemsWithAnalysisState = orderedResponseItems.map((item) => {
+    const uniqueOrderedResponseItems = dedupeRadarOpportunitiesByControl(orderedResponseItems);
+    const responseItemsWithAnalysisState = uniqueOrderedResponseItems.map((item) => {
       const analysisState = analysisStates[item.numeroControlePncp];
 
       if (!analysisState) {

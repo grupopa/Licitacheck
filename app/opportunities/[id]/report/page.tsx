@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Download, ExternalLink, FileText, ListChecks } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
@@ -56,6 +56,49 @@ function renderList(items: string[] | undefined) {
       ))}
     </ul>
   );
+}
+
+function readOfficialLinks(sourceReferences: unknown) {
+  if (!Array.isArray(sourceReferences)) {
+    return {
+      primaryDocument: null as { label: string; url: string } | null,
+      pncpUrl: null as string | null,
+      processUrl: null as string | null
+    };
+  }
+
+  const references = sourceReferences
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item) => ({
+      label: typeof item.label === "string" ? item.label : "Fonte",
+      url:
+        typeof item.documentUrl === "string"
+          ? item.documentUrl
+          : typeof item.url === "string"
+            ? item.url
+            : "",
+      type: typeof item.type === "string" ? item.type : "",
+      source: typeof item.source === "string" ? item.source : "",
+      isPrimary: item.isPrimary === true
+    }))
+    .filter((item) => item.url);
+  const primaryDocument =
+    references
+      .filter((item) => {
+        const normalized = `${item.type} ${item.label}`.toLowerCase();
+        return item.type === "document" || normalized.includes("arquivo") || normalized.includes("edital");
+      })
+      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))[0] ?? null;
+  const pncpUrl = references.find(
+    (item) => item.source === "pncp" || item.label.toLowerCase().includes("pncp")
+  )?.url ?? null;
+  const processUrl = references.find((item) => item.label.toLowerCase().includes("processo"))?.url ?? null;
+
+  return {
+    primaryDocument: primaryDocument ? { label: primaryDocument.label, url: primaryDocument.url } : null,
+    pncpUrl,
+    processUrl
+  };
 }
 
 function humanScoreTone(value: number, max: number) {
@@ -146,6 +189,7 @@ export default async function OpportunityReportPage({ params }: Params) {
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
+  const officialLinks = readOfficialLinks(analysis.sourceReferences);
 
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
@@ -161,6 +205,30 @@ export default async function OpportunityReportPage({ params }: Params) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            {officialLinks.primaryDocument ? (
+              <Button asChild>
+                <a href={officialLinks.primaryDocument.url} target="_blank" rel="noreferrer" className="gap-2">
+                  <Download className="h-4 w-4" />
+                  Baixar edital
+                </a>
+              </Button>
+            ) : null}
+            {officialLinks.processUrl ? (
+              <Button asChild variant="outline">
+                <a href={officialLinks.processUrl} target="_blank" rel="noreferrer" className="gap-2">
+                  <ExternalLink className="h-4 w-4" />
+                  Processo
+                </a>
+              </Button>
+            ) : null}
+            {officialLinks.pncpUrl ? (
+              <Button asChild variant="outline">
+                <a href={officialLinks.pncpUrl} target="_blank" rel="noreferrer" className="gap-2">
+                  <ExternalLink className="h-4 w-4" />
+                  PNCP
+                </a>
+              </Button>
+            ) : null}
             <Button asChild variant="outline">
               <Link href={`/opportunities/${analysis.id}`} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />

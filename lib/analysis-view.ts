@@ -31,6 +31,11 @@ function readSourceReferences(value: unknown) {
       return {
         label: typeof record.label === "string" ? record.label : "Fonte",
         url: typeof record.url === "string" ? record.url : "",
+        type:
+          record.type === "page" || record.type === "document" ? record.type : undefined,
+        documentUrl: typeof record.documentUrl === "string" ? record.documentUrl : undefined,
+        fileName: typeof record.fileName === "string" ? record.fileName : null,
+        isPrimary: typeof record.isPrimary === "boolean" ? record.isPrimary : undefined,
         source:
           record.source === "pncp" || record.source === "edital" || record.source === "inferred"
             ? record.source
