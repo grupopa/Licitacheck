@@ -246,6 +246,10 @@ export type AnalysisDetailView = {
   sourceReferences: Array<{
     label: string;
     url: string;
+    source?: "pncp" | "edital" | "inferred";
+    pncp_raw?: Record<string, unknown>;
+    pncp_normalized?: Record<string, unknown>;
+    edital_fetch_status?: "pending" | "processing" | "completed" | "failed";
   }>;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
