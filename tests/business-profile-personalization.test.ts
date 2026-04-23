@@ -39,6 +39,33 @@ describe("business profile personalization", () => {
     expect(hints).toContain("conservacao");
   });
 
+  it("avoids generic fallback keywords for CNAE descriptions that are too broad", () => {
+    const hints = buildCnaeKeywordHints({
+      primaryCode: null,
+      primaryDescription:
+        "Outras atividades de serviços prestados principalmente às empresas não especificadas anteriormente",
+      secondaryCodes: [],
+      secondaryDescriptions: []
+    });
+
+    expect(hints).not.toContain("outras");
+    expect(hints).not.toContain("principalmente");
+    expect(hints).not.toContain("empresas");
+  });
+
+  it("expands commerce CNAE hints into more useful product keywords", () => {
+    const hints = buildCnaeKeywordHints({
+      primaryCode: "4651602",
+      primaryDescription: "Comércio atacadista de suprimentos para informática",
+      secondaryCodes: [],
+      secondaryDescriptions: []
+    });
+
+    expect(hints).toContain("notebook");
+    expect(hints).toContain("teclado");
+    expect(hints).toContain("mouse");
+  });
+
   it("uses a weekly default window for new CNPJ-based radar preferences", () => {
     const preferences = buildRadarPreferencesFromBusinessProfile({
       snapshot: createSnapshot()

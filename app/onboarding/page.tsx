@@ -31,6 +31,8 @@ type OnboardingStep = {
   cta: string;
 };
 
+export const dynamic = "force-dynamic";
+
 export default async function OnboardingPage() {
   const user = await requireCurrentUser();
   const currentPlanLabel = getPlanKeyLabel(user.subscription.plan.key);
