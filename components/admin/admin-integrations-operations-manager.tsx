@@ -214,6 +214,12 @@ export function AdminIntegrationsOperationsManager({
 
       <div className="admin-panel">
         <p className="panel-label">Ações operacionais</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Os botões abaixo disparam os fluxos reais de e-mail do sistema, respeitando os perfis elegíveis e as configurações ativas do ambiente.
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Use "Simular" quando quiser validar elegibilidade sem envio. Use "Disparar agora" quando quiser mandar os e-mails de verdade para os destinatários configurados.
+        </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={runningAction === "radar-sync"} onClick={runRadarSync}>
             {runningAction === "radar-sync" ? "Executando..." : "Sincronizar Radar agora"}
@@ -223,21 +229,27 @@ export function AdminIntegrationsOperationsManager({
             disabled={runningAction === "digest-dry"}
             onClick={() => runDigest(true)}
           >
-            {runningAction === "digest-dry" ? "Executando..." : "Digest teste (dry-run)"}
+            {runningAction === "digest-dry"
+              ? "Executando..."
+              : "Simular digest semanal sem enviar e-mails"}
           </Button>
           <Button
-            variant="outline"
+            variant="default"
             disabled={runningAction === "digest-live"}
             onClick={() => runDigest(false)}
           >
-            {runningAction === "digest-live" ? "Executando..." : "Digest real"}
+            {runningAction === "digest-live"
+              ? "Executando..."
+              : "Disparar agora o digest semanal com envio real"}
           </Button>
           <Button
             variant="outline"
             disabled={runningAction === "doc-validity"}
             onClick={runDocumentValidityAlerts}
           >
-            {runningAction === "doc-validity" ? "Executando..." : "Alertas de validade"}
+            {runningAction === "doc-validity"
+              ? "Executando..."
+              : "Disparar agora alertas documentais com envio real"}
           </Button>
           <Button variant="ghost" disabled={runningAction === "refresh"} onClick={refreshSnapshot}>
             Atualizar status
