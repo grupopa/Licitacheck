@@ -58,14 +58,19 @@ export async function POST(request: Request, { params }: Params) {
     try {
       await generateAiOnlyReport(user.id, id);
     } catch (error) {
-      if (isAppError(error) && error.code === "AI_REPORT_UNAVAILABLE") {
+      if (
+        isAppError(error) &&
+        (error.code === "AI_REPORT_UNAVAILABLE" || error.code === "AI_REPORT_SOURCE_REQUIRED")
+      ) {
         await refreshReport(user.id, id, {
           aiMode: "DEFAULT",
           requireAiInsight: false
         });
         degraded = true;
         warning =
-          "IA indisponível no momento. Geramos um relatório em modo de contingência com os dados consolidados.";
+          error.code === "AI_REPORT_SOURCE_REQUIRED"
+            ? "Geramos um relatório em modo de contingência com os dados consolidados disponíveis."
+            : "IA indisponível no momento. Geramos um relatório em modo de contingência com os dados consolidados.";
       } else {
         throw error;
       }
