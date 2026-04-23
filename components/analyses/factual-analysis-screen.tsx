@@ -259,6 +259,7 @@ export function FactualAnalysisScreen({
   const decision = finalDecision?.decision ?? "ANALISAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;
+  const hasParsedDocument = Boolean(analysis.parsedDocument);
   const reasons = compactReasons(analysis);
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
@@ -266,7 +267,13 @@ export function FactualAnalysisScreen({
     fields.estimated_total_value?.status === "extracted" &&
     typeof fields.estimated_total_value.normalizedValue === "number"
       ? formatCurrencyBRL(fields.estimated_total_value.normalizedValue)
-      : fieldValue(fields.estimated_total_value, "Não encontrado");
+      : fieldValue(
+          fields.estimated_total_value,
+          finalDecision?.basicInfo.valorEstimado ??
+            (typeof opportunity?.estimatedTotalValueCents === "number"
+              ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
+              : "Não encontrado")
+        );
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
@@ -279,6 +286,31 @@ export function FactualAnalysisScreen({
           {finalDecision?.summary ?? decisionSummary(decision)}
         </p>
       </section>
+
+      {opportunity ? (
+        <section className="rounded-2xl border border-sky-400/30 bg-sky-400/10 p-5 shadow-sm">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-200">
+                {hasParsedDocument ? "Validação documental concluída" : "Pré-análise PNCP"}
+              </p>
+              <h2 className="mt-2 text-xl font-bold text-slate-50">
+                {hasParsedDocument
+                  ? "Dados do edital combinados com a base do PNCP."
+                  : "Pré-análise pronta com base nos dados do PNCP."}
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-sky-100/85">
+                {hasParsedDocument
+                  ? "A recomendação já considera enriquecimento documental disponível."
+                  : "Validação do edital em andamento. Informações documentais sendo complementadas automaticamente."}
+              </p>
+            </div>
+            <div className="rounded-xl border border-sky-300/30 bg-[#0F172A]/80 px-4 py-3 text-sm text-sky-100">
+              Fonte atual: <span className="font-semibold">{hasParsedDocument ? "PNCP + edital" : "PNCP"}</span>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <DecisionSection
@@ -318,7 +350,7 @@ export function FactualAnalysisScreen({
       ) : null}
 
       <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Informações básicas</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Dados imediatos do processo</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           <BasicInfo
             className="sm:col-span-3"

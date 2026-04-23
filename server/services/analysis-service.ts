@@ -551,6 +551,7 @@ export async function createAnalysis(
     sourceReferences?: Array<{
       label: string;
       url: string;
+      [key: string]: unknown;
     }>;
   }
 ) {
@@ -3195,7 +3196,11 @@ export async function rerunAnalysis(
         pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
         clarificationPoints: toPrismaJsonValue(opportunityResult.clarificationPoints),
         impugnationPoints: toPrismaJsonValue(opportunityResult.impugnationPoints),
-        strategyActions: toPrismaJsonValue(opportunityResult.strategyActions),
+        strategyActions: toPrismaJsonValue([
+          "analysis_stage:final",
+          "source:pncp+edital",
+          ...opportunityResult.strategyActions
+        ]),
         requiredDocumentHighlights: toPrismaJsonValue(
           opportunityResult.requiredDocumentHighlights
         ),
@@ -3216,7 +3221,11 @@ export async function rerunAnalysis(
         pricingInsights: toPrismaJsonValue(opportunityResult.pricingInsights),
         clarificationPoints: toPrismaJsonValue(opportunityResult.clarificationPoints),
         impugnationPoints: toPrismaJsonValue(opportunityResult.impugnationPoints),
-        strategyActions: toPrismaJsonValue(opportunityResult.strategyActions),
+        strategyActions: toPrismaJsonValue([
+          "analysis_stage:final",
+          "source:pncp+edital",
+          ...opportunityResult.strategyActions
+        ]),
         requiredDocumentHighlights: toPrismaJsonValue(
           opportunityResult.requiredDocumentHighlights
         ),
