@@ -200,6 +200,7 @@ type RadarQuickPreset =
   | "without_value"
   | "prioritize_ai"
   | "analyze_ai"
+  | "risk_ai"
   | "high_confidence_ai";
 
 type RadarSearchSnapshot = {
@@ -528,8 +529,7 @@ export function RadarOpportunitiesPanel() {
       resultScope === "all" &&
       filterMode !== "favoritos" &&
       quickPreset === "all" &&
-      sortBy === "relevance" &&
-      !keepApiOrderForRelevance;
+      sortBy === "relevance";
 
     if (!shouldRotate) {
       return sortedVisibleItems;
@@ -545,7 +545,7 @@ export function RadarOpportunitiesPanel() {
     sortBy,
     sortedVisibleItems
   ]);
-  const displayedCount = sortedVisibleItems.length;
+  const renderedCount = renderItems.length;
   const hasImportInFlight = Object.keys(importingControls).length > 0;
   const quickPresetCounts = useMemo(
     () => ({
@@ -556,6 +556,7 @@ export function RadarOpportunitiesPanel() {
       without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length,
       prioritize_ai: visibleItems.filter((item) => matchQuickPreset(item, "prioritize_ai")).length,
       analyze_ai: visibleItems.filter((item) => matchQuickPreset(item, "analyze_ai")).length,
+      risk_ai: visibleItems.filter((item) => matchQuickPreset(item, "risk_ai")).length,
       high_confidence_ai: visibleItems.filter((item) => matchQuickPreset(item, "high_confidence_ai"))
         .length
     }),
@@ -1430,6 +1431,7 @@ export function RadarOpportunitiesPanel() {
     { key: "critical", label: "Ate 48h", count: quickPresetCounts.critical },
     { key: "prioritize_ai", label: "Priorizar IA", count: quickPresetCounts.prioritize_ai },
     { key: "analyze_ai", label: "Analisar IA", count: quickPresetCounts.analyze_ai },
+    { key: "risk_ai", label: "Risco IA", count: quickPresetCounts.risk_ai },
     {
       key: "high_confidence_ai",
       label: "Alta confianca IA",
@@ -1455,7 +1457,9 @@ export function RadarOpportunitiesPanel() {
           tab.key === "all" ||
           tab.key === "open" ||
           tab.key === "critical" ||
-          tab.key === "prioritize_ai"
+          tab.key === "prioritize_ai" ||
+          tab.key === "analyze_ai" ||
+          tab.key === "risk_ai"
       );
   const visibleSortOptions = showAdvancedControls
     ? radarSortOptions
@@ -1540,7 +1544,7 @@ export function RadarOpportunitiesPanel() {
   const dashboardTabs = [
     {
       label: "Todos",
-      count: visibleTotal,
+      count: visibleItems.length,
       active: resultScope === "all" && quickPreset === "all",
       onClick: () => {
         setResultScope("all");
@@ -1568,10 +1572,10 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Risco alto",
       count: statusCounts.risk,
-      active: resultScope === "all" && quickPreset === "critical",
+      active: resultScope === "all" && quickPreset === "risk_ai",
       onClick: () => {
         setResultScope("all");
-        setQuickPreset("critical");
+        setQuickPreset("risk_ai");
       }
     },
     {
@@ -1739,11 +1743,12 @@ export function RadarOpportunitiesPanel() {
               />
               <FilterSelect
                 label="Risco"
-                value={quickPreset === "critical" ? "critical" : ""}
-                onChange={(value) => setQuickPreset(value === "critical" ? "critical" : "all")}
+                value={quickPreset === "risk_ai" ? "risk_ai" : quickPreset === "critical" ? "critical" : ""}
+                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
                 options={[
                   { value: "", label: "Todos" },
-                  { value: "critical", label: "Risco alto" }
+                  { value: "risk_ai", label: "Risco alto" },
+                  { value: "critical", label: "Prazo ate 48h" }
                 ]}
               />
               <FilterSelect
@@ -1753,7 +1758,8 @@ export function RadarOpportunitiesPanel() {
                 options={[
                   { value: "", label: "Todas" },
                   { value: "prioritize_ai", label: "Boa oportunidade" },
-                  { value: "analyze_ai", label: "Vale analisar" }
+                  { value: "analyze_ai", label: "Vale analisar" },
+                  { value: "risk_ai", label: "Risco alto" }
                 ]}
               />
             </div>
@@ -2447,8 +2453,8 @@ export function RadarOpportunitiesPanel() {
               })}
             </div>
             <p className="text-sm text-muted-foreground">
-              {displayedCount} exibidos
-              {visibleTotal !== displayedCount ? ` de ${visibleTotal}` : ""}
+              {renderedCount} exibidos nesta página
+              {visibleTotal !== renderedCount ? ` de ${visibleTotal} no total` : ""}
             </p>
             <Button
               type="button"
@@ -3293,11 +3299,15 @@ function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
   }
 
   if (preset === "prioritize_ai") {
-    return item.decisionAction === "PRIORIZAR";
+    return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Boa oportunidade";
   }
 
   if (preset === "analyze_ai") {
-    return item.decisionAction === "ANALISAR";
+    return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Vale analisar";
+  }
+
+  if (preset === "risk_ai") {
+    return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Risco alto";
   }
 
   if (preset === "high_confidence_ai") {
