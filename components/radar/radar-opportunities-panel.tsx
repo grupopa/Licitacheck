@@ -247,7 +247,7 @@ const defaultState: RadarSearchResponse = {
   items: [],
   total: 0,
   page: 1,
-  pageSize: 30
+  pageSize: 60
 };
 
 const defaultPreferences: RadarPreferences = {
@@ -1005,7 +1005,7 @@ export function RadarOpportunitiesPanel() {
     params.set("somenteAbertas", snapshot.somenteAbertas ? "1" : "0");
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
-    params.set("pageSize", mode === "top50" ? "50" : "30");
+    params.set("pageSize", mode === "top50" ? "50" : "60");
 
     startTransition(async () => {
       try {
@@ -1545,6 +1545,10 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Todos",
       count: visibleItems.length,
+      countLabel:
+        resultScope === "all" && visibleTotal > visibleItems.length
+          ? `${visibleItems.length}/${visibleTotal}`
+          : String(visibleItems.length),
       active: resultScope === "all" && quickPreset === "all",
       onClick: () => {
         setResultScope("all");
@@ -1554,6 +1558,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Boas oportunidades",
       count: statusCounts.good,
+      countLabel: String(statusCounts.good),
       active: resultScope === "all" && quickPreset === "prioritize_ai",
       onClick: () => {
         setResultScope("all");
@@ -1563,6 +1568,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Vale analisar",
       count: statusCounts.analyze,
+      countLabel: String(statusCounts.analyze),
       active: resultScope === "all" && quickPreset === "analyze_ai",
       onClick: () => {
         setResultScope("all");
@@ -1572,6 +1578,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Risco alto",
       count: statusCounts.risk,
+      countLabel: String(statusCounts.risk),
       active: resultScope === "all" && quickPreset === "risk_ai",
       onClick: () => {
         setResultScope("all");
@@ -1581,6 +1588,7 @@ export function RadarOpportunitiesPanel() {
     {
       label: "Favoritos",
       count: savedItems.length,
+      countLabel: String(savedItems.length),
       active: resultScope === "saved",
       onClick: () => setResultScope("saved")
     }
@@ -2446,16 +2454,43 @@ export function RadarOpportunitiesPanel() {
                   >
                     {tab.label}{" "}
                     <span className={cn("ml-1", active ? "text-primary-foreground/85" : "text-muted-foreground")}>
-                      {tab.count}
+                      {tab.countLabel}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <p className="text-sm text-muted-foreground">
-              {renderedCount} exibidos nesta página
-              {visibleTotal !== renderedCount ? ` de ${visibleTotal} no total` : ""}
-            </p>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <p className="text-sm text-muted-foreground">
+                {renderedCount} exibidos nesta página
+                {visibleTotal !== renderedCount ? ` de ${visibleTotal} no total` : ""}
+              </p>
+              {canPaginateResults ? (
+                <div className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-white p-1 dark:bg-[#111C31]">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-full px-2 text-xs"
+                    disabled={response.page <= 1 || isPending}
+                    onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  >
+                    Anterior
+                  </Button>
+                  <span className="px-2 text-xs font-medium text-muted-foreground">
+                    {response.page}/{totalPages}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 rounded-full px-2 text-xs"
+                    disabled={response.page >= totalPages || isPending}
+                    onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                  >
+                    Proxima
+                  </Button>
+                </div>
+              ) : null}
+            </div>
             <Button
               type="button"
               variant="outline"
