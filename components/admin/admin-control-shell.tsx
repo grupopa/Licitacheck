@@ -69,7 +69,8 @@ function canAccess(item: AdminNavItem, permissionSet: Set<AdminPermissionKey>) {
 
 export function AdminControlShell({
   children,
-  user
+  user,
+  appClientUrl
 }: {
   children: React.ReactNode;
   user: {
@@ -79,6 +80,7 @@ export function AdminControlShell({
     permissions: AdminPermissionKey[];
     isSuperAdmin: boolean;
   };
+  appClientUrl: string;
 }) {
   const pathname = usePathname();
   const [theme, setTheme] = useState<AdminTheme>("light");
@@ -244,10 +246,10 @@ export function AdminControlShell({
                 {isDark ? "Modo claro" : "Modo escuro"}
               </Button>
               <Button size="sm" variant="outline" asChild>
-                <Link href={"/dashboard" as Route}>
+                <a href={appClientUrl}>
                   <ShieldCheck className="mr-1 h-4 w-4" />
                   App cliente
-                </Link>
+                </a>
               </Button>
             </div>
           </header>

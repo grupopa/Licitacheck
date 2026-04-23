@@ -5,6 +5,7 @@ import {
 } from "@/server/admin/admin-permission-service";
 import { isSuperAdminEmail } from "@/server/admin/admin-access-service";
 import { DEFAULT_INTERNAL_CONTENT, getInternalContent } from "@/server/admin/internal-content-service";
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getCurrentUser } from "@/server/auth/session";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
@@ -24,6 +25,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
       <AppShellClient
+        appClientUrl={buildAppAuthUrl("/dashboard")}
         internalContent={internalContent}
         user={
           currentUser
@@ -45,7 +47,11 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
     );
   } catch {
     return (
-      <AppShellClient internalContent={DEFAULT_INTERNAL_CONTENT} user={null}>
+      <AppShellClient
+        appClientUrl={buildAppAuthUrl("/dashboard")}
+        internalContent={DEFAULT_INTERNAL_CONTENT}
+        user={null}
+      >
         {children}
       </AppShellClient>
     );

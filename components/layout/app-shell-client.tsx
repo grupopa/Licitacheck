@@ -59,7 +59,8 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
 export function AppShellClient({
   children,
   user,
-  internalContent
+  internalContent,
+  appClientUrl
 }: {
   children: React.ReactNode;
   user: {
@@ -73,6 +74,7 @@ export function AppShellClient({
     isSuperAdmin?: boolean;
   } | null;
   internalContent: InternalContentPayload;
+  appClientUrl: string;
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
@@ -126,6 +128,7 @@ export function AppShellClient({
           permissions: user.adminPermissions ?? [],
           isSuperAdmin: Boolean(user.isSuperAdmin)
         }}
+        appClientUrl={appClientUrl}
       >
         {children}
       </AdminControlShell>
