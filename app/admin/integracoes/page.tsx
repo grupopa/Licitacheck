@@ -1,12 +1,23 @@
 import { AdminIntegrationsOperationsManager } from "@/components/admin/admin-integrations-operations-manager";
 import { getAdminIntegrationsSnapshot } from "@/server/admin/admin-control-query-service";
+import { getAdminRadarDigestSnapshot } from "@/server/admin/admin-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminIntegrationsPage() {
   await requireAdminPortalPageAccess("/admin/integracoes", "DASHBOARD_VIEW");
-  const integrations = await getAdminIntegrationsSnapshot();
+  const [integrations, radarDigest] = await Promise.all([
+    getAdminIntegrationsSnapshot(),
+    getAdminRadarDigestSnapshot()
+  ]);
+  const serializedRadarDigest = {
+    ...radarDigest,
+    eligibleRecipients: radarDigest.eligibleRecipients.map((recipient) => ({
+      ...recipient,
+      lastDigestSentAt: recipient.lastDigestSentAt?.toISOString() ?? null
+    }))
+  };
 
   return (
     <section className="admin-page">
@@ -17,7 +28,10 @@ export default async function AdminIntegrationsPage() {
           Status tecnico das integracoes de pagamento, IA, monitoramento e ingestao ComprasGov.
         </p>
       </div>
-      <AdminIntegrationsOperationsManager initialSnapshot={integrations} />
+      <AdminIntegrationsOperationsManager
+        initialSnapshot={integrations}
+        radarDigest={serializedRadarDigest}
+      />
     </section>
   );
 }

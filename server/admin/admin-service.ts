@@ -580,6 +580,10 @@ async function getAdminRadarDigestMetrics(): Promise<AdminRadarDigestMetrics> {
   }
 }
 
+export async function getAdminRadarDigestSnapshot(): Promise<AdminRadarDigestMetrics> {
+  return getAdminRadarDigestMetrics();
+}
+
 async function getAdminSaasReadinessMetrics(): Promise<AdminSaasReadinessMetrics> {
   const emptyFunnel: AdminSaasReadinessStep[] = [
     {
