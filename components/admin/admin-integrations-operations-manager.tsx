@@ -16,6 +16,7 @@ type IntegrationSnapshot = {
   radarIndexCaptured24h: number;
   radarIndexNormalizationCoverage: number;
   radarIndexNormalizationCoveragePercent: number;
+  radarPncpRateLimited24h: number;
   radarIndexSourceBreakdown: Array<{
     sourceKind: string;
     count: number;
@@ -87,6 +88,39 @@ export function AdminIntegrationsOperationsManager({
     digestRecipientOptions.find((recipient) => recipient.userId === selectedDigestUserId) ??
     digestRecipientOptions[0] ??
     null;
+
+  function describeDigestDispatch(input: {
+    sent: number;
+    queued: number;
+    skipped: number;
+    failed: number;
+    diagnostics?: {
+      code?: string;
+      message?: string;
+    } | null;
+    recipientEmail: string;
+  }) {
+    if (input.diagnostics?.code === "RADAR_PNCP_RATE_LIMITED") {
+      return {
+        tone: "error" as const,
+        text:
+          input.diagnostics.message ??
+          "O PNCP limitou a consulta neste momento. Aguarde alguns minutos antes de tentar novamente."
+      };
+    }
+
+    if (input.diagnostics?.message && input.sent === 0 && input.queued === 0) {
+      return {
+        tone: input.failed > 0 ? ("error" as const) : ("success" as const),
+        text: input.diagnostics.message
+      };
+    }
+
+    return {
+      tone: input.failed > 0 ? ("error" as const) : ("success" as const),
+      text: `Disparo manual para ${input.recipientEmail}: ${input.sent} enviados, ${input.queued} na fila, ${input.skipped} ignorados, ${input.failed} falhas.`
+    };
+  }
 
   async function refreshSnapshot() {
     setRunningAction("refresh");
@@ -240,6 +274,10 @@ export function AdminIntegrationsOperationsManager({
               sent?: number;
               skipped?: number;
               failed?: number;
+              diagnostics?: {
+                code?: string;
+                message?: string;
+              };
             };
           }
         | null;
@@ -253,11 +291,17 @@ export function AdminIntegrationsOperationsManager({
       const queued = payload?.result?.queued ?? 0;
       const skipped = payload?.result?.skipped ?? 0;
       const failed = payload?.result?.failed ?? 0;
+      const diagnostics = payload?.result?.diagnostics ?? null;
+      const summary = describeDigestDispatch({
+        sent,
+        queued,
+        skipped,
+        failed,
+        diagnostics,
+        recipientEmail: selectedDigestRecipient.recipientEmail
+      });
 
-      feedback(
-        failed > 0 ? "error" : "success",
-        `Disparo manual para ${selectedDigestRecipient.recipientEmail}: ${sent} enviados, ${queued} na fila, ${skipped} ignorados, ${failed} falhas.`
-      );
+      feedback(summary.tone, summary.text);
     } catch {
       feedback("error", "Falha de comunicação ao disparar digest manual por cliente.");
     } finally {
@@ -326,6 +370,11 @@ export function AdminIntegrationsOperationsManager({
         <p className="mt-1 text-xs text-muted-foreground">
           Use "Simular" quando quiser validar elegibilidade sem envio. Use "Disparar agora" quando quiser mandar os e-mails de verdade para os destinatários configurados.
         </p>
+        {snapshot.radarPncpRateLimited24h > 0 ? (
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            Atenção: o PNCP respondeu com rate limit em {snapshot.radarPncpRateLimited24h} busca(s) nas últimas 24h. Se algum digest vier vazio sem motivo aparente, aguarde alguns minutos e tente novamente.
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           <Button disabled={runningAction === "radar-sync"} onClick={runRadarSync}>
             {runningAction === "radar-sync" ? "Executando..." : "Sincronizar Radar agora"}

@@ -38,6 +38,7 @@ type DigestDispatchResponse = {
   result?: {
     sent?: boolean;
     reason?: string;
+    message?: string;
     itemCount?: number;
     recipient?: string;
   };
@@ -202,6 +203,16 @@ export function AccountProfileForm({
 
       const result = payload?.result;
       if (!result?.sent) {
+        if (result?.reason === "RADAR_PNCP_RATE_LIMITED") {
+          setDigestDispatchState({
+            tone: "error",
+            message:
+              result.message ??
+              "O PNCP limitou a consulta neste momento. Aguarde alguns minutos e tente novamente."
+          });
+          return;
+        }
+
         if (result?.reason === "profile-disabled") {
           setDigestDispatchState({
             tone: "error",
@@ -220,7 +231,7 @@ export function AccountProfileForm({
 
         setDigestDispatchState({
           tone: "error",
-          message: "O digest não foi enviado neste momento."
+          message: result?.message ?? "O digest não foi enviado neste momento."
         });
         return;
       }
