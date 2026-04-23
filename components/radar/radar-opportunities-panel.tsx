@@ -1037,16 +1037,29 @@ export function RadarOpportunitiesPanel() {
     });
   }
 
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submitRadarSearch() {
     setQuickPreset("all");
 
     if (filterMode === "favoritos") {
-      setResultScope("saved");
+      const nextMode: FilterMode = "estado";
+      setFilterMode(nextMode);
+      setResultScope("all");
+      setPage(1);
+      fetchRadarData(1, { filterMode: nextMode });
       return;
     }
 
     if (filterMode === "preferencias") {
+      const hasManualQuery = query.trim().length > 0;
+      if (hasManualQuery) {
+        const nextMode: FilterMode = "estado";
+        setFilterMode(nextMode);
+        setResultScope("all");
+        setPage(1);
+        fetchRadarData(1, { filterMode: nextMode });
+        return;
+      }
+
       setResultScope("all");
       applyPreferencesSearch();
       return;
@@ -1055,6 +1068,37 @@ export function RadarOpportunitiesPanel() {
     setResultScope("all");
     setPage(1);
     fetchRadarData(1);
+  }
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    submitRadarSearch();
+  }
+
+  function clearRadarFilters() {
+    const nextMode: FilterMode = "estado";
+    const nextDaysBack = String(RADAR_DEFAULT_DAYS_BACK);
+
+    setQuery("");
+    setUf("");
+    setCity("");
+    setModality("");
+    setDaysBack(nextDaysBack);
+    setQuickPreset("all");
+    setResultScope("all");
+    setSortBy("relevance");
+    setFilterMode(nextMode);
+    setPage(1);
+    fetchRadarData(1, {
+      filterMode: nextMode,
+      query: "",
+      uf: "",
+      city: "",
+      modality: "",
+      daysBack: nextDaysBack,
+      ufs: [],
+      modalities: []
+    });
   }
 
   function updateFavorites(next: Record<string, RadarOpportunity>) {
@@ -1617,17 +1661,26 @@ export function RadarOpportunitiesPanel() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 aria-label="Buscar oportunidades"
-                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 text-white placeholder:text-slate-400 focus:border-emerald-300/50"
+                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 pr-12 text-white placeholder:text-slate-400 focus:border-emerald-300/50"
                 placeholder="Buscar por objeto, órgão ou palavra-chave"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter") {
                     event.preventDefault();
-                    handleSearchSubmit(event as unknown as React.FormEvent<HTMLFormElement>);
+                    submitRadarSearch();
                   }
                 }}
               />
+              <button
+                type="button"
+                aria-label="Aplicar busca por palavra-chave"
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+                disabled={isPending}
+                onClick={submitRadarSearch}
+              >
+                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              </button>
             </div>
             <Button
               type="button"
@@ -1641,12 +1694,20 @@ export function RadarOpportunitiesPanel() {
             <Button asChild className="h-11 rounded-2xl bg-emerald-400 px-5 text-slate-950 hover:bg-emerald-300">
               <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
             </Button>
-            <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14">
+            <Link
+              href={"/notifications" as Route}
+              aria-label="Abrir notificações"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14"
+            >
               <Bell className="h-4 w-4" />
-            </button>
-            <button className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14">
+            </Link>
+            <Link
+              href={"/account" as Route}
+              aria-label="Abrir minha conta"
+              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14"
+            >
               <UserCircle className="h-5 w-5" />
-            </button>
+            </Link>
           </div>
         </header>
 
@@ -1773,7 +1834,7 @@ export function RadarOpportunitiesPanel() {
             </div>
           ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" className="rounded-2xl" onClick={() => fetchRadarData(1)} disabled={isPending}>
+            <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
               Buscar
             </Button>
@@ -1791,15 +1852,7 @@ export function RadarOpportunitiesPanel() {
               size="sm"
               variant="ghost"
               className="rounded-2xl text-slate-300 hover:bg-white/10 hover:text-white"
-              onClick={() => {
-                setQuery("");
-                setUf("");
-                setCity("");
-                setModality("");
-                setQuickPreset("all");
-                setResultScope("all");
-                setSortBy("relevance");
-              }}
+              onClick={clearRadarFilters}
             >
               Limpar filtros
             </Button>
