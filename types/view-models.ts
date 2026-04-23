@@ -246,6 +246,10 @@ export type AnalysisDetailView = {
   sourceReferences: Array<{
     label: string;
     url: string;
+    type?: "page" | "document";
+    documentUrl?: string;
+    fileName?: string | null;
+    isPrimary?: boolean;
     source?: "pncp" | "edital" | "inferred";
     pncp_raw?: Record<string, unknown>;
     pncp_normalized?: Record<string, unknown>;

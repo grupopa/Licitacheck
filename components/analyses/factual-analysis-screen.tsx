@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, Info, ShieldAlert } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
@@ -193,6 +193,35 @@ function pncpFirstFieldValue(
   fallback = "Não encontrado"
 ) {
   return pncpValue ?? fieldValue(field, fallback);
+}
+
+function sourceAccessLinks(analysis: AnalysisDetailView) {
+  const documentLinks = analysis.sourceReferences
+    .filter((reference) => {
+      const normalized = `${reference.type ?? ""} ${reference.label}`.toLowerCase();
+      return reference.type === "document" || normalized.includes("arquivo") || normalized.includes("edital");
+    })
+    .map((reference) => ({
+      label: reference.isPrimary ? "Baixar edital principal" : "Baixar anexo do edital",
+      url: reference.documentUrl ?? reference.url,
+      fileName: reference.fileName ?? reference.label,
+      isPrimary: Boolean(reference.isPrimary)
+    }))
+    .filter((reference) => reference.url)
+    .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary));
+  const pncpLink = analysis.sourceReferences.find(
+    (reference) => reference.source === "pncp" || reference.label.toLowerCase().includes("pncp")
+  );
+  const processLink = analysis.sourceReferences.find((reference) =>
+    reference.label.toLowerCase().includes("processo")
+  );
+
+  return {
+    primaryDocument: documentLinks[0] ?? null,
+    additionalDocuments: documentLinks.slice(1, 4),
+    pncpUrl: pncpLink?.url ?? null,
+    processUrl: processLink?.url ?? null
+  };
 }
 
 function pageText(page: number | null | undefined) {
@@ -431,6 +460,7 @@ export function FactualAnalysisScreen({
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
   const pncp = pncpMetadata(analysis);
+  const accessLinks = sourceAccessLinks(analysis);
   const estimatedValue =
     pncp.estimatedValue ??
     (fields.estimated_total_value?.status === "extracted" &&
@@ -476,6 +506,75 @@ export function FactualAnalysisScreen({
           </div>
         </section>
       ) : null}
+
+      <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+              Documentos oficiais
+            </p>
+            <h2 className="mt-2 text-lg font-bold text-slate-50">
+              Baixe o edital sem sair da análise.
+            </h2>
+            <p className="mt-1 text-sm leading-6 text-slate-400">
+              Links oficiais preservados do PNCP e do sistema de origem.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {accessLinks.primaryDocument ? (
+              <a
+                href={accessLinks.primaryDocument.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+                title={accessLinks.primaryDocument.fileName}
+              >
+                <Download className="h-4 w-4" />
+                Baixar edital
+              </a>
+            ) : null}
+            {accessLinks.processUrl ? (
+              <a
+                href={accessLinks.processUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Processo
+              </a>
+            ) : null}
+            {accessLinks.pncpUrl ? (
+              <a
+                href={accessLinks.pncpUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+              >
+                <ExternalLink className="h-4 w-4" />
+                PNCP
+              </a>
+            ) : null}
+          </div>
+        </div>
+        {accessLinks.additionalDocuments.length > 0 ? (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {accessLinks.additionalDocuments.map((document) => (
+              <a
+                key={document.url}
+                href={document.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111C31] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+                title={document.fileName}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Anexo
+              </a>
+            ))}
+          </div>
+        ) : null}
+      </section>
 
       <section className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
         <DecisionSection

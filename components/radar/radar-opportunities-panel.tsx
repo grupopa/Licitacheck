@@ -489,7 +489,8 @@ export function RadarOpportunitiesPanel() {
   );
 
   const isTop50Mode = filterMode === "top50";
-  const searchItems = isTop50Mode ? response.items.slice(0, 50) : response.items;
+  const responseItems = useMemo(() => dedupeRadarOpportunities(response.items), [response.items]);
+  const searchItems = isTop50Mode ? responseItems.slice(0, 50) : responseItems;
   const savedItems = useMemo(
     () => favoriteItems.filter((item) => !rejected[item.numeroControlePncp]),
     [favoriteItems, rejected]
@@ -4044,6 +4045,24 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
         ? Math.trunc(normalizedDaysBack)
         : RADAR_DEFAULT_DAYS_BACK
   };
+}
+
+function dedupeRadarOpportunities(items: RadarOpportunity[]) {
+  const seen = new Set<string>();
+  const deduped: RadarOpportunity[] = [];
+
+  for (const item of items) {
+    const key = item.numeroControlePncp.trim();
+
+    if (!key || seen.has(key)) {
+      continue;
+    }
+
+    seen.add(key);
+    deduped.push(item);
+  }
+
+  return deduped;
 }
 
 function normalizeCityText(value: string) {
