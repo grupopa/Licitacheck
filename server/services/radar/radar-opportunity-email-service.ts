@@ -6,7 +6,7 @@ import { normalizeEmailAddress } from "@/server/auth/email-address";
 import { getEmailIntegrationStatus } from "@/server/config/integrations";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
-import { AppError } from "@/server/errors/app-error";
+import { AppError, isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
 import {
@@ -101,10 +101,24 @@ type DispatchSummary = {
   skipped: number;
   failed: number;
   windowKey: string;
+  diagnostics?: OpportunityEmailDispatchDiagnostics;
 };
 
 export type OpportunityEmailDispatchResult = DispatchSummary & {
   mode: OpportunityEmailMode;
+};
+
+export type OpportunityEmailDispatchDiagnostics = {
+  code:
+    | "business-profile-missing-or-cnpj-empty"
+    | "email-not-verified"
+    | "notification-preference-disabled"
+    | "recipient-missing"
+    | "no-qualifying-opportunities"
+    | "dispatch-failed"
+    | "RADAR_PNCP_RATE_LIMITED"
+    | "RADAR_PNCP_UNAVAILABLE";
+  message: string;
 };
 
 function mapDeliveryType(mode: OpportunityEmailMode): OpportunityEmailDeliveryType {
@@ -126,6 +140,16 @@ function normalizeDeliveryMode(value: string | null | undefined): OpportunityEma
   }
 
   return "weekly";
+}
+
+function buildDispatchDiagnostic(
+  code: OpportunityEmailDispatchDiagnostics["code"],
+  message: string
+): OpportunityEmailDispatchDiagnostics {
+  return {
+    code,
+    message
+  };
 }
 
 function getSaoPauloDateParts(date = new Date()) {
@@ -522,7 +546,13 @@ export async function dispatchOpportunityEmails(input?: {
       sent: 0,
       skipped: 1,
       failed: 0,
-      windowKey: window.key
+      windowKey: window.key,
+      diagnostics: input?.userId
+        ? buildDispatchDiagnostic(
+            "dispatch-failed",
+            "Outro disparo deste cliente já está em execução ou já foi concluído nesta janela."
+          )
+        : undefined
     } satisfies OpportunityEmailDispatchResult;
   }
 
@@ -623,6 +653,22 @@ export async function dispatchOpportunityEmails(input?: {
       windowKey: window.key,
       error
     });
+    if (input?.userId && isAppError(error)) {
+      return {
+        mode,
+        processedUsers: 0,
+        matchedUsers: 0,
+        queued: 0,
+        sent: 0,
+        skipped: 0,
+        failed: 1,
+        windowKey: window.key,
+        diagnostics: buildDispatchDiagnostic(
+          error.code === "RADAR_PNCP_RATE_LIMITED" ? "RADAR_PNCP_RATE_LIMITED" : "dispatch-failed",
+          error.message
+        )
+      } satisfies OpportunityEmailDispatchResult;
+    }
     throw error;
   }
 }
@@ -698,6 +744,7 @@ export async function enqueueOpportunityEmailsForMode(input: {
   let queued = 0;
   let skipped = 0;
   let failed = 0;
+  let diagnostics: OpportunityEmailDispatchDiagnostics | undefined;
 
   for (const profile of profiles) {
     processedUsers += 1;
@@ -705,6 +752,12 @@ export async function enqueueOpportunityEmailsForMode(input: {
     try {
       if (!profile.user.emailVerifiedAt) {
         skipped += 1;
+        if (targetedRun && !diagnostics) {
+          diagnostics = buildDispatchDiagnostic(
+            "email-not-verified",
+            "O e-mail da conta ainda não foi verificado. Verifique o endereço antes de disparar o digest."
+          );
+        }
         opportunityEmailLogger.info("Skipped opportunity e-mail for unverified user.", {
           userId: profile.userId,
           mode: input.mode,
@@ -717,6 +770,12 @@ export async function enqueueOpportunityEmailsForMode(input: {
 
       if (!shouldSendMode(input.mode, profile)) {
         skipped += 1;
+        if (targetedRun && !diagnostics) {
+          diagnostics = buildDispatchDiagnostic(
+            "notification-preference-disabled",
+            "O digest semanal está desativado nas preferências deste cliente."
+          );
+        }
         opportunityEmailLogger.info("Skipped opportunity e-mail for disabled preference.", {
           userId: profile.userId,
           mode: input.mode,
@@ -736,6 +795,12 @@ export async function enqueueOpportunityEmailsForMode(input: {
       const recipient = resolveRecipient(profile);
       if (!recipient) {
         skipped += 1;
+        if (targetedRun && !diagnostics) {
+          diagnostics = buildDispatchDiagnostic(
+            "recipient-missing",
+            "Não existe um e-mail de destino válido configurado para este cliente."
+          );
+        }
         if (!input.dryRun) {
           await recordSkippedDelivery({
             userId: profile.userId,
@@ -756,6 +821,12 @@ export async function enqueueOpportunityEmailsForMode(input: {
 
       if (items.length === 0) {
         skipped += 1;
+        if (targetedRun && !diagnostics) {
+          diagnostics = buildDispatchDiagnostic(
+            "no-qualifying-opportunities",
+            "Nenhuma oportunidade atingiu o corte mínimo de aderência para este cliente nesta janela."
+          );
+        }
         opportunityEmailLogger.info("Skipped empty opportunity digest.", {
           userId: profile.userId,
           mode: input.mode,
@@ -865,6 +936,23 @@ export async function enqueueOpportunityEmailsForMode(input: {
       }
     } catch (error) {
       failed += 1;
+      if (targetedRun && !diagnostics) {
+        if (isAppError(error)) {
+          diagnostics = buildDispatchDiagnostic(
+            error.code === "RADAR_PNCP_RATE_LIMITED"
+              ? "RADAR_PNCP_RATE_LIMITED"
+              : error.code === "RADAR_PNCP_UNAVAILABLE"
+                ? "RADAR_PNCP_UNAVAILABLE"
+                : "dispatch-failed",
+            error.message
+          );
+        } else {
+          diagnostics = buildDispatchDiagnostic(
+            "dispatch-failed",
+            "Falha ao montar o digest deste cliente."
+          );
+        }
+      }
       opportunityEmailLogger.error("Failed to enqueue opportunity e-mail for user.", {
         userId: profile.userId,
         mode: input.mode,
@@ -880,7 +968,15 @@ export async function enqueueOpportunityEmailsForMode(input: {
     sent: 0,
     skipped,
     failed,
-    windowKey: input.window.key
+    windowKey: input.window.key,
+    diagnostics:
+      diagnostics ??
+      (targetedRun && profiles.length === 0
+        ? buildDispatchDiagnostic(
+            "business-profile-missing-or-cnpj-empty",
+            "Este cliente ainda não tem perfil empresarial válido com CNPJ preenchido."
+          )
+        : undefined)
   };
 }
 
@@ -1499,9 +1595,8 @@ export async function sendWeeklyOpportunityDigestForUser(input: {
     reason:
       result.queued > 0 || result.sent > 0
         ? undefined
-        : result.skipped > 0
-          ? "no-new-opportunities"
-          : "not-sent"
+        : result.diagnostics?.code ?? (result.skipped > 0 ? "no-new-opportunities" : "not-sent"),
+    message: result.diagnostics?.message
   };
 }
 

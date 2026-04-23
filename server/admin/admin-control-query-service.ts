@@ -366,7 +366,8 @@ export async function getAdminIntegrationsSnapshot() {
     radarIndexTotalRows,
     radarIndexCaptured24h,
     radarIndexNormalizationCoverage,
-    radarIndexSourceBreakdown
+    radarIndexSourceBreakdown,
+    radarPncpRateLimited24h
   ] = await Promise.all([
     prisma.billingWebhookEvent.count(),
     prisma.billingWebhookEvent.count({
@@ -400,6 +401,14 @@ export async function getAdminIntegrationsSnapshot() {
       _count: {
         sourceKind: true
       }
+    }),
+    prisma.radarSearchLog.count({
+      where: {
+        createdAt: {
+          gte: new Date(Date.now() - 24 * 60 * 60 * 1000)
+        },
+        errorCode: "RADAR_PNCP_RATE_LIMITED"
+      }
     })
   ]);
   const normalizationCoveragePercent =
@@ -419,6 +428,7 @@ export async function getAdminIntegrationsSnapshot() {
     radarIndexCaptured24h,
     radarIndexNormalizationCoverage,
     radarIndexNormalizationCoveragePercent: normalizationCoveragePercent,
+    radarPncpRateLimited24h,
     radarIndexSourceBreakdown: radarIndexSourceBreakdown.map((item) => ({
       sourceKind: item.sourceKind ?? "unknown",
       count: item._count.sourceKind
