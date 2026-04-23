@@ -1823,11 +1823,38 @@ export function RadarOpportunitiesPanel() {
                       tab.active ? "bg-emerald-300 text-slate-950 shadow-[0_10px_30px_-18px_rgba(110,231,183,0.9)]" : "text-slate-300 hover:bg-white/10 hover:text-white"
                     )}
                   >
-                    {tab.label} <span className={cn("ml-1", tab.active ? "text-slate-700" : "text-slate-500")}>({tab.count})</span>
+                    {tab.label} <span className={cn("ml-1", tab.active ? "text-slate-700" : "text-slate-500")}>({tab.countLabel})</span>
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {canPaginateResults ? (
+                  <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1 text-slate-200">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+                      disabled={response.page <= 1 || isPending}
+                      onClick={() => setPage((current) => Math.max(1, current - 1))}
+                    >
+                      Anterior
+                    </Button>
+                    <span className="px-2 text-xs font-semibold text-slate-300">
+                      Página {response.page} de {totalPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+                      disabled={response.page >= totalPages || isPending}
+                      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                    >
+                      Próxima
+                    </Button>
+                  </div>
+                ) : null}
                 <button
                   type="button"
                   aria-label="Ver em grade"
@@ -1864,8 +1891,42 @@ export function RadarOpportunitiesPanel() {
                 </p>
               </div>
             ) : (
-              <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
-                {renderItems.map((item) => {
+              <>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
+                  <p className="text-sm text-slate-300">
+                    Exibindo <span className="font-semibold text-white">{renderedCount}</span> de{" "}
+                    <span className="font-semibold text-white">{visibleTotal}</span> oportunidades encontradas.
+                  </p>
+                  {canPaginateResults ? (
+                    <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-[#07111F] p-1 text-slate-200">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+                        disabled={response.page <= 1 || isPending}
+                        onClick={() => setPage((current) => Math.max(1, current - 1))}
+                      >
+                        Anterior
+                      </Button>
+                      <span className="px-2 text-xs font-semibold text-slate-300">
+                        Página {response.page} de {totalPages}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+                        disabled={response.page >= totalPages || isPending}
+                        onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                      >
+                        Próxima
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+                <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
+                  {renderItems.map((item) => {
                   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
                   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
                   const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
@@ -1892,11 +1953,11 @@ export function RadarOpportunitiesPanel() {
                     return null;
                   }
 
-                  return (
-                    <article
-                      key={item.numeroControlePncp}
-                      className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-[#0E1C31]"
-                    >
+                    return (
+                      <article
+                        key={item.numeroControlePncp}
+                        className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-[#0E1C31]"
+                      >
                       <div className="flex items-start justify-between gap-3">
                         <p className="line-clamp-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
                           {(item.modality ?? "Modalidade não informada").toUpperCase()} • {editalReference}
@@ -1966,10 +2027,11 @@ export function RadarOpportunitiesPanel() {
                           className="border-white/15 text-slate-100 hover:bg-white/10"
                         />
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
             )}
           </div>
 
