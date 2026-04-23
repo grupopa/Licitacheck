@@ -45,7 +45,9 @@ export default async function OpportunityDetailPage({ params }: Params) {
   const diagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
   const documentPreparationState = diagnostic?.documentPreparationState ?? null;
   const documentUnavailableMessage =
-    diagnostic && diagnostic.status !== "OK"
+    opportunity
+      ? null
+      : diagnostic && diagnostic.status !== "OK"
       ? diagnostic.message
       : !analysis.parsedDocument
         ? "Documento original nao localizado para este edital. Reenvie ou reimporte o arquivo para permitir nova extracao."

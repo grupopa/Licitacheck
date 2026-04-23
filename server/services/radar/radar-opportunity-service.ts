@@ -28,6 +28,7 @@ import {
 import {
   createAnalysis,
   ingestDocumentFromBuffer,
+  refreshReport,
   rerunAnalysis
 } from "@/server/services/analysis-service";
 import {
@@ -256,6 +257,7 @@ type PncpPurchaseDetail = {
   numeroCompra?: string;
   processo?: string;
   objetoCompra?: string;
+  modoDisputaNome?: string;
   modalidadeNome?: string;
   valorTotalEstimado?: number | null;
   dataPublicacaoPncp?: string;
@@ -303,6 +305,11 @@ type PncpFileReference = {
   tipoDocumentoNome?: string;
   tipoDocumentoId?: number;
   sequencialDocumento?: number;
+};
+
+type PncpFieldProvenance = {
+  value: unknown;
+  source: "pncp" | "edital" | "inferred";
 };
 
 type RadarPrefetchedDocument = {
@@ -2664,6 +2671,243 @@ export function prefetchTopRadarOpportunities(input: {
   }
 }
 
+function toEstimatedCents(value: unknown) {
+  const parsed = parseLooseNumber(value);
+  return parsed != null && parsed > 0 ? Math.round(parsed * 100) : null;
+}
+
+function buildPncpFieldProvenance(input: {
+  detail: PncpPurchaseDetail;
+  files: PncpFileReference[];
+  items: PncpPurchaseItem[];
+  sessionDate: string;
+}): Record<string, PncpFieldProvenance> {
+  return {
+    objeto: { value: input.detail.objetoCompra ?? null, source: "pncp" },
+    numeroContratacao: {
+      value: input.detail.numeroCompra ?? input.detail.numeroControlePNCP,
+      source: "pncp"
+    },
+    orgaoComprador: {
+      value: input.detail.orgaoEntidade?.razaoSocial ?? input.detail.unidadeOrgao?.nomeUnidade ?? null,
+      source: "pncp"
+    },
+    modalidade: { value: input.detail.modalidadeNome ?? null, source: "pncp" },
+    modoDisputa: { value: input.detail.modoDisputaNome ?? null, source: "pncp" },
+    dataSessao: { value: input.sessionDate, source: "pncp" },
+    dataLimiteProposta: { value: input.detail.dataEncerramentoProposta ?? null, source: "pncp" },
+    valorEstimado: { value: input.detail.valorTotalEstimado ?? null, source: "pncp" },
+    itens: { value: input.items.length, source: "pncp" },
+    criterioJulgamento: {
+      value: input.items.map((item) => item.criterioJulgamentoNome).find(Boolean) ?? null,
+      source: input.items.some((item) => item.criterioJulgamentoNome) ? "pncp" : "inferred"
+    },
+    situacao: { value: input.detail.situacaoCompraNome ?? null, source: "pncp" },
+    linksDocumentos: { value: input.files.map((file) => file.url).filter(Boolean), source: "pncp" }
+  };
+}
+
+function buildPreliminaryOpportunityDecision(input: {
+  detail: PncpPurchaseDetail;
+  files: PncpFileReference[];
+  items: PncpPurchaseItem[];
+  sessionDate: string;
+}) {
+  const itemSnapshots = input.items
+    .map((item) => mapPurchaseItemToRadarDetailItem(item, new Map()))
+    .filter((item): item is RadarOpportunityDetailItem => item !== null)
+    .slice(0, 30);
+  const estimatedTotalCents =
+    toEstimatedCents(input.detail.valorTotalEstimado) ??
+    (() => {
+      const itemTotal = itemSnapshots
+        .map((item) => item.estimatedTotalValue)
+        .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0)
+        .reduce((sum, value) => sum + value, 0);
+      return itemTotal > 0 ? Math.round(itemTotal * 100) : null;
+    })();
+  const now = Date.now();
+  const closingTime = input.detail.dataEncerramentoProposta
+    ? Date.parse(input.detail.dataEncerramentoProposta)
+    : null;
+  const hoursToClose =
+    closingTime != null && Number.isFinite(closingTime)
+      ? (closingTime - now) / (1000 * 60 * 60)
+      : null;
+  const missingValidations = [
+    "Validar habilitação jurídica, fiscal e trabalhista no edital/TR.",
+    "Confirmar exigências técnicas, atestados, registros e certificações.",
+    "Validar prazo, local de entrega, instalação, garantia e suporte.",
+    "Conferir cláusulas restritivas e inconsistências entre anexos."
+  ];
+  const positiveSignals = [
+    input.detail.objetoCompra ? "Objeto identificado diretamente nos dados oficiais do PNCP." : null,
+    estimatedTotalCents ? "Valor estimado disponível para triagem comercial imediata." : null,
+    itemSnapshots.length > 0 ? `${itemSnapshots.length} item(ns)/lote(s) estruturado(s) identificados no PNCP.` : null,
+    input.detail.dataAberturaProposta || input.detail.dataEncerramentoProposta
+      ? "Datas principais disponíveis para decisão inicial."
+      : null
+  ].filter((item): item is string => Boolean(item));
+  const risks = [
+    hoursToClose != null && hoursToClose < 48
+      ? "Prazo curto para validação documental antes da disputa."
+      : null,
+    input.files.length === 0 ? "Anexos do edital ainda não foram listados pelo PNCP." : null,
+    itemSnapshots.length === 0 ? "Itens detalhados ainda pendem de enriquecimento." : null
+  ].filter((item): item is string => Boolean(item));
+  const scoreBase = 58;
+  const score =
+    scoreBase +
+    (estimatedTotalCents ? 12 : 0) +
+    (itemSnapshots.length > 0 ? 10 : 0) +
+    (input.detail.objetoCompra ? 8 : 0) +
+    (hoursToClose != null && hoursToClose < 48 ? -18 : 0);
+  const commercialScore = Math.max(35, Math.min(92, Math.round(score)));
+  const executiveStatus =
+    commercialScore >= 72
+      ? "PRIORIZAR"
+      : commercialScore >= 52
+        ? "ENTRAR_COM_CAUTELA"
+        : "NAO_PRIORIZAR";
+  const provenance = buildPncpFieldProvenance(input);
+  const itemSummary = itemSnapshots.slice(0, 12).map((item) => ({
+    itemLabel: item.itemNumber != null ? `Item ${item.itemNumber}` : "Item PNCP",
+    itemKind: "ITEM",
+    itemCode: item.itemNumber != null ? String(item.itemNumber) : null,
+    itemDescription: item.description,
+    source: "PNCP_STRUCTURED",
+    sourceReference: "PNCP",
+    quantity: item.quantity,
+    unit: item.unit,
+    confidence: 0.82,
+    notes: [
+      item.estimatedTotalValue != null
+        ? `Valor estimado PNCP: ${item.estimatedTotalValue}`
+        : "Valor do item pendente de validação documental."
+    ]
+  }));
+
+  return {
+    executiveStatus,
+    commercialScore,
+    procurementObject: normalizeTextOrNull(input.detail.objetoCompra) ?? buildOpportunityCaseName(input.detail),
+    procurementContext: [
+      "Pré-análise pronta com base nos dados do PNCP.",
+      `Modalidade: ${input.detail.modalidadeNome ?? "Não informada"}.`,
+      `Situação: ${input.detail.situacaoCompraNome ?? "Não informada"}.`
+    ].join(" "),
+    competitionLevel: "MANUAL_REVIEW",
+    competitionSummary:
+      "Concorrência ainda depende de validação documental e histórico; a triagem inicial usa metadados oficiais do PNCP.",
+    commercialRecommendation:
+      executiveStatus === "PRIORIZAR"
+        ? "Pré-análise indica boa oportunidade. Validar edital antes da proposta final."
+        : executiveStatus === "ENTRAR_COM_CAUTELA"
+          ? "Pré-análise recomenda seguir para validação documental antes de confirmar participação."
+          : "Pré-análise recomenda cautela. Validar restrições e prazo antes de avançar.",
+    pricingPositioningSummary:
+      estimatedTotalCents != null
+        ? "Valor estimado informado pelo PNCP permite triagem comercial imediata."
+        : "Valor estimado não foi localizado no PNCP; validação documental pendente.",
+    marketSourceSummary: "Fonte primária: metadados oficiais do PNCP. Edital/TR em processamento para enriquecimento.",
+    estimatedTotalValueCents: estimatedTotalCents,
+    itemsSnapshot: itemSummary,
+    pricingInsights: [],
+    clarificationPoints: risks.map((risk) => ({
+      title: risk,
+      description: risk,
+      severity: "attention",
+      suggestedAction: "Validar no edital/TR durante o enriquecimento documental.",
+      legalBasis: "Dados PNCP usados como pré-análise; edital/TR confirma obrigações específicas."
+    })),
+    impugnationPoints: [],
+    strategyActions: [
+      "analysis_stage:preliminary",
+      "source:pncp",
+      "Proveniência dos campos principais registrada: PNCP.",
+      ...positiveSignals,
+      ...missingValidations
+    ],
+    requiredDocumentHighlights: missingValidations,
+    technicalQualificationNote: "Validação do edital em andamento. Informações documentais sendo complementadas automaticamente.",
+    provenance
+  };
+}
+
+async function persistPreliminaryPncpAnalysis(input: {
+  analysisId: string;
+  detail: PncpPurchaseDetail;
+  files: PncpFileReference[];
+  items: PncpPurchaseItem[];
+  sessionDate: string;
+}) {
+  const preliminary = buildPreliminaryOpportunityDecision(input);
+
+  await prisma.opportunityAssessment.upsert({
+    where: {
+      analysisId: input.analysisId
+    },
+    create: {
+      analysisId: input.analysisId,
+      procurementObject: preliminary.procurementObject,
+      procurementContext: preliminary.procurementContext,
+      competitionLevel: preliminary.competitionLevel,
+      competitionSummary: preliminary.competitionSummary,
+      executiveStatus: preliminary.executiveStatus,
+      commercialScore: preliminary.commercialScore,
+      commercialRecommendation: preliminary.commercialRecommendation,
+      pricingPositioningSummary: preliminary.pricingPositioningSummary,
+      marketSourceSummary: preliminary.marketSourceSummary,
+      estimatedTotalValueCents: preliminary.estimatedTotalValueCents,
+      itemsSnapshot: preliminary.itemsSnapshot as unknown as Prisma.InputJsonValue,
+      pricingInsights: preliminary.pricingInsights as unknown as Prisma.InputJsonValue,
+      clarificationPoints: preliminary.clarificationPoints as unknown as Prisma.InputJsonValue,
+      impugnationPoints: preliminary.impugnationPoints as unknown as Prisma.InputJsonValue,
+      strategyActions: preliminary.strategyActions as unknown as Prisma.InputJsonValue,
+      requiredDocumentHighlights: preliminary.requiredDocumentHighlights as unknown as Prisma.InputJsonValue,
+      technicalQualificationNote: preliminary.technicalQualificationNote
+    },
+    update: {
+      procurementObject: preliminary.procurementObject,
+      procurementContext: preliminary.procurementContext,
+      competitionLevel: preliminary.competitionLevel,
+      competitionSummary: preliminary.competitionSummary,
+      executiveStatus: preliminary.executiveStatus,
+      commercialScore: preliminary.commercialScore,
+      commercialRecommendation: preliminary.commercialRecommendation,
+      pricingPositioningSummary: preliminary.pricingPositioningSummary,
+      marketSourceSummary: preliminary.marketSourceSummary,
+      estimatedTotalValueCents: preliminary.estimatedTotalValueCents,
+      itemsSnapshot: preliminary.itemsSnapshot as unknown as Prisma.InputJsonValue,
+      pricingInsights: preliminary.pricingInsights as unknown as Prisma.InputJsonValue,
+      clarificationPoints: preliminary.clarificationPoints as unknown as Prisma.InputJsonValue,
+      impugnationPoints: preliminary.impugnationPoints as unknown as Prisma.InputJsonValue,
+      strategyActions: preliminary.strategyActions as unknown as Prisma.InputJsonValue,
+      requiredDocumentHighlights: preliminary.requiredDocumentHighlights as unknown as Prisma.InputJsonValue,
+      technicalQualificationNote: preliminary.technicalQualificationNote
+    }
+  });
+
+  await prisma.analysis.update({
+    where: {
+      id: input.analysisId
+    },
+    data: {
+      status: "OPEN",
+      overallRisk: preliminary.executiveStatus === "NAO_PRIORIZAR" ? "HIGH" : "MEDIUM"
+    }
+  });
+
+  radarLogger.info("PNCP preliminary analysis persisted.", {
+    analysisId: input.analysisId,
+    stage: "preliminary",
+    source: "pncp",
+    score: preliminary.commercialScore,
+    itemCount: input.items.length,
+    documentLinkCount: input.files.length
+  });
+}
+
 export async function importRadarOpportunity(input: {
   userId: string;
   numeroControlePncp: string;
@@ -2721,6 +2965,7 @@ export async function importRadarOpportunity(input: {
   const editalNumber = detail.numeroCompra || detail.processo || control;
   const sessionDateResolution = pickSessionDate(detail);
   const sessionDate = sessionDateResolution.value;
+  const items = await withTimeout(fetchPncpPurchaseItems(parsedControl), 2_500, [] as PncpPurchaseItem[]);
 
   if (sessionDateResolution.source === "fallback") {
     warnings.push(
@@ -2757,14 +3002,17 @@ export async function importRadarOpportunity(input: {
     sourceReferences
   });
 
-  const primaryImport = await ingestPrimaryRadarAttachmentBeforeReturning({
-    userId: input.userId,
+  await persistPreliminaryPncpAnalysis({
     analysisId: analysis.id,
-    numeroControlePncp: control,
-    primaryAttachment,
-    prefetched
+    detail,
+    files,
+    items,
+    sessionDate
   });
-  warnings.push(...primaryImport.warnings);
+  await refreshReport(input.userId, analysis.id, {
+    aiMode: "DEFAULT",
+    requireAiInsight: false
+  });
 
   void processRadarImportDocumentsInBackground({
     userId: input.userId,
@@ -2772,21 +3020,19 @@ export async function importRadarOpportunity(input: {
     numeroControlePncp: control,
     files,
     prefetched,
-    skipSourceUrls: [...primaryImport.processedSourceUrls]
+    skipSourceUrls: []
   });
 
   warnings.push(
-    primaryImport.importedFiles > 0
-      ? "Licitacao criada com edital principal ingerido. Anexos complementares seguem em segundo plano."
-      : "Licitacao criada no pipeline. Documentos e leitura automatica foram iniciados em segundo plano."
+    "Pré-análise pronta com base nos dados do PNCP. Validação do edital em andamento."
   );
 
   return {
     analysisId: analysis.id,
-    importedFiles: primaryImport.importedFiles,
+    importedFiles: 0,
     warnings: [...new Set(warnings)],
     pncpUrl: buildPncpOpportunityUrl(control),
-    asyncProcessing: primaryImport.importedFiles === 0
+    asyncProcessing: false
   };
 }
 
@@ -3090,6 +3336,7 @@ async function processRadarImportDocumentsInBackground(input: {
     try {
       await rerunAnalysis(input.userId, input.analysisId);
     } catch (error) {
+      await markRadarEnrichmentFailed(input.analysisId, "analysis_stage:failed_enrichment");
       radarLogger.error("Radar import analysis rerun failed after background document processing.", {
         analysisId: input.analysisId,
         numeroControlePncp: input.numeroControlePncp,
@@ -3106,6 +3353,7 @@ async function processRadarImportDocumentsInBackground(input: {
       warnings: [...new Set(warnings)]
     });
   } catch (error) {
+    await markRadarEnrichmentFailed(input.analysisId, "analysis_stage:failed_enrichment");
     radarLogger.error("Radar import background processing failed.", {
       analysisId: input.analysisId,
       numeroControlePncp: input.numeroControlePncp,
@@ -3113,6 +3361,31 @@ async function processRadarImportDocumentsInBackground(input: {
       error
     });
   }
+}
+
+async function markRadarEnrichmentFailed(analysisId: string, stageMarker: string) {
+  const assessment = await prisma.opportunityAssessment.findUnique({
+    where: {
+      analysisId
+    },
+    select: {
+      strategyActions: true
+    }
+  });
+  const currentActions = Array.isArray(assessment?.strategyActions)
+    ? assessment.strategyActions.map((item) => String(item))
+    : [];
+
+  await prisma.opportunityAssessment.updateMany({
+    where: {
+      analysisId
+    },
+    data: {
+      strategyActions: [stageMarker, "Validação documental pendente; tentativa automática será refeita.", ...currentActions] as Prisma.InputJsonValue,
+      technicalQualificationNote:
+        "Validação do edital pendente. A pré-análise PNCP permanece disponível e o enriquecimento documental pode ser reprocessado."
+    }
+  });
 }
 
 async function ingestPrimaryRadarAttachmentBeforeReturning(input: {
@@ -3651,6 +3924,17 @@ function mapPersistedAttachmentToPncpFileReference(
   };
 }
 
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(fallback), timeoutMs);
+
+    promise
+      .then((value) => resolve(value))
+      .catch(() => resolve(fallback))
+      .finally(() => clearTimeout(timer));
+  });
+}
+
 async function fetchPncpPurchaseItems(parsedControl: {
   cnpj: string;
   sequencial: number;
@@ -4086,12 +4370,32 @@ function buildSourceReferences(
     documentUrl?: string;
     fileName?: string | null;
     isPrimary?: boolean;
+    source?: "pncp" | "edital" | "inferred";
+    pncp_raw?: PncpPurchaseDetail;
+    pncp_normalized?: Record<string, unknown>;
+    edital_fetch_status?: "pending" | "processing" | "completed" | "failed";
   }> = [
     {
       label: "Portal oficial (PNCP)",
       url: pageUrl,
       type: "page",
-      pageUrl
+      pageUrl,
+      source: "pncp",
+      pncp_raw: detail,
+      pncp_normalized: {
+        procurementId: detail.numeroControlePNCP,
+        objeto: detail.objetoCompra ?? null,
+        numeroContratacao: detail.numeroCompra ?? detail.numeroControlePNCP,
+        orgaoComprador: detail.orgaoEntidade?.razaoSocial ?? detail.unidadeOrgao?.nomeUnidade ?? null,
+        modalidade: detail.modalidadeNome ?? null,
+        modoDisputa: detail.modoDisputaNome ?? null,
+        dataSessao: detail.dataAberturaProposta ?? detail.dataEncerramentoProposta ?? null,
+        dataLimiteProposta: detail.dataEncerramentoProposta ?? null,
+        valorEstimado: detail.valorTotalEstimado ?? null,
+        situacao: detail.situacaoCompraNome ?? null,
+        linksAnexos: files.map((file) => file.url).filter(Boolean)
+      },
+      edital_fetch_status: files.length > 0 ? "pending" : "failed"
     }
   ];
 
