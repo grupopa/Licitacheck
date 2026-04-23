@@ -2988,7 +2988,7 @@ export async function importRadarOpportunity(input: {
   });
   files = attachmentCollection.attachments.map(mapPersistedAttachmentToPncpFileReference);
 
-  const sourceReferences = buildSourceReferences(detail, files, attachmentCollection);
+  const sourceReferences = buildSourceReferences(detail, files, attachmentCollection, items);
   const analysis = await createAnalysis(input.userId, {
     kind: "OPPORTUNITY_SCOUT",
     caseName,
@@ -4356,12 +4356,44 @@ function pickSessionDate(detail: PncpPurchaseDetail): {
   };
 }
 
+function inferPlatformFromSourceUrl(value: string | null | undefined) {
+  const normalized = normalizeSafeExternalUrl(value)?.toLowerCase() ?? "";
+
+  if (!normalized) {
+    return null;
+  }
+
+  if (normalized.includes("bll")) {
+    return "BLL Compras";
+  }
+
+  if (normalized.includes("licitar") && normalized.includes("digital")) {
+    return "Licitar Digital";
+  }
+
+  if (normalized.includes("compras.gov") || normalized.includes("comprasnet")) {
+    return "Compras.gov.br";
+  }
+
+  if (normalized.includes("bnc")) {
+    return "BNC";
+  }
+
+  if (normalized.includes("portalcompraspublicas")) {
+    return "Portal de Compras Públicas";
+  }
+
+  return null;
+}
+
 function buildSourceReferences(
   detail: PncpPurchaseDetail,
   files: PncpFileReference[],
-  attachmentCollection?: PncpAttachmentCollection | null
+  attachmentCollection?: PncpAttachmentCollection | null,
+  items: PncpPurchaseItem[] = []
 ) {
   const pageUrl = buildPncpOpportunityUrl(detail.numeroControlePNCP);
+  const judgmentCriteria = items.map((item) => item.criterioJulgamentoNome).find(Boolean) ?? null;
   const links: Array<{
     label: string;
     url: string;
@@ -4389,10 +4421,22 @@ function buildSourceReferences(
         orgaoComprador: detail.orgaoEntidade?.razaoSocial ?? detail.unidadeOrgao?.nomeUnidade ?? null,
         modalidade: detail.modalidadeNome ?? null,
         modoDisputa: detail.modoDisputaNome ?? null,
+        dataInicioProposta: detail.dataAberturaProposta ?? null,
         dataSessao: detail.dataAberturaProposta ?? detail.dataEncerramentoProposta ?? null,
         dataLimiteProposta: detail.dataEncerramentoProposta ?? null,
         valorEstimado: detail.valorTotalEstimado ?? null,
+        criterioJulgamento: judgmentCriteria,
+        plataforma: inferPlatformFromSourceUrl(detail.linkSistemaOrigem),
+        registroPreco:
+          typeof (detail as Record<string, unknown>).registroPreco === "boolean"
+            ? (detail as Record<string, unknown>).registroPreco
+              ? "Sim"
+              : "Não"
+            : typeof (detail as Record<string, unknown>).registroPreco === "string"
+              ? (detail as Record<string, unknown>).registroPreco
+              : null,
         situacao: detail.situacaoCompraNome ?? null,
+        itemCount: items.length,
         linksAnexos: files.map((file) => file.url).filter(Boolean)
       },
       edital_fetch_status: files.length > 0 ? "pending" : "failed"

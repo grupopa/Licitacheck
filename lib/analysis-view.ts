@@ -30,7 +30,26 @@ function readSourceReferences(value: unknown) {
       const record = item as Record<string, unknown>;
       return {
         label: typeof record.label === "string" ? record.label : "Fonte",
-        url: typeof record.url === "string" ? record.url : ""
+        url: typeof record.url === "string" ? record.url : "",
+        source:
+          record.source === "pncp" || record.source === "edital" || record.source === "inferred"
+            ? record.source
+            : undefined,
+        pncp_raw:
+          record.pncp_raw && typeof record.pncp_raw === "object"
+            ? (record.pncp_raw as Record<string, unknown>)
+            : undefined,
+        pncp_normalized:
+          record.pncp_normalized && typeof record.pncp_normalized === "object"
+            ? (record.pncp_normalized as Record<string, unknown>)
+            : undefined,
+        edital_fetch_status:
+          record.edital_fetch_status === "pending" ||
+          record.edital_fetch_status === "processing" ||
+          record.edital_fetch_status === "completed" ||
+          record.edital_fetch_status === "failed"
+            ? record.edital_fetch_status
+            : undefined
       };
     })
     .filter((item) => item.url.length > 0);

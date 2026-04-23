@@ -56,6 +56,125 @@ function parsedAudit(analysis: AnalysisDetailView) {
   return asRecord(asRecord(analysis.parsedDocument).audit) as Record<string, FieldAuditView>;
 }
 
+function readNestedString(record: Record<string, unknown>, path: string[]) {
+  let current: unknown = record;
+
+  for (const key of path) {
+    current = asRecord(current)[key];
+  }
+
+  return typeof current === "string" && current.trim() ? current.trim() : null;
+}
+
+function readString(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  if (typeof value === "boolean") {
+    return value ? "Sim" : "Não";
+  }
+
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function readNumber(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value.replace(/\./g, "").replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function formatPncpDate(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
+}
+
+function formatPncpCurrency(value: number | null) {
+  return value != null && value > 0 ? formatCurrencyBRL(Math.round(value * 100)) : null;
+}
+
+function inferPlatformFromUrl(value: string | null) {
+  const normalized = value?.toLowerCase() ?? "";
+
+  if (!normalized) {
+    return null;
+  }
+
+  if (normalized.includes("bll")) {
+    return "BLL Compras";
+  }
+
+  if (normalized.includes("licitar") && normalized.includes("digital")) {
+    return "Licitar Digital";
+  }
+
+  if (normalized.includes("compras.gov") || normalized.includes("comprasnet")) {
+    return "Compras.gov.br";
+  }
+
+  if (normalized.includes("bnc")) {
+    return "BNC";
+  }
+
+  if (normalized.includes("portalcompraspublicas")) {
+    return "Portal de Compras Públicas";
+  }
+
+  return null;
+}
+
+function pncpMetadata(analysis: AnalysisDetailView) {
+  const source = analysis.sourceReferences.find((reference) => reference.pncp_normalized || reference.pncp_raw);
+  const normalized = asRecord(source?.pncp_normalized);
+  const raw = asRecord(source?.pncp_raw);
+  const itemCount =
+    readNumber(normalized, "itemCount") ??
+    analysis.opportunityAssessment?.items.filter((item) => item.source === "PNCP_STRUCTURED").length ??
+    null;
+  const valueReais = readNumber(normalized, "valorEstimado") ?? readNumber(raw, "valorTotalEstimado");
+  const sourceSystemUrl = readString(raw, "linkSistemaOrigem");
+
+  return {
+    object: readString(normalized, "objeto") ?? readString(raw, "objetoCompra"),
+    agency:
+      readString(normalized, "orgaoComprador") ??
+      readNestedString(raw, ["orgaoEntidade", "razaoSocial"]) ??
+      readNestedString(raw, ["unidadeOrgao", "nomeUnidade"]),
+    modality: readString(normalized, "modalidade") ?? readString(raw, "modalidadeNome"),
+    proposalStart:
+      formatPncpDate(readString(normalized, "dataInicioProposta") ?? readString(raw, "dataAberturaProposta")),
+    proposalDeadline:
+      formatPncpDate(readString(normalized, "dataLimiteProposta") ?? readString(raw, "dataEncerramentoProposta")),
+    session:
+      formatPncpDate(readString(normalized, "dataSessao")) ??
+      formatPncpDate(readString(raw, "dataAberturaProposta") ?? readString(raw, "dataEncerramentoProposta")),
+    estimatedValue: formatPncpCurrency(valueReais),
+    status: readString(normalized, "situacao") ?? readString(raw, "situacaoCompraNome"),
+    priceRegistry:
+      readString(normalized, "registroPreco") ??
+      readString(raw, "registroPreco") ??
+      readString(raw, "srp") ??
+      readString(raw, "registroPrecoNome"),
+    judgmentCriteria: readString(normalized, "criterioJulgamento"),
+    disputeMode: readString(normalized, "modoDisputa") ?? readString(raw, "modoDisputaNome"),
+    platform: readString(normalized, "plataforma") ?? inferPlatformFromUrl(sourceSystemUrl),
+    itemsOrLots:
+      itemCount != null && itemCount > 0
+        ? `${itemCount} item(ns)/lote(s) identificados no PNCP`
+        : null
+  };
+}
+
 function fieldValue(field: ParsedFieldView | undefined, fallback: string) {
   if (!field || field.status === "missing") {
     return fallback;
@@ -68,6 +187,14 @@ function fieldValue(field: ParsedFieldView | undefined, fallback: string) {
   return field.displayValue || fallback;
 }
 
+function pncpFirstFieldValue(
+  field: ParsedFieldView | undefined,
+  pncpValue: string | null | undefined,
+  fallback = "Não encontrado"
+) {
+  return pncpValue ?? fieldValue(field, fallback);
+}
+
 function pageText(page: number | null | undefined) {
   return page ? ` (página ${page})` : "";
 }
@@ -75,8 +202,13 @@ function pageText(page: number | null | undefined) {
 function trustExplanation(
   key: "session_datetime" | "proposal_start" | "proposal_deadline" | "estimated_total_value" | "main_object",
   field: ParsedFieldView | undefined,
-  audit: FieldAuditView | undefined
+  audit: FieldAuditView | undefined,
+  pncpValue?: string | null
 ) {
+  if (pncpValue) {
+    return "Fonte oficial: PNCP. O edital será usado apenas para validar e enriquecer este dado.";
+  }
+
   if (field?.status === "ambiguous") {
     return "Esse ponto aparece mais de uma vez no edital. Vale conferir para evitar erro na hora de participar.";
   }
@@ -298,8 +430,10 @@ export function FactualAnalysisScreen({
   const reasons = compactReasons(analysis);
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
+  const pncp = pncpMetadata(analysis);
   const estimatedValue =
-    fields.estimated_total_value?.status === "extracted" &&
+    pncp.estimatedValue ??
+    (fields.estimated_total_value?.status === "extracted" &&
     typeof fields.estimated_total_value.normalizedValue === "number"
       ? formatCurrencyBRL(fields.estimated_total_value.normalizedValue)
       : fieldValue(
@@ -308,7 +442,7 @@ export function FactualAnalysisScreen({
             (typeof opportunity?.estimatedTotalValueCents === "number"
               ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
               : "Não encontrado")
-        );
+        ));
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
@@ -386,35 +520,47 @@ export function FactualAnalysisScreen({
           <BasicInfo
             className="sm:col-span-3"
             label="Objeto"
-            value={fieldValue(fields.main_object, finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado")}
-            note={trustExplanation("main_object", fields.main_object, audit.main_object)}
+            value={pncpFirstFieldValue(
+              fields.main_object,
+              pncp.object,
+              finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
+            )}
+            note={trustExplanation("main_object", fields.main_object, audit.main_object, pncp.object)}
           />
-          <BasicInfo label="Órgão" value={fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
+          <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
+          <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />
+          <BasicInfo label="Situação" value={pncp.status ?? "Não encontrado"} />
           <BasicInfo
             label="Início propostas"
-            value={fieldValue(fields.proposal_start, "Não encontrado")}
-            note={trustExplanation("proposal_start", fields.proposal_start, audit.proposal_start)}
+            value={pncpFirstFieldValue(fields.proposal_start, pncp.proposalStart)}
+            note={trustExplanation("proposal_start", fields.proposal_start, audit.proposal_start, pncp.proposalStart)}
           />
           <BasicInfo
             label="Fim propostas"
-            value={fieldValue(fields.proposal_deadline, "Não encontrado")}
-            note={trustExplanation("proposal_deadline", fields.proposal_deadline, audit.proposal_deadline)}
+            value={pncpFirstFieldValue(fields.proposal_deadline, pncp.proposalDeadline)}
+            note={trustExplanation("proposal_deadline", fields.proposal_deadline, audit.proposal_deadline, pncp.proposalDeadline)}
           />
           <BasicInfo
             label="Sessão"
-            value={fieldValue(fields.session_datetime, formatDateTime(analysis.sessionDate))}
-            note={trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime)}
+            value={pncpFirstFieldValue(fields.session_datetime, pncp.session, formatDateTime(analysis.sessionDate))}
+            note={trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime, pncp.session)}
           />
           <BasicInfo
             label="Valor estimado"
             value={estimatedValue}
-            note={trustExplanation("estimated_total_value", fields.estimated_total_value, audit.estimated_total_value)}
+            note={trustExplanation(
+              "estimated_total_value",
+              fields.estimated_total_value,
+              audit.estimated_total_value,
+              pncp.estimatedValue
+            )}
           />
-          <BasicInfo label="Critério" value={fieldValue(fields.judgment_criteria, "Não encontrado")} />
-          <BasicInfo label="Modo disputa" value={fieldValue(fields.dispute_mode, "Não encontrado")} />
-          <BasicInfo label="Plataforma" value={fieldValue(fields.platform, "Não encontrado")} />
+          <BasicInfo label="Critério" value={pncpFirstFieldValue(fields.judgment_criteria, pncp.judgmentCriteria)} />
+          <BasicInfo label="Modo disputa" value={pncpFirstFieldValue(fields.dispute_mode, pncp.disputeMode)} />
+          <BasicInfo label="Plataforma" value={pncpFirstFieldValue(fields.platform, pncp.platform)} />
+          <BasicInfo label="Registro de preço" value={pncp.priceRegistry ?? "Não encontrado"} />
           <BasicInfo label="Exclusivo ME/EPP" value={fieldValue(fields.exclusive_me_epp, "Não encontrado")} />
-          <BasicInfo label="Itens/lotes" value={fieldValue(fields.divided_items, "Não encontrado")} />
+          <BasicInfo label="Itens/lotes" value={pncpFirstFieldValue(fields.divided_items, pncp.itemsOrLots)} />
         </div>
       </section>
 
