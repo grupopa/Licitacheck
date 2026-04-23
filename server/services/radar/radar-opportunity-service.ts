@@ -20,7 +20,11 @@ import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import {
+  fetchJson,
+  isHttpProviderError,
+  type HttpProviderError
+} from "@/server/providers/shared/http-client";
 import {
   isTerminalRadarOpportunityStatus,
   terminalRadarOpportunityStatusTokens
@@ -68,8 +72,11 @@ const radarPagesPerScopePublishedDefault = 2;
 const radarPagesPerScopePublishedFocused = 4;
 const radarPagesPerScopePublishedWithKeyword = 6;
 const radarMaxUfScopesWithExpandedPages = 3;
-const radarRequestBatchSize = 6;
+const radarRequestBatchSize = 3;
 const radarRequestTimeoutMs = 8_000;
+const radarRateLimitRetryAttempts = 2;
+const radarRateLimitBackoffMs = 1_500;
+const radarRateLimitBackoffMaxMs = 6_000;
 const radarSearchCacheTtlMs = 180_000;
 const radarPersistentCacheOpenTtlMs = 1000 * 60 * 20;
 const radarPersistentCachePublishedTtlMs = 1000 * 60 * 60 * 24;
@@ -118,6 +125,25 @@ let lastRadarIndexStatusCache:
       isFresh: boolean;
     }
   | null = null;
+
+function delay(ms: number) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function getRadarRateLimitBackoffMs(error: HttpProviderError, attempt: number) {
+  const retryAfterMs = error.retryAfterMs ?? 0;
+  const exponentialBackoffMs = radarRateLimitBackoffMs * 2 ** Math.max(0, attempt - 1);
+  return Math.min(
+    radarRateLimitBackoffMaxMs,
+    Math.max(retryAfterMs, exponentialBackoffMs)
+  );
+}
+
+function isRadarRateLimitError(error: unknown): error is HttpProviderError {
+  return isHttpProviderError(error) && error.status === 429;
+}
 
 const pncpModalityMatchers: Array<{
   tokens: string[];
@@ -582,6 +608,7 @@ export async function searchRadarOpportunities(
     const formattedStartDate = formatPncpDate(startDate);
     const formattedEndDate = formatPncpDate(endDate);
     let successfulRequests = 0;
+    let rateLimitedRequests = 0;
     const pncpSearchSupplementPromise = canUsePncpSearchSupplement
       ? fetchRadarSearchSupplement({
           query: input.query,
@@ -643,6 +670,9 @@ export async function searchRadarOpportunities(
               return response;
             })
             .catch((error) => {
+              if (isRadarRateLimitError(error)) {
+                rateLimitedRequests += 1;
+              }
               radarLogger.warn("PNCP radar request failed for scope page.", {
                 somenteAbertas,
                 uf,
@@ -673,6 +703,29 @@ export async function searchRadarOpportunities(
     }
 
     scopedItems = mergedDeduped.filter((item) => matchesRadarScopeFilter(item, input));
+
+    if (scopedItems.length === 0 && successfulRequests === 0 && rateLimitedRequests > 0) {
+      try {
+        const staleItems = await readRadarPersistentCache(persistentScope.cacheKey, {
+          allowExpired: true
+        });
+
+        if (staleItems.length > 0) {
+          scopedItems = staleItems.filter((item) => matchesRadarScopeFilter(item, input));
+          source = "pncp-stale-cache";
+          radarLogger.warn("Using stale radar cache due PNCP rate limiting.", {
+            cacheKey: persistentScope.cacheKey,
+            itemCount: scopedItems.length,
+            rateLimitedRequests
+          });
+        }
+      } catch (error) {
+        radarLogger.warn("Radar stale cache fallback after rate limit failed.", {
+          cacheKey: persistentScope.cacheKey,
+          error
+        });
+      }
+    }
 
     if (successfulRequests > 0 || pncpSearchSupplement.successfulRequests > 0) {
       try {
@@ -717,11 +770,19 @@ export async function searchRadarOpportunities(
           cacheKey: persistentScope.cacheKey,
           error
         });
+        const isRateLimited = rateLimitedRequests > 0;
         throw new AppError({
-          message: "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
-          code: "RADAR_PNCP_UNAVAILABLE",
+          message: isRateLimited
+            ? "PNCP oficial temporariamente limitou a consulta. Tente novamente em instantes."
+            : "Falha temporaria ao consultar o PNCP oficial. Tente novamente em instantes.",
+          code: isRateLimited ? "RADAR_PNCP_RATE_LIMITED" : "RADAR_PNCP_UNAVAILABLE",
           statusCode: 503,
-          exposeMessage: true
+          exposeMessage: true,
+          details: isRateLimited
+            ? {
+                rateLimitedRequests
+              }
+            : undefined
         });
       }
     }
@@ -1995,19 +2056,38 @@ async function fetchRadarListingPageWithRetry(input: {
   let lastError: unknown = null;
 
   for (const pageSize of pageSizes) {
-    try {
-      return await fetchJson<PncpSearchResponse>(
-        buildRadarPncpSearchUrl({
-          ...input,
-          pageSize
-        }),
-        {
-          provider: "pncp-radar",
-          timeoutMs: radarRequestTimeoutMs
+    for (let attempt = 1; attempt <= radarRateLimitRetryAttempts + 1; attempt += 1) {
+      try {
+        return await fetchJson<PncpSearchResponse>(
+          buildRadarPncpSearchUrl({
+            ...input,
+            pageSize
+          }),
+          {
+            provider: "pncp-radar",
+            timeoutMs: radarRequestTimeoutMs
+          }
+        );
+      } catch (error) {
+        lastError = error;
+
+        if (isRadarRateLimitError(error) && attempt <= radarRateLimitRetryAttempts) {
+          const backoffMs = getRadarRateLimitBackoffMs(error, attempt);
+          radarLogger.warn("PNCP radar request rate-limited. Retrying listing page.", {
+            somenteAbertas: input.somenteAbertas,
+            uf: input.uf,
+            modalityId: input.modalityId,
+            page: input.page,
+            pageSize,
+            attempt,
+            backoffMs
+          });
+          await delay(backoffMs);
+          continue;
         }
-      );
-    } catch (error) {
-      lastError = error;
+
+        break;
+      }
     }
   }
 
@@ -2036,35 +2116,36 @@ async function fetchRadarSearchSupplement(input: {
     (_, index) => index + 1
   );
   let successfulRequests = 0;
+  const responses: PncpIntegratedSearchResponse[] = [];
 
-  const responses = await Promise.all(
-    pageRequests.map((page) =>
-      fetchRadarIntegratedSearchPage({
-        query: input.query,
-        somenteAbertas: input.somenteAbertas,
-        selectedUfs: input.selectedUfs,
-        selectedModalityIds: input.selectedModalityIds,
-        page,
-        pageSize: input.pageSize
+  for (const page of pageRequests) {
+    const response = await fetchRadarIntegratedSearchPage({
+      query: input.query,
+      somenteAbertas: input.somenteAbertas,
+      selectedUfs: input.selectedUfs,
+      selectedModalityIds: input.selectedModalityIds,
+      page,
+      pageSize: input.pageSize
+    })
+      .then((result) => {
+        successfulRequests += 1;
+        return result;
       })
-        .then((response) => {
-          successfulRequests += 1;
-          return response;
-        })
-        .catch((error) => {
-          radarLogger.warn("PNCP integrated search page failed.", {
-            somenteAbertas: input.somenteAbertas,
-            selectedUfs: input.selectedUfs,
-            selectedModalityIds: input.selectedModalityIds,
-            page,
-            pageSize: input.pageSize,
-            error
-          });
+      .catch((error) => {
+        radarLogger.warn("PNCP integrated search page failed.", {
+          somenteAbertas: input.somenteAbertas,
+          selectedUfs: input.selectedUfs,
+          selectedModalityIds: input.selectedModalityIds,
+          page,
+          pageSize: input.pageSize,
+          error
+        });
 
-          return { items: [] } satisfies PncpIntegratedSearchResponse;
-        })
-    )
-  );
+        return { items: [] } satisfies PncpIntegratedSearchResponse;
+      });
+
+    responses.push(response);
+  }
 
   const mappedItems = responses.flatMap((response) =>
     (response.items ?? [])
@@ -2120,13 +2201,40 @@ async function fetchRadarIntegratedSearchPage(input: {
   page: number;
   pageSize: number;
 }) {
-  return fetchJson<PncpIntegratedSearchResponse>(
-    buildRadarPncpIntegratedSearchUrl(input),
-    {
-      provider: "pncp-radar",
-      timeoutMs: radarRequestTimeoutMs
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= radarRateLimitRetryAttempts + 1; attempt += 1) {
+    try {
+      return await fetchJson<PncpIntegratedSearchResponse>(
+        buildRadarPncpIntegratedSearchUrl(input),
+        {
+          provider: "pncp-radar",
+          timeoutMs: radarRequestTimeoutMs
+        }
+      );
+    } catch (error) {
+      lastError = error;
+
+      if (isRadarRateLimitError(error) && attempt <= radarRateLimitRetryAttempts) {
+        const backoffMs = getRadarRateLimitBackoffMs(error, attempt);
+        radarLogger.warn("PNCP integrated search rate-limited. Retrying page.", {
+          somenteAbertas: input.somenteAbertas,
+          selectedUfs: input.selectedUfs,
+          selectedModalityIds: input.selectedModalityIds,
+          page: input.page,
+          pageSize: input.pageSize,
+          attempt,
+          backoffMs
+        });
+        await delay(backoffMs);
+        continue;
+      }
+
+      throw error;
     }
-  );
+  }
+
+  throw lastError ?? new Error("PNCP integrated search failed.");
 }
 
 function mapPncpIntegratedSearchItemToRadarSearchItem(
