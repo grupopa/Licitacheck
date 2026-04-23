@@ -170,6 +170,20 @@ function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
     });
 }
 
+function isInternalAnalysisMarker(value: string) {
+  const normalized = value.trim().toLowerCase();
+  return (
+    normalized.startsWith("analysis_stage:") ||
+    normalized.startsWith("source:") ||
+    normalized.startsWith("field_provenance:") ||
+    normalized === "proveniência dos campos principais registrada: pncp."
+  );
+}
+
+function readPublicStringArray(value: unknown) {
+  return readStringArray(value).filter((item) => !isInternalAnalysisMarker(item));
+}
+
 const brlFormatter = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
@@ -209,7 +223,7 @@ function buildFinalDecision(detail: AnalysisDetail): FinalDecisionV2 {
         ...readStringArray(assessment?.requiredDocumentHighlights),
         ...readOpportunityFindings(assessment?.clarificationPoints).map((point) => point.title),
         ...readOpportunityFindings(assessment?.impugnationPoints).map((point) => point.title),
-        ...readStringArray(assessment?.strategyActions)
+        ...readPublicStringArray(assessment?.strategyActions)
       ],
       6
     ),
@@ -247,7 +261,7 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     pricingInsights: readPricingInsights(assessment.pricingInsights),
     clarificationPoints: readOpportunityFindings(assessment.clarificationPoints),
     impugnationPoints: readOpportunityFindings(assessment.impugnationPoints),
-    strategyActions: readStringArray(assessment.strategyActions),
+    strategyActions: readPublicStringArray(assessment.strategyActions),
     requiredDocumentHighlights: readStringArray(assessment.requiredDocumentHighlights),
     technicalQualificationNote: assessment.technicalQualificationNote
   };
