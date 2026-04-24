@@ -1084,7 +1084,6 @@ export function RadarOpportunitiesPanel() {
     setUf("");
     setCity("");
     setModality("");
-    setDaysBack(nextDaysBack);
     setQuickPreset("all");
     setResultScope("all");
     setSortBy("relevance");
@@ -1465,10 +1464,20 @@ export function RadarOpportunitiesPanel() {
     })();
   }
 
-  const resultScopeTabs: Array<{ key: RadarResultScope; label: string; count: number }> = [
-    { key: "all", label: "Todas", count: allItemsTotal },
-    { key: "saved", label: "Salvas", count: savedItems.length },
-    { key: "rejected", label: "Rejeitadas", count: rejectedItems.length }
+  const resultScopeTabs: Array<{
+    key: RadarResultScope;
+    label: string;
+    count: number;
+    countLabel: string;
+  }> = [
+    { key: "all", label: "Todas", count: allItemsTotal, countLabel: String(allItemsTotal) },
+    { key: "saved", label: "Salvas", count: savedItems.length, countLabel: String(savedItems.length) },
+    {
+      key: "rejected",
+      label: "Rejeitadas",
+      count: rejectedItems.length,
+      countLabel: String(rejectedItems.length)
+    }
   ];
   const quickPresetTabs: Array<{ key: RadarQuickPreset; label: string; count: number }> = [
     { key: "all", label: "Tudo", count: quickPresetCounts.all },
