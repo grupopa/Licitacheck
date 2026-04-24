@@ -116,6 +116,13 @@ export function AdminIntegrationsOperationsManager({
       };
     }
 
+    if (input.diagnostics?.code === "manual-fallback-selection-used") {
+      return {
+        tone: "success" as const,
+        text: `${input.diagnostics.message} Resultado: ${input.sent} enviados, ${input.queued} na fila, ${input.skipped} ignorados, ${input.failed} falhas.`
+      };
+    }
+
     return {
       tone: input.failed > 0 ? ("error" as const) : ("success" as const),
       text: `Disparo manual para ${input.recipientEmail}: ${input.sent} enviados, ${input.queued} na fila, ${input.skipped} ignorados, ${input.failed} falhas.`

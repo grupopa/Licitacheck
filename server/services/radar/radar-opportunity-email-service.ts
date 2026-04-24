@@ -104,6 +104,19 @@ type DispatchSummary = {
   diagnostics?: OpportunityEmailDispatchDiagnostics;
 };
 
+type OpportunitySelectionResult = {
+  items: ScoredOpportunity[];
+  usedFallbackSelection: boolean;
+};
+
+type RankedOpportunityCandidate = {
+  entry: {
+    candidate: CandidateRow;
+    profileFitReasons?: string[] | null;
+  };
+  decision: ReturnType<typeof buildRadarOpportunityDecision>;
+};
+
 export type OpportunityEmailDispatchResult = DispatchSummary & {
   mode: OpportunityEmailMode;
 };
@@ -115,6 +128,7 @@ export type OpportunityEmailDispatchDiagnostics = {
     | "notification-preference-disabled"
     | "recipient-missing"
     | "no-qualifying-opportunities"
+    | "manual-fallback-selection-used"
     | "dispatch-failed"
     | "RADAR_PNCP_RATE_LIMITED"
     | "RADAR_PNCP_UNAVAILABLE";
@@ -813,11 +827,13 @@ export async function enqueueOpportunityEmailsForMode(input: {
         continue;
       }
 
-      const items = await selectScoredOpportunitiesForUser({
+      const selection = await selectScoredOpportunitiesForUser({
         userId: profile.userId,
         mode: input.mode,
-        window: input.window
+        window: input.window,
+        allowFallbackSelection: targetedRun && input.force === true
       });
+      const items = selection.items;
 
       if (items.length === 0) {
         skipped += 1;
@@ -835,6 +851,13 @@ export async function enqueueOpportunityEmailsForMode(input: {
           reason: "no-qualifying-opportunities"
         });
         continue;
+      }
+
+      if (targetedRun && selection.usedFallbackSelection) {
+        diagnostics = buildDispatchDiagnostic(
+          "manual-fallback-selection-used",
+          "O corte normal nao encontrou oportunidades suficientes, entao o sistema enviou uma selecao operacional com os melhores editais disponiveis nesta janela."
+        );
       }
 
       matchedUsers += 1;
@@ -987,7 +1010,8 @@ async function selectScoredOpportunitiesForUser(input: {
     startsAt: Date;
     endsAt: Date;
   };
-}) {
+  allowFallbackSelection?: boolean;
+}): Promise<OpportunitySelectionResult> {
   const personalizationContext = await resolveRadarPersonalizationContext({
     userId: input.userId
   });
@@ -1000,7 +1024,10 @@ async function selectScoredOpportunitiesForUser(input: {
       windowEnd: input.window.endsAt.toISOString(),
       reason: "personalization-signals-missing"
     });
-    return [] as ScoredOpportunity[];
+    return {
+      items: [],
+      usedFallbackSelection: false
+    };
   }
 
   const preferredUfs = personalizationContext.fitContext.preferredUfs;
@@ -1114,6 +1141,13 @@ async function selectScoredOpportunitiesForUser(input: {
       return leftDeadline - rightDeadline;
     })
     .slice(0, maxItems);
+  const fallbackRows = selectFallbackDispatchRows({
+    scoredRows,
+    maxItems,
+    allowFallbackSelection: input.allowFallbackSelection === true
+  });
+  const usedFallbackSelection = selectedRows.length === 0 && fallbackRows.length > 0;
+  const effectiveRows = usedFallbackSelection ? fallbackRows : selectedRows;
 
   opportunityEmailLogger.info("Opportunity e-mail candidate selection completed.", {
     userId: input.userId,
@@ -1133,10 +1167,51 @@ async function selectScoredOpportunitiesForUser(input: {
     thresholdFilteredRows: scoredRows.length - qualifyingRows.length,
     qualifyingRows: qualifyingRows.length,
     selectedRows: selectedRows.length,
-    reason: selectedRows.length === 0 ? "no-opportunities-meet-threshold-or-window" : "selected"
+    fallbackRows: fallbackRows.length,
+    usedFallbackSelection,
+    finalSelectedRows: effectiveRows.length,
+    reason:
+      effectiveRows.length === 0
+        ? "no-opportunities-meet-threshold-or-window"
+        : usedFallbackSelection
+          ? "manual-fallback-selection"
+          : "selected"
   });
 
-  return selectedRows.map(({ entry, decision }) => mapScoredOpportunity(entry.candidate, decision));
+  return {
+    items: effectiveRows.map(({ entry, decision }) => mapScoredOpportunity(entry.candidate, decision)),
+    usedFallbackSelection
+  };
+}
+
+function selectFallbackDispatchRows(input: {
+  scoredRows: RankedOpportunityCandidate[];
+  maxItems: number;
+  allowFallbackSelection: boolean;
+}) {
+  if (!input.allowFallbackSelection) {
+    return [];
+  }
+
+  return input.scoredRows
+    .filter(({ decision, entry }) => {
+      if (decision.confidence >= digestThreshold) {
+        return true;
+      }
+
+      const hasFitReasons = Array.isArray(entry.profileFitReasons) && entry.profileFitReasons.length > 0;
+      return decision.confidence >= 0.2 || hasFitReasons;
+    })
+    .sort((left, right) => {
+      if (right.decision.confidence !== left.decision.confidence) {
+        return right.decision.confidence - left.decision.confidence;
+      }
+
+      const leftDeadline = left.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const rightDeadline = right.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      return leftDeadline - rightDeadline;
+    })
+    .slice(0, Math.min(input.maxItems, 5));
 }
 
 function mapScoredOpportunity(
@@ -2102,5 +2177,6 @@ export const opportunityEmailInternals = {
   buildContentHash,
   normalizeDeliveryMode,
   buildDailyDigestEmail,
-  summarizeDigestItems
+  summarizeDigestItems,
+  selectFallbackDispatchRows
 };

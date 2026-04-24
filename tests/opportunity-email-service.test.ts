@@ -124,4 +124,72 @@ describe("opportunity email service", () => {
     expect(email.text).toContain("🧠 Decisão: PRIORIZAR");
     expect(email.html).toContain("🔥 Prefeitura Municipal de Teste");
   });
+
+  it("keeps a small operational fallback selection for manual digest dispatch", () => {
+    const rows = opportunityEmailInternals.selectFallbackDispatchRows({
+      allowFallbackSelection: true,
+      maxItems: 15,
+      scoredRows: [
+        {
+          entry: {
+            candidate: {
+              dataEncerramentoProposta: new Date("2026-04-26T12:00:00.000Z")
+            },
+            profileFitReasons: ["Servico alinhado ao perfil"]
+          } as never,
+          decision: {
+            confidence: 0.41
+          } as never
+        },
+        {
+          entry: {
+            candidate: {
+              dataEncerramentoProposta: new Date("2026-04-25T12:00:00.000Z")
+            },
+            profileFitReasons: []
+          } as never,
+          decision: {
+            confidence: 0.18
+          } as never
+        },
+        {
+          entry: {
+            candidate: {
+              dataEncerramentoProposta: new Date("2026-04-24T12:00:00.000Z")
+            },
+            profileFitReasons: ["Termo salvo pelo cliente"]
+          } as never,
+          decision: {
+            confidence: 0.27
+          } as never
+        }
+      ]
+    });
+
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.decision.confidence).toBe(0.41);
+    expect(rows[1]?.decision.confidence).toBe(0.27);
+  });
+
+  it("does not use fallback selection when manual fallback is disabled", () => {
+    const rows = opportunityEmailInternals.selectFallbackDispatchRows({
+      allowFallbackSelection: false,
+      maxItems: 15,
+      scoredRows: [
+        {
+          entry: {
+            candidate: {
+              dataEncerramentoProposta: new Date("2026-04-26T12:00:00.000Z")
+            },
+            profileFitReasons: ["Servico alinhado ao perfil"]
+          } as never,
+          decision: {
+            confidence: 0.41
+          } as never
+        }
+      ]
+    });
+
+    expect(rows).toHaveLength(0);
+  });
 });
