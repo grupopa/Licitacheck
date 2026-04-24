@@ -258,6 +258,18 @@ If your goal is to put the MVP on the internet quickly for a small group of test
 - attach one persistent volume
 - use Railway PostgreSQL
 
+Recommended performance split in production:
+
+- `web` service:
+  - `APP_ROLE=web`
+  - `RUN_BACKGROUND_JOBS_IN_WEB=false`
+  - keep heavy schedulers disabled
+- `worker` service:
+  - `APP_ROLE=worker`
+  - enable only the background schedulers you really want
+
+This avoids PNCP syncs, document queue workers, digests, and monitoring sweeps competing with page navigation on the same web instance.
+
 This repository already includes:
 
 - `Dockerfile`
