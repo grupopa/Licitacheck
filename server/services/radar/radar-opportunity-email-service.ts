@@ -1848,15 +1848,19 @@ function buildImmediateEmail(input: {
 }) {
   const item = input.items[0];
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `Alerta LicitaCheck: oportunidade com ${formatScore(item.score)} de aderencia`;
+  const subject = `LicitaCheck | Oportunidade prioritaria para avaliacao`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 12px;color:#0f172a;font-size:22px;">Oportunidade de alta aderencia</h1>
-    <p style="margin:0 0 16px;color:#334155;">Olá, ${safeName}. Encontramos um edital com sinal forte para sua empresa.</p>
+    <h1 style="margin:0 0 12px;color:#0f172a;font-size:22px;font-weight:700;">Oportunidade prioritaria identificada</h1>
+    <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}.</p>
+    <p style="margin:0 0 16px;color:#334155;">Identificamos um edital com aderencia relevante ao perfil configurado na sua conta.</p>
     ${renderDigestOpportunityCard(item)}
-    <p style="margin:18px 0 0;color:#64748b;font-size:12px;">Enviamos alertas imediatos apenas para oportunidades com aderencia alta.</p>
+    ${renderPreferencesFootnote()}
   `);
   const text = [
-    "Oportunidade de alta aderencia",
+    "Oportunidade prioritaria identificada",
+    "",
+    `Ola, ${firstName(input.recipientName)}.`,
+    "Identificamos um edital com aderencia relevante ao perfil configurado na sua conta.",
     "",
     `${item.title}`,
     `Orgao: ${item.agency}`,
@@ -1865,7 +1869,9 @@ function buildImmediateEmail(input: {
     `Prazo: ${formatDatePtBr(item.deadline)}`,
     `Modalidade: ${item.modality}`,
     `Por que importa: ${item.reason}`,
-    `Ver analise completa: ${item.radarUrl}`
+    `Ver analise completa: ${item.radarUrl}`,
+    "",
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
   ].join("\n");
 
   return {
@@ -1881,35 +1887,41 @@ function buildDailyDigestEmail(input: {
   items: ScoredOpportunity[];
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `Licitacheck — Oportunidades do Dia (${formatDatePtBr(input.windowKey)})`;
+  const subject = `LicitaCheck | Resumo diario de oportunidades | ${formatDatePtBr(input.windowKey)}`;
   const summary = summarizeDigestItems(input.items);
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;">📊 Licitacheck — Oportunidades do Dia</h1>
-    <p style="margin:0 0 14px;color:#334155;">Olá, ${safeName}. Este é o resumo compacto das oportunidades mais relevantes do dia.</p>
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;font-weight:700;">Resumo diario de oportunidades</h1>
+    <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
+    <p style="margin:0 0 14px;color:#334155;">Segue o resumo das oportunidades com melhor alinhamento ao perfil salvo na sua conta.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
+    ${renderPreferencesFootnote()}
   `);
   const text = [
-    "📊 Licitacheck — Oportunidades do Dia",
+    "LicitaCheck | Resumo diario de oportunidades",
+    "",
+    `Ola, ${firstName(input.recipientName)}.`,
+    "Segue o resumo das oportunidades com melhor alinhamento ao perfil salvo na sua conta.",
     "",
     "Resumo:",
     `- Total analisados: ${summary.total}`,
-    `- Prioritários: ${summary.prioritized}`,
+    `- Prioritarios: ${summary.prioritized}`,
     `- Recomendados: ${summary.recommended}`,
-    `- Atenção: ${summary.attention}`,
+    `- Em analise: ${summary.attention}`,
     "",
     ...input.items.flatMap((item, index) => [
-      `🔥 ${item.agency} — ${compactOpportunityType(item.modality)}`,
-      `📌 Objeto: ${item.summary}`,
-      `💰 Valor: ${formatEstimatedValue(item.estimatedValue)}`,
-      `📅 Prazo: ${formatDigestDeadline(item.deadline)}`,
-      `📊 Score: ${formatDigestScore(item.score)}`,
-      `🧠 Decisão: ${formatDigestDecision(item.decisionAction)}`,
-      "⚠️ Pontos de atenção:",
+      `${item.agency} — ${compactOpportunityType(item.modality)}`,
+      `Objeto: ${item.summary}`,
+      `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
+      `Prazo: ${formatDigestDeadline(item.deadline)}`,
+      `Aderencia: ${formatDigestScore(item.score)}`,
+      `Recomendacao: ${formatDigestDecision(item.decisionAction)}`,
+      "Pontos de atencao:",
       ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
-      `Abrir análise: ${item.radarUrl}`,
+      `Abrir analise: ${item.radarUrl}`,
       ""
-    ])
+    ]),
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
   ].join("\n");
 
   return {
@@ -1926,34 +1938,40 @@ function buildWeeklyDigestEmail(input: {
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
   const summary = summarizeDigestItems(input.items);
-  const subject = `Radar semanal Licitacheck - ${formatDatePtBr(input.windowKey)}`;
+  const subject = `LicitaCheck | Resumo semanal de oportunidades | ${formatDatePtBr(input.windowKey)}`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;">📊 Licitacheck — Oportunidades da Semana</h1>
-    <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}. Este é o consolidado enxuto das melhores oportunidades da semana.</p>
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;font-weight:700;">Resumo semanal de oportunidades</h1>
+    <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
+    <p style="margin:0 0 12px;color:#334155;">Consolidamos abaixo as oportunidades com melhor aderencia ao perfil configurado para a sua empresa.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
+    ${renderPreferencesFootnote()}
   `);
   const text = [
-    `📊 Licitacheck — Oportunidades da Semana (${formatDatePtBr(input.windowKey)})`,
+    `LicitaCheck | Resumo semanal de oportunidades (${formatDatePtBr(input.windowKey)})`,
+    "",
+    `Ola, ${firstName(input.recipientName)}.`,
+    "Consolidamos abaixo as oportunidades com melhor aderencia ao perfil configurado para a sua empresa.",
     "",
     "Resumo:",
     `- Total analisados: ${summary.total}`,
-    `- Prioritários: ${summary.prioritized}`,
+    `- Prioritarios: ${summary.prioritized}`,
     `- Recomendados: ${summary.recommended}`,
-    `- Atenção: ${summary.attention}`,
+    `- Em analise: ${summary.attention}`,
     "",
     ...input.items.flatMap((item, index) => [
-      `🔥 ${item.agency} — ${compactOpportunityType(item.modality)}`,
-      `📌 Objeto: ${item.summary}`,
-      `💰 Valor: ${formatEstimatedValue(item.estimatedValue)}`,
-      `📅 Prazo: ${formatDigestDeadline(item.deadline)}`,
-      `📊 Score: ${formatDigestScore(item.score)}`,
-      `🧠 Decisão: ${formatDigestDecision(item.decisionAction)}`,
-      "⚠️ Pontos de atenção:",
+      `${item.agency} — ${compactOpportunityType(item.modality)}`,
+      `Objeto: ${item.summary}`,
+      `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
+      `Prazo: ${formatDigestDeadline(item.deadline)}`,
+      `Aderencia: ${formatDigestScore(item.score)}`,
+      `Recomendacao: ${formatDigestDecision(item.decisionAction)}`,
+      "Pontos de atencao:",
       ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
-      `Abrir análise: ${item.radarUrl}`,
+      `Abrir analise: ${item.radarUrl}`,
       ""
-    ])
+    ]),
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
   ].join("\n");
 
   return {
@@ -1966,8 +1984,8 @@ function buildWeeklyDigestEmail(input: {
 function renderDigestSummaryBox(summary: ReturnType<typeof summarizeDigestItems>) {
   return `
     <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
-      <p style="margin:0 0 8px;color:#0f172a;font-weight:700;">Resumo</p>
-      <p style="margin:0;color:#334155;">Total analisados: ${summary.total} | Prioritários: ${summary.prioritized} | Recomendados: ${summary.recommended} | Atenção: ${summary.attention}</p>
+      <p style="margin:0 0 8px;color:#0f172a;font-size:14px;font-weight:700;">Resumo executivo</p>
+      <p style="margin:0;color:#334155;">Total analisado: ${summary.total} | Prioritarias: ${summary.prioritized} | Recomendadas: ${summary.recommended} | Em analise: ${summary.attention}</p>
     </div>
   `;
 }
@@ -1976,18 +1994,18 @@ function renderDigestOpportunityCard(item: ScoredOpportunity) {
   const attention = formatDigestAttentionPoints(item);
   return `
     <article style="margin:0 0 14px;padding:16px;border:1px solid #d6dee8;border-radius:8px;background:#ffffff;">
-      <p style="margin:0 0 8px;color:#0f172a;font-size:16px;font-weight:700;">🔥 ${escapeHtml(item.agency)} — ${escapeHtml(compactOpportunityType(item.modality))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>📌 Objeto:</strong> ${escapeHtml(item.summary)}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>💰 Valor:</strong> ${escapeHtml(formatEstimatedValue(item.estimatedValue))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>📅 Prazo:</strong> ${escapeHtml(formatDigestDeadline(item.deadline))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>📊 Score:</strong> ${escapeHtml(formatDigestScore(item.score))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>🧠 Decisão:</strong> ${escapeHtml(formatDigestDecision(item.decisionAction))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>⚠️ Pontos de atenção:</strong></p>
+      <p style="margin:0 0 8px;color:#0f172a;font-size:16px;font-weight:700;">${escapeHtml(item.agency)} — ${escapeHtml(compactOpportunityType(item.modality))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Objeto:</strong> ${escapeHtml(item.summary)}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Valor estimado:</strong> ${escapeHtml(formatEstimatedValue(item.estimatedValue))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Prazo:</strong> ${escapeHtml(formatDigestDeadline(item.deadline))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Aderencia:</strong> ${escapeHtml(formatDigestScore(item.score))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Recomendacao:</strong> ${escapeHtml(formatDigestDecision(item.decisionAction))}</p>
+      <p style="margin:0 0 6px;color:#334155;"><strong>Pontos de atencao:</strong></p>
       <ul style="margin:0 0 12px 18px;padding:0;color:#334155;">
         ${attention.map((point) => `<li style="margin:0 0 4px;">${escapeHtml(point)}</li>`).join("")}
       </ul>
       <p style="margin:0;">
-        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">Ver análise completa</a>
+        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">Abrir analise no painel</a>
       </p>
     </article>
   `;
@@ -1995,12 +2013,25 @@ function renderDigestOpportunityCard(item: ScoredOpportunity) {
 
 function buildShellHtml(content: string) {
   return `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px;background:#ffffff;">
-      <div style="margin:0 0 18px;color:#0f172a;font-size:18px;font-weight:800;">LicitaCheck</div>
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px;background:#ffffff;color:#334155;">
+      <div style="margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:18px;font-weight:800;">LicitaCheck</div>
       ${content}
-      <p style="margin:22px 0 0;color:#64748b;font-size:12px;">E-mail gerado automaticamente com base no perfil, palavras-chave, categorias, localização e histórico da conta.</p>
+      <div style="margin:22px 0 0;padding-top:12px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;line-height:1.6;">
+        <p style="margin:0 0 6px;">Este e-mail foi enviado porque a sua conta possui notificacoes de oportunidades habilitadas.</p>
+        <p style="margin:0;">Para ajustar preferencias de recebimento, acesse <a href="${escapeHtml(buildAccountPreferencesUrl())}" style="color:#0f172a;">${escapeHtml(buildAccountPreferencesUrl())}</a>.</p>
+      </div>
     </div>
   `;
+}
+
+function renderPreferencesFootnote() {
+  const accountUrl = escapeHtml(buildAccountPreferencesUrl());
+  return `<p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">Voce esta recebendo esta comunicacao porque ativou o monitoramento de oportunidades na sua conta. Se quiser ajustar a frequencia ou os filtros, acesse <a href="${accountUrl}" style="color:#0f172a;">${accountUrl}</a>.</p>`;
+}
+
+function buildAccountPreferencesUrl() {
+  const baseUrl = serverEnv.APP_BASE_URL.replace(/\/+$/, "");
+  return `${baseUrl}/account`;
 }
 
 function formatScore(value: number) {
@@ -2046,19 +2077,19 @@ function formatDigestDeadline(value: string | null) {
 }
 
 function formatDigestScore(value: number) {
-  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}/100`;
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`;
 }
 
 function formatDigestDecision(action: RadarOpportunityDecisionAction) {
   if (action === "PRIORIZAR") {
-    return "PRIORIZAR";
+    return "Priorizar";
   }
 
   if (action === "ANALISAR") {
-    return "ANALISAR";
+    return "Analisar";
   }
 
-  return "ANALISAR";
+  return "Analisar";
 }
 
 function formatDigestAttentionPoints(item: ScoredOpportunity) {

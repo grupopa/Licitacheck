@@ -116,13 +116,14 @@ describe("opportunity email service", () => {
       ]
     });
 
-    expect(email.subject).toContain("Licitacheck — Oportunidades do Dia");
-    expect(email.text).toContain("📊 Licitacheck — Oportunidades do Dia");
+    expect(email.subject).toContain("LicitaCheck | Resumo diario de oportunidades");
+    expect(email.text).toContain("LicitaCheck | Resumo diario de oportunidades");
     expect(email.text).toContain("- Total analisados: 1");
-    expect(email.text).toContain("💰 Valor: Não informado");
-    expect(email.text).toContain("📅 Prazo: Ver edital");
-    expect(email.text).toContain("🧠 Decisão: PRIORIZAR");
-    expect(email.html).toContain("🔥 Prefeitura Municipal de Teste");
+    expect(email.text).toContain("Valor estimado: Não informado");
+    expect(email.text).toContain("Prazo: Ver edital");
+    expect(email.text).toContain("Recomendacao: Priorizar");
+    expect(email.html).toContain("Prefeitura Municipal de Teste");
+    expect(email.html).toContain("preferencias de recebimento");
   });
 
   it("keeps a small operational fallback selection for manual digest dispatch", () => {
