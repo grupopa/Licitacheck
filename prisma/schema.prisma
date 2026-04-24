@@ -587,6 +587,46 @@ model UserBusinessProfile {
   @@index([opportunityDigestEnabled, lastDigestSentAt])
 }
 
+model CertidaoEmpresa {
+  id          String   @id @default(cuid())
+  cnpj        String
+  empresaNome String?
+  tipo        String
+  status      String
+  modo        String
+  validade    DateTime?
+  emissor     String?
+  urlEmissao  String?
+  pdfUrl      String?
+  fonte       String?
+  mensagem    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([cnpj, tipo])
+  @@index([cnpj])
+  @@index([tipo])
+  @@index([validade])
+  @@index([status])
+}
+
+model MunicipioCertidaoLink {
+  id            String   @id @default(cuid())
+  municipio     String
+  estado        String
+  normalizedKey String   @unique
+  url           String?
+  instrucao     String?
+  source        String
+  verified      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([estado])
+  @@index([normalizedKey])
+}
+
 model RadarOpportunityDigestLog {
   id                        String               @id @default(cuid())
   userId                    String

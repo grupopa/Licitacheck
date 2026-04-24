@@ -13,6 +13,7 @@ import {
   parseDocumentOperationalMetadata,
   type QualificationValidationStatus
 } from "@/server/services/compliance/document-operational-metadata";
+import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certidoes/certidoes-engine";
 
 type ChecklistStatus = "OK" | "ATENCAO" | "VENCIDO" | "FALTANTE";
 type ReadinessLevel = "OK" | "ATENCAO" | "CRITICO" | "PENDENTE";
@@ -673,6 +674,7 @@ export async function updateQualificationDocumentOperationalData(input: {
     },
     select: {
       id: true,
+      analysisId: true,
       notes: true,
       parsedIssueDate: true,
       parsedExpiryDate: true
@@ -727,6 +729,11 @@ export async function updateQualificationDocumentOperationalData(input: {
       notes: true
     }
   });
+
+  await syncCertidaoEmpresaFromUploadedDocument({
+    analysisId: currentDocument.analysisId,
+    documentId: currentDocument.id
+  }).catch(() => undefined);
 
   const metadata = parseDocumentOperationalMetadata(updated.notes);
 
