@@ -377,6 +377,7 @@ model User {
   monitoringEvents          MonitoringEvent[]
   monitoringAlertDeliveries MonitoringAlertDelivery[]
   monitoringRunLogs         MonitoringRunLog[]
+  companyQualificationDocuments CompanyQualificationDocument[]
   adminPermissionGrants     AdminPermissionGrant[]
   adminAuditLogs            AdminAuditLog[]
   opportunityBidProfiles    OpportunityBidProfile[]
@@ -609,6 +610,30 @@ model CertidaoEmpresa {
   @@index([tipo])
   @@index([validade])
   @@index([status])
+}
+
+model CompanyQualificationDocument {
+  id               String   @id @default(cuid())
+  userId           String
+  category         DocumentCategory
+  originalName     String
+  storagePath      String
+  mimeType         String
+  extractedText    String?
+  issueDate        DateTime?
+  expiryDate       DateTime?
+  validationStatus String   @default("PENDENTE")
+  internalNote     String?
+  notes            String?
+  fileSizeBytes    Int
+  uploadedAt       DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, uploadedAt])
+  @@index([userId, category])
+  @@index([userId, expiryDate])
 }
 
 model MunicipioCertidaoLink {

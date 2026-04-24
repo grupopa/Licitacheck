@@ -134,6 +134,10 @@ function fromDocumentCategory(category: DocumentCategory | null | undefined): Ce
   return "OUTRA";
 }
 
+export function certidaoTipoFromDocumentCategory(category: DocumentCategory | null | undefined) {
+  return fromDocumentCategory(category);
+}
+
 function statusToPoints(certidao: CertidaoResult) {
   if (certidao.status === "OK") {
     return 100;
@@ -1021,6 +1025,97 @@ export async function syncCertidaoEmpresaFromUploadedDocument(input: {
       });
     }
   }
+
+  return result;
+}
+
+export async function syncCertidaoEmpresaFromCompanyDocument(input: {
+  userId: string;
+  documentId: string;
+}) {
+  const row = await prisma.companyQualificationDocument.findFirst({
+    where: {
+      id: input.documentId,
+      userId: input.userId
+    },
+    select: {
+      id: true,
+      originalName: true,
+      mimeType: true,
+      storagePath: true,
+      category: true,
+      issueDate: true,
+      expiryDate: true,
+      user: {
+        select: {
+          businessProfile: {
+            select: {
+              cnpj: true,
+              companyName: true
+            }
+          }
+        }
+      }
+    }
+  });
+
+  if (!row) {
+    return null;
+  }
+
+  const cnpj = row.user.businessProfile?.cnpj
+    ? normalizeCnpjDigits(row.user.businessProfile.cnpj)
+    : "";
+  if (!cnpj) {
+    return null;
+  }
+
+  const tipo = fromDocumentCategory(row.category);
+  if (tipo === "OUTRA") {
+    return null;
+  }
+
+  let analyzed: Partial<CertidaoResult> | null = null;
+  if (row.mimeType === "application/pdf") {
+    try {
+      const buffer = await fileStorage.read(row.storagePath);
+      analyzed = await analisarCertidaoPDF({
+        cnpj,
+        fileBuffer: buffer,
+        filename: row.originalName
+      });
+    } catch (error) {
+      certidoesLogger.warn("company_certificate_upload_analysis_failed", {
+        documentId: row.id,
+        error
+      });
+    }
+  }
+
+  const validade = analyzed?.validade ?? toIsoDateOnly(row.expiryDate);
+  const status =
+    (analyzed?.status as CertidaoStatus | undefined) ??
+    (validade ? (isExpired(validade) ? "VENCIDA" : "OK") : "PENDENTE_UPLOAD");
+  const result = buildUploadResult({
+    tipo,
+    status,
+    validade,
+    emissor: analyzed?.emissor ?? null,
+    mensagem:
+      analyzed?.mensagem ??
+      "Documento enviado para a central da empresa e vinculado ao monitoramento de certidoes.",
+    metadata: {
+      documentId: row.id,
+      originalName: row.originalName,
+      parsedIssueDate: toIsoDateOnly(row.issueDate)
+    }
+  });
+
+  await persistirCertidoesEmpresa({
+    cnpj,
+    empresa: row.user.businessProfile?.companyName ?? null,
+    certidoes: [result]
+  });
 
   return result;
 }

@@ -13,16 +13,14 @@ import {
   parseDocumentOperationalMetadata,
   type QualificationValidationStatus
 } from "@/server/services/compliance/document-operational-metadata";
-import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certidoes/certidoes-engine";
+import { syncCertidaoEmpresaFromCompanyDocument } from "@/server/services/certidoes/certidoes-engine";
+import { fileStorage } from "@/server/services/storage/file-storage";
 
 type ChecklistStatus = "OK" | "ATENCAO" | "VENCIDO" | "FALTANTE";
 type ReadinessLevel = "OK" | "ATENCAO" | "CRITICO" | "PENDENTE";
 
 export type QualificationDocumentRow = {
   id: string;
-  analysisId: string;
-  caseName: string;
-  agency: string;
   category: DocumentCategory;
   categoryLabel: string;
   originalName: string;
@@ -80,11 +78,6 @@ export type QualificationCenterSnapshot = {
     companyName: string | null;
     tradeName: string | null;
   };
-  analysisOptions: Array<{
-    analysisId: string;
-    caseName: string;
-    agency: string;
-  }>;
   counters: {
     totalDocuments: number;
     expiringToday: number;
@@ -404,7 +397,6 @@ function buildReadinessSummary(input: {
 
 export async function getQualificationCenterSnapshot(input: {
   userId: string;
-  analysisId?: string | null;
   category?: DocumentCategory | "ALL";
   status?: ChecklistStatus | "ALL";
   expiryWindow?: "ALL" | "HOJE" | "PROXIMOS_7_DIAS" | "VENCIDAS";
@@ -416,7 +408,7 @@ export async function getQualificationCenterSnapshot(input: {
   const sevenDaysAhead = endOfDay(addDays(todayStart, 7));
   const normalizedSearch = normalizeSearchText(input.search ?? "");
 
-  const [profile, documentRows, analysisRows] = await Promise.all([
+  const [profile, documentRows] = await Promise.all([
     prisma.userBusinessProfile.findUnique({
       where: {
         userId: input.userId
@@ -428,12 +420,9 @@ export async function getQualificationCenterSnapshot(input: {
         tradeName: true
       }
     }),
-    prisma.uploadedDocument.findMany({
+    prisma.companyQualificationDocument.findMany({
       where: {
-        analysis: {
-          userId: input.userId
-        },
-        bucket: "QUALIFICACAO",
+        userId: input.userId,
         category: {
           in: qualificationTrackedCategories
         }
@@ -445,62 +434,45 @@ export async function getQualificationCenterSnapshot(input: {
       ],
       select: {
         id: true,
-        analysisId: true,
         category: true,
         originalName: true,
-        parsedIssueDate: true,
-        parsedExpiryDate: true,
+        issueDate: true,
+        expiryDate: true,
         uploadedAt: true,
+        validationStatus: true,
+        internalNote: true,
         notes: true,
-        analysis: {
-          select: {
-            caseName: true,
-            agency: true
-          }
-        }
-      }
-    }),
-    prisma.analysis.findMany({
-      where: {
-        userId: input.userId
-      },
-      orderBy: [
-        {
-          updatedAt: "desc"
-        }
-      ],
-      select: {
-        id: true,
-        caseName: true,
-        agency: true
       }
     })
   ]);
 
   const documents = documentRows.map((row) => {
-    const metadata = parseDocumentOperationalMetadata(row.notes);
-    const daysUntilExpiry = row.parsedExpiryDate ? toDaysUntil(row.parsedExpiryDate, now) : null;
+    const metadata = parseDocumentOperationalMetadata(
+      buildDocumentOperationalNotes({
+        currentNotes: row.notes,
+        validationStatus: row.validationStatus as QualificationValidationStatus,
+        internalNote: row.internalNote
+      })
+    );
+    const daysUntilExpiry = row.expiryDate ? toDaysUntil(row.expiryDate, now) : null;
     const status = resolveDocumentStatus({
-      expiryDate: row.parsedExpiryDate,
-      validationStatus: metadata.validationStatus,
+      expiryDate: row.expiryDate,
+      validationStatus: row.validationStatus as QualificationValidationStatus,
       now
     });
 
     return {
       id: row.id,
-      analysisId: row.analysisId,
-      caseName: row.analysis.caseName,
-      agency: row.analysis.agency,
       category: row.category,
       categoryLabel: DOCUMENT_CATEGORY_LABELS[row.category] ?? row.category,
       originalName: row.originalName,
-      issueDate: toIso(row.parsedIssueDate),
-      expiryDate: toIso(row.parsedExpiryDate),
+      issueDate: toIso(row.issueDate),
+      expiryDate: toIso(row.expiryDate),
       uploadedAt: row.uploadedAt.toISOString(),
       status,
       daysUntilExpiry,
-      validationStatus: metadata.validationStatus,
-      internalNote: metadata.internalNote,
+      validationStatus: row.validationStatus as QualificationValidationStatus,
+      internalNote: row.internalNote,
       notes: metadata.cleanedNotes
     } satisfies QualificationDocumentRow;
   });
@@ -540,9 +512,7 @@ export async function getQualificationCenterSnapshot(input: {
       return true;
     }
 
-    const haystack = normalizeSearchText(
-      `${row.originalName} ${row.caseName} ${row.agency} ${row.categoryLabel}`
-    );
+    const haystack = normalizeSearchText(`${row.originalName} ${row.categoryLabel}`);
     return haystack.includes(normalizedSearch);
   });
 
@@ -576,53 +546,12 @@ export async function getQualificationCenterSnapshot(input: {
   const expired = documents.filter((row) => row.status === "VENCIDO").length;
   const attention = documents.filter((row) => row.status === "ATENCAO").length;
 
-  let readinessByAnalysis: QualificationReadinessSummary | null = null;
-  if (input.analysisId) {
-    const analysis = await prisma.analysis.findFirst({
-      where: {
-        id: input.analysisId,
-        userId: input.userId
-      },
-      select: {
-        id: true,
-        extractedRequirements: {
-          select: {
-            category: true,
-            title: true,
-            description: true
-          }
-        }
-      }
-    });
-
-    if (analysis) {
-      const requiredCategories = resolveRequiredCategories(
-        analysis.extractedRequirements.map((requirement) => ({
-          category: requirement.category,
-          title: requirement.title,
-          description: requirement.description
-        }))
-      );
-
-      readinessByAnalysis = buildReadinessSummary({
-        analysisId: analysis.id,
-        requiredCategories,
-        documentsByCategory
-      });
-    }
-  }
-
   return {
     company: {
       cnpj: pickCompanyCnpj(profile),
       companyName: profile?.companyName ?? null,
       tradeName: profile?.tradeName ?? null
     },
-    analysisOptions: analysisRows.map((analysis) => ({
-      analysisId: analysis.id,
-      caseName: analysis.caseName,
-      agency: analysis.agency
-    })),
     counters: {
       totalDocuments: documents.length,
       expiringToday,
@@ -637,7 +566,7 @@ export async function getQualificationCenterSnapshot(input: {
     }),
     checklist,
     documents: filteredDocuments,
-    readinessByAnalysis
+    readinessByAnalysis: null
   } satisfies QualificationCenterSnapshot;
 }
 
@@ -646,8 +575,7 @@ export async function getQualificationReadinessByAnalysis(input: {
   analysisId: string;
 }) {
   const snapshot = await getQualificationCenterSnapshot({
-    userId: input.userId,
-    analysisId: input.analysisId
+    userId: input.userId
   });
 
   return snapshot.readinessByAnalysis;
@@ -661,23 +589,17 @@ export async function updateQualificationDocumentOperationalData(input: {
   issueDate?: Date | null;
   expiryDate?: Date | null;
 }) {
-  const currentDocument = await prisma.uploadedDocument.findFirst({
+  const currentDocument = await prisma.companyQualificationDocument.findFirst({
     where: {
       id: input.documentId,
-      analysis: {
-        userId: input.userId
-      },
-      bucket: "QUALIFICACAO",
-      category: {
-        in: qualificationTrackedCategories
-      }
+      userId: input.userId,
+      category: { in: qualificationTrackedCategories }
     },
     select: {
       id: true,
-      analysisId: true,
       notes: true,
-      parsedIssueDate: true,
-      parsedExpiryDate: true
+      issueDate: true,
+      expiryDate: true
     }
   });
 
@@ -690,9 +612,9 @@ export async function updateQualificationDocumentOperationalData(input: {
     });
   }
 
-  const nextIssueDate = input.issueDate === undefined ? currentDocument.parsedIssueDate : input.issueDate;
+  const nextIssueDate = input.issueDate === undefined ? currentDocument.issueDate : input.issueDate;
   const nextExpiryDate =
-    input.expiryDate === undefined ? currentDocument.parsedExpiryDate : input.expiryDate;
+    input.expiryDate === undefined ? currentDocument.expiryDate : input.expiryDate;
 
   if (
     nextIssueDate &&
@@ -713,35 +635,77 @@ export async function updateQualificationDocumentOperationalData(input: {
     internalNote: input.internalNote
   });
 
-  const updated = await prisma.uploadedDocument.update({
+  const updated = await prisma.companyQualificationDocument.update({
     where: {
       id: currentDocument.id
     },
     data: {
-      parsedIssueDate: nextIssueDate ?? null,
-      parsedExpiryDate: nextExpiryDate ?? null,
-      notes: nextNotes ?? null
+      issueDate: nextIssueDate ?? null,
+      expiryDate: nextExpiryDate ?? null,
+      notes: nextNotes ?? null,
+      validationStatus: input.validationStatus ?? undefined,
+      internalNote: input.internalNote === undefined ? undefined : input.internalNote
     },
     select: {
       id: true,
-      parsedIssueDate: true,
-      parsedExpiryDate: true,
-      notes: true
+      issueDate: true,
+      expiryDate: true,
+      notes: true,
+      validationStatus: true,
+      internalNote: true
     }
   });
 
-  await syncCertidaoEmpresaFromUploadedDocument({
-    analysisId: currentDocument.analysisId,
+  await syncCertidaoEmpresaFromCompanyDocument({
+    userId: input.userId,
     documentId: currentDocument.id
   }).catch(() => undefined);
 
-  const metadata = parseDocumentOperationalMetadata(updated.notes);
-
   return {
     id: updated.id,
-    issueDate: toIso(updated.parsedIssueDate),
-    expiryDate: toIso(updated.parsedExpiryDate),
-    validationStatus: metadata.validationStatus,
-    internalNote: metadata.internalNote
+    issueDate: toIso(updated.issueDate),
+    expiryDate: toIso(updated.expiryDate),
+    validationStatus: updated.validationStatus as QualificationValidationStatus,
+    internalNote: updated.internalNote
   };
+}
+
+export async function uploadCompanyQualificationDocument(input: {
+  userId: string;
+  category: DocumentCategory;
+  originalName: string;
+  mimeType: string;
+  buffer: Buffer;
+  issueDate?: Date | null;
+  expiryDate?: Date | null;
+}) {
+  const storage = await fileStorage.save({
+    analysisId: `qualification-${input.userId}`,
+    originalName: input.originalName,
+    buffer: input.buffer
+  });
+
+  const created = await prisma.companyQualificationDocument.create({
+    data: {
+      userId: input.userId,
+      category: input.category,
+      originalName: input.originalName,
+      storagePath: storage.storagePath,
+      mimeType: input.mimeType,
+      fileSizeBytes: input.buffer.byteLength,
+      issueDate: input.issueDate ?? null,
+      expiryDate: input.expiryDate ?? null,
+      validationStatus: "PENDENTE"
+    },
+    select: {
+      id: true
+    }
+  });
+
+  await syncCertidaoEmpresaFromCompanyDocument({
+    userId: input.userId,
+    documentId: created.id
+  }).catch(() => undefined);
+
+  return created;
 }
