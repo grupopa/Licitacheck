@@ -29,7 +29,7 @@ const failOnUserEmailIdentityEnforceError =
     : process.env.ENFORCE_USER_EMAIL_IDENTITY_FAIL_ON_ERROR === "true";
 const runBackgroundJobsInWeb =
   process.env.RUN_BACKGROUND_JOBS_IN_WEB === undefined
-    ? process.env.NODE_ENV === "production"
+    ? false
     : process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
 const shouldRunBackgroundJobs = appRole === "worker" || (appRole === "web" && runBackgroundJobsInWeb);
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
@@ -52,11 +52,11 @@ const radarPrewarmMaxPages =
     : undefined;
 const shouldRadarDigestScheduler =
   process.env.RADAR_DIGEST_SCHEDULER_ENABLED === undefined
-    ? process.env.NODE_ENV === "production"
+    ? appRole === "worker"
     : process.env.RADAR_DIGEST_SCHEDULER_ENABLED === "true";
 const shouldRadarDigestRunOnStart =
   process.env.RADAR_DIGEST_RUN_ON_START === undefined
-    ? process.env.NODE_ENV === "production"
+    ? false
     : process.env.RADAR_DIGEST_RUN_ON_START === "true";
 const radarDigestDryRun = process.env.RADAR_DIGEST_DRY_RUN === "true";
 const radarDigestIntervalMinutesRaw = Number(process.env.RADAR_DIGEST_INTERVAL_MINUTES ?? "30");
@@ -100,7 +100,7 @@ const documentValidityAlertMaxUsers =
     : 300;
 const shouldBidAutomationScheduler =
   process.env.BID_AUTOMATION_SCHEDULER_ENABLED === undefined
-    ? process.env.NODE_ENV === "production"
+    ? false
     : process.env.BID_AUTOMATION_SCHEDULER_ENABLED === "true";
 const shouldBidAutomationRunOnStart = process.env.BID_AUTOMATION_RUN_ON_START === "true";
 const bidAutomationDryRun = process.env.BID_AUTOMATION_DRY_RUN === "true";
@@ -121,11 +121,11 @@ const bidAutomationMaxProfiles =
     : 200;
 const shouldMonitoringScheduler =
   process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === undefined
-    ? process.env.NODE_ENV === "production"
+    ? false
     : process.env.MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED === "true";
 const shouldMonitoringRunOnStart =
   process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === undefined
-    ? process.env.NODE_ENV === "production"
+    ? false
     : process.env.MONITORING_ORCHESTRATOR_RUN_ON_START === "true";
 const monitoringIntervalSecondsRaw = Number(
   process.env.MONITORING_ORCHESTRATOR_INTERVAL_SECONDS ?? "120"
@@ -154,11 +154,11 @@ const monitoringMaxEvents =
 const monitoringPortal = process.env.MONITORING_ORCHESTRATOR_PORTAL?.trim().toLowerCase() || "";
 const shouldDocumentIngestionQueueScheduler =
   process.env.DOCUMENT_INGESTION_QUEUE_SCHEDULER_ENABLED === undefined
-    ? process.env.NODE_ENV === "production"
+    ? appRole === "worker"
     : process.env.DOCUMENT_INGESTION_QUEUE_SCHEDULER_ENABLED === "true";
 const shouldDocumentIngestionQueueRunOnStart =
   process.env.DOCUMENT_INGESTION_QUEUE_RUN_ON_START === undefined
-    ? process.env.NODE_ENV === "production"
+    ? appRole === "worker"
     : process.env.DOCUMENT_INGESTION_QUEUE_RUN_ON_START === "true";
 const documentIngestionQueueIntervalSecondsRaw = Number(
   process.env.DOCUMENT_INGESTION_QUEUE_INTERVAL_SECONDS ?? "20"
