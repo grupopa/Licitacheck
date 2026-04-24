@@ -61,7 +61,6 @@ type AutoFetchSnapshot = {
     persistedDocumentId: string | null;
   }>;
   persisted: {
-    analysisId: string | null;
     documentCount: number;
     documents: Array<{
       documentId: string;
@@ -248,12 +247,6 @@ export function QualificationCenter({
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
   const [isPending, startTransition] = useTransition();
-  const [uploadAnalysisId, setUploadAnalysisId] = useState(
-    initialSnapshot.analysisOptions[0]?.analysisId ?? ""
-  );
-  const [autoFetchAnalysisId, setAutoFetchAnalysisId] = useState(
-    initialSnapshot.analysisOptions[0]?.analysisId ?? ""
-  );
   const [uploadCategory, setUploadCategory] = useState<UploadCategory>("CERTIDAO_FEDERAL");
   const [uploadIssueDate, setUploadIssueDate] = useState("");
   const [uploadExpiryDate, setUploadExpiryDate] = useState("");
@@ -450,20 +443,6 @@ export function QualificationCenter({
 
         setSnapshot(payload);
         hydrateDrafts(payload);
-        setUploadAnalysisId((current) => {
-          if (current && payload.analysisOptions.some((item) => item.analysisId === current)) {
-            return current;
-          }
-
-          return payload.analysisOptions[0]?.analysisId ?? "";
-        });
-        setAutoFetchAnalysisId((current) => {
-          if (current && payload.analysisOptions.some((item) => item.analysisId === current)) {
-            return current;
-          }
-
-          return payload.analysisOptions[0]?.analysisId ?? "";
-        });
       } catch {
         feedback("error", "Falha de comunicacao ao carregar o centro de habilitacao.");
       }
@@ -511,11 +490,6 @@ export function QualificationCenter({
   }
 
   function uploadQualificationDocument() {
-    if (!uploadAnalysisId) {
-      feedback("error", "Selecione uma licitacao para anexar o documento.");
-      return;
-    }
-
     if (uploadFiles.length === 0) {
       feedback("error", "Selecione um arquivo para upload.");
       return;
@@ -530,72 +504,22 @@ export function QualificationCenter({
       setMessage(null);
       try {
         const formData = new FormData();
-        formData.set("bucket", "QUALIFICACAO");
-        formData.append("files", uploadFiles[0]);
+        formData.set("category", uploadCategory);
+        formData.set("issueDate", uploadIssueDate || "");
+        formData.set("expiryDate", uploadExpiryDate);
+        formData.append("file", uploadFiles[0]);
 
-        const uploadResponse = await fetch(`/api/analyses/${uploadAnalysisId}/upload`, {
+        const uploadResponse = await fetch("/api/compliance/qualification/upload", {
           method: "POST",
           body: formData
         });
         const uploadPayload = (await uploadResponse.json().catch(() => null)) as
-          | { uploaded?: string[]; error?: string }
+          | { documentId?: string; error?: string }
           | null;
 
         if (!uploadResponse.ok) {
           feedback("error", uploadPayload?.error ?? "Falha ao enviar o documento.");
           return;
-        }
-
-        const uploadedIds = Array.isArray(uploadPayload?.uploaded) ? uploadPayload.uploaded : [];
-        if (uploadedIds.length === 0) {
-          feedback("error", "Upload concluido sem identificador de documento retornado.");
-          return;
-        }
-
-        for (const documentId of uploadedIds) {
-          const categoryResponse = await fetch(
-            `/api/analyses/${uploadAnalysisId}/documents/${documentId}`,
-            {
-              method: "PATCH",
-              headers: {
-                "Content-Type": "application/json"
-              },
-              body: JSON.stringify({
-                category: uploadCategory
-              })
-            }
-          );
-          const categoryPayload = (await categoryResponse.json().catch(() => null)) as
-            | { error?: string }
-            | null;
-
-          if (!categoryResponse.ok) {
-            feedback("error", categoryPayload?.error ?? "Falha ao classificar o documento.");
-            return;
-          }
-
-          const metadataResponse = await fetch(`/api/compliance/qualification/${documentId}`, {
-            method: "PATCH",
-            headers: {
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              issueDate: uploadIssueDate || "",
-              expiryDate: uploadExpiryDate,
-              validationStatus: "PENDENTE"
-            })
-          });
-          const metadataPayload = (await metadataResponse.json().catch(() => null)) as
-            | { error?: string }
-            | null;
-
-          if (!metadataResponse.ok) {
-            feedback(
-              "error",
-              metadataPayload?.error ?? "Falha ao registrar validade do documento."
-            );
-            return;
-          }
         }
 
         setUploadFiles([]);
@@ -619,9 +543,7 @@ export function QualificationCenter({
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({
-            analysisId: autoFetchAnalysisId || undefined
-          })
+          body: JSON.stringify({})
         });
         const payload = (await response.json().catch(() => null)) as
           | ({ ok?: boolean; error?: string } & Partial<AutoFetchSnapshot>)
@@ -686,24 +608,7 @@ export function QualificationCenter({
         <p className={`mt-3 text-sm font-semibold ${trafficTone(snapshot.trafficLight.status)}`}>
           Status da habilitacao: {snapshot.trafficLight.label}
         </p>
-        <div className="mt-4 grid gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-          <label className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
-              Salvar na licitacao
-            </span>
-            <select
-              value={autoFetchAnalysisId}
-              onChange={(event) => setAutoFetchAnalysisId(event.target.value)}
-              className="h-10 w-full rounded-xl border border-input/90 bg-white px-3 text-sm dark:bg-[#111C31] dark:text-[#E2E8F0]"
-            >
-              <option value="">Apenas consultar (sem salvar)</option>
-              {snapshot.analysisOptions.map((item) => (
-                <option key={item.analysisId} value={item.analysisId}>
-                  {item.caseName}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="mt-4 flex justify-end">
           <Button type="button" variant="outline" disabled={isPending} onClick={runAutoFetchByCnpj}>
             {isPending ? "Consultando..." : "Buscar certidoes por CNPJ"}
           </Button>
@@ -990,7 +895,7 @@ export function QualificationCenter({
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Arquivo, caso ou orgao"
+                placeholder="Arquivo ou categoria"
               />
               <Button
                 type="button"
@@ -1015,26 +920,6 @@ export function QualificationCenter({
           </p>
         </header>
         <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-5">
-          <label className="space-y-1 md:col-span-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
-              Licitacao
-            </span>
-            <select
-              value={uploadAnalysisId}
-              onChange={(event) => setUploadAnalysisId(event.target.value)}
-              className="h-10 w-full rounded-xl border border-input/90 bg-white px-3 text-sm dark:bg-[#111C31] dark:text-[#E2E8F0]"
-            >
-              {snapshot.analysisOptions.length === 0 ? (
-                <option value="">Sem licitacao disponivel</option>
-              ) : (
-                snapshot.analysisOptions.map((item) => (
-                  <option key={item.analysisId} value={item.analysisId}>
-                    {item.caseName}
-                  </option>
-                ))
-              )}
-            </select>
-          </label>
           <label className="space-y-1">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
               Categoria
@@ -1073,7 +958,7 @@ export function QualificationCenter({
               onChange={(event) => setUploadExpiryDate(event.target.value)}
             />
           </label>
-          <label className="space-y-1 md:col-span-3 xl:col-span-3">
+          <label className="space-y-1 md:col-span-2 xl:col-span-3">
             <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
               Arquivo
             </span>
@@ -1128,7 +1013,7 @@ export function QualificationCenter({
                         {row.originalName}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
-                        {row.categoryLabel} | {row.caseName} | Upload {formatDateTime(row.uploadedAt)}
+                        {row.categoryLabel} | Upload {formatDateTime(row.uploadedAt)}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
                         Validade: {row.expiryDate ? formatDateTime(row.expiryDate) : "Nao informada"}

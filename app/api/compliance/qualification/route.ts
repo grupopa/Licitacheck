@@ -10,7 +10,6 @@ export async function GET(request: Request) {
     const user = await requireCurrentUserForApi(request);
     const { searchParams } = new URL(request.url);
     const payload = qualificationDocumentsQuerySchema.parse({
-      analysisId: searchParams.get("analysisId") ?? undefined,
       category: searchParams.get("category") ?? undefined,
       status: searchParams.get("status") ?? undefined,
       expiryWindow: searchParams.get("expiryWindow") ?? undefined,
@@ -19,7 +18,6 @@ export async function GET(request: Request) {
 
     const snapshot = await getQualificationCenterSnapshot({
       userId: user.id,
-      analysisId: payload.analysisId || undefined,
       category: payload.category,
       status: payload.status,
       expiryWindow: payload.expiryWindow,

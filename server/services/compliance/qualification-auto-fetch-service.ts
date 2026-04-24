@@ -8,12 +8,13 @@ import { AppError } from "@/server/errors/app-error";
 import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
 import {
   consultarCertidoesEmpresa,
-  syncCertidaoEmpresaFromUploadedDocument
 } from "@/server/services/certidoes/certidoes-engine";
 import { companyCheckService } from "@/server/services/company-check-service";
 import { requestSicafCrc, SICAF_CRC_URL } from "@/server/services/compliance/sicaf-crc-service";
-import { qualificationTrackedCategories } from "@/server/services/compliance/qualification-center-service";
-import { fileStorage } from "@/server/services/storage/file-storage";
+import {
+  qualificationTrackedCategories,
+  uploadCompanyQualificationDocument
+} from "@/server/services/compliance/qualification-center-service";
 
 type AutoFetchCategoryStatus = "FOUND" | "REQUIRES_UPLOAD";
 type AutoFetchSource = SourceType | "BRASILAPI" | "MANUAL" | "RECEITA_PGFN" | "FGTS_CAIXA" | "CNDT_TST";
@@ -60,7 +61,6 @@ export type QualificationAutoFetchResult = {
   sourceChecks: AutoFetchSourceResult[];
   categories: AutoFetchCategoryResult[];
   persisted: {
-    analysisId: string | null;
     documentCount: number;
     documents: PersistedDocument[];
   };
@@ -155,124 +155,41 @@ function certidaoStatusToSourceStatus(certidao: CertidaoResult): SourceStatus {
   return "MANUAL_REVIEW";
 }
 
-async function resolveTargetAnalysisId(userId: string, requestedAnalysisId?: string | null) {
-  if (requestedAnalysisId) {
-    const requested = await prisma.analysis.findFirst({
-      where: {
-        id: requestedAnalysisId,
-        userId
-      },
-      select: {
-        id: true
-      }
-    });
-
-    if (!requested) {
-      throw new AppError({
-        message: "Analise selecionada nao encontrada para sua conta.",
-        code: "QUALIFICATION_AUTO_FETCH_ANALYSIS_NOT_FOUND",
-        statusCode: 404,
-        exposeMessage: true
-      });
-    }
-
-    return requested.id;
-  }
-
-  const latest = await prisma.analysis.findFirst({
-    where: {
-      userId
-    },
-    orderBy: {
-      updatedAt: "desc"
-    },
-    select: {
-      id: true
-    }
-  });
-
-  return latest?.id ?? null;
-}
-
 async function persistEvidence(input: {
   userId: string;
   checkedAt: string;
-  analysisId?: string | null;
   evidences: AutoFetchEvidence[];
 }) {
-  const analysisId = await resolveTargetAnalysisId(input.userId, input.analysisId);
-  if (!analysisId || input.evidences.length === 0) {
+  if (input.evidences.length === 0) {
     return {
-      analysisId,
       documents: [] as PersistedDocument[]
     };
   }
 
   const documents: PersistedDocument[] = [];
   for (const evidence of input.evidences) {
-    let storagePath: string | null = null;
     try {
-      const savedFile = await fileStorage.save({
-        analysisId,
+      const created = await uploadCompanyQualificationDocument({
+        userId: input.userId,
+        category: evidence.category,
         originalName: evidence.fileName,
-        buffer: evidence.content
+        mimeType: evidence.mimeType,
+        buffer: evidence.content,
+        issueDate: evidence.issueDate,
+        expiryDate: evidence.expiryDate
       });
-      storagePath = savedFile.storagePath;
-
-      const extractionStatus = evidence.extractedText?.trim() ? "EXTRACTED" : "MANUAL_REVIEW";
-      const notes = [
-        `AUTO_FETCH:${evidence.source}`,
-        `Coletado automaticamente em ${input.checkedAt}.`,
-        evidence.referenceUrl ? `Fonte: ${evidence.referenceUrl}` : "",
-        "Validacao manual: PENDENTE",
-        `Nota interna: ${evidence.summary}`
-      ]
-        .filter(Boolean)
-        .join(" | ");
-
-      const created = await prisma.uploadedDocument.create({
-        data: {
-          analysisId,
-          originalName: evidence.fileName,
-          storagePath: savedFile.storagePath,
-          mimeType: evidence.mimeType,
-          bucket: "QUALIFICACAO",
-          category: evidence.category,
-          extractionStatus,
-          classificationConfidence: 1,
-          extractedText: evidence.extractedText,
-          parsedIssueDate: evidence.issueDate,
-          parsedExpiryDate: evidence.expiryDate,
-          unreadable: false,
-          fileSizeBytes: evidence.content.byteLength,
-          notes
-        },
-        select: {
-          id: true,
-          category: true,
-          originalName: true
-        }
-      });
-
-      await syncCertidaoEmpresaFromUploadedDocument({
-        analysisId,
-        documentId: created.id
-      }).catch(() => undefined);
 
       documents.push({
         documentId: created.id,
-        category: created.category,
-        originalName: created.originalName
+        category: evidence.category,
+        originalName: evidence.fileName
       });
     } catch {
-      if (storagePath) {
-        await fileStorage.remove(storagePath).catch(() => undefined);
-      }
+      continue;
     }
   }
 
   return {
-    analysisId,
     documents
   };
 }
@@ -349,7 +266,6 @@ function fallbackCategoryStatus(
 
 export async function runQualificationAutoFetch(input: {
   userId: string;
-  analysisId?: string | null;
 }): Promise<QualificationAutoFetchResult> {
   const profile = await prisma.userBusinessProfile.findUnique({
     where: {
@@ -443,7 +359,6 @@ export async function runQualificationAutoFetch(input: {
   const persisted = await persistEvidence({
     userId: input.userId,
     checkedAt,
-    analysisId: input.analysisId,
     evidences
   });
 
@@ -525,7 +440,6 @@ export async function runQualificationAutoFetch(input: {
     sourceChecks: [...sourceUniq.values()],
     categories,
     persisted: {
-      analysisId: persisted.analysisId,
       documentCount: persisted.documents.length,
       documents: persisted.documents
     },
