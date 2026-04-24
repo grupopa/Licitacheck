@@ -1,5 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   CheckCircle2,
   AlertTriangle
@@ -16,7 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { getAnalysisDetailPath } from "@/lib/analysis";
 import { formatDateTime } from "@/lib/format";
-import { requireCurrentUser } from "@/server/auth/session";
+import { requireCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 import {
   getDashboardSnapshot,
   listOpportunityAnalyses
@@ -26,6 +27,10 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const user = await requireCurrentUser();
+  const preferredEntryPath = await resolveAuthenticatedAppEntryPath(user.id);
+  if (preferredEntryPath !== "/dashboard") {
+    redirect(preferredEntryPath);
+  }
   const [snapshot, opportunityAnalyses] = await Promise.all([
     getDashboardSnapshot(user.id).catch(() => null),
     listOpportunityAnalyses(user.id).catch(() => null)

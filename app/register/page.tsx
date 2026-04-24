@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
+import type { Route } from "next";
 
 import { RegisterForm } from "@/components/auth/register-form";
 import { SiteHeader } from "@/components/public/site-header";
-import { getCurrentUser } from "@/server/auth/session";
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
+import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +12,8 @@ export default async function RegisterPage() {
   const currentUser = await getCurrentUser().catch(() => null);
 
   if (currentUser) {
-    redirect("/dashboard");
+    const redirectPath = await resolveAuthenticatedAppEntryPath(currentUser.id);
+    redirect(buildAppAuthUrl(redirectPath) as Route);
   }
 
   return (

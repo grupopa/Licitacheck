@@ -4,6 +4,7 @@ import { loginSchema } from "@/lib/validators";
 import { authenticateUser } from "@/server/auth/auth-service";
 import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import {
+  resolveAuthenticatedAppEntryPath,
   getRequestMetadata,
   setCurrentSessionCookie
 } from "@/server/auth/session";
@@ -20,11 +21,12 @@ export async function POST(request: Request) {
     });
 
     await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
+    const redirectPath = await resolveAuthenticatedAppEntryPath(result.user.id);
 
     return NextResponse.json(
       {
         ok: true,
-        redirectTo: buildAppAuthUrl("/dashboard")
+        redirectTo: buildAppAuthUrl(redirectPath)
       },
       {
         headers: {
