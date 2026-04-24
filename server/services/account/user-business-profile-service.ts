@@ -318,9 +318,9 @@ export async function resolveBusinessProfileSnapshotByCnpj(
 async function resolveBusinessProfileSnapshotFresh(
   normalizedCnpj: string
 ): Promise<BusinessProfileSnapshot> {
-  const [brasilApiProfile, comprasGovProfile] = await Promise.all([
-    fetchFromBrasilApi(normalizedCnpj).catch((error) => {
-      businessProfileLogger.warn("BrasilAPI CNPJ lookup failed.", {
+  const [cnpjWsProfile, comprasGovProfile] = await Promise.all([
+    fetchFromCnpjWs(normalizedCnpj).catch((error) => {
+      businessProfileLogger.warn("CNPJ.ws lookup failed.", {
         cnpj: normalizedCnpj,
         error
       });
@@ -334,30 +334,33 @@ async function resolveBusinessProfileSnapshotFresh(
       return null;
     })
   ]);
-  const cnpjWsProfile =
-    brasilApiProfile?.secondaryEntries?.length
-      ? null
-      : await fetchFromCnpjWs(normalizedCnpj).catch((error) => {
-          businessProfileLogger.warn("CNPJ.ws lookup failed.", {
+  const brasilApiProfile =
+    shouldFetchBrasilApiFallback({
+      cnpjWsProfile,
+      comprasGovProfile
+    })
+      ? await fetchFromBrasilApi(normalizedCnpj).catch((error) => {
+          businessProfileLogger.warn("BrasilAPI CNPJ lookup failed.", {
             cnpj: normalizedCnpj,
             error
           });
           return null;
-        });
+        })
+      : null;
 
   const primaryCnaeCode =
-    sanitizeCode(brasilApiProfile?.primaryCode) ??
     sanitizeCode(cnpjWsProfile?.primaryCode) ??
+    sanitizeCode(brasilApiProfile?.primaryCode) ??
     sanitizeCode(comprasGovProfile?.primaryCode) ??
     null;
   const primaryCnaeDescription =
-    sanitizeText(brasilApiProfile?.primaryDescription) ??
     sanitizeText(cnpjWsProfile?.primaryDescription) ??
+    sanitizeText(brasilApiProfile?.primaryDescription) ??
     sanitizeText(comprasGovProfile?.primaryDescription) ??
     null;
   const secondaryEntries = [
-    ...(brasilApiProfile?.secondaryEntries ?? []),
-    ...(cnpjWsProfile?.secondaryEntries ?? [])
+    ...(cnpjWsProfile?.secondaryEntries ?? []),
+    ...(brasilApiProfile?.secondaryEntries ?? [])
   ].filter(
     (entry) => entry.code || entry.description
   );
@@ -367,13 +370,13 @@ async function resolveBusinessProfileSnapshotFresh(
     .filter(Boolean) as string[];
 
   const companyName =
-    sanitizeText(brasilApiProfile?.companyName) ??
     sanitizeText(cnpjWsProfile?.companyName) ??
+    sanitizeText(brasilApiProfile?.companyName) ??
     sanitizeText(comprasGovProfile?.companyName) ??
     null;
   const tradeName =
-    sanitizeText(brasilApiProfile?.tradeName) ??
     sanitizeText(cnpjWsProfile?.tradeName) ??
+    sanitizeText(brasilApiProfile?.tradeName) ??
     companyName;
   const keywordHints = buildCnaeKeywordHints({
     primaryCode: primaryCnaeCode,
@@ -381,8 +384,8 @@ async function resolveBusinessProfileSnapshotFresh(
     secondaryCodes: secondaryCnaeCodes,
     secondaryDescriptions: secondaryCnaeDescriptions
   });
-  const locationCity = sanitizeText(brasilApiProfile?.city) ?? sanitizeText(cnpjWsProfile?.city) ?? null;
-  const locationUf = sanitizeUf(brasilApiProfile?.uf) ?? sanitizeUf(cnpjWsProfile?.uf) ?? null;
+  const locationCity = sanitizeText(cnpjWsProfile?.city) ?? sanitizeText(brasilApiProfile?.city) ?? null;
+  const locationUf = sanitizeUf(cnpjWsProfile?.uf) ?? sanitizeUf(brasilApiProfile?.uf) ?? null;
 
   const warning =
     primaryCnaeCode || primaryCnaeDescription
@@ -402,6 +405,26 @@ async function resolveBusinessProfileSnapshotFresh(
     locationUf,
     warning
   };
+}
+
+function shouldFetchBrasilApiFallback(input: {
+  cnpjWsProfile: Awaited<ReturnType<typeof fetchFromCnpjWs>> | null;
+  comprasGovProfile: Awaited<ReturnType<typeof fetchFromComprasGov>> | null;
+}) {
+  const hasPrimaryCode =
+    Boolean(sanitizeCode(input.cnpjWsProfile?.primaryCode)) ||
+    Boolean(sanitizeCode(input.comprasGovProfile?.primaryCode));
+  const hasPrimaryDescription =
+    Boolean(sanitizeText(input.cnpjWsProfile?.primaryDescription)) ||
+    Boolean(sanitizeText(input.comprasGovProfile?.primaryDescription));
+  const hasSecondaryEntries = (input.cnpjWsProfile?.secondaryEntries?.length ?? 0) > 0;
+  const hasCompanyName =
+    Boolean(sanitizeText(input.cnpjWsProfile?.companyName)) ||
+    Boolean(sanitizeText(input.comprasGovProfile?.companyName));
+  const hasLocation =
+    Boolean(sanitizeText(input.cnpjWsProfile?.city)) && Boolean(sanitizeUf(input.cnpjWsProfile?.uf));
+
+  return !(hasPrimaryCode && hasPrimaryDescription && hasSecondaryEntries && hasCompanyName && hasLocation);
 }
 
 function readBusinessProfileSnapshotCache(cnpj: string) {
