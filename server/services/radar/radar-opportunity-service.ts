@@ -97,6 +97,9 @@ const radarPncpSearchSupplementMaxPagesDefault = 2;
 const radarPncpSearchSupplementPageSizeDefault = 50;
 const radarDetailMaxItemResultsLookups = 6;
 const radarDetailItemResultsBatchSize = 4;
+const radarDetailItemsTimeoutMs = 3_500;
+const radarDetailFilesTimeoutMs = 3_500;
+const radarDetailItemResultsTimeoutMs = 2_000;
 const radarDetailCacheTtlMs = 1000 * 60 * 4;
 const radarItemResultsCacheTtlMs = 1000 * 60 * 30;
 const radarSearchCache = new Map<string, { expiresAt: number; result: RadarSearchResult }>();
@@ -4193,8 +4196,17 @@ export async function getRadarOpportunityByControl(
 
   let detail: PncpPurchaseDetail | null = null;
   const warnings: string[] = [];
-  const itemsPromise = fetchPncpPurchaseItems(parsedControl);
-  const filesPromise = fetchPncpPurchaseFiles(parsedControl);
+  const existingAttachmentCollectionPromise = readPncpAttachmentCollection(control).catch(() => null);
+  const itemsPromise = withTimeout(
+    fetchPncpPurchaseItems(parsedControl),
+    radarDetailItemsTimeoutMs,
+    [] as PncpPurchaseItem[]
+  );
+  const filesPromise = withTimeout(
+    fetchPncpPurchaseFiles(parsedControl),
+    radarDetailFilesTimeoutMs,
+    [] as PncpFileReference[]
+  );
 
   try {
     detail = await fetchJson<PncpPurchaseDetail>(
@@ -4250,23 +4262,31 @@ export async function getRadarOpportunityByControl(
     });
   }
 
-  const [items, files] = await Promise.all([itemsPromise, filesPromise]);
+  const [items, files, existingAttachmentCollection] = await Promise.all([
+    itemsPromise,
+    filesPromise,
+    existingAttachmentCollectionPromise
+  ]);
   radarLogger.info("attachmentsListedFromPortal", {
     editalId: control,
     attachmentsListedFromPortal: files.length,
     urls: files.map((file) => file.url).slice(0, 20)
   });
-  const attachmentCollection = await persistPncpAttachments({
-    editalId: control,
-    files
-  });
+  const attachmentCollection =
+    existingAttachmentCollection ??
+    (files.length > 0
+      ? await persistPncpAttachments({
+          editalId: control,
+          files
+        })
+      : null);
 
   if (items.length === 0) {
-    warnings.push("Itens detalhados indisponiveis no PNCP neste momento.");
+    warnings.push("Itens detalhados ainda indisponiveis ou lentos no PNCP. O resumo inicial foi carregado primeiro.");
   }
 
-  if (files.length === 0) {
-    warnings.push("Documentos para download indisponiveis no PNCP neste momento.");
+  if ((attachmentCollection?.attachments.length ?? 0) === 0 && files.length === 0) {
+    warnings.push("Documentos do edital ainda indisponiveis ou lentos no PNCP neste momento.");
   }
 
   const itemNumbersToFetchResults = [...new Set(
@@ -4289,16 +4309,24 @@ export async function getRadarOpportunityByControl(
     index += radarDetailItemResultsBatchSize
   ) {
     const batch = itemNumbersToFetchResults.slice(index, index + radarDetailItemResultsBatchSize);
-    const batchResults = await Promise.all(
+    const batchResults = await withTimeout(
+      Promise.all(
       batch.map(async (itemNumber) => ({
         itemNumber,
         results: await fetchPncpPurchaseItemResults(parsedControl, itemNumber)
       }))
+      ),
+      radarDetailItemResultsTimeoutMs,
+      [] as Array<{ itemNumber: number; results: PncpPurchaseItemResult[] }>
     );
 
     for (const entry of batchResults) {
       itemResultsByItemNumber.set(entry.itemNumber, entry.results);
     }
+  }
+
+  if (itemNumbersToFetchResults.length > 0 && itemResultsByItemNumber.size === 0) {
+    warnings.push("Resultados por item ainda nao responderam no tempo esperado. A pagina carregou sem esperar essa etapa.");
   }
 
   const result = mapPurchaseDetailToRadarOpportunityDetail(detail, {
