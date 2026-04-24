@@ -2,6 +2,9 @@ import { radarPreferencesSchema } from "@/lib/validators";
 import { prisma } from "@/server/db";
 import type { BusinessProfileSnapshot } from "@/server/services/account/user-business-profile-service";
 
+const RADAR_KEYWORDS_MAX_LENGTH = 600;
+const RADAR_KEYWORDS_MAX_ITEMS = 80;
+
 type ExistingRadarPreferenceSeed = {
   keywords?: string | null;
   ufs?: string[];
@@ -44,17 +47,17 @@ function extractKeywordTokens(value: string) {
   }
 
   return normalized
-    .split(/[,\s]+/)
-    .map((token) => token.trim())
-    .filter((token) => token.length >= 4)
-    .slice(0, 36);
+    .split(/[,\n;]+/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment.length >= 4)
+    .slice(0, RADAR_KEYWORDS_MAX_ITEMS);
 }
 
 function buildDefaultModalities() {
   return ["Pregao Eletronico", "Dispensa", "Concorrencia"];
 }
 
-function joinKeywordsWithinLimit(values: string[], maxLength = 220) {
+function joinKeywordsWithinLimit(values: string[], maxLength = RADAR_KEYWORDS_MAX_LENGTH) {
   const output: string[] = [];
   let currentLength = 0;
 
@@ -97,7 +100,7 @@ export function buildRadarPreferencesFromBusinessProfile(input: {
   const mergedKeywords = unique([
     ...extractKeywordTokens(existing?.keywords ?? ""),
     ...snapshots.flatMap((snapshot) => snapshot.keywordHints)
-  ]).slice(0, 36);
+  ]).slice(0, RADAR_KEYWORDS_MAX_ITEMS);
   const keywords = joinKeywordsWithinLimit(mergedKeywords);
 
   const recommendedUfs =

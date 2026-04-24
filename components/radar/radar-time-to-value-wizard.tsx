@@ -81,10 +81,11 @@ const suggestedModalities = [
   "Credenciamento",
   "Inexigibilidade"
 ];
+const RADAR_KEYWORDS_MAX_LENGTH = 600;
 
 function normalizePreferences(input: Partial<WizardPreferences> | null | undefined): WizardPreferences {
   return {
-    keywords: String(input?.keywords ?? "").trim().slice(0, 220),
+    keywords: String(input?.keywords ?? "").trim().slice(0, RADAR_KEYWORDS_MAX_LENGTH),
     ufs: Array.isArray(input?.ufs)
       ? input.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean).slice(0, 27)
       : [],
@@ -469,12 +470,14 @@ export function RadarTimeToValueWizard({
                 }
                 disabled={stepIndex < 1 || isSearching}
                 rows={4}
-                maxLength={220}
+                maxLength={RADAR_KEYWORDS_MAX_LENGTH}
               />
               <p className="text-xs text-[#64748B]">
                 Edite livremente as palavras-chave. Separe por virgula para orientar melhor o Radar e o digest.
               </p>
-              <p className="text-[11px] text-[#94A3B8]">{preferences.keywords.length}/220 caracteres</p>
+              <p className="text-[11px] text-[#94A3B8]">
+                {preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH} caracteres
+              </p>
             </div>
 
             <div className="space-y-2">

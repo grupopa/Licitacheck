@@ -3996,11 +3996,12 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
   const rawUfs = Array.isArray(input?.ufs) ? input.ufs : [];
   const rawModalities = Array.isArray(input?.modalities) ? input.modalities : [];
   const normalizedDaysBack = Number(input?.daysBack);
+  const maxKeywordsLength = 600;
 
   return {
     keywords:
       typeof input?.keywords === "string"
-        ? input.keywords.trim().slice(0, 220)
+        ? input.keywords.trim().slice(0, maxKeywordsLength)
         : "",
     ufs: rawUfs
       .filter((value): value is string => typeof value === "string")
