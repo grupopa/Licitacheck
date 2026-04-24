@@ -1597,7 +1597,7 @@ export function RadarOpportunitiesPanel() {
   }, [visibleItems]);
   const dashboardTabs = [
     {
-      label: "Todos",
+      label: "Todos na página",
       count: visibleItems.length,
       countLabel: String(visibleItems.length),
       active: resultScope === "all" && quickPreset === "all",
@@ -1607,7 +1607,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Boas oportunidades",
+      label: "Boas na página",
       count: statusCounts.good,
       countLabel: String(statusCounts.good),
       active: resultScope === "all" && quickPreset === "prioritize_ai",
@@ -1617,7 +1617,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Vale analisar",
+      label: "Vale analisar na página",
       count: statusCounts.analyze,
       countLabel: String(statusCounts.analyze),
       active: resultScope === "all" && quickPreset === "analyze_ai",
@@ -1627,7 +1627,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Risco alto",
+      label: "Risco alto na página",
       count: statusCounts.risk,
       countLabel: String(statusCounts.risk),
       active: resultScope === "all" && quickPreset === "risk_ai",
@@ -1720,16 +1720,17 @@ export function RadarOpportunitiesPanel() {
 
         <div className="mt-5 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 px-5 py-4">
           <p className="text-lg font-semibold text-white">
-            Hoje você tem <span className="text-emerald-300">{potentialCount}</span> oportunidades com potencial real
+            Nesta página você tem <span className="text-emerald-300">{potentialCount}</span> oportunidades com potencial real
           </p>
           <p className="mt-1 text-sm text-slate-300">
-            Comece pelas boas oportunidades e deixe os casos de risco para uma revisão mais cuidadosa.
+            Esse resumo considera os itens exibidos agora. O total geral da busca aparece separado logo abaixo.
           </p>
         </div>
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {isPending ? (
             <>
+              <DashboardMetricSkeleton />
               <DashboardMetricSkeleton />
               <DashboardMetricSkeleton />
               <DashboardMetricSkeleton />
@@ -1737,10 +1738,11 @@ export function RadarOpportunitiesPanel() {
             </>
           ) : (
             <>
-              <DashboardMetric label="Oportunidades encontradas" value={String(visibleTotal)} icon={Search} />
-              <DashboardMetric label="Boas oportunidades" value={String(statusCounts.good)} tone="success" icon={CheckCircle2} />
-              <DashboardMetric label="Vale analisar" value={String(statusCounts.analyze)} tone="warning" icon={AlertTriangle} />
-              <DashboardMetric label="Risco alto" value={String(statusCounts.risk)} tone="danger" icon={ShieldAlert} />
+              <DashboardMetric label="Exibidas nesta página" value={String(renderedCount)} icon={Search} />
+              <DashboardMetric label="Total encontrado" value={String(visibleTotal)} icon={Search} />
+              <DashboardMetric label="Boas nesta página" value={String(statusCounts.good)} tone="success" icon={CheckCircle2} />
+              <DashboardMetric label="Vale analisar nesta página" value={String(statusCounts.analyze)} tone="warning" icon={AlertTriangle} />
+              <DashboardMetric label="Risco alto nesta página" value={String(statusCounts.risk)} tone="danger" icon={ShieldAlert} />
             </>
           )}
         </section>
