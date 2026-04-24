@@ -23,6 +23,7 @@ const ACCOUNT_SESSION_LIST_LIMIT_DEFAULT = 12;
 const ACCOUNT_SESSION_LIST_LIMIT_MAX = 30;
 const SESSION_ALERT_MAX_FIELD_LENGTH = 512;
 const TRIAL_EXPIRED_REDIRECT_PATH = "/pricing?reason=trial-expired";
+const ONBOARDING_REDIRECT_PATH = "/onboarding";
 
 export type AuthenticatedUser = User & {
   subscription: Awaited<ReturnType<typeof ensureUserSubscription>>;
@@ -425,6 +426,45 @@ export async function requireCurrentUser() {
   }
 
   return user;
+}
+
+export async function isInitialOnboardingRequired(userId: string) {
+  const [businessProfile, radarPreference] = await Promise.all([
+    prisma.userBusinessProfile.findUnique({
+      where: {
+        userId
+      },
+      select: {
+        cnpj: true
+      }
+    }),
+    prisma.radarPreference.findUnique({
+      where: {
+        userId
+      },
+      select: {
+        keywords: true,
+        ufs: true,
+        modalities: true,
+        city: true
+      }
+    })
+  ]);
+
+  const hasBusinessCnpj = Boolean(businessProfile?.cnpj?.trim().length);
+  const hasRadarSignals =
+    Boolean(radarPreference?.keywords?.trim().length) ||
+    (radarPreference?.ufs?.length ?? 0) > 0 ||
+    (radarPreference?.modalities?.length ?? 0) > 0 ||
+    Boolean(radarPreference?.city?.trim().length);
+
+  return !hasBusinessCnpj || !hasRadarSignals;
+}
+
+export async function resolveAuthenticatedAppEntryPath(userId: string) {
+  return (await isInitialOnboardingRequired(userId))
+    ? ONBOARDING_REDIRECT_PATH
+    : "/dashboard";
 }
 
 export async function requireCurrentAdmin() {

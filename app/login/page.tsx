@@ -4,7 +4,7 @@ import type { Route } from "next";
 import { LoginForm } from "@/components/auth/login-form";
 import { SiteHeader } from "@/components/public/site-header";
 import { buildAppAuthUrl } from "@/server/auth/auth-url";
-import { getCurrentUser } from "@/server/auth/session";
+import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,8 @@ export default async function LoginPage() {
   const currentUser = await getCurrentUser().catch(() => null);
 
   if (currentUser) {
-    redirect(buildAppAuthUrl("/onboarding") as Route);
+    const redirectPath = await resolveAuthenticatedAppEntryPath(currentUser.id);
+    redirect(buildAppAuthUrl(redirectPath) as Route);
   }
 
   return (
