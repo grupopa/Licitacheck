@@ -26,6 +26,7 @@
     "ai:check": "tsx scripts/check-ai-providers.ts",
     "bidding:automation": "tsx scripts/run-bid-automation-cycle.ts",
     "document-validity:alerts": "tsx scripts/send-document-validity-alerts.ts",
+    "certidoes:expirations": "tsx scripts/check-certificate-expirations.ts",
     "documents:process-queue": "tsx scripts/process-document-upload-queue.ts",
     "security:audit-identities": "tsx scripts/audit-user-identities.ts",
     "security:enforce-identities": "node scripts/enforce-user-email-identity.mjs",

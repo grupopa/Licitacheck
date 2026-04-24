@@ -46,6 +46,7 @@ import {
 import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
+import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certidoes/certidoes-engine";
 import { buildDocumentOperationalNotes } from "@/server/services/compliance/document-operational-metadata";
 import { companyCheckService } from "@/server/services/company-check-service";
 import {
@@ -1705,6 +1706,11 @@ export async function updateDocumentCategory(input: {
         }) ?? null
     }
   });
+
+  await syncCertidaoEmpresaFromUploadedDocument({
+    analysisId: input.analysisId,
+    documentId: existingDocument.id
+  }).catch(() => undefined);
 
   await rerunAnalysis(input.userId, input.analysisId);
 }
