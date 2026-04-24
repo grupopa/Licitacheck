@@ -3,11 +3,13 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import type { OperationalCapacity, UserCommercialProfile } from "@/server/services/business-intelligence/types";
-import { fetchJson } from "@/server/providers/shared/http-client";
+import { fetchJson, isHttpProviderError } from "@/server/providers/shared/http-client";
 
 const businessProfileLogger = logger.child({
   scope: "user-business-profile-service"
 });
+const brasilApiForbiddenCooldownMs = 1000 * 60 * 30;
+let brasilApiForbiddenUntil = 0;
 const businessProfileSnapshotCacheTtlMs = 1000 * 60 * 30;
 const businessProfileSnapshotCacheMaxEntries = 600;
 const businessProfileSnapshotCache = new Map<
@@ -572,13 +574,34 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
 }
 
 async function fetchFromBrasilApi(cnpj: string) {
-  const response = await fetchJson<BrasilApiCnpjResponse>(
-    `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
-    {
-      provider: "brasilapi-cnpj",
-      timeoutMs: 12_000
+  if (brasilApiForbiddenUntil > Date.now()) {
+    return null;
+  }
+
+  let response: BrasilApiCnpjResponse;
+  try {
+    response = await fetchJson<BrasilApiCnpjResponse>(
+      `https://brasilapi.com.br/api/cnpj/v1/${cnpj}`,
+      {
+        provider: "brasilapi-cnpj",
+        timeoutMs: 12_000,
+        silentStatusCodes: [403]
+      }
+    );
+  } catch (error) {
+    if (isHttpProviderError(error) && error.provider === "brasilapi-cnpj" && error.status === 403) {
+      brasilApiForbiddenUntil = Date.now() + brasilApiForbiddenCooldownMs;
+      businessProfileLogger.info("BrasilAPI CNPJ lookup entered cooldown after provider forbidden response.", {
+        cnpj,
+        cooldownMs: brasilApiForbiddenCooldownMs,
+        blockedUntil: new Date(brasilApiForbiddenUntil).toISOString(),
+        status: error.status
+      });
+      return null;
     }
-  );
+
+    throw error;
+  }
 
   return {
     companyName: response.razao_social ?? null,
