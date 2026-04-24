@@ -98,6 +98,24 @@ const documentValidityAlertMaxUsers =
   documentValidityAlertMaxUsersRaw <= 5_000
     ? Math.trunc(documentValidityAlertMaxUsersRaw)
     : 300;
+const shouldCertidoesExpirationScheduler =
+  process.env.CERTIDOES_EXPIRATION_SCHEDULER_ENABLED === undefined
+    ? appRole === "worker"
+    : process.env.CERTIDOES_EXPIRATION_SCHEDULER_ENABLED === "true";
+const shouldCertidoesExpirationRunOnStart =
+  process.env.CERTIDOES_EXPIRATION_RUN_ON_START === undefined
+    ? false
+    : process.env.CERTIDOES_EXPIRATION_RUN_ON_START === "true";
+const certidoesExpirationIntervalMinutesRaw = Number(
+  process.env.CERTIDOES_EXPIRATION_INTERVAL_MINUTES ?? "720"
+);
+const certidoesExpirationIntervalMinutes =
+  Number.isFinite(certidoesExpirationIntervalMinutesRaw) &&
+  certidoesExpirationIntervalMinutesRaw >= 30 &&
+  certidoesExpirationIntervalMinutesRaw <= 7 * 24 * 60
+    ? Math.trunc(certidoesExpirationIntervalMinutesRaw)
+    : 720;
+const certidoesExpirationIntervalMs = certidoesExpirationIntervalMinutes * 60 * 1000;
 const shouldBidAutomationScheduler =
   process.env.BID_AUTOMATION_SCHEDULER_ENABLED === undefined
     ? false
@@ -193,6 +211,7 @@ const failOnAdminBootstrapError = process.env.ADMIN_BOOTSTRAP_FAIL_ON_ERROR === 
 let radarPrewarmInFlight = false;
 let radarDigestInFlight = false;
 let documentValidityAlertInFlight = false;
+let certidoesExpirationInFlight = false;
 let bidAutomationInFlight = false;
 let monitoringSweepInFlight = false;
 let documentIngestionQueueInFlight = false;
@@ -630,6 +649,64 @@ function setupDocumentValidityAlertScheduler() {
   }
 }
 
+async function runCertidoesExpirationCheck(reason) {
+  if (certidoesExpirationInFlight) {
+    console.log(
+      `[railway-start] Certificate expiration check skipped (${reason}): already running.`
+    );
+    return;
+  }
+
+  certidoesExpirationInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Certificate expiration check started (${reason}) at=${startedAtIso}.`
+  );
+
+  try {
+    await run(npxCommand, ["tsx", "scripts/check-certificate-expirations.ts"]);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(
+      `[railway-start] Certificate expiration check completed (${reason}) elapsedMs=${elapsedMs}.`
+    );
+  } catch (error) {
+    console.error(`[railway-start] Certificate expiration check failed (${reason}).`, error);
+  } finally {
+    certidoesExpirationInFlight = false;
+  }
+}
+
+function setupCertidoesExpirationScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Certificate expiration scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldCertidoesExpirationScheduler) {
+    console.log("[railway-start] Certificate expiration scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Certificate expiration scheduler enabled: every ${certidoesExpirationIntervalMinutes} minute(s).`
+  );
+
+  if (shouldCertidoesExpirationRunOnStart) {
+    void runCertidoesExpirationCheck("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runCertidoesExpirationCheck("interval");
+  }, certidoesExpirationIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function runBidAutomation(reason) {
   if (bidAutomationInFlight) {
     console.log(`[railway-start] Bid automation skipped (${reason}): already running.`);
@@ -855,6 +932,7 @@ async function main() {
   setupRadarPrewarmScheduler();
   setupRadarDigestScheduler();
   setupDocumentValidityAlertScheduler();
+  setupCertidoesExpirationScheduler();
   setupBidAutomationScheduler();
   setupMonitoringScheduler();
   setupDocumentIngestionQueueScheduler();
