@@ -163,6 +163,9 @@ Create `.env` from `.env.example`.
 | `MONITORING_ORCHESTRATOR_INTERVAL_SECONDS` | No | `120` | Interval between monitoring sweeps in worker mode (for `comprasgov`, prefer `<=90`, ideal `60`) |
 | `MONITORING_ORCHESTRATOR_MAX_USERS` | No | `200` | Max monitored users processed per sweep |
 | `MONITORING_ORCHESTRATOR_PORTAL` | No | empty | Optional portal filter for sweeps (`bll`, `bnc`, `comprasgov`...) |
+| `CERTIDOES_EXPIRATION_SCHEDULER_ENABLED` | No | `false` | Enables periodic certificate expiration checks in worker startup |
+| `CERTIDOES_EXPIRATION_RUN_ON_START` | No | `false` | Runs one certificate expiration scan at worker startup |
+| `CERTIDOES_EXPIRATION_INTERVAL_MINUTES` | No | `720` | Interval between certificate expiration checks in worker mode |
 | `MONITORING_WHATSAPP_ENABLED` | No | `false` | Enables WhatsApp alert delivery |
 | `MONITORING_WHATSAPP_PROVIDER` | No | `webhook` | WhatsApp provider: `webhook`, `twilio`, or `evolution` |
 | `MONITORING_WHATSAPP_TIMEOUT_MS` | No | `15000` | Timeout for WhatsApp delivery requests |

@@ -1,11 +1,25 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
-import { AlertTriangle, CheckCircle2, Clock3, ShieldAlert } from "lucide-react";
+import { useMemo, useRef, useState, useTransition } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock3,
+  Download,
+  FileSearch,
+  ShieldAlert,
+  Upload
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import type {
+  CertidaoAcao,
+  CertidaoResult,
+  CertidoesWorkerResult
+} from "@/src/lib/certidoes/types";
 import type { QualificationCenterSnapshot } from "@/server/services/compliance/qualification-center-service";
 
 type CategoryFilter =
@@ -55,6 +69,7 @@ type AutoFetchSnapshot = {
       originalName: string;
     }>;
   };
+  workerResult: CertidoesWorkerResult;
 };
 
 const categoryOptions: Array<{ value: CategoryFilter; label: string }> = [
@@ -141,6 +156,67 @@ function autoFetchBadgeTone(status: AutoFetchCategoryStatus) {
   return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
 }
 
+function certidaoStatusBadgeTone(status: CertidaoResult["status"]) {
+  if (status === "OK") {
+    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
+  }
+
+  if (status === "IRREGULAR" || status === "VENCIDA") {
+    return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
+  }
+
+  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
+}
+
+function certidaoStatusLabel(status: CertidaoResult["status"]) {
+  if (status === "OK") return "Regular";
+  if (status === "IRREGULAR") return "Irregular";
+  if (status === "VENCIDA") return "Vencida";
+  if (status === "PENDENTE_UPLOAD") return "Envio necessario";
+  if (status === "MANUAL") return "Emissao assistida";
+  if (status === "ERRO") return "Acao necessaria";
+  return "Consultar e validar";
+}
+
+function certidaoTipoLabel(tipo: CertidaoResult["tipo"]) {
+  if (tipo === "FEDERAL") return "Certidao federal";
+  if (tipo === "FGTS") return "FGTS";
+  if (tipo === "CNDT") return "CNDT";
+  if (tipo === "ESTADUAL") return "Certidao estadual";
+  if (tipo === "MUNICIPAL") return "Certidao municipal";
+  if (tipo === "FALENCIA") return "Falencia e recuperacao judicial";
+  return "Outro documento";
+}
+
+function certidaoActionLabel(acao: CertidaoAcao) {
+  if (acao === "BAIXAR") return "Baixar certidao";
+  if (acao === "EMITIR") return "Emitir no portal";
+  if (acao === "ENVIAR") return "Enviar documento";
+  return "Revisar validacao";
+}
+
+function scoreBadgeTone(label: CertidoesWorkerResult["score_label"]) {
+  if (label === "Regularidade alta") {
+    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
+  }
+
+  if (label === "Risco de habilitacao") {
+    return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
+  }
+
+  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
+}
+
+function certidaoTipoToUploadCategory(tipo: CertidaoResult["tipo"]): UploadCategory | null {
+  if (tipo === "FEDERAL") return "CERTIDAO_FEDERAL";
+  if (tipo === "FGTS") return "FGTS";
+  if (tipo === "CNDT") return "CNDT";
+  if (tipo === "ESTADUAL") return "CERTIDAO_ESTADUAL";
+  if (tipo === "MUNICIPAL") return "CERTIDAO_MUNICIPAL";
+  if (tipo === "FALENCIA") return "FALENCIA_CONCORDATA";
+  return null;
+}
+
 function trafficTone(status: QualificationCenterSnapshot["trafficLight"]["status"]) {
   if (status === "OK") {
     return "text-[#166534]";
@@ -196,6 +272,8 @@ export function QualificationCenter({
   const [uploadFiles, setUploadFiles] = useState<File[]>([]);
   const [uploadInputKey, setUploadInputKey] = useState(0);
   const [autoFetchResult, setAutoFetchResult] = useState<AutoFetchSnapshot | null>(null);
+  const uploadSectionRef = useRef<HTMLElement | null>(null);
+  const documentsSectionRef = useRef<HTMLElement | null>(null);
   const [draftById, setDraftById] = useState<
     Record<
       string,
@@ -231,6 +309,83 @@ export function QualificationCenter({
   function feedback(tone: "success" | "error", text: string) {
     setMessageTone(tone);
     setMessage(text);
+  }
+
+  function scrollToSection(target: { current: HTMLElement | null }) {
+    target.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
+
+  function downloadPdfBase64(base64: string, fileName: string) {
+    const normalizedBase64 = base64.includes(",") ? base64.split(",").pop() ?? base64 : base64;
+    const byteCharacters = atob(normalizedBase64);
+    const byteNumbers = new Array(byteCharacters.length);
+    for (let index = 0; index < byteCharacters.length; index += 1) {
+      byteNumbers[index] = byteCharacters.charCodeAt(index);
+    }
+
+    const blob = new Blob([new Uint8Array(byteNumbers)], { type: "application/pdf" });
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = objectUrl;
+    anchor.download = fileName;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  function handleCertidaoAction(certidao: CertidaoResult) {
+    if (certidao.acao === "BAIXAR") {
+      if (certidao.pdf_url) {
+        window.open(certidao.pdf_url, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      if (certidao.pdf_base64) {
+        downloadPdfBase64(certidao.pdf_base64, `certidao_${certidao.tipo.toLowerCase()}.pdf`);
+        return;
+      }
+
+      if (certidao.url_emissao) {
+        window.open(certidao.url_emissao, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      feedback("error", "Nao foi encontrado arquivo para download desta certidao.");
+      return;
+    }
+
+    if (certidao.acao === "EMITIR") {
+      if (certidao.url_emissao) {
+        window.open(certidao.url_emissao, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      feedback("error", "O portal oficial desta certidao nao foi informado.");
+      return;
+    }
+
+    if (certidao.acao === "ENVIAR") {
+      const nextCategory = certidaoTipoToUploadCategory(certidao.tipo);
+      if (nextCategory) {
+        setUploadCategory(nextCategory);
+      }
+      scrollToSection(uploadSectionRef);
+      feedback(
+        "success",
+        "Envie o PDF desta certidao na area de upload para validar a vigencia e monitorar vencimentos."
+      );
+      return;
+    }
+
+    scrollToSection(documentsSectionRef);
+    feedback(
+      "success",
+      "Revise os dados extraidos na central de documentos e ajuste emissao ou vencimento se necessario."
+    );
   }
 
   function hydrateDrafts(nextSnapshot: QualificationCenterSnapshot) {
@@ -490,6 +645,7 @@ export function QualificationCenter({
           !Array.isArray(payload.categories) ||
           !Array.isArray(payload.sourceChecks) ||
           !payload.persisted ||
+          !payload.workerResult ||
           typeof payload.cnpj !== "string" ||
           typeof payload.checkedAt !== "string"
         ) {
@@ -502,7 +658,8 @@ export function QualificationCenter({
           checkedAt: payload.checkedAt,
           sourceChecks: payload.sourceChecks as AutoFetchSnapshot["sourceChecks"],
           categories: payload.categories as AutoFetchSnapshot["categories"],
-          persisted: payload.persisted as AutoFetchSnapshot["persisted"]
+          persisted: payload.persisted as AutoFetchSnapshot["persisted"],
+          workerResult: payload.workerResult as AutoFetchSnapshot["workerResult"]
         };
         setAutoFetchResult(normalizedResult);
 
@@ -591,11 +748,7 @@ export function QualificationCenter({
                   <span
                     className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${autoFetchBadgeTone(item.status)}`}
                   >
-                    {item.status === "FOUND"
-                      ? "Encontrado"
-                      : item.status === "UNAVAILABLE"
-                        ? "Indisponivel"
-                        : "Precisa upload"}
+                    {item.status === "FOUND" ? "Encontrado" : "Precisa upload"}
                   </span>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground dark:text-[#94A3B8]">
@@ -613,6 +766,108 @@ export function QualificationCenter({
                 ) : null}
               </article>
             ))}
+          </div>
+
+          <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-white px-4 py-4 dark:border-[#1E2A44] dark:bg-[#111C31]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+                  Motor hibrido de certidoes
+                </p>
+                <h4 className="mt-1 text-base font-semibold text-slate-950 dark:text-[#E2E8F0]">
+                  Score de regularidade {autoFetchResult.workerResult.score_regularidade}/100
+                </h4>
+              </div>
+              <span
+                className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${scoreBadgeTone(autoFetchResult.workerResult.score_label)}`}
+              >
+                {autoFetchResult.workerResult.score_label ?? "Atencao necessaria"}
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              {autoFetchResult.workerResult.certidoes.map((certidao) => (
+                <article
+                  key={`${certidao.tipo}-${certidao.fonte}`}
+                  className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 dark:border-[#1E2A44] dark:bg-[#0F172A]"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900 dark:text-[#E2E8F0]">
+                        {certidaoTipoLabel(certidao.tipo)}
+                      </p>
+                      <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
+                        {certidao.emissor ?? certidao.fonte}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${certidaoStatusBadgeTone(certidao.status)}`}
+                    >
+                      {certidaoStatusLabel(certidao.status)}
+                    </span>
+                  </div>
+
+                  <div className="mt-3 grid gap-2 text-xs text-[#475467] dark:text-[#94A3B8] sm:grid-cols-2">
+                    <p>
+                      <span className="font-semibold text-slate-700 dark:text-[#CBD5E1]">
+                        Validade:
+                      </span>{" "}
+                      {certidao.validade ? formatDateTime(certidao.validade) : "A confirmar"}
+                    </p>
+                    <p>
+                      <span className="font-semibold text-slate-700 dark:text-[#CBD5E1]">
+                        Modo:
+                      </span>{" "}
+                      {certidao.modo === "AUTOMATICO"
+                        ? "Automatico"
+                        : certidao.modo === "UPLOAD"
+                          ? "Upload"
+                          : "Assistido"}
+                    </p>
+                  </div>
+
+                  <p className="mt-3 text-sm text-[#334155] dark:text-[#CBD5E1]">
+                    {certidao.mensagem}
+                  </p>
+
+                  {certidao.instrucao ? (
+                    <p className="mt-2 text-xs text-[#475467] dark:text-[#94A3B8]">
+                      {certidao.instrucao}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleCertidaoAction(certidao)}
+                      className="gap-2"
+                    >
+                      {certidao.acao === "BAIXAR" ? (
+                        <Download className="h-4 w-4" />
+                      ) : certidao.acao === "EMITIR" ? (
+                        <ArrowUpRight className="h-4 w-4" />
+                      ) : certidao.acao === "ENVIAR" ? (
+                        <Upload className="h-4 w-4" />
+                      ) : (
+                        <FileSearch className="h-4 w-4" />
+                      )}
+                      {certidaoActionLabel(certidao.acao)}
+                    </Button>
+                    {certidao.url_emissao ? (
+                      <a
+                        href={certidao.url_emissao}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex text-xs font-semibold text-[#1D4ED8] hover:underline"
+                      >
+                        Abrir portal oficial
+                      </a>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
 
           <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 dark:border-[#1E2A44] dark:bg-[#111C31]">
@@ -783,7 +1038,7 @@ export function QualificationCenter({
         </div>
       </section>
 
-      <section className="surface">
+      <section ref={uploadSectionRef} className="surface">
         <header className="border-b border-[#E5E7EB] px-6 py-4 dark:border-[#1E2A44]">
           <h3 className="text-lg font-semibold text-slate-950 dark:text-[#E2E8F0]">
             Upload manual de habilitacao
@@ -874,7 +1129,7 @@ export function QualificationCenter({
         </div>
       </section>
 
-      <section className="surface">
+      <section ref={documentsSectionRef} className="surface">
         <header className="border-b border-[#E5E7EB] px-6 py-4 dark:border-[#1E2A44]">
           <h3 className="text-lg font-semibold text-slate-950 dark:text-[#E2E8F0]">
             Central de documentos de habilitacao
