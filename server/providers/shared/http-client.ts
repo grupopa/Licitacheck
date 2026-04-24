@@ -58,6 +58,7 @@ export async function fetchJson<T>(
   init?: RequestInit & {
     timeoutMs?: number;
     provider?: string;
+    silentStatusCodes?: number[];
   }
 ): Promise<T> {
   const controller = new AbortController();
@@ -75,14 +76,17 @@ export async function fetchJson<T>(
     if (!response.ok) {
       const body = await response.text().catch(() => "");
       const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+      const shouldLog = !(init?.silentStatusCodes ?? []).includes(response.status);
 
-      httpLogger.warn("Official provider request returned a non-success status.", {
-        provider: init?.provider,
-        url,
-        status: response.status,
-        body: body.slice(0, 300),
-        retryAfterMs
-      });
+      if (shouldLog) {
+        httpLogger.warn("Official provider request returned a non-success status.", {
+          provider: init?.provider,
+          url,
+          status: response.status,
+          body: body.slice(0, 300),
+          retryAfterMs
+        });
+      }
 
       throw new HttpProviderError({
         message: `HTTP ${response.status}`,

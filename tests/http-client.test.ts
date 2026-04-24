@@ -70,4 +70,35 @@ describe("fetchJson", () => {
       })
     );
   });
+
+  it("skips warning logs for explicitly silenced provider statuses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("Forbidden", {
+          status: 403
+        })
+      )
+    );
+
+    const { fetchJson, isHttpProviderError } = await import(
+      "@/server/providers/shared/http-client"
+    );
+
+    const result = fetchJson("https://brasilapi.com.br/api/cnpj/v1/27044495000107", {
+      provider: "brasilapi-cnpj",
+      silentStatusCodes: [403]
+    });
+
+    await expect(result).rejects.toSatisfy((error: unknown) => {
+      expect(isHttpProviderError(error)).toBe(true);
+      expect(error).toMatchObject({
+        status: 403,
+        provider: "brasilapi-cnpj"
+      });
+      return true;
+    });
+
+    expect(mocks.logger.warn).not.toHaveBeenCalled();
+  });
 });
