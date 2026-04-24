@@ -31,6 +31,8 @@ const fitTokenStopWords = new Set([
 
 export type RadarOpportunityFitContext = {
   keywords: string[];
+  preferenceKeywords: string[];
+  preferenceKeywordPhrases: string[];
   primaryCnaeKeywords: string[];
   secondaryCnaeKeywords: string[];
   preferredUfs: string[];
@@ -118,6 +120,15 @@ function uniqueByNormalized(values: string[]) {
   return output;
 }
 
+function extractRadarKeywordPhrases(value: string | null | undefined, maxItems = 24) {
+  const phrases = String(value ?? "")
+    .split(/[,\n;]+/)
+    .map((item) => normalizeRadarLooseText(item))
+    .filter((item) => item.length >= 6);
+
+  return uniqueByNormalized(phrases).slice(0, maxItems);
+}
+
 export function extractRadarFitTokens(value: string | null | undefined, maxTokens = 36) {
   const normalized = normalizeRadarLooseText(value);
   if (!normalized) {
@@ -146,6 +157,7 @@ export function buildRadarOpportunityFitContext(input: {
   modalities?: string[] | null;
 }) {
   const preferenceKeywords = extractRadarFitTokens(input.preferenceKeywords);
+  const preferenceKeywordPhrases = extractRadarKeywordPhrases(input.preferenceKeywords);
   const keywordHints = uniqueByNormalized(
     (input.keywordHints ?? []).map((value) => normalizeRadarLooseText(value))
   );
@@ -176,6 +188,8 @@ export function buildRadarOpportunityFitContext(input: {
 
   return {
     keywords,
+    preferenceKeywords,
+    preferenceKeywordPhrases,
     primaryCnaeKeywords,
     secondaryCnaeKeywords,
     preferredUfs,
@@ -213,6 +227,10 @@ export function evaluateRadarOpportunityFit(
   const reasons: string[] = [];
   const searchable = normalizeRadarLooseText(`${input.caseName ?? ""} ${input.objectSummary ?? ""}`);
 
+  const matchedPreferencePhrases = context.preferenceKeywordPhrases.filter(
+    (phrase) => phrase.length >= 6 && searchable.includes(phrase)
+  );
+  const matchedPreferenceTokens = context.preferenceKeywords.filter((keyword) => searchable.includes(keyword));
   const matchedKeywords = context.keywords.filter((keyword) => searchable.includes(keyword));
   const matchedPrimaryKeywords = context.primaryCnaeKeywords.filter((keyword) => searchable.includes(keyword));
   const matchedSecondaryKeywords = context.secondaryCnaeKeywords.filter((keyword) =>
@@ -220,6 +238,13 @@ export function evaluateRadarOpportunityFit(
   );
   const matchedPrimarySet = new Set(matchedPrimaryKeywords);
   const matchedSecondarySet = new Set(matchedSecondaryKeywords);
+
+  if (matchedPreferencePhrases.length > 0) {
+    score += Math.min(30, matchedPreferencePhrases.length * 12);
+    reasons.push(
+      `Preferencias salvas alinhadas: ${matchedPreferencePhrases.slice(0, 2).join(", ")}`
+    );
+  }
 
   if (matchedKeywords.length > 0) {
     let keywordScore = 0;
@@ -236,10 +261,12 @@ export function evaluateRadarOpportunityFit(
         keywordScore += 4;
       } else if (matchedSecondarySet.has(keyword)) {
         keywordScore += 2;
+      } else if (matchedPreferenceTokens.includes(keyword)) {
+        keywordScore += 6;
       }
     }
 
-    score += Math.min(52, keywordScore);
+    score += Math.min(58, keywordScore);
     if (matchedPrimaryKeywords.length > 0) {
       reasons.push(`CNAE principal alinhado: ${matchedPrimaryKeywords.slice(0, 2).join(", ")}`);
     }
@@ -251,14 +278,23 @@ export function evaluateRadarOpportunityFit(
       (keyword) => !matchedPrimarySet.has(keyword) && !matchedSecondarySet.has(keyword)
     );
     if (profileKeywords.length > 0) {
-      reasons.push(`Termos do perfil encontrados: ${profileKeywords.slice(0, 3).join(", ")}`);
+      const preferredProfileKeywords = profileKeywords.filter((keyword) =>
+        matchedPreferenceTokens.includes(keyword)
+      );
+      if (preferredProfileKeywords.length > 0) {
+        reasons.push(
+          `Termos salvos pelo cliente encontrados: ${preferredProfileKeywords.slice(0, 3).join(", ")}`
+        );
+      } else {
+        reasons.push(`Termos do perfil encontrados: ${profileKeywords.slice(0, 3).join(", ")}`);
+      }
     }
   }
 
   const normalizedModality = normalizeModality(input.modality);
   if (normalizedModality && context.preferredModalities.includes(normalizedModality)) {
-    score += 14;
-    reasons.push("Modalidade alinhada com sua preferencia.");
+    score += 18;
+    reasons.push("Modalidade alinhada com as preferencias salvas.");
   }
 
   const normalizedUf = (input.uf ?? "").trim().toUpperCase();
@@ -268,15 +304,15 @@ export function evaluateRadarOpportunityFit(
     normalizedCity &&
     (normalizedCity.includes(context.preferredCity) || context.preferredCity.includes(normalizedCity))
   ) {
-    score += 14;
-    reasons.push("Mesma cidade de atuacao configurada.");
+    score += 18;
+    reasons.push("Mesma cidade configurada pelo cliente.");
   } else if (
     normalizedUf &&
     /^[A-Z]{2}$/.test(normalizedUf) &&
     context.preferredUfs.includes(normalizedUf)
   ) {
-    score += 8;
-    reasons.push(`UF ${normalizedUf} dentro da sua base preferida.`);
+    score += 12;
+    reasons.push(`UF ${normalizedUf} dentro da base salva do cliente.`);
   }
 
   if (
