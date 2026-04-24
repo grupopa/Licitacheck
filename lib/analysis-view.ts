@@ -21,7 +21,7 @@ function readStringArray(value: unknown) {
 
 function readSourceReferences(value: unknown) {
   if (!Array.isArray(value)) {
-    return [];
+    return [] as AnalysisDetailView["sourceReferences"];
   }
 
   return value
@@ -57,7 +57,7 @@ function readSourceReferences(value: unknown) {
             : undefined
       };
     })
-    .filter((item) => item.url.length > 0);
+    .filter((item) => item.url.length > 0) as AnalysisDetailView["sourceReferences"];
 }
 
 function readOpportunityItems(value: unknown): OpportunityItemView[] {
