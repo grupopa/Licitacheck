@@ -108,10 +108,10 @@ export function AnalysisProgressModal({
             </div>
           ) : null}
 
-          {status === "error" && onClose ? (
+          {onClose ? (
             <div className="flex justify-end">
               <Button type="button" variant="outline" size="sm" onClick={onClose}>
-                Fechar
+                {status === "running" ? "Continuar em segundo plano" : "Fechar"}
               </Button>
             </div>
           ) : null}
@@ -120,4 +120,3 @@ export function AnalysisProgressModal({
     </div>
   );
 }
-
