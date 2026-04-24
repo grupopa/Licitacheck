@@ -19,6 +19,7 @@ import {
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 
 type RadarOpportunity = {
@@ -118,6 +119,38 @@ export function RadarOpportunityDetailPage() {
   );
 
   useEffect(() => {
+    if (!controlNumber) {
+      return;
+    }
+
+    const cached = readRadarDetailSnapshot(controlNumber);
+    if (!cached) {
+      return;
+    }
+
+    setItem((current) =>
+      current && current.numeroControlePncp === controlNumber
+        ? current
+        : {
+            ...cached,
+            items: [],
+            summary: {
+              itemsCount: 0,
+              totalEstimatedItemsValue: null,
+              itemsWithPublishedResult: 0,
+              averageReferenceUnitValue: null
+            },
+            documents: [],
+            warnings: []
+          }
+    );
+    setAnalysisState({
+      status: cached.analysisStatus ?? "NOT_ANALYZED",
+      analysisId: cached.analysisId ?? null
+    });
+  }, [controlNumber]);
+
+  useEffect(() => {
     let active = true;
 
     async function loadDetail() {
@@ -164,6 +197,25 @@ export function RadarOpportunityDetailPage() {
 
         if (active) {
           const detail = payload as RadarOpportunity;
+          writeRadarDetailSnapshot({
+            numeroControlePncp: detail.numeroControlePncp,
+            procurementNumber: detail.procurementNumber,
+            caseName: detail.caseName,
+            agency: detail.agency,
+            uf: detail.uf,
+            city: detail.city,
+            modality: detail.modality,
+            objectSummary: detail.objectSummary,
+            estimatedValue: detail.estimatedValue,
+            publishedAt: detail.publishedAt,
+            openingAt: detail.openingAt,
+            closingAt: detail.closingAt,
+            status: detail.status,
+            pncpUrl: detail.pncpUrl,
+            processUrl: detail.processUrl,
+            analysisStatus: detail.analysisStatus ?? "NOT_ANALYZED",
+            analysisId: detail.analysisId ?? null
+          });
           setItem(detail);
           setAnalysisState({
             status: detail.analysisStatus ?? "NOT_ANALYZED",
@@ -314,7 +366,7 @@ export function RadarOpportunityDetailPage() {
           {isLoading ? (
             <div className="flex items-center gap-2 rounded-2xl border border-blue-400/25 bg-blue-400/10 px-4 py-3 text-sm text-blue-100">
               <Loader2 className="h-4 w-4 animate-spin" />
-              Carregando os dados do edital...
+              {item ? "Atualizando dados completos do edital..." : "Carregando os dados do edital..."}
             </div>
           ) : null}
 

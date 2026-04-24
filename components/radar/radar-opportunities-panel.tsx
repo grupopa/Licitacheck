@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
+import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
 
@@ -80,6 +81,28 @@ type RadarOpportunity = {
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
 };
+
+function cacheRadarDetailSnapshot(item: RadarOpportunity) {
+  writeRadarDetailSnapshot({
+    numeroControlePncp: item.numeroControlePncp,
+    procurementNumber: item.procurementNumber,
+    caseName: item.caseName,
+    agency: item.agency,
+    uf: item.uf,
+    city: item.city,
+    modality: item.modality,
+    objectSummary: item.objectSummary,
+    estimatedValue: item.estimatedValue,
+    publishedAt: item.publishedAt,
+    openingAt: item.openingAt,
+    closingAt: item.closingAt,
+    status: item.status,
+    pncpUrl: item.pncpUrl,
+    processUrl: item.processUrl,
+    analysisStatus: item.analysisStatus ?? "NOT_ANALYZED",
+    analysisId: item.analysisId ?? null
+  });
+}
 
 type RadarSearchResponse = {
   items: RadarOpportunity[];
@@ -2016,12 +2039,17 @@ export function RadarOpportunitiesPanel() {
                             processUrl={safeProcessUrl}
                             isFavorite={isFavoriteItem}
                             isRejected={isRejectedItem}
+                            onOpenDetail={() => cacheRadarDetailSnapshot(item)}
                             onToggleFavorite={() => toggleFavorite(item)}
                             onToggleRejected={() => toggleRejected(item)}
                           />
                         </div>
                       </div>
-                      <Link href={detailHref} className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-emerald-200">
+                      <Link
+                        href={detailHref}
+                        className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-emerald-200"
+                        onClick={() => cacheRadarDetailSnapshot(item)}
+                      >
                         {formatRadarCardObject(item)}
                       </Link>
                       <div className="mt-4">
@@ -2733,6 +2761,7 @@ export function RadarOpportunitiesPanel() {
                       processUrl={safeProcessUrl}
                       isFavorite={isFavoriteItem}
                       isRejected={isRejectedItem}
+                      onOpenDetail={() => cacheRadarDetailSnapshot(item)}
                       onToggleFavorite={() => toggleFavorite(item)}
                       onToggleRejected={() => toggleRejected(item)}
                     />
@@ -2744,6 +2773,7 @@ export function RadarOpportunitiesPanel() {
                       "mt-4 block line-clamp-2 text-[18px] font-semibold leading-6 transition",
                       "text-slate-900 hover:text-primary dark:text-slate-100 dark:hover:text-primary"
                     )}
+                    onClick={() => cacheRadarDetailSnapshot(item)}
                   >
                     {formatRadarCardObject(item)}
                   </Link>
@@ -3793,6 +3823,7 @@ function OpportunityCardMenu({
   processUrl,
   isFavorite,
   isRejected,
+  onOpenDetail,
   onToggleFavorite,
   onToggleRejected
 }: {
@@ -3801,6 +3832,7 @@ function OpportunityCardMenu({
   processUrl: string | null;
   isFavorite: boolean;
   isRejected: boolean;
+  onOpenDetail: () => void;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
 }) {
@@ -3813,7 +3845,7 @@ function OpportunityCardMenu({
         <MoreHorizontal className="h-4 w-4" />
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-white p-1.5 shadow-lg dark:bg-[#111C31]">
-        <MenuLink href={detailHref}>Detalhes</MenuLink>
+        <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
         <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink>
         {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
         <button
@@ -3846,10 +3878,19 @@ function OpportunityCardMenu({
   );
 }
 
-function MenuLink({ href, children }: { href: Route; children: React.ReactNode }) {
+function MenuLink({
+  href,
+  children,
+  onClick
+}: {
+  href: Route;
+  children: React.ReactNode;
+  onClick?: () => void;
+}) {
   return (
     <Link
       href={href}
+      onClick={onClick}
       className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
     >
       {children}
