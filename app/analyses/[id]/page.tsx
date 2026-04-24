@@ -27,7 +27,7 @@ import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
-import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-center-service";
+import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
 
 export const dynamic = "force-dynamic";
 

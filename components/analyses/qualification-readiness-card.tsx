@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Clock3, ShieldAlert } from "lucide-react";
 
 import { RiskIndicator } from "@/components/workspace/ops-components";
-import type { QualificationReadinessSummary } from "@/server/services/compliance/qualification-center-service";
+import type { QualificationReadinessSummary } from "@/server/services/compliance/qualification-readiness-service";
 
 function resolveRiskLevel(level: QualificationReadinessSummary["level"]) {
   if (level === "OK") {

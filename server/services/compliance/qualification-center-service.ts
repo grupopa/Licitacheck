@@ -1,8 +1,4 @@
 import type { DocumentCategory } from "@prisma/client";
-import {
-  FALLBACK_DOCUMENT_CATEGORIES_BY_REQUIREMENT,
-  REQUIREMENT_RULES
-} from "@/server/services/procurement/procurement-rules";
 
 import { DOCUMENT_CATEGORY_LABELS } from "@/lib/constants";
 import { normalizeSearchText } from "@/lib/text";
@@ -17,7 +13,7 @@ import { syncCertidaoEmpresaFromCompanyDocument } from "@/server/services/certid
 import { fileStorage } from "@/server/services/storage/file-storage";
 
 type ChecklistStatus = "OK" | "ATENCAO" | "VENCIDO" | "FALTANTE";
-type ReadinessLevel = "OK" | "ATENCAO" | "CRITICO" | "PENDENTE";
+type ReadinessLevel = "OK" | "ATENCAO" | "CRITICO";
 
 export type QualificationDocumentRow = {
   id: string;
@@ -46,32 +42,6 @@ export type QualificationChecklistRow = {
   validationStatus: QualificationValidationStatus | null;
 };
 
-export type QualificationReadinessRow = {
-  category: DocumentCategory;
-  categoryLabel: string;
-  status: ChecklistStatus;
-  reason: string;
-  documentId: string | null;
-  documentName: string | null;
-  expiryDate: string | null;
-  daysUntilExpiry: number | null;
-  validationStatus: QualificationValidationStatus | null;
-};
-
-export type QualificationReadinessSummary = {
-  analysisId: string;
-  readinessScore: number | null;
-  level: ReadinessLevel;
-  requiredCount: number;
-  okCount: number;
-  attentionCount: number;
-  expiredCount: number;
-  missingCount: number;
-  missingCategories: string[];
-  expiringCategories: string[];
-  rows: QualificationReadinessRow[];
-};
-
 export type QualificationCenterSnapshot = {
   company: {
     cnpj: string | null;
@@ -91,7 +61,6 @@ export type QualificationCenterSnapshot = {
   };
   checklist: QualificationChecklistRow[];
   documents: QualificationDocumentRow[];
-  readinessByAnalysis: QualificationReadinessSummary | null;
 };
 
 export const qualificationTrackedCategories: DocumentCategory[] = [
@@ -269,132 +238,6 @@ function buildChecklist(
   });
 }
 
-function resolveRequiredCategories(requirements: Array<{
-  category: keyof typeof FALLBACK_DOCUMENT_CATEGORIES_BY_REQUIREMENT;
-  title: string;
-  description: string;
-}>) {
-  const categorySet = new Set<DocumentCategory>();
-
-  for (const requirement of requirements) {
-    for (const category of FALLBACK_DOCUMENT_CATEGORIES_BY_REQUIREMENT[requirement.category] ?? []) {
-      if (qualificationTrackedCategories.includes(category)) {
-        categorySet.add(category);
-      }
-    }
-
-    const normalizedRequirement = normalizeSearchText(
-      `${requirement.title} ${requirement.description}`
-    );
-
-    for (const rule of REQUIREMENT_RULES) {
-      const hasMatch = rule.editalSignals.some((signal) =>
-        normalizedRequirement.includes(normalizeSearchText(signal))
-      );
-
-      if (!hasMatch) {
-        continue;
-      }
-
-      for (const category of rule.expectedCategories) {
-        if (qualificationTrackedCategories.includes(category)) {
-          categorySet.add(category);
-        }
-      }
-    }
-  }
-
-  return [...categorySet];
-}
-
-function resolveReadinessStatus(
-  row: QualificationDocumentRow | null
-): ChecklistStatus {
-  if (!row) {
-    return "FALTANTE";
-  }
-
-  return row.status;
-}
-
-function buildReadinessSummary(input: {
-  analysisId: string;
-  requiredCategories: DocumentCategory[];
-  documentsByCategory: Map<DocumentCategory, QualificationDocumentRow>;
-}): QualificationReadinessSummary {
-  const rows: QualificationReadinessRow[] = input.requiredCategories.map((category) => {
-    const row = input.documentsByCategory.get(category) ?? null;
-    const status = resolveReadinessStatus(row);
-    const reason =
-      status === "FALTANTE"
-        ? "Documento obrigatorio ausente para este edital."
-        : status === "VENCIDO"
-          ? "Documento localizado, mas vencido."
-          : status === "ATENCAO"
-            ? "Documento localizado com atencao operacional."
-            : "Documento apto para a janela atual.";
-
-    return {
-      category,
-      categoryLabel: DOCUMENT_CATEGORY_LABELS[category] ?? category,
-      status,
-      reason,
-      documentId: row?.id ?? null,
-      documentName: row?.originalName ?? null,
-      expiryDate: row?.expiryDate ?? null,
-      daysUntilExpiry: row?.daysUntilExpiry ?? null,
-      validationStatus: row?.validationStatus ?? null
-    };
-  });
-
-  if (rows.length === 0) {
-    return {
-      analysisId: input.analysisId,
-      readinessScore: null,
-      level: "PENDENTE",
-      requiredCount: 0,
-      okCount: 0,
-      attentionCount: 0,
-      expiredCount: 0,
-      missingCount: 0,
-      missingCategories: [],
-      expiringCategories: [],
-      rows
-    };
-  }
-
-  const okCount = rows.filter((row) => row.status === "OK").length;
-  const attentionCount = rows.filter((row) => row.status === "ATENCAO").length;
-  const expiredCount = rows.filter((row) => row.status === "VENCIDO").length;
-  const missingCount = rows.filter((row) => row.status === "FALTANTE").length;
-  const weightedPoints = okCount + attentionCount * 0.5;
-  const readinessScore = Math.round((weightedPoints / rows.length) * 100);
-  const level: ReadinessLevel =
-    expiredCount > 0 || missingCount > 0
-      ? "CRITICO"
-      : attentionCount > 0
-        ? "ATENCAO"
-        : "OK";
-
-  return {
-    analysisId: input.analysisId,
-    readinessScore,
-    level,
-    requiredCount: rows.length,
-    okCount,
-    attentionCount,
-    expiredCount,
-    missingCount,
-    missingCategories: rows
-      .filter((row) => row.status === "FALTANTE")
-      .map((row) => row.categoryLabel),
-    expiringCategories: rows
-      .filter((row) => row.status === "ATENCAO")
-      .map((row) => row.categoryLabel),
-    rows
-  };
-}
-
 export async function getQualificationCenterSnapshot(input: {
   userId: string;
   category?: DocumentCategory | "ALL";
@@ -565,20 +408,8 @@ export async function getQualificationCenterSnapshot(input: {
       missing: checklistMissing
     }),
     checklist,
-    documents: filteredDocuments,
-    readinessByAnalysis: null
+    documents: filteredDocuments
   } satisfies QualificationCenterSnapshot;
-}
-
-export async function getQualificationReadinessByAnalysis(input: {
-  userId: string;
-  analysisId: string;
-}) {
-  const snapshot = await getQualificationCenterSnapshot({
-    userId: input.userId
-  });
-
-  return snapshot.readinessByAnalysis;
 }
 
 export async function updateQualificationDocumentOperationalData(input: {
