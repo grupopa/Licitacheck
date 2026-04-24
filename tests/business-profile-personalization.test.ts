@@ -66,6 +66,20 @@ describe("business profile personalization", () => {
     expect(hints).toContain("mouse");
   });
 
+  it("extracts richer commercial phrases from detailed CNAE descriptions", () => {
+    const hints = buildCnaeKeywordHints({
+      primaryCode: "4321500",
+      primaryDescription:
+        "Instalacao e manutencao eletrica predial, quadro de distribuicao eletrica e sistema de iluminacao publica",
+      secondaryCodes: [],
+      secondaryDescriptions: []
+    });
+
+    expect(hints).toContain("instalacao eletrica predial");
+    expect(hints).toContain("quadro de distribuicao eletrica");
+    expect(hints).toContain("iluminacao publica");
+  });
+
   it("uses a weekly default window for new CNPJ-based radar preferences", () => {
     const preferences = buildRadarPreferencesFromBusinessProfile({
       snapshot: createSnapshot()
@@ -98,7 +112,7 @@ describe("business profile personalization", () => {
       })
     });
 
-    expect((preferences.keywords ?? "").length).toBeLessThanOrEqual(220);
+    expect((preferences.keywords ?? "").length).toBeLessThanOrEqual(600);
     expect(preferences.keywords ?? "").toContain("segmento comercial 1");
   });
 
@@ -131,14 +145,14 @@ describe("business profile personalization", () => {
 
   it("truncates oversized manual onboarding keywords instead of rejecting the payload", () => {
     const parsed = radarPreferencesSchema.parse({
-      keywords: Array.from({ length: 80 }, (_, index) => `palavra-chave-${index + 1}`).join(", "),
+      keywords: Array.from({ length: 160 }, (_, index) => `palavra-chave-${index + 1}`).join(", "),
       ufs: ["MG"],
       modalities: ["Pregao Eletronico"],
       city: "Joao Pinheiro",
       daysBack: 7
     });
 
-    expect(parsed.keywords.length).toBeLessThanOrEqual(220);
+    expect(parsed.keywords.length).toBeLessThanOrEqual(600);
     expect(parsed.keywords.length).toBeGreaterThan(0);
     expect(parsed.city).toBe("Joao Pinheiro");
   });

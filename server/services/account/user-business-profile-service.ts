@@ -526,21 +526,22 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
     "atividades"
   ]);
   const keywordSet = new Set<string>();
+  const prioritized = new Set<string>();
 
   for (const term of extractCommercialDescriptionHints(input.primaryDescription, stopWords)) {
-    keywordSet.add(term);
+    prioritized.add(term);
   }
 
   for (const description of input.secondaryDescriptions) {
     for (const term of extractCommercialDescriptionHints(description, stopWords)) {
-      keywordSet.add(term);
+      prioritized.add(term);
     }
   }
 
   for (const term of resolveCnaeCommercialHints(input.primaryCode)) {
     const normalizedTerm = normalizeLooseText(term);
     if (normalizedTerm.length >= 4) {
-      keywordSet.add(normalizedTerm);
+      prioritized.add(normalizedTerm);
     }
   }
 
@@ -548,16 +549,26 @@ export function buildCnaeKeywordHints(input: CnaeHintsInput) {
     for (const term of resolveCnaeCommercialHints(secondaryCode)) {
       const normalizedTerm = normalizeLooseText(term);
       if (normalizedTerm.length >= 4) {
-        keywordSet.add(normalizedTerm);
+        prioritized.add(normalizedTerm);
       }
     }
+  }
+
+  for (const description of [input.primaryDescription, ...input.secondaryDescriptions]) {
+    for (const term of expandDescriptionIntoSearchPhrases(description, stopWords)) {
+      prioritized.add(term);
+    }
+  }
+
+  for (const term of prioritized) {
+    keywordSet.add(term);
   }
 
   if (keywordSet.size === 0) {
     return [] as string[];
   }
 
-  return [...keywordSet].slice(0, 36);
+  return [...keywordSet].slice(0, 80);
 }
 
 async function fetchFromBrasilApi(cnpj: string) {
@@ -790,6 +801,122 @@ function extractCommercialDescriptionHints(description: string | null, stopWords
   }
 
   return [...result].slice(0, 8);
+}
+
+function expandDescriptionIntoSearchPhrases(description: string | null, stopWords: Set<string>) {
+  const normalized = normalizeLooseText(description ?? "");
+  if (!normalized) {
+    return [] as string[];
+  }
+
+  const ignoredFragments = [
+    "outras atividades de servicos prestados principalmente as empresas nao especificadas anteriormente",
+    "outras atividades de servicos prestados principalmente as empresas",
+    "nao especificadas anteriormente"
+  ];
+
+  if (ignoredFragments.some((fragment) => normalized.includes(fragment))) {
+    return [] as string[];
+  }
+
+  const anchorWords = new Set([
+    "administrativo",
+    "almoxarifado",
+    "automacao",
+    "cabos",
+    "computador",
+    "conectividade",
+    "conservacao",
+    "controle",
+    "dados",
+    "desenvolvimento",
+    "distribuicao",
+    "eletrica",
+    "eletrico",
+    "engenharia",
+    "equipamentos",
+    "hidraulica",
+    "higienizacao",
+    "iluminacao",
+    "informatica",
+    "infraestrutura",
+    "instalacao",
+    "limpeza",
+    "locacao",
+    "manutencao",
+    "materiais",
+    "monitoramento",
+    "mouse",
+    "network",
+    "notebook",
+    "obras",
+    "perifericos",
+    "predial",
+    "projetos",
+    "quadro",
+    "redes",
+    "reparo",
+    "scanner",
+    "seguranca",
+    "servidor",
+    "software",
+    "suporte",
+    "sistemas",
+    "teclado",
+    "tecnico",
+    "telecom",
+    "veiculos",
+    "vigilancia"
+  ]);
+  const tokens = normalized
+    .split(" ")
+    .filter((token) => token.length >= 4 && !stopWords.has(token));
+
+  if (tokens.length === 0) {
+    return [] as string[];
+  }
+
+  const result = new Set<string>();
+  const joined = ` ${tokens.join(" ")} `;
+  const semanticExpansions: Array<[RegExp, string[]]> = [
+    [/\bmanutencao\b.*\beletric/, ["manutencao eletrica predial", "manutencao eletrica preventiva"]],
+    [/\binstalacao\b.*\beletric/, ["instalacao eletrica predial", "infraestrutura eletrica"]],
+    [/\biluminacao\b/, ["sistema de iluminacao", "iluminacao publica"]],
+    [/\bquadro\b.*\bdistribuicao\b/, ["quadro de distribuicao eletrica"]],
+    [/\binformatica\b/, ["equipamentos de informatica", "perifericos de informatica"]],
+    [/\bsoftware\b|\bsistemas\b/, ["implantacao de sistemas", "suporte de sistemas"]],
+    [/\blimpeza\b/, ["limpeza predial", "conservacao predial"]],
+    [/\bcontrole\b.*\bpragas\b/, ["controle de pragas", "desinsetizacao"]],
+    [/\bapoio\b.*\badministrativ/, ["apoio administrativo", "terceirizacao administrativa"]],
+    [/\bseguranca\b|\bvigilancia\b/, ["seguranca patrimonial", "monitoramento eletronico"]],
+    [/\btelecom\b|\bredes\b|\bconectividade\b/, ["infraestrutura de rede", "cabos e conectividade"]]
+  ];
+
+  for (const [pattern, expansions] of semanticExpansions) {
+    if (!pattern.test(joined)) {
+      continue;
+    }
+
+    for (const expansion of expansions) {
+      result.add(normalizeLooseText(expansion));
+    }
+  }
+
+  for (let size = 2; size <= 4; size += 1) {
+    for (let index = 0; index <= tokens.length - size; index += 1) {
+      const phraseTokens = tokens.slice(index, index + size);
+      if (!phraseTokens.some((token) => anchorWords.has(token))) {
+        continue;
+      }
+
+      const phrase = phraseTokens.join(" ").trim();
+      if (phrase.length >= 8) {
+        result.add(phrase);
+      }
+    }
+  }
+
+  return [...result].slice(0, 24);
 }
 
 function normalizeLooseText(value: string) {
