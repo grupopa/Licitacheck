@@ -107,7 +107,7 @@ function sourceLink(source: AutoFetchSource) {
   }
 
   if (source === "RECEITA_PGFN") {
-    return "https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/pj/Emitir";
+    return "https://www.gov.br/receitafederal/pt-br/servicos/certidoes/emitir-certidao";
   }
 
   if (source === "CNDT_TST") {

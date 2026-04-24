@@ -34,7 +34,7 @@ const certidoesLogger = logger.child({
 
 const DEFAULT_TIMEOUT_MS = 5_000;
 const FEDERAL_CERTIDAO_URL =
-  "https://solucoes.receita.fazenda.gov.br/Servicos/certidaointernet/pj/Emitir";
+  "https://www.gov.br/receitafederal/pt-br/servicos/certidoes/emitir-certidao";
 const CNDT_CERTIDAO_URL = "https://www.tst.jus.br/certidao1";
 const FGTS_CERTIDAO_URL = "https://consulta-crf.caixa.gov.br/";
 const FALENCIA_GENERIC_INSTRUCTION =
