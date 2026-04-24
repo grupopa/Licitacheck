@@ -3998,7 +3998,10 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
   const normalizedDaysBack = Number(input?.daysBack);
 
   return {
-    keywords: typeof input?.keywords === "string" ? input.keywords : "",
+    keywords:
+      typeof input?.keywords === "string"
+        ? input.keywords.trim().slice(0, 220)
+        : "",
     ufs: rawUfs
       .filter((value): value is string => typeof value === "string")
       .map((value) => value.trim().toUpperCase())
@@ -4009,7 +4012,10 @@ function normalizeRadarPreferences(input?: Partial<RadarPreferences> | null): Ra
       .map((value) => value.trim())
       .filter((value) => value.length >= 2 && value.length <= 120)
       .slice(0, 20),
-    city: typeof input?.city === "string" ? input.city : "",
+    city:
+      typeof input?.city === "string"
+        ? input.city.trim().slice(0, 120)
+        : "",
     daysBack:
       Number.isFinite(normalizedDaysBack) && normalizedDaysBack >= 1 && normalizedDaysBack <= 365
         ? Math.trunc(normalizedDaysBack)

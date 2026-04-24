@@ -84,14 +84,14 @@ const suggestedModalities = [
 
 function normalizePreferences(input: Partial<WizardPreferences> | null | undefined): WizardPreferences {
   return {
-    keywords: String(input?.keywords ?? "").trim(),
+    keywords: String(input?.keywords ?? "").trim().slice(0, 220),
     ufs: Array.isArray(input?.ufs)
       ? input.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean).slice(0, 27)
       : [],
     modalities: Array.isArray(input?.modalities)
       ? input.modalities.map((value) => value.trim()).filter(Boolean).slice(0, 20)
       : defaultModalities,
-    city: String(input?.city ?? "").trim(),
+    city: String(input?.city ?? "").trim().slice(0, 120),
     daysBack: Math.min(365, Math.max(1, Number(input?.daysBack ?? 7) || 7))
   };
 }
@@ -297,17 +297,18 @@ export function RadarTimeToValueWizard({
     setFeedback(null);
 
     try {
+      const requestPreferences = normalizePreferences(preferences);
       const saveResponse = await fetch("/api/radar/preferences", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          keywords: preferences.keywords,
-          ufs: preferences.ufs,
-          modalities: preferences.modalities,
-          city: preferences.city,
-          daysBack: preferences.daysBack
+          keywords: requestPreferences.keywords,
+          ufs: requestPreferences.ufs,
+          modalities: requestPreferences.modalities,
+          city: requestPreferences.city,
+          daysBack: requestPreferences.daysBack
         })
       });
       const savePayload = (await saveResponse.json().catch(() => null)) as
@@ -319,22 +320,25 @@ export function RadarTimeToValueWizard({
         return;
       }
 
+      const savedPreferences = normalizePreferences(savePayload?.preferences ?? requestPreferences);
+      setPreferences(savedPreferences);
+
       const queryParams = new URLSearchParams();
       queryParams.set("somenteAbertas", "1");
-      queryParams.set("daysBack", String(preferences.daysBack));
+      queryParams.set("daysBack", String(savedPreferences.daysBack));
       queryParams.set("page", "1");
       queryParams.set("pageSize", "30");
-      if (preferences.keywords.trim()) {
-        queryParams.set("query", preferences.keywords.trim());
+      if (savedPreferences.keywords.trim()) {
+        queryParams.set("query", savedPreferences.keywords.trim());
       }
 
-      if (preferences.city.trim()) {
-        queryParams.set("city", preferences.city.trim());
+      if (savedPreferences.city.trim()) {
+        queryParams.set("city", savedPreferences.city.trim());
       }
-      for (const uf of preferences.ufs) {
+      for (const uf of savedPreferences.ufs) {
         queryParams.append("uf", uf);
       }
-      for (const modality of preferences.modalities) {
+      for (const modality of savedPreferences.modalities) {
         queryParams.append("modality", modality);
       }
 
@@ -465,10 +469,12 @@ export function RadarTimeToValueWizard({
                 }
                 disabled={stepIndex < 1 || isSearching}
                 rows={4}
+                maxLength={220}
               />
               <p className="text-xs text-[#64748B]">
                 Edite livremente as palavras-chave. Separe por virgula para orientar melhor o Radar e o digest.
               </p>
+              <p className="text-[11px] text-[#94A3B8]">{preferences.keywords.length}/220 caracteres</p>
             </div>
 
             <div className="space-y-2">

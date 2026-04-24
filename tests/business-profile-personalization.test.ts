@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { radarSearchSchema } from "@/lib/validators";
+import { radarPreferencesSchema, radarSearchSchema } from "@/lib/validators";
 import {
   buildCnaeKeywordHints,
   buildUserCommercialProfileFromSnapshot
@@ -127,6 +127,20 @@ describe("business profile personalization", () => {
     });
 
     expect(search.query).toBe(preferences.keywords);
+  });
+
+  it("truncates oversized manual onboarding keywords instead of rejecting the payload", () => {
+    const parsed = radarPreferencesSchema.parse({
+      keywords: Array.from({ length: 80 }, (_, index) => `palavra-chave-${index + 1}`).join(", "),
+      ufs: ["MG"],
+      modalities: ["Pregao Eletronico"],
+      city: "Joao Pinheiro",
+      daysBack: 7
+    });
+
+    expect(parsed.keywords.length).toBeLessThanOrEqual(220);
+    expect(parsed.keywords.length).toBeGreaterThan(0);
+    expect(parsed.city).toBe("Joao Pinheiro");
   });
 
   it("builds an adaptive commercial decision profile from business profile data", () => {

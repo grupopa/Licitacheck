@@ -684,7 +684,16 @@ export const radarSearchSchema = z.object({
 });
 
 export const radarPreferencesSchema = z.object({
-  keywords: z.string().trim().max(220).optional().or(z.literal("")),
+  keywords: z.preprocess(
+    (value) => {
+      if (typeof value !== "string") {
+        return "";
+      }
+
+      return value.trim().slice(0, 220);
+    },
+    z.string().max(220)
+  ),
   ufs: z
     .array(
       z
@@ -695,7 +704,16 @@ export const radarPreferencesSchema = z.object({
     )
     .max(27),
   modalities: z.array(z.string().trim().min(2).max(120)).max(20),
-  city: z.string().trim().max(120).optional().or(z.literal("")),
+  city: z.preprocess(
+    (value) => {
+      if (typeof value !== "string") {
+        return "";
+      }
+
+      return value.trim().slice(0, 120);
+    },
+    z.string().max(120)
+  ),
   daysBack: z.coerce.number().int().min(1).max(365).default(7)
 });
 
