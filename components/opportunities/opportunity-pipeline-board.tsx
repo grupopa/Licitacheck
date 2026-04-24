@@ -4,7 +4,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Check, FileText, GripVertical, X } from "lucide-react";
+import { Check, FileText, GripVertical, Loader2, X } from "lucide-react";
 
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -39,6 +39,7 @@ export type OpportunityPipelineBoardItem = {
     estimatedTotalValueCents: number | null;
     executiveStatus: ExecutiveStatusValue;
   } | null;
+  isProcessing?: boolean;
 };
 
 type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
@@ -450,11 +451,22 @@ function PipelineOpportunityCard({
             </span>
           ) : null}
           {showInternalStatus ? <StatusBadge status={analysis.status} /> : null}
+          {analysis.isProcessing ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-1 text-[11px] font-semibold text-[#1D4ED8]">
+              <Loader2 className="h-3 w-3 animate-spin" />
+              Dados em analise
+            </span>
+          ) : null}
         </div>
 
         <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{displayTitle}</p>
         {objectPreview ? (
           <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#475467]">{objectPreview}</p>
+        ) : null}
+        {analysis.isProcessing ? (
+          <p className="mt-2 rounded-lg border border-[#DBEAFE] bg-[#F8FBFF] px-2.5 py-2 text-[11px] font-medium text-[#1D4ED8]">
+            Os dados do edital ainda estao sendo analisados. A analise completa aparecera automaticamente quando terminar.
+          </p>
         ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9CA3AF]">
           <span className="line-clamp-1">{analysis.agency}</span>
