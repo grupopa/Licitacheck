@@ -144,18 +144,6 @@ function statusBadgeTone(status: string) {
   return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
 }
 
-function autoFetchBadgeTone(status: AutoFetchCategoryStatus) {
-  if (status === "FOUND") {
-    return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
-  }
-
-  if (status === "UNAVAILABLE") {
-    return "border-[#CBD5E1] bg-[#F8FAFC] text-[#475467] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]";
-  }
-
-  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200";
-}
-
 function certidaoStatusBadgeTone(status: CertidaoResult["status"]) {
   if (status === "OK") {
     return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
@@ -735,37 +723,16 @@ export function QualificationCenter({
             </div>
           </div>
 
-          <div className="mt-4 grid gap-3 lg:grid-cols-2">
-            {autoFetchResult.categories.map((item) => (
-              <article
-                key={item.category}
-                className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 dark:border-[#1E2A44] dark:bg-[#111C31]"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-[#E2E8F0]">
-                    {item.categoryLabel}
-                  </p>
-                  <span
-                    className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] ${autoFetchBadgeTone(item.status)}`}
-                  >
-                    {item.status === "FOUND" ? "Encontrado" : "Precisa upload"}
-                  </span>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground dark:text-[#94A3B8]">
-                  Fonte: {item.source} | {item.summary}
-                </p>
-                {item.referenceUrl ? (
-                  <a
-                    href={item.referenceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mt-2 inline-flex text-xs font-semibold text-[#1D4ED8] hover:underline"
-                  >
-                    Abrir fonte oficial
-                  </a>
-                ) : null}
-              </article>
-            ))}
+          <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-white px-4 py-3 dark:border-[#1E2A44] dark:bg-[#111C31]">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+              Resumo operacional
+            </p>
+            <p className="mt-2 text-sm text-[#334155] dark:text-[#CBD5E1]">
+              {autoFetchResult.categories.filter((item) => item.status === "FOUND").length} categoria(s)
+              localizada(s) automaticamente e{" "}
+              {autoFetchResult.categories.filter((item) => item.status !== "FOUND").length} ainda
+              dependente(s) de emissao assistida ou upload manual.
+            </p>
           </div>
 
           <div className="mt-4 rounded-xl border border-[#E5E7EB] bg-white px-4 py-4 dark:border-[#1E2A44] dark:bg-[#111C31]">
