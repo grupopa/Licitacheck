@@ -26,6 +26,7 @@ function toNotificationItem(record: {
   title: string;
   message: string;
   linkUrl: string | null;
+  metadata: Prisma.JsonValue | null;
   readAt: Date | null;
   createdAt: Date;
 }): UserNotificationItem {
@@ -35,6 +36,10 @@ function toNotificationItem(record: {
     title: record.title,
     message: record.message,
     linkUrl: record.linkUrl,
+    metadata:
+      record.metadata && typeof record.metadata === "object" && !Array.isArray(record.metadata)
+        ? (record.metadata as Record<string, unknown>)
+        : null,
     readAt: record.readAt ? record.readAt.toISOString() : null,
     createdAt: record.createdAt.toISOString()
   };
@@ -83,6 +88,7 @@ export async function listUserNotifications(input: {
           title: true,
           message: true,
           linkUrl: true,
+          metadata: true,
           readAt: true,
           createdAt: true
         }

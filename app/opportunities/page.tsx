@@ -30,6 +30,7 @@ export default async function OpportunitiesPage() {
   const pendingReview = analyses.filter(
     (a) => a.status === "PENDING_REVIEW"
   ).length;
+  const processingCount = analyses.filter((analysis) => !analysis.opportunityAssessment).length;
 
   const boardItems = analyses.map((analysis) => ({
     id: analysis.id,
@@ -46,7 +47,8 @@ export default async function OpportunitiesPage() {
       estimatedTotalValueCents:
         analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
       executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
-    }
+    },
+    isProcessing: !analysis.opportunityAssessment
   }));
 
   return (
@@ -63,6 +65,13 @@ export default async function OpportunitiesPage() {
           value={String(pendingReview)}
           hint="Itens aguardando decisão"
           tone={pendingReview > 0 ? "warning" : "neutral"}
+        />
+
+        <MetricCard
+          label="Processando"
+          value={String(processingCount)}
+          hint="Editais com dados ainda em análise"
+          tone={processingCount > 0 ? "info" : "neutral"}
         />
 
         <MetricCard

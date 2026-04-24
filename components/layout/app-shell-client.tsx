@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { NotificationPopupHost } from "@/components/layout/notification-popup-host";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { WorkspaceVisualEditor } from "@/components/layout/workspace-visual-editor";
 import { AdminControlShell } from "@/components/admin/admin-control-shell";
@@ -161,6 +162,7 @@ export function AppShellClient({
           <main className="flex-1 overflow-x-hidden bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.06),transparent_34rem)] print:p-0">
             {children}
           </main>
+          <NotificationPopupHost />
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
         </div>
       </div>

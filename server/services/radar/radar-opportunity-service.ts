@@ -48,6 +48,7 @@ import {
   type PncpAttachmentCollection,
   type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
+import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 
 const radarLogger = logger.child({
   scope: "radar-opportunity-service"
@@ -2873,10 +2874,10 @@ function buildPreliminaryOpportunityDecision(input: {
   const commercialScore = Math.max(35, Math.min(92, Math.round(score)));
   const executiveStatus =
     commercialScore >= 72
-      ? "PRIORIZAR"
+      ? ("PRIORIZAR" as const)
       : commercialScore >= 52
-        ? "ENTRAR_COM_CAUTELA"
-        : "NAO_PRIORIZAR";
+        ? ("ENTRAR_COM_CAUTELA" as const)
+        : ("NAO_PRIORIZAR" as const);
   const provenance = buildPncpFieldProvenance(input);
   const itemSummary = itemSnapshots.slice(0, 12).map((item) => ({
     itemLabel: item.itemNumber != null ? `Item ${item.itemNumber}` : "Item PNCP",
@@ -2904,7 +2905,7 @@ function buildPreliminaryOpportunityDecision(input: {
       `Modalidade: ${input.detail.modalidadeNome ?? "Não informada"}.`,
       `Situação: ${input.detail.situacaoCompraNome ?? "Não informada"}.`
     ].join(" "),
-    competitionLevel: "MANUAL_REVIEW",
+    competitionLevel: "MANUAL_REVIEW" as const,
     competitionSummary:
       "Concorrência ainda depende de validação documental e histórico; a triagem inicial usa metadados oficiais do PNCP.",
     commercialRecommendation:
@@ -3016,6 +3017,47 @@ async function persistPreliminaryPncpAnalysis(input: {
   });
 }
 
+async function primeRadarOpportunityInBackground(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePncp: string;
+  detail: PncpPurchaseDetail;
+  files: PncpFileReference[];
+  items: PncpPurchaseItem[];
+  sessionDate: string;
+  prefetched: RadarPrefetchEntry | null;
+}) {
+  try {
+    await persistPreliminaryPncpAnalysis({
+      analysisId: input.analysisId,
+      detail: input.detail,
+      files: input.files,
+      items: input.items,
+      sessionDate: input.sessionDate
+    });
+
+    await refreshReport(input.userId, input.analysisId, {
+      aiMode: "DEFAULT",
+      requireAiInsight: false
+    });
+
+    await processRadarImportDocumentsInBackground({
+      userId: input.userId,
+      analysisId: input.analysisId,
+      numeroControlePncp: input.numeroControlePncp,
+      files: input.files,
+      prefetched: input.prefetched,
+      skipSourceUrls: []
+    });
+  } catch (error) {
+    radarLogger.error("Radar opportunity priming failed.", {
+      analysisId: input.analysisId,
+      numeroControlePncp: input.numeroControlePncp,
+      error
+    });
+  }
+}
+
 export async function importRadarOpportunity(input: {
   userId: string;
   numeroControlePncp: string;
@@ -3110,29 +3152,19 @@ export async function importRadarOpportunity(input: {
     sourceReferences
   });
 
-  await persistPreliminaryPncpAnalysis({
-    analysisId: analysis.id,
-    detail,
-    files,
-    items,
-    sessionDate
-  });
-  await refreshReport(input.userId, analysis.id, {
-    aiMode: "DEFAULT",
-    requireAiInsight: false
-  });
-
-  void processRadarImportDocumentsInBackground({
+  void primeRadarOpportunityInBackground({
     userId: input.userId,
     analysisId: analysis.id,
     numeroControlePncp: control,
+    detail,
     files,
+    items,
+    sessionDate,
     prefetched,
-    skipSourceUrls: []
   });
 
   warnings.push(
-    "Pré-análise pronta com base nos dados do PNCP. Validação do edital em andamento."
+    "Licitacao enviada para analise. O PNCP foi vinculado e o processamento documental continua em segundo plano."
   );
 
   return {
@@ -3140,7 +3172,7 @@ export async function importRadarOpportunity(input: {
     importedFiles: 0,
     warnings: [...new Set(warnings)],
     pncpUrl: buildPncpOpportunityUrl(control),
-    asyncProcessing: false
+    asyncProcessing: true
   };
 }
 
@@ -3459,6 +3491,19 @@ async function processRadarImportDocumentsInBackground(input: {
       numeroControlePncp: input.numeroControlePncp,
       importedFiles,
       warnings: [...new Set(warnings)]
+    });
+
+    await createUserNotification({
+      userId: input.userId,
+      type: "ANALYSIS_UPDATED",
+      title: "Analise do edital concluida",
+      message: "A leitura do edital terminou. Clique para abrir a analise completa no pipeline.",
+      linkUrl: `/opportunities/${input.analysisId}`,
+      metadata: {
+        popup: "analysis-ready",
+        analysisId: input.analysisId,
+        numeroControlePncp: input.numeroControlePncp
+      }
     });
   } catch (error) {
     await markRadarEnrichmentFailed(input.analysisId, "analysis_stage:failed_enrichment");
