@@ -1,11 +1,6 @@
 import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import {
-  MetricCard,
-  SectionCard,
-  WorkspacePage
-} from "@/components/workspace/ops-components";
-import { normalizeOpportunityPipelineStage } from "@/lib/opportunity-pipeline";
+import { SectionCard, WorkspacePage } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 import { listOpportunityPipelineManualCards } from "@/server/services/opportunity/opportunity-pipeline-manual-card-service";
@@ -25,19 +20,6 @@ export default async function OpportunitiesPage() {
   if (analyses === undefined) {
     return <DatabaseUnavailableState />;
   }
-
-  const total = analyses.length;
-
-  const highRisk = analyses.filter((a) => a.overallRisk === "HIGH").length;
-
-  const approved = analyses.filter(
-    (a) => normalizeOpportunityPipelineStage(a.opportunityPipelineStage) === "APROVADA"
-  ).length;
-
-  const pendingReview = analyses.filter(
-    (a) => a.status === "PENDING_REVIEW"
-  ).length;
-  const processingCount = analyses.filter((analysis) => !analysis.opportunityAssessment).length;
 
   const boardItems = analyses.map((analysis) => ({
     id: analysis.id,
@@ -60,45 +42,9 @@ export default async function OpportunitiesPage() {
 
   return (
     <WorkspacePage>
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          label="Pipeline total"
-          value={String(total)}
-          hint="Licitacoes em analise"
-        />
-
-        <MetricCard
-          label="Ação necessária"
-          value={String(pendingReview)}
-          hint="Itens aguardando decisão"
-          tone={pendingReview > 0 ? "warning" : "neutral"}
-        />
-
-        <MetricCard
-          label="Processando"
-          value={String(processingCount)}
-          hint="Editais com dados ainda em análise"
-          tone={processingCount > 0 ? "info" : "neutral"}
-        />
-
-        <MetricCard
-          label="Risco alto"
-          value={String(highRisk)}
-          hint="Evitar ou revisar"
-          tone={highRisk > 0 ? "danger" : "neutral"}
-        />
-
-        <MetricCard
-          label="Boas licitacoes"
-          value={String(approved)}
-          hint="Prontas para avançar"
-          tone={approved > 0 ? "success" : "neutral"}
-        />
-      </div>
-
       <SectionCard
-        title="Fluxo de decisão"
-        subtitle="Os cards mais relevantes sobem automaticamente; arraste conforme sua decisão evolui."
+        title="Kanban"
+        subtitle="Organize suas licitações e cards manuais do seu jeito."
       >
         <OpportunityPipelineWorkspace initialItems={boardItems} initialManualCards={manualCards} />
       </SectionCard>
