@@ -9,9 +9,16 @@ import { normalizeSearchText } from "@/lib/text";
 import { prisma } from "@/server/db";
 import { qualificationTrackedCategories, type QualificationDocumentRow } from "@/server/services/compliance/qualification-center-service";
 import { parseDocumentOperationalMetadata, type QualificationValidationStatus } from "@/server/services/compliance/document-operational-metadata";
+import { hasMeaningfulExtractedText } from "@/server/services/extraction/pdf-text-extractor";
 
 type ChecklistStatus = "OK" | "ATENCAO" | "VENCIDO" | "FALTANTE";
 type ReadinessLevel = "OK" | "ATENCAO" | "CRITICO" | "PENDENTE";
+
+type RequirementRuleMatch = (typeof REQUIREMENT_RULES)[number];
+
+type ReadinessDocument = QualificationDocumentRow & {
+  extractedText: string | null;
+};
 
 export type QualificationReadinessRow = {
   category: DocumentCategory;
@@ -57,6 +64,10 @@ function resolveDocumentStatus(input: {
   }
 
   if (input.validationStatus === "REJEITADO") {
+    return "ATENCAO";
+  }
+
+  if (input.validationStatus !== "VALIDADO") {
     return "ATENCAO";
   }
 
@@ -110,7 +121,7 @@ function resolveRequiredCategories(requirements: Array<{
   return [...categorySet];
 }
 
-function resolveReadinessStatus(row: QualificationDocumentRow | null): ChecklistStatus {
+function resolveReadinessStatus(row: ReadinessDocument | null): ChecklistStatus {
   if (!row) {
     return "FALTANTE";
   }
@@ -118,22 +129,146 @@ function resolveReadinessStatus(row: QualificationDocumentRow | null): Checklist
   return row.status;
 }
 
+function isExpiredDate(value: string | null, now: Date) {
+  if (!value) {
+    return false;
+  }
+
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && parsed.getTime() < now.getTime();
+}
+
+function choosePreferredDocument(current: ReadinessDocument | undefined, candidate: ReadinessDocument) {
+  if (!current) {
+    return candidate;
+  }
+
+  const validationWeight = (value: QualificationValidationStatus) =>
+    value === "VALIDADO" ? 3 : value === "PENDENTE" ? 2 : 1;
+
+  const currentValidationWeight = validationWeight(current.validationStatus);
+  const candidateValidationWeight = validationWeight(candidate.validationStatus);
+  if (candidateValidationWeight !== currentValidationWeight) {
+    return candidateValidationWeight > currentValidationWeight ? candidate : current;
+  }
+
+  const currentExpired = isExpiredDate(current.expiryDate, new Date());
+  const candidateExpired = isExpiredDate(candidate.expiryDate, new Date());
+  if (currentExpired !== candidateExpired) {
+    return candidateExpired ? current : candidate;
+  }
+
+  const currentHasText = hasMeaningfulExtractedText(current.extractedText ?? "");
+  const candidateHasText = hasMeaningfulExtractedText(candidate.extractedText ?? "");
+  if (currentHasText !== candidateHasText) {
+    return candidateHasText ? candidate : current;
+  }
+
+  const currentExpiry = current.expiryDate ? new Date(current.expiryDate).getTime() : -1;
+  const candidateExpiry = candidate.expiryDate ? new Date(candidate.expiryDate).getTime() : -1;
+  if (candidateExpiry !== currentExpiry) {
+    return candidateExpiry > currentExpiry ? candidate : current;
+  }
+
+  return new Date(candidate.uploadedAt).getTime() > new Date(current.uploadedAt).getTime()
+    ? candidate
+    : current;
+}
+
+function matchRulesForCategory(
+  category: DocumentCategory,
+  requirements: Array<{
+    category: keyof typeof FALLBACK_DOCUMENT_CATEGORIES_BY_REQUIREMENT;
+    title: string;
+    description: string;
+  }>
+) {
+  const matchedRules: RequirementRuleMatch[] = [];
+
+  for (const requirement of requirements) {
+    const normalizedRequirement = normalizeSearchText(
+      `${requirement.title} ${requirement.description}`
+    );
+
+    for (const rule of REQUIREMENT_RULES) {
+      if (!rule.expectedCategories.includes(category)) {
+        continue;
+      }
+
+      const hasMatch = rule.editalSignals.some((signal) =>
+        normalizedRequirement.includes(normalizeSearchText(signal))
+      );
+
+      if (hasMatch && !matchedRules.some((item) => item.key === rule.key)) {
+        matchedRules.push(rule);
+      }
+    }
+  }
+
+  return matchedRules;
+}
+
+function resolveRequirementSpecificAttention(input: {
+  row: ReadinessDocument | null;
+  rules: RequirementRuleMatch[];
+}) {
+  if (!input.row || input.rules.length === 0) {
+    return null;
+  }
+
+  const normalizedDocument = normalizeSearchText(
+    `${input.row.originalName} ${input.row.extractedText ?? ""}`
+  );
+  if (!hasMeaningfulExtractedText(normalizedDocument)) {
+    return "Documento sem texto extraído suficiente para confirmar o conteúdo exigido.";
+  }
+
+  const requiredSignals = [...new Set(input.rules.flatMap((rule) => rule.documentSignals))];
+  if (requiredSignals.length === 0) {
+    return null;
+  }
+
+  const hasSpecificSignal = requiredSignals.some((signal) =>
+    normalizedDocument.includes(normalizeSearchText(signal))
+  );
+
+  if (!hasSpecificSignal) {
+    return "Documento encontrado na categoria, mas sem sinais textuais suficientes do requisito do edital.";
+  }
+
+  return null;
+}
+
 function buildReadinessSummary(input: {
   analysisId: string;
   requiredCategories: DocumentCategory[];
-  documentsByCategory: Map<DocumentCategory, QualificationDocumentRow>;
+  documentsByCategory: Map<DocumentCategory, ReadinessDocument>;
+  requirements: Array<{
+    category: keyof typeof FALLBACK_DOCUMENT_CATEGORIES_BY_REQUIREMENT;
+    title: string;
+    description: string;
+  }>;
 }): QualificationReadinessSummary {
   const rows: QualificationReadinessRow[] = input.requiredCategories.map((category) => {
     const row = input.documentsByCategory.get(category) ?? null;
-    const status = resolveReadinessStatus(row);
+    const matchedRules = matchRulesForCategory(category, input.requirements);
+    const ruleAttention = resolveRequirementSpecificAttention({
+      row,
+      rules: matchedRules
+    });
+    const baseStatus = resolveReadinessStatus(row);
+    const status = baseStatus === "OK" && ruleAttention ? "ATENCAO" : baseStatus;
     const reason =
       status === "FALTANTE"
         ? "Documento obrigatorio ausente para este edital."
         : status === "VENCIDO"
-          ? "Documento localizado, mas vencido."
+          ? "Documento localizado, mas vencido para a janela da disputa."
           : status === "ATENCAO"
-            ? "Documento localizado com atencao operacional."
-            : "Documento apto para a janela atual.";
+            ? ruleAttention ??
+              (row?.validationStatus !== "VALIDADO"
+                ? "Documento localizado, mas ainda nao validado manualmente."
+                : "Documento localizado com atencao operacional.")
+            : "Documento validado e com sinais aderentes ao requisito do edital.";
 
     return {
       category,
@@ -233,6 +368,7 @@ export async function getQualificationReadinessByAnalysis(input: {
         id: true,
         category: true,
         originalName: true,
+        extractedText: true,
         issueDate: true,
         expiryDate: true,
         uploadedAt: true,
@@ -246,6 +382,12 @@ export async function getQualificationReadinessByAnalysis(input: {
   if (!analysis) {
     return null;
   }
+
+  const requirements = analysis.extractedRequirements.map((requirement) => ({
+    category: requirement.category,
+    title: requirement.title,
+    description: requirement.description
+  }));
 
   const documents = documentRows.map((row) => {
     const metadata = parseDocumentOperationalMetadata(row.notes);
@@ -262,6 +404,7 @@ export async function getQualificationReadinessByAnalysis(input: {
       category: row.category,
       categoryLabel: DOCUMENT_CATEGORY_LABELS[row.category] ?? row.category,
       originalName: row.originalName,
+      extractedText: row.extractedText,
       issueDate: toIso(row.issueDate),
       expiryDate: toIso(row.expiryDate),
       uploadedAt: row.uploadedAt.toISOString(),
@@ -270,27 +413,23 @@ export async function getQualificationReadinessByAnalysis(input: {
       validationStatus,
       internalNote: row.internalNote,
       notes: metadata.cleanedNotes
-    } satisfies QualificationDocumentRow;
+    } satisfies ReadinessDocument;
   });
 
-  const documentsByCategory = new Map<DocumentCategory, QualificationDocumentRow>();
+  const documentsByCategory = new Map<DocumentCategory, ReadinessDocument>();
   for (const row of documents) {
-    if (!documentsByCategory.has(row.category)) {
-      documentsByCategory.set(row.category, row);
-    }
+    documentsByCategory.set(
+      row.category,
+      choosePreferredDocument(documentsByCategory.get(row.category), row)
+    );
   }
 
-  const requiredCategories = resolveRequiredCategories(
-    analysis.extractedRequirements.map((requirement) => ({
-      category: requirement.category,
-      title: requirement.title,
-      description: requirement.description
-    }))
-  );
+  const requiredCategories = resolveRequiredCategories(requirements);
 
   return buildReadinessSummary({
     analysisId: analysis.id,
     requiredCategories,
-    documentsByCategory
+    documentsByCategory,
+    requirements
   });
 }
