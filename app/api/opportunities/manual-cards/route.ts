@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       userId: user.id,
       title: payload.title,
       description: payload.description || null,
-      stage: payload.stage
+      columnId: payload.columnId
     });
 
     revalidatePath("/dashboard");
