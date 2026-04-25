@@ -155,9 +155,7 @@ function pncpMetadata(analysis: AnalysisDetailView) {
       formatPncpDate(readString(normalized, "dataInicioProposta") ?? readString(raw, "dataAberturaProposta")),
     proposalDeadline:
       formatPncpDate(readString(normalized, "dataLimiteProposta") ?? readString(raw, "dataEncerramentoProposta")),
-    session:
-      formatPncpDate(readString(normalized, "dataSessao")) ??
-      formatPncpDate(readString(raw, "dataAberturaProposta") ?? readString(raw, "dataEncerramentoProposta")),
+    session: formatPncpDate(readString(normalized, "dataSessao") ?? readString(raw, "dataSessao")),
     estimatedValue: formatPncpCurrency(valueReais),
     status: readString(normalized, "situacao") ?? readString(raw, "situacaoCompraNome"),
     priceRegistry:
@@ -235,7 +233,7 @@ function trustExplanation(
   pncpValue?: string | null
 ) {
   if (pncpValue) {
-    return "Fonte oficial: PNCP. O edital será usado apenas para validar e enriquecer este dado.";
+    return "Fonte primária: PNCP. Se esse campo vier ausente no PNCP, usamos o edital como fallback.";
   }
 
   if (field?.status === "ambiguous") {

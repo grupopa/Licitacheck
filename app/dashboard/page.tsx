@@ -1,182 +1,48 @@
-import type { Route } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import {
-  CheckCircle2,
-  AlertTriangle
-} from "lucide-react";
-
+import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
-import { EmptyState } from "@/components/shared/empty-state";
-import { StatusBadge } from "@/components/shared/status-badge";
-import {
-  MetricCard,
-  SectionCard,
-  WorkspacePage
-} from "@/components/workspace/ops-components";
-import { Button } from "@/components/ui/button";
-import { getAnalysisDetailPath } from "@/lib/analysis";
-import { formatDateTime } from "@/lib/format";
+import { WorkspacePage } from "@/components/workspace/ops-components";
 import { requireCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
-import {
-  getDashboardSnapshot,
-  listOpportunityAnalyses
-} from "@/server/services/analysis-service";
+import { listOpportunityAnalyses } from "@/server/services/analysis-service";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const user = await requireCurrentUser();
   const preferredEntryPath = await resolveAuthenticatedAppEntryPath(user.id);
+
   if (preferredEntryPath !== "/dashboard") {
     redirect(preferredEntryPath);
   }
-  const [snapshot, opportunityAnalyses] = await Promise.all([
-    getDashboardSnapshot(user.id).catch(() => null),
-    listOpportunityAnalyses(user.id).catch(() => null)
-  ]);
 
-  if (!snapshot || !opportunityAnalyses) {
+  const analyses = await listOpportunityAnalyses(user.id).catch(() => undefined);
+
+  if (analyses === undefined) {
     return <DatabaseUnavailableState />;
   }
 
-  const pendingAnalyses = snapshot.pendingReviews;
-  const highRiskItems = opportunityAnalyses.filter((a) => a.overallRisk === "HIGH").length;
-
-  const actionQueue = opportunityAnalyses
-    .filter(
-      (a) =>
-        a.status === "PENDING_REVIEW" ||
-        a.overallRisk === "HIGH" ||
-        a.opportunityAssessment?.executiveStatus == null
-    )
-    .slice(0, 6);
+  const boardItems = analyses.map((analysis) => ({
+    id: analysis.id,
+    caseName: analysis.caseName,
+    editalNumber: analysis.editalNumber,
+    agency: analysis.agency,
+    procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
+    sessionDate: analysis.sessionDate.toISOString(),
+    status: analysis.status,
+    overallRisk: analysis.overallRisk,
+    opportunityPipelineStage: analysis.opportunityPipelineStage,
+    opportunityAssessment: {
+      commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
+      estimatedTotalValueCents:
+        analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
+      executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
+    },
+    isProcessing: !analysis.opportunityAssessment
+  }));
 
   return (
-    <WorkspacePage>
-      <div className="grid gap-4 md:grid-cols-3">
-        <MetricCard
-          label="Decisoes pendentes"
-          value={String(pendingAnalyses)}
-          hint="Itens aguardando decisão"
-          tone={pendingAnalyses > 0 ? "warning" : "neutral"}
-        />
-        <MetricCard
-          label="Risco elevado"
-          value={String(highRiskItems)}
-          hint="Evitar ou revisar antes"
-          tone={highRiskItems > 0 ? "danger" : "neutral"}
-        />
-        <MetricCard
-          label="Total analisado"
-          value={String(snapshot.totalAnalyses)}
-          hint="Base consolidada para a fila de decisão"
-          tone="info"
-        />
-      </div>
-
-      <SectionCard
-        title="Fila de decisão"
-        subtitle="O que você precisa decidir agora."
-        actions={
-          <Button asChild variant="outline" size="sm">
-            <Link href="/opportunities">Ver pipeline</Link>
-          </Button>
-        }
-      >
-        {actionQueue.length === 0 ? (
-          <EmptyState
-            icon={CheckCircle2}
-            title="Tudo sob controle"
-            description="Nenhuma decisão urgente no momento."
-          />
-        ) : (
-          <div className="space-y-3">
-            {actionQueue.map((analysis) => (
-              <Link
-                key={analysis.id}
-                href={`/opportunities/${analysis.id}` as Route}
-                className="interactive-card block"
-              >
-                <div className="flex justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-foreground">{analysis.caseName}</p>
-
-                    <p className="text-sm text-muted-foreground">{analysis.agency}</p>
-
-                    <p className="text-xs text-muted-foreground">
-                      Sessão {formatDateTime(analysis.sessionDate)}
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col items-end gap-2">
-                    <StatusBadge status={analysis.status} />
-                    <StatusBadge status={normalizeRiskStatus(analysis.overallRisk)} />
-                  </div>
-                </div>
-
-                {analysis.overallRisk === "HIGH" ? (
-                  <div className="mt-3 flex items-center gap-2 text-xs text-[#DC2626]">
-                    <AlertTriangle className="h-4 w-4" />
-                    Alto risco identificado
-                  </div>
-                ) : null}
-              </Link>
-            ))}
-          </div>
-        )}
-      </SectionCard>
-
-      <SectionCard
-        title="Retomar rapido"
-        subtitle="Casos recentes ou fluxo recomendado para continuar sem perder tempo."
-      >
-        {snapshot.recentAnalyses.length === 0 ? (
-          <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="subtle-card bg-card">
-              <p className="text-sm font-semibold text-foreground">
-                Comece pelo radar e leve para o pipeline apenas o que merece decisao.
-              </p>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Assim que novos casos forem trabalhados, eles aparecerao aqui para retomada rapida.
-              </p>
-            </div>
-            <div className="flex items-center">
-              <Button asChild variant="outline">
-                <Link href="/radar">Abrir radar</Link>
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {snapshot.recentAnalyses.slice(0, 4).map((analysis) => (
-              <Link
-                key={analysis.id}
-                href={getAnalysisDetailPath(analysis.kind, analysis.id) as Route}
-                className="interactive-card block p-3"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">
-                      {analysis.caseName}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{analysis.agency}</p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateTime(analysis.sessionDate)}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+    <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
+      <OpportunityPipelineWorkspace initialItems={boardItems} />
     </WorkspacePage>
   );
-}
-
-function normalizeRiskStatus(value: string) {
-  if (value === "LOW") return "LOW";
-  if (value === "HIGH") return "HIGH";
-  return "MEDIUM";
 }

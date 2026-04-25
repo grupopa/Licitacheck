@@ -9,20 +9,23 @@ import {
   ArrowRight,
   ArrowUpDown,
   Banknote,
+  Bell,
   Building2,
-  CalendarClock,
   CircleAlert,
+  Download,
+  FilePlus2,
   FileText,
   Filter,
-  Gauge,
   LayoutGrid,
   ListFilter,
   Loader2,
   Search,
+  SearchCheck,
   ShieldAlert,
   Star,
   Target,
   TrendingUp,
+  Users,
   X
 } from "lucide-react";
 
@@ -64,7 +67,7 @@ type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportun
   stage: OpportunityPipelineStage;
 };
 
-type DecisionStageId = "TRIAGEM" | "ANALISE" | "DECISAO" | "PARTICIPANDO" | "GANHAS";
+type DecisionStageId = "ANALISE" | "DECISAO" | "PARTICIPANDO" | "GANHAS";
 
 type IntelligencePayload = {
   ok: true;
@@ -80,18 +83,10 @@ const DECISION_STAGES: Array<{
   surface: string;
 }> = [
   {
-    id: "TRIAGEM",
-    title: "Triagem",
-    subtitle: "Análise inicial",
-    stageNumber: "1.",
-    accent: "from-blue-500/22 via-blue-500/8 to-transparent",
-    surface: "border-blue-400/20 bg-blue-500/[0.06]"
-  },
-  {
     id: "ANALISE",
     title: "Análise",
     subtitle: "Estudo detalhado",
-    stageNumber: "2.",
+    stageNumber: "1.",
     accent: "from-amber-400/22 via-amber-400/8 to-transparent",
     surface: "border-amber-400/20 bg-amber-400/[0.06]"
   },
@@ -99,7 +94,7 @@ const DECISION_STAGES: Array<{
     id: "DECISAO",
     title: "Decisão",
     subtitle: "Decisão estratégica",
-    stageNumber: "3.",
+    stageNumber: "2.",
     accent: "from-emerald-400/22 via-emerald-400/8 to-transparent",
     surface: "border-emerald-400/20 bg-emerald-400/[0.06]"
   },
@@ -107,7 +102,7 @@ const DECISION_STAGES: Array<{
     id: "PARTICIPANDO",
     title: "Participando",
     subtitle: "Disputa ativa",
-    stageNumber: "4.",
+    stageNumber: "3.",
     accent: "from-violet-400/22 via-violet-400/8 to-transparent",
     surface: "border-violet-400/20 bg-violet-400/[0.06]"
   },
@@ -115,7 +110,7 @@ const DECISION_STAGES: Array<{
     id: "GANHAS",
     title: "Ganhas",
     subtitle: "Contratos assinados",
-    stageNumber: "5.",
+    stageNumber: "4.",
     accent: "from-teal-400/22 via-teal-400/8 to-transparent",
     surface: "border-teal-400/20 bg-teal-400/[0.06]"
   }
@@ -198,6 +193,8 @@ export function OpportunityPipelineBoard({
   }, [visibleItems]);
 
   const selectedSummary = rankedItems.find((item) => item.id === selectedId) ?? null;
+  const bottomAlerts = useMemo(() => buildPipelineAlerts(rankedItems), [rankedItems]);
+  const performanceRows = useMemo(() => buildPerformanceRows(rankedItems), [rankedItems]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -406,7 +403,7 @@ export function OpportunityPipelineBoard({
                   <section
                     key={stage.id}
                     className={cn(
-                      "flex h-[min(670px,calc(100vh-310px))] min-h-[520px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220]",
+                      "flex h-[min(520px,calc(100vh-430px))] min-h-[340px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220]",
                       stage.surface
                     )}
                   >
@@ -448,17 +445,22 @@ export function OpportunityPipelineBoard({
                       )}
                     </div>
 
-                    <button
-                      type="button"
+                    <Link
+                      href={"/radar" as Route}
                       className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
                     >
                       + Adicionar oportunidade
-                    </button>
+                    </Link>
                   </section>
                 );
               })}
             </div>
           </div>
+
+          <BottomDashboardWidgets
+            alerts={bottomAlerts}
+            performanceRows={performanceRows}
+          />
         </section>
 
         {viewport.showRightPanel ? (
@@ -591,6 +593,138 @@ function OpportunityDecisionCard({
         </span>
       </div>
     </button>
+  );
+}
+
+type PipelineAlert = {
+  id: string;
+  title: string;
+  detail: string;
+  tone: "danger" | "info" | "success";
+};
+
+type PerformanceRow = {
+  id: DecisionStageId;
+  label: string;
+  count: number;
+  percentage: number;
+  color: string;
+};
+
+function BottomDashboardWidgets({
+  alerts,
+  performanceRows
+}: {
+  alerts: PipelineAlert[];
+  performanceRows: PerformanceRow[];
+}) {
+  const total = performanceRows.reduce((sum, row) => sum + row.count, 0);
+
+  return (
+    <div className="grid gap-3 xl:grid-cols-[1.05fr_1fr_0.85fr]">
+      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+        <h3 className="text-sm font-semibold text-white">Ações rápidas</h3>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
+          <QuickAction href="/opportunities/new" icon={FilePlus2} label="Nova licitação" />
+          <QuickAction href="/radar" icon={Download} label="Importar edital" />
+          <QuickAction href="/ferramentas/precificacao" icon={SearchCheck} label="Pesquisar preços" />
+          <QuickAction href="/analyses" icon={Users} label="Análise de concorrentes" />
+          <QuickAction href="/reports" icon={FileText} label="Relatório personalizado" />
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+        <h3 className="text-sm font-semibold text-white">Alertas e notificações</h3>
+        <div className="mt-4 space-y-3">
+          {alerts.map((alert) => (
+            <div key={alert.id} className="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2">
+              <span
+                className={cn(
+                  "inline-flex h-8 w-8 items-center justify-center rounded-xl",
+                  alert.tone === "danger"
+                    ? "bg-orange-500/15 text-orange-300"
+                    : alert.tone === "success"
+                      ? "bg-emerald-500/15 text-emerald-300"
+                      : "bg-blue-500/15 text-blue-300"
+                )}
+              >
+                {alert.tone === "danger" ? (
+                  <AlertTriangle className="h-4 w-4" />
+                ) : alert.tone === "success" ? (
+                  <TrendingUp className="h-4 w-4" />
+                ) : (
+                  <Bell className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-semibold text-white">{alert.title}</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">{alert.detail}</p>
+              </div>
+              <span className="text-xs text-slate-500">Agora</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
+        <h3 className="text-sm font-semibold text-white">Performance geral</h3>
+        <div className="mt-4 flex items-center gap-4">
+          <div
+            className="relative grid h-24 w-24 shrink-0 place-items-center rounded-full"
+            style={{ background: buildPerformanceGradient(performanceRows) }}
+          >
+            <div className="grid h-16 w-16 place-items-center rounded-full bg-[#111827]">
+              <div className="text-center">
+                <p className="text-xl font-semibold text-white">{total}</p>
+                <p className="text-[10px] text-slate-500">Total</p>
+              </div>
+            </div>
+          </div>
+          <div className="min-w-0 flex-1 space-y-2">
+            {performanceRows.map((row) => (
+              <div key={row.id} className="flex items-center justify-between gap-3 text-xs">
+                <span className="flex min-w-0 items-center gap-2 text-slate-300">
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: row.color }} />
+                  <span className="truncate">{row.label}</span>
+                </span>
+                <span className="text-slate-500">
+                  {row.count} ({row.percentage}%)
+                </span>
+              </div>
+            ))}
+            <Link
+              href={"/reports" as Route}
+              className="inline-flex items-center text-xs font-semibold text-blue-300 hover:text-blue-200"
+            >
+              Ver relatório completo
+              <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function QuickAction({
+  href,
+  icon: Icon,
+  label
+}: {
+  href: string;
+  icon: typeof FilePlus2;
+  label: string;
+}) {
+  return (
+    <Link
+      href={href as Route}
+      className="group flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0B1220] px-3 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
+    >
+      <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition-colors group-hover:text-blue-200">
+        <Icon className="h-4 w-4" />
+      </span>
+      {label}
+    </Link>
   );
 }
 
@@ -1185,7 +1319,7 @@ function resolveDecisionStage(item: OpportunityPipelineCardState): DecisionStage
     return "ANALISE";
   }
 
-  return "TRIAGEM";
+  return "ANALISE";
 }
 
 function resolveDecisionSnapshot(item: OpportunityPipelineCardState) {
@@ -1388,6 +1522,120 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
     criticalAlerts,
     successRate
   };
+}
+
+const PERFORMANCE_COLORS: Record<DecisionStageId, string> = {
+  ANALISE: "#F59E0B",
+  DECISAO: "#34D399",
+  PARTICIPANDO: "#8B5CF6",
+  GANHAS: "#2DD4BF"
+};
+
+function buildPerformanceRows(items: OpportunityPipelineCardState[]): PerformanceRow[] {
+  const total = Math.max(items.length, 1);
+
+  return DECISION_STAGES.map((stage) => {
+    const count = items.filter((item) => resolveDecisionStage(item) === stage.id).length;
+
+    return {
+      id: stage.id,
+      label: stage.title,
+      count,
+      percentage: Math.round((count / total) * 100),
+      color: PERFORMANCE_COLORS[stage.id]
+    };
+  });
+}
+
+function buildPerformanceGradient(rows: PerformanceRow[]) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+
+  if (total === 0) {
+    return "conic-gradient(rgba(148,163,184,0.35) 0deg 360deg)";
+  }
+
+  let current = 0;
+  const segments = rows
+    .filter((row) => row.count > 0)
+    .map((row) => {
+      const size = (row.count / total) * 360;
+      const start = current;
+      const end = current + size;
+      current = end;
+      return `${row.color} ${start}deg ${end}deg`;
+    });
+
+  return `conic-gradient(${segments.join(", ")})`;
+}
+
+function buildPipelineAlerts(items: OpportunityPipelineCardState[]): PipelineAlert[] {
+  const alerts: PipelineAlert[] = [];
+  const usedIds = new Set<string>();
+
+  const addAlert = (
+    item: OpportunityPipelineCardState | undefined,
+    title: string,
+    detail: string,
+    tone: PipelineAlert["tone"]
+  ) => {
+    if (!item || usedIds.has(item.id)) {
+      return;
+    }
+
+    usedIds.add(item.id);
+    alerts.push({
+      id: `${title}-${item.id}`,
+      title,
+      detail,
+      tone
+    });
+  };
+
+  const criticalDeadline = items.find((item) => resolveUrgency(item.sessionDate).score >= 82);
+  if (criticalDeadline) {
+    addAlert(
+      criticalDeadline,
+      "Prazo crítico",
+      `${criticalDeadline.editalNumber || "Edital"} - ${resolveUrgency(criticalDeadline.sessionDate).helper}`,
+      "danger"
+    );
+  }
+
+  addAlert(
+    items.find((item) => item.overallRisk === "HIGH"),
+    "Risco elevado",
+    "Existe oportunidade pedindo revisão antes da decisão.",
+    "danger"
+  );
+
+  addAlert(
+    items.find((item) => computeWinProbability(item) >= 70),
+    "Boa oportunidade",
+    "Há licitação com alta aderência para priorizar.",
+    "success"
+  );
+
+  if (alerts.length < 3 && items.length > 0) {
+    addAlert(
+      items[0],
+      "Nova licitação",
+      `${items.length} oportunidades no pipeline de decisão.`,
+      "info"
+    );
+  }
+
+  if (alerts.length === 0) {
+    return [
+      {
+        id: "empty-pipeline",
+        title: "Pipeline pronto",
+        detail: "Adicione licitações pelo radar para começar a decidir.",
+        tone: "info"
+      }
+    ];
+  }
+
+  return alerts.slice(0, 3);
 }
 
 function resolveSummaryPoints(

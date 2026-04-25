@@ -276,9 +276,7 @@ function readPncpMetadata(analysis: AnalysisDetail) {
       formatPncpDateTime(readStringValue(normalized, "dataInicioProposta") ?? readStringValue(raw, "dataAberturaProposta")),
     fimPropostas:
       formatPncpDateTime(readStringValue(normalized, "dataLimiteProposta") ?? readStringValue(raw, "dataEncerramentoProposta")),
-    sessao:
-      formatPncpDateTime(readStringValue(normalized, "dataSessao")) ??
-      formatPncpDateTime(readStringValue(raw, "dataAberturaProposta") ?? readStringValue(raw, "dataEncerramentoProposta")),
+    sessao: formatPncpDateTime(readStringValue(normalized, "dataSessao") ?? readStringValue(raw, "dataSessao")),
     exclusivoMeEpp:
       readStringValue(normalized, "exclusivoMeEpp") ??
       readStringValue(normalized, "exclusivo_me_epp") ??

@@ -3,6 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   Activity,
   Compass,
@@ -57,7 +58,9 @@ export function AppSidebar({
   onCloseMobile?: () => void;
 }) {
   const pathname = usePathname();
+  const [hoverExpanded, setHoverExpanded] = useState(false);
   const isDark = theme === "dark";
+  const desktopCollapsed = collapsed && !hoverExpanded;
   const canAccessMap = canAccessWorkspaceModule(planKey, "MAP");
   const canAccessReports = canAccessWorkspaceModule(planKey, "REPORTS");
   const canAccessCompetitor = canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS");
@@ -69,11 +72,6 @@ export function AppSidebar({
   );
 
   const primaryItems: NavItem[] = [
-    {
-      href: "/dashboard",
-      label: copy.dashboardLabel,
-      icon: LayoutDashboard
-    },
     {
       href: "/radar",
       label: copy.radarLabel,
@@ -106,10 +104,11 @@ export function AppSidebar({
         }
       : null,
     {
-      href: "/opportunities",
+      href: "/dashboard",
       label: copy.pipelineLabel,
       icon: Target,
       match: (value: string) =>
+        value === "/dashboard" ||
         value === "/opportunities" ||
         (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
     },
@@ -174,20 +173,20 @@ export function AppSidebar({
 
   const sidebarContent = (
     <>
-      <div className={cn("border-b border-border/80 py-4", collapsed ? "px-3" : "px-4")}>
-        <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between gap-3")}>
+      <div className={cn("border-b border-border/80 py-4", desktopCollapsed ? "px-3" : "px-4")}>
+        <div className={cn("flex items-center", desktopCollapsed ? "justify-center" : "justify-between gap-3")}>
           <Link
             href={"/dashboard" as Route}
             className={cn(
               "group -m-1 flex items-center rounded-xl p-1 transition-colors",
-              collapsed ? "justify-center" : "gap-3",
+              desktopCollapsed ? "justify-center" : "gap-3",
               "hover:bg-muted/70"
             )}
-            title={collapsed ? APP_NAME : undefined}
+            title={desktopCollapsed ? APP_NAME : undefined}
             onClick={onCloseMobile}
           >
             <LicitacheckMark className="h-11 w-11 rounded-xl" />
-            {!collapsed ? (
+            {!desktopCollapsed ? (
               <div className="min-w-0">
                 <p className="truncate text-base font-semibold text-foreground group-hover:text-primary">
                   {APP_NAME}
@@ -199,7 +198,7 @@ export function AppSidebar({
             ) : null}
           </Link>
 
-          {onCloseMobile && !collapsed ? (
+          {onCloseMobile && !desktopCollapsed ? (
             <button
               type="button"
               onClick={onCloseMobile}
@@ -212,35 +211,35 @@ export function AppSidebar({
         </div>
       </div>
 
-      <div className={cn("flex-1 overflow-y-auto py-4", collapsed ? "px-2" : "px-3")}>
-        <SidebarGroup label={copy.operationLabel} theme={theme} collapsed={collapsed}>
+      <div className={cn("flex-1 overflow-y-auto py-4", desktopCollapsed ? "px-2" : "px-3")}>
+        <SidebarGroup label={copy.operationLabel} theme={theme} collapsed={desktopCollapsed}>
           {primaryItems.map((item) => (
             <SidebarLink
               key={item.label}
               item={item}
               pathname={pathname}
               theme={theme}
-              collapsed={collapsed}
+              collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
           ))}
         </SidebarGroup>
 
-        <SidebarGroup label={copy.accountLabel} theme={theme} collapsed={collapsed}>
+        <SidebarGroup label={copy.accountLabel} theme={theme} collapsed={desktopCollapsed}>
           {secondaryItems.map((item) => (
             <SidebarLink
               key={item.label}
               item={item}
               pathname={pathname}
               theme={theme}
-              collapsed={collapsed}
+              collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
           ))}
         </SidebarGroup>
       </div>
 
-      {copy.showFooter && !collapsed ? (
+      {copy.showFooter && !desktopCollapsed ? (
         <div className="border-t border-border/80 px-4 py-4">
           <div
             className={cn(
@@ -262,12 +261,20 @@ export function AppSidebar({
   return (
     <>
       <aside
-      className={cn(
-        "sticky top-0 hidden h-screen shrink-0 border-r print:hidden lg:flex lg:flex-col",
-        collapsed ? "w-[82px]" : "w-[276px]",
-        isDark ? "border-border bg-card/95" : "border-border bg-card/95"
-      )}
-    >
+        onMouseEnter={() => {
+          if (collapsed) {
+            setHoverExpanded(true);
+          }
+        }}
+        onMouseLeave={() => {
+          setHoverExpanded(false);
+        }}
+        className={cn(
+          "sticky top-0 hidden h-screen shrink-0 border-r transition-[width] duration-200 ease-out print:hidden lg:flex lg:flex-col",
+          desktopCollapsed ? "w-[72px]" : "w-[240px]",
+          isDark ? "border-border bg-card/95" : "border-border bg-card/95"
+        )}
+      >
         {sidebarContent}
       </aside>
 
