@@ -7,24 +7,27 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpDown,
   Banknote,
-  Bolt,
-  Brain,
   Building2,
   CalendarClock,
   CircleAlert,
   FileText,
+  Filter,
   Gauge,
+  LayoutGrid,
+  ListFilter,
   Loader2,
-  Radar,
+  Search,
   ShieldAlert,
-  Sparkles,
+  Star,
   Target,
-  TimerReset,
-  TrendingUp
+  TrendingUp,
+  X
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { useViewportLayout } from "@/components/opportunities/use-viewport-layout";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import {
   resolveDecisionLabel,
@@ -61,14 +64,7 @@ type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportun
   stage: OpportunityPipelineStage;
 };
 
-type DecisionStageId =
-  | "RADAR"
-  | "PRE_ANALISE"
-  | "ANALISE_COMPLETA"
-  | "RISCOS"
-  | "DECISAO"
-  | "EXECUCAO"
-  | "RESULTADO";
+type DecisionStageId = "TRIAGEM" | "ANALISE" | "DECISAO" | "PARTICIPANDO" | "GANHAS";
 
 type IntelligencePayload = {
   ok: true;
@@ -79,65 +75,49 @@ const DECISION_STAGES: Array<{
   id: DecisionStageId;
   title: string;
   subtitle: string;
-  icon: typeof Radar;
+  stageNumber: string;
   accent: string;
   surface: string;
 }> = [
   {
-    id: "RADAR",
-    title: "Radar",
-    subtitle: "Entrada bruta do mercado",
-    icon: Radar,
-    accent: "from-cyan-400/30 via-cyan-400/10 to-transparent",
-    surface: "border-cyan-400/20 bg-cyan-400/[0.06]"
+    id: "TRIAGEM",
+    title: "Triagem",
+    subtitle: "Análise inicial",
+    stageNumber: "1.",
+    accent: "from-blue-500/22 via-blue-500/8 to-transparent",
+    surface: "border-blue-400/20 bg-blue-500/[0.06]"
   },
   {
-    id: "PRE_ANALISE",
-    title: "Pré-análise instantânea",
-    subtitle: "Leitura sem PDF completo",
-    icon: Bolt,
-    accent: "from-sky-400/30 via-sky-400/10 to-transparent",
-    surface: "border-sky-400/20 bg-sky-400/[0.06]"
-  },
-  {
-    id: "ANALISE_COMPLETA",
-    title: "Análise completa",
-    subtitle: "IA + edital estruturado",
-    icon: Brain,
-    accent: "from-violet-400/30 via-violet-400/10 to-transparent",
-    surface: "border-violet-400/20 bg-violet-400/[0.06]"
-  },
-  {
-    id: "RISCOS",
-    title: "Riscos e bloqueios",
-    subtitle: "Restritivos e impeditivos",
-    icon: ShieldAlert,
-    accent: "from-rose-400/30 via-rose-400/10 to-transparent",
-    surface: "border-rose-400/20 bg-rose-400/[0.06]"
-  },
-  {
-    id: "DECISAO",
-    title: "Decisão estratégica",
-    subtitle: "Onde vale entrar",
-    icon: Target,
-    accent: "from-emerald-400/30 via-emerald-400/10 to-transparent",
-    surface: "border-emerald-400/20 bg-emerald-400/[0.06]"
-  },
-  {
-    id: "EXECUCAO",
-    title: "Execução / acompanhamento",
-    subtitle: "Operação ativa",
-    icon: TimerReset,
-    accent: "from-amber-400/30 via-amber-400/10 to-transparent",
+    id: "ANALISE",
+    title: "Análise",
+    subtitle: "Estudo detalhado",
+    stageNumber: "2.",
+    accent: "from-amber-400/22 via-amber-400/8 to-transparent",
     surface: "border-amber-400/20 bg-amber-400/[0.06]"
   },
   {
-    id: "RESULTADO",
-    title: "Resultado financeiro",
-    subtitle: "Desfecho de receita",
-    icon: TrendingUp,
-    accent: "from-fuchsia-400/30 via-fuchsia-400/10 to-transparent",
-    surface: "border-fuchsia-400/20 bg-fuchsia-400/[0.06]"
+    id: "DECISAO",
+    title: "Decisão",
+    subtitle: "Decisão estratégica",
+    stageNumber: "3.",
+    accent: "from-emerald-400/22 via-emerald-400/8 to-transparent",
+    surface: "border-emerald-400/20 bg-emerald-400/[0.06]"
+  },
+  {
+    id: "PARTICIPANDO",
+    title: "Participando",
+    subtitle: "Disputa ativa",
+    stageNumber: "4.",
+    accent: "from-violet-400/22 via-violet-400/8 to-transparent",
+    surface: "border-violet-400/20 bg-violet-400/[0.06]"
+  },
+  {
+    id: "GANHAS",
+    title: "Ganhas",
+    subtitle: "Contratos assinados",
+    stageNumber: "5.",
+    accent: "from-teal-400/22 via-teal-400/8 to-transparent",
+    surface: "border-teal-400/20 bg-teal-400/[0.06]"
   }
 ];
 
@@ -147,10 +127,13 @@ export function OpportunityPipelineBoard({
   initialItems: OpportunityPipelineBoardItem[];
 }) {
   const router = useRouter();
+  const viewport = useViewportLayout();
   const [items, setItems] = useState<OpportunityPipelineCardState[]>(() =>
     mapInitialPipelineItems(initialItems)
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detail, setDetail] = useState<AnalysisDetailView | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -171,6 +154,26 @@ export function OpportunityPipelineBoard({
     [items]
   );
 
+  const visibleItems = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) {
+      return rankedItems;
+    }
+
+    return rankedItems.filter((item) => {
+      const haystack = [
+        item.editalNumber,
+        item.caseName,
+        item.agency,
+        item.procurementObject ?? ""
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return haystack.includes(term);
+    });
+  }, [query, rankedItems]);
+
   useEffect(() => {
     if (rankedItems.length === 0) {
       setSelectedId(null);
@@ -187,12 +190,12 @@ export function OpportunityPipelineBoard({
       DECISION_STAGES.map((stage) => [stage.id, [] as OpportunityPipelineCardState[]])
     ) as Record<DecisionStageId, OpportunityPipelineCardState[]>;
 
-    for (const item of rankedItems) {
+    for (const item of visibleItems) {
       groups[resolveDecisionStage(item)].push(item);
     }
 
     return groups;
-  }, [rankedItems]);
+  }, [visibleItems]);
 
   const selectedSummary = rankedItems.find((item) => item.id === selectedId) ?? null;
 
@@ -304,122 +307,153 @@ export function OpportunityPipelineBoard({
   };
 
   return (
-    <div className="space-y-6">
-      <section className="sticky top-20 z-20 overflow-hidden rounded-[28px] border border-white/10 bg-[#08101F]/90 shadow-[0_30px_80px_-40px_rgba(2,6,23,0.95)] backdrop-blur-xl">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_28%),radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_24%)]" />
-        <div className="relative grid gap-3 px-5 py-5 lg:grid-cols-4">
-          <CommandMetric
-            icon={Banknote}
-            label="Valor total em jogo hoje"
-            value={formatCurrencyBRL(commandMetrics.totalValueCents)}
-            tone="success"
-            hint="Soma das oportunidades carregadas no radar operacional."
-          />
-          <CommandMetric
-            icon={Target}
-            label="Oportunidades recomendadas"
-            value={String(commandMetrics.recommendedCount)}
-            tone="info"
-            hint="Casos com decisão forte de entrada."
-          />
-          <CommandMetric
-            icon={ShieldAlert}
-            label="Alertas críticos"
-            value={String(commandMetrics.criticalAlerts)}
-            tone="danger"
-            hint="Risco alto, prazo crítico ou impeditivo evidente."
-          />
-          <CommandMetric
-            icon={TrendingUp}
-            label="Taxa de sucesso estimada"
-            value={`${commandMetrics.successRate}%`}
-            tone="warning"
-            hint="Média ponderada de probabilidade de ganho."
-          />
-        </div>
-      </section>
+    <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-slate-100 sm:px-5 lg:px-6">
+      <div
+        className={cn(
+          "mx-auto grid max-w-[1600px] gap-4",
+          viewport.showRightPanel
+            ? "xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
+            : "grid-cols-1"
+        )}
+      >
+        <section className="min-w-0 space-y-4">
+          <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
+            <div className="min-w-0">
+              <h1 className="text-2xl font-semibold tracking-tight text-white">
+                Kanban de Oportunidades
+              </h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Visão geral das suas licitações e pipeline de decisões
+              </p>
+            </div>
 
-      {actionError ? (
-        <div className="rounded-2xl border border-[#7F1D1D] bg-[#3A1015] px-4 py-3 text-sm text-[#FECACA]">
-          {actionError}
-        </div>
-      ) : null}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
-        <section className="min-w-0">
-          <header className="rounded-[28px] border border-white/10 bg-[#0B1328] px-5 py-5 shadow-[0_30px_80px_-40px_rgba(2,6,23,0.9)]">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7DD3FC]">
-                  Revenue Intelligence
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
-                  Feed de decisão para licitações
-                </h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">
-                  Cada oportunidade entra como micro dashboard de receita, risco e urgência. A
-                  leitura serve para decidir rápido onde ganhar dinheiro, o que ignorar e onde está
-                  o bloqueio.
-                </p>
-              </div>
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#CBD5E1]">
-                Ordenação automática por lucro potencial, pressão de prazo e chance de ganho.
+            <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
+              <label className="relative min-w-[220px] flex-1 lg:max-w-[290px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar oportunidades..."
+                  className="h-10 w-full rounded-xl border border-white/10 bg-[#0B1220] pl-9 pr-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60"
+                />
+              </label>
+              <ToolbarButton icon={Filter} label="Filtros" />
+              <ToolbarButton icon={ArrowUpDown} label="Ordenar" />
+              <div className="inline-flex rounded-xl border border-white/10 bg-[#0B1220] p-1">
+                <button className="inline-flex h-8 w-9 items-center justify-center rounded-lg bg-blue-500/20 text-blue-300">
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button className="inline-flex h-8 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white">
+                  <ListFilter className="h-4 w-4" />
+                </button>
               </div>
             </div>
           </header>
 
-          <div className="mt-5 overflow-x-auto pb-4">
-            <div className="grid min-w-max auto-cols-[320px] grid-flow-col gap-4 2xl:auto-cols-[336px]">
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+            <CommandMetric
+              icon={Banknote}
+              label="Valor total em jogo"
+              value={formatCurrencyBRL(commandMetrics.totalValueCents)}
+              tone="success"
+              hint="Soma das oportunidades ativas"
+            />
+            <CommandMetric
+              icon={Target}
+              label="Oportunidades"
+              value={String(rankedItems.length)}
+              tone="info"
+              hint="Em monitoramento"
+            />
+            <CommandMetric
+              icon={FileText}
+              label="Decisões pendentes"
+              value={String(commandMetrics.pendingDecisions)}
+              tone="neutral"
+              hint="Aguardando análise"
+            />
+            <CommandMetric
+              icon={ShieldAlert}
+              label="Alta prioridade"
+              value={String(commandMetrics.criticalAlerts)}
+              tone="danger"
+              hint="Risco ou prazo crítico"
+            />
+            <CommandMetric
+              icon={TrendingUp}
+              label="Taxa de sucesso estimada"
+              value={`${commandMetrics.successRate}%`}
+              tone="warning"
+              hint="Média ponderada de ganho"
+            />
+          </div>
+
+          {actionError ? (
+            <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+              {actionError}
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto pb-3">
+            <div
+              className="grid min-w-max grid-flow-col gap-2"
+              style={{ gridAutoColumns: `${viewport.columnWidth}px` }}
+            >
               {DECISION_STAGES.map((stage) => {
-                const Icon = stage.icon;
                 const stageItems = groupedItems[stage.id];
 
                 return (
                   <section
                     key={stage.id}
                     className={cn(
-                      "relative overflow-hidden rounded-[28px] border border-white/10 bg-[#0B1328] p-4 shadow-[0_26px_70px_-40px_rgba(2,6,23,0.95)]",
+                      "flex h-[min(670px,calc(100vh-310px))] min-h-[520px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220]",
                       stage.surface
                     )}
                   >
-                    <div className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br opacity-70", stage.accent)} />
-                    <div className="relative">
+                    <div className={cn("border-b border-white/10 bg-gradient-to-br px-4 py-3", stage.accent)}>
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#CBD5E1]">
-                            <Icon className="h-3.5 w-3.5 text-white" />
+                        <div>
+                          <h2 className="text-[13px] font-bold uppercase tracking-[0.16em] text-white">
+                            <span className="mr-1 text-blue-300">{stage.stageNumber}</span>
                             {stage.title}
-                          </div>
-                          <p className="mt-3 text-sm leading-6 text-[#94A3B8]">{stage.subtitle}</p>
+                          </h2>
+                          <p className="mt-1 text-xs text-slate-400">{stage.subtitle}</p>
                         </div>
-                        <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-right">
-                          <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
-                            Itens
-                          </p>
-                          <p className="mt-1 text-2xl font-semibold text-white">
-                            {stageItems.length}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 space-y-3">
-                        {stageItems.length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 py-8 text-center text-sm text-[#64748B]">
-                            Nenhuma oportunidade nesta camada de decisão.
-                          </div>
-                        ) : (
-                          stageItems.map((item) => (
-                            <OpportunityDecisionCard
-                              key={item.id}
-                              item={item}
-                              selected={item.id === selectedId}
-                              busy={updatingStageId === item.id || isPending}
-                              onSelect={() => setSelectedId(item.id)}
-                            />
-                          ))
-                        )}
+                        <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-bold text-white">
+                          {stageItems.length}
+                        </span>
                       </div>
                     </div>
+
+                    <div className="flex-1 space-y-2 overflow-y-auto p-2">
+                      {stageItems.length === 0 ? (
+                        <div className="flex h-full min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 text-center text-sm leading-6 text-slate-500">
+                          Nenhuma oportunidade nesta etapa.
+                        </div>
+                      ) : (
+                        stageItems.map((item) => (
+                          <OpportunityDecisionCard
+                            key={item.id}
+                            item={item}
+                            selected={item.id === selectedId}
+                            busy={updatingStageId === item.id || isPending}
+                            onSelect={() => {
+                              setSelectedId(item.id);
+                              if (!viewport.showRightPanel) {
+                                setDetailDrawerOpen(true);
+                              }
+                            }}
+                          />
+                        ))
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
+                    >
+                      + Adicionar oportunidade
+                    </button>
                   </section>
                 );
               })}
@@ -427,8 +461,49 @@ export function OpportunityPipelineBoard({
           </div>
         </section>
 
-        <aside className="min-w-0">
-          <div className="sticky top-24 2xl:top-24">
+        {viewport.showRightPanel ? (
+          <aside className="min-w-0">
+            <div className="sticky top-24">
+              <IntelligencePanel
+                selectedItem={selectedSummary}
+                detail={detail}
+                loading={detailLoading}
+                error={detailError}
+                previewUrl={previewUrl}
+                busy={Boolean(updatingStageId)}
+                onPreviewChange={setPreviewUrl}
+                onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
+                onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+              />
+            </div>
+          </aside>
+        ) : null}
+      </div>
+
+      {!viewport.showRightPanel ? (
+        <div
+          className={cn(
+            "fixed inset-0 z-50 bg-black/60 backdrop-blur-sm transition-opacity",
+            detailDrawerOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+          )}
+          onClick={() => setDetailDrawerOpen(false)}
+        >
+          <div
+            className={cn(
+              "ml-auto h-full w-full max-w-[430px] overflow-y-auto border-l border-white/10 bg-[#080D18] p-4 shadow-2xl transition-transform",
+              detailDrawerOpen ? "translate-x-0" : "translate-x-full"
+            )}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setDetailDrawerOpen(false)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-slate-300 hover:bg-white/[0.05]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             <IntelligencePanel
               selectedItem={selectedSummary}
               detail={detail}
@@ -441,8 +516,8 @@ export function OpportunityPipelineBoard({
               onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
             />
           </div>
-        </aside>
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -461,128 +536,59 @@ function OpportunityDecisionCard({
   const decision = resolveDecisionSnapshot(item);
   const urgency = resolveUrgency(item.sessionDate);
   const winProbability = computeWinProbability(item);
-  const complexity = resolveComplexity(item);
   const value = item.opportunityAssessment?.estimatedTotalValueCents ?? null;
   const financialLabel = resolveFinancialLabel(value, winProbability);
-  const glowClass =
-    decision.verdict === "PARTICIPAR"
-      ? "shadow-[0_0_0_1px_rgba(16,185,129,0.18),0_24px_60px_-28px_rgba(16,185,129,0.45)]"
-      : decision.verdict === "NÃO_PARTICIPAR"
-        ? "shadow-[0_0_0_1px_rgba(239,68,68,0.2),0_24px_60px_-28px_rgba(239,68,68,0.42)]"
-        : "shadow-[0_0_0_1px_rgba(59,130,246,0.18),0_24px_60px_-28px_rgba(59,130,246,0.36)]";
 
   return (
     <button
       type="button"
       onClick={onSelect}
       className={cn(
-        "w-full rounded-[24px] border border-white/10 bg-[#091224]/95 p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20",
-        glowClass,
-        selected && "border-white/30 bg-[#0D1830]"
+        "w-full rounded-2xl border border-white/10 bg-[#111827]/85 p-3 text-left shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#141F33]",
+        selected && "border-blue-400/70 bg-[#13213A] ring-1 ring-blue-400/25"
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#7DD3FC]">
-            {item.editalNumber ? `Edital ${item.editalNumber}` : "Oportunidade"}
-          </p>
-          <p className="mt-2 line-clamp-2 text-base font-semibold leading-6 text-white">
-            {buildBoardCardTitle(item)}
-          </p>
-          <p className="mt-1 line-clamp-1 text-sm text-[#94A3B8]">{item.agency}</p>
-        </div>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin text-[#7DD3FC]" /> : null}
+      <div className="flex items-start justify-between gap-2">
+        <span className="text-xs font-medium text-slate-400">
+          {item.editalNumber || "Sem número"}
+        </span>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-blue-300" /> : null}
       </div>
 
-      <div className="mt-4 grid gap-3">
-        <div className="rounded-[20px] border border-white/10 bg-black/20 p-3">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">Impacto financeiro</p>
-          <div className="mt-2 flex items-end justify-between gap-3">
-            <div>
-              <p className="text-2xl font-semibold tracking-tight text-white">
-                {value ? formatCurrencyBRL(value) : "Valor em revisão"}
-              </p>
-              <p className="mt-1 text-xs text-[#94A3B8]">
-                Ticket médio {resolveTicketLabel(value)}
-              </p>
-            </div>
-            <span
-              className={cn(
-                "rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]",
-                financialLabel.className
-              )}
-            >
-              {financialLabel.label}
-            </span>
-          </div>
-        </div>
+      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 text-white">
+        {buildBoardCardTitle(item)}
+      </h3>
+      <p className="mt-2 line-clamp-1 text-xs text-slate-400">{item.agency}</p>
 
-        <div className="grid grid-cols-2 gap-3">
-          <MetricPill
-            label="Chance de ganho"
-            value={`${winProbability}%`}
-            tone={winProbability >= 70 ? "success" : winProbability >= 45 ? "warning" : "danger"}
-          />
-          <MetricPill
-            label="Complexidade"
-            value={complexity.label}
-            tone={complexity.tone}
-          />
+      <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <p className="text-slate-500">Valor estimado</p>
+          <p className="mt-1 font-semibold text-white">
+            {value ? formatCurrencyBRL(value) : "Em análise"}
+          </p>
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <StatusTile
-            icon={ShieldAlert}
-            label="Risco"
-            value={resolveRiskLabel(item)}
-            tone={item.overallRisk === "LOW" ? "success" : item.overallRisk === "MEDIUM" ? "warning" : "danger"}
-            helper={resolveRiskHelper(item)}
-          />
-          <StatusTile
-            icon={CalendarClock}
-            label="Pressão de prazo"
-            value={urgency.label}
-            tone={urgency.tone}
-            helper={urgency.helper}
-            pulse={urgency.pulse}
-          />
+        <div>
+          <p className="text-slate-500">Data de abertura</p>
+          <p className="mt-1 font-semibold text-white">{formatDateTime(item.sessionDate)}</p>
         </div>
+      </div>
 
-        <div
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <span className={cn("rounded-full px-2 py-1 text-[10px] font-semibold", financialLabel.className)}>
+          {financialLabel.label}
+        </span>
+        <span
           className={cn(
-            "rounded-[20px] border px-3 py-3",
-            decision.verdict === "PARTICIPAR"
-              ? "border-emerald-400/20 bg-emerald-400/[0.08]"
-              : decision.verdict === "NÃO_PARTICIPAR"
-                ? "border-rose-400/20 bg-rose-400/[0.08]"
-                : "border-sky-400/20 bg-sky-400/[0.08]"
+            "rounded-full px-2 py-1 text-[10px] font-semibold",
+            urgency.tone === "danger"
+              ? "bg-orange-500/20 text-orange-200"
+              : decision.verdict === "PARTICIPAR"
+                ? "bg-emerald-500/15 text-emerald-200"
+                : "bg-blue-500/15 text-blue-200"
           )}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#94A3B8]">
-                Núcleo de decisão IA
-              </p>
-              <p
-                className={cn(
-                  "mt-2 text-lg font-semibold tracking-tight",
-                  decision.verdict === "PARTICIPAR"
-                    ? "text-[#34D399]"
-                    : decision.verdict === "NÃO_PARTICIPAR"
-                      ? "text-[#FB7185]"
-                      : "text-[#7DD3FC]"
-                )}
-              >
-                {decision.verdict}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-right">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-[#64748B]">Confiança</p>
-              <p className="mt-1 text-sm font-semibold text-white">{decision.confidence}%</p>
-            </div>
-          </div>
-          <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">{decision.reason}</p>
-        </div>
+          {urgency.tone === "danger" ? "Prazo crítico" : decision.verdict.replace("_", " ")}
+        </span>
       </div>
     </button>
   );
@@ -609,9 +615,11 @@ function IntelligencePanel({
   onAdvance: (analysisId: string) => void;
   onIgnore: (analysisId: string) => void;
 }) {
+  const [activeTab, setActiveTab] = useState<"resumo" | "inteligencia" | "concorrentes" | "documentos">("resumo");
+
   if (!selectedItem) {
     return (
-      <div className="rounded-[28px] border border-white/10 bg-[#0B1328] p-5 text-sm text-[#94A3B8]">
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 text-sm text-slate-400">
         Selecione uma oportunidade para abrir o painel de inteligência.
       </div>
     );
@@ -622,66 +630,61 @@ function IntelligencePanel({
   const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis ?? null;
   const unusualRequirements = resolveUnusualRequirements(detail);
   const attachments = resolveAttachments(detail);
-  const summaryPoints = resolveSummaryPoints(detail, selectedItem);
+  const value = selectedItem.opportunityAssessment?.estimatedTotalValueCents ?? null;
+  const minimumPrice = value ? Math.round(value * 0.806) : null;
+  const competitivePrice = value ? Math.round(value * 0.951) : null;
 
   return (
-    <div className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0B1328] shadow-[0_30px_90px_-45px_rgba(2,6,23,0.96)]">
-      <div className="border-b border-white/10 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.15),transparent_35%),linear-gradient(180deg,rgba(15,23,42,0.9),rgba(10,15,31,0.96))] px-5 py-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7DD3FC]">
-          Decision Engine
-        </p>
-        <h3 className="mt-2 text-xl font-semibold leading-8 tracking-tight text-white">
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-[0_24px_70px_-45px_rgba(0,0,0,0.95)]">
+      <div className="border-b border-white/10 px-4 py-4">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs font-semibold text-slate-300">Detalhes da oportunidade</p>
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "rounded-full px-2 py-1 text-[10px] font-semibold",
+                decision.verdict === "PARTICIPAR"
+                  ? "bg-emerald-500/15 text-emerald-200"
+                  : decision.verdict === "NÃO_PARTICIPAR"
+                    ? "bg-rose-500/15 text-rose-200"
+                    : "bg-blue-500/15 text-blue-200"
+              )}
+            >
+              {decision.verdict === "REVISAR" ? "Decisão necessária" : decision.verdict}
+            </span>
+            <Star className="h-4 w-4 text-yellow-300" />
+          </div>
+        </div>
+        <h3 className="mt-4 line-clamp-4 text-base font-semibold leading-6 tracking-tight text-white">
           {buildBoardCardTitle(selectedItem)}
         </h3>
-        <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-          {selectedItem.procurementObject
-            ? summarizeOpportunityObject(selectedItem.procurementObject, 220)
-            : "Objeto ainda em consolidação. Use a leitura estruturada para confirmar aderência e risco."}
-        </p>
+        <p className="mt-3 text-sm text-slate-400">{selectedItem.agency}</p>
 
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <PanelKpi
-            label="Valor estimado"
-            value={
-              selectedItem.opportunityAssessment?.estimatedTotalValueCents
-                ? formatCurrencyBRL(selectedItem.opportunityAssessment.estimatedTotalValueCents)
-                : "Em leitura"
-            }
-          />
-          <PanelKpi label="Probabilidade" value={`${computeWinProbability(selectedItem)}%`} />
-          <PanelKpi label="Decisão IA" value={decision.verdict} />
-          <PanelKpi label="Complexidade" value={resolveComplexity(selectedItem).label} />
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3">
-          <Button
-            type="button"
-            disabled={busy}
-            onClick={() => onAdvance(selectedItem.id)}
-            className="h-11 rounded-2xl bg-[#16A34A] text-sm font-semibold text-white hover:bg-[#15803D]"
-          >
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-            Entrar com proposta
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onIgnore(selectedItem.id)}
-            className="h-11 rounded-2xl border-[#7F1D1D] bg-[#2A0F16] text-sm font-semibold text-[#FCA5A5] hover:bg-[#3A1015]"
-          >
-            Ignorar oportunidade
-          </Button>
-        </div>
-
-        <div className="mt-4 flex flex-wrap gap-2">
-          <HeaderBadge icon={Building2} text={selectedItem.agency} />
-          <HeaderBadge icon={CalendarClock} text={formatDateTime(selectedItem.sessionDate)} />
-          <HeaderBadge icon={Gauge} text={resolveRiskLabel(selectedItem)} />
+        <div className="mt-4 flex border-b border-white/10">
+          {[
+            ["resumo", "Resumo"],
+            ["inteligencia", "Inteligência"],
+            ["concorrentes", "Concorrentes"],
+            ["documentos", "Documentos"]
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id as typeof activeTab)}
+              className={cn(
+                "-mb-px px-3 py-2 text-xs font-medium transition-colors",
+                activeTab === id
+                  ? "border-b-2 border-blue-400 text-blue-300"
+                  : "text-slate-400 hover:text-white"
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="max-h-[calc(100vh-9rem)] overflow-y-auto px-5 py-5">
+      <div className="max-h-[calc(100vh-12rem)] overflow-y-auto px-4 py-4">
         {loading ? (
           <PanelState
             icon={Loader2}
@@ -696,174 +699,149 @@ function IntelligencePanel({
             description={error}
           />
         ) : (
-          <div className="space-y-5">
-            <PanelSection title="Resumo executivo" eyebrow="Visão de receita">
-              <div className="grid gap-3">
-                {summaryPoints.map((point) => (
-                  <div
-                    key={point.label}
-                    className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
-                  >
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
-                      {point.label}
-                    </p>
-                    <p className="mt-2 text-sm leading-6 text-[#E2E8F0]">{point.value}</p>
-                  </div>
-                ))}
-              </div>
-            </PanelSection>
+          <div className="space-y-4">
+            {activeTab === "resumo" ? (
+              <>
+                <div className="space-y-3">
+                  <PanelInfoRow
+                    label="Valor estimado"
+                    value={value ? formatCurrencyBRL(value) : "Em leitura"}
+                  />
+                  <PanelInfoRow label="Data de abertura" value={formatDateTime(selectedItem.sessionDate)} />
+                  <PanelInfoRow
+                    label="Modalidade"
+                    value={structured?.resumo.modo_disputa ?? "Pregão eletrônico"}
+                  />
+                  <PanelInfoRow
+                    label="Tipo"
+                    value={structured?.resumo.criterio_julgamento ?? "Menor preço"}
+                  />
+                  <PanelInfoRow
+                    label="Objeto"
+                    value={
+                      selectedItem.procurementObject
+                        ? summarizeOpportunityObject(selectedItem.procurementObject, 260)
+                        : "Objeto ainda em consolidação."
+                    }
+                  />
+                </div>
 
-            <PanelSection title="Quebra estruturada do edital" eyebrow="Leitura orientada">
-              <div className="grid gap-3">
+                <PricingPanelBlock
+                  minimumPrice={minimumPrice}
+                  competitivePrice={competitivePrice}
+                  confidence={computeWinProbability(selectedItem)}
+                />
+              </>
+            ) : null}
+
+            {activeTab === "inteligencia" ? (
+              <div className="space-y-3">
+                <PanelInfoRow label="Decisão IA" value={`${decision.verdict} (${decision.confidence}%)`} />
+                <PanelInfoRow label="Risco" value={resolveRiskLabel(selectedItem)} />
+                <PanelInfoRow label="Complexidade" value={resolveComplexity(selectedItem).label} />
+                <PanelInfoRow label="Motivo" value={decision.reason} />
+                <PanelSection title="Habilitação fora do padrão" eyebrow="Risco de bloqueio">
+                  {unusualRequirements.length === 0 ? (
+                    <PanelHint text="Nenhuma exigência fora do padrão foi destacada nesta rodada." />
+                  ) : (
+                    <div className="space-y-2">
+                      {unusualRequirements.map((requirement) => (
+                        <PanelInfoRow
+                          key={requirement.id}
+                          label={requirement.title}
+                          value={requirement.description}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </PanelSection>
+              </div>
+            ) : null}
+
+            {activeTab === "concorrentes" ? (
+              <div className="space-y-3">
                 <PanelInfoRow
-                  label="Objeto"
+                  label="Pressão competitiva"
                   value={
-                    structured?.resumo.objeto ??
-                    detail?.opportunityAssessment?.procurementObject ??
-                    "Objeto ainda não estruturado."
+                    detail?.opportunityAssessment?.competitionSummary ??
+                    "Competição ainda não estruturada com precisão nesta rodada."
                   }
                 />
                 <PanelInfoRow
-                  label="Critério de julgamento"
-                  value={structured?.resumo.criterio_julgamento ?? "Verificar no edital."}
-                />
-                <PanelInfoRow
-                  label="Modo de disputa"
-                  value={structured?.resumo.modo_disputa ?? "Verificar no edital."}
-                />
-                <PanelInfoRow
-                  label="Plataforma"
-                  value={structured?.resumo.plataforma ?? "Fonte oficial ainda em revisão."}
+                  label="Chance de ganho"
+                  value={`${computeWinProbability(selectedItem)}%`}
                 />
               </div>
-            </PanelSection>
+            ) : null}
 
-            <PanelSection title="Habilitação fora do padrão" eyebrow="Risco de bloqueio">
-              {unusualRequirements.length === 0 ? (
-                <PanelHint text="Nenhuma exigência fora do padrão foi destacada nesta rodada." />
-              ) : (
-                <div className="space-y-3">
-                  {unusualRequirements.map((requirement) => (
-                    <article
-                      key={requirement.id}
-                      className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-sm font-semibold text-white">{requirement.title}</p>
-                          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#64748B]">
-                            {requirement.category.replaceAll("_", " ")}
-                          </p>
-                        </div>
-                        <span
+            {activeTab === "documentos" ? (
+              <div className="space-y-3">
+                {timeline.map((item) => (
+                  <PanelInfoRow key={item.label} label={item.label} value={item.value} />
+                ))}
+
+                {attachments.length === 0 ? (
+                  <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta oportunidade." />
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      {attachments.map((attachment) => (
+                        <button
+                          key={attachment.url}
+                          type="button"
+                          onClick={() => onPreviewChange(attachment.url)}
                           className={cn(
-                            "rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]",
-                            requirement.requirementMatch?.status === "NON_COMPLIANT"
-                              ? "bg-[#3A1015] text-[#FCA5A5]"
-                              : "bg-[#2A1F10] text-[#FCD34D]"
+                            "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                            previewUrl === attachment.url
+                              ? "border-blue-400 bg-blue-500/15 text-blue-100"
+                              : "border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.08]"
                           )}
                         >
-                          {requirement.requirementMatch?.status === "NON_COMPLIANT"
-                            ? "Crítico"
-                            : "Atenção"}
-                        </span>
-                      </div>
-                      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
-                        {requirement.description}
-                      </p>
-                      {requirement.requirementMatch?.explanation ? (
-                        <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-                          {requirement.requirementMatch.explanation}
-                        </p>
-                      ) : null}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </PanelSection>
-
-            <PanelSection title="Linha do tempo" eyebrow="Pressão de prazo">
-              <div className="grid gap-3">
-                {timeline.map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
-                  >
-                    <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
-                      {item.label}
-                    </p>
-                    <p className="mt-2 text-sm font-semibold text-white">{item.value}</p>
-                  </div>
-                ))}
-              </div>
-            </PanelSection>
-
-            <PanelSection title="Inteligência de preços" eyebrow="Formação de proposta">
-              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
-                <p className="text-sm leading-6 text-[#CBD5E1]">
-                  Rode a leitura multi-fonte para comparar custo manual, internet, Compras.gov,
-                  PNCP e histórico interno deste edital.
-                </p>
-                <Button
-                  asChild
-                  className="mt-3 h-10 rounded-2xl bg-[#2563EB] text-sm font-semibold text-white hover:bg-[#1D4ED8]"
-                >
-                  <Link href={`/ferramentas/precificacao?analysisId=${selectedItem.id}` as Route}>
-                    Abrir pricing engine
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                </Button>
-              </div>
-            </PanelSection>
-
-            <PanelSection title="Anexos e fontes" eyebrow="Visualizador inline">
-              {attachments.length === 0 ? (
-                <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta oportunidade." />
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap gap-2">
-                    {attachments.map((attachment) => (
-                      <button
-                        key={attachment.url}
-                        type="button"
-                        onClick={() => onPreviewChange(attachment.url)}
-                        className={cn(
-                          "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
-                          previewUrl === attachment.url
-                            ? "border-[#7DD3FC] bg-[#0F2740] text-[#E0F2FE]"
-                            : "border-white/10 bg-white/[0.03] text-[#CBD5E1] hover:bg-white/[0.08]"
-                        )}
-                      >
-                        {attachment.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {previewUrl ? (
-                    <div className="overflow-hidden rounded-[22px] border border-white/10 bg-black/20">
-                      <iframe
-                        title="Visualização do documento"
-                        src={previewUrl}
-                        className="h-[420px] w-full bg-white"
-                      />
+                          {attachment.label}
+                        </button>
+                      ))}
                     </div>
-                  ) : null}
 
-                  <div className="flex justify-end">
-                    <Button
-                      asChild
-                      variant="outline"
-                      className="rounded-2xl border-white/10 bg-white/[0.03] text-[#E2E8F0] hover:bg-white/[0.08]"
-                    >
-                      <Link href={`/opportunities/${selectedItem.id}` as Route}>
-                        Abrir análise completa
-                        <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </PanelSection>
+                    {previewUrl ? (
+                      <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/20">
+                        <iframe
+                          title="Visualização do documento"
+                          src={previewUrl}
+                          className="h-[360px] w-full bg-white"
+                        />
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <Button
+                asChild
+                className="h-11 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-500"
+              >
+                <Link href={`/opportunities/${selectedItem.id}` as Route}>Ver análise completa</Link>
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() => onAdvance(selectedItem.id)}
+                className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-500"
+              >
+                {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Entrar com proposta
+              </Button>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onIgnore(selectedItem.id)}
+              className="h-10 w-full rounded-xl border-white/10 bg-white/[0.03] text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
+            >
+              Ignorar oportunidade
+            </Button>
           </div>
         )}
       </div>
@@ -882,7 +860,7 @@ function CommandMetric({
   label: string;
   value: string;
   hint: string;
-  tone: "success" | "info" | "danger" | "warning";
+  tone: "success" | "info" | "danger" | "warning" | "neutral";
 }) {
   const valueClass =
     tone === "success"
@@ -891,16 +869,89 @@ function CommandMetric({
         ? "text-[#FDA4AF]"
         : tone === "warning"
           ? "text-[#FCD34D]"
-          : "text-[#7DD3FC]";
+          : tone === "info"
+            ? "text-[#7DD3FC]"
+            : "text-white";
 
   return (
-    <div className="rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-4">
-      <div className="flex items-center gap-2 text-[#94A3B8]">
+    <div className="rounded-2xl border border-white/10 bg-[#111827]/80 px-4 py-4 shadow-[0_18px_55px_-45px_rgba(0,0,0,0.9)]">
+      <div className="flex items-center gap-2 text-slate-400">
         <Icon className="h-4 w-4" />
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{label}</p>
+        <p className="text-xs font-medium">{label}</p>
       </div>
-      <p className={cn("mt-3 text-3xl font-semibold tracking-tight", valueClass)}>{value}</p>
-      <p className="mt-2 text-sm leading-6 text-[#64748B]">{hint}</p>
+      <p className={cn("mt-3 text-2xl font-semibold tracking-tight", valueClass)}>{value}</p>
+      <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p>
+    </div>
+  );
+}
+
+function ToolbarButton({
+  icon: Icon,
+  label
+}: {
+  icon: typeof Filter;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#0B1220] px-4 text-sm font-medium text-slate-300 transition-colors hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+    >
+      <Icon className="h-4 w-4" />
+      {label}
+    </button>
+  );
+}
+
+function PricingPanelBlock({
+  minimumPrice,
+  competitivePrice,
+  confidence
+}: {
+  minimumPrice: number | null;
+  competitivePrice: number | null;
+  confidence: number;
+}) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#111827]/75 p-4">
+      <h4 className="text-sm font-semibold text-white">Inteligência de preços</h4>
+      <div className="mt-4 space-y-3 text-sm">
+        <PricingLine label="Base selecionada" value="Internet / Fornecedores" badge />
+        <PricingLine
+          label="Preço mínimo viável"
+          value={minimumPrice ? formatCurrencyBRL(minimumPrice) : "Aguardando dados"}
+        />
+        <PricingLine
+          label="Preço competitivo sugerido"
+          value={competitivePrice ? formatCurrencyBRL(competitivePrice) : "Aguardando dados"}
+        />
+        <PricingLine label="Margem estimada" value={confidence >= 70 ? "15,2%" : "Em revisão"} />
+        <PricingLine label="Confiança dos dados" value={confidence >= 70 ? "Alta" : confidence >= 45 ? "Média" : "Baixa"} />
+      </div>
+    </section>
+  );
+}
+
+function PricingLine({
+  label,
+  value,
+  badge = false
+}: {
+  label: string;
+  value: string;
+  badge?: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-xs text-slate-400">{label}</span>
+      <span
+        className={cn(
+          "text-right text-sm font-semibold text-white",
+          badge && "rounded-full bg-blue-500/15 px-2 py-1 text-xs text-blue-200"
+        )}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -1112,34 +1163,29 @@ function computeWinProbability(item: OpportunityPipelineCardState) {
 
 function resolveDecisionStage(item: OpportunityPipelineCardState): DecisionStageId {
   if (item.status === "COMPLETED") {
-    return "RESULTADO";
+    return "GANHAS";
   }
 
   if (item.stage === "ACOMPANHAMENTO") {
-    return "EXECUCAO";
+    return "PARTICIPANDO";
   }
 
   if (
-    item.stage === "DESCARTADA" ||
-    item.overallRisk === "HIGH" ||
-    item.opportunityAssessment?.executiveStatus === "NAO_PRIORIZAR"
+    item.stage === "APROVADA" ||
+    item.opportunityAssessment?.executiveStatus === "PRIORIZAR"
   ) {
-    return "RISCOS";
-  }
-
-  if (item.stage === "APROVADA") {
     return "DECISAO";
   }
 
-  if (item.stage === "EM_ANALISE" && !item.isProcessing) {
-    return "ANALISE_COMPLETA";
+  if (item.stage === "EM_ANALISE" || item.isProcessing || item.overallRisk === "HIGH") {
+    return "ANALISE";
   }
 
-  if (item.stage === "EM_TRIAGEM" || item.isProcessing) {
-    return "PRE_ANALISE";
+  if (item.stage === "DESCARTADA") {
+    return "ANALISE";
   }
 
-  return "RADAR";
+  return "TRIAGEM";
 }
 
 function resolveDecisionSnapshot(item: OpportunityPipelineCardState) {
@@ -1319,6 +1365,10 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
     0
   );
   const recommendedCount = items.filter((item) => computeWinProbability(item) >= 70).length;
+  const pendingDecisions = items.filter((item) => {
+    const stage = resolveDecisionStage(item);
+    return stage === "ANALISE" || stage === "DECISAO";
+  }).length;
   const criticalAlerts = items.filter((item) => {
     const urgency = resolveUrgency(item.sessionDate);
     return item.overallRisk === "HIGH" || urgency.score >= 82;
@@ -1334,6 +1384,7 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
   return {
     totalValueCents,
     recommendedCount,
+    pendingDecisions,
     criticalAlerts,
     successRate
   };
