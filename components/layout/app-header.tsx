@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Plus, ArrowRight, Moon, ShieldCheck, Sun } from "lucide-react";
+import { ArrowRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Sun } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
@@ -19,7 +19,12 @@ export function AppHeader({
   pageEyebrow,
   pageDescription,
   theme,
-  onToggleTheme
+  onToggleTheme,
+  sidebarCollapsed,
+  onToggleSidebar,
+  isMobileViewport,
+  mobileMenuOpen,
+  onToggleMobileMenu
 }: {
   userName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
@@ -29,6 +34,11 @@ export function AppHeader({
   pageDescription?: string;
   theme: "light" | "dark";
   onToggleTheme: () => void;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
+  isMobileViewport: boolean;
+  mobileMenuOpen: boolean;
+  onToggleMobileMenu: () => void;
 }) {
   const planLabel = getPlanKeyLabel(planKey);
   const canAccessCompetitor = canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS");
@@ -63,6 +73,32 @@ export function AppHeader({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="border-border/80 lg:hidden"
+            onClick={onToggleMobileMenu}
+            title={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            className="hidden border-border/80 lg:inline-flex"
+            onClick={onToggleSidebar}
+            title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </Button>
+
           <div
             className={cn(
               "inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
@@ -85,7 +121,7 @@ export function AppHeader({
             </span>
           </div>
 
-          {isEssentialView ? (
+          {!isMobileViewport && isEssentialView ? (
             <Button
               asChild
               size="sm"
@@ -116,7 +152,7 @@ export function AppHeader({
             asChild
             size="sm"
             variant="outline"
-            className="gap-2 border-border/80"
+            className="gap-2 border-border/80 max-sm:hidden"
           >
             <Link href="/opportunities/new">
               <Plus className="h-4 w-4" />
@@ -129,7 +165,7 @@ export function AppHeader({
               asChild
               size="sm"
               variant="outline"
-              className="gap-2 border-border/80"
+              className="gap-2 border-border/80 max-sm:hidden"
             >
               <Link href="/analyses/new">
                 <ArrowRight className="h-4 w-4" />
@@ -143,7 +179,7 @@ export function AppHeader({
               asChild
               size="sm"
               variant="outline"
-              className="gap-2 border-border/80"
+              className="gap-2 border-border/80 max-sm:hidden"
             >
               <Link href="/admin">
                 <ShieldCheck className="h-4 w-4" />

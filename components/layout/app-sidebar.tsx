@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Target,
   TriangleAlert,
-  WalletCards
+  WalletCards,
+  X
 } from "lucide-react";
 
 import { APP_NAME } from "@/lib/constants";
@@ -41,13 +42,19 @@ export function AppSidebar({
   planName,
   planKey,
   theme,
-  copy
+  copy,
+  collapsed,
+  mobileOpen = false,
+  onCloseMobile
 }: {
   isAdmin: boolean;
   planName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   theme: "light" | "dark";
   copy: InternalContentPayload["sidebar"];
+  collapsed: boolean;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }) {
   const pathname = usePathname();
   const isDark = theme === "dark";
@@ -165,81 +172,143 @@ export function AppSidebar({
     });
   }
 
+  const sidebarContent = (
+    <>
+      <div className={cn("border-b border-border/80 py-4", collapsed ? "px-3" : "px-4")}>
+        <div className={cn("flex items-center", collapsed ? "justify-center" : "justify-between gap-3")}>
+          <Link
+            href={"/dashboard" as Route}
+            className={cn(
+              "group -m-1 flex items-center rounded-xl p-1 transition-colors",
+              collapsed ? "justify-center" : "gap-3",
+              "hover:bg-muted/70"
+            )}
+            title={collapsed ? APP_NAME : undefined}
+            onClick={onCloseMobile}
+          >
+            <LicitacheckMark className="h-11 w-11 rounded-xl" />
+            {!collapsed ? (
+              <div className="min-w-0">
+                <p className="truncate text-base font-semibold text-foreground group-hover:text-primary">
+                  {APP_NAME}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  {planName}
+                </p>
+              </div>
+            ) : null}
+          </Link>
+
+          {onCloseMobile && !collapsed ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
+              title="Fechar menu"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <div className={cn("flex-1 overflow-y-auto py-4", collapsed ? "px-2" : "px-3")}>
+        <SidebarGroup label={copy.operationLabel} theme={theme} collapsed={collapsed}>
+          {primaryItems.map((item) => (
+            <SidebarLink
+              key={item.label}
+              item={item}
+              pathname={pathname}
+              theme={theme}
+              collapsed={collapsed}
+              onClick={onCloseMobile}
+            />
+          ))}
+        </SidebarGroup>
+
+        <SidebarGroup label={copy.accountLabel} theme={theme} collapsed={collapsed}>
+          {secondaryItems.map((item) => (
+            <SidebarLink
+              key={item.label}
+              item={item}
+              pathname={pathname}
+              theme={theme}
+              collapsed={collapsed}
+              onClick={onCloseMobile}
+            />
+          ))}
+        </SidebarGroup>
+      </div>
+
+      {copy.showFooter && !collapsed ? (
+        <div className="border-t border-border/80 px-4 py-4">
+          <div
+            className={cn(
+              "subtle-card px-3 py-3"
+            )}
+          >
+            <p className="panel-label">
+              {copy.footerTitle}
+            </p>
+            <p className="mt-2 text-xs leading-6 text-muted-foreground">
+              {copy.footerText}
+            </p>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+
   return (
-    <aside
+    <>
+      <aside
       className={cn(
-        "sticky top-0 hidden h-screen w-[276px] shrink-0 border-r print:hidden lg:flex lg:flex-col",
+        "sticky top-0 hidden h-screen shrink-0 border-r print:hidden lg:flex lg:flex-col",
+        collapsed ? "w-[82px]" : "w-[276px]",
         isDark ? "border-border bg-card/95" : "border-border bg-card/95"
       )}
     >
-      <div className="border-b border-border/80 px-4 py-4">
-        <Link
-          href={"/dashboard" as Route}
-          className={cn(
-            "group -m-1 flex items-center gap-3 rounded-xl p-1 transition-colors",
-            "hover:bg-muted/70"
-          )}
-        >
-          <LicitacheckMark className="h-11 w-11 rounded-xl" />
-          <div className="min-w-0">
-            <p className="truncate text-base font-semibold text-foreground group-hover:text-primary">
-              {APP_NAME}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {planName}
-            </p>
-          </div>
-        </Link>
-      </div>
+        {sidebarContent}
+      </aside>
 
-      <div className="flex-1 overflow-y-auto px-3 py-4">
-        <SidebarGroup label={copy.operationLabel} theme={theme}>
-          {primaryItems.map((item) => (
-            <SidebarLink key={item.label} item={item} pathname={pathname} theme={theme} />
-          ))}
-        </SidebarGroup>
+      <div
+        className={cn(
+          "fixed inset-0 z-40 bg-[#020617]/70 backdrop-blur-[2px] transition-opacity lg:hidden",
+          mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={onCloseMobile}
+      />
 
-        <SidebarGroup label={copy.accountLabel} theme={theme}>
-          {secondaryItems.map((item) => (
-            <SidebarLink key={item.label} item={item} pathname={pathname} theme={theme} />
-          ))}
-        </SidebarGroup>
-      </div>
-
-      {copy.showFooter ? (
-      <div className="border-t border-border/80 px-4 py-4">
-        <div
-          className={cn(
-            "subtle-card px-3 py-3"
-          )}
-        >
-          <p className="panel-label">
-            {copy.footerTitle}
-          </p>
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">
-            {copy.footerText}
-          </p>
-        </div>
-      </div>
-      ) : null}
-    </aside>
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-[320px] flex-col border-r border-border bg-card/98 shadow-[0_30px_80px_-30px_rgba(2,6,23,0.95)] transition-transform lg:hidden",
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {sidebarContent}
+      </aside>
+    </>
   );
 }
 
 function SidebarGroup({
   label,
   children,
-  theme
+  theme,
+  collapsed
 }: {
   label: string;
   children: React.ReactNode;
   theme: "light" | "dark";
+  collapsed: boolean;
 }) {
   return (
     <section className="mb-5">
-      <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-        {label}
-      </p>
+      {!collapsed ? (
+        <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+          {label}
+        </p>
+      ) : null}
       <nav className="mt-2 space-y-1">{children}</nav>
     </section>
   );
@@ -248,11 +317,15 @@ function SidebarGroup({
 function SidebarLink({
   item,
   pathname,
-  theme
+  theme,
+  collapsed,
+  onClick
 }: {
   item: NavItem;
   pathname: string;
   theme: "light" | "dark";
+  collapsed: boolean;
+  onClick?: () => void;
 }) {
   const Icon = item.icon;
   const isActive = item.match
@@ -262,15 +335,18 @@ function SidebarLink({
   return (
     <Link
       href={item.href as Route}
+      title={collapsed ? item.label : undefined}
+      onClick={onClick}
       className={cn(
-        "flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition-colors",
+        "flex items-center rounded-xl py-2 text-sm font-medium transition-colors",
+        collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
           ? "bg-primary/10 text-primary"
           : "text-muted-foreground hover:bg-muted/75 hover:text-foreground"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      <span>{item.label}</span>
+      {!collapsed ? <span>{item.label}</span> : null}
     </Link>
   );
 }

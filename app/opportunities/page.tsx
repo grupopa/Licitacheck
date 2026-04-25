@@ -34,7 +34,7 @@ export default async function OpportunitiesPage() {
   }));
 
   return (
-    <WorkspacePage>
+    <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
       <OpportunityPipelineWorkspace initialItems={boardItems} />
     </WorkspacePage>
   );

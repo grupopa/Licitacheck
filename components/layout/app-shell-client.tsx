@@ -13,6 +13,7 @@ import type { InternalContentPayload } from "@/server/admin/internal-content-ser
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade", "/admin-login"]);
 const WORKSPACE_THEME_STORAGE_KEY = "licitacheck:workspace-theme";
+const WORKSPACE_SIDEBAR_STORAGE_KEY = "licitacheck:workspace-sidebar-collapsed";
 
 type WorkspaceTheme = "light" | "dark";
 
@@ -80,6 +81,9 @@ export function AppShellClient({
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
   const [theme, setTheme] = useState<WorkspaceTheme>("dark");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isPublic = !user || isPublicPath(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isDark = theme === "dark";
@@ -101,8 +105,58 @@ export function AppShellClient({
       return;
     }
 
+    const media = window.matchMedia("(max-width: 1023px)");
+    const syncViewport = () => {
+      const nextIsMobile = media.matches;
+      setIsMobileViewport(nextIsMobile);
+
+      if (nextIsMobile) {
+        setSidebarCollapsed(false);
+      } else {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    syncViewport();
+
+    if (typeof media.addEventListener === "function") {
+      media.addEventListener("change", syncViewport);
+      return () => media.removeEventListener("change", syncViewport);
+    }
+
+    media.addListener(syncViewport);
+    return () => media.removeListener(syncViewport);
+  }, [isPublic]);
+
+  useEffect(() => {
+    if (isPublic) {
+      return;
+    }
+
+    const persistedSidebar = window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY);
+    if (persistedSidebar === "true") {
+      setSidebarCollapsed(true);
+    }
+  }, [isPublic]);
+
+  useEffect(() => {
+    if (isPublic) {
+      return;
+    }
+
     window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, theme);
   }, [isPublic, theme]);
+
+  useEffect(() => {
+    if (isPublic) {
+      return;
+    }
+
+    window.localStorage.setItem(
+      WORKSPACE_SIDEBAR_STORAGE_KEY,
+      sidebarCollapsed ? "true" : "false"
+    );
+  }, [isPublic, sidebarCollapsed]);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -114,6 +168,10 @@ export function AppShellClient({
 
     root.classList.toggle("dark", isDark);
   }, [isDark, isPublic]);
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
 
   if (isPublic) {
     return <div className="min-h-screen bg-white">{children}</div>;
@@ -145,6 +203,9 @@ export function AppShellClient({
           planKey={user.planKey}
           theme={theme}
           copy={internalContent.sidebar}
+          collapsed={isMobileViewport ? false : sidebarCollapsed}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <AppHeader
@@ -157,6 +218,15 @@ export function AppShellClient({
             theme={theme}
             onToggleTheme={() => {
               setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
+            }}
+            sidebarCollapsed={sidebarCollapsed}
+            onToggleSidebar={() => {
+              setSidebarCollapsed((current) => !current);
+            }}
+            isMobileViewport={isMobileViewport}
+            mobileMenuOpen={mobileMenuOpen}
+            onToggleMobileMenu={() => {
+              setMobileMenuOpen((current) => !current);
             }}
           />
           <main className="flex-1 overflow-x-hidden bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.06),transparent_34rem)] print:p-0">
