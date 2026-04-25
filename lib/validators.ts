@@ -95,7 +95,7 @@ export const createOpportunityManualCardSchema = z.object({
     .max(1000, "Use até 1000 caracteres na descrição do card.")
     .optional()
     .or(z.literal("")),
-  stage: opportunityPipelineStageSchema
+  columnId: z.string().trim().min(1, "Selecione uma coluna para o card.")
 });
 
 export const updateOpportunityManualCardSchema = z.object({
@@ -111,7 +111,37 @@ export const updateOpportunityManualCardSchema = z.object({
     .max(1000, "Use até 1000 caracteres na descrição do card.")
     .optional()
     .or(z.literal("")),
-  stage: opportunityPipelineStageSchema.optional()
+  columnId: z.string().trim().min(1, "Selecione uma coluna para o card.").optional()
+});
+
+export const createOpportunityPipelineColumnSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, "Use pelo menos 2 caracteres no nome da coluna.")
+    .max(60, "Use até 60 caracteres no nome da coluna."),
+  description: z
+    .string()
+    .trim()
+    .max(160, "Use até 160 caracteres na descrição da coluna.")
+    .optional()
+    .or(z.literal(""))
+});
+
+export const updateOpportunityPipelineColumnSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, "Use pelo menos 2 caracteres no nome da coluna.")
+    .max(60, "Use até 60 caracteres no nome da coluna.")
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .max(160, "Use até 160 caracteres na descrição da coluna.")
+    .optional()
+    .or(z.literal("")),
+  direction: z.enum(["left", "right"]).optional()
 });
 
 export const opportunityQuickIntakeSchema = z.object({

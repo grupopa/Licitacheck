@@ -27,7 +27,7 @@ export async function PATCH(request: Request, { params }: Params) {
       cardId: id,
       title: payload.title,
       description: payload.description === undefined ? undefined : payload.description || null,
-      stage: payload.stage
+      columnId: payload.columnId
     });
 
     revalidatePath("/dashboard");

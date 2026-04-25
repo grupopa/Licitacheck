@@ -6,16 +6,19 @@ import { Search } from "lucide-react";
 import {
   OpportunityPipelineBoard,
   type OpportunityPipelineBoardItem,
+  type OpportunityPipelineColumn,
   type OpportunityPipelineManualCard
 } from "@/components/opportunities/opportunity-pipeline-board";
 import { EmptyState } from "@/components/shared/empty-state";
 
 export function OpportunityPipelineWorkspace({
   initialItems,
-  initialManualCards
+  initialManualCards,
+  initialColumns
 }: {
   initialItems: OpportunityPipelineBoardItem[];
   initialManualCards: OpportunityPipelineManualCard[];
+  initialColumns: OpportunityPipelineColumn[];
 }) {
   const filteredItems = useMemo(() => {
     return [...initialItems].sort(compareExecutiveItems);
@@ -31,7 +34,11 @@ export function OpportunityPipelineWorkspace({
           description="Nenhuma licitacao encontrada no pipeline."
         />
       ) : (
-        <OpportunityPipelineBoard initialItems={filteredItems} initialManualCards={initialManualCards} />
+        <OpportunityPipelineBoard
+          initialItems={filteredItems}
+          initialManualCards={initialManualCards}
+          initialColumns={initialColumns}
+        />
       )}
     </div>
   );

@@ -3,18 +3,21 @@ import { DatabaseUnavailableState } from "@/components/shared/database-unavailab
 import { SectionCard, WorkspacePage } from "@/components/workspace/ops-components";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
+import { listOpportunityPipelineColumns } from "@/server/services/opportunity/opportunity-pipeline-column-service";
 import { listOpportunityPipelineManualCards } from "@/server/services/opportunity/opportunity-pipeline-manual-card-service";
+import type { OpportunityPipelineColumnRecord } from "@/server/services/opportunity/opportunity-pipeline-column-service";
 import type { OpportunityPipelineManualCardRecord } from "@/server/services/opportunity/opportunity-pipeline-manual-card-service";
 
 export const dynamic = "force-dynamic";
 
 export default async function OpportunitiesPage() {
   const user = await requireCurrentUser();
-  const [analyses, manualCards] = await Promise.all([
+  const [analyses, manualCards, columns] = await Promise.all([
     listOpportunityAnalyses(user.id).catch(() => undefined),
     listOpportunityPipelineManualCards(user.id).catch(
       () => [] as OpportunityPipelineManualCardRecord[]
-    )
+    ),
+    listOpportunityPipelineColumns(user.id).catch(() => [] as OpportunityPipelineColumnRecord[])
   ]);
 
   if (analyses === undefined) {
@@ -46,7 +49,11 @@ export default async function OpportunitiesPage() {
         title="Kanban"
         subtitle="Organize suas licitações e cards manuais do seu jeito."
       >
-        <OpportunityPipelineWorkspace initialItems={boardItems} initialManualCards={manualCards} />
+        <OpportunityPipelineWorkspace
+          initialItems={boardItems}
+          initialManualCards={manualCards}
+          initialColumns={columns}
+        />
       </SectionCard>
     </WorkspacePage>
   );

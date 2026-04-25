@@ -2,12 +2,14 @@ import type { OpportunityPipelineStage } from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
+import { listOpportunityPipelineColumns } from "@/server/services/opportunity/opportunity-pipeline-column-service";
 
 export type OpportunityPipelineManualCardRecord = {
   id: string;
   title: string;
   description: string | null;
-  stage: OpportunityPipelineStage;
+  columnId: string;
+  stage: OpportunityPipelineStage | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -16,7 +18,8 @@ function toRecord(input: {
   id: string;
   title: string;
   description: string | null;
-  stage: OpportunityPipelineStage;
+  columnId: string;
+  stage: OpportunityPipelineStage | null;
   createdAt: Date;
   updatedAt: Date;
 }): OpportunityPipelineManualCardRecord {
@@ -24,13 +27,40 @@ function toRecord(input: {
     id: input.id,
     title: input.title,
     description: input.description,
+    columnId: input.columnId,
     stage: input.stage,
     createdAt: input.createdAt.toISOString(),
     updatedAt: input.updatedAt.toISOString()
   };
 }
 
+async function assertColumnOwnership(userId: string, columnId: string) {
+  const column = await prisma.opportunityPipelineColumn.findFirst({
+    where: {
+      id: columnId,
+      userId
+    },
+    select: {
+      id: true,
+      linkedStage: true
+    }
+  });
+
+  if (!column) {
+    throw new AppError({
+      message: "Coluna do pipeline não encontrada para sua conta.",
+      code: "OPPORTUNITY_PIPELINE_COLUMN_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  return column;
+}
+
 export async function listOpportunityPipelineManualCards(userId: string) {
+  await listOpportunityPipelineColumns(userId);
+
   const rows = await prisma.opportunityPipelineManualCard.findMany({
     where: {
       userId
@@ -44,39 +74,57 @@ export async function listOpportunityPipelineManualCards(userId: string) {
       id: true,
       title: true,
       description: true,
+      columnId: true,
       stage: true,
       createdAt: true,
       updatedAt: true
     }
   });
 
-  return rows.map(toRecord);
+  return rows
+    .filter((row): row is typeof row & { columnId: string } => typeof row.columnId === "string")
+    .map(toRecord);
 }
 
 export async function createOpportunityPipelineManualCard(input: {
   userId: string;
   title: string;
   description?: string | null;
-  stage: OpportunityPipelineStage;
+  columnId: string;
 }) {
+  const column = await assertColumnOwnership(input.userId, input.columnId);
+
   const created = await prisma.opportunityPipelineManualCard.create({
     data: {
       userId: input.userId,
       title: input.title.trim(),
       description: input.description?.trim() || null,
-      stage: input.stage
+      columnId: column.id,
+      stage: column.linkedStage ?? null
     },
     select: {
       id: true,
       title: true,
       description: true,
+      columnId: true,
       stage: true,
       createdAt: true,
       updatedAt: true
     }
   });
 
-  return toRecord(created);
+  if (!created.columnId) {
+    throw new AppError({
+      message: "Falha ao associar o card à coluna do pipeline.",
+      code: "OPPORTUNITY_MANUAL_CARD_COLUMN_MISSING",
+      statusCode: 500
+    });
+  }
+
+  return toRecord({
+    ...created,
+    columnId: created.columnId
+  });
 }
 
 export async function updateOpportunityPipelineManualCard(input: {
@@ -84,7 +132,7 @@ export async function updateOpportunityPipelineManualCard(input: {
   cardId: string;
   title?: string;
   description?: string | null;
-  stage?: OpportunityPipelineStage;
+  columnId?: string;
 }) {
   const existing = await prisma.opportunityPipelineManualCard.findFirst({
     where: {
@@ -105,6 +153,10 @@ export async function updateOpportunityPipelineManualCard(input: {
     });
   }
 
+  const nextColumn = input.columnId
+    ? await assertColumnOwnership(input.userId, input.columnId)
+    : null;
+
   const updated = await prisma.opportunityPipelineManualCard.update({
     where: {
       id: existing.id
@@ -113,19 +165,32 @@ export async function updateOpportunityPipelineManualCard(input: {
       title: input.title === undefined ? undefined : input.title.trim(),
       description:
         input.description === undefined ? undefined : input.description?.trim() || null,
-      stage: input.stage ?? undefined
+      columnId: nextColumn?.id ?? undefined,
+      stage: nextColumn ? nextColumn.linkedStage ?? null : undefined
     },
     select: {
       id: true,
       title: true,
       description: true,
+      columnId: true,
       stage: true,
       createdAt: true,
       updatedAt: true
     }
   });
 
-  return toRecord(updated);
+  if (!updated.columnId) {
+    throw new AppError({
+      message: "Falha ao associar o card à coluna do pipeline.",
+      code: "OPPORTUNITY_MANUAL_CARD_COLUMN_MISSING",
+      statusCode: 500
+    });
+  }
+
+  return toRecord({
+    ...updated,
+    columnId: updated.columnId
+  });
 }
 
 export async function deleteOpportunityPipelineManualCard(input: {
