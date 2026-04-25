@@ -4,11 +4,21 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { Check, FileText, GripVertical, Loader2, X } from "lucide-react";
+import {
+  Check,
+  FileText,
+  GripVertical,
+  Loader2,
+  Pencil,
+  Plus,
+  Save,
+  StickyNote,
+  Trash2,
+  X
+} from "lucide-react";
 
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { RiskIndicator } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import {
@@ -23,6 +33,7 @@ import {
   type OpportunityPipelineStage
 } from "@/lib/opportunity-pipeline";
 import { cn } from "@/lib/utils";
+import { RiskIndicator } from "@/components/workspace/ops-components";
 
 export type OpportunityPipelineBoardItem = {
   id: string;
@@ -42,8 +53,34 @@ export type OpportunityPipelineBoardItem = {
   isProcessing?: boolean;
 };
 
-type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
+export type OpportunityPipelineManualCard = {
+  id: string;
+  title: string;
+  description: string | null;
   stage: OpportunityPipelineStage;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
+  kind: "analysis";
+  stage: OpportunityPipelineStage;
+};
+
+type ManualPipelineCardState = OpportunityPipelineManualCard & {
+  kind: "manual";
+};
+
+type BoardCardState = OpportunityPipelineCardState | ManualPipelineCardState;
+
+type DraftManualCard = {
+  title: string;
+  description: string;
+};
+
+const EMPTY_DRAFT_MANUAL_CARD: DraftManualCard = {
+  title: "",
+  description: ""
 };
 
 const HIDDEN_PIPELINE_STAGES = new Set<OpportunityPipelineStage>([
@@ -96,65 +133,81 @@ const COLUMN_THEME: Record<
 };
 
 export function OpportunityPipelineBoard({
-  initialItems
+  initialItems,
+  initialManualCards
 }: {
   initialItems: OpportunityPipelineBoardItem[];
+  initialManualCards: OpportunityPipelineManualCard[];
 }) {
   const router = useRouter();
   const [items, setItems] = useState<OpportunityPipelineCardState[]>(() =>
     mapInitialPipelineItems(initialItems)
   );
-  const [draggingAnalysisId, setDraggingAnalysisId] = useState<string | null>(null);
+  const [manualCards, setManualCards] = useState<ManualPipelineCardState[]>(() =>
+    mapInitialManualCards(initialManualCards)
+  );
+  const [draggingCard, setDraggingCard] = useState<{ id: string; kind: BoardCardState["kind"] } | null>(null);
   const [dropTargetStage, setDropTargetStage] = useState<OpportunityPipelineStage | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [deletingAnalysisId, setDeletingAnalysisId] = useState<string | null>(null);
+  const [deletingManualCardId, setDeletingManualCardId] = useState<string | null>(null);
+  const [editingManualCardId, setEditingManualCardId] = useState<string | null>(null);
+  const [manualDrafts, setManualDrafts] = useState<Record<string, DraftManualCard>>({});
+  const [creatingStage, setCreatingStage] = useState<OpportunityPipelineStage | null>(null);
+  const [creatingDraft, setCreatingDraft] = useState<DraftManualCard>(EMPTY_DRAFT_MANUAL_CARD);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     setItems(mapInitialPipelineItems(initialItems));
   }, [initialItems]);
 
+  useEffect(() => {
+    setManualCards(mapInitialManualCards(initialManualCards));
+  }, [initialManualCards]);
+
   const groupedByStage = useMemo(() => {
     const groups = Object.fromEntries(
-      VISIBLE_PIPELINE_COLUMNS.map((column) => [column.id, [] as OpportunityPipelineCardState[]])
-    ) as Record<OpportunityPipelineStage, OpportunityPipelineCardState[]>;
+      VISIBLE_PIPELINE_COLUMNS.map((column) => [column.id, [] as BoardCardState[]])
+    ) as Record<OpportunityPipelineStage, BoardCardState[]>;
 
     for (const item of items) {
       groups[toRenderablePipelineStage(item.stage)].push(item);
     }
 
+    for (const card of manualCards) {
+      groups[toRenderablePipelineStage(card.stage)].push(card);
+    }
+
     for (const column of VISIBLE_PIPELINE_COLUMNS) {
-      groups[column.id].sort(comparePipelineCards);
+      groups[column.id].sort(compareBoardCards);
     }
 
     return groups;
-  }, [items]);
+  }, [items, manualCards]);
 
   const handleDropToStage = (targetStage: OpportunityPipelineStage) => {
-    if (!draggingAnalysisId || isPending) {
+    if (!draggingCard || isPending) {
       return;
     }
 
-    void updateItemStage(draggingAnalysisId, targetStage);
-    setDraggingAnalysisId(null);
+    if (draggingCard.kind === "analysis") {
+      void updateAnalysisStage(draggingCard.id, targetStage);
+    } else {
+      void updateManualCard(draggingCard.id, { stage: targetStage });
+    }
+
+    setDraggingCard(null);
     setDropTargetStage(null);
   };
 
-  const updateItemStage = async (
-    analysisId: string,
-    targetStage: OpportunityPipelineStage
-  ) => {
+  const updateAnalysisStage = async (analysisId: string, targetStage: OpportunityPipelineStage) => {
     const sourceItem = items.find((item) => item.id === analysisId);
-    if (!sourceItem) {
-      return;
-    }
-
-    if (sourceItem.stage === targetStage) {
+    if (!sourceItem || sourceItem.stage === targetStage) {
       return;
     }
 
     const previousItems = items;
-    const optimisticItems = moveItemToStage({
+    const optimisticItems = moveAnalysisItemToStage({
       items: previousItems,
       analysisId,
       targetStage
@@ -176,11 +229,7 @@ export function OpportunityPipelineBoard({
         });
 
         if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as
-            | {
-                error?: string;
-              }
-            | null;
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
           throw new Error(payload?.error ?? "Falha ao salvar etapa do pipeline.");
         }
 
@@ -192,7 +241,151 @@ export function OpportunityPipelineBoard({
     });
   };
 
-  const handleDelete = async (analysisId: string) => {
+  const updateManualCard = async (
+    cardId: string,
+    payload: {
+      title?: string;
+      description?: string;
+      stage?: OpportunityPipelineStage;
+    }
+  ) => {
+    const sourceCard = manualCards.find((item) => item.id === cardId);
+    if (!sourceCard) {
+      return;
+    }
+
+    const nextTitle = payload.title ?? sourceCard.title;
+    if (!nextTitle.trim()) {
+      setMoveError("Informe um título para o card manual.");
+      return;
+    }
+
+    const previousCards = manualCards;
+    const optimisticCards = manualCards.map((card) =>
+      card.id === cardId
+        ? {
+            ...card,
+            title: nextTitle.trim(),
+            description:
+              payload.description === undefined ? card.description : payload.description.trim() || null,
+            stage: payload.stage ?? card.stage
+          }
+        : card
+    );
+
+    setManualCards(optimisticCards);
+    setMoveError(null);
+
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/opportunities/manual-cards/${cardId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(body?.error ?? "Falha ao atualizar card manual.");
+        }
+
+        setEditingManualCardId(null);
+        router.refresh();
+      } catch (error) {
+        setManualCards(previousCards);
+        setMoveError(error instanceof Error ? error.message : "Falha ao atualizar card manual.");
+      }
+    });
+  };
+
+  const createManualCard = async (stage: OpportunityPipelineStage) => {
+    if (isPending) {
+      return;
+    }
+
+    const title = creatingDraft.title.trim();
+    if (title.length < 3) {
+      setMoveError("Use pelo menos 3 caracteres no título do card.");
+      return;
+    }
+
+    setMoveError(null);
+
+    startTransition(async () => {
+      try {
+        const response = await fetch("/api/opportunities/manual-cards", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            title,
+            description: creatingDraft.description.trim(),
+            stage
+          })
+        });
+
+        const body = (await response.json().catch(() => null)) as
+          | { error?: string; card?: OpportunityPipelineManualCard }
+          | null;
+
+        if (!response.ok || !body?.card) {
+          throw new Error(body?.error ?? "Falha ao criar card manual.");
+        }
+
+        const createdCard = body.card;
+        if (!createdCard) {
+          throw new Error("Falha ao criar card manual.");
+        }
+
+        setManualCards((current) => [mapManualCard(createdCard), ...current]);
+        setCreatingStage(null);
+        setCreatingDraft(EMPTY_DRAFT_MANUAL_CARD);
+        router.refresh();
+      } catch (error) {
+        setMoveError(error instanceof Error ? error.message : "Falha ao criar card manual.");
+      }
+    });
+  };
+
+  const deleteManualCard = async (cardId: string) => {
+    const targetCard = manualCards.find((card) => card.id === cardId);
+    if (!targetCard || deletingManualCardId || isPending) {
+      return;
+    }
+
+    const confirmed = window.confirm(`Excluir o card manual "${targetCard.title}"?`);
+    if (!confirmed) {
+      return;
+    }
+
+    const previousCards = manualCards;
+    setDeletingManualCardId(cardId);
+    setMoveError(null);
+    setManualCards((current) => current.filter((card) => card.id !== cardId));
+
+    try {
+      const response = await fetch(`/api/opportunities/manual-cards/${cardId}`, {
+        method: "DELETE"
+      });
+
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(body?.error ?? "Falha ao excluir card manual.");
+      }
+
+      router.refresh();
+    } catch (error) {
+      setManualCards(previousCards);
+      setMoveError(error instanceof Error ? error.message : "Falha ao excluir card manual.");
+    } finally {
+      setDeletingManualCardId(null);
+    }
+  };
+
+  const handleDeleteAnalysis = async (analysisId: string) => {
     const targetItem = items.find((item) => item.id === analysisId);
     if (!targetItem || deletingAnalysisId || isPending) {
       return;
@@ -216,18 +409,14 @@ export function OpportunityPipelineBoard({
       });
 
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as
-          | {
-              error?: string;
-            }
-          | null;
-        throw new Error(payload?.error ?? "Falha ao excluir licitacao.");
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Falha ao excluir licitação.");
       }
 
       router.refresh();
     } catch (error) {
       setItems(previousItems);
-      setMoveError(error instanceof Error ? error.message : "Falha ao excluir licitacao.");
+      setMoveError(error instanceof Error ? error.message : "Falha ao excluir licitação.");
     } finally {
       setDeletingAnalysisId(null);
     }
@@ -236,13 +425,17 @@ export function OpportunityPipelineBoard({
   return (
     <div className="space-y-3">
       {isPending ? (
-        <p className="text-xs font-medium text-[#2563EB]">Salvando etapa no pipeline...</p>
+        <p className="text-xs font-medium text-[#2563EB]">Salvando alterações no pipeline...</p>
       ) : null}
       {moveError ? (
         <p className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B42318]">
           {moveError}
         </p>
       ) : null}
+
+      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475467]">
+        Além das licitações do sistema, você pode criar cards manuais para controlar próximas ações, pendências internas e itens que ainda não viraram edital.
+      </div>
 
       <div className="overflow-x-auto">
         <div className="grid min-w-[1100px] grid-cols-4 gap-4 xl:min-w-0">
@@ -259,7 +452,7 @@ export function OpportunityPipelineBoard({
                   isDropTarget && "border-[#93C5FD] bg-[#EFF6FF]"
                 )}
                 onDragEnter={(event) => {
-                  if (!draggingAnalysisId || isPending) {
+                  if (!draggingCard || isPending) {
                     return;
                   }
 
@@ -267,7 +460,7 @@ export function OpportunityPipelineBoard({
                   setDropTargetStage(column.id);
                 }}
                 onDragOver={(event) => {
-                  if (!draggingAnalysisId || isPending) {
+                  if (!draggingCard || isPending) {
                     return;
                   }
 
@@ -302,36 +495,124 @@ export function OpportunityPipelineBoard({
                       {itemsInColumn.length}
                     </span>
                   </div>
-                  <p className={cn("mt-2 text-[11px] font-medium", theme.helper)}>
-                    {itemsInColumn.length > 1
-                      ? "Itens mais relevantes aparecem primeiro."
-                      : itemsInColumn.length === 1
-                        ? "1 licitacao nesta etapa."
-                        : "Arraste uma licitacao para esta etapa."}
-                   </p>
-                 </div>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className={cn("text-[11px] font-medium", theme.helper)}>
+                      {itemsInColumn.length > 1
+                        ? "Misture licitações e cards próprios conforme sua operação."
+                        : itemsInColumn.length === 1
+                          ? "1 item nesta etapa."
+                          : "Arraste um item ou crie um card manual aqui."}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={isPending}
+                      onClick={() => {
+                        setCreatingStage((current) => (current === column.id ? null : column.id));
+                        setCreatingDraft(EMPTY_DRAFT_MANUAL_CARD);
+                        setMoveError(null);
+                      }}
+                      className="h-7 gap-1 rounded-full border border-[#D0D5DD] bg-white px-2.5 text-[11px] text-[#0B0F1A] hover:bg-[#EEF2FF]"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Novo card
+                    </Button>
+                  </div>
+                </div>
 
-                 <div className="space-y-3">
-                   {itemsInColumn.length === 0 ? (
-                     <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-3 py-5 text-center text-xs text-[#98A2B3]">
-                      Nenhuma licitacao nesta etapa.
-                     </div>
-                   ) : (
-                     itemsInColumn.map((analysis) => (
-                       <PipelineOpportunityCard
-                        key={analysis.id}
-                        analysis={analysis}
-                        draggingAnalysisId={draggingAnalysisId}
-                        deletingAnalysisId={deletingAnalysisId}
-                        isPending={isPending}
-                        setDraggingAnalysisId={setDraggingAnalysisId}
-                        setDropTargetStage={setDropTargetStage}
-                        setMoveError={setMoveError}
-                        onDelete={handleDelete}
-                        onApprove={(analysisId) => updateItemStage(analysisId, "APROVADA")}
-                        onReject={(analysisId) => updateItemStage(analysisId, "DESCARTADA")}
-                      />
-                    ))
+                {creatingStage === column.id ? (
+                  <ManualCardEditor
+                    title={creatingDraft.title}
+                    description={creatingDraft.description}
+                    onTitleChange={(value) =>
+                      setCreatingDraft((current) => ({
+                        ...current,
+                        title: value
+                      }))
+                    }
+                    onDescriptionChange={(value) =>
+                      setCreatingDraft((current) => ({
+                        ...current,
+                        description: value
+                      }))
+                    }
+                    onCancel={() => {
+                      setCreatingStage(null);
+                      setCreatingDraft(EMPTY_DRAFT_MANUAL_CARD);
+                    }}
+                    onSave={() => void createManualCard(column.id)}
+                    isPending={isPending}
+                    saveLabel="Adicionar card"
+                  />
+                ) : null}
+
+                <div className="space-y-3">
+                  {itemsInColumn.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-3 py-5 text-center text-xs text-[#98A2B3]">
+                      Nenhum item nesta etapa.
+                    </div>
+                  ) : (
+                    itemsInColumn.map((item) =>
+                      item.kind === "analysis" ? (
+                        <PipelineOpportunityCard
+                          key={item.id}
+                          analysis={item}
+                          draggingCard={draggingCard}
+                          deletingAnalysisId={deletingAnalysisId}
+                          isPending={isPending}
+                          setDraggingCard={setDraggingCard}
+                          setDropTargetStage={setDropTargetStage}
+                          setMoveError={setMoveError}
+                          onDelete={handleDeleteAnalysis}
+                          onApprove={(analysisId) => updateAnalysisStage(analysisId, "APROVADA")}
+                          onReject={(analysisId) => updateAnalysisStage(analysisId, "DESCARTADA")}
+                        />
+                      ) : (
+                        <ManualPipelineCard
+                          key={item.id}
+                          card={item}
+                          draggingCard={draggingCard}
+                          deletingManualCardId={deletingManualCardId}
+                          editingManualCardId={editingManualCardId}
+                          draft={manualDrafts[item.id] ?? EMPTY_DRAFT_MANUAL_CARD}
+                          isPending={isPending}
+                          setDraggingCard={setDraggingCard}
+                          setDropTargetStage={setDropTargetStage}
+                          onStartEdit={() => {
+                            setEditingManualCardId(item.id);
+                            setManualDrafts((current) => ({
+                              ...current,
+                              [item.id]: {
+                                title: item.title,
+                                description: item.description ?? ""
+                              }
+                            }));
+                          }}
+                          onCancelEdit={() => {
+                            setEditingManualCardId(null);
+                            setManualDrafts((current) => {
+                              const next = { ...current };
+                              delete next[item.id];
+                              return next;
+                            });
+                          }}
+                          onDraftChange={(draft) =>
+                            setManualDrafts((current) => ({
+                              ...current,
+                              [item.id]: draft
+                            }))
+                          }
+                          onSave={(draft) =>
+                            void updateManualCard(item.id, {
+                              title: draft.title,
+                              description: draft.description
+                            })
+                          }
+                          onDelete={() => void deleteManualCard(item.id)}
+                        />
+                      )
+                    )
                   )}
                 </div>
               </div>
@@ -343,19 +624,32 @@ export function OpportunityPipelineBoard({
   );
 }
 
-function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]) {
+function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]): OpportunityPipelineCardState[] {
   return initialItems.map((item) => ({
     ...item,
+    kind: "analysis",
     stage: toRenderablePipelineStage(normalizeOpportunityPipelineStage(item.opportunityPipelineStage))
   }));
 }
 
+function mapInitialManualCards(initialManualCards: OpportunityPipelineManualCard[]): ManualPipelineCardState[] {
+  return initialManualCards.map(mapManualCard);
+}
+
+function mapManualCard(card: OpportunityPipelineManualCard): ManualPipelineCardState {
+  return {
+    ...card,
+    kind: "manual",
+    stage: toRenderablePipelineStage(card.stage)
+  };
+}
+
 function PipelineOpportunityCard({
   analysis,
-  draggingAnalysisId,
+  draggingCard,
   deletingAnalysisId,
   isPending,
-  setDraggingAnalysisId,
+  setDraggingCard,
   setDropTargetStage,
   setMoveError,
   onDelete,
@@ -363,10 +657,10 @@ function PipelineOpportunityCard({
   onReject
 }: {
   analysis: OpportunityPipelineCardState;
-  draggingAnalysisId: string | null;
+  draggingCard: { id: string; kind: BoardCardState["kind"] } | null;
   deletingAnalysisId: string | null;
   isPending: boolean;
-  setDraggingAnalysisId: (value: string | null) => void;
+  setDraggingCard: (value: { id: string; kind: BoardCardState["kind"] } | null) => void;
   setDropTargetStage: (value: OpportunityPipelineStage | null) => void;
   setMoveError: (value: string | null) => void;
   onDelete: (analysisId: string) => Promise<void>;
@@ -391,8 +685,7 @@ function PipelineOpportunityCard({
   const showInternalStatus = analysis.status !== "OPEN";
   const showApprove = analysis.stage !== "APROVADA";
   const showReject = analysis.stage !== "DESCARTADA";
-  const decisionGridClass =
-    showApprove && showReject ? "grid-cols-2" : "grid-cols-1";
+  const decisionGridClass = showApprove && showReject ? "grid-cols-2" : "grid-cols-1";
   const accent = getDecisionAccentClasses(decision.tone, analysis.overallRisk);
 
   return (
@@ -406,17 +699,20 @@ function PipelineOpportunityCard({
 
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", analysis.id);
-        setDraggingAnalysisId(analysis.id);
+        setDraggingCard({
+          id: analysis.id,
+          kind: "analysis"
+        });
         setMoveError(null);
       }}
       onDragEnd={() => {
-        setDraggingAnalysisId(null);
+        setDraggingCard(null);
         setDropTargetStage(null);
       }}
       className={cn(
         "rounded-xl border border-[#E5E7EB] bg-white px-3 py-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)] transition-shadow hover:shadow-[0_14px_28px_-22px_rgba(15,23,42,0.38)]",
         accent.card,
-        draggingAnalysisId === analysis.id && "opacity-70"
+        draggingCard?.id === analysis.id && draggingCard.kind === "analysis" && "opacity-70"
       )}
     >
       <div className="mb-2 flex items-center justify-between">
@@ -454,18 +750,18 @@ function PipelineOpportunityCard({
           {analysis.isProcessing ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-1 text-[11px] font-semibold text-[#1D4ED8]">
               <Loader2 className="h-3 w-3 animate-spin" />
-              Dados em analise
+              Dados em análise
             </span>
           ) : null}
         </div>
 
-        <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{displayTitle}</p>
+        <p className="mt-2 line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{displayTitle}</p>
         {objectPreview ? (
           <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#475467]">{objectPreview}</p>
         ) : null}
         {analysis.isProcessing ? (
           <p className="mt-2 rounded-lg border border-[#DBEAFE] bg-[#F8FBFF] px-2.5 py-2 text-[11px] font-medium text-[#1D4ED8]">
-            Os dados do edital ainda estao sendo analisados. A analise completa aparecera automaticamente quando terminar.
+            Os dados do edital ainda estão sendo analisados. A análise completa aparecerá automaticamente quando terminar.
           </p>
         ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9CA3AF]">
@@ -563,7 +859,190 @@ function PipelineOpportunityCard({
   );
 }
 
-function moveItemToStage(input: {
+function ManualPipelineCard({
+  card,
+  draggingCard,
+  deletingManualCardId,
+  editingManualCardId,
+  draft,
+  isPending,
+  setDraggingCard,
+  setDropTargetStage,
+  onStartEdit,
+  onCancelEdit,
+  onDraftChange,
+  onSave,
+  onDelete
+}: {
+  card: ManualPipelineCardState;
+  draggingCard: { id: string; kind: BoardCardState["kind"] } | null;
+  deletingManualCardId: string | null;
+  editingManualCardId: string | null;
+  draft: DraftManualCard;
+  isPending: boolean;
+  setDraggingCard: (value: { id: string; kind: BoardCardState["kind"] } | null) => void;
+  setDropTargetStage: (value: OpportunityPipelineStage | null) => void;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onDraftChange: (draft: DraftManualCard) => void;
+  onSave: (draft: DraftManualCard) => void;
+  onDelete: () => void;
+}) {
+  const isEditing = editingManualCardId === card.id;
+
+  return (
+    <article
+      draggable={!isPending && !isEditing}
+      onDragStart={(event) => {
+        if (isPending || isEditing) {
+          event.preventDefault();
+          return;
+        }
+
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", card.id);
+        setDraggingCard({
+          id: card.id,
+          kind: "manual"
+        });
+      }}
+      onDragEnd={() => {
+        setDraggingCard(null);
+        setDropTargetStage(null);
+      }}
+      className={cn(
+        "rounded-xl border border-[#D6BBFB] bg-[#FCFAFF] px-3 py-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)]",
+        draggingCard?.id === card.id && draggingCard.kind === "manual" && "opacity-70"
+      )}
+    >
+      {isEditing ? (
+        <ManualCardEditor
+          title={draft.title}
+          description={draft.description}
+          onTitleChange={(value) => onDraftChange({ ...draft, title: value })}
+          onDescriptionChange={(value) => onDraftChange({ ...draft, description: value })}
+          onCancel={onCancelEdit}
+          onSave={() => onSave(draft)}
+          isPending={isPending}
+          saveLabel="Salvar card"
+        />
+      ) : (
+        <>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A5AF8]">
+              <StickyNote className="h-3.5 w-3.5" />
+              Card manual
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={onStartEdit}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E9D7FE] bg-white text-[#7A5AF8] hover:bg-[#F4EBFF] disabled:cursor-not-allowed disabled:opacity-50"
+                title="Editar card"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                disabled={isPending || deletingManualCardId === card.id}
+                onClick={onDelete}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50"
+                title="Excluir card"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center gap-1 text-[11px] text-[#6941C6]">
+            <GripVertical className="h-3.5 w-3.5" />
+            Arraste para reorganizar sua operação
+          </div>
+          <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{card.title}</p>
+          {card.description ? (
+            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#475467]">
+              {card.description}
+            </p>
+          ) : (
+            <p className="mt-1 text-xs text-[#98A2B3]">
+              Sem descrição. Use este card para lembrar um próximo passo interno.
+            </p>
+          )}
+          <div className="mt-3 text-[11px] text-[#6941C6]">
+            Atualizado em {formatDateTime(card.updatedAt)}
+          </div>
+        </>
+      )}
+    </article>
+  );
+}
+
+function ManualCardEditor({
+  title,
+  description,
+  onTitleChange,
+  onDescriptionChange,
+  onCancel,
+  onSave,
+  isPending,
+  saveLabel
+}: {
+  title: string;
+  description: string;
+  onTitleChange: (value: string) => void;
+  onDescriptionChange: (value: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+  isPending: boolean;
+  saveLabel: string;
+}) {
+  return (
+    <div className="mb-3 rounded-xl border border-[#D6BBFB] bg-white p-3">
+      <div className="space-y-2">
+        <input
+          value={title}
+          onChange={(event) => onTitleChange(event.target.value)}
+          placeholder="Ex.: Separar documentos do balanço"
+          className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
+          maxLength={120}
+        />
+        <textarea
+          value={description}
+          onChange={(event) => onDescriptionChange(event.target.value)}
+          placeholder="Detalhe o que precisa ser feito, por quem ou qual pendência ainda falta."
+          className="min-h-[90px] w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
+          maxLength={1000}
+        />
+      </div>
+      <div className="mt-3 flex items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={isPending}
+          onClick={onCancel}
+          className="h-8 gap-1 border border-[#E5E7EB] bg-white px-3 text-xs text-[#475467]"
+        >
+          <X className="h-3.5 w-3.5" />
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={isPending}
+          onClick={onSave}
+          className="h-8 gap-1 bg-[#7A5AF8] px-3 text-xs text-white hover:bg-[#6941C6]"
+        >
+          <Save className="h-3.5 w-3.5" />
+          {saveLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function moveAnalysisItemToStage(input: {
   items: OpportunityPipelineCardState[];
   analysisId: string;
   targetStage: OpportunityPipelineStage;
@@ -603,6 +1082,18 @@ function mapRiskLevel(value: "LOW" | "MEDIUM" | "HIGH") {
   return "MEDIUM" as const;
 }
 
+function compareBoardCards(left: BoardCardState, right: BoardCardState) {
+  if (left.kind === "analysis" && right.kind === "analysis") {
+    return comparePipelineCards(left, right);
+  }
+
+  if (left.kind === "manual" && right.kind === "manual") {
+    return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
+  }
+
+  return left.kind === "manual" ? -1 : 1;
+}
+
 function comparePipelineCards(left: OpportunityPipelineCardState, right: OpportunityPipelineCardState) {
   const statusDelta = getStatusPriority(right.status) - getStatusPriority(left.status);
   if (statusDelta !== 0) {
@@ -628,8 +1119,7 @@ function comparePipelineCards(left: OpportunityPipelineCardState, right: Opportu
     return riskDelta;
   }
 
-  const dateDelta =
-    new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
+  const dateDelta = new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
   if (dateDelta !== 0) {
     return dateDelta;
   }

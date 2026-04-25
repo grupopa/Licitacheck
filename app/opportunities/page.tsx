@@ -8,12 +8,19 @@ import {
 import { normalizeOpportunityPipelineStage } from "@/lib/opportunity-pipeline";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
+import { listOpportunityPipelineManualCards } from "@/server/services/opportunity/opportunity-pipeline-manual-card-service";
+import type { OpportunityPipelineManualCardRecord } from "@/server/services/opportunity/opportunity-pipeline-manual-card-service";
 
 export const dynamic = "force-dynamic";
 
 export default async function OpportunitiesPage() {
   const user = await requireCurrentUser();
-  const analyses = await listOpportunityAnalyses(user.id).catch(() => undefined);
+  const [analyses, manualCards] = await Promise.all([
+    listOpportunityAnalyses(user.id).catch(() => undefined),
+    listOpportunityPipelineManualCards(user.id).catch(
+      () => [] as OpportunityPipelineManualCardRecord[]
+    )
+  ]);
 
   if (analyses === undefined) {
     return <DatabaseUnavailableState />;
@@ -93,7 +100,7 @@ export default async function OpportunitiesPage() {
         title="Fluxo de decisão"
         subtitle="Os cards mais relevantes sobem automaticamente; arraste conforme sua decisão evolui."
       >
-        <OpportunityPipelineWorkspace initialItems={boardItems} />
+        <OpportunityPipelineWorkspace initialItems={boardItems} initialManualCards={manualCards} />
       </SectionCard>
     </WorkspacePage>
   );
