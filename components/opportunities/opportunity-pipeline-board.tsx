@@ -345,7 +345,7 @@ export function OpportunityPipelineBoard({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
         <section className="min-w-0">
           <header className="rounded-[28px] border border-white/10 bg-[#0B1328] px-5 py-5 shadow-[0_30px_80px_-40px_rgba(2,6,23,0.9)]">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
@@ -369,7 +369,7 @@ export function OpportunityPipelineBoard({
           </header>
 
           <div className="mt-5 overflow-x-auto pb-4">
-            <div className="grid min-w-max auto-cols-[348px] grid-flow-col gap-4">
+            <div className="grid min-w-max auto-cols-[320px] grid-flow-col gap-4 2xl:auto-cols-[336px]">
               {DECISION_STAGES.map((stage) => {
                 const Icon = stage.icon;
                 const stageItems = groupedItems[stage.id];
@@ -428,7 +428,7 @@ export function OpportunityPipelineBoard({
         </section>
 
         <aside className="min-w-0">
-          <div className="sticky top-24">
+          <div className="sticky top-24 2xl:top-24">
             <IntelligencePanel
               selectedItem={selectedSummary}
               detail={detail}
