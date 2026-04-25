@@ -16,7 +16,6 @@ import {
   Map,
   Settings,
   ShieldCheck,
-  Target,
   TriangleAlert,
   WalletCards,
   X
@@ -73,6 +72,15 @@ export function AppSidebar({
 
   const primaryItems: NavItem[] = [
     {
+      href: "/dashboard",
+      label: "Dashboard",
+      icon: LayoutDashboard,
+      match: (value: string) =>
+        value === "/dashboard" ||
+        value === "/opportunities" ||
+        (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
+    },
+    {
       href: "/radar",
       label: copy.radarLabel,
       icon: Compass,
@@ -103,15 +111,6 @@ export function AppSidebar({
             value === "/ferramentas/habilitacao" || value.startsWith("/ferramentas/habilitacao/")
         }
       : null,
-    {
-      href: "/dashboard",
-      label: copy.pipelineLabel,
-      icon: Target,
-      match: (value: string) =>
-        value === "/dashboard" ||
-        value === "/opportunities" ||
-        (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
-    },
     canAccessBidAutomation
       ? {
       href: "/opportunities/bidding",

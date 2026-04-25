@@ -29,7 +29,7 @@ export default async function PricingToolPage({
   }));
 
   return (
-    <WorkspacePage>
+    <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Precificacao automatica"
