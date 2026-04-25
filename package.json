@@ -28,6 +28,7 @@
     "document-validity:alerts": "tsx scripts/send-document-validity-alerts.ts",
     "certidoes:expirations": "tsx scripts/check-certificate-expirations.ts",
     "documents:process-queue": "tsx scripts/process-document-upload-queue.ts",
+    "pricing:process": "tsx scripts/process-pricing-jobs.ts",
     "security:audit-identities": "tsx scripts/audit-user-identities.ts",
     "security:enforce-identities": "node scripts/enforce-user-email-identity.mjs",
     "monitoring:run": "tsx scripts/run-monitoring-orchestrator.ts",

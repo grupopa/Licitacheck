@@ -204,6 +204,28 @@ const documentIngestionQueueConcurrency =
   documentIngestionQueueConcurrencyRaw <= 6
     ? Math.trunc(documentIngestionQueueConcurrencyRaw)
     : 2;
+const shouldPricingWorkerScheduler =
+  process.env.PRICING_WORKER_ENABLED === undefined
+    ? appRole === "worker"
+    : process.env.PRICING_WORKER_ENABLED === "true";
+const shouldPricingWorkerRunOnStart =
+  process.env.PRICING_WORKER_RUN_ON_START === undefined
+    ? false
+    : process.env.PRICING_WORKER_RUN_ON_START === "true";
+const pricingWorkerIntervalMsRaw = Number(process.env.PRICING_WORKER_INTERVAL_MS ?? "60000");
+const pricingWorkerIntervalMs =
+  Number.isFinite(pricingWorkerIntervalMsRaw) &&
+  pricingWorkerIntervalMsRaw >= 10000 &&
+  pricingWorkerIntervalMsRaw <= 30 * 60 * 1000
+    ? Math.trunc(pricingWorkerIntervalMsRaw)
+    : 60000;
+const pricingWorkerMaxJobsRaw = Number(process.env.PRICING_WORKER_BATCH_SIZE ?? "4");
+const pricingWorkerMaxJobs =
+  Number.isFinite(pricingWorkerMaxJobsRaw) &&
+  pricingWorkerMaxJobsRaw >= 1 &&
+  pricingWorkerMaxJobsRaw <= 20
+    ? Math.trunc(pricingWorkerMaxJobsRaw)
+    : 4;
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
@@ -215,6 +237,7 @@ let certidoesExpirationInFlight = false;
 let bidAutomationInFlight = false;
 let monitoringSweepInFlight = false;
 let documentIngestionQueueInFlight = false;
+let pricingWorkerInFlight = false;
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
 const defaultLocalStorageDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/uploads`
@@ -904,6 +927,64 @@ function setupDocumentIngestionQueueScheduler() {
   }
 }
 
+async function runPricingWorker(reason) {
+  if (pricingWorkerInFlight) {
+    console.log(`[railway-start] Pricing worker skipped (${reason}): already running.`);
+    return;
+  }
+
+  pricingWorkerInFlight = true;
+  const startedAt = new Date();
+  const startedAtIso = startedAt.toISOString();
+  console.log(
+    `[railway-start] Pricing worker started (${reason}) maxJobs=${pricingWorkerMaxJobs} at=${startedAtIso}.`
+  );
+
+  try {
+    await run(npxCommand, [
+      "tsx",
+      "scripts/process-pricing-jobs.ts",
+      `--max-jobs=${pricingWorkerMaxJobs}`
+    ]);
+    const elapsedMs = Date.now() - startedAt.getTime();
+    console.log(`[railway-start] Pricing worker completed (${reason}) elapsedMs=${elapsedMs}.`);
+  } catch (error) {
+    console.error(`[railway-start] Pricing worker failed (${reason}).`, error);
+  } finally {
+    pricingWorkerInFlight = false;
+  }
+}
+
+function setupPricingWorkerScheduler() {
+  if (!shouldRunBackgroundJobs) {
+    console.log(
+      `[railway-start] Pricing worker scheduler skipped for APP_ROLE=${appRole}.`
+    );
+    return;
+  }
+
+  if (!shouldPricingWorkerScheduler) {
+    console.log("[railway-start] Pricing worker scheduler disabled by env.");
+    return;
+  }
+
+  console.log(
+    `[railway-start] Pricing worker scheduler enabled: every ${pricingWorkerIntervalMs}ms, maxJobs=${pricingWorkerMaxJobs}.`
+  );
+
+  if (shouldPricingWorkerRunOnStart) {
+    void runPricingWorker("startup");
+  }
+
+  const timer = setInterval(() => {
+    void runPricingWorker("interval");
+  }, pricingWorkerIntervalMs);
+
+  if (typeof timer.unref === "function") {
+    timer.unref();
+  }
+}
+
 async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
@@ -936,6 +1017,7 @@ async function main() {
   setupBidAutomationScheduler();
   setupMonitoringScheduler();
   setupDocumentIngestionQueueScheduler();
+  setupPricingWorkerScheduler();
 
   nextServer.on("exit", (code) => {
     process.exit(code ?? 1);

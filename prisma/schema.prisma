@@ -80,6 +80,29 @@ enum DocumentIngestionJobStatus {
   FAILED
 }
 
+enum PricingJobStatus {
+  QUEUED
+  PROCESSING
+  RETRY
+  COMPLETED
+  FAILED
+}
+
+enum PriceSourceGroup {
+  MANUAL_QUOTE
+  RETAIL_INTERNET
+  COMPRASGOV
+  PNCP_PUBLIC
+  INTERNAL_HISTORY
+}
+
+enum PricingDecisionStatus {
+  CAN_COMPETE
+  COMPETITIVE_WITH_CAUTION
+  NOT_RECOMMENDED
+  INSUFFICIENT_DATA
+}
+
 enum RequirementCategory {
   HABILITACAO_JURIDICA
   REGULARIDADE_FISCAL_TRABALHISTA
@@ -382,6 +405,14 @@ model User {
   adminAuditLogs            AdminAuditLog[]
   opportunityBidProfiles    OpportunityBidProfile[]
   documentIngestionJobs     DocumentIngestionJob[]
+  editalItems               EditalItem[]
+  pricingJobs               PricingJob[]
+  priceReferences           PriceReference[]
+  priceSuggestionGroups     PriceSuggestionGroup[]
+  productMatches            ProductMatch[]
+  supplierQuotes            SupplierQuote[]
+  bidPricingScenarios       BidPricingScenario[]
+  costProfile               UserCostProfile?
   privacyConsents           UserPrivacyConsent[]
   privacyConsentLogs        UserPrivacyConsentLog[]
   dataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestOwner")
@@ -821,6 +852,12 @@ model Analysis {
   editalParsedDocuments    EditalParsedDocument[]
   editalAnalysisRuns       EditalAnalysisRun[]
   tenderDecisionFeedbacks  TenderDecisionFeedback[]
+  editalItems              EditalItem[]
+  pricingJobs              PricingJob[]
+  priceReferences          PriceReference[]
+  priceSuggestionGroups    PriceSuggestionGroup[]
+  supplierQuotes           SupplierQuote[]
+  bidPricingScenarios      BidPricingScenario[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
@@ -1042,6 +1079,216 @@ model DocumentIngestionJob {
   @@index([status, nextAttemptAt, createdAt])
   @@index([analysisId, status])
   @@index([userId, status])
+}
+
+model EditalItem {
+  id                       String                @id @default(cuid())
+  userId                   String
+  analysisId               String
+  pncpCompraId             String?
+  pncpItemId               String?
+  itemNumber               String?
+  description              String
+  normalizedDescription    String
+  normalizedAttributes     Json?
+  catmat                   String?
+  catser                   String?
+  unit                     String?
+  quantity                 Float?
+  referenceUnitPriceCents  Int?
+  referenceTotalPriceCents Int?
+  organ                    String?
+  uf                       String?
+  modality                 String?
+  disputeDate              DateTime?
+  proposalDeadline         DateTime?
+  rawPayload               Json?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis                 Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  priceReferences          PriceReference[]
+  priceSuggestionGroups    PriceSuggestionGroup[]
+  productMatches           ProductMatch[]
+  supplierQuotes           SupplierQuote[]
+  pricingScenarios         BidPricingScenario[]
+  pricingJobs              PricingJob[]
+
+  @@index([userId, analysisId, createdAt])
+  @@index([analysisId, normalizedDescription])
+  @@index([catmat])
+  @@index([catser])
+  @@index([proposalDeadline])
+  @@index([pncpCompraId, pncpItemId])
+}
+
+model PricingJob {
+  id            String           @id @default(cuid())
+  userId        String
+  analysisId    String
+  editalItemId  String?
+  status        PricingJobStatus @default(QUEUED)
+  attemptCount  Int              @default(0)
+  maxAttempts   Int              @default(3)
+  nextAttemptAt DateTime         @default(now())
+  startedAt     DateTime?
+  finishedAt    DateTime?
+  lastError     String?
+  metadata      Json?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis      Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem    EditalItem?      @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt, createdAt])
+  @@index([analysisId, status])
+  @@index([userId, status])
+}
+
+model PriceReference {
+  id              String           @id @default(cuid())
+  userId          String
+  analysisId      String
+  editalItemId    String
+  sourceGroup     PriceSourceGroup
+  sourceType      String
+  title           String
+  normalizedTitle String
+  priceCents      Int
+  seller          String?
+  url             String?
+  confidence      Float
+  currency        String           @default("BRL")
+  capturedAt      DateTime         @default(now())
+  metadata        Json?
+  rawPayload      Json?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis        Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem      EditalItem       @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  productMatches  ProductMatch[]
+
+  @@index([editalItemId, sourceGroup, capturedAt])
+  @@index([analysisId, sourceGroup])
+  @@index([normalizedTitle])
+  @@index([priceCents])
+}
+
+model ProductMatch {
+  id               String         @id @default(cuid())
+  userId           String
+  analysisId       String
+  editalItemId     String
+  priceReferenceId String
+  score            Float
+  accepted         Boolean        @default(true)
+  reasons          Json?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  editalItem       EditalItem     @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  priceReference   PriceReference @relation(fields: [priceReferenceId], references: [id], onDelete: Cascade)
+
+  @@index([editalItemId, accepted, score])
+  @@index([priceReferenceId])
+}
+
+model PriceSuggestionGroup {
+  id                   String           @id @default(cuid())
+  userId               String
+  analysisId           String
+  editalItemId         String
+  sourceGroup          PriceSourceGroup
+  lowestPriceCents     Int?
+  highestPriceCents    Int?
+  averagePriceCents    Int?
+  medianPriceCents     Int?
+  recommendedPriceCents Int?
+  confidence           Float
+  purpose              String?
+  limitations          String?
+  referencesCount      Int              @default(0)
+  metadata             Json?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis             Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem           EditalItem       @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  pricingScenarios     BidPricingScenario[]
+
+  @@unique([editalItemId, sourceGroup])
+  @@index([analysisId, sourceGroup])
+  @@index([userId, sourceGroup])
+}
+
+model SupplierQuote {
+  id                  String      @id @default(cuid())
+  userId              String
+  analysisId          String
+  editalItemId        String
+  supplierName        String
+  quoteTitle          String?
+  quotedUnitPriceCents Int
+  quantity            Float?
+  url                 String?
+  notes               String?
+  validUntil          DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis            Analysis    @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem          EditalItem  @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+
+  @@index([editalItemId, createdAt])
+  @@index([analysisId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model BidPricingScenario {
+  id                       String                @id @default(cuid())
+  userId                   String
+  analysisId               String
+  editalItemId             String
+  sourceGroup              PriceSourceGroup
+  decisionStatus           PricingDecisionStatus
+  confidence               Float
+  costBasisCents           Int?
+  referencePriceCents      Int?
+  totalCostCents           Int?
+  minimumViablePriceCents  Int?
+  targetPriceCents         Int?
+  competitivePriceCents    Int?
+  chosenPriceCents         Int?
+  estimatedMarginPercent   Float?
+  summary                  String?
+  limitations              String?
+  metadata                 Json?
+  createdAt                DateTime              @default(now())
+  updatedAt                DateTime              @updatedAt
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis                 Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem               EditalItem            @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  suggestionGroup          PriceSuggestionGroup? @relation(fields: [editalItemId, sourceGroup], references: [editalItemId, sourceGroup], onDelete: Cascade)
+
+  @@unique([editalItemId, sourceGroup])
+  @@index([analysisId, decisionStatus])
+  @@index([userId, createdAt])
+}
+
+model UserCostProfile {
+  id                        String           @id @default(cuid())
+  userId                    String           @unique
+  defaultFreightCents       Int              @default(0)
+  defaultTaxPercent         Float            @default(0)
+  defaultOperationalPercent Float            @default(0)
+  minimumMarginPercent      Float            @default(8)
+  targetMarginPercent       Float            @default(18)
+  preferredSourceGroup      PriceSourceGroup?
+  createdAt                 DateTime         @default(now())
+  updatedAt                 DateTime         @updatedAt
+  user                      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ExtractedRequirement {
