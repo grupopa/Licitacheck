@@ -735,6 +735,43 @@ export const analysisStartSchema = z.object({
   reanalyze: z.boolean().optional().default(false)
 });
 
+export const pricingJobCreateSchema = z.object({
+  analysisId: z.string().trim().min(1, "Informe a oportunidade para precificação."),
+  editalItemId: z.string().trim().min(1).optional().nullable(),
+  force: z.boolean().optional().default(false)
+});
+
+export const pricingSupplierQuoteSchema = z.object({
+  editalItemId: z.string().trim().min(1, "Informe o item do edital."),
+  supplierName: z.string().trim().min(2, "Informe o fornecedor.").max(160),
+  quoteTitle: z.string().trim().max(220).optional().nullable(),
+  quotedUnitPriceCents: z.coerce.number().int().min(1).max(10_000_000_000),
+  quantity: z.coerce.number().min(0).max(1_000_000_000).optional().nullable(),
+  url: z.string().trim().url().optional().nullable().or(z.literal("")),
+  notes: z.string().trim().max(1000).optional().nullable().or(z.literal("")),
+  validUntil: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine(
+      (value) => !value || !Number.isNaN(new Date(value).getTime()),
+      "Informe uma data de validade válida."
+    )
+});
+
+export const pricingCostProfileSchema = z.object({
+  defaultFreightCents: z.coerce.number().int().min(0).max(10_000_000_000).default(0),
+  defaultTaxPercent: z.coerce.number().min(0).max(95).default(0),
+  defaultOperationalPercent: z.coerce.number().min(0).max(95).default(0),
+  minimumMarginPercent: z.coerce.number().min(0).max(95).default(8),
+  targetMarginPercent: z.coerce.number().min(0).max(95).default(18),
+  preferredSourceGroup: z
+    .enum(["MANUAL_QUOTE", "RETAIL_INTERNET", "COMPRASGOV", "PNCP_PUBLIC", "INTERNAL_HISTORY"])
+    .optional()
+    .nullable()
+});
+
 export const opportunityBidProfileUpdateSchema = z.object({
   mode: z.enum(["DISABLED", "ASSISTED", "AUTO_DRY_RUN", "AUTO_LIVE"]),
   isEnabled: z.boolean().default(false),

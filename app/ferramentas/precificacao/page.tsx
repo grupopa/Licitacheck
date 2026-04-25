@@ -11,8 +11,13 @@ import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
 export const dynamic = "force-dynamic";
 
-export default async function PricingToolPage() {
+export default async function PricingToolPage({
+  searchParams
+}: {
+  searchParams?: Promise<{ analysisId?: string }>;
+}) {
   const user = await requireCurrentUser();
+  const resolvedSearchParams = await searchParams;
   const planKey = normalizeAppPlanKey(user.subscription.plan.key);
   const requirement = getToolSuiteFeatureRequirement(planKey, "PRICING_AUTOMATION");
   const analyses = await listOpportunityAnalyses(user.id).catch(() => []);
@@ -44,7 +49,10 @@ export default async function PricingToolPage() {
       />
 
       {requirement.allowed ? (
-        <ToolPricingCalculator references={opportunityOptions} />
+        <ToolPricingCalculator
+          references={opportunityOptions}
+          initialAnalysisId={resolvedSearchParams?.analysisId}
+        />
       ) : (
         <LockedToolState requiredPlanLabel={requirement.requiredPlanLabel} />
       )}

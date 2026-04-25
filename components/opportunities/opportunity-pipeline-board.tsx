@@ -798,6 +798,24 @@ function IntelligencePanel({
               </div>
             </PanelSection>
 
+            <PanelSection title="Inteligência de preços" eyebrow="Formação de proposta">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3">
+                <p className="text-sm leading-6 text-[#CBD5E1]">
+                  Rode a leitura multi-fonte para comparar custo manual, internet, Compras.gov,
+                  PNCP e histórico interno deste edital.
+                </p>
+                <Button
+                  asChild
+                  className="mt-3 h-10 rounded-2xl bg-[#2563EB] text-sm font-semibold text-white hover:bg-[#1D4ED8]"
+                >
+                  <Link href={`/ferramentas/precificacao?analysisId=${selectedItem.id}` as Route}>
+                    Abrir pricing engine
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+            </PanelSection>
+
             <PanelSection title="Anexos e fontes" eyebrow="Visualizador inline">
               {attachments.length === 0 ? (
                 <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta oportunidade." />
