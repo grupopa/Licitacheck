@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  Database,
   ExternalLink,
+  FileSearch,
   Loader2,
   Plus,
   RefreshCw,
   Search,
-  Sparkles
+  Sparkles,
+  TrendingUp
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -155,6 +158,10 @@ function jobIsRunning(job: PricingJobSummary | null) {
   return Boolean(job && ["QUEUED", "PROCESSING", "RETRY"].includes(job.status));
 }
 
+function jobIsRunningStatus(status: PricingJobSummary["status"]) {
+  return ["QUEUED", "PROCESSING", "RETRY"].includes(status);
+}
+
 function readPayloadError(payload: unknown, fallback: string) {
   if (payload && typeof payload === "object" && "error" in payload) {
     const error = (payload as { error?: unknown }).error;
@@ -190,6 +197,8 @@ export function ToolPricingCalculator({
 
   const selectedOption = references.find((item) => item.analysisId === analysisId) ?? null;
   const currentJob = pricing?.job ?? null;
+  const currentJobId = currentJob?.id ?? null;
+  const currentJobStatus = currentJob?.status ?? null;
   const selectedItem =
     pricing?.items.find((item) => item.id === selectedItemId) ?? pricing?.items[0] ?? null;
 
@@ -210,16 +219,16 @@ export function ToolPricingCalculator({
   }, [pricing, selectedItemId]);
 
   useEffect(() => {
-    if (!currentJob || !jobIsRunning(currentJob)) {
+    if (!currentJobId || !currentJobStatus || !jobIsRunningStatus(currentJobStatus)) {
       return;
     }
 
     const timer = window.setInterval(() => {
-      void loadJob(currentJob.id);
+      void loadJob(currentJobId);
     }, 3500);
 
     return () => window.clearInterval(timer);
-  }, [currentJob?.id, currentJob?.status]);
+  }, [currentJobId, currentJobStatus]);
 
   const scenarioBySource = useMemo(() => {
     const entries =
@@ -343,26 +352,34 @@ export function ToolPricingCalculator({
 
   return (
     <div className="space-y-5">
-      <section className="rounded-xl border border-[#D8E0EE] bg-white p-4 dark:border-[#1F2F4A] dark:bg-[#0B1328]">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
-          <div className="min-w-0 flex-1">
+      <section className="overflow-hidden rounded-2xl border border-[#D8E0EE] bg-white dark:border-[#1F2F4A] dark:bg-[#0B1328]">
+        <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,440px)] lg:items-start xl:p-5">
+          <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#2563EB] dark:text-[#7DD3FC]">
               Inteligência de preços
             </p>
-            <h2 className="mt-2 text-xl font-semibold text-[#0B1220] dark:text-white">
+            <h2 className="mt-2 max-w-3xl text-2xl font-semibold tracking-tight text-[#0B1220] dark:text-white">
               Comparador multi-fonte para formar proposta
             </h2>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-[#526173] dark:text-[#9FB0C9]">
               O web só cria e acompanha jobs. Pesquisa na internet, PNCP, Compras.gov e matching
               pesado rodam no worker.
             </p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <HeroMiniStat icon={FileSearch} label="Itens" value={pricing ? String(pricing.items.length) : "Aguardando"} />
+              <HeroMiniStat icon={Database} label="Fontes" value="5 bases" />
+              <HeroMiniStat icon={TrendingUp} label="Status" value={currentJob?.status ?? "Pronto"} />
+            </div>
           </div>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="rounded-2xl border border-[#D8E0EE] bg-[#F8FAFC] p-3 dark:border-[#24324F] dark:bg-[#111C31]">
+            <label className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] dark:text-[#94A3B8]">
+              Oportunidade
+            </label>
             <select
               value={analysisId}
               onChange={(event) => setAnalysisId(event.target.value)}
-              className="h-10 min-w-[280px] rounded-md border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0]"
+              className="mt-2 h-11 w-full min-w-0 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] outline-none transition-colors focus:border-[#2563EB] dark:border-[#2B3A55] dark:bg-[#0B1328] dark:text-[#E2E8F0]"
             >
               {references.length === 0 ? (
                 <option value="">Sem oportunidades analisadas</option>
@@ -374,11 +391,21 @@ export function ToolPricingCalculator({
                 ))
               )}
             </select>
+            {selectedOption ? (
+              <div className="mt-3 grid gap-2 text-xs">
+                <MiniStat label="Edital" value={selectedOption.caseName} />
+                <MiniStat label="Órgão" value={selectedOption.agency} />
+                <MiniStat
+                  label="Valor de referência"
+                  value={formatCurrency(selectedOption.estimatedTotalValueCents)}
+                />
+              </div>
+            ) : null}
             <Button
               type="button"
               disabled={!analysisId || isPending}
               onClick={() => createJob(Boolean(pricing))}
-              className="h-10 gap-2 bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+              className="mt-3 h-11 w-full gap-2 rounded-xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
             >
               {isPending || jobIsRunning(currentJob) ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -391,17 +418,6 @@ export function ToolPricingCalculator({
             </Button>
           </div>
         </div>
-
-        {selectedOption ? (
-          <div className="mt-4 grid gap-3 md:grid-cols-3">
-            <MiniStat label="Edital" value={selectedOption.caseName} />
-            <MiniStat label="Órgão" value={selectedOption.agency} />
-            <MiniStat
-              label="Valor de referência"
-              value={formatCurrency(selectedOption.estimatedTotalValueCents)}
-            />
-          </div>
-        ) : null}
       </section>
 
       {error ? (
@@ -415,7 +431,7 @@ export function ToolPricingCalculator({
       {!pricing ? (
         <EmptyPricingState />
       ) : (
-        <div className="grid gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
           <aside className="rounded-xl border border-[#D8E0EE] bg-white p-3 dark:border-[#1F2F4A] dark:bg-[#0B1328]">
             <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#64748B] dark:text-[#94A3B8]">
               Itens do edital
@@ -448,7 +464,7 @@ export function ToolPricingCalculator({
             </div>
           </aside>
 
-          <main className="min-w-0 space-y-5">
+          <main className="min-w-0 space-y-5 overflow-hidden">
             {selectedItem ? (
               <>
                 <section className="rounded-xl border border-[#D8E0EE] bg-white p-4 dark:border-[#1F2F4A] dark:bg-[#0B1328]">
@@ -474,7 +490,7 @@ export function ToolPricingCalculator({
                   </div>
                 </section>
 
-                <section className="grid gap-3 xl:grid-cols-5">
+                <section className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
                   {(["MANUAL_QUOTE", "RETAIL_INTERNET", "COMPRASGOV", "PNCP_PUBLIC", "INTERNAL_HISTORY"] as PriceSourceGroup[]).map(
                     (sourceGroup) => {
                       const group = selectedItem.suggestionGroups.find(
@@ -557,6 +573,30 @@ function EmptyPricingState() {
       </p>
       <p className="mt-1 text-sm text-[#64748B] dark:text-[#94A3B8]">
         A busca pesada roda no worker e esta tela apenas acompanha o resultado.
+      </p>
+    </div>
+  );
+}
+
+function HeroMiniStat({
+  icon: Icon,
+  label,
+  value
+}: {
+  icon: typeof FileSearch;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#D8E0EE] bg-[#F8FAFC] px-3 py-3 dark:border-[#24324F] dark:bg-[#111C31]">
+      <div className="flex items-center gap-2 text-[#64748B] dark:text-[#94A3B8]">
+        <Icon className="h-4 w-4" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.14em]">
+          {label}
+        </span>
+      </div>
+      <p className="mt-2 truncate text-sm font-semibold text-[#0B1220] dark:text-white">
+        {value}
       </p>
     </div>
   );
