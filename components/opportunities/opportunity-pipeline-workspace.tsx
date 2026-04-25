@@ -5,40 +5,30 @@ import { Search } from "lucide-react";
 
 import {
   OpportunityPipelineBoard,
-  type OpportunityPipelineBoardItem,
-  type OpportunityPipelineColumn,
-  type OpportunityPipelineManualCard
+  type OpportunityPipelineBoardItem
 } from "@/components/opportunities/opportunity-pipeline-board";
 import { EmptyState } from "@/components/shared/empty-state";
 
 export function OpportunityPipelineWorkspace({
-  initialItems,
-  initialManualCards,
-  initialColumns
+  initialItems
 }: {
   initialItems: OpportunityPipelineBoardItem[];
-  initialManualCards: OpportunityPipelineManualCard[];
-  initialColumns: OpportunityPipelineColumn[];
 }) {
   const filteredItems = useMemo(() => {
     return [...initialItems].sort(compareExecutiveItems);
   }, [initialItems]);
-  const hasBoardContent = filteredItems.length > 0 || initialManualCards.length > 0;
+  const hasBoardContent = filteredItems.length > 0;
 
   return (
     <div className="space-y-4">
       {!hasBoardContent ? (
         <EmptyState
           icon={Search}
-          title="Nenhuma licitacao bateu com esse recorte"
-          description="Nenhuma licitacao encontrada no pipeline."
+          title="Nenhuma oportunidade ativa no radar decisório"
+          description="Assim que novas licitações entrarem na sua inteligência comercial, elas aparecem aqui com priorização automática."
         />
       ) : (
-        <OpportunityPipelineBoard
-          initialItems={filteredItems}
-          initialManualCards={initialManualCards}
-          initialColumns={initialColumns}
-        />
+        <OpportunityPipelineBoard initialItems={filteredItems} />
       )}
     </div>
   );

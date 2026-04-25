@@ -5,22 +5,25 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import {
-  ArrowLeft,
+  AlertTriangle,
   ArrowRight,
-  Check,
+  Banknote,
+  Bolt,
+  Brain,
+  Building2,
+  CalendarClock,
+  CircleAlert,
   FileText,
-  GripVertical,
+  Gauge,
   Loader2,
-  Pencil,
-  Plus,
-  Save,
-  StickyNote,
-  Trash2,
-  X
+  Radar,
+  ShieldAlert,
+  Sparkles,
+  Target,
+  TimerReset,
+  TrendingUp
 } from "lucide-react";
 
-import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
-import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import {
@@ -34,7 +37,7 @@ import {
   type OpportunityPipelineStage
 } from "@/lib/opportunity-pipeline";
 import { cn } from "@/lib/utils";
-import { RiskIndicator } from "@/components/workspace/ops-components";
+import type { AnalysisDetailView } from "@/types/view-models";
 
 export type OpportunityPipelineBoardItem = {
   id: string;
@@ -54,1561 +57,1353 @@ export type OpportunityPipelineBoardItem = {
   isProcessing?: boolean;
 };
 
-export type OpportunityPipelineColumn = {
-  id: string;
-  title: string;
-  description: string | null;
-  linkedStage: OpportunityPipelineStage | null;
-  isSystem: boolean;
-  displayOrder: number;
-};
-
-export type OpportunityPipelineManualCard = {
-  id: string;
-  title: string;
-  description: string | null;
-  columnId: string;
-  stage: OpportunityPipelineStage | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
 type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
-  kind: "analysis";
   stage: OpportunityPipelineStage;
 };
 
-type ManualPipelineCardState = OpportunityPipelineManualCard & {
-  kind: "manual";
+type DecisionStageId =
+  | "RADAR"
+  | "PRE_ANALISE"
+  | "ANALISE_COMPLETA"
+  | "RISCOS"
+  | "DECISAO"
+  | "EXECUCAO"
+  | "RESULTADO";
+
+type IntelligencePayload = {
+  ok: true;
+  analysis: AnalysisDetailView;
 };
 
-type BoardCardState = OpportunityPipelineCardState | ManualPipelineCardState;
-
-type DraftManualCard = {
+const DECISION_STAGES: Array<{
+  id: DecisionStageId;
   title: string;
-  description: string;
-};
-
-type DraftColumn = {
-  title: string;
-  description: string;
-};
-
-const EMPTY_DRAFT_MANUAL_CARD: DraftManualCard = {
-  title: "",
-  description: ""
-};
-
-const EMPTY_DRAFT_COLUMN: DraftColumn = {
-  title: "",
-  description: ""
-};
-
-const COLUMN_THEME_BY_STAGE: Partial<
-  Record<
-    OpportunityPipelineStage,
-    {
-      container: string;
-      badge: string;
-      helper: string;
-    }
-  >
-> = {
-  EM_ANALISE: {
-    container: "border-[#DBEAFE] bg-[#F8FBFF]",
-    badge: "bg-[#DBEAFE] text-[#1D4ED8]",
-    helper: "text-[#475467]"
+  subtitle: string;
+  icon: typeof Radar;
+  accent: string;
+  surface: string;
+}> = [
+  {
+    id: "RADAR",
+    title: "Radar",
+    subtitle: "Entrada bruta do mercado",
+    icon: Radar,
+    accent: "from-cyan-400/30 via-cyan-400/10 to-transparent",
+    surface: "border-cyan-400/20 bg-cyan-400/[0.06]"
   },
-  APROVADA: {
-    container: "border-[#BBF7D0] bg-[#F0FDF4]",
-    badge: "bg-[#DCFCE7] text-[#166534]",
-    helper: "text-[#166534]"
+  {
+    id: "PRE_ANALISE",
+    title: "Pré-análise instantânea",
+    subtitle: "Leitura sem PDF completo",
+    icon: Bolt,
+    accent: "from-sky-400/30 via-sky-400/10 to-transparent",
+    surface: "border-sky-400/20 bg-sky-400/[0.06]"
   },
-  DESCARTADA: {
-    container: "border-[#FECACA] bg-[#FEF2F2]",
-    badge: "bg-[#FEE2E2] text-[#B42318]",
-    helper: "text-[#B42318]"
+  {
+    id: "ANALISE_COMPLETA",
+    title: "Análise completa",
+    subtitle: "IA + edital estruturado",
+    icon: Brain,
+    accent: "from-violet-400/30 via-violet-400/10 to-transparent",
+    surface: "border-violet-400/20 bg-violet-400/[0.06]"
   },
-  ACOMPANHAMENTO: {
-    container: "border-[#CCFBF1] bg-[#F0FDFA]",
-    badge: "bg-[#CCFBF1] text-[#0F766E]",
-    helper: "text-[#0F766E]"
+  {
+    id: "RISCOS",
+    title: "Riscos e bloqueios",
+    subtitle: "Restritivos e impeditivos",
+    icon: ShieldAlert,
+    accent: "from-rose-400/30 via-rose-400/10 to-transparent",
+    surface: "border-rose-400/20 bg-rose-400/[0.06]"
+  },
+  {
+    id: "DECISAO",
+    title: "Decisão estratégica",
+    subtitle: "Onde vale entrar",
+    icon: Target,
+    accent: "from-emerald-400/30 via-emerald-400/10 to-transparent",
+    surface: "border-emerald-400/20 bg-emerald-400/[0.06]"
+  },
+  {
+    id: "EXECUCAO",
+    title: "Execução / acompanhamento",
+    subtitle: "Operação ativa",
+    icon: TimerReset,
+    accent: "from-amber-400/30 via-amber-400/10 to-transparent",
+    surface: "border-amber-400/20 bg-amber-400/[0.06]"
+  },
+  {
+    id: "RESULTADO",
+    title: "Resultado financeiro",
+    subtitle: "Desfecho de receita",
+    icon: TrendingUp,
+    accent: "from-fuchsia-400/30 via-fuchsia-400/10 to-transparent",
+    surface: "border-fuchsia-400/20 bg-fuchsia-400/[0.06]"
   }
-};
-
-const CUSTOM_COLUMN_THEME = {
-  container: "border-[#E9D7FE] bg-[#FCFAFF]",
-  badge: "bg-[#F4EBFF] text-[#6941C6]",
-  helper: "text-[#6941C6]"
-};
+];
 
 export function OpportunityPipelineBoard({
-  initialItems,
-  initialManualCards,
-  initialColumns
+  initialItems
 }: {
   initialItems: OpportunityPipelineBoardItem[];
-  initialManualCards: OpportunityPipelineManualCard[];
-  initialColumns: OpportunityPipelineColumn[];
 }) {
   const router = useRouter();
   const [items, setItems] = useState<OpportunityPipelineCardState[]>(() =>
     mapInitialPipelineItems(initialItems)
   );
-  const [manualCards, setManualCards] = useState<ManualPipelineCardState[]>(() =>
-    mapInitialManualCards(initialManualCards)
-  );
-  const [columns, setColumns] = useState<OpportunityPipelineColumn[]>(() =>
-    sortColumns(initialColumns)
-  );
-  const [draggingCard, setDraggingCard] = useState<{ id: string; kind: BoardCardState["kind"] } | null>(null);
-  const [dropTargetColumnId, setDropTargetColumnId] = useState<string | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
-  const [deletingAnalysisId, setDeletingAnalysisId] = useState<string | null>(null);
-  const [deletingManualCardId, setDeletingManualCardId] = useState<string | null>(null);
-  const [editingManualCardId, setEditingManualCardId] = useState<string | null>(null);
-  const [manualDrafts, setManualDrafts] = useState<Record<string, DraftManualCard>>({});
-  const [creatingCardColumnId, setCreatingCardColumnId] = useState<string | null>(null);
-  const [creatingCardDraft, setCreatingCardDraft] = useState<DraftManualCard>(EMPTY_DRAFT_MANUAL_CARD);
-  const [creatingColumn, setCreatingColumn] = useState(false);
-  const [creatingColumnDraft, setCreatingColumnDraft] = useState<DraftColumn>(EMPTY_DRAFT_COLUMN);
-  const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
-  const [columnDrafts, setColumnDrafts] = useState<Record<string, DraftColumn>>({});
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<AnalysisDetailView | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [updatingStageId, setUpdatingStageId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     setItems(mapInitialPipelineItems(initialItems));
   }, [initialItems]);
 
-  useEffect(() => {
-    setManualCards(mapInitialManualCards(initialManualCards));
-  }, [initialManualCards]);
+  const rankedItems = useMemo(
+    () =>
+      [...items].sort((left, right) => {
+        return computeOpportunityRank(right) - computeOpportunityRank(left);
+      }),
+    [items]
+  );
 
   useEffect(() => {
-    setColumns(sortColumns(initialColumns));
-  }, [initialColumns]);
+    if (rankedItems.length === 0) {
+      setSelectedId(null);
+      return;
+    }
 
-  const groupedByColumn = useMemo(() => {
+    setSelectedId((current) =>
+      current && rankedItems.some((item) => item.id === current) ? current : rankedItems[0]?.id ?? null
+    );
+  }, [rankedItems]);
+
+  const groupedItems = useMemo(() => {
     const groups = Object.fromEntries(
-      columns.map((column) => [column.id, [] as BoardCardState[]])
-    ) as Record<string, BoardCardState[]>;
+      DECISION_STAGES.map((stage) => [stage.id, [] as OpportunityPipelineCardState[]])
+    ) as Record<DecisionStageId, OpportunityPipelineCardState[]>;
 
-    for (const item of items) {
-      const systemColumn = columns.find(
-        (column) => column.linkedStage === toRenderablePipelineStage(item.stage)
-      );
-      if (!systemColumn) {
-        continue;
-      }
-
-      groups[systemColumn.id]?.push(item);
-    }
-
-    for (const card of manualCards) {
-      groups[card.columnId]?.push(card);
-    }
-
-    for (const column of columns) {
-      groups[column.id]?.sort(compareBoardCards);
+    for (const item of rankedItems) {
+      groups[resolveDecisionStage(item)].push(item);
     }
 
     return groups;
-  }, [columns, items, manualCards]);
+  }, [rankedItems]);
 
-  const handleDropToColumn = (targetColumnId: string) => {
-    if (!draggingCard || isPending) {
+  const selectedSummary = rankedItems.find((item) => item.id === selectedId) ?? null;
+
+  useEffect(() => {
+    if (!selectedId) {
+      setDetail(null);
+      setDetailError(null);
+      setPreviewUrl(null);
       return;
     }
 
-    if (draggingCard.kind === "analysis") {
-      const targetColumn = columns.find((column) => column.id === targetColumnId);
-      if (!targetColumn?.linkedStage) {
-        setMoveError("Licitacoes do sistema só podem ser movidas para colunas oficiais do fluxo.");
-      } else {
-        void updateAnalysisStage(draggingCard.id, targetColumn.linkedStage);
-      }
-    } else {
-      void updateManualCard(draggingCard.id, { columnId: targetColumnId });
-    }
+    const controller = new AbortController();
+    setDetailLoading(true);
+    setDetailError(null);
 
-    setDraggingCard(null);
-    setDropTargetColumnId(null);
-  };
+    void fetch(`/api/opportunities/${selectedId}/intelligence`, {
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        const payload = (await response.json().catch(() => null)) as
+          | { error?: string }
+          | IntelligencePayload
+          | null;
 
-  const updateAnalysisStage = async (analysisId: string, targetStage: OpportunityPipelineStage) => {
-    const sourceItem = items.find((item) => item.id === analysisId);
-    if (!sourceItem || sourceItem.stage === targetStage) {
+        if (!response.ok || !payload || !("analysis" in payload)) {
+          throw new Error(
+            (payload && "error" in payload ? payload.error : null) ??
+              "Falha ao carregar a inteligência da oportunidade."
+          );
+        }
+
+        return payload.analysis;
+      })
+      .then((analysis) => {
+        setDetail(analysis);
+        const nextPreview = buildDefaultPreviewUrl(analysis);
+        setPreviewUrl(nextPreview);
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+
+        setDetail(null);
+        setPreviewUrl(null);
+        setDetailError(
+          error instanceof Error ? error.message : "Falha ao carregar a inteligência da oportunidade."
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setDetailLoading(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [selectedId]);
+
+  const commandMetrics = useMemo(() => buildCommandMetrics(rankedItems), [rankedItems]);
+
+  const handleStrategicAction = async (
+    analysisId: string,
+    targetStage: OpportunityPipelineStage
+  ) => {
+    const current = items.find((item) => item.id === analysisId);
+    if (!current || current.stage === targetStage) {
       return;
     }
 
     const previousItems = items;
-    const optimisticItems = moveAnalysisItemToStage({
-      items: previousItems,
-      analysisId,
-      targetStage
-    });
-
-    setItems(optimisticItems);
-    setMoveError(null);
-
-    startTransition(async () => {
-      try {
-        const response = await fetch(`/api/opportunities/${analysisId}/pipeline-stage`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            stage: targetStage
-          })
-        });
-
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(payload?.error ?? "Falha ao salvar etapa do pipeline.");
-        }
-
-        router.refresh();
-      } catch (error) {
-        setItems(previousItems);
-        setMoveError(error instanceof Error ? error.message : "Falha ao salvar etapa do pipeline.");
-      }
-    });
-  };
-
-  const updateManualCard = async (
-    cardId: string,
-    payload: {
-      title?: string;
-      description?: string;
-      columnId?: string;
-    }
-  ) => {
-    const sourceCard = manualCards.find((item) => item.id === cardId);
-    if (!sourceCard) {
-      return;
-    }
-
-    const nextTitle = payload.title ?? sourceCard.title;
-    if (!nextTitle.trim()) {
-      setMoveError("Informe um título para o card manual.");
-      return;
-    }
-
-    const previousCards = manualCards;
-    const optimisticCards = manualCards.map((card) =>
-      card.id === cardId
-        ? {
-            ...card,
-            title: nextTitle.trim(),
-            description:
-              payload.description === undefined ? card.description : payload.description.trim() || null,
-            columnId: payload.columnId ?? card.columnId
-          }
-        : card
-    );
-
-    setManualCards(optimisticCards);
-    setMoveError(null);
-
-    startTransition(async () => {
-      try {
-        const response = await fetch(`/api/opportunities/manual-cards/${cardId}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error ?? "Falha ao atualizar card manual.");
-        }
-
-        setEditingManualCardId(null);
-        router.refresh();
-      } catch (error) {
-        setManualCards(previousCards);
-        setMoveError(error instanceof Error ? error.message : "Falha ao atualizar card manual.");
-      }
-    });
-  };
-
-  const createManualCard = async (columnId: string) => {
-    if (isPending) {
-      return;
-    }
-
-    const title = creatingCardDraft.title.trim();
-    if (title.length < 3) {
-      setMoveError("Use pelo menos 3 caracteres no título do card.");
-      return;
-    }
-
-    setMoveError(null);
-
-    startTransition(async () => {
-      try {
-        const response = await fetch("/api/opportunities/manual-cards", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            title,
-            description: creatingCardDraft.description.trim(),
-            columnId
-          })
-        });
-
-        const body = (await response.json().catch(() => null)) as
-          | { error?: string; card?: OpportunityPipelineManualCard }
-          | null;
-
-        if (!response.ok || !body?.card) {
-          throw new Error(body?.error ?? "Falha ao criar card manual.");
-        }
-
-        setManualCards((current) => [mapManualCard(body.card as OpportunityPipelineManualCard), ...current]);
-        setCreatingCardColumnId(null);
-        setCreatingCardDraft(EMPTY_DRAFT_MANUAL_CARD);
-        router.refresh();
-      } catch (error) {
-        setMoveError(error instanceof Error ? error.message : "Falha ao criar card manual.");
-      }
-    });
-  };
-
-  const deleteManualCard = async (cardId: string) => {
-    const targetCard = manualCards.find((card) => card.id === cardId);
-    if (!targetCard || deletingManualCardId || isPending) {
-      return;
-    }
-
-    const confirmed = window.confirm(`Excluir o card manual "${targetCard.title}"?`);
-    if (!confirmed) {
-      return;
-    }
-
-    const previousCards = manualCards;
-    setDeletingManualCardId(cardId);
-    setMoveError(null);
-    setManualCards((current) => current.filter((card) => card.id !== cardId));
-
-    try {
-      const response = await fetch(`/api/opportunities/manual-cards/${cardId}`, {
-        method: "DELETE"
-      });
-
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Falha ao excluir card manual.");
-      }
-
-      router.refresh();
-    } catch (error) {
-      setManualCards(previousCards);
-      setMoveError(error instanceof Error ? error.message : "Falha ao excluir card manual.");
-    } finally {
-      setDeletingManualCardId(null);
-    }
-  };
-
-  const createColumn = async () => {
-    if (isPending) {
-      return;
-    }
-
-    const title = creatingColumnDraft.title.trim();
-    if (title.length < 2) {
-      setMoveError("Use pelo menos 2 caracteres no nome da coluna.");
-      return;
-    }
-
-    setMoveError(null);
-
-    startTransition(async () => {
-      try {
-        const response = await fetch("/api/opportunities/columns", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            title,
-            description: creatingColumnDraft.description.trim()
-          })
-        });
-
-        const body = (await response.json().catch(() => null)) as
-          | { error?: string; column?: OpportunityPipelineColumn }
-          | null;
-
-        if (!response.ok || !body?.column) {
-          throw new Error(body?.error ?? "Falha ao criar coluna do kanban.");
-        }
-
-        const createdColumn = body.column;
-        setColumns((current) => sortColumns([...current, createdColumn]));
-        setCreatingColumn(false);
-        setCreatingColumnDraft(EMPTY_DRAFT_COLUMN);
-        router.refresh();
-      } catch (error) {
-        setMoveError(error instanceof Error ? error.message : "Falha ao criar coluna do kanban.");
-      }
-    });
-  };
-
-  const updateColumn = async (
-    columnId: string,
-    payload: {
-      title?: string;
-      description?: string;
-      direction?: "left" | "right";
-    }
-  ) => {
-    const previousColumns = columns;
-    const optimisticColumns =
-      payload.direction !== undefined
-        ? moveColumn(columns, columnId, payload.direction)
-        : columns.map((column) =>
-            column.id === columnId
-              ? {
-                  ...column,
-                  title: payload.title === undefined ? column.title : payload.title.trim(),
-                  description:
-                    payload.description === undefined
-                      ? column.description
-                      : payload.description.trim() || null
-                }
-              : column
-          );
-
-    setColumns(optimisticColumns);
-    setMoveError(null);
-
-    startTransition(async () => {
-      try {
-        const response = await fetch(`/api/opportunities/columns/${columnId}`, {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload)
-        });
-
-        if (!response.ok) {
-          const body = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error ?? "Falha ao atualizar coluna do kanban.");
-        }
-
-        if (payload.direction === undefined) {
-          setEditingColumnId(null);
-        }
-        router.refresh();
-      } catch (error) {
-        setColumns(previousColumns);
-        setMoveError(error instanceof Error ? error.message : "Falha ao atualizar coluna do kanban.");
-      }
-    });
-  };
-
-  const deleteColumn = async (column: OpportunityPipelineColumn) => {
-    if (column.isSystem || isPending) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Excluir a coluna "${column.title}"? Os cards manuais dela voltarão para "Em análise".`
-    );
-    if (!confirmed) {
-      return;
-    }
-
-    const previousColumns = columns;
-    const previousCards = manualCards;
-
-    setColumns((current) => current.filter((item) => item.id !== column.id));
-    setManualCards((current) =>
-      current.map((card) =>
-        card.columnId === column.id
+    setUpdatingStageId(analysisId);
+    setActionError(null);
+    setItems((currentItems) =>
+      currentItems.map((item) =>
+        item.id === analysisId
           ? {
-              ...card,
-              columnId:
-                columns.find((item) => item.linkedStage === "EM_ANALISE")?.id ??
-                card.columnId
+              ...item,
+              stage: targetStage
             }
-          : card
+          : item
       )
     );
-    setMoveError(null);
 
     try {
-      const response = await fetch(`/api/opportunities/columns/${column.id}`, {
-        method: "DELETE"
-      });
-
-      if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(body?.error ?? "Falha ao excluir coluna do kanban.");
-      }
-
-      router.refresh();
-    } catch (error) {
-      setColumns(previousColumns);
-      setManualCards(previousCards);
-      setMoveError(error instanceof Error ? error.message : "Falha ao excluir coluna do kanban.");
-    }
-  };
-
-  const handleDeleteAnalysis = async (analysisId: string) => {
-    const targetItem = items.find((item) => item.id === analysisId);
-    if (!targetItem || deletingAnalysisId || isPending) {
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Excluir "${buildBoardCardTitle(targetItem)}"? Essa ação não pode ser desfeita.`
-    );
-    if (!confirmed) {
-      return;
-    }
-
-    const previousItems = items;
-    setDeletingAnalysisId(analysisId);
-    setMoveError(null);
-    setItems((current) => current.filter((item) => item.id !== analysisId));
-
-    try {
-      const response = await fetch(`/api/opportunities/${analysisId}`, {
-        method: "DELETE"
+      const response = await fetch(`/api/opportunities/${analysisId}/pipeline-stage`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          stage: targetStage
+        })
       });
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(payload?.error ?? "Falha ao excluir licitação.");
+        throw new Error(payload?.error ?? "Falha ao atualizar a decisão estratégica.");
       }
 
       router.refresh();
     } catch (error) {
       setItems(previousItems);
-      setMoveError(error instanceof Error ? error.message : "Falha ao excluir licitação.");
+      setActionError(
+        error instanceof Error ? error.message : "Falha ao atualizar a decisão estratégica."
+      );
     } finally {
-      setDeletingAnalysisId(null);
+      setUpdatingStageId(null);
     }
   };
 
   return (
-    <div className="space-y-3">
-      {isPending ? (
-        <p className="text-xs font-medium text-[#2563EB]">Salvando alterações no kanban...</p>
-      ) : null}
-      {moveError ? (
-        <p className="rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3 py-2 text-xs text-[#B42318]">
-          {moveError}
-        </p>
-      ) : null}
-
-      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-3 text-xs text-[#475467]">
-        Você pode mover colunas, criar colunas novas e usar cards manuais para organizar o fluxo do seu jeito.
-      </div>
-
-      <div className="flex justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={isPending}
-          onClick={() => {
-            setCreatingColumn((current) => !current);
-            setCreatingColumnDraft(EMPTY_DRAFT_COLUMN);
-            setMoveError(null);
-          }}
-          className="h-8 gap-1 rounded-full border border-[#D0D5DD] bg-white px-3 text-xs text-[#0B0F1A] hover:bg-[#EEF2FF]"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Nova coluna
-        </Button>
-      </div>
-
-      {creatingColumn ? (
-        <ColumnEditor
-          title={creatingColumnDraft.title}
-          description={creatingColumnDraft.description}
-          onTitleChange={(value) =>
-            setCreatingColumnDraft((current) => ({
-              ...current,
-              title: value
-            }))
-          }
-          onDescriptionChange={(value) =>
-            setCreatingColumnDraft((current) => ({
-              ...current,
-              description: value
-            }))
-          }
-          onCancel={() => {
-            setCreatingColumn(false);
-            setCreatingColumnDraft(EMPTY_DRAFT_COLUMN);
-          }}
-          onSave={() => void createColumn()}
-          isPending={isPending}
-          saveLabel="Adicionar coluna"
-        />
-      ) : null}
-
-      <div className="overflow-x-auto">
-        <div
-          className="grid gap-4"
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(260px, 1fr))`,
-            minWidth: `${Math.max(columns.length, 1) * 280}px`
-          }}
-        >
-          {columns.map((column) => {
-            const itemsInColumn = groupedByColumn[column.id] ?? [];
-            const isDropTarget = dropTargetColumnId === column.id;
-            const theme =
-              (column.linkedStage ? COLUMN_THEME_BY_STAGE[column.linkedStage] : undefined) ??
-              CUSTOM_COLUMN_THEME;
-
-            return (
-              <div
-                key={column.id}
-                className={cn(
-                  "rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3 transition-colors",
-                  isDropTarget && "border-[#93C5FD] bg-[#EFF6FF]"
-                )}
-                onDragEnter={(event) => {
-                  if (!draggingCard || isPending) {
-                    return;
-                  }
-
-                  event.preventDefault();
-                  setDropTargetColumnId(column.id);
-                }}
-                onDragOver={(event) => {
-                  if (!draggingCard || isPending) {
-                    return;
-                  }
-
-                  const canDrop =
-                    draggingCard.kind === "manual" || column.linkedStage !== null;
-                  if (!canDrop) {
-                    return;
-                  }
-
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "move";
-                  if (dropTargetColumnId !== column.id) {
-                    setDropTargetColumnId(column.id);
-                  }
-                }}
-                onDragLeave={() => {
-                  if (dropTargetColumnId === column.id) {
-                    setDropTargetColumnId(null);
-                  }
-                }}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  handleDropToColumn(column.id);
-                }}
-              >
-                <div className={cn("mb-3 rounded-xl border px-3 py-3", theme.container)}>
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#0B0F1A]">{column.title}</p>
-                      <p className="mt-1 text-xs text-[#475467]">
-                        {column.description?.trim() || (column.isSystem ? "Coluna oficial do fluxo." : "Coluna personalizada do seu kanban.")}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        "inline-flex min-w-[2rem] items-center justify-center rounded-full px-2 py-1 text-xs font-semibold",
-                        theme.badge
-                      )}
-                    >
-                      {itemsInColumn.length}
-                    </span>
-                  </div>
-
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => void updateColumn(column.id, { direction: "left" })}
-                      className="h-7 w-7 rounded-full border border-[#D0D5DD] bg-white p-0 text-[#344054] hover:bg-[#EEF2FF]"
-                    >
-                      <ArrowLeft className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => void updateColumn(column.id, { direction: "right" })}
-                      className="h-7 w-7 rounded-full border border-[#D0D5DD] bg-white p-0 text-[#344054] hover:bg-[#EEF2FF]"
-                    >
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Button>
-                    {!column.isSystem ? (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => {
-                            setEditingColumnId(column.id);
-                            setColumnDrafts((current) => ({
-                              ...current,
-                              [column.id]: {
-                                title: column.title,
-                                description: column.description ?? ""
-                              }
-                            }));
-                          }}
-                          className="h-7 w-7 rounded-full border border-[#D0D5DD] bg-white p-0 text-[#6941C6] hover:bg-[#F4EBFF]"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          disabled={isPending}
-                          onClick={() => void deleteColumn(column)}
-                          className="h-7 w-7 rounded-full border border-[#FECACA] bg-white p-0 text-[#DC2626] hover:bg-[#FEF2F2]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={isPending}
-                      onClick={() => {
-                        setCreatingCardColumnId((current) => (current === column.id ? null : column.id));
-                        setCreatingCardDraft(EMPTY_DRAFT_MANUAL_CARD);
-                        setMoveError(null);
-                      }}
-                      className="ml-auto h-7 gap-1 rounded-full border border-[#D0D5DD] bg-white px-2.5 text-[11px] text-[#0B0F1A] hover:bg-[#EEF2FF]"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Novo card
-                    </Button>
-                  </div>
-                </div>
-
-                {editingColumnId === column.id ? (
-                  <ColumnEditor
-                    title={columnDrafts[column.id]?.title ?? column.title}
-                    description={columnDrafts[column.id]?.description ?? column.description ?? ""}
-                    onTitleChange={(value) =>
-                      setColumnDrafts((current) => ({
-                        ...current,
-                        [column.id]: {
-                          title: value,
-                          description: current[column.id]?.description ?? column.description ?? ""
-                        }
-                      }))
-                    }
-                    onDescriptionChange={(value) =>
-                      setColumnDrafts((current) => ({
-                        ...current,
-                        [column.id]: {
-                          title: current[column.id]?.title ?? column.title,
-                          description: value
-                        }
-                      }))
-                    }
-                    onCancel={() => {
-                      setEditingColumnId(null);
-                      setColumnDrafts((current) => {
-                        const next = { ...current };
-                        delete next[column.id];
-                        return next;
-                      });
-                    }}
-                    onSave={() =>
-                      void updateColumn(column.id, {
-                        title: columnDrafts[column.id]?.title ?? column.title,
-                        description: columnDrafts[column.id]?.description ?? column.description ?? ""
-                      })
-                    }
-                    isPending={isPending}
-                    saveLabel="Salvar coluna"
-                  />
-                ) : null}
-
-                {creatingCardColumnId === column.id ? (
-                  <ManualCardEditor
-                    title={creatingCardDraft.title}
-                    description={creatingCardDraft.description}
-                    onTitleChange={(value) =>
-                      setCreatingCardDraft((current) => ({
-                        ...current,
-                        title: value
-                      }))
-                    }
-                    onDescriptionChange={(value) =>
-                      setCreatingCardDraft((current) => ({
-                        ...current,
-                        description: value
-                      }))
-                    }
-                    onCancel={() => {
-                      setCreatingCardColumnId(null);
-                      setCreatingCardDraft(EMPTY_DRAFT_MANUAL_CARD);
-                    }}
-                    onSave={() => void createManualCard(column.id)}
-                    isPending={isPending}
-                    saveLabel="Adicionar card"
-                  />
-                ) : null}
-
-                <div className="space-y-3">
-                  {itemsInColumn.length === 0 ? (
-                    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-white px-3 py-5 text-center text-xs text-[#98A2B3]">
-                      Nenhum item nesta coluna.
-                    </div>
-                  ) : (
-                    itemsInColumn.map((item) =>
-                      item.kind === "analysis" ? (
-                        <PipelineOpportunityCard
-                          key={item.id}
-                          analysis={item}
-                          draggingCard={draggingCard}
-                          deletingAnalysisId={deletingAnalysisId}
-                          isPending={isPending}
-                          setDraggingCard={setDraggingCard}
-                          setDropTargetColumnId={setDropTargetColumnId}
-                          setMoveError={setMoveError}
-                          onDelete={handleDeleteAnalysis}
-                          onApprove={(analysisId) => updateAnalysisStage(analysisId, "APROVADA")}
-                          onReject={(analysisId) => updateAnalysisStage(analysisId, "DESCARTADA")}
-                        />
-                      ) : (
-                        <ManualPipelineCard
-                          key={item.id}
-                          card={item}
-                          draggingCard={draggingCard}
-                          deletingManualCardId={deletingManualCardId}
-                          editingManualCardId={editingManualCardId}
-                          draft={manualDrafts[item.id] ?? EMPTY_DRAFT_MANUAL_CARD}
-                          isPending={isPending}
-                          setDraggingCard={setDraggingCard}
-                          setDropTargetColumnId={setDropTargetColumnId}
-                          onStartEdit={() => {
-                            setEditingManualCardId(item.id);
-                            setManualDrafts((current) => ({
-                              ...current,
-                              [item.id]: {
-                                title: item.title,
-                                description: item.description ?? ""
-                              }
-                            }));
-                          }}
-                          onCancelEdit={() => {
-                            setEditingManualCardId(null);
-                            setManualDrafts((current) => {
-                              const next = { ...current };
-                              delete next[item.id];
-                              return next;
-                            });
-                          }}
-                          onDraftChange={(draft) =>
-                            setManualDrafts((current) => ({
-                              ...current,
-                              [item.id]: draft
-                            }))
-                          }
-                          onSave={(draft) =>
-                            void updateManualCard(item.id, {
-                              title: draft.title,
-                              description: draft.description
-                            })
-                          }
-                          onDelete={() => void deleteManualCard(item.id)}
-                        />
-                      )
-                    )
-                  )}
-                </div>
-              </div>
-            );
-          })}
+    <div className="space-y-6">
+      <section className="sticky top-20 z-20 overflow-hidden rounded-[28px] border border-white/10 bg-[#08101F]/90 shadow-[0_30px_80px_-40px_rgba(2,6,23,0.95)] backdrop-blur-xl">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(56,189,248,0.16),transparent_28%),radial-gradient(circle_at_top_right,rgba(16,185,129,0.16),transparent_24%)]" />
+        <div className="relative grid gap-3 px-5 py-5 lg:grid-cols-4">
+          <CommandMetric
+            icon={Banknote}
+            label="Valor total em jogo hoje"
+            value={formatCurrencyBRL(commandMetrics.totalValueCents)}
+            tone="success"
+            hint="Soma das oportunidades carregadas no radar operacional."
+          />
+          <CommandMetric
+            icon={Target}
+            label="Oportunidades recomendadas"
+            value={String(commandMetrics.recommendedCount)}
+            tone="info"
+            hint="Casos com decisão forte de entrada."
+          />
+          <CommandMetric
+            icon={ShieldAlert}
+            label="Alertas críticos"
+            value={String(commandMetrics.criticalAlerts)}
+            tone="danger"
+            hint="Risco alto, prazo crítico ou impeditivo evidente."
+          />
+          <CommandMetric
+            icon={TrendingUp}
+            label="Taxa de sucesso estimada"
+            value={`${commandMetrics.successRate}%`}
+            tone="warning"
+            hint="Média ponderada de probabilidade de ganho."
+          />
         </div>
+      </section>
+
+      {actionError ? (
+        <div className="rounded-2xl border border-[#7F1D1D] bg-[#3A1015] px-4 py-3 text-sm text-[#FECACA]">
+          {actionError}
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
+        <section className="min-w-0">
+          <header className="rounded-[28px] border border-white/10 bg-[#0B1328] px-5 py-5 shadow-[0_30px_80px_-40px_rgba(2,6,23,0.9)]">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7DD3FC]">
+                  Revenue Intelligence
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">
+                  Feed de decisão para licitações
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">
+                  Cada oportunidade entra como micro dashboard de receita, risco e urgência. A
+                  leitura serve para decidir rápido onde ganhar dinheiro, o que ignorar e onde está
+                  o bloqueio.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-[#CBD5E1]">
+                Ordenação automática por lucro potencial, pressão de prazo e chance de ganho.
+              </div>
+            </div>
+          </header>
+
+          <div className="mt-5 overflow-x-auto pb-4">
+            <div className="grid min-w-max auto-cols-[348px] grid-flow-col gap-4">
+              {DECISION_STAGES.map((stage) => {
+                const Icon = stage.icon;
+                const stageItems = groupedItems[stage.id];
+
+                return (
+                  <section
+                    key={stage.id}
+                    className={cn(
+                      "relative overflow-hidden rounded-[28px] border border-white/10 bg-[#0B1328] p-4 shadow-[0_26px_70px_-40px_rgba(2,6,23,0.95)]",
+                      stage.surface
+                    )}
+                  >
+                    <div className={cn("pointer-events-none absolute inset-0 bg-gradient-to-br opacity-70", stage.accent)} />
+                    <div className="relative">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#CBD5E1]">
+                            <Icon className="h-3.5 w-3.5 text-white" />
+                            {stage.title}
+                          </div>
+                          <p className="mt-3 text-sm leading-6 text-[#94A3B8]">{stage.subtitle}</p>
+                        </div>
+                        <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-right">
+                          <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
+                            Itens
+                          </p>
+                          <p className="mt-1 text-2xl font-semibold text-white">
+                            {stageItems.length}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 space-y-3">
+                        {stageItems.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 py-8 text-center text-sm text-[#64748B]">
+                            Nenhuma oportunidade nesta camada de decisão.
+                          </div>
+                        ) : (
+                          stageItems.map((item) => (
+                            <OpportunityDecisionCard
+                              key={item.id}
+                              item={item}
+                              selected={item.id === selectedId}
+                              busy={updatingStageId === item.id || isPending}
+                              onSelect={() => setSelectedId(item.id)}
+                            />
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <aside className="min-w-0">
+          <div className="sticky top-24">
+            <IntelligencePanel
+              selectedItem={selectedSummary}
+              detail={detail}
+              loading={detailLoading}
+              error={detailError}
+              previewUrl={previewUrl}
+              busy={Boolean(updatingStageId)}
+              onPreviewChange={setPreviewUrl}
+              onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
+              onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+            />
+          </div>
+        </aside>
       </div>
     </div>
   );
 }
 
-function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]): OpportunityPipelineCardState[] {
+function OpportunityDecisionCard({
+  item,
+  selected,
+  busy,
+  onSelect
+}: {
+  item: OpportunityPipelineCardState;
+  selected: boolean;
+  busy: boolean;
+  onSelect: () => void;
+}) {
+  const decision = resolveDecisionSnapshot(item);
+  const urgency = resolveUrgency(item.sessionDate);
+  const winProbability = computeWinProbability(item);
+  const complexity = resolveComplexity(item);
+  const value = item.opportunityAssessment?.estimatedTotalValueCents ?? null;
+  const financialLabel = resolveFinancialLabel(value, winProbability);
+  const glowClass =
+    decision.verdict === "PARTICIPAR"
+      ? "shadow-[0_0_0_1px_rgba(16,185,129,0.18),0_24px_60px_-28px_rgba(16,185,129,0.45)]"
+      : decision.verdict === "NÃO_PARTICIPAR"
+        ? "shadow-[0_0_0_1px_rgba(239,68,68,0.2),0_24px_60px_-28px_rgba(239,68,68,0.42)]"
+        : "shadow-[0_0_0_1px_rgba(59,130,246,0.18),0_24px_60px_-28px_rgba(59,130,246,0.36)]";
+
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={cn(
+        "w-full rounded-[24px] border border-white/10 bg-[#091224]/95 p-4 text-left transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20",
+        glowClass,
+        selected && "border-white/30 bg-[#0D1830]"
+      )}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#7DD3FC]">
+            {item.editalNumber ? `Edital ${item.editalNumber}` : "Oportunidade"}
+          </p>
+          <p className="mt-2 line-clamp-2 text-base font-semibold leading-6 text-white">
+            {buildBoardCardTitle(item)}
+          </p>
+          <p className="mt-1 line-clamp-1 text-sm text-[#94A3B8]">{item.agency}</p>
+        </div>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin text-[#7DD3FC]" /> : null}
+      </div>
+
+      <div className="mt-4 grid gap-3">
+        <div className="rounded-[20px] border border-white/10 bg-black/20 p-3">
+          <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">Impacto financeiro</p>
+          <div className="mt-2 flex items-end justify-between gap-3">
+            <div>
+              <p className="text-2xl font-semibold tracking-tight text-white">
+                {value ? formatCurrencyBRL(value) : "Valor em revisão"}
+              </p>
+              <p className="mt-1 text-xs text-[#94A3B8]">
+                Ticket médio {resolveTicketLabel(value)}
+              </p>
+            </div>
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em]",
+                financialLabel.className
+              )}
+            >
+              {financialLabel.label}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <MetricPill
+            label="Chance de ganho"
+            value={`${winProbability}%`}
+            tone={winProbability >= 70 ? "success" : winProbability >= 45 ? "warning" : "danger"}
+          />
+          <MetricPill
+            label="Complexidade"
+            value={complexity.label}
+            tone={complexity.tone}
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <StatusTile
+            icon={ShieldAlert}
+            label="Risco"
+            value={resolveRiskLabel(item)}
+            tone={item.overallRisk === "LOW" ? "success" : item.overallRisk === "MEDIUM" ? "warning" : "danger"}
+            helper={resolveRiskHelper(item)}
+          />
+          <StatusTile
+            icon={CalendarClock}
+            label="Pressão de prazo"
+            value={urgency.label}
+            tone={urgency.tone}
+            helper={urgency.helper}
+            pulse={urgency.pulse}
+          />
+        </div>
+
+        <div
+          className={cn(
+            "rounded-[20px] border px-3 py-3",
+            decision.verdict === "PARTICIPAR"
+              ? "border-emerald-400/20 bg-emerald-400/[0.08]"
+              : decision.verdict === "NÃO_PARTICIPAR"
+                ? "border-rose-400/20 bg-rose-400/[0.08]"
+                : "border-sky-400/20 bg-sky-400/[0.08]"
+          )}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-[0.18em] text-[#94A3B8]">
+                Núcleo de decisão IA
+              </p>
+              <p
+                className={cn(
+                  "mt-2 text-lg font-semibold tracking-tight",
+                  decision.verdict === "PARTICIPAR"
+                    ? "text-[#34D399]"
+                    : decision.verdict === "NÃO_PARTICIPAR"
+                      ? "text-[#FB7185]"
+                      : "text-[#7DD3FC]"
+                )}
+              >
+                {decision.verdict}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-right">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-[#64748B]">Confiança</p>
+              <p className="mt-1 text-sm font-semibold text-white">{decision.confidence}%</p>
+            </div>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">{decision.reason}</p>
+        </div>
+      </div>
+    </button>
+  );
+}
+
+function IntelligencePanel({
+  selectedItem,
+  detail,
+  loading,
+  error,
+  previewUrl,
+  busy,
+  onPreviewChange,
+  onAdvance,
+  onIgnore
+}: {
+  selectedItem: OpportunityPipelineCardState | null;
+  detail: AnalysisDetailView | null;
+  loading: boolean;
+  error: string | null;
+  previewUrl: string | null;
+  busy: boolean;
+  onPreviewChange: (value: string | null) => void;
+  onAdvance: (analysisId: string) => void;
+  onIgnore: (analysisId: string) => void;
+}) {
+  if (!selectedItem) {
+    return (
+      <div className="rounded-[28px] border border-white/10 bg-[#0B1328] p-5 text-sm text-[#94A3B8]">
+        Selecione uma oportunidade para abrir o painel de inteligência.
+      </div>
+    );
+  }
+
+  const decision = resolveDecisionSnapshot(selectedItem);
+  const timeline = resolveTimeline(detail, selectedItem);
+  const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis ?? null;
+  const unusualRequirements = resolveUnusualRequirements(detail);
+  const attachments = resolveAttachments(detail);
+  const summaryPoints = resolveSummaryPoints(detail, selectedItem);
+
+  return (
+    <div className="overflow-hidden rounded-[28px] border border-white/10 bg-[#0B1328] shadow-[0_30px_90px_-45px_rgba(2,6,23,0.96)]">
+      <div className="border-b border-white/10 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.15),transparent_35%),linear-gradient(180deg,rgba(15,23,42,0.9),rgba(10,15,31,0.96))] px-5 py-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#7DD3FC]">
+          Decision Engine
+        </p>
+        <h3 className="mt-2 text-xl font-semibold leading-8 tracking-tight text-white">
+          {buildBoardCardTitle(selectedItem)}
+        </h3>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+          {selectedItem.procurementObject
+            ? summarizeOpportunityObject(selectedItem.procurementObject, 220)
+            : "Objeto ainda em consolidação. Use a leitura estruturada para confirmar aderência e risco."}
+        </p>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <PanelKpi
+            label="Valor estimado"
+            value={
+              selectedItem.opportunityAssessment?.estimatedTotalValueCents
+                ? formatCurrencyBRL(selectedItem.opportunityAssessment.estimatedTotalValueCents)
+                : "Em leitura"
+            }
+          />
+          <PanelKpi label="Probabilidade" value={`${computeWinProbability(selectedItem)}%`} />
+          <PanelKpi label="Decisão IA" value={decision.verdict} />
+          <PanelKpi label="Complexidade" value={resolveComplexity(selectedItem).label} />
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => onAdvance(selectedItem.id)}
+            className="h-11 rounded-2xl bg-[#16A34A] text-sm font-semibold text-white hover:bg-[#15803D]"
+          >
+            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Entrar com proposta
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => onIgnore(selectedItem.id)}
+            className="h-11 rounded-2xl border-[#7F1D1D] bg-[#2A0F16] text-sm font-semibold text-[#FCA5A5] hover:bg-[#3A1015]"
+          >
+            Ignorar oportunidade
+          </Button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <HeaderBadge icon={Building2} text={selectedItem.agency} />
+          <HeaderBadge icon={CalendarClock} text={formatDateTime(selectedItem.sessionDate)} />
+          <HeaderBadge icon={Gauge} text={resolveRiskLabel(selectedItem)} />
+        </div>
+      </div>
+
+      <div className="max-h-[calc(100vh-9rem)] overflow-y-auto px-5 py-5">
+        {loading ? (
+          <PanelState
+            icon={Loader2}
+            title="Atualizando inteligência"
+            description="Estruturando edital, riscos e anexos desta oportunidade."
+            spin
+          />
+        ) : error ? (
+          <PanelState
+            icon={CircleAlert}
+            title="Falha ao carregar a leitura estruturada"
+            description={error}
+          />
+        ) : (
+          <div className="space-y-5">
+            <PanelSection title="Resumo executivo" eyebrow="Visão de receita">
+              <div className="grid gap-3">
+                {summaryPoints.map((point) => (
+                  <div
+                    key={point.label}
+                    className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                  >
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
+                      {point.label}
+                    </p>
+                    <p className="mt-2 text-sm leading-6 text-[#E2E8F0]">{point.value}</p>
+                  </div>
+                ))}
+              </div>
+            </PanelSection>
+
+            <PanelSection title="Quebra estruturada do edital" eyebrow="Leitura orientada">
+              <div className="grid gap-3">
+                <PanelInfoRow
+                  label="Objeto"
+                  value={
+                    structured?.resumo.objeto ??
+                    detail?.opportunityAssessment?.procurementObject ??
+                    "Objeto ainda não estruturado."
+                  }
+                />
+                <PanelInfoRow
+                  label="Critério de julgamento"
+                  value={structured?.resumo.criterio_julgamento ?? "Verificar no edital."}
+                />
+                <PanelInfoRow
+                  label="Modo de disputa"
+                  value={structured?.resumo.modo_disputa ?? "Verificar no edital."}
+                />
+                <PanelInfoRow
+                  label="Plataforma"
+                  value={structured?.resumo.plataforma ?? "Fonte oficial ainda em revisão."}
+                />
+              </div>
+            </PanelSection>
+
+            <PanelSection title="Habilitação fora do padrão" eyebrow="Risco de bloqueio">
+              {unusualRequirements.length === 0 ? (
+                <PanelHint text="Nenhuma exigência fora do padrão foi destacada nesta rodada." />
+              ) : (
+                <div className="space-y-3">
+                  {unusualRequirements.map((requirement) => (
+                    <article
+                      key={requirement.id}
+                      className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-sm font-semibold text-white">{requirement.title}</p>
+                          <p className="mt-1 text-xs uppercase tracking-[0.18em] text-[#64748B]">
+                            {requirement.category.replaceAll("_", " ")}
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]",
+                            requirement.requirementMatch?.status === "NON_COMPLIANT"
+                              ? "bg-[#3A1015] text-[#FCA5A5]"
+                              : "bg-[#2A1F10] text-[#FCD34D]"
+                          )}
+                        >
+                          {requirement.requirementMatch?.status === "NON_COMPLIANT"
+                            ? "Crítico"
+                            : "Atenção"}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
+                        {requirement.description}
+                      </p>
+                      {requirement.requirementMatch?.explanation ? (
+                        <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+                          {requirement.requirementMatch.explanation}
+                        </p>
+                      ) : null}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </PanelSection>
+
+            <PanelSection title="Linha do tempo" eyebrow="Pressão de prazo">
+              <div className="grid gap-3">
+                {timeline.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
+                  >
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">
+                      {item.label}
+                    </p>
+                    <p className="mt-2 text-sm font-semibold text-white">{item.value}</p>
+                  </div>
+                ))}
+              </div>
+            </PanelSection>
+
+            <PanelSection title="Anexos e fontes" eyebrow="Visualizador inline">
+              {attachments.length === 0 ? (
+                <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta oportunidade." />
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {attachments.map((attachment) => (
+                      <button
+                        key={attachment.url}
+                        type="button"
+                        onClick={() => onPreviewChange(attachment.url)}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                          previewUrl === attachment.url
+                            ? "border-[#7DD3FC] bg-[#0F2740] text-[#E0F2FE]"
+                            : "border-white/10 bg-white/[0.03] text-[#CBD5E1] hover:bg-white/[0.08]"
+                        )}
+                      >
+                        {attachment.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {previewUrl ? (
+                    <div className="overflow-hidden rounded-[22px] border border-white/10 bg-black/20">
+                      <iframe
+                        title="Visualização do documento"
+                        src={previewUrl}
+                        className="h-[420px] w-full bg-white"
+                      />
+                    </div>
+                  ) : null}
+
+                  <div className="flex justify-end">
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="rounded-2xl border-white/10 bg-white/[0.03] text-[#E2E8F0] hover:bg-white/[0.08]"
+                    >
+                      <Link href={`/opportunities/${selectedItem.id}` as Route}>
+                        Abrir análise completa
+                        <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </PanelSection>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CommandMetric({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone
+}: {
+  icon: typeof Banknote;
+  label: string;
+  value: string;
+  hint: string;
+  tone: "success" | "info" | "danger" | "warning";
+}) {
+  const valueClass =
+    tone === "success"
+      ? "text-[#6EE7B7]"
+      : tone === "danger"
+        ? "text-[#FDA4AF]"
+        : tone === "warning"
+          ? "text-[#FCD34D]"
+          : "text-[#7DD3FC]";
+
+  return (
+    <div className="rounded-[22px] border border-white/10 bg-white/[0.03] px-4 py-4">
+      <div className="flex items-center gap-2 text-[#94A3B8]">
+        <Icon className="h-4 w-4" />
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em]">{label}</p>
+      </div>
+      <p className={cn("mt-3 text-3xl font-semibold tracking-tight", valueClass)}>{value}</p>
+      <p className="mt-2 text-sm leading-6 text-[#64748B]">{hint}</p>
+    </div>
+  );
+}
+
+function MetricPill({
+  label,
+  value,
+  tone
+}: {
+  label: string;
+  value: string;
+  tone: "success" | "warning" | "danger";
+}) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-400/20 bg-emerald-400/[0.08] text-[#6EE7B7]"
+      : tone === "warning"
+        ? "border-amber-400/20 bg-amber-400/[0.08] text-[#FCD34D]"
+        : "border-rose-400/20 bg-rose-400/[0.08] text-[#FDA4AF]";
+
+  return (
+    <div className={cn("rounded-[18px] border px-3 py-3", toneClass)}>
+      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
+      <p className="mt-2 text-base font-semibold">{value}</p>
+    </div>
+  );
+}
+
+function StatusTile({
+  icon: Icon,
+  label,
+  value,
+  helper,
+  tone,
+  pulse = false
+}: {
+  icon: typeof ShieldAlert;
+  label: string;
+  value: string;
+  helper: string;
+  tone: "success" | "warning" | "danger";
+  pulse?: boolean;
+}) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-400/20 bg-emerald-400/[0.06]"
+      : tone === "warning"
+        ? "border-orange-400/20 bg-orange-400/[0.07]"
+        : "border-rose-400/20 bg-rose-400/[0.07]";
+  const valueClass =
+    tone === "success"
+      ? "text-[#6EE7B7]"
+      : tone === "warning"
+        ? "text-[#FDBA74]"
+        : "text-[#FDA4AF]";
+
+  return (
+    <div className={cn("rounded-[18px] border px-3 py-3", toneClass, pulse && "animate-pulse")}>
+      <div className="flex items-center gap-2 text-[#94A3B8]">
+        <Icon className="h-4 w-4" />
+        <p className="text-[11px] uppercase tracking-[0.18em]">{label}</p>
+      </div>
+      <p className={cn("mt-2 text-sm font-semibold", valueClass)}>{value}</p>
+      <p className="mt-1 text-xs leading-5 text-[#94A3B8]">{helper}</p>
+    </div>
+  );
+}
+
+function HeaderBadge({
+  icon: Icon,
+  text
+}: {
+  icon: typeof Building2;
+  text: string;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-[#CBD5E1]">
+      <Icon className="h-3.5 w-3.5 text-[#7DD3FC]" />
+      {text}
+    </span>
+  );
+}
+
+function PanelSection({
+  title,
+  eyebrow,
+  children
+}: {
+  title: string;
+  eyebrow: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7DD3FC]">
+        {eyebrow}
+      </p>
+      <h4 className="mt-2 text-base font-semibold text-white">{title}</h4>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function PanelKpi({
+  label,
+  value
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-3">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
+      <p className="mt-2 text-sm font-semibold text-white">{value}</p>
+    </div>
+  );
+}
+
+function PanelInfoRow({
+  label,
+  value
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
+      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
+      <p className="mt-2 text-sm leading-6 text-[#E2E8F0]">{value}</p>
+    </div>
+  );
+}
+
+function PanelHint({ text }: { text: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 py-4 text-sm leading-6 text-[#94A3B8]">
+      {text}
+    </div>
+  );
+}
+
+function PanelState({
+  icon: Icon,
+  title,
+  description,
+  spin = false
+}: {
+  icon: typeof Loader2;
+  title: string;
+  description: string;
+  spin?: boolean;
+}) {
+  return (
+    <div className="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-6 text-center">
+      <Icon className={cn("mx-auto h-5 w-5 text-[#7DD3FC]", spin && "animate-spin")} />
+      <p className="mt-3 text-sm font-semibold text-white">{title}</p>
+      <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+    </div>
+  );
+}
+
+function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]) {
   return initialItems.map((item) => ({
     ...item,
-    kind: "analysis",
-    stage: toRenderablePipelineStage(normalizeOpportunityPipelineStage(item.opportunityPipelineStage))
+    stage: normalizeOpportunityPipelineStage(item.opportunityPipelineStage)
   }));
 }
 
-function mapInitialManualCards(initialManualCards: OpportunityPipelineManualCard[]): ManualPipelineCardState[] {
-  return initialManualCards.map(mapManualCard);
+function computeOpportunityRank(item: OpportunityPipelineCardState) {
+  const value = item.opportunityAssessment?.estimatedTotalValueCents ?? 0;
+  const valueScore = Math.min(40, Math.log10(Math.max(value / 100, 1)) * 8.5);
+  const winProbability = computeWinProbability(item);
+  const urgency = resolveUrgency(item.sessionDate).score;
+  const decisionBonus =
+    item.opportunityAssessment?.executiveStatus === "PRIORIZAR"
+      ? 18
+      : item.opportunityAssessment?.executiveStatus === "ENTRAR_COM_CAUTELA"
+        ? 8
+        : item.opportunityAssessment?.executiveStatus === "NAO_PRIORIZAR"
+          ? -20
+          : 0;
+  const processingPenalty = item.isProcessing ? -8 : 0;
+
+  return valueScore + winProbability * 0.42 + urgency * 0.28 + decisionBonus + processingPenalty;
 }
 
-function mapManualCard(card: OpportunityPipelineManualCard): ManualPipelineCardState {
+function computeWinProbability(item: OpportunityPipelineCardState) {
+  const base =
+    typeof item.opportunityAssessment?.commercialScore === "number"
+      ? item.opportunityAssessment.commercialScore
+      : item.isProcessing
+        ? 38
+        : 46;
+
+  const executiveAdjustment =
+    item.opportunityAssessment?.executiveStatus === "PRIORIZAR"
+      ? 10
+      : item.opportunityAssessment?.executiveStatus === "ENTRAR_COM_CAUTELA"
+        ? 0
+        : item.opportunityAssessment?.executiveStatus === "NAO_PRIORIZAR"
+          ? -18
+          : 0;
+
+  const riskAdjustment =
+    item.overallRisk === "LOW" ? 6 : item.overallRisk === "MEDIUM" ? -4 : -16;
+
+  return clamp(Math.round(base + executiveAdjustment + riskAdjustment), 8, 97);
+}
+
+function resolveDecisionStage(item: OpportunityPipelineCardState): DecisionStageId {
+  if (item.status === "COMPLETED") {
+    return "RESULTADO";
+  }
+
+  if (item.stage === "ACOMPANHAMENTO") {
+    return "EXECUCAO";
+  }
+
+  if (
+    item.stage === "DESCARTADA" ||
+    item.overallRisk === "HIGH" ||
+    item.opportunityAssessment?.executiveStatus === "NAO_PRIORIZAR"
+  ) {
+    return "RISCOS";
+  }
+
+  if (item.stage === "APROVADA") {
+    return "DECISAO";
+  }
+
+  if (item.stage === "EM_ANALISE" && !item.isProcessing) {
+    return "ANALISE_COMPLETA";
+  }
+
+  if (item.stage === "EM_TRIAGEM" || item.isProcessing) {
+    return "PRE_ANALISE";
+  }
+
+  return "RADAR";
+}
+
+function resolveDecisionSnapshot(item: OpportunityPipelineCardState) {
+  const commercialScore = item.opportunityAssessment?.commercialScore ?? null;
+  const executiveStatus = item.opportunityAssessment?.executiveStatus ?? null;
+  const semantic = resolveDecisionLabel(commercialScore, executiveStatus);
+  const confidence = computeWinProbability(item);
+
+  if (executiveStatus === "PRIORIZAR" || confidence >= 70) {
+    return {
+      verdict: "PARTICIPAR" as const,
+      confidence,
+      reason:
+        semantic.label ?? "Valor, aderência e competição sugerem entrada com prioridade operacional."
+    };
+  }
+
+  if (executiveStatus === "NAO_PRIORIZAR" || confidence <= 34) {
+    return {
+      verdict: "NÃO_PARTICIPAR" as const,
+      confidence,
+      reason:
+        semantic.label ?? "Oportunidade com aderência fraca, risco alto ou baixo retorno esperado."
+    };
+  }
+
   return {
-    ...card,
-    kind: "manual"
+    verdict: "REVISAR" as const,
+    confidence,
+    reason:
+      semantic.label ?? "Vale aprofundar edital, exigências e precificação antes da decisão final."
   };
 }
 
-function sortColumns(columns: OpportunityPipelineColumn[]) {
-  return [...columns].sort((left, right) => left.displayOrder - right.displayOrder);
+function resolveFinancialLabel(valueCents: number | null, winProbability: number) {
+  if (valueCents && valueCents >= 50000000 && winProbability >= 70) {
+    return {
+      label: "Alta oportunidade",
+      className: "bg-[#052E1B] text-[#6EE7B7]"
+    };
+  }
+
+  if ((valueCents && valueCents >= 10000000) || winProbability >= 48) {
+    return {
+      label: "Média",
+      className: "bg-[#3A2A0F] text-[#FCD34D]"
+    };
+  }
+
+  return {
+    label: "Baixa",
+    className: "bg-[#3A1015] text-[#FDA4AF]"
+  };
 }
 
-function moveColumn(
-  columns: OpportunityPipelineColumn[],
-  columnId: string,
-  direction: "left" | "right"
+function resolveTicketLabel(valueCents: number | null) {
+  if (!valueCents) {
+    return "em consolidação";
+  }
+
+  const divisor = valueCents >= 50000000 ? 6 : valueCents >= 15000000 ? 4 : 2;
+  return formatCurrencyBRL(Math.round(valueCents / divisor));
+}
+
+function resolveComplexity(item: OpportunityPipelineCardState) {
+  const objectLength = item.procurementObject?.length ?? 0;
+  const riskWeight = item.overallRisk === "HIGH" ? 2 : item.overallRisk === "MEDIUM" ? 1 : 0;
+  const processingWeight = item.isProcessing ? 1 : 0;
+  const textWeight = objectLength > 280 ? 2 : objectLength > 140 ? 1 : 0;
+  const score = riskWeight + processingWeight + textWeight;
+
+  if (score >= 3) {
+    return {
+      label: "Difícil",
+      tone: "danger" as const
+    };
+  }
+
+  if (score >= 1) {
+    return {
+      label: "Médio",
+      tone: "warning" as const
+    };
+  }
+
+  return {
+    label: "Fácil",
+    tone: "success" as const
+  };
+}
+
+function resolveUrgency(sessionDate: string) {
+  const target = new Date(sessionDate);
+  const diffMs = target.getTime() - Date.now();
+  const diffHours = Math.round(diffMs / (1000 * 60 * 60));
+
+  if (!Number.isFinite(diffHours)) {
+    return {
+      label: "Prazo indefinido",
+      helper: "Sem data consolidada",
+      tone: "warning" as const,
+      pulse: false,
+      score: 28
+    };
+  }
+
+  if (diffHours <= 24) {
+    return {
+      label: "Menos de 24h",
+      helper: "Janela crítica para decidir",
+      tone: "danger" as const,
+      pulse: true,
+      score: 100
+    };
+  }
+
+  if (diffHours <= 48) {
+    return {
+      label: "Menos de 48h",
+      helper: "Entrar rápido ou descartar",
+      tone: "warning" as const,
+      pulse: false,
+      score: 82
+    };
+  }
+
+  if (diffHours <= 120) {
+    return {
+      label: `${Math.ceil(diffHours / 24)} dias`,
+      helper: "Prazo relevante",
+      tone: "warning" as const,
+      pulse: false,
+      score: 56
+    };
+  }
+
+  return {
+    label: `${Math.ceil(diffHours / 24)} dias`,
+    helper: "Ainda há janela de preparação",
+    tone: "success" as const,
+    pulse: false,
+    score: 22
+  };
+}
+
+function resolveRiskLabel(item: OpportunityPipelineCardState) {
+  if (item.overallRisk === "LOW") {
+    return "Sem risco relevante";
+  }
+
+  if (item.overallRisk === "MEDIUM") {
+    return "Atenção";
+  }
+
+  return "Restritivo";
+}
+
+function resolveRiskHelper(item: OpportunityPipelineCardState) {
+  if (item.opportunityAssessment?.executiveStatus === "NAO_PRIORIZAR") {
+    return "A recomendação atual aponta baixa aderência ou bloqueio relevante.";
+  }
+
+  if (item.overallRisk === "HIGH") {
+    return "Existem sinais fortes de exigência incomum ou impeditivo operacional.";
+  }
+
+  if (item.overallRisk === "MEDIUM") {
+    return "Ainda pede validação técnica, documental ou jurídica.";
+  }
+
+  return "Sem alerta crítico na leitura atual.";
+}
+
+function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
+  const totalValueCents = items.reduce(
+    (sum, item) => sum + (item.opportunityAssessment?.estimatedTotalValueCents ?? 0),
+    0
+  );
+  const recommendedCount = items.filter((item) => computeWinProbability(item) >= 70).length;
+  const criticalAlerts = items.filter((item) => {
+    const urgency = resolveUrgency(item.sessionDate);
+    return item.overallRisk === "HIGH" || urgency.score >= 82;
+  }).length;
+
+  const successRate =
+    items.length === 0
+      ? 0
+      : Math.round(
+          items.reduce((sum, item) => sum + computeWinProbability(item), 0) / items.length
+        );
+
+  return {
+    totalValueCents,
+    recommendedCount,
+    criticalAlerts,
+    successRate
+  };
+}
+
+function resolveSummaryPoints(
+  detail: AnalysisDetailView | null,
+  selectedItem: OpportunityPipelineCardState
 ) {
-  const next = sortColumns(columns);
-  const index = next.findIndex((column) => column.id === columnId);
-  if (index === -1) {
-    return next;
-  }
-
-  const swapIndex = direction === "left" ? index - 1 : index + 1;
-  if (swapIndex < 0 || swapIndex >= next.length) {
-    return next;
-  }
-
-  const target = next[index];
-  const swap = next[swapIndex];
-  if (!target || !swap) {
-    return next;
-  }
-
-  next[index] = {
-    ...swap,
-    displayOrder: target.displayOrder
-  };
-  next[swapIndex] = {
-    ...target,
-    displayOrder: swap.displayOrder
-  };
-
-  return sortColumns(next);
-}
-
-function PipelineOpportunityCard({
-  analysis,
-  draggingCard,
-  deletingAnalysisId,
-  isPending,
-  setDraggingCard,
-  setDropTargetColumnId,
-  setMoveError,
-  onDelete,
-  onApprove,
-  onReject
-}: {
-  analysis: OpportunityPipelineCardState;
-  draggingCard: { id: string; kind: BoardCardState["kind"] } | null;
-  deletingAnalysisId: string | null;
-  isPending: boolean;
-  setDraggingCard: (value: { id: string; kind: BoardCardState["kind"] } | null) => void;
-  setDropTargetColumnId: (value: string | null) => void;
-  setMoveError: (value: string | null) => void;
-  onDelete: (analysisId: string) => Promise<void>;
-  onApprove: (analysisId: string) => Promise<void>;
-  onReject: (analysisId: string) => Promise<void>;
-}) {
-  const displayTitle = buildBoardCardTitle(analysis);
-  const decision = resolveDecisionLabel(
-    analysis.opportunityAssessment?.commercialScore ?? null,
-    analysis.opportunityAssessment?.executiveStatus ?? null
-  );
-  const objectPreview =
-    analysis.procurementObject && analysis.procurementObject.trim().length > 0
-      ? summarizeOpportunityObject(analysis.procurementObject, 120)
-      : null;
-  const scoreLabel =
-    decision.tone === "success"
-      ? "Boa oportunidade"
-      : decision.tone === "warning"
-        ? "Vale analisar"
-        : "Risco alto";
-  const showInternalStatus = analysis.status !== "OPEN";
-  const showApprove = analysis.stage !== "APROVADA";
-  const showReject = analysis.stage !== "DESCARTADA";
-  const decisionGridClass = showApprove && showReject ? "grid-cols-2" : "grid-cols-1";
-  const accent = getDecisionAccentClasses(decision.tone, analysis.overallRisk);
-
-  return (
-    <article
-      draggable={!isPending}
-      onDragStart={(event) => {
-        if (isPending) {
-          event.preventDefault();
-          return;
-        }
-
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", analysis.id);
-        setDraggingCard({
-          id: analysis.id,
-          kind: "analysis"
-        });
-        setMoveError(null);
-      }}
-      onDragEnd={() => {
-        setDraggingCard(null);
-        setDropTargetColumnId(null);
-      }}
-      className={cn(
-        "rounded-xl border border-[#E5E7EB] bg-white px-3 py-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)] transition-shadow hover:shadow-[0_14px_28px_-22px_rgba(15,23,42,0.38)]",
-        accent.card,
-        draggingCard?.id === analysis.id && draggingCard.kind === "analysis" && "opacity-70"
-      )}
-    >
-      <div className="mb-2 flex items-center justify-between">
-        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#9CA3AF]">
-          <GripVertical className="h-3.5 w-3.5" />
-          Mover
-        </span>
-        <button
-          type="button"
-          title="Excluir item"
-          disabled={isPending || deletingAnalysisId === analysis.id}
-          onMouseDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            void onDelete(analysis.id);
-          }}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[#E5E7EB] text-[#98A2B3] transition-colors hover:border-[#FCA5A5] hover:bg-[#FEF2F2] hover:text-[#DC2626] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <X className="h-3.5 w-3.5" />
-        </button>
-      </div>
-
-      <Link
-        href={`/opportunities/${analysis.id}` as Route}
-        className="block rounded-lg transition-colors hover:bg-[#F8FAFC]"
-      >
-        <div className="flex flex-wrap items-center gap-1.5">
-          {analysis.editalNumber ? (
-            <span className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-1 text-[11px] font-semibold text-[#475467]">
-              Edital {analysis.editalNumber}
-            </span>
-          ) : null}
-          {showInternalStatus ? <StatusBadge status={analysis.status} /> : null}
-          {analysis.isProcessing ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-1 text-[11px] font-semibold text-[#1D4ED8]">
-              <Loader2 className="h-3 w-3 animate-spin" />
-              Dados em análise
-            </span>
-          ) : null}
-        </div>
-
-        <p className="mt-2 line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{displayTitle}</p>
-        {objectPreview ? (
-          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#475467]">{objectPreview}</p>
-        ) : null}
-        {analysis.isProcessing ? (
-          <p className="mt-2 rounded-lg border border-[#DBEAFE] bg-[#F8FBFF] px-2.5 py-2 text-[11px] font-medium text-[#1D4ED8]">
-            Os dados do edital ainda estão sendo analisados. A análise completa aparecerá automaticamente quando terminar.
-          </p>
-        ) : null}
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[#9CA3AF]">
-          <span className="line-clamp-1">{analysis.agency}</span>
-          <span>•</span>
-          <span>{formatDateTime(analysis.sessionDate)}</span>
-        </div>
-
-        <div className={cn("mt-3 rounded-xl border px-3 py-2", accent.panel)}>
-          <div className="flex items-center justify-between gap-2">
-            <p className={cn("text-[11px] font-semibold uppercase tracking-[0.16em]", accent.eyebrow)}>
-              Decisão
-            </p>
-            <span className={cn("text-xs font-semibold", accent.value)}>{scoreLabel}</span>
-          </div>
-          <p className={cn("mt-1 text-sm font-semibold", accent.value)}>{decision.label}</p>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <RiskIndicator level={mapRiskLevel(analysis.overallRisk)} />
-          {analysis.opportunityAssessment?.estimatedTotalValueCents ? (
-            <span className="inline-flex items-center rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs font-semibold text-[#0B0F1A]">
-              {formatCurrencyBRL(analysis.opportunityAssessment.estimatedTotalValueCents)}
-            </span>
-          ) : null}
-        </div>
-      </Link>
-
-      <div className="mt-3 space-y-2">
-        <div className={cn("grid gap-2", decisionGridClass)}>
-          {showApprove ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isPending || deletingAnalysisId === analysis.id}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                void onApprove(analysis.id);
-              }}
-              className="h-8 w-full justify-center gap-1 border-[#BBF7D0] bg-[#F0FDF4] px-2.5 text-xs text-[#166534] hover:bg-[#DCFCE7]"
-            >
-              <Check className="h-3.5 w-3.5" />
-              Aprovar
-            </Button>
-          ) : null}
-          {showReject ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isPending || deletingAnalysisId === analysis.id}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                void onReject(analysis.id);
-              }}
-              className="h-8 w-full justify-center gap-1 border-[#FECACA] bg-[#FEF2F2] px-2.5 text-xs text-[#991B1B] hover:bg-[#FEE2E2]"
-            >
-              <X className="h-3.5 w-3.5" />
-              Descartar
-            </Button>
-          ) : null}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            asChild
-            variant="ghost"
-            size="sm"
-            className="h-8 w-full justify-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 text-xs text-[#0B0F1A] hover:bg-[#EEF2FF]"
-          >
-            <Link
-              href={`/opportunities/${analysis.id}` as Route}
-              className="flex w-full items-center justify-center gap-1"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              Abrir análise
-            </Link>
-          </Button>
-
-          <GenerateAiReportButton
-            analysisId={analysis.id}
-            idleLabel="Atualizar análise"
-            pendingLabel="Gerando..."
-            variant="ghost"
-            size="sm"
-            className="h-8 w-full justify-center gap-1 rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 text-xs text-[#0B0F1A] hover:bg-[#FFF7ED]"
-            errorClassName="max-w-[160px]"
-          />
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function ManualPipelineCard({
-  card,
-  draggingCard,
-  deletingManualCardId,
-  editingManualCardId,
-  draft,
-  isPending,
-  setDraggingCard,
-  setDropTargetColumnId,
-  onStartEdit,
-  onCancelEdit,
-  onDraftChange,
-  onSave,
-  onDelete
-}: {
-  card: ManualPipelineCardState;
-  draggingCard: { id: string; kind: BoardCardState["kind"] } | null;
-  deletingManualCardId: string | null;
-  editingManualCardId: string | null;
-  draft: DraftManualCard;
-  isPending: boolean;
-  setDraggingCard: (value: { id: string; kind: BoardCardState["kind"] } | null) => void;
-  setDropTargetColumnId: (value: string | null) => void;
-  onStartEdit: () => void;
-  onCancelEdit: () => void;
-  onDraftChange: (draft: DraftManualCard) => void;
-  onSave: (draft: DraftManualCard) => void;
-  onDelete: () => void;
-}) {
-  const isEditing = editingManualCardId === card.id;
-
-  return (
-    <article
-      draggable={!isPending && !isEditing}
-      onDragStart={(event) => {
-        if (isPending || isEditing) {
-          event.preventDefault();
-          return;
-        }
-
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", card.id);
-        setDraggingCard({
-          id: card.id,
-          kind: "manual"
-        });
-      }}
-      onDragEnd={() => {
-        setDraggingCard(null);
-        setDropTargetColumnId(null);
-      }}
-      className={cn(
-        "rounded-xl border border-[#D6BBFB] bg-[#FCFAFF] px-3 py-3 shadow-[0_8px_24px_-20px_rgba(15,23,42,0.35)]",
-        draggingCard?.id === card.id && draggingCard.kind === "manual" && "opacity-70"
-      )}
-    >
-      {isEditing ? (
-        <ManualCardEditor
-          title={draft.title}
-          description={draft.description}
-          onTitleChange={(value) => onDraftChange({ ...draft, title: value })}
-          onDescriptionChange={(value) => onDraftChange({ ...draft, description: value })}
-          onCancel={onCancelEdit}
-          onSave={() => onSave(draft)}
-          isPending={isPending}
-          saveLabel="Salvar card"
-        />
-      ) : (
-        <>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#7A5AF8]">
-              <StickyNote className="h-3.5 w-3.5" />
-              Card manual
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={isPending}
-                onClick={onStartEdit}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#E9D7FE] bg-white text-[#7A5AF8] hover:bg-[#F4EBFF] disabled:cursor-not-allowed disabled:opacity-50"
-                title="Editar card"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                disabled={isPending || deletingManualCardId === card.id}
-                onClick={onDelete}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#FECACA] bg-white text-[#DC2626] hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:opacity-50"
-                title="Excluir card"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center gap-1 text-[11px] text-[#6941C6]">
-            <GripVertical className="h-3.5 w-3.5" />
-            Arraste para reorganizar sua operação
-          </div>
-          <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{card.title}</p>
-          {card.description ? (
-            <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#475467]">
-              {card.description}
-            </p>
-          ) : (
-            <p className="mt-1 text-xs text-[#98A2B3]">
-              Sem descrição. Use este card para lembrar um próximo passo interno.
-            </p>
-          )}
-          <div className="mt-3 text-[11px] text-[#6941C6]">
-            Atualizado em {formatDateTime(card.updatedAt)}
-          </div>
-        </>
-      )}
-    </article>
-  );
-}
-
-function ManualCardEditor({
-  title,
-  description,
-  onTitleChange,
-  onDescriptionChange,
-  onCancel,
-  onSave,
-  isPending,
-  saveLabel
-}: {
-  title: string;
-  description: string;
-  onTitleChange: (value: string) => void;
-  onDescriptionChange: (value: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-  isPending: boolean;
-  saveLabel: string;
-}) {
-  return (
-    <div className="mb-3 rounded-xl border border-[#D6BBFB] bg-white p-3">
-      <div className="space-y-2">
-        <input
-          value={title}
-          onChange={(event) => onTitleChange(event.target.value)}
-          placeholder="Ex.: Separar documentos do balanço"
-          className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
-          maxLength={120}
-        />
-        <textarea
-          value={description}
-          onChange={(event) => onDescriptionChange(event.target.value)}
-          placeholder="Detalhe o que precisa ser feito, por quem ou qual pendência ainda falta."
-          className="min-h-[90px] w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
-          maxLength={1000}
-        />
-      </div>
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={isPending}
-          onClick={onCancel}
-          className="h-8 gap-1 border border-[#E5E7EB] bg-white px-3 text-xs text-[#475467]"
-        >
-          <X className="h-3.5 w-3.5" />
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={isPending}
-          onClick={onSave}
-          className="h-8 gap-1 bg-[#7A5AF8] px-3 text-xs text-white hover:bg-[#6941C6]"
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saveLabel}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function ColumnEditor({
-  title,
-  description,
-  onTitleChange,
-  onDescriptionChange,
-  onCancel,
-  onSave,
-  isPending,
-  saveLabel
-}: {
-  title: string;
-  description: string;
-  onTitleChange: (value: string) => void;
-  onDescriptionChange: (value: string) => void;
-  onCancel: () => void;
-  onSave: () => void;
-  isPending: boolean;
-  saveLabel: string;
-}) {
-  return (
-    <div className="rounded-xl border border-[#E9D7FE] bg-[#FCFAFF] p-3">
-      <div className="space-y-2">
-        <input
-          value={title}
-          onChange={(event) => onTitleChange(event.target.value)}
-          placeholder="Ex.: Aguardando documentos"
-          className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
-          maxLength={60}
-        />
-        <input
-          value={description}
-          onChange={(event) => onDescriptionChange(event.target.value)}
-          placeholder="Ex.: Pendências internas ou validações comerciais"
-          className="w-full rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 text-sm text-[#0B0F1A] outline-none transition focus:border-[#7A5AF8]"
-          maxLength={160}
-        />
-      </div>
-      <div className="mt-3 flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={isPending}
-          onClick={onCancel}
-          className="h-8 gap-1 border border-[#E5E7EB] bg-white px-3 text-xs text-[#475467]"
-        >
-          <X className="h-3.5 w-3.5" />
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={isPending}
-          onClick={onSave}
-          className="h-8 gap-1 bg-[#7A5AF8] px-3 text-xs text-white hover:bg-[#6941C6]"
-        >
-          <Save className="h-3.5 w-3.5" />
-          {saveLabel}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function moveAnalysisItemToStage(input: {
-  items: OpportunityPipelineCardState[];
-  analysisId: string;
-  targetStage: OpportunityPipelineStage;
-}) {
-  const sourceIndex = input.items.findIndex((item) => item.id === input.analysisId);
-  if (sourceIndex === -1) {
-    return input.items;
-  }
-
-  const next = [...input.items];
-  const [current] = next.splice(sourceIndex, 1);
-
-  if (!current) {
-    return input.items;
-  }
+  const decision = resolveDecisionSnapshot(selectedItem);
+  const opportunity = detail?.opportunityAssessment;
 
   return [
     {
-      ...current,
-      stage: toRenderablePipelineStage(input.targetStage)
+      label: "Recomendação central",
+      value:
+        opportunity?.commercialRecommendation ??
+        decision.reason
     },
-    ...next
+    {
+      label: "Pressão competitiva",
+      value:
+        opportunity?.competitionSummary ??
+        "Competição ainda não estruturada com precisão nesta rodada."
+    },
+    {
+      label: "Posicionamento comercial",
+      value:
+        opportunity?.pricingPositioningSummary ??
+        "Precificação ainda pede consolidação dos sinais de mercado."
+    }
   ];
 }
 
-function toRenderablePipelineStage(stage: OpportunityPipelineStage): OpportunityPipelineStage {
-  if (stage === "NOVA_OPORTUNIDADE" || stage === "EM_TRIAGEM") {
-    return "EM_ANALISE";
-  }
-
-  return stage;
-}
-
-function mapRiskLevel(value: "LOW" | "MEDIUM" | "HIGH") {
-  if (value === "LOW") return "LOW" as const;
-  if (value === "HIGH") return "HIGH" as const;
-  return "MEDIUM" as const;
-}
-
-function compareBoardCards(left: BoardCardState, right: BoardCardState) {
-  if (left.kind === "analysis" && right.kind === "analysis") {
-    return comparePipelineCards(left, right);
-  }
-
-  if (left.kind === "manual" && right.kind === "manual") {
-    return new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime();
-  }
-
-  return left.kind === "manual" ? -1 : 1;
-}
-
-function comparePipelineCards(left: OpportunityPipelineCardState, right: OpportunityPipelineCardState) {
-  const statusDelta = getStatusPriority(right.status) - getStatusPriority(left.status);
-  if (statusDelta !== 0) {
-    return statusDelta;
-  }
-
-  const executiveDelta =
-    getExecutivePriority(right.opportunityAssessment?.executiveStatus ?? null) -
-    getExecutivePriority(left.opportunityAssessment?.executiveStatus ?? null);
-  if (executiveDelta !== 0) {
-    return executiveDelta;
-  }
-
-  const scoreDelta =
-    (right.opportunityAssessment?.commercialScore ?? -1) -
-    (left.opportunityAssessment?.commercialScore ?? -1);
-  if (scoreDelta !== 0) {
-    return scoreDelta;
-  }
-
-  const riskDelta = getRiskPriority(left.overallRisk) - getRiskPriority(right.overallRisk);
-  if (riskDelta !== 0) {
-    return riskDelta;
-  }
-
-  const dateDelta = new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
-  if (dateDelta !== 0) {
-    return dateDelta;
-  }
-
-  return left.agency.localeCompare(right.agency, "pt-BR");
-}
-
-function getStatusPriority(status: OpportunityPipelineBoardItem["status"]) {
-  if (status === "PENDING_REVIEW") return 3;
-  if (status === "OPEN") return 2;
-  return 1;
-}
-
-function getExecutivePriority(status: ExecutiveStatusValue) {
-  if (status === "PRIORIZAR") return 4;
-  if (status === "ENTRAR_COM_CAUTELA") return 3;
-  if (status === null) return 2;
-  return 1;
-}
-
-function getRiskPriority(risk: OpportunityPipelineBoardItem["overallRisk"]) {
-  if (risk === "LOW") return 1;
-  if (risk === "MEDIUM") return 2;
-  return 3;
-}
-
-function getDecisionAccentClasses(
-  tone: "success" | "warning" | "danger" | "neutral",
-  risk: OpportunityPipelineBoardItem["overallRisk"]
+function resolveTimeline(
+  detail: AnalysisDetailView | null,
+  selectedItem: OpportunityPipelineCardState
 ) {
-  if (tone === "success") {
-    return {
-      card: "border-l-4 border-l-[#22C55E]",
-      panel: "border-[#BBF7D0] bg-[#F0FDF4]",
-      eyebrow: "text-[#166534]",
-      value: "text-[#166534]"
-    };
+  const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis;
+
+  return [
+    {
+      label: "Início das propostas",
+      value: structured?.prazos.data_inicio_propostas ?? "Não identificado"
+    },
+    {
+      label: "Fim das propostas",
+      value: structured?.prazos.data_fim_propostas ?? "Não identificado"
+    },
+    {
+      label: "Sessão",
+      value: structured?.prazos.data_sessao ?? formatDateTime(selectedItem.sessionDate)
+    }
+  ];
+}
+
+function resolveUnusualRequirements(detail: AnalysisDetailView | null) {
+  if (!detail) {
+    return [];
   }
 
-  if (tone === "danger" || risk === "HIGH") {
-    return {
-      card: "border-l-4 border-l-[#EF4444]",
-      panel: "border-[#FECACA] bg-[#FEF2F2]",
-      eyebrow: "text-[#B42318]",
-      value: "text-[#991B1B]"
-    };
+  return detail.extractedRequirements
+    .filter(
+      (requirement) =>
+        requirement.category === "QUALIFICACAO_TECNICA" ||
+        requirement.requirementMatch?.status === "NON_COMPLIANT" ||
+        requirement.requirementMatch?.status === "MANUAL_REVIEW"
+    )
+    .slice(0, 5);
+}
+
+function resolveAttachments(detail: AnalysisDetailView | null) {
+  if (!detail) {
+    return [];
   }
 
-  if (tone === "warning" || risk === "MEDIUM") {
-    return {
-      card: "border-l-4 border-l-[#F59E0B]",
-      panel: "border-[#FDE68A] bg-[#FFFBEB]",
-      eyebrow: "text-[#92400E]",
-      value: "text-[#92400E]"
-    };
-  }
+  return detail.sourceReferences
+    .map((source) => ({
+      label: source.fileName || source.label,
+      url: source.documentUrl || source.url
+    }))
+    .filter((item, index, array) => item.url && array.findIndex((candidate) => candidate.url === item.url) === index)
+    .slice(0, 6);
+}
 
-  return {
-    card: "border-l-4 border-l-[#CBD5E1]",
-    panel: "border-[#E5E7EB] bg-[#F8FAFC]",
-    eyebrow: "text-[#667085]",
-    value: "text-[#0B0F1A]"
-  };
+function buildDefaultPreviewUrl(detail: AnalysisDetailView | null) {
+  const first = resolveAttachments(detail)[0];
+  return first?.url ?? null;
 }
 
 function buildBoardCardTitle(
@@ -1622,6 +1417,10 @@ function buildBoardCardTitle(
     editalNumber: item.editalNumber,
     procurementObject: item.procurementObject,
     agency: item.agency,
-    maxLength: 76
+    maxLength: 88
   });
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
 }
