@@ -1,8 +1,8 @@
 "use client";
 
 import type { Route } from "next";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { BellRing, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import type { UserNotificationItem, UserNotificationListResult } from "@/types/n
 
 const notificationsUpdatedEvent = "licitacheck:notifications-updated";
 const pollIntervalMs = 20_000;
+const dismissedPopupStorageKey = "licitacheck:dismissed-notification-popups";
 
 function isAnalysisReadyPopup(item: UserNotificationItem) {
   if (item.readAt) {
@@ -30,8 +31,9 @@ function isAnalysisReadyPopup(item: UserNotificationItem) {
 
 export function NotificationPopupHost() {
   const router = useRouter();
+  const pathname = usePathname();
   const [items, setItems] = useState<UserNotificationItem[]>([]);
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
+  const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedPopupIds());
   const [isOpening, setIsOpening] = useState(false);
 
   useEffect(() => {
@@ -82,7 +84,7 @@ export function NotificationPopupHost() {
     [dismissedIds, items]
   );
 
-  async function markAsRead(notificationId: string) {
+  const markAsRead = useCallback(async (notificationId: string) => {
     await fetch(`/api/notifications/${notificationId}`, {
       method: "PATCH",
       headers: {
@@ -104,7 +106,60 @@ export function NotificationPopupHost() {
       )
     );
     window.dispatchEvent(new Event(notificationsUpdatedEvent));
-  }
+  }, []);
+
+  const dismissPopup = useCallback((notificationId: string) => {
+    setDismissedIds((current) => {
+      const next = current.includes(notificationId) ? current : [...current, notificationId];
+      window.localStorage.setItem(dismissedPopupStorageKey, JSON.stringify(next.slice(-80)));
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    const currentPath = normalizeNotificationPath(pathname);
+    if (!currentPath) {
+      return;
+    }
+
+    const alreadyOpenedNotification = items.find((item) => {
+      if (!isAnalysisReadyPopup(item)) {
+        return false;
+      }
+
+      const linkPath = normalizeNotificationPath(item.linkUrl);
+      return linkPath ? currentPath === linkPath || currentPath.startsWith(`${linkPath}/`) : false;
+    });
+
+    if (!alreadyOpenedNotification) {
+      return;
+    }
+
+    const notificationId = alreadyOpenedNotification.id;
+    void fetch(`/api/notifications/${notificationId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        read: true
+      })
+    })
+      .catch(() => undefined)
+      .then(() => {
+        setItems((current) =>
+          current.map((item) =>
+            item.id === notificationId
+              ? {
+                  ...item,
+                  readAt: new Date().toISOString()
+                }
+              : item
+          )
+        );
+        window.dispatchEvent(new Event(notificationsUpdatedEvent));
+      });
+  }, [items, pathname]);
 
   async function handleOpen(item: UserNotificationItem) {
     if (!item.linkUrl || isOpening) {
@@ -142,11 +197,7 @@ export function NotificationPopupHost() {
             <Button
               type="button"
               variant="outline"
-              onClick={() =>
-                setDismissedIds((current) =>
-                  current.includes(activePopup.id) ? current : [...current, activePopup.id]
-                )
-              }
+              onClick={() => dismissPopup(activePopup.id)}
             >
               Agora nao
             </Button>
@@ -159,4 +210,40 @@ export function NotificationPopupHost() {
       </div>
     </div>
   );
+}
+
+function normalizeNotificationPath(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  try {
+    const url = value.startsWith("http") ? new URL(value) : new URL(value, "https://app.local");
+    const pathname = url.pathname.replace(/\/+$/, "");
+    return pathname || "/";
+  } catch {
+    const pathname = value.split("?")[0]?.replace(/\/+$/, "");
+    return pathname || null;
+  }
+}
+
+function readDismissedPopupIds() {
+  if (typeof window === "undefined") {
+    return [];
+  }
+
+  const stored = window.localStorage.getItem(dismissedPopupStorageKey);
+  if (!stored) {
+    return [];
+  }
+
+  try {
+    const parsed = JSON.parse(stored);
+    return Array.isArray(parsed)
+      ? parsed.filter((value): value is string => typeof value === "string")
+      : [];
+  } catch {
+    window.localStorage.removeItem(dismissedPopupStorageKey);
+    return [];
+  }
 }
