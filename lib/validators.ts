@@ -83,6 +83,37 @@ export const updateOpportunityPipelineStageSchema = z.object({
   stage: opportunityPipelineStageSchema
 });
 
+export const createOpportunityManualCardSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Use pelo menos 3 caracteres no título do card.")
+    .max(120, "Use até 120 caracteres no título do card."),
+  description: z
+    .string()
+    .trim()
+    .max(1000, "Use até 1000 caracteres na descrição do card.")
+    .optional()
+    .or(z.literal("")),
+  stage: opportunityPipelineStageSchema
+});
+
+export const updateOpportunityManualCardSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Use pelo menos 3 caracteres no título do card.")
+    .max(120, "Use até 120 caracteres no título do card.")
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .max(1000, "Use até 1000 caracteres na descrição do card.")
+    .optional()
+    .or(z.literal("")),
+  stage: opportunityPipelineStageSchema.optional()
+});
+
 export const opportunityQuickIntakeSchema = z.object({
   caseName: z
     .string()
