@@ -1,5 +1,3 @@
-import { randomUUID } from "crypto";
-
 import type { OpportunityPipelineStage } from "@prisma/client";
 
 import { OPPORTUNITY_PIPELINE_COLUMNS } from "@/lib/opportunity-pipeline";
@@ -67,8 +65,88 @@ async function ensureSystemColumns(userId: string) {
     }
   });
 
+  const duplicateSystemColumns = new Map<
+    OpportunityPipelineStage,
+    Array<{
+      id: string;
+      title: string;
+      description: string | null;
+      linkedStage: OpportunityPipelineStage | null;
+      displayOrder: number;
+    }>
+  >();
+
+  for (const row of existing) {
+    if (!row.linkedStage) {
+      continue;
+    }
+
+    const current = duplicateSystemColumns.get(row.linkedStage) ?? [];
+    current.push(row);
+    duplicateSystemColumns.set(row.linkedStage, current);
+  }
+
+  const duplicateCleanupOps = Array.from(duplicateSystemColumns.values()).flatMap((rows) => {
+    if (rows.length <= 1) {
+      return [];
+    }
+
+    const [keeper, ...duplicates] = rows.sort((left, right) => {
+      if (left.displayOrder !== right.displayOrder) {
+        return left.displayOrder - right.displayOrder;
+      }
+
+      return left.id.localeCompare(right.id);
+    });
+
+    if (!keeper) {
+      return [];
+    }
+
+    return duplicates.flatMap((duplicate) => [
+      prisma.opportunityPipelineManualCard.updateMany({
+        where: {
+          userId,
+          columnId: duplicate.id
+        },
+        data: {
+          columnId: keeper.id,
+          stage: keeper.linkedStage
+        }
+      }),
+      prisma.opportunityPipelineColumn.delete({
+        where: {
+          id: duplicate.id
+        }
+      })
+    ]);
+  });
+
+  if (duplicateCleanupOps.length > 0) {
+    await prisma.$transaction(duplicateCleanupOps);
+  }
+
+  const dedupedExisting =
+    duplicateCleanupOps.length > 0
+      ? await prisma.opportunityPipelineColumn.findMany({
+          where: {
+            userId
+          },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            linkedStage: true,
+            displayOrder: true
+          },
+          orderBy: {
+            displayOrder: "asc"
+          }
+        })
+      : existing;
+
   const defaults = defaultSystemColumns();
-  const byStage = new Map(existing.map((row) => [row.linkedStage, row]));
+  const byStage = new Map(dedupedExisting.map((row) => [row.linkedStage, row]));
   const missing = defaults.filter((column) => !byStage.has(column.linkedStage));
 
   if (missing.length > 0) {
@@ -101,7 +179,46 @@ async function ensureSystemColumns(userId: string) {
     }
   });
 
-  const systemRows = syncedRows.filter((row) => row.linkedStage !== null);
+  const normalizedRows = sortColumnsForStorage(syncedRows);
+  const reorderingOps = normalizedRows.flatMap((row, index) =>
+    row.displayOrder === index
+      ? []
+      : [
+          prisma.opportunityPipelineColumn.update({
+            where: {
+              id: row.id
+            },
+            data: {
+              displayOrder: index
+            }
+          })
+        ]
+  );
+
+  if (reorderingOps.length > 0) {
+    await prisma.$transaction(reorderingOps);
+  }
+
+  const finalRows =
+    reorderingOps.length > 0
+      ? await prisma.opportunityPipelineColumn.findMany({
+          where: {
+            userId
+          },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            linkedStage: true,
+            displayOrder: true
+          },
+          orderBy: {
+            displayOrder: "asc"
+          }
+        })
+      : syncedRows;
+
+  const systemRows = finalRows.filter((row) => row.linkedStage !== null);
   const manualCardsWithoutColumn = await prisma.opportunityPipelineManualCard.findMany({
     where: {
       userId,
@@ -135,7 +252,38 @@ async function ensureSystemColumns(userId: string) {
     }
   }
 
-  return syncedRows.map(toRecord);
+  return finalRows.map(toRecord);
+}
+
+function sortColumnsForStorage(
+  rows: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    linkedStage: OpportunityPipelineStage | null;
+    displayOrder: number;
+  }>
+) {
+  return [...rows].sort((left, right) => {
+    if (left.displayOrder !== right.displayOrder) {
+      return left.displayOrder - right.displayOrder;
+    }
+
+    if (left.linkedStage && right.linkedStage && left.linkedStage !== right.linkedStage) {
+      const defaultOrder = defaultSystemColumns().map((column) => column.linkedStage);
+      return defaultOrder.indexOf(left.linkedStage) - defaultOrder.indexOf(right.linkedStage);
+    }
+
+    if (left.linkedStage && !right.linkedStage) {
+      return -1;
+    }
+
+    if (!left.linkedStage && right.linkedStage) {
+      return 1;
+    }
+
+    return left.id.localeCompare(right.id);
+  });
 }
 
 export async function listOpportunityPipelineColumns(userId: string) {
