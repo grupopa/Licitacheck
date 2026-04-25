@@ -218,4 +218,110 @@ describe("buildReportSnapshot", () => {
     expect(snapshot.criticalFindings).toContain("Exigencia potencialmente restritiva");
     expect(snapshot.summary).toContain("Score comercial preliminar 61/100");
   });
+
+  it("prefers PNCP data over edital extraction for structured opportunity fields", () => {
+    const snapshot = buildReportSnapshot({
+      id: "analysis-3",
+      userId: "user-1",
+      kind: "OPPORTUNITY_SCOUT",
+      caseName: "Leitura Canva",
+      agency: "RIO GRANDE DO SUL PODER JUDICIARIO",
+      editalNumber: "27/2026",
+      sessionDate: new Date("2026-04-09T03:00:00.000Z"),
+      opportunityPipelineStage: "EM_TRIAGEM",
+      opportunityRejectedAt: null,
+      competitorCnpj: null,
+      sourceReferences: [
+        {
+          label: "Portal oficial (PNCP)",
+          url: "https://pncp.gov.br/app/editais/89522064000166/2026/88",
+          source: "pncp",
+          pncp_normalized: {
+            procurementId: "89522064000166-1-000088/2026",
+            numeroContratacao: "27/2026",
+            orgaoComprador: "RIO GRANDE DO SUL PODER JUDICIARIO",
+            modalidade: "Pregão - Eletrônico",
+            modoDisputa: "Aberto",
+            dataInicioProposta: "2026-04-09T03:00:00.000Z",
+            dataSessao: "2026-04-09T03:00:00.000Z",
+            dataLimiteProposta: "2026-04-27T17:00:00.000Z",
+            valorEstimado: 65264.42,
+            itemCount: 1
+          },
+          pncp_raw: {
+            objetoCompra:
+              "Contratação de empresa especializada para o fornecimento de subscrições de softwares Canva Pro+."
+          }
+        }
+      ],
+      notes: null,
+      status: "PENDING_REVIEW",
+      overallRisk: "MEDIUM",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      companyCheck: null,
+      opportunityAssessment: {
+        id: "opp-3",
+        analysisId: "analysis-3",
+        procurementObject:
+          "Contratação de empresa especializada para o fornecimento de subscrições de softwares Canva Pro+.",
+        procurementContext: "Entrega das licenças em até 5 dias úteis após a ordem de fornecimento.",
+        competitionLevel: "MEDIUM",
+        competitionSummary: "Competição moderada.",
+        executiveStatus: "ENTRAR_COM_CAUTELA",
+        commercialScore: 66,
+        commercialRecommendation: "Boa oportunidade com revisão operacional.",
+        pricingPositioningSummary: "Faixa aderente ao histórico oficial.",
+        marketSourceSummary: "Base oficial do PNCP utilizada.",
+        estimatedTotalValueCents: 6526442,
+        itemsSnapshot: [],
+        pricingInsights: [],
+        clarificationPoints: [],
+        impugnationPoints: [],
+        strategyActions: [],
+        requiredDocumentHighlights: ["Atestado de capacidade técnica"],
+        technicalQualificationNote: "Habilitação técnica pede atestado compatível.",
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      publicSourceChecks: [],
+      uploadedDocuments: [],
+      generatedReports: [],
+      extractedRequirements: [],
+      editalParsedDocuments: [
+        {
+          id: "parsed-1",
+          analysisId: "analysis-3",
+          uploadedDocumentId: "doc-1",
+          parsedDocumentJson: {
+            fields: {
+              proposal_start: { status: "extracted", displayValue: "08/04/2026 às 21:00" },
+              proposal_deadline: { status: "extracted", displayValue: "27/04/2026 às 11:00" },
+              session_datetime: { status: "extracted", displayValue: "08/04/2026 às 21:00" },
+              dispute_mode: { status: "extracted", displayValue: "Ambíguo" },
+              platform: { status: "missing" },
+              estimated_total_value: { status: "extracted", displayValue: "R$ 65.264,42" },
+              main_object: { status: "extracted", displayValue: "Texto do edital divergente" }
+            }
+          },
+          extractionJson: null,
+          markdownReport: null,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        } as never
+      ]
+    } as never);
+
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_inicio_propostas).toBe("09/04/2026 às 00:00");
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_fim_propostas).toBe("27/04/2026 às 14:00");
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_sessao).toBe("09/04/2026 às 00:00");
+    expect(snapshot.opportunity?.structuredAnalysis?.resumo.modo_disputa).toBe("Aberto");
+    expect(snapshot.opportunity?.structuredAnalysis?.classificacao.dividido_itens).toBe(
+      "1 item(ns)/lote(s) identificados no PNCP"
+    );
+    expect(snapshot.opportunity?.structuredAnalysis?.execucao).toContain("Entrega");
+    expect(snapshot.opportunity?.structuredAnalysis?.analise.lacunas).not.toContain(
+      "Data da sessão não localizada com clareza."
+    );
+  });
 });

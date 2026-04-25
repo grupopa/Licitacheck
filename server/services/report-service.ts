@@ -5,6 +5,7 @@ import {
   uniqueDecisionItems,
   type FinalDecisionV2
 } from "@/lib/final-decision";
+import { formatDateTime } from "@/lib/format";
 import type { ReportSnapshot } from "@/lib/report-snapshot";
 import {
   analyzeProcurementObject,
@@ -167,6 +168,130 @@ function formatBrlFromCents(value: number | null | undefined) {
   return brlFormatter.format(value / 100);
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+}
+
+function readStringValue(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  if (typeof value === "boolean") {
+    return value ? "Sim" : "Não";
+  }
+
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function readNumberValue(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value;
+  }
+
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value.replace(/\./g, "").replace(",", "."));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
+}
+
+function inferPlatformFromUrl(value: string | null) {
+  const normalized = value?.toLowerCase() ?? "";
+
+  if (!normalized) {
+    return null;
+  }
+
+  if (normalized.includes("bll")) {
+    return "BLL Compras";
+  }
+
+  if (normalized.includes("licitanet")) {
+    return "Licitanet";
+  }
+
+  if (normalized.includes("licitar") && normalized.includes("digital")) {
+    return "Licitar Digital";
+  }
+
+  if (normalized.includes("compras.gov") || normalized.includes("comprasnet")) {
+    return "Compras.gov.br";
+  }
+
+  if (normalized.includes("bnc")) {
+    return "BNC";
+  }
+
+  if (normalized.includes("portalcompraspublicas")) {
+    return "Portal de Compras Públicas";
+  }
+
+  return null;
+}
+
+function formatPncpDateTime(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
+}
+
+function formatPncpCurrency(value: number | null) {
+  return value != null && value > 0 ? brlFormatter.format(value) : null;
+}
+
+function readPncpMetadata(analysis: AnalysisDetail) {
+  const references = Array.isArray(analysis.sourceReferences) ? analysis.sourceReferences : [];
+  const source =
+    references.find((item) => {
+      const record = asRecord(item);
+      return record.pncp_normalized || record.pncp_raw;
+    }) ?? null;
+  const normalized = asRecord(asRecord(source).pncp_normalized);
+  const raw = asRecord(asRecord(source).pncp_raw);
+  const itemCount = readNumberValue(normalized, "itemCount");
+  const valueReais = readNumberValue(normalized, "valorEstimado") ?? readNumberValue(raw, "valorTotalEstimado");
+  const sourceSystemUrl = readStringValue(raw, "linkSistemaOrigem");
+
+  return {
+    available: Boolean(source),
+    orgao:
+      readStringValue(normalized, "orgaoComprador") ??
+      readStringValue(asRecord(raw.orgaoEntidade), "razaoSocial") ??
+      readStringValue(asRecord(raw.unidadeOrgao), "nomeUnidade"),
+    numeroEdital:
+      readStringValue(normalized, "numeroContratacao") ??
+      readStringValue(raw, "numeroCompra") ??
+      readStringValue(normalized, "procurementId"),
+    modalidade: readStringValue(normalized, "modalidade") ?? readStringValue(raw, "modalidadeNome"),
+    objeto: readStringValue(normalized, "objeto") ?? readStringValue(raw, "objetoCompra"),
+    valorEstimado: formatPncpCurrency(valueReais),
+    criterioJulgamento: readStringValue(normalized, "criterioJulgamento"),
+    modoDisputa: readStringValue(normalized, "modoDisputa") ?? readStringValue(raw, "modoDisputaNome"),
+    plataforma: readStringValue(normalized, "plataforma") ?? inferPlatformFromUrl(sourceSystemUrl),
+    inicioPropostas:
+      formatPncpDateTime(readStringValue(normalized, "dataInicioProposta") ?? readStringValue(raw, "dataAberturaProposta")),
+    fimPropostas:
+      formatPncpDateTime(readStringValue(normalized, "dataLimiteProposta") ?? readStringValue(raw, "dataEncerramentoProposta")),
+    sessao:
+      formatPncpDateTime(readStringValue(normalized, "dataSessao")) ??
+      formatPncpDateTime(readStringValue(raw, "dataAberturaProposta") ?? readStringValue(raw, "dataEncerramentoProposta")),
+    exclusivoMeEpp:
+      readStringValue(normalized, "exclusivoMeEpp") ??
+      readStringValue(normalized, "exclusivo_me_epp") ??
+      readStringValue(raw, "exclusivoMeEpp") ??
+      readStringValue(raw, "exclusivo_me_epp") ??
+      readStringValue(raw, "participacaoExclusivaMEeEPP"),
+    divididoItens:
+      itemCount != null && itemCount > 0
+        ? `${itemCount} item(ns)/lote(s) identificados no PNCP`
+        : null
+  };
+}
+
 function latestParsedDocument(analysis: AnalysisDetail): ParsedDocument | null {
   const value = analysis.editalParsedDocuments?.[0]?.parsedDocumentJson;
   return value && typeof value === "object" ? (value as ParsedDocument) : null;
@@ -298,6 +423,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     const opportunity = analysis.opportunityAssessment;
     const parsedDocument = latestParsedDocument(analysis);
     const sourceText = buildOpportunitySourceText(analysis);
+    const pncp = readPncpMetadata(analysis);
     const clarificationTitles = opportunity
       ? readFindingTitles(opportunity.clarificationPoints)
       : [];
@@ -363,8 +489,13 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     const missingDecisionData = parsedDocument
       ? uniqueDecisionItems(
           [
-            !parsedDisplay(parsedDocument, "main_object") ? "objeto" : null,
-            !parsedDisplay(parsedDocument, "estimated_total_value") ? "valor estimado" : null,
+            !(pncp.objeto ?? parsedDisplay(parsedDocument, "main_object") ?? opportunity?.procurementObject)
+              ? "objeto"
+              : null,
+            !(pncp.valorEstimado ?? parsedDisplay(parsedDocument, "estimated_total_value") ?? estimatedTotalValueLabel)
+              ? "valor estimado"
+              : null,
+            !(pncp.sessao ?? pncp.fimPropostas) &&
             !parsedDisplay(parsedDocument, "session_datetime") &&
             !parsedDisplay(parsedDocument, "proposal_deadline")
               ? "sessão ou fim de propostas"
@@ -390,38 +521,45 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     }
     const structuredAnalysis = {
       resumo: {
-        orgao: parsedDisplay(parsedDocument, "organ") ?? analysis.agency ?? null,
-        numero_edital: parsedDisplay(parsedDocument, "notice_number") ?? analysis.editalNumber ?? null,
-        modalidade: parsedDisplay(parsedDocument, "modality"),
-        objeto: parsedDisplay(parsedDocument, "main_object") ?? opportunity?.procurementObject ?? null,
-        valor_estimado: parsedDisplay(parsedDocument, "estimated_total_value") ?? estimatedTotalValueLabel,
-        criterio_julgamento: parsedDisplay(parsedDocument, "judgment_criteria"),
-        modo_disputa: parsedDisplay(parsedDocument, "dispute_mode"),
-        plataforma: parsedDisplay(parsedDocument, "platform")
+        orgao: pncp.orgao ?? parsedDisplay(parsedDocument, "organ") ?? analysis.agency ?? null,
+        numero_edital: pncp.numeroEdital ?? parsedDisplay(parsedDocument, "notice_number") ?? analysis.editalNumber ?? null,
+        modalidade: pncp.modalidade ?? parsedDisplay(parsedDocument, "modality"),
+        objeto: pncp.objeto ?? parsedDisplay(parsedDocument, "main_object") ?? opportunity?.procurementObject ?? null,
+        valor_estimado: pncp.valorEstimado ?? parsedDisplay(parsedDocument, "estimated_total_value") ?? estimatedTotalValueLabel,
+        criterio_julgamento: pncp.criterioJulgamento ?? parsedDisplay(parsedDocument, "judgment_criteria"),
+        modo_disputa: pncp.modoDisputa ?? parsedDisplay(parsedDocument, "dispute_mode"),
+        plataforma: pncp.plataforma ?? parsedDisplay(parsedDocument, "platform")
       },
       execucao:
-        objectDiagnostics?.summary ??
-        opportunity?.procurementContext ??
-        "Dados de execução não localizados com clareza no edital.",
+        uniqueDecisionItems(
+          [
+            opportunity?.procurementContext,
+            opportunity?.technicalQualificationNote,
+            objectDiagnostics?.summary
+          ],
+          3
+        ).join(" ") || "Prazos e condições de entrega ainda não foram localizados com clareza no edital.",
       prazos: {
-        data_inicio_propostas: parsedDisplay(parsedDocument, "proposal_start"),
-        data_fim_propostas: parsedDisplay(parsedDocument, "proposal_deadline"),
-        data_sessao: parsedDisplay(parsedDocument, "session_datetime")
+        data_inicio_propostas: pncp.inicioPropostas ?? parsedDisplay(parsedDocument, "proposal_start"),
+        data_fim_propostas: pncp.fimPropostas ?? parsedDisplay(parsedDocument, "proposal_deadline"),
+        data_sessao: pncp.sessao ?? parsedDisplay(parsedDocument, "session_datetime")
       },
       classificacao: {
-        exclusivo_me_epp: parsedDisplay(parsedDocument, "exclusive_me_epp"),
-        dividido_itens: parsedDisplay(parsedDocument, "divided_items")
+        exclusivo_me_epp: pncp.exclusivoMeEpp ?? parsedDisplay(parsedDocument, "exclusive_me_epp"),
+        dividido_itens: pncp.divididoItens ?? parsedDisplay(parsedDocument, "divided_items")
       },
       analise: {
         pontos_criticos: finalDecision.attentionPoints,
         pontos_favoraveis: finalDecision.favorPoints,
         lacunas: uniqueDecisionItems(
           [
-            !parsedDisplay(parsedDocument, "session_datetime") ? "Data da sessão não localizada com clareza." : null,
-            !parsedDisplay(parsedDocument, "proposal_deadline") ? "Fim de recebimento de propostas não localizado com clareza." : null,
-            !parsedDisplay(parsedDocument, "estimated_total_value") ? "Valor estimado não localizado com clareza." : null,
-            !parsedDisplay(parsedDocument, "judgment_criteria") ? "Critério de julgamento não localizado com clareza." : null,
-            !parsedDisplay(parsedDocument, "platform") ? "Plataforma de disputa não localizada com clareza." : null
+            !opportunity?.procurementContext ? "Prazo e condições de entrega ainda não foram consolidados do edital." : null,
+            readStringList(opportunity?.requiredDocumentHighlights).length === 0
+              ? "Documentos de habilitação ainda não foram consolidados do edital."
+              : null,
+            !opportunity?.technicalQualificationNote
+              ? "Exigências técnicas de habilitação ainda dependem de revisão do edital."
+              : null
           ],
           6
         )

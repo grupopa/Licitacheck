@@ -1,13 +1,37 @@
-import { format } from "date-fns";
-
 import { formatCnpj } from "@/lib/cnpj";
 
+const BRAZIL_TIME_ZONE = "America/Sao_Paulo";
+
+function coerceDate(value: Date | string) {
+  return value instanceof Date ? value : new Date(value);
+}
+
 export function formatDate(value: Date | string) {
-  return format(new Date(value), "dd/MM/yyyy");
+  const date = coerceDate(value);
+
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRAZIL_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).format(date);
 }
 
 export function formatDateTime(value: Date | string) {
-  return format(new Date(value), "dd/MM/yyyy 'às' HH:mm");
+  const date = coerceDate(value);
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: BRAZIL_TIME_ZONE,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const readPart = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+
+  return `${readPart("day")}/${readPart("month")}/${readPart("year")} às ${readPart("hour")}:${readPart("minute")}`;
 }
 
 export function formatPercent(value: number) {
