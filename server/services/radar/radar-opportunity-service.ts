@@ -4603,7 +4603,10 @@ function buildSourceReferences(
         modalidade: detail.modalidadeNome ?? null,
         modoDisputa: detail.modoDisputaNome ?? null,
         dataInicioProposta: detail.dataAberturaProposta ?? null,
-        dataSessao: detail.dataAberturaProposta ?? detail.dataEncerramentoProposta ?? null,
+        dataSessao:
+          typeof (detail as Record<string, unknown>).dataSessao === "string"
+            ? ((detail as Record<string, unknown>).dataSessao as string)
+            : null,
         dataLimiteProposta: detail.dataEncerramentoProposta ?? null,
         valorEstimado: detail.valorTotalEstimado ?? null,
         criterioJulgamento: judgmentCriteria,

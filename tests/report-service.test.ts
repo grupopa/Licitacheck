@@ -324,4 +324,95 @@ describe("buildReportSnapshot", () => {
       "Data da sessão não localizada com clareza."
     );
   });
+
+  it("uses edital session fallback when PNCP does not provide dataSessao", () => {
+    const snapshot = buildReportSnapshot({
+      id: "analysis-4",
+      userId: "user-1",
+      kind: "OPPORTUNITY_SCOUT",
+      caseName: "Leitura sessao via edital",
+      agency: "PREFEITURA MUNICIPAL TESTE",
+      editalNumber: "18/2026",
+      sessionDate: new Date("2026-04-27T12:00:00.000Z"),
+      opportunityPipelineStage: "EM_TRIAGEM",
+      opportunityRejectedAt: null,
+      competitorCnpj: null,
+      sourceReferences: [
+        {
+          label: "Portal oficial (PNCP)",
+          url: "https://pncp.gov.br/app/editais/123/2026/18",
+          source: "pncp",
+          pncp_normalized: {
+            procurementId: "123-1-000018/2026",
+            numeroContratacao: "18/2026",
+            orgaoComprador: "PREFEITURA MUNICIPAL TESTE",
+            modalidade: "Pregão - Eletrônico",
+            dataInicioProposta: "2026-04-27T11:00:00.000Z",
+            dataLimiteProposta: "2026-04-27T11:30:00.000Z",
+            valorEstimado: 5775
+          },
+          pncp_raw: {
+            dataAberturaProposta: "2026-04-27T11:00:00.000Z",
+            dataEncerramentoProposta: "2026-04-27T11:30:00.000Z",
+            objetoCompra: "Aquisição de materiais de expediente."
+          }
+        }
+      ],
+      notes: null,
+      status: "PENDING_REVIEW",
+      overallRisk: "MEDIUM",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      companyCheck: null,
+      opportunityAssessment: {
+        id: "opp-4",
+        analysisId: "analysis-4",
+        procurementObject: "Aquisição de materiais de expediente.",
+        procurementContext: "Entrega em até 10 dias.",
+        competitionLevel: "MEDIUM",
+        competitionSummary: "Competição moderada.",
+        executiveStatus: "ENTRAR_COM_CAUTELA",
+        commercialScore: 60,
+        commercialRecommendation: "Viável com validação operacional.",
+        pricingPositioningSummary: "Faixa compatível com o histórico.",
+        marketSourceSummary: "Base oficial do PNCP utilizada com complemento do edital.",
+        estimatedTotalValueCents: 577500,
+        itemsSnapshot: [],
+        pricingInsights: [],
+        clarificationPoints: [],
+        impugnationPoints: [],
+        strategyActions: [],
+        requiredDocumentHighlights: [],
+        technicalQualificationNote: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      },
+      publicSourceChecks: [],
+      uploadedDocuments: [],
+      generatedReports: [],
+      extractedRequirements: [],
+      editalParsedDocuments: [
+        {
+          id: "parsed-4",
+          analysisId: "analysis-4",
+          uploadedDocumentId: "doc-4",
+          parsedDocumentJson: {
+            fields: {
+              proposal_start: { status: "extracted", displayValue: "27/04/2026 às 08:00" },
+              proposal_deadline: { status: "extracted", displayValue: "27/04/2026 às 08:59" },
+              session_datetime: { status: "extracted", displayValue: "27/04/2026 às 09:00" }
+            }
+          },
+          extractionJson: null,
+          markdownReport: null,
+          createdAt: new Date(),
+          updatedAt: new Date()
+        } as never
+      ]
+    } as never);
+
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_inicio_propostas).toBe("27/04/2026 às 08:00");
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_fim_propostas).toBe("27/04/2026 às 08:30");
+    expect(snapshot.opportunity?.structuredAnalysis?.prazos.data_sessao).toBe("27/04/2026 às 09:00");
+  });
 });
