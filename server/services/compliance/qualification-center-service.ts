@@ -4,12 +4,18 @@ import { DOCUMENT_CATEGORY_LABELS } from "@/lib/constants";
 import { normalizeSearchText } from "@/lib/text";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
 import {
   buildDocumentOperationalNotes,
   parseDocumentOperationalMetadata,
   type QualificationValidationStatus
 } from "@/server/services/compliance/document-operational-metadata";
 import { syncCertidaoEmpresaFromCompanyDocument } from "@/server/services/certidoes/certidoes-engine";
+import {
+  extractTextFromFile,
+  hasMeaningfulExtractedText,
+  type ExtractedTextResult
+} from "@/server/services/extraction/pdf-text-extractor";
 import { fileStorage } from "@/server/services/storage/file-storage";
 
 type ChecklistStatus = "OK" | "ATENCAO" | "VENCIDO" | "FALTANTE";
@@ -102,6 +108,10 @@ const qualificationChecklistCatalog: Array<{
   }
 ];
 
+const qualificationCenterLogger = logger.child({
+  scope: "qualification-center-service"
+});
+
 function toIso(value: Date | null | undefined) {
   return value ? value.toISOString() : null;
 }
@@ -174,6 +184,71 @@ function resolveDocumentStatus(input: {
   }
 
   return "OK";
+}
+
+function isExpiredDate(value: string | null, now: Date) {
+  if (!value) {
+    return false;
+  }
+
+  const parsed = new Date(value);
+  return !Number.isNaN(parsed.getTime()) && parsed.getTime() < now.getTime();
+}
+
+function choosePreferredQualificationDocument(
+  current: QualificationDocumentRow | undefined,
+  candidate: QualificationDocumentRow
+) {
+  if (!current) {
+    return candidate;
+  }
+
+  const validationWeight = (value: QualificationValidationStatus) =>
+    value === "VALIDADO" ? 3 : value === "PENDENTE" ? 2 : 1;
+
+  const currentValidationWeight = validationWeight(current.validationStatus);
+  const candidateValidationWeight = validationWeight(candidate.validationStatus);
+  if (candidateValidationWeight !== currentValidationWeight) {
+    return candidateValidationWeight > currentValidationWeight ? candidate : current;
+  }
+
+  const now = new Date();
+  const currentExpired = isExpiredDate(current.expiryDate, now);
+  const candidateExpired = isExpiredDate(candidate.expiryDate, now);
+  if (currentExpired !== candidateExpired) {
+    return candidateExpired ? current : candidate;
+  }
+
+  const currentExpiry = current.expiryDate ? new Date(current.expiryDate).getTime() : -1;
+  const candidateExpiry = candidate.expiryDate ? new Date(candidate.expiryDate).getTime() : -1;
+  if (candidateExpiry !== currentExpiry) {
+    return candidateExpiry > currentExpiry ? candidate : current;
+  }
+
+  return new Date(candidate.uploadedAt).getTime() > new Date(current.uploadedAt).getTime()
+    ? candidate
+    : current;
+}
+
+async function safelyExtractQualificationText(buffer: Buffer, mimeType: string): Promise<ExtractedTextResult> {
+  try {
+    return await extractTextFromFile(buffer, mimeType);
+  } catch (error) {
+    qualificationCenterLogger.warn("Qualification document text extraction failed; keeping upload.", {
+      mimeType,
+      bytes: buffer.byteLength,
+      error
+    });
+
+    return {
+      text: "",
+      extractionStatus: "MANUAL_REVIEW",
+      unreadable: true,
+      warnings: [
+        "Falha na extração textual automática. O arquivo foi salvo e seguirá disponível para validação manual."
+      ]
+    };
+  }
 }
 
 function resolveTrafficLight(input: {
@@ -361,9 +436,10 @@ export async function getQualificationCenterSnapshot(input: {
 
   const documentsByCategory = new Map<DocumentCategory, QualificationDocumentRow>();
   for (const row of documents) {
-    if (!documentsByCategory.has(row.category)) {
-      documentsByCategory.set(row.category, row);
-    }
+    documentsByCategory.set(
+      row.category,
+      choosePreferredQualificationDocument(documentsByCategory.get(row.category), row)
+    );
   }
 
   const checklist = buildChecklist(documentsByCategory);
@@ -510,6 +586,8 @@ export async function uploadCompanyQualificationDocument(input: {
   issueDate?: Date | null;
   expiryDate?: Date | null;
 }) {
+  const extraction = await safelyExtractQualificationText(input.buffer, input.mimeType);
+  const extractedText = hasMeaningfulExtractedText(extraction.text) ? extraction.text : "";
   const storage = await fileStorage.save({
     analysisId: `qualification-${input.userId}`,
     originalName: input.originalName,
@@ -523,10 +601,12 @@ export async function uploadCompanyQualificationDocument(input: {
       originalName: input.originalName,
       storagePath: storage.storagePath,
       mimeType: input.mimeType,
+      extractedText: extractedText || null,
       fileSizeBytes: input.buffer.byteLength,
       issueDate: input.issueDate ?? null,
       expiryDate: input.expiryDate ?? null,
-      validationStatus: "PENDENTE"
+      validationStatus: "PENDENTE",
+      notes: extraction.warnings.length > 0 ? extraction.warnings.join(" | ") : null
     },
     select: {
       id: true
