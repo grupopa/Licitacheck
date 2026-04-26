@@ -16,7 +16,8 @@ type PipelineStage =
   | "EM_ANALISE"
   | "APROVADA"
   | "DESCARTADA"
-  | "ACOMPANHAMENTO";
+  | "ACOMPANHAMENTO"
+  | "GANHA";
 
 type EditalRow = {
   id: string;
@@ -300,6 +301,7 @@ export function AdminEditalOperationsManager({ initialRows }: { initialRows: Edi
                         <option value="APROVADA">Aprovada</option>
                         <option value="DESCARTADA">Descartada</option>
                         <option value="ACOMPANHAMENTO">Acompanhamento</option>
+                        <option value="GANHA">Ganha</option>
                       </select>
                     </td>
                     <td className="px-4 py-3">

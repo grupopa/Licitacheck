@@ -235,6 +235,7 @@ export async function updateAdminAnalysisById(input: {
     | "APROVADA"
     | "DESCARTADA"
     | "ACOMPANHAMENTO"
+    | "GANHA"
     | null;
 }) {
   const analysis = await prisma.analysis.findUnique({

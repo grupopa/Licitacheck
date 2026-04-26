@@ -4,7 +4,8 @@ export const OPPORTUNITY_PIPELINE_STAGES = [
   "EM_ANALISE",
   "APROVADA",
   "DESCARTADA",
-  "ACOMPANHAMENTO"
+  "ACOMPANHAMENTO",
+  "GANHA"
 ] as const;
 
 export type OpportunityPipelineStage = (typeof OPPORTUNITY_PIPELINE_STAGES)[number];
@@ -43,6 +44,11 @@ export const OPPORTUNITY_PIPELINE_COLUMNS: Array<{
     id: "ACOMPANHAMENTO",
     label: "Acompanhamento / recurso",
     hint: "Pós decisão"
+  },
+  {
+    id: "GANHA",
+    label: "Ganha",
+    hint: "Contrato assinado"
   }
 ];
 

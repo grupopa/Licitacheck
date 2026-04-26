@@ -416,7 +416,8 @@ export const adminUpdateAnalysisSchema = z
         "EM_ANALISE",
         "APROVADA",
         "DESCARTADA",
-        "ACOMPANHAMENTO"
+        "ACOMPANHAMENTO",
+        "GANHA"
       ])
       .nullable()
       .optional()

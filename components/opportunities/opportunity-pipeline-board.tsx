@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -116,6 +116,19 @@ const DECISION_STAGES: Array<{
   }
 ];
 
+const DECISION_STAGE_TARGETS: Record<DecisionStageId, OpportunityPipelineStage> = {
+  ANALISE: "EM_ANALISE",
+  DECISAO: "APROVADA",
+  PARTICIPANDO: "ACOMPANHAMENTO",
+  GANHAS: "GANHA"
+};
+
+const MANUAL_STAGE_OPTIONS = DECISION_STAGES.map((stage) => ({
+  id: stage.id,
+  label: stage.title,
+  targetStage: DECISION_STAGE_TARGETS[stage.id]
+}));
+
 export function OpportunityPipelineBoard({
   initialItems
 }: {
@@ -134,19 +147,24 @@ export function OpportunityPipelineBoard({
   const [detailError, setDetailError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [updatingStageId, setUpdatingStageId] = useState<string | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
     setItems(mapInitialPipelineItems(initialItems));
   }, [initialItems]);
 
+  const activeItems = useMemo(
+    () => items.filter((item) => item.stage !== "DESCARTADA"),
+    [items]
+  );
+
   const rankedItems = useMemo(
     () =>
-      [...items].sort((left, right) => {
+      [...activeItems].sort((left, right) => {
         return computeOpportunityRank(right) - computeOpportunityRank(left);
       }),
-    [items]
+    [activeItems]
   );
 
   const visibleItems = useMemo(() => {
@@ -303,6 +321,16 @@ export function OpportunityPipelineBoard({
     }
   };
 
+  const handleDropOnStage = (stageId: DecisionStageId, droppedId: string | null) => {
+    const analysisId = droppedId ?? draggingId;
+    if (!analysisId) {
+      return;
+    }
+
+    void handleStrategicAction(analysisId, DECISION_STAGE_TARGETS[stageId]);
+    setDraggingId(null);
+  };
+
   return (
     <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-slate-100 sm:px-5 lg:px-6">
       <div
@@ -393,7 +421,7 @@ export function OpportunityPipelineBoard({
 
           <div className="overflow-x-auto pb-3">
             <div
-              className="grid min-w-max grid-flow-col gap-2"
+              className="mx-auto grid w-max grid-flow-col gap-3 px-1"
               style={{ gridAutoColumns: `${viewport.columnWidth}px` }}
             >
               {DECISION_STAGES.map((stage) => {
@@ -402,9 +430,15 @@ export function OpportunityPipelineBoard({
                 return (
                   <section
                     key={stage.id}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      handleDropOnStage(stage.id, event.dataTransfer.getData("text/plain") || null);
+                    }}
                     className={cn(
                       "flex h-[min(520px,calc(100vh-430px))] min-h-[340px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220]",
-                      stage.surface
+                      stage.surface,
+                      draggingId && "ring-1 ring-white/10"
                     )}
                   >
                     <div className={cn("border-b border-white/10 bg-gradient-to-br px-4 py-3", stage.accent)}>
@@ -433,20 +467,27 @@ export function OpportunityPipelineBoard({
                             key={item.id}
                             item={item}
                             selected={item.id === selectedId}
-                            busy={updatingStageId === item.id || isPending}
+                            busy={updatingStageId === item.id}
                             onSelect={() => {
                               setSelectedId(item.id);
                               if (!viewport.showRightPanel) {
                                 setDetailDrawerOpen(true);
                               }
                             }}
+                            onMove={(targetStage) => void handleStrategicAction(item.id, targetStage)}
+                            onDragStart={(event) => {
+                              event.dataTransfer.effectAllowed = "move";
+                              event.dataTransfer.setData("text/plain", item.id);
+                              setDraggingId(item.id);
+                            }}
+                            onDragEnd={() => setDraggingId(null)}
                           />
                         ))
                       )}
                     </div>
 
                     <Link
-                      href={"/radar" as Route}
+                      href={"/opportunities/new" as Route}
                       className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
                     >
                       + Adicionar oportunidade
@@ -476,6 +517,7 @@ export function OpportunityPipelineBoard({
                 onPreviewChange={setPreviewUrl}
                 onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
                 onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+                onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
               />
             </div>
           </aside>
@@ -516,6 +558,7 @@ export function OpportunityPipelineBoard({
               onPreviewChange={setPreviewUrl}
               onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
               onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+              onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
             />
           </div>
         </div>
@@ -528,25 +571,43 @@ function OpportunityDecisionCard({
   item,
   selected,
   busy,
-  onSelect
+  onSelect,
+  onMove,
+  onDragStart,
+  onDragEnd
 }: {
   item: OpportunityPipelineCardState;
   selected: boolean;
   busy: boolean;
   onSelect: () => void;
+  onMove: (targetStage: OpportunityPipelineStage) => void;
+  onDragStart: React.DragEventHandler<HTMLElement>;
+  onDragEnd: React.DragEventHandler<HTMLElement>;
 }) {
   const decision = resolveDecisionSnapshot(item);
   const urgency = resolveUrgency(item.sessionDate);
   const winProbability = computeWinProbability(item);
   const value = item.opportunityAssessment?.estimatedTotalValueCents ?? null;
   const financialLabel = resolveFinancialLabel(value, winProbability);
+  const currentDecisionStage = resolveDecisionStage(item);
 
   return (
-    <button
-      type="button"
+    <article
+      role="button"
+      tabIndex={0}
+      draggable={!busy}
       onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onSelect();
+        }
+      }}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
       className={cn(
-        "w-full rounded-2xl border border-white/10 bg-[#111827]/85 p-3 text-left shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#141F33]",
+        "w-full cursor-grab rounded-2xl border border-white/10 bg-[#111827]/85 p-3 text-left shadow-[0_18px_45px_-36px_rgba(0,0,0,0.9)] outline-none transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-white/20 hover:bg-[#141F33] focus-visible:ring-2 focus-visible:ring-blue-400/60 active:cursor-grabbing",
+        busy && "cursor-wait opacity-75",
         selected && "border-blue-400/70 bg-[#13213A] ring-1 ring-blue-400/25"
       )}
     >
@@ -592,7 +653,36 @@ function OpportunityDecisionCard({
           {urgency.tone === "danger" ? "Prazo crítico" : decision.verdict.replace("_", " ")}
         </span>
       </div>
-    </button>
+
+      <div className="mt-3 border-t border-white/10 pt-3">
+        <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+          Mover para
+        </label>
+        <select
+          value={currentDecisionStage}
+          disabled={busy}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onChange={(event) => {
+            event.stopPropagation();
+            const option = MANUAL_STAGE_OPTIONS.find(
+              (candidate) => candidate.id === event.target.value
+            );
+
+            if (option) {
+              onMove(option.targetStage);
+            }
+          }}
+          className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+        >
+          {MANUAL_STAGE_OPTIONS.map((option) => (
+            <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+              {option.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </article>
   );
 }
 
@@ -718,12 +808,12 @@ function QuickAction({
   return (
     <Link
       href={href as Route}
-      className="group flex min-h-[78px] flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0B1220] px-3 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
+      className="group flex min-h-[78px] min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-white/10 bg-[#0B1220] px-2 py-3 text-center text-xs text-slate-300 transition-colors hover:border-blue-400/40 hover:bg-blue-500/10 hover:text-white"
     >
       <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300 transition-colors group-hover:text-blue-200">
         <Icon className="h-4 w-4" />
       </span>
-      {label}
+      <span className="max-w-full break-words leading-tight">{label}</span>
     </Link>
   );
 }
@@ -737,7 +827,8 @@ function IntelligencePanel({
   busy,
   onPreviewChange,
   onAdvance,
-  onIgnore
+  onIgnore,
+  onMove
 }: {
   selectedItem: OpportunityPipelineCardState | null;
   detail: AnalysisDetailView | null;
@@ -748,6 +839,7 @@ function IntelligencePanel({
   onPreviewChange: (value: string | null) => void;
   onAdvance: (analysisId: string) => void;
   onIgnore: (analysisId: string) => void;
+  onMove: (analysisId: string, targetStage: OpportunityPipelineStage) => void;
 }) {
   const [activeTab, setActiveTab] = useState<"resumo" | "inteligencia" | "concorrentes" | "documentos">("resumo");
 
@@ -949,6 +1041,35 @@ function IntelligencePanel({
                 )}
               </div>
             ) : null}
+
+            <div className="rounded-2xl border border-white/10 bg-[#111827]/75 p-4">
+              <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Mover oportunidade
+              </label>
+              <select
+                value={resolveDecisionStage(selectedItem)}
+                disabled={busy}
+                onChange={(event) => {
+                  const option = MANUAL_STAGE_OPTIONS.find(
+                    (candidate) => candidate.id === event.target.value
+                  );
+
+                  if (option) {
+                    onMove(selectedItem.id, option.targetStage);
+                  }
+                }}
+                className="mt-2 h-11 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-sm font-semibold text-slate-100 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+              >
+                {MANUAL_STAGE_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-2 text-xs leading-5 text-slate-500">
+                Você também pode arrastar o card para a coluna desejada.
+              </p>
+            </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
               <Button
@@ -1296,7 +1417,7 @@ function computeWinProbability(item: OpportunityPipelineCardState) {
 }
 
 function resolveDecisionStage(item: OpportunityPipelineCardState): DecisionStageId {
-  if (item.status === "COMPLETED") {
+  if (item.stage === "GANHA" || item.status === "COMPLETED") {
     return "GANHAS";
   }
 

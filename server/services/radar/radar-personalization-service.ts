@@ -148,7 +148,8 @@ const positivePipelineStages = new Set([
   "APROVADA",
   "EM_ANALISE",
   "EM_TRIAGEM",
-  "ACOMPANHAMENTO"
+  "ACOMPANHAMENTO",
+  "GANHA"
 ]);
 
 const negativePipelineStages = new Set(["DESCARTADA"]);
