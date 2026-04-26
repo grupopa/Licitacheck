@@ -243,6 +243,7 @@ enum OpportunityPipelineStage {
   APROVADA
   DESCARTADA
   ACOMPANHAMENTO
+  GANHA
 }
 
 enum TenderFeedbackResult {
