@@ -10,10 +10,10 @@ import { getCurrentUser } from "@/server/auth/session";
 
 export async function AppShell({ children }: { children: React.ReactNode }) {
   try {
-    const [currentUser, internalContent] = await Promise.all([
-      getCurrentUser().catch(() => null),
-      getInternalContent().catch(() => DEFAULT_INTERNAL_CONTENT)
-    ]);
+    const currentUser = await getCurrentUser().catch(() => null);
+    const internalContent = currentUser
+      ? await getInternalContent().catch(() => DEFAULT_INTERNAL_CONTENT)
+      : DEFAULT_INTERNAL_CONTENT;
     let adminPermissions: AdminPermissionKey[] = [];
 
     if (currentUser?.role === "ADMIN") {
