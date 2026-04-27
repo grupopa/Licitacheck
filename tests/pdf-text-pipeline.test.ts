@@ -24,6 +24,10 @@ import {
   validatePdfBuffer
 } from "@/server/services/pdf-text";
 import { normalizePdfText } from "@/server/services/pdf-text/page-builder";
+import {
+  buildDocumentIntelligence,
+  normalizeDocumentText
+} from "@/server/services/document-intelligence";
 import * as pdfjsExtractor from "@/server/services/pdf-text/pdfjs";
 import * as popplerExtractor from "@/server/services/pdf-text/poppler";
 
@@ -113,6 +117,124 @@ describe("pdf-text robust pipeline", () => {
     );
   });
 
+  it("normalizes ligatures, broken hyphen lines, spaced dates, and edital times", () => {
+    const normalized = normalizeDocumentText(
+      "propos-\ntas com \uFB01ador em 08 / 05 / 2026 as 08 h 00 e 09h30min"
+    );
+
+    expect(normalized).toContain("propostas");
+    expect(normalized).toContain("fiador");
+    expect(normalized).toContain("08/05/2026");
+    expect(normalized).toContain("08:00");
+    expect(normalized).toContain("09:30");
+  });
+
+  it("detects edital sections with varied Brazilian heading styles", () => {
+    const intelligence = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: 1000,
+      pages: [
+        {
+          pageNumber: 1,
+          text: [
+            "1. DO OBJETO",
+            "Aquisicao de equipamentos.",
+            "CLAUSULA PRIMEIRA - DO OBJETO",
+            "Descricao do objeto.",
+            "Exigencias de habilitacao",
+            "Documentos necessarios.",
+            "Qualificacao Tecnica",
+            "Atestados tecnicos compativeis."
+          ].join("\n"),
+          charCount: 1000
+        }
+      ]
+    });
+    const sectionKeys = intelligence.sections.map((section) => section.key);
+
+    expect(sectionKeys).toContain("objeto");
+    expect(sectionKeys).toContain("habilitation");
+    expect(sectionKeys).toContain("technicalQualification");
+  });
+
+  it("classifies critical dates and does not choose proposal start as operational date", () => {
+    const intelligence = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: 1400,
+      pages: [
+        {
+          pageNumber: 1,
+          text: [
+            "Data inicio de recebimento de propostas: 01/05/2026 as 08h00.",
+            "Data fim de recebimento de propostas: 08/05/2026 as 08 h 00.",
+            "Abertura da sessao publica: 08/05/2026 as 09h00."
+          ].join("\n"),
+          charCount: 1400
+        }
+      ]
+    });
+
+    expect(intelligence.dates.candidates.map((date) => date.type)).toContain(
+      "proposalSubmissionStart"
+    );
+    expect(intelligence.dates.candidates.map((date) => date.type)).toContain(
+      "proposalSubmissionEnd"
+    );
+    expect(intelligence.dates.candidates.map((date) => date.type)).toContain("publicSession");
+    expect(intelligence.dates.operationalDate?.type).toBe("proposalSubmissionEnd");
+  });
+
+  it("scores good and low quality edital extraction deterministically", () => {
+    const goodText = [
+      "1. DO OBJETO\nAquisicao de materiais hospitalares para unidade municipal.",
+      "Recebimento de propostas ate 08/05/2026 as 08h00.",
+      "Abertura da sessao publica em 08/05/2026 as 09h00.",
+      "DA HABILITACAO\nExigencias de habilitacao.",
+      "Qualificacao Tecnica\nAtestado tecnico compativel.",
+      "Item Descricao Quantidade Unidade Valor Unitario\n1 Luvas descartaveis 1000 un R$ 1,20 R$ 1.200,00"
+    ].join("\n");
+    const good = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: goodText.length,
+      pages: [{ pageNumber: 1, text: goodText.repeat(8), charCount: goodText.length * 8 }]
+    });
+    const low = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: 1,
+      pages: [{ pageNumber: 1, text: "x", charCount: 1 }]
+    });
+
+    expect(good.quality.level).toBe("high");
+    expect(good.quality.score).toBeGreaterThanOrEqual(75);
+    expect(low.quality.level).toBe("low");
+    expect(low.quality.warnings.join(" ")).toContain("Secao de objeto");
+  });
+
+  it("extracts a lightweight item table preview", () => {
+    const intelligence = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: 400,
+      pages: [
+        {
+          pageNumber: 2,
+          text: [
+            "Item Descricao Quantidade Unidade Valor Unitario Valor Total",
+            "1 Notebook corporativo com memoria 16GB 10 un R$ 3.500,00 R$ 35.000,00"
+          ].join("\n"),
+          charCount: 400
+        }
+      ]
+    });
+
+    expect(intelligence.itemsPreview?.likelyHasItemsTable).toBe(true);
+    expect(intelligence.itemsPreview?.items[0]).toMatchObject({
+      item: "1",
+      quantity: "10",
+      unit: "un",
+      estimatedUnitValue: "3.500,00"
+    });
+  });
+
   it("runs OCR only for the bad page in a mixed PDF", async () => {
     const pdf = await PDFDocument.create();
     const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -168,10 +290,11 @@ describe("pdf-text robust pipeline", () => {
       expect(popplerSpy).toHaveBeenCalledTimes(1);
       expect(result.usedFallback).toBe(true);
       expect(result.nativeExtractorUsed).toBe("poppler");
-      expect(result.logs.nativeExtractorUsed).toBe("poppler");
-      expect(result.pages.length).toBeGreaterThan(0);
-      expect(result.structure.normalizedText.length).toBeGreaterThan(0);
-    } finally {
+    expect(result.logs.nativeExtractorUsed).toBe("poppler");
+    expect(result.pages.length).toBeGreaterThan(0);
+    expect(result.structure.normalizedText.length).toBeGreaterThan(0);
+    expect(result.intelligence.quality.score).toBeGreaterThan(0);
+  } finally {
       pdfjsSpy.mockRestore();
       popplerSpy.mockRestore();
     }

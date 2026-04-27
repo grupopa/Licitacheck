@@ -10,22 +10,17 @@ import type {
   PdfTextPage,
   PdfTextQualityReport
 } from "./types";
+import {
+  buildDocumentIntelligence,
+  normalizeDocumentText,
+  type ExtractedDocumentIntelligence
+} from "@/server/services/document-intelligence";
 
 const SECTION_TITLE_PATTERN =
   /^(?:\d+(?:\.\d+)*\s*[-.)]?\s*)?(OBJETO|DO OBJETO|TERMO DE REFER[EÊ]NCIA|VALOR|SESS[AÃ]O|SESS[AÃ]O P[UÚ]BLICA|RECEBIMENTO DAS PROPOSTAS|ABERTURA|PROPOSTAS?|HABILITA[CÇ][AÃ]O|QUALIFICA[CÇ][AÃ]O T[EÉ]CNICA|JULGAMENTO|PRAZOS?|PRAZO|ENTREGA|IMPUGNA[CÇ][AÃ]O|ESCLARECIMENTOS|CONDI[CÇ][OÕ]ES|ANEXO|EDITAL|PROCESSO)\b/i;
 
 export function normalizePdfText(text: string) {
-  return text
-    .normalize("NFKC")
-    .replace(/\r/g, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/[ \t]{2,}/g, " ")
-    .replace(/\n{3,}/g, "\n\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .join("\n")
-    .trim();
+  return normalizeDocumentText(text);
 }
 
 function splitLines(text: string) {
@@ -105,14 +100,22 @@ export function toDocumentPage(page: PdfTextPage): TextDocumentPage {
 export function buildTextDocumentStructure(input: {
   extraction: PdfTextExtractionResult;
   quality: PdfTextQualityReport;
+  intelligence?: ExtractedDocumentIntelligence;
 }): TextDocumentStructure {
-  const pages = input.extraction.pages.map(toDocumentPage);
-  const normalizedText = normalizePdfText(pages.map((page) => page.text).join("\n\n"));
+  const intelligence = input.intelligence ?? buildDocumentIntelligence(input.extraction);
+  const pages = input.extraction.pages.map((page) => {
+    const intelligentPage = intelligence.pages.find((candidate) => candidate.pageNumber === page.pageNumber);
+    return toDocumentPage({
+      ...page,
+      text: intelligentPage?.cleanText || intelligentPage?.normalizedText || page.text
+    });
+  });
+  const normalizedText = normalizePdfText(intelligence.fullCleanText || pages.map((page) => page.text).join("\n\n"));
   const quality: TextQualityReport = {
     textQuality:
-      input.quality.quality === "good"
+      intelligence.quality.level === "high"
         ? "HIGH"
-        : input.quality.quality === "medium"
+        : intelligence.quality.level === "medium"
           ? "MEDIUM"
           : "LOW",
     requiresOcr: input.quality.quality === "bad" || input.quality.emptyPages > 0,
@@ -121,12 +124,15 @@ export function buildTextDocumentStructure(input: {
     brokenEncodingPercentage: 0,
     textLength: normalizedText.length,
     pageCount: pages.length,
-    warnings:
-      input.quality.quality === "bad"
+    warnings: [
+      ...(input.quality.quality === "bad"
         ? ["Texto bruto extraido com qualidade ruim."]
         : input.quality.emptyPages > 0
           ? ["Uma ou mais paginas nao retornaram texto nativo."]
-          : []
+          : []),
+      ...intelligence.quality.warnings,
+      ...intelligence.qualityNotes
+    ]
   };
 
   return {
@@ -137,6 +143,7 @@ export function buildTextDocumentStructure(input: {
     normalizedText,
     pages,
     quality,
-    readingOrder: pages.flatMap((page) => page.lines)
+    readingOrder: pages.flatMap((page) => page.lines),
+    intelligence
   };
 }

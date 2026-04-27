@@ -365,7 +365,7 @@ export function QualificationCenter({
     scrollToSection(documentsSectionRef);
     feedback(
       "success",
-      "Revise os dados extraidos na central de documentos e ajuste emissao ou vencimento se necessario."
+      "Revise os dados identificados na central de documentos e ajuste emissao ou vencimento se necessario."
     );
   }
 

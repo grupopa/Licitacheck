@@ -32,7 +32,7 @@ const uploadBuckets = [
   {
     key: "EDITAL",
     title: "Edital PDF",
-    description: "Base documental principal para extração dos requisitos."
+    description: "Base documental principal para leitura dos requisitos."
   },
   {
     key: "TERMO_REFERENCIA",
@@ -101,7 +101,7 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
                   <TableRow className="hover:bg-[#0B1220]">
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Categoria</TableHead>
-                    <TableHead>Extração</TableHead>
+                    <TableHead>Leitura</TableHead>
                     <TableHead>Confiança</TableHead>
                     <TableHead>Upload</TableHead>
                     <TableHead />
@@ -357,7 +357,7 @@ function DocumentRow({
           ) : null}
           {document.extractionStatus === "FAILED" ? (
             <p className="text-xs text-destructive">
-              Nao foi possivel extrair automaticamente. Reenvie o arquivo.
+              Não foi possível ler automaticamente. Reenvie o arquivo.
             </p>
           ) : null}
           {document.unreadable ? (

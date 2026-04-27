@@ -3,12 +3,13 @@ import { AlertTriangle, ArrowLeft, BarChart3, CheckCircle2, ClipboardCheck, Down
 import { notFound, redirect } from "next/navigation";
 
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
+import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { Button } from "@/components/ui/button";
 import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
 import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { requireCurrentUser } from "@/server/auth/session";
-import { getAnalysisDetail } from "@/server/services/analysis-service";
+import { getAnalysisDetail, getAnalysisDocumentDiagnostic } from "@/server/services/analysis-service";
 import {
   buildBidIntelligence,
   type BidIntelligenceInput,
@@ -70,9 +71,10 @@ function topItems(items: string[] | undefined, count = 3) {
 }
 
 function formatActionLabel(value: BidIntelligenceRecommendedAction) {
-  if (value === "NAO_PARTICIPAR") return "NÃO PARTICIPAR";
-  if (value === "PRECISA_COTACAO") return "PRECISA COTAÇÃO";
-  return value;
+  if (value === "PARTICIPAR") return "Vale entrar";
+  if (value === "MONITORAR") return "Acompanhar de perto";
+  if (value === "PRECISA_COTACAO") return "Cotar antes";
+  return "Melhor não entrar";
 }
 
 function getActionStyle(value: BidIntelligenceRecommendedAction) {
@@ -108,13 +110,32 @@ function getActionStyle(value: BidIntelligenceRecommendedAction) {
 }
 
 function formatIntelligenceLevel(value: BidIntelligenceResult["intelligenceLevel"]) {
-  if (value === "metadata_plus_report") return "PNCP + Relatório";
-  if (value === "metadata_plus_history") return "Histórico + Relatório";
-  if (value === "full") return "Completo";
-  return "Dados PNCP";
+  if (value === "metadata_plus_report") return "Com documentos oficiais";
+  if (value === "metadata_plus_history") return "Com histórico";
+  if (value === "full") return "Leitura completa";
+  return "Com dados oficiais";
 }
 
-function getScoreDescriptor(value: number) {
+function formatAnalysisStatusDescription(status?: string | null) {
+  if (status === "deep_analysis_partial") {
+    return "Análise parcial realizada com documento técnico. As regras de habilitação e condições jurídicas podem estar no edital principal.";
+  }
+
+  if (status === "user_uploaded_edital") {
+    return "Análise atualizada com edital enviado.";
+  }
+
+  if (status === "extraction_failed") {
+    return "Não foi possível ler o documento automaticamente. Envie o edital correto para atualizar a análise.";
+  }
+
+  return "Análise preliminar concluída. Não foi possível identificar com segurança o edital principal entre os documentos disponíveis automaticamente. Para analisar habilitação, prazos de entrega, exigências especiais e termo de referência completo, envie o edital correto.";
+}
+
+function getScoreDescriptor(value: number, inverse = false) {
+  if (inverse && value >= 70) return "alto";
+  if (inverse && value >= 40) return "atenção";
+  if (inverse) return "baixo";
   if (value >= 70) return "alto";
   if (value >= 40) return "médio";
   return "baixo";
@@ -152,10 +173,12 @@ function getScoreTone(value: number, inverse = false) {
 function ScoreMetricCard({
   label,
   value,
+  helper,
   inverse = false
 }: {
   label: string;
   value: number;
+  helper: string;
   inverse?: boolean;
 }) {
   const tone = getScoreTone(value, inverse);
@@ -166,14 +189,15 @@ function ScoreMetricCard({
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">{label}</p>
           <p className={`mt-1 text-xs font-semibold uppercase ${tone.text}`}>
-            {getScoreDescriptor(value)}
+            {getScoreDescriptor(value, inverse)}
           </p>
         </div>
         <p className="text-2xl font-semibold leading-none text-[#0B0F1A]">{value}</p>
       </div>
+      <p className="mt-2 min-h-10 text-xs leading-5 text-[#64748B]">{helper}</p>
       <div
         className="mt-3 h-2 overflow-hidden rounded-full bg-[#E2E8F0]"
-        aria-label={`${label}: ${value} de 100, nível ${getScoreDescriptor(value)}`}
+        aria-label={`${label}: ${value} de 100, nível ${getScoreDescriptor(value, inverse)}`}
         aria-valuemax={100}
         aria-valuemin={0}
         aria-valuenow={value}
@@ -183,6 +207,54 @@ function ScoreMetricCard({
       </div>
     </div>
   );
+}
+
+function humanizeBidText(value: string) {
+  return value
+    .replace(/Boa aderência comercial ao objeto analisado\./gi, "O edital combina bem com o que a empresa pode oferecer.")
+    .replace(/Aderência comercial razoável, com validação necessária\./gi, "A oportunidade parece fazer sentido, mas ainda precisa de conferência.")
+    .replace(/Risco operacional e documental controlável nesta leitura\./gi, "Os cuidados com entrega e documentos parecem controláveis.")
+    .replace(/Concorrência provável alta; proposta precisa ser agressiva e bem cotada\./gi, "A disputa deve ser forte; o preço precisa estar muito bem calculado.")
+    .replace(/Concorrência provável moderada pela especialização ou barreira de execução\./gi, "A disputa pode ser menor porque nem todo concorrente atende bem ao pedido.")
+    .replace(/Margem indefinida ou pressionada; cotação obrigatória antes da decisão final\./gi, "O lucro ainda não está claro; é preciso cotar antes de decidir.")
+    .replace(/Potencial comercial favorável após ajuste por risco e competição\./gi, "Pode valer financeiramente se preço, custos e cuidados fecharem.")
+    .replace(/Prontidão geral adequada para avançar para validação documental\./gi, "A empresa parece pronta para conferir documentos e avançar.")
+    .replace(/Valor estimado ausente; margem indefinida\./gi, "O valor estimado não está claro; o lucro também não.")
+    .replace(/Datas da disputa ou limite de proposta não estão claras\./gi, "As datas importantes ainda precisam ser confirmadas.")
+    .replace(/Risco alto para execução, habilitação ou interpretação do edital\./gi, "Há cuidados importantes com entrega, documentos ou leitura do edital.")
+    .replace(/Concorrência provável alta\./gi, "A disputa deve ser forte.")
+    .replace(/Margem comercial não pode ser concluída com segurança\./gi, "Ainda não dá para saber se o lucro compensa.")
+    .replace(/Documentação deve ser confirmada antes da disputa\./gi, "Confira os documentos antes da disputa.")
+    .replace(/Objeto indica exigência técnica, instalação, engenharia ou certificação\./gi, "Pode exigir equipe técnica, instalação, engenharia ou certificado.")
+    .replace(/Enriquecimento do edital falhou ou ficou parcial; análise usa metadados e sinais disponíveis\./gi, "A leitura do edital ficou incompleta; usamos os dados oficiais disponíveis.")
+    .replace(/Cotação obrigatória com fornecedores ou histórico interno antes de assumir margem\./gi, "Peça cotação ou use histórico interno antes de assumir que há lucro.")
+    .replace(/Validar certidões e documentos da empresa antes da disputa\./gi, "Confira certidões e documentos da empresa antes da disputa.")
+    .replace(/Revisar habilitação, exigências técnicas e obrigações de execução\./gi, "Revise documentos exigidos, pontos técnicos e obrigações de entrega.")
+    .replace(/Simular preço competitivo considerando concorrência provável alta\./gi, "Calcule um preço forte para uma disputa que pode ser apertada.")
+    .replace(/Usar o edital\/documentos oficiais para confirmar prazos, itens e habilitação\./gi, "Confira no edital oficial os prazos, itens e documentos exigidos.")
+    .replace(/Registrar o motivo da recusa para calibrar próximas oportunidades\./gi, "Registre por que não valeu entrar, para melhorar as próximas escolhas.")
+    .replace(/Confirmar agenda interna para proposta, documentos e aprovação comercial\./gi, "Confirme quem vai cuidar da proposta, documentos e aprovação interna.");
+}
+
+function buildPlainExecutiveSummary(intelligence: BidIntelligenceResult) {
+  const actionText =
+    intelligence.recommendedAction === "PARTICIPAR"
+      ? "Esta licitação parece uma boa oportunidade para avançar."
+      : intelligence.recommendedAction === "MONITORAR"
+        ? "Vale acompanhar de perto antes de bater o martelo."
+        : intelligence.recommendedAction === "PRECISA_COTACAO"
+          ? "A oportunidade pode fazer sentido, mas preço e custo precisam ser confirmados primeiro."
+          : "Neste momento, esta licitação não parece uma boa escolha.";
+  const careText =
+    intelligence.riskScore >= 70
+      ? "Há cuidados importantes que podem pesar na decisão."
+      : intelligence.competitionScore >= 70
+        ? "A disputa tende a ser forte, então o preço precisa ser bem calculado."
+        : intelligence.marginScore < 40
+          ? "O lucro ainda não está claro."
+          : "Os principais pontos parecem administráveis.";
+
+  return `${actionText} ${careText} Use essa leitura para priorizar o esforço, sem tratar a porcentagem como garantia de resultado.`;
 }
 
 function InsightSection({
@@ -207,7 +279,7 @@ function InsightSection({
 
 function StrategicReasonsList({ items }: { items: string[] }) {
   if (items.length === 0) {
-    return <p className="text-sm leading-6 text-[#64748B]">Sem motivos estratégicos destacados nesta etapa.</p>;
+    return <p className="text-sm leading-6 text-[#64748B]">Ainda não apareceu um motivo forte nesta leitura.</p>;
   }
 
   return (
@@ -215,7 +287,7 @@ function StrategicReasonsList({ items }: { items: string[] }) {
       {items.map((item) => (
         <li key={item} className="flex gap-2">
           <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#16A34A]" aria-hidden="true" />
-          <span>{item}</span>
+          <span>{humanizeBidText(item)}</span>
         </li>
       ))}
     </ul>
@@ -224,7 +296,7 @@ function StrategicReasonsList({ items }: { items: string[] }) {
 
 function RedFlagsList({ items }: { items: string[] }) {
   if (items.length === 0) {
-    return <p className="text-sm leading-6 text-[#64748B]">Nenhum alerta crítico identificado nesta etapa.</p>;
+    return <p className="text-sm leading-6 text-[#64748B]">Nenhum ponto grave apareceu nesta etapa.</p>;
   }
 
   return (
@@ -232,7 +304,7 @@ function RedFlagsList({ items }: { items: string[] }) {
       {items.map((item) => (
         <li key={item} className="flex gap-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#D97706]" aria-hidden="true" />
-          <span>{item}</span>
+          <span>{humanizeBidText(item)}</span>
         </li>
       ))}
     </ul>
@@ -241,7 +313,7 @@ function RedFlagsList({ items }: { items: string[] }) {
 
 function NextActionsList({ items }: { items: string[] }) {
   if (items.length === 0) {
-    return <p className="text-sm leading-6 text-[#64748B]">Nenhuma próxima ação definida nesta etapa.</p>;
+    return <p className="text-sm leading-6 text-[#64748B]">Nenhum próximo passo definido nesta etapa.</p>;
   }
 
   return (
@@ -251,7 +323,7 @@ function NextActionsList({ items }: { items: string[] }) {
           <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-[#CBD5E1] bg-white text-[11px] font-semibold text-[#334155]">
             {index + 1}
           </span>
-          <span>{item}</span>
+          <span>{humanizeBidText(item)}</span>
         </li>
       ))}
     </ol>
@@ -263,6 +335,7 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
   const strategicReasons = topItems(intelligence.strategicReasons);
   const redFlags = topItems(intelligence.redFlags);
   const nextActions = topItems(intelligence.nextBestActions);
+  const plainSummary = buildPlainExecutiveSummary(intelligence);
 
   return (
     <section className="overflow-hidden rounded-[24px] border border-[#D8E2F0] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
@@ -271,10 +344,10 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
           <div>
             <p className="panel-label flex items-center gap-2">
               <Target className="h-4 w-4" aria-hidden="true" />
-              Inteligência de Disputa
+              Vale a pena entrar?
             </p>
             <p className="mt-1 text-sm leading-6 text-[#475569]">
-              Análise estratégica inspirada em Procurement Intelligence
+              Uma leitura simples para decidir se essa licitação merece tempo, cotação e documentos.
             </p>
           </div>
           <span className="inline-flex rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold text-[#334155]">
@@ -288,7 +361,7 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
           <div className="grid gap-4 md:grid-cols-[1fr_180px] md:items-center">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#64748B]">
-                Ação recomendada
+                Nossa sugestão
               </p>
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 <span
@@ -302,7 +375,7 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
             <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm">
               <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
                 <BarChart3 className="h-4 w-4" aria-hidden="true" />
-                Probabilidade estimada
+                Chance estimada
               </p>
               <p className="mt-2 text-4xl font-semibold leading-none text-[#0B0F1A]">
                 {intelligence.winProbability}%
@@ -310,33 +383,55 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
             </div>
           </div>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[#334155]">
-            {intelligence.executiveSummary}
+            {plainSummary}
           </p>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <ScoreMetricCard label="Aderência" value={intelligence.fitScore} />
-          <ScoreMetricCard label="Risco" value={intelligence.riskScore} inverse />
-          <ScoreMetricCard label="Concorrência" value={intelligence.competitionScore} inverse />
-          <ScoreMetricCard label="Margem" value={intelligence.marginScore} />
-          <ScoreMetricCard label="Prontidão" value={intelligence.readinessScore} />
+          <ScoreMetricCard
+            label="Combina com a empresa"
+            helper="Quanto o pedido parece fazer sentido para o negócio."
+            value={intelligence.fitScore}
+          />
+          <ScoreMetricCard
+            label="Cuidados"
+            helper="Quanto pode exigir atenção com prazo, entrega ou documentos."
+            value={intelligence.riskScore}
+            inverse
+          />
+          <ScoreMetricCard
+            label="Disputa"
+            helper="Quanto a licitação tende a atrair concorrentes."
+            value={intelligence.competitionScore}
+            inverse
+          />
+          <ScoreMetricCard
+            label="Chance de lucro"
+            helper="Quanto o preço pode compensar depois dos cuidados."
+            value={intelligence.marginScore}
+          />
+          <ScoreMetricCard
+            label="Preparação"
+            helper="Quanto a empresa parece pronta para seguir."
+            value={intelligence.readinessScore}
+          />
         </div>
 
         <div className="grid gap-3 lg:grid-cols-3">
           <InsightSection
-            title="Motivos Estratégicos"
+            title="Por que pode valer"
             icon={<CheckCircle2 className="h-4 w-4 text-[#16A34A]" aria-hidden="true" />}
           >
             <StrategicReasonsList items={strategicReasons} />
           </InsightSection>
           <InsightSection
-            title="Alertas Críticos"
+            title="Pontos de atenção"
             icon={<AlertTriangle className="h-4 w-4 text-[#D97706]" aria-hidden="true" />}
           >
             <RedFlagsList items={redFlags} />
           </InsightSection>
           <InsightSection
-            title="Próximas Ações"
+            title="O que fazer agora"
             icon={<ClipboardCheck className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />}
           >
             <NextActionsList items={nextActions} />
@@ -344,7 +439,7 @@ function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceRe
         </div>
 
         <p className="text-xs font-medium text-[#64748B]">
-          Confiança da leitura: {intelligence.confidence}%
+          Segurança desta leitura: {intelligence.confidence}%
         </p>
       </div>
     </section>
@@ -597,6 +692,9 @@ export default async function OpportunityReportPage({ params }: Params) {
     analysis.opportunityAssessment?.strategyActions,
     "analysis_stage:failed_enrichment"
   );
+  const documentDiagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
+  const needsCorrectEditalUpload =
+    documentDiagnostic?.manualCorrectionAction === "UPLOAD_CORRECT_EDITAL";
   const bidIntelligence = buildBidIntelligence(
     buildBidIntelligenceInput({
       analysis,
@@ -644,7 +742,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               <Button asChild variant="outline">
                 <a href={officialLinks.pncpUrl} target="_blank" rel="noreferrer" className="gap-2">
                   <ExternalLink className="h-4 w-4" />
-                  PNCP
+                  Página oficial
                 </a>
               </Button>
             ) : null}
@@ -681,8 +779,18 @@ export default async function OpportunityReportPage({ params }: Params) {
               </p>
               {hasPartialDocumentEnrichment ? (
                 <p className="mt-3 inline-flex rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#92400E]">
-                  Análise preliminar com dados do PNCP. Documento pendente ou falhou na leitura; decisão preservada com base nos dados estruturados.
+                  Análise preliminar concluída. A recomendação considera as informações oficiais disponíveis.
                 </p>
+              ) : null}
+              {needsCorrectEditalUpload ? (
+                <div className="mt-4 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3">
+                  <p className="text-sm font-semibold text-[#92400E]">
+                    {formatAnalysisStatusDescription(documentDiagnostic.documentAnalysisStatus)}
+                  </p>
+                  <div className="mt-3">
+                    <CorrectEditalUploadButton analysisId={analysis.id} variant="default" />
+                  </div>
+                </div>
               ) : null}
             </div>
 

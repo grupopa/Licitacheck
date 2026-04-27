@@ -38,6 +38,7 @@ export type TextDocumentStructure = {
   pages: TextDocumentPage[];
   quality: TextQualityReport;
   readingOrder: string[];
+  intelligence?: import("@/server/services/document-intelligence").ExtractedDocumentIntelligence;
 };
 
 export type ParsedFieldKey =

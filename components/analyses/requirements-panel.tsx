@@ -32,11 +32,11 @@ export function RequirementsPanel({ analysis }: { analysis: AnalysisDetailView }
     return (
       <EmptyState
         icon={FileText}
-        title={hasSourceDocuments ? "Nenhum requisito extraído ainda" : "Nenhum requisito extraído"}
+        title={hasSourceDocuments ? "Nenhum requisito identificado ainda" : "Nenhum requisito identificado"}
         description={
           hasSourceDocuments
             ? hasUnreadableSourceDocuments
-              ? "O edital ou o termo já foi enviado, mas o texto ainda não pôde ser estruturado. Reprocesse a análise para tentar nova extração; se o PDF for imagem, pode ser necessária revisão manual."
+              ? "O edital ou o termo já foi enviado, mas o texto ainda não pôde ser lido com segurança. Reprocesse a análise; se o PDF for imagem, pode ser necessária revisão manual."
               : "O edital ou o termo já foi enviado. Reprocesse a análise para regenerar o checklist estruturado."
             : "Envie o edital ou o termo de referência para que o checklist estruturado seja gerado."
         }

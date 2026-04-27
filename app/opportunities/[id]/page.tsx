@@ -23,6 +23,22 @@ type Params = {
   }>;
 };
 
+function formatAnalysisStatusDescription(status?: string | null) {
+  if (status === "deep_analysis_partial") {
+    return "Análise parcial realizada com documento técnico. As regras de habilitação e condições jurídicas podem estar no edital principal.";
+  }
+
+  if (status === "user_uploaded_edital") {
+    return "Análise atualizada com edital enviado.";
+  }
+
+  if (status === "extraction_failed") {
+    return "Não foi possível ler o documento automaticamente. Envie o edital correto para atualizar a análise.";
+  }
+
+  return "Análise preliminar concluída. Não foi possível identificar com segurança o edital principal entre os documentos disponíveis automaticamente. Para analisar habilitação, prazos de entrega, exigências especiais e termo de referência completo, envie o edital correto.";
+}
+
 export default async function OpportunityDetailPage({ params }: Params) {
   const { id } = await params;
   const user = await requireCurrentUser();
@@ -47,10 +63,12 @@ export default async function OpportunityDetailPage({ params }: Params) {
   const documentUnavailableMessage =
     opportunity
       ? null
+      : diagnostic?.manualCorrectionAction === "UPLOAD_CORRECT_EDITAL"
+      ? formatAnalysisStatusDescription(diagnostic.documentAnalysisStatus)
       : diagnostic && diagnostic.status !== "OK"
-      ? diagnostic.message
+      ? formatAnalysisStatusDescription(diagnostic.documentAnalysisStatus)
       : !analysis.parsedDocument
-        ? "Documento original nao localizado para este edital. Reenvie ou reimporte o arquivo para permitir nova extracao."
+        ? "Análise preliminar concluída. Envie o edital correto para atualizar a análise documental."
         : null;
 
   return (
