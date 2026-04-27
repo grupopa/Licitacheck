@@ -396,7 +396,14 @@ export async function processManualEditalDebug(input: {
     usedFallback: extraction.usedFallback,
     totalChars: extraction.totalChars,
     pageCount: extraction.pages.length,
-    quality: extraction.quality
+    quality: extraction.quality,
+    intelligence: {
+      quality: extraction.intelligence.quality,
+      sections: extraction.intelligence.sections.length,
+      criticalDates: extraction.intelligence.dates.candidates.length,
+      operationalDate: extraction.intelligence.dates.operationalDate ?? null,
+      itemPreviewCount: extraction.intelligence.itemsPreview?.items.length ?? 0
+    }
   };
   stages.ocr = {
     status: "success",
@@ -408,7 +415,9 @@ export async function processManualEditalDebug(input: {
     payload: {
       nfkc: true,
       normalizedChars: extraction.structure.normalizedText.length,
-      pageCount: extraction.structure.pages.length
+      pageCount: extraction.structure.pages.length,
+      repeatedLinesRemoved: extraction.intelligence.removedRepeatedLines.length,
+      qualityNotes: extraction.intelligence.qualityNotes
     }
   };
 

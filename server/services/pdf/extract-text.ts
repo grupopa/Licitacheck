@@ -34,6 +34,14 @@ export async function extractTextFromPDF(input: {
       extractionMethod: result.method,
       usedFallback: result.usedFallback,
       ocrPagesCount: result.ocrPages.length,
+      intelligenceQualityScore: result.intelligence.quality.score,
+      intelligenceQualityLevel: result.intelligence.quality.level,
+      detectedSectionsCount: result.intelligence.sections.length,
+      criticalDatesCount: result.intelligence.dates.candidates.length,
+      operationalDate:
+        result.intelligence.dates.operationalDate?.normalizedDateTime ??
+        result.intelligence.dates.operationalDate?.value ??
+        null,
       durationMs: Date.now() - startedAt
     });
 

@@ -4,6 +4,7 @@ import { toPrismaJsonValue } from "@/lib/prisma-json";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
+import { classifyDocumentRole } from "@/server/services/document-intelligence/document-role";
 
 const attachmentStoreLogger = logger.child({
   scope: "pncp-attachments-store"
@@ -82,18 +83,34 @@ export function scorePncpAttachmentForPrimary(input: {
     .map((value) => String(value ?? "").toLowerCase())
     .join(" ");
 
-  let score = 0;
+  const role = classifyDocumentRole({
+    fileName: [input.title, input.documentType, input.fileName].filter(Boolean).join(" "),
+    url: input.fileName
+  });
+  let score = Math.round(role.confidence * 100);
 
-  if (/\b(edital|aviso de contrata[cç][aã]o direta|aviso)\b/i.test(merged)) {
+  if (role.role === "main_edital") {
     score += 100;
   }
 
-  if (/termo\s+de\s+refer[eê]ncia|termo\s+referencia/i.test(merged)) {
+  if (/\bedital\b/i.test(String(input.documentType ?? ""))) {
+    score += 40;
+  }
+
+  if (role.role === "termo_referencia") {
     score += 80;
   }
 
-  if (/estudo\s+t[eé]cnico\s+preliminar|\betp\b/i.test(merged)) {
+  if (role.role === "etp") {
     score += 60;
+  }
+
+  if (role.role === "technical_annex" || role.role === "item_spreadsheet") {
+    score += 45;
+  }
+
+  if (role.role === "aviso" || role.role === "extrato") {
+    score -= 45;
   }
 
   if (/ato\s+autorizador|autoriza[cç][aã]o/i.test(merged)) {

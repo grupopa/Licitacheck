@@ -97,6 +97,15 @@ function classifyRequirements(requirements: {
 }
 
 function buildSections(structure: TextDocumentStructure) {
+  if (structure.intelligence?.sections?.length) {
+    return structure.intelligence.sections.map((section) => ({
+      title: section.title,
+      startPage: section.startPage,
+      endPage: section.endPage ?? section.startPage,
+      content: short(section.textPreview, 5000)
+    }));
+  }
+
   const blocks = segmentSemanticBlocks(structure);
   const sectionHeadings = [
     "objeto",
@@ -225,6 +234,7 @@ export function buildStructuredExtractionOutput(input: {
   const isEncrypted = Boolean(input.context?.isEncrypted);
   const ocrPagesCount = input.ocrPagesCount ?? 0;
   const sections = buildSections(input.structure);
+  const intelligence = input.structure.intelligence;
   const riskFlags = buildRiskFlags({
     structured: input.structured,
     structure: input.structure,
@@ -253,7 +263,12 @@ export function buildStructuredExtractionOutput(input: {
           ).length
         : 0,
       overallConfidence: input.structured.confidence,
-      warnings: input.structured.diagnostics.warnings
+      documentIntelligenceScore: intelligence?.quality.score ?? null,
+      documentIntelligenceLevel: intelligence?.quality.level ?? null,
+      warnings: [
+        ...input.structured.diagnostics.warnings,
+        ...(intelligence?.quality.warnings ?? [])
+      ]
     },
     identification: {
       orgao: outputField(fields, "orgao"),
@@ -274,7 +289,8 @@ export function buildStructuredExtractionOutput(input: {
       opening: outputField(fields, "abertura_inicio"),
       clarification_deadline: outputField(fields, "esclarecimentos_prazo"),
       impugnation_deadline: outputField(fields, "impugnacao_prazo"),
-      candidates: input.structured.diagnostics.candidateDates
+      candidates: input.structured.diagnostics.candidateDates,
+      documentIntelligence: intelligence?.dates ?? null
     },
     delivery: {
       prazoEntrega: outputField(fields, "prazo_execucao"),
@@ -287,8 +303,18 @@ export function buildStructuredExtractionOutput(input: {
     },
     habilitation: classifyRequirements(input.requirements),
     items: input.items,
+    itemsPreview: intelligence?.itemsPreview ?? null,
     riskFlags,
     sections,
+    documentIntelligence: intelligence
+      ? {
+          quality: intelligence.quality,
+          dates: intelligence.dates,
+          sections: intelligence.sections,
+          itemsPreview: intelligence.itemsPreview,
+          removedRepeatedLinesCount: intelligence.removedRepeatedLines.length
+        }
+      : null,
     pages: input.pageDiagnostics ?? input.structure.pages.map((page) => ({
       pageNumber: page.pageNumber,
       nativeTextLength: page.text.length,

@@ -76,8 +76,8 @@ export function ReextractDocumentButton(props: Omit<RerunAnalysisButtonProps, "e
     <RerunAnalysisButton
       {...props}
       endpoint="reextract"
-      idleLabel={props.idleLabel ?? "Reextrair documento"}
-      pendingLabel={props.pendingLabel ?? "Reextraindo..."}
+      idleLabel={props.idleLabel ?? "Reler documento"}
+      pendingLabel={props.pendingLabel ?? "Relendo..."}
     />
   );
 }
@@ -88,7 +88,7 @@ function formatApiError(
 ) {
   const fallback =
     endpoint === "reextract"
-      ? "Falha ao reextrair o documento."
+      ? "Falha ao reler o documento."
       : "Falha ao reprocessar a análise.";
   const message = payload?.error?.trim() || fallback;
   const detail =

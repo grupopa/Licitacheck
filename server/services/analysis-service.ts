@@ -50,6 +50,11 @@ import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certi
 import { buildDocumentOperationalNotes } from "@/server/services/compliance/document-operational-metadata";
 import { companyCheckService } from "@/server/services/company-check-service";
 import {
+  classifyDocumentRole,
+  selectBestDocumentForDeepAnalysis,
+  type DocumentRoleClassification
+} from "@/server/services/document-intelligence/document-role";
+import {
   detectDocumentFormat,
   downloadOriginalDocumentFromUrl,
   documentPipelineStatusMessage,
@@ -182,6 +187,7 @@ type OriginalEditalDocument = {
     | "uploadedDocuments.category"
     | "uploadedDocuments.fallback"
     | "editalFiles";
+  roleClassification?: DocumentRoleClassification | null;
   storageFields: {
     filePath: string | null;
     documentUrl: string | null;
@@ -1982,49 +1988,50 @@ function resolveOriginalEditalDocument(input: {
   const withAttachmentStoragePath = (
     document: UploadedDocument,
     storagePath: string | null,
-    source: OriginalEditalDocument["source"]
+    source: OriginalEditalDocument["source"],
+    roleClassification?: DocumentRoleClassification | null
   ) =>
     buildOriginalEditalDocument(
       document,
       input.primaryAttachment?.uploadedDocumentId === document.id && attachmentStoragePath
         ? attachmentStoragePath
         : storagePath,
-      source
+      source,
+      roleClassification
     );
 
-  const byBucket = input.analysis.uploadedDocuments
-    .filter((document) => document.bucket === "EDITAL")
-    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
+  const uploadedSelection = selectBestDocumentForDeepAnalysis(
+    input.analysis.uploadedDocuments
+      .filter(
+        (document) =>
+          document.bucket === "EDITAL" ||
+          document.bucket === "TERMO_REFERENCIA" ||
+          document.category === "EDITAL" ||
+          document.category === "TERMO_REFERENCIA"
+      )
+      .map((document) => ({
+        item: {
+          document,
+          source:
+            document.bucket === "EDITAL"
+              ? ("uploadedDocuments.bucket" as const)
+              : document.category === "EDITAL"
+                ? ("uploadedDocuments.category" as const)
+                : ("uploadedDocuments.fallback" as const)
+        },
+        fileName: document.originalName,
+        text: document.extractedText,
+        sections: null,
+        quality: null
+      }))
+  );
 
-  if (byBucket) {
+  if (uploadedSelection.primary) {
     return withAttachmentStoragePath(
-      byBucket,
-      byBucket.storagePath,
-      "uploadedDocuments.bucket"
-    );
-  }
-
-  const byCategory = input.analysis.uploadedDocuments
-    .filter((document) => document.category === "EDITAL")
-    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
-
-  if (byCategory) {
-    return withAttachmentStoragePath(
-      byCategory,
-      byCategory.storagePath,
-      "uploadedDocuments.category"
-    );
-  }
-
-  const fallbackDocument = input.analysis.uploadedDocuments
-    .filter((document) => document.bucket === "TERMO_REFERENCIA")
-    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
-
-  if (fallbackDocument) {
-    return withAttachmentStoragePath(
-      fallbackDocument,
-      fallbackDocument.storagePath,
-      "uploadedDocuments.fallback"
+      uploadedSelection.primary.item.document,
+      uploadedSelection.primary.item.document.storagePath,
+      uploadedSelection.primary.item.source,
+      uploadedSelection.primary.classification
     );
   }
 
@@ -2070,7 +2077,8 @@ function resolveOriginalEditalDocument(input: {
 function buildOriginalEditalDocument(
   document: UploadedDocument,
   storagePath: string | null,
-  source: OriginalEditalDocument["source"]
+  source: OriginalEditalDocument["source"],
+  roleClassification?: DocumentRoleClassification | null
 ): OriginalEditalDocument {
   const normalizedStoragePath = storagePath?.trim() || null;
 
@@ -2088,7 +2096,8 @@ function buildOriginalEditalDocument(
       storageKey: normalizedStoragePath,
       blobPath: normalizedStoragePath,
       storagePath: normalizedStoragePath
-    }
+    },
+    roleClassification: roleClassification ?? null
   };
 }
 
@@ -2531,6 +2540,12 @@ async function ensureFrozenParsedDocument(input: {
   }
 
   const structure = extraction.structure;
+  const documentRole = classifyDocumentRole({
+    fileName: editalDocument.originalName,
+    text: structure.normalizedText,
+    sections: extraction.intelligence.sections,
+    quality: extraction.intelligence.quality
+  });
 
   if (!hasMeaningfulExtractedText(structure.normalizedText)) {
     logEditalPipelineCheckpoint({
@@ -2581,9 +2596,42 @@ async function ensureFrozenParsedDocument(input: {
       usedFallback: extraction.logs.usedFallback,
       ocrPagesCount: extraction.logs.ocrPagesCount,
       quality: extraction.logs.quality,
+      intelligenceQualityScore: extraction.logs.intelligenceQualityScore,
+      intelligenceQualityLevel: extraction.logs.intelligenceQualityLevel,
+      detectedSectionsCount: extraction.logs.detectedSectionsCount,
+      criticalDatesCount: extraction.logs.criticalDatesCount,
+      operationalDate: extraction.logs.operationalDate,
+      extractionWarnings: extraction.logs.warnings,
+      documentRole: documentRole.role,
+      documentRoleConfidence: documentRole.confidence,
+      documentRoleReasons: documentRole.reasons,
+      missingForDeepAnalysis: documentRole.missingForDeepAnalysis,
       persisted: false
     }
   });
+
+  if (!documentRole.isLikelyMainAnalysisDocument && documentRole.confidence >= 0.3) {
+    logEditalPipelineCheckpoint({
+      analysisId: input.analysisId,
+      documentId: editalDocument.documentId,
+      originalUrl,
+      storagePath: validatedSource.storagePath,
+      status: "DOCUMENT_URL_MISSING",
+      message: "Automatic attachment is not a reliable edital for deep analysis.",
+      extra: {
+        documentRole: documentRole.role,
+        documentRoleConfidence: documentRole.confidence,
+        documentRoleReasons: documentRole.reasons,
+        action: "upload_correct_edital"
+      }
+    });
+
+    return {
+      record: null,
+      parsedDocument: null,
+      reused: false
+    };
+  }
 
   analysisLogger.info("Starting edital document parsing.", {
     analysisId: input.analysisId,
@@ -2642,6 +2690,14 @@ async function ensureFrozenParsedDocument(input: {
     pageDiagnostics: extraction.pageDiagnostics,
     ocrPagesCount: extraction.ocrPages.length
   });
+  parsedDocument.warnings.push(
+    `document_role:${documentRole.role}:${Math.round(documentRole.confidence * 100)}`
+  );
+  if (documentRole.role === "termo_referencia" || documentRole.role === "technical_annex") {
+    parsedDocument.warnings.push(
+      "Analise parcial: documento principal parece ser termo de referencia/anexo tecnico; regras de habilitacao podem estar no edital."
+    );
+  }
   const parsedRecord = await prisma.editalParsedDocument.create({
     data: {
       analysisId: input.analysisId,
@@ -2792,6 +2848,7 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
   let firstPageTextSnippet: string | null = null;
   let pageCount: number | null = null;
   let parserError: string | null = null;
+  let documentRole: DocumentRoleClassification | null = editalDocument?.roleClassification ?? null;
 
   if (storagePath) {
     try {
@@ -2817,6 +2874,12 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
       pageCount = structure.quality.pageCount;
       firstPageTextSnippet = structure.pages[0]?.text.slice(0, 1200) ?? "";
       firstPageReadable = Boolean(firstPageTextSnippet.trim());
+      documentRole = classifyDocumentRole({
+        fileName: editalDocument?.originalName,
+        text: structure.normalizedText,
+        sections: structure.intelligence?.sections ?? null,
+        quality: structure.intelligence?.quality ?? null
+      });
     } catch (error) {
       parserError = error instanceof Error ? error.message : "Falha ao ler PDF.";
     }
@@ -2846,6 +2909,28 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
   }
 
   const lastJob = analysis.documentIngestionJobs[0] ?? null;
+  const documentAnalysisStatus =
+    parserError
+      ? "extraction_failed"
+      : documentRole?.role === "termo_referencia" || documentRole?.role === "technical_annex"
+        ? "deep_analysis_partial"
+        : documentRole?.role === "main_edital" && documentRole.confidence >= 0.45
+          ? "deep_analysis_ready"
+          : !editalDocument && hasPersistedAttachments
+            ? "main_edital_not_found"
+            : !editalDocument
+              ? "metadata_only"
+              : status === "OK"
+                ? "insufficient_document"
+                : "extraction_failed";
+  const correctionMessage =
+    documentAnalysisStatus === "main_edital_not_found" ||
+    documentAnalysisStatus === "metadata_only" ||
+    documentAnalysisStatus === "insufficient_document"
+      ? "Análise preliminar concluída com dados do PNCP. Não foi possível identificar com segurança o edital principal entre os documentos disponíveis automaticamente. Para analisar habilitação, prazos de entrega, exigências especiais e termo de referência completo, envie o edital correto."
+      : documentAnalysisStatus === "deep_analysis_partial"
+        ? "Análise parcial realizada com Termo de Referência. As regras de habilitação e condições jurídicas podem estar no edital principal."
+        : null;
 
   return {
     analysisId,
@@ -2874,6 +2959,12 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
       !editalDocument && hasPersistedAttachments
         ? "ATTACHMENTS_FOUND_PREPARING"
         : null,
+    documentAnalysisStatus,
+    documentRole,
+    manualCorrectionAction:
+      correctionMessage || documentAnalysisStatus === "deep_analysis_partial"
+        ? "UPLOAD_CORRECT_EDITAL"
+        : null,
     storageKey: storagePath,
     filePath: storagePath,
     fileExists,
@@ -2891,11 +2982,12 @@ export async function getAnalysisDocumentDiagnostic(userId: string, analysisId: 
     parserError,
     status,
     message:
-      !editalDocument && hasPersistedAttachments
+      correctionMessage ??
+      (!editalDocument && hasPersistedAttachments
         ? "Anexos encontrados, preparando documento para análise."
         : status === "OK"
           ? "Documento original disponivel para parse."
-          : documentPipelineStatusMessage(status),
+          : documentPipelineStatusMessage(status)),
     lastDownloadAttemptAt: lastJob?.updatedAt?.toISOString() ?? null,
     lastIngestionStatus: lastJob?.status ?? null,
     lastError: storageError ?? lastJob?.lastError ?? null,

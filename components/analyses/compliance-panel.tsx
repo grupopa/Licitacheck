@@ -45,7 +45,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
           <EmptyState
             icon={AlertTriangle}
             title="Sem matriz para comparar"
-            description="A matriz de conformidade será gerada depois que o edital for extraído e os requisitos forem identificados."
+            description="A matriz de conformidade será gerada depois que o edital for lido e os requisitos forem identificados."
           />
         ) : (
           <div className="overflow-hidden rounded-[28px] border border-border/70 bg-white/90">

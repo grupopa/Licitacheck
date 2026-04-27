@@ -96,7 +96,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                 <>
                   <InfoRow label="Início propostas" value={parsedFieldValue("proposal_start")} />
                   <InfoRow label="Fim propostas" value={parsedFieldValue("proposal_deadline")} />
-                  <InfoRow label="Sessão extraída" value={parsedFieldValue("session_datetime")} />
+                  <InfoRow label="Sessão identificada" value={parsedFieldValue("session_datetime")} />
                   <InfoRow label="Critério" value={parsedFieldValue("judgment_criteria")} />
                   <InfoRow label="Modo disputa" value={parsedFieldValue("dispute_mode")} />
                   <InfoRow label="Plataforma" value={parsedFieldValue("platform")} />
@@ -330,7 +330,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
 
         <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos extraidos</h3>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos identificados</h3>
             <p className="mt-1 text-sm text-[#475467]">
               Checklist estruturado para revisar exigencias e aderencia documental.
             </p>

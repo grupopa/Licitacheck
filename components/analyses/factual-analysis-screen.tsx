@@ -3,6 +3,7 @@
 import { AlertTriangle, CheckCircle2, Download, ExternalLink, Info, ShieldAlert } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
 import type { AnalysisDetailView } from "@/types/view-models";
 
@@ -233,7 +234,7 @@ function trustExplanation(
   pncpValue?: string | null
 ) {
   if (pncpValue) {
-    return "Fonte primária: PNCP. Se esse campo vier ausente no PNCP, usamos o edital como fallback.";
+    return "Fonte oficial da oportunidade. Quando esse dado não aparece na página oficial, usamos os documentos disponíveis como apoio.";
   }
 
   if (field?.status === "ambiguous") {
@@ -378,6 +379,68 @@ function compactBlockers(analysis: AnalysisDetailView) {
   ]).slice(0, 3);
 }
 
+function formatAnalysisStatusLabel({
+  hasFailedEnrichment,
+  hasParsedDocument
+}: {
+  hasFailedEnrichment: boolean;
+  hasParsedDocument: boolean;
+}) {
+  if (hasFailedEnrichment) {
+    return "Análise preliminar";
+  }
+
+  if (hasParsedDocument) {
+    return "Análise documental concluída";
+  }
+
+  return "Análise preliminar";
+}
+
+function formatAnalysisStatusDescription({
+  hasFailedEnrichment,
+  hasParsedDocument
+}: {
+  hasFailedEnrichment: boolean;
+  hasParsedDocument: boolean;
+}) {
+  if (hasFailedEnrichment) {
+    return {
+      title: "Análise preliminar concluída.",
+      description:
+        "A recomendação considera as informações oficiais disponíveis na página da oportunidade."
+    };
+  }
+
+  if (hasParsedDocument) {
+    return {
+      title: "Dados oficiais da licitação validados.",
+      description:
+        "A recomendação considera as informações disponíveis nos documentos oficiais e na página da oportunidade."
+    };
+  }
+
+  return {
+    title: "Análise preliminar concluída.",
+    description:
+      "A análise será atualizada quando os documentos oficiais forem lidos."
+  };
+}
+
+function formatSourceBadgeLabel({
+  hasFailedEnrichment,
+  hasParsedDocument
+}: {
+  hasFailedEnrichment: boolean;
+  hasParsedDocument: boolean;
+}) {
+  if (hasParsedDocument && !hasFailedEnrichment) {
+    return "Documentos validados";
+  }
+
+  return "Análise preliminar";
+}
+
 export function FactualAnalysisScreen({
   analysis,
   documentUnavailableMessage,
@@ -402,13 +465,13 @@ export function FactualAnalysisScreen({
               <div>
                 <div className="inline-flex rounded-full border border-amber-300/40 bg-amber-300/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-100">
                   {isPreparingFromAttachments
-                    ? "Anexos encontrados"
-                    : "Documento ausente"}
+                    ? "Documentos encontrados"
+                    : "Edital principal não identificado"}
                 </div>
                 <h1 className="mt-3 text-2xl font-bold text-slate-50">
                   {isPreparingFromAttachments
-                    ? "Preparando documento para análise."
-                    : "A análise foi bloqueada até localizar o edital original."}
+                    ? "Preparando documentos oficiais."
+                    : "Análise preliminar concluída."}
                 </h1>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-100/85">
                   {documentUnavailableMessage}
@@ -420,8 +483,12 @@ export function FactualAnalysisScreen({
               size="sm"
               variant="outline"
               className="border-amber-300/50 text-amber-100 hover:bg-amber-300/10"
-              idleLabel="Rebaixar documento"
-              pendingLabel="Rebaixando..."
+              idleLabel="Reprocessar documentos"
+              pendingLabel="Reprocessando..."
+            />
+            <CorrectEditalUploadButton
+              analysisId={analysis.id}
+              className="border-amber-300/50 text-amber-100 hover:bg-amber-300/10"
             />
           </div>
         </section>
@@ -438,22 +505,18 @@ export function FactualAnalysisScreen({
   const Icon = tone.icon;
   const hasParsedDocument = Boolean(analysis.parsedDocument);
   const hasFailedEnrichment = hasStageMarker(analysis, "analysis_stage:failed_enrichment");
-  const validationStatusLabel = hasFailedEnrichment
-    ? "Validação documental pendente"
-    : hasParsedDocument
-      ? "Validação documental concluída"
-      : "Pré-análise PNCP";
-  const validationTitle = hasFailedEnrichment
-    ? "Pré-análise mantida; validação do edital pendente."
-    : hasParsedDocument
-      ? "Dados do edital combinados com a base do PNCP."
-      : "Pré-análise pronta com base nos dados do PNCP.";
-  const validationDescription = hasFailedEnrichment
-    ? "O edital ainda será reprocessado automaticamente. A decisão comercial acima usa os dados oficiais do PNCP disponíveis."
-    : hasParsedDocument
-      ? "A recomendação já considera enriquecimento documental disponível."
-      : "Validação do edital em andamento. Informações documentais sendo complementadas automaticamente.";
-  const validationSource = hasParsedDocument && !hasFailedEnrichment ? "PNCP + edital" : "PNCP";
+  const validationStatusLabel = formatAnalysisStatusLabel({
+    hasFailedEnrichment,
+    hasParsedDocument
+  });
+  const validationCopy = formatAnalysisStatusDescription({
+    hasFailedEnrichment,
+    hasParsedDocument
+  });
+  const validationSource = formatSourceBadgeLabel({
+    hasFailedEnrichment,
+    hasParsedDocument
+  });
   const reasons = compactReasons(analysis);
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
@@ -492,14 +555,14 @@ export function FactualAnalysisScreen({
                 {validationStatusLabel}
               </p>
               <h2 className="mt-2 text-xl font-bold text-slate-50">
-                {validationTitle}
+                {validationCopy.title}
               </h2>
               <p className="mt-2 text-sm leading-6 text-sky-100/85">
-                {validationDescription}
+                {validationCopy.description}
               </p>
             </div>
             <div className="rounded-xl border border-sky-300/30 bg-[#0F172A]/80 px-4 py-3 text-sm text-sky-100">
-              Fonte atual: <span className="font-semibold">{validationSource}</span>
+              Status: <span className="font-semibold">{validationSource}</span>
             </div>
           </div>
         </section>
@@ -509,13 +572,13 @@ export function FactualAnalysisScreen({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Documentos oficiais
+              Documentos oficiais da licitação
             </p>
             <h2 className="mt-2 text-lg font-bold text-slate-50">
-              Baixe o edital sem sair da análise.
+              Documentos oficiais da licitação
             </h2>
             <p className="mt-1 text-sm leading-6 text-slate-400">
-              Links oficiais preservados do PNCP e do sistema de origem.
+              Acesse o edital, anexos e a página oficial da oportunidade.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -550,14 +613,14 @@ export function FactualAnalysisScreen({
                 className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
               >
                 <ExternalLink className="h-4 w-4" />
-                PNCP
+                Página oficial
               </a>
             ) : null}
           </div>
         </div>
         {accessLinks.additionalDocuments.length > 0 ? (
           <div className="mt-4 flex flex-wrap gap-2">
-            {accessLinks.additionalDocuments.map((document) => (
+            {accessLinks.additionalDocuments.map((document, index) => (
               <a
                 key={document.url}
                 href={document.url}
@@ -567,7 +630,7 @@ export function FactualAnalysisScreen({
                 title={document.fileName}
               >
                 <Download className="h-3.5 w-3.5" />
-                Anexo
+                Anexo {index + 1}
               </a>
             ))}
           </div>

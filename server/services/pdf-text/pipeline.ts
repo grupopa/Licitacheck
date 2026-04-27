@@ -2,6 +2,7 @@ import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 
 import { buildTextDocumentStructure } from "./page-builder";
+import { buildDocumentIntelligence } from "@/server/services/document-intelligence";
 import { extractWithPdfJs } from "./pdfjs";
 import { extractWithPoppler } from "./poppler";
 import {
@@ -154,9 +155,11 @@ export async function extractPdfTextPipeline(input: {
     });
   }
 
+  const intelligence = buildDocumentIntelligence(extraction);
   const structure = buildTextDocumentStructure({
     extraction,
-    quality
+    quality,
+    intelligence
   });
   const pageDiagnostics = buildPageDiagnostics({
     nativePages,
@@ -175,12 +178,24 @@ export async function extractPdfTextPipeline(input: {
     nativeExtractorUsed: extraction.method,
     ocrPagesCount: ocrPages.length,
     quality: quality.quality,
-    persisted: false
+    persisted: false,
+    intelligenceQualityScore: intelligence.quality.score,
+    intelligenceQualityLevel: intelligence.quality.level,
+    detectedSectionsCount: intelligence.sections.length,
+    criticalDatesCount: intelligence.dates.candidates.length,
+    operationalDate:
+      intelligence.dates.operationalDate?.normalizedDateTime ??
+      intelligence.dates.operationalDate?.value ??
+      null,
+    emptyPagesCount: intelligence.quality.emptyPages.length,
+    warnings: intelligence.quality.warnings
   };
 
   pipelineLogger.info("PDF text extraction completed.", {
     documentId: input.documentId,
-    ...logs
+    ...logs,
+    repeatedLineCount: intelligence.removedRepeatedLines.length,
+    itemPreviewCount: intelligence.itemsPreview?.items.length ?? 0
   });
 
   return {
@@ -192,6 +207,7 @@ export async function extractPdfTextPipeline(input: {
     ocrPages,
     pageDiagnostics,
     structure,
+    intelligence,
     logs
   };
 }

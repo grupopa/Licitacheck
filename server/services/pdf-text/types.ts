@@ -2,6 +2,7 @@ import type {
   TextDocumentPage,
   TextDocumentStructure
 } from "@/server/services/parser/types";
+import type { ExtractedDocumentIntelligence } from "@/server/services/document-intelligence";
 
 export type PdfExtractionMethod = "pdfjs" | "poppler";
 export type PdfTextQuality = "good" | "medium" | "bad";
@@ -60,6 +61,7 @@ export type PdfTextPipelineResult = PdfTextExtractionResult & {
   ocrPages: PdfOcrPageResult[];
   pageDiagnostics: PdfPageDiagnostic[];
   structure: TextDocumentStructure;
+  intelligence: ExtractedDocumentIntelligence;
   logs: {
     pdfValid: boolean;
     isEncrypted: boolean;
@@ -73,5 +75,12 @@ export type PdfTextPipelineResult = PdfTextExtractionResult & {
     ocrPagesCount: number;
     quality: PdfTextQuality;
     persisted: boolean;
+    intelligenceQualityScore: number;
+    intelligenceQualityLevel: "high" | "medium" | "low";
+    detectedSectionsCount: number;
+    criticalDatesCount: number;
+    operationalDate: string | null;
+    emptyPagesCount: number;
+    warnings: string[];
   };
 };
