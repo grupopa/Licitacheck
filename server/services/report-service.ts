@@ -513,7 +513,11 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       prazos: {
         data_inicio_propostas: pncp.inicioPropostas ?? parsedDisplay(parsedDocument, "proposal_start"),
         data_fim_propostas: pncp.fimPropostas ?? parsedDisplay(parsedDocument, "proposal_deadline"),
-        data_sessao: pncp.sessao ?? parsedDisplay(parsedDocument, "session_datetime")
+        data_sessao:
+          pncp.sessao ??
+          parsedDisplay(parsedDocument, "session_datetime") ??
+          pncp.fimPropostas ??
+          parsedDisplay(parsedDocument, "proposal_deadline")
       },
       classificacao: {
         exclusivo_me_epp: pncp.exclusivoMeEpp ?? parsedDisplay(parsedDocument, "exclusive_me_epp"),

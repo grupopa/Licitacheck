@@ -312,16 +312,25 @@ function formatDecisionDisplay(input: {
 }) {
   const normalizedSummary = input.summary?.toLowerCase() ?? "";
 
+  if (
+    input.decision === "ANALISAR" &&
+    (normalizedSummary.includes("inconclusiva") ||
+      normalizedSummary.includes("extração incompleta") ||
+      normalizedSummary.includes("extracao incompleta"))
+  ) {
+    return {
+      label: input.hasParsedDocument ? "VALE ANALISAR" : "ANALISAR COM CALMA",
+      summary:
+        "A licitação tem sinais úteis para avançar. Confira os pontos de atenção antes de preparar a proposta."
+    };
+  }
+
   if (input.decision === "ANALISAR" && input.hasParsedDocument) {
     return {
       label: "VALE ANALISAR",
-      summary:
-        !input.summary ||
-        normalizedSummary.includes("inconclusiva") ||
-        normalizedSummary.includes("extração incompleta") ||
-        normalizedSummary.includes("extracao incompleta")
-          ? "A licitação tem sinais interessantes e dados suficientes para avançar com conferência dos pontos de atenção antes da proposta."
-          : input.summary
+      summary: !input.summary
+        ? "A licitação tem sinais interessantes e dados suficientes para avançar com conferência dos pontos de atenção antes da proposta."
+        : input.summary
     };
   }
 
@@ -341,7 +350,11 @@ function filterDisplayAlerts(input: {
   return input.alerts.filter((alert) => {
     const normalized = alert.toLowerCase();
 
-    if (input.hasParsedDocument && /extra[cç][aã]o incompleta/.test(normalized)) {
+    if (
+      /extra[cç][aã]o incompleta/.test(normalized) ||
+      /leitura documental parcial/.test(normalized) ||
+      /decis[aã]o inconclusiva/.test(normalized)
+    ) {
       return false;
     }
 
@@ -351,6 +364,42 @@ function filterDisplayAlerts(input: {
 
     return true;
   });
+}
+
+function hasExtractedValue(field: ParsedFieldView | undefined) {
+  return field?.status === "extracted" && Boolean(field.displayValue);
+}
+
+function resolveSessionDisplay(input: {
+  sessionField: ParsedFieldView | undefined;
+  proposalDeadlineField: ParsedFieldView | undefined;
+  pncpSession?: string | null;
+  pncpProposalDeadline?: string | null;
+  analysisSessionDate: string | Date | null;
+}) {
+  if (input.pncpSession || hasExtractedValue(input.sessionField)) {
+    return {
+      value: pncpFirstFieldValue(
+        input.sessionField,
+        input.pncpSession,
+        input.analysisSessionDate ? formatDateTime(input.analysisSessionDate) : "Não encontrado"
+      ),
+      note: null as string | null
+    };
+  }
+
+  const proposalDeadline = pncpFirstFieldValue(input.proposalDeadlineField, input.pncpProposalDeadline);
+  if (proposalDeadline !== "Não encontrado") {
+    return {
+      value: proposalDeadline,
+      note: "Sessão pública não apareceu com segurança; usando o fim do recebimento de propostas como referência operacional."
+    };
+  }
+
+  return {
+    value: input.analysisSessionDate ? formatDateTime(input.analysisSessionDate) : "Não encontrado",
+    note: null
+  };
 }
 
 function humanFieldName(key: string) {
@@ -592,6 +641,13 @@ export function FactualAnalysisScreen({
     estimatedValue,
     hasParsedDocument
   });
+  const sessionDisplay = resolveSessionDisplay({
+    sessionField: fields.session_datetime,
+    proposalDeadlineField: fields.proposal_deadline,
+    pncpSession: pncp.session,
+    pncpProposalDeadline: pncp.proposalDeadline,
+    analysisSessionDate: analysis.sessionDate
+  });
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
@@ -769,8 +825,11 @@ export function FactualAnalysisScreen({
           />
           <BasicInfo
             label="Sessão"
-            value={pncpFirstFieldValue(fields.session_datetime, pncp.session, formatDateTime(analysis.sessionDate))}
-            note={trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime, pncp.session)}
+            value={sessionDisplay.value}
+            note={
+              sessionDisplay.note ??
+              trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime, pncp.session)
+            }
           />
           <BasicInfo
             label="Valor estimado"

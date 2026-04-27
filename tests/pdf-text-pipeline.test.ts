@@ -184,6 +184,26 @@ describe("pdf-text robust pipeline", () => {
     expect(intelligence.dates.operationalDate?.type).toBe("proposalSubmissionEnd");
   });
 
+  it("does not promote proposal start when it is the only detected date", () => {
+    const intelligence = buildDocumentIntelligence({
+      method: "pdfjs",
+      totalChars: 800,
+      pages: [
+        {
+          pageNumber: 1,
+          text: "Data inicio de recebimento de propostas: 01/05/2026 as 08h00.",
+          charCount: 800
+        }
+      ]
+    });
+
+    expect(intelligence.dates.candidates.map((date) => date.type)).toContain(
+      "proposalSubmissionStart"
+    );
+    expect(intelligence.dates.operationalDate).toBeUndefined();
+    expect(intelligence.dates.warnings.join(" ")).toContain("Somente inicio de propostas");
+  });
+
   it("scores good and low quality edital extraction deterministically", () => {
     const goodText = [
       "1. DO OBJETO\nAquisicao de materiais hospitalares para unidade municipal.",

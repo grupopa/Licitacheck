@@ -1608,7 +1608,18 @@ function validateChronology(fields: StructuredExtractionResult["fields"], warnin
   }
 
   if (!fields.sessao_inicio.value && proposalEnd) {
-    warnings.push("session_date_missing: sessão pública não identificada com segurança; fim de propostas não será promovido automaticamente.");
+    fields.sessao_inicio = {
+      ...fields.propostas_fim,
+      confidence: Math.min(fields.propostas_fim.confidence, 0.55),
+      evidence: {
+        label: "Fim de propostas",
+        reason: "Sessao nao identificada com seguranca; usando fim de propostas como referencia operacional.",
+        method: "operational_fallback",
+        candidateCount: 1,
+        discardedCount: 0
+      }
+    };
+    warnings.push("session_date_missing: sessão pública não identificada com segurança; fim de propostas usado como referência operacional.");
   }
 }
 

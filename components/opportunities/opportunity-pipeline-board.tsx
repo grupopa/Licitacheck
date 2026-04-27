@@ -1793,6 +1793,8 @@ function resolveTimeline(
   selectedItem: OpportunityPipelineCardState
 ) {
   const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis;
+  const proposalEnd = structured?.prazos.data_fim_propostas ?? null;
+  const session = structured?.prazos.data_sessao ?? proposalEnd ?? formatDateTime(selectedItem.sessionDate);
 
   return [
     {
@@ -1805,7 +1807,7 @@ function resolveTimeline(
     },
     {
       label: "Sessão",
-      value: structured?.prazos.data_sessao ?? formatDateTime(selectedItem.sessionDate)
+      value: session
     }
   ];
 }
