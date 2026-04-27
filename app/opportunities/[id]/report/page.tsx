@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { Button } from "@/components/ui/button";
+import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
 import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
@@ -101,6 +102,12 @@ function readOfficialLinks(sourceReferences: unknown) {
   };
 }
 
+function hasStrategyMarker(value: unknown, marker: string) {
+  return Array.isArray(value)
+    ? value.some((item) => String(item).trim().toLowerCase() === marker)
+    : false;
+}
+
 function humanScoreTone(value: number, max: number) {
   const ratio = max > 0 ? value / max : 0;
 
@@ -183,9 +190,29 @@ export default async function OpportunityReportPage({ params }: Params) {
   const extractedSignals = aiInsight?.extractedSignals;
   const objectDiagnostics = reportSnapshot?.opportunity?.objectDiagnostics;
   const sectionAnalyses = reportSnapshot?.opportunity?.sectionAnalyses ?? [];
-  const finalDecision = aiInsight?.finalDecision ?? reportSnapshot?.opportunity?.finalDecision;
-  const structuredAnalysis =
+  const assessmentFinalDecision = analysis.opportunityAssessment
+    ? buildCanonicalFinalDecisionFromAssessment(analysis.opportunityAssessment, {
+        agency: analysis.agency,
+        sessionDate: analysis.sessionDate.toISOString()
+      })
+    : null;
+  const finalDecision =
+    assessmentFinalDecision ??
+    reportSnapshot?.opportunity?.finalDecision ??
+    aiInsight?.finalDecision;
+  const structuredAnalysisSource =
     aiInsight?.structuredAnalysis ?? reportSnapshot?.opportunity?.structuredAnalysis;
+  const structuredAnalysis =
+    structuredAnalysisSource && finalDecision
+      ? {
+          ...structuredAnalysisSource,
+          decisao: finalDecision
+        }
+      : structuredAnalysisSource;
+  const hasPartialDocumentEnrichment = hasStrategyMarker(
+    analysis.opportunityAssessment?.strategyActions,
+    "analysis_stage:failed_enrichment"
+  );
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
@@ -260,6 +287,11 @@ export default async function OpportunityReportPage({ params }: Params) {
                   aiInsight?.executiveSummary ??
                   "Sem resumo consolidado nesta rodada."}
               </p>
+              {hasPartialDocumentEnrichment ? (
+                <p className="mt-3 inline-flex rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1 text-xs font-semibold text-[#92400E]">
+                  Análise preliminar com dados do PNCP. Documento pendente ou falhou na leitura; decisão preservada com base nos dados estruturados.
+                </p>
+              ) : null}
             </div>
 
             <div className="grid gap-3 md:grid-cols-3">

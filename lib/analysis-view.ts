@@ -1,7 +1,6 @@
 import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import {
-  executiveStatusToFinalDecision,
-  uniqueDecisionItems,
+  buildCanonicalFinalDecisionFromAssessment,
   type FinalDecisionV2
 } from "@/lib/final-decision";
 import type { AnalysisDetail } from "@/types/domain";
@@ -208,57 +207,11 @@ function readPublicStringArray(value: unknown) {
   return readStringArray(value).filter((item) => !isInternalAnalysisMarker(item));
 }
 
-const brlFormatter = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "BRL",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2
-});
-
-function formatCents(value: number | null | undefined) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
-    ? brlFormatter.format(value / 100)
-    : null;
-}
-
 function buildFinalDecision(detail: AnalysisDetail): FinalDecisionV2 {
-  const assessment = detail.opportunityAssessment;
-  const decision = executiveStatusToFinalDecision(assessment?.executiveStatus);
-
-  return {
-    decision,
-    summary:
-      assessment?.commercialRecommendation ??
-      (decision === "PARTICIPAR"
-        ? "Edital recomendado para participação com base na leitura comercial atual."
-        : decision === "ANALISAR"
-          ? "Vale analisar antes de decidir. Confira os pontos pendentes no edital."
-          : "Edital não recomendado para participação nas condições atuais."),
-    favorPoints: uniqueDecisionItems(
-      [
-        assessment?.competitionSummary,
-        assessment?.pricingPositioningSummary,
-        assessment?.marketSourceSummary
-      ],
-      5
-    ),
-    attentionPoints: uniqueDecisionItems(
-      [
-        ...readStringArray(assessment?.requiredDocumentHighlights),
-        ...readOpportunityFindings(assessment?.clarificationPoints).map((point) => point.title),
-        ...readOpportunityFindings(assessment?.impugnationPoints).map((point) => point.title),
-        ...readPublicStringArray(assessment?.strategyActions)
-      ],
-      6
-    ),
-    basicInfo: {
-      objeto: assessment?.procurementObject ?? null,
-      orgao: detail.agency ?? null,
-      dataSessao: detail.sessionDate.toISOString(),
-      valorEstimado: formatCents(assessment?.estimatedTotalValueCents)
-    },
-    sourceVersion: "v2"
-  };
+  return buildCanonicalFinalDecisionFromAssessment(detail.opportunityAssessment, {
+    agency: detail.agency,
+    sessionDate: detail.sessionDate.toISOString()
+  });
 }
 
 function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmentView | null {
