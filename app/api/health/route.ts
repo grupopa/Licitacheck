@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { getIntegrationsHealthSnapshot } from "@/server/config/integrations";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
+import { isSharedRouteCacheConfigured } from "@/server/http/route-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,9 @@ export async function GET() {
       uptimeSeconds: Math.round(process.uptime()),
       responseTimeMs: Date.now() - startedAt,
       checks,
+      performance: {
+        sharedRouteCacheConfigured: isSharedRouteCacheConfigured()
+      },
       warnings,
       privacy: {
         termsVersion: serverEnv.LGPD_TERMS_VERSION,

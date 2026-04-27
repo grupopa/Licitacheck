@@ -30,6 +30,8 @@ npm-debug.log
 *.7z
 *.dll
 *.exe
+*.traineddata
+*.Rmd
 Dockerfile*
 docker-compose.yml
 .env

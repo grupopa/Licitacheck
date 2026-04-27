@@ -22,7 +22,9 @@ async function loadCitiesByUf(uf: string) {
     `https://servicodados.ibge.gov.br/api/v1/localidades/estados/${normalizedUf}/municipios`,
     {
       method: "GET",
-      cache: "no-store"
+      next: {
+        revalidate: 60 * 60 * 24 * 30
+      }
     }
   );
 
@@ -75,7 +77,7 @@ export async function GET(request: Request) {
       },
       {
         headers: {
-          "Cache-Control": "public, max-age=3600"
+          "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800"
         }
       }
     );

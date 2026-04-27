@@ -794,8 +794,12 @@ model RadarOpportunityIndex {
   createdAt                   DateTime  @default(now())
 
   @@index([uf, dataPublicacaoPncp])
+  @@index([uf, dataEncerramentoProposta, dataPublicacaoPncp])
+  @@index([uf, cityNormalized, dataPublicacaoPncp])
   @@index([cityNormalized])
   @@index([modalidadeId, dataPublicacaoPncp])
+  @@index([modalidadeNormalized, dataPublicacaoPncp])
+  @@index([dataPublicacaoPncp, dataEncerramentoProposta])
   @@index([modoDisputaId])
   @@index([cnpj])
   @@index([codigoUnidadeAdministrativa])

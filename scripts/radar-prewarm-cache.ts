@@ -21,9 +21,17 @@ async function main() {
     maxPages
   });
 
+  const expiredCacheResult = await prisma.radarSearchCache.deleteMany({
+    where: {
+      expiresAt: {
+        lt: new Date()
+      }
+    }
+  });
+
   const status = await getRadarOpportunityIndexStatus();
   console.log(
-    `[RADAR PREWARM] done totalRows=${status.totalRows} fresh=${status.isFresh} lastSuccessAt=${status.lastSuccessAt}`
+    `[RADAR PREWARM] done totalRows=${status.totalRows} fresh=${status.isFresh} expiredCaches=${expiredCacheResult.count} lastSuccessAt=${status.lastSuccessAt}`
   );
 }
 

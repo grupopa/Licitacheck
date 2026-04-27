@@ -12,6 +12,13 @@ import { resolveMunicipalityCoordinates } from "@/lib/municipality-coordinates";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
+import {
+  createRequestCacheKey,
+  createRouteMemoryCache,
+  getSharedRouteCache,
+  setSharedRouteCache
+} from "@/server/http/route-cache";
+import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
 
 const querySchema = z.object({
   query: z.string().trim().max(140).optional(),
@@ -26,6 +33,10 @@ const querySchema = z.object({
   radiusKm: z.coerce.number().int().min(50).max(3000).default(600),
   limit: z.coerce.number().int().min(100).max(20000).default(5000),
   somenteAbertas: z.boolean().default(true)
+});
+const radarMapRouteCacheTtlMs = 1000 * 60 * 2;
+const radarMapRouteCache = createRouteMemoryCache<ReturnType<typeof aggregateMapData>>({
+  maxEntries: 80
 });
 
 type RadarMapIndexRow = {
@@ -416,7 +427,7 @@ function aggregateMapData(
       }
     }
 
-    if (!existing.seenControls.has(row.numeroControlePncp) && existing.opportunities.length < 20) {
+    if (!existing.seenControls.has(row.numeroControlePncp) && existing.opportunities.length < 6) {
       existing.seenControls.add(row.numeroControlePncp);
       existing.opportunities.push({
         control: row.numeroControlePncp,
@@ -544,8 +555,10 @@ function aggregateMapData(
 }
 
 export async function GET(request: Request) {
+  const timer = createRouteTimer();
   try {
-    await requireCurrentUserForApi(request);
+    const user = await requireCurrentUserForApi(request);
+    timer.mark("auth");
 
     const { searchParams } = new URL(request.url);
     const parsed = querySchema.parse({
@@ -557,8 +570,34 @@ export async function GET(request: Request) {
       limit: searchParams.get("limit") ?? undefined,
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")) ?? true
     });
+    timer.mark("parse");
+
+    const routeCacheKey = createRequestCacheKey({
+      scope: "radar-map",
+      userId: user.id,
+      url: request.url
+    });
+    const cachedResponse = await getSharedRouteCache({
+      memoryCache: radarMapRouteCache,
+      key: routeCacheKey
+    });
+    if (cachedResponse) {
+      logSlowApiRoute("GET /api/radar/map", timer.startedAt, {
+        cacheHit: true,
+        cacheLayer: cachedResponse.layer,
+        timing: timer.snapshot()
+      });
+
+      return NextResponse.json(cachedResponse.value, {
+        headers: {
+          "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+          "X-LicitaCheck-Cache": cachedResponse.layer === "redis" ? "shared-hit" : "hit"
+        }
+      });
+    }
 
     const where = buildRadarMapWhere(parsed);
+    timer.mark("where");
     const [totalAvailable, rows] = await Promise.all([
       prisma.radarOpportunityIndex.count({
         where
@@ -585,10 +624,26 @@ export async function GET(request: Request) {
         take: parsed.limit
       })
     ]);
+    timer.mark("db");
+    const responsePayload = aggregateMapData(rows as RadarMapIndexRow[], parsed, totalAvailable);
+    timer.mark("aggregate");
+    void setSharedRouteCache({
+      memoryCache: radarMapRouteCache,
+      key: routeCacheKey,
+      value: responsePayload,
+      ttlMs: radarMapRouteCacheTtlMs
+    });
+    logSlowApiRoute("GET /api/radar/map", timer.startedAt, {
+      cacheHit: false,
+      rowCount: rows.length,
+      totalAvailable,
+      timing: timer.snapshot()
+    });
 
-    return NextResponse.json(aggregateMapData(rows as RadarMapIndexRow[], parsed, totalAvailable), {
+    return NextResponse.json(responsePayload, {
       headers: {
-        "Cache-Control": "no-store"
+        "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+        "X-LicitaCheck-Cache": "miss"
       }
     });
   } catch (error) {
