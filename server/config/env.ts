@@ -64,6 +64,7 @@ const serverEnvSchema = z.object({
   APP_ADMIN_BASE_URL: z.string().trim().url().optional(),
   UPSTASH_REDIS_REST_URL: z.string().trim().url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional(),
+  REDIS_URL: z.string().trim().url().optional(),
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -254,6 +255,7 @@ const parsed = serverEnvSchema.safeParse({
   APP_ADMIN_BASE_URL: process.env.APP_ADMIN_BASE_URL,
   UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
   UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
+  REDIS_URL: process.env.REDIS_URL,
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
@@ -402,6 +404,7 @@ export const serverEnv = {
     parsed.data.APP_BASE_URL,
   upstashRedisRestUrl: parsed.data.UPSTASH_REDIS_REST_URL || undefined,
   upstashRedisRestToken: parsed.data.UPSTASH_REDIS_REST_TOKEN || undefined,
+  redisUrl: parsed.data.REDIS_URL || undefined,
   authCookieDomain: parsed.data.AUTH_COOKIE_DOMAIN || undefined,
   localStorageRoot: parsed.data.LOCAL_STORAGE_DIR.replace(/^[.][/\\]?/, ""),
   emailFileRoot: parsed.data.EMAIL_FILE_DIR.replace(/^[.][/\\]?/, ""),
