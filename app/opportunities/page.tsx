@@ -1,6 +1,7 @@
 import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspacePage } from "@/components/workspace/ops-components";
+import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
@@ -21,6 +22,7 @@ export default async function OpportunitiesPage() {
     agency: analysis.agency,
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     sessionDate: analysis.sessionDate.toISOString(),
+    displaySessionDate: resolveOpportunityDisplaySessionDate(analysis),
     status: analysis.status,
     overallRisk: analysis.overallRisk,
     opportunityPipelineStage: analysis.opportunityPipelineStage,
