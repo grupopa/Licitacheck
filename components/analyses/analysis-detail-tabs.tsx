@@ -29,6 +29,15 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     const field = parsedFields[key];
     return field?.status === "extracted" && field.displayValue ? field.displayValue : "Não encontrado";
   };
+  const sessionFieldValue = () => {
+    const session = parsedFieldValue("session_datetime");
+    if (session !== "Não encontrado") {
+      return session;
+    }
+
+    const proposalDeadline = parsedFieldValue("proposal_deadline");
+    return proposalDeadline !== "Não encontrado" ? proposalDeadline : formatDateTime(analysis.sessionDate);
+  };
 
   const complianceCounts = analysis.extractedRequirements.reduce(
     (accumulator, requirement) => {
@@ -91,7 +100,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               <InfoRow label="Caso" value={analysis.caseName} />
               <InfoRow label="Orgao" value={analysis.agency} />
               <InfoRow label="Edital" value={analysis.editalNumber} />
-              <InfoRow label="Sessao" value={formatDateTime(analysis.sessionDate)} />
+              <InfoRow label="Sessao" value={sessionFieldValue()} />
               {isOpportunity ? (
                 <>
                   <InfoRow label="Início propostas" value={parsedFieldValue("proposal_start")} />

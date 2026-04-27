@@ -502,7 +502,7 @@ function buildHumanOutput(input: {
   const attentionPoints = unique([
     ...strongBlockers,
     criticalAmbiguity ? "Tem dado importante ambíguo. Melhor conferir no edital antes de decidir" : "",
-    incompleteExtraction ? "Extração incompleta. Conferir edital antes da decisão final." : "",
+    incompleteExtraction ? "Leitura documental parcial. Confira os pontos de atenção antes da decisão final." : "",
     ...input.evaluation.missingFields.map((field) => `Dado essencial não localizado: ${field}.`),
     input.parsedDocument.requiresOcr ? "O texto do edital veio com baixa leitura. Vale conferir os pontos principais manualmente" : "",
     ...input.evaluation.requirementSignals.map((signal) => signal.alert),
@@ -515,7 +515,7 @@ function buildHumanOutput(input: {
       "Vale a pena seguir com essa oportunidade. O edital tem dados principais claros e não apareceu nenhum ponto forte que atrapalhe a entrada.",
     ANALISAR:
       incompleteExtraction
-        ? "Decisão inconclusiva. Extração incompleta. Conferir edital antes da decisão final."
+        ? "Vale analisar com calma. Há informações úteis para avançar, mas alguns pontos ainda pedem conferência no edital."
         : "Vale analisar com calma. Há pontos de atenção, mas não existe motivo forte suficiente para descartar automaticamente.",
     DESCARTAR:
       "Melhor não priorizar esse edital agora. Há motivo explícito forte para descarte nesta triagem."

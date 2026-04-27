@@ -70,7 +70,6 @@ export function extractCriticalDates(pages: ExtractedDocumentPage[]): ExtractedC
   const operationalDate = candidates
     .filter((candidate) => candidate.type !== "proposalSubmissionStart")
     .sort((left, right) => priorityFor(left) - priorityFor(right) || right.confidence - left.confidence)[0];
-  const fallbackOperational = operationalDate ?? candidates.sort((left, right) => priorityFor(left) - priorityFor(right))[0];
   const dateValues = new Set(candidates.map((candidate) => `${candidate.type}:${candidate.normalizedDateTime ?? candidate.value}`));
   const warnings: string[] = [];
 
@@ -80,13 +79,13 @@ export function extractCriticalDates(pages: ExtractedDocumentPage[]): ExtractedC
   if (dateValues.size > 1 && candidates.length > 1) {
     warnings.push("Multiplas datas criticas encontradas; data operacional escolhida por prioridade.");
   }
-  if (fallbackOperational?.type === "proposalSubmissionStart") {
-    warnings.push("Somente inicio de propostas foi encontrado; nao usar como prazo final sem revisao.");
+  if (!operationalDate && candidates.some((candidate) => candidate.type === "proposalSubmissionStart")) {
+    warnings.push("Somente inicio de propostas foi encontrado; nenhuma data operacional foi selecionada automaticamente.");
   }
 
   return {
     candidates,
-    operationalDate: fallbackOperational,
+    operationalDate,
     warnings
   };
 }

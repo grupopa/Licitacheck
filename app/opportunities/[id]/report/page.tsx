@@ -534,7 +534,7 @@ function buildBidIntelligenceInput(input: {
         typeof assessment?.estimatedTotalValueCents === "number"
           ? assessment.estimatedTotalValueCents / 100
           : null,
-      dataDisputa: analysis?.sessionDate ?? structured?.prazos.data_sessao ?? null,
+      dataDisputa: structured?.prazos.data_sessao ?? analysis?.sessionDate ?? null,
       dataLimiteProposta: structured?.prazos.data_fim_propostas ?? null,
       source: "LicitaCheck"
     },

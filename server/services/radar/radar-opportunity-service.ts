@@ -3211,6 +3211,10 @@ export async function importRadarOpportunity(input: {
     warnings.push(
       "PNCP nao informou data de disputa/abertura; a sessao foi registrada como data aproximada para permitir o cadastro."
     );
+  } else if (sessionDateResolution.source === "closing") {
+    warnings.push(
+      "PNCP nao informou data de sessao; fim do recebimento de propostas usado como referencia operacional."
+    );
   }
 
   const primaryAttachment = existingAttachmentCollection
@@ -4634,12 +4638,14 @@ function buildOpportunityCaseName(item: {
 
 function pickSessionDate(detail: PncpPurchaseDetail): {
   value: string;
-  source: "opening" | "closing" | "fallback";
+  source: "session" | "opening" | "closing" | "fallback";
 } {
-  if (detail.dataAberturaProposta) {
+  const explicitSessionDate = (detail as Record<string, unknown>).dataSessao;
+
+  if (typeof explicitSessionDate === "string" && explicitSessionDate.trim()) {
     return {
-      value: new Date(detail.dataAberturaProposta).toISOString(),
-      source: "opening"
+      value: new Date(explicitSessionDate).toISOString(),
+      source: "session"
     };
   }
 
@@ -4647,6 +4653,13 @@ function pickSessionDate(detail: PncpPurchaseDetail): {
     return {
       value: new Date(detail.dataEncerramentoProposta).toISOString(),
       source: "closing"
+    };
+  }
+
+  if (detail.dataAberturaProposta) {
+    return {
+      value: new Date(detail.dataAberturaProposta).toISOString(),
+      source: "opening"
     };
   }
 
