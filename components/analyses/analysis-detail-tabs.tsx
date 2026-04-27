@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { ExternalLink, FileText } from "lucide-react";
 
-import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { EditalDossierPanel } from "@/components/analyses/edital-dossier-panel";
@@ -16,6 +16,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
 import { getPublicSourceConfig } from "@/lib/public-source";
 import type { AnalysisDetailView } from "@/types/view-models";
+
+const AnalysisChatPanel = dynamic(
+  () => import("@/components/analyses/analysis-chat-panel").then((mod) => mod.AnalysisChatPanel),
+  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-[#E5E7EB] bg-white" /> }
+);
 
 export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
   const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";

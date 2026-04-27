@@ -1,8 +1,7 @@
 import Link from "next/link";
+import dynamicImport from "next/dynamic";
 import { Gavel, Lock, Plus } from "lucide-react";
 
-import { OpportunityBidAutomationStatus } from "@/components/opportunities/opportunity-bid-automation-status";
-import { OpportunityBiddingModule } from "@/components/opportunities/opportunity-bidding-module";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -17,6 +16,21 @@ import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 import { getUserBidAutomationSummary } from "@/server/services/opportunity/opportunity-bid-automation-service";
 
 export const dynamic = "force-dynamic";
+
+const OpportunityBidAutomationStatus = dynamicImport(
+  () =>
+    import("@/components/opportunities/opportunity-bid-automation-status").then(
+      (mod) => mod.OpportunityBidAutomationStatus
+    ),
+  { loading: () => <div className="h-28 animate-pulse rounded-2xl border border-border bg-card" /> }
+);
+const OpportunityBiddingModule = dynamicImport(
+  () =>
+    import("@/components/opportunities/opportunity-bidding-module").then(
+      (mod) => mod.OpportunityBiddingModule
+    ),
+  { loading: () => <div className="h-64 animate-pulse rounded-2xl border border-border bg-card" /> }
+);
 
 export default async function OpportunityBiddingPage() {
   const user = await requireCurrentUser();

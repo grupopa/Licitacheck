@@ -1,7 +1,7 @@
 import Link from "next/link";
+import dynamicImport from "next/dynamic";
 import { Lock } from "lucide-react";
 
-import { MonitoringV2Dashboard } from "@/components/monitoring/monitoring-v2-dashboard";
 import { Button } from "@/components/ui/button";
 import {
   SectionCard,
@@ -12,6 +12,21 @@ import { getToolSuiteFeatureRequirement } from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
+
+const MonitoringV2Dashboard = dynamicImport(
+  () => import("@/components/monitoring/monitoring-v2-dashboard").then((mod) => mod.MonitoringV2Dashboard),
+  {
+    loading: () => (
+      <WorkspacePage>
+        <div className="grid gap-4 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="h-36 animate-pulse rounded-2xl border border-border bg-card" />
+          ))}
+        </div>
+      </WorkspacePage>
+    )
+  }
+);
 
 export default async function MonitoringPage() {
   const user = await requireCurrentUser();

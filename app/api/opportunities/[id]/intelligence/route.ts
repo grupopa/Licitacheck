@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { logSlowApiRoute } from "@/server/http/timing";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 
 type Params = {
@@ -12,6 +13,7 @@ type Params = {
 };
 
 export async function GET(request: Request, { params }: Params) {
+  const startedAt = Date.now();
   const { id } = await params;
 
   try {
@@ -40,11 +42,14 @@ export async function GET(request: Request, { params }: Params) {
       );
     }
 
+    logSlowApiRoute("GET /api/opportunities/[id]/intelligence", startedAt, { analysisId: id });
+
     return NextResponse.json({
       ok: true,
       analysis: serializeAnalysisDetail(detail)
     });
   } catch (error) {
+    logSlowApiRoute("GET /api/opportunities/[id]/intelligence", startedAt, { analysisId: id, failed: true });
     return handleApiRouteError({
       error,
       route: "GET /api/opportunities/[id]/intelligence",

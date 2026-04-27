@@ -857,13 +857,24 @@ export async function listOpportunityAnalyses(userId: string) {
     orderBy: {
       createdAt: "desc"
     },
-    include: {
-      opportunityAssessment: true,
-      generatedReports: {
-        orderBy: {
-          createdAt: "desc"
-        },
-        take: 1
+    take: 120,
+    select: {
+      id: true,
+      caseName: true,
+      editalNumber: true,
+      agency: true,
+      sessionDate: true,
+      sourceReferences: true,
+      status: true,
+      overallRisk: true,
+      opportunityPipelineStage: true,
+      opportunityAssessment: {
+        select: {
+          procurementObject: true,
+          commercialScore: true,
+          estimatedTotalValueCents: true,
+          executiveStatus: true
+        }
       }
     }
   });

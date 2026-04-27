@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   Activity,
   Compass,
@@ -37,7 +37,7 @@ type NavItem = {
   match?: (pathname: string) => boolean;
 };
 
-export function AppSidebar({
+export const AppSidebar = memo(function AppSidebar({
   isAdmin,
   planName,
   planKey,
@@ -70,105 +70,128 @@ export function AppSidebar({
     "QUALIFICATION_CENTER"
   );
 
-  const primaryItems: NavItem[] = [
-    {
-      href: "/dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboard,
-      match: (value: string) =>
-        value === "/dashboard" ||
-        value === "/opportunities" ||
-        (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
-    },
-    {
-      href: "/radar",
-      label: copy.radarLabel,
-      icon: Compass,
-      match: (value: string) => value === "/radar" || value.startsWith("/radar/")
-    },
-    canAccessMap
-      ? {
-          href: "/mapa",
-          label: copy.mapLabel,
-          icon: Map,
-          match: (value: string) => value === "/mapa" || value.startsWith("/mapa/")
-        }
-      : null,
-    canAccessCompetitor
-      ? {
-          href: "/analyses",
-          label: copy.competitorLabel,
-          icon: FileSearch,
-          match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
-        }
-      : null,
-    canAccessQualificationCenter
-      ? {
-          href: "/ferramentas/habilitacao",
-          label: copy.qualificationLabel,
-          icon: FileCheck2,
-          match: (value: string) =>
-            value === "/ferramentas/habilitacao" || value.startsWith("/ferramentas/habilitacao/")
-        }
-      : null,
-    canAccessBidAutomation
-      ? {
-      href: "/opportunities/bidding",
-      label: copy.biddingLabel,
-      icon: Gavel,
-      match: (value: string) => value === "/opportunities/bidding" || value.startsWith("/opportunities/bidding/")
-        }
-      : null,
-    canAccessReports
-      ? {
-          href: "/reports",
-          label: copy.reportsLabel,
-          icon: FileText
-        }
-      : null,
-    {
-      href: "/ferramentas",
-      label: copy.toolsLabel,
-      icon: Lightbulb,
-      match: (value: string) => value === "/ferramentas" || value.startsWith("/ferramentas/")
+  const primaryItems = useMemo<NavItem[]>(() => {
+    const items = ([
+      {
+        href: "/dashboard",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        match: (value: string) =>
+          value === "/dashboard" ||
+          value === "/opportunities" ||
+          (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
+      },
+      {
+        href: "/radar",
+        label: copy.radarLabel,
+        icon: Compass,
+        match: (value: string) => value === "/radar" || value.startsWith("/radar/")
+      },
+      canAccessMap
+        ? {
+            href: "/mapa",
+            label: copy.mapLabel,
+            icon: Map,
+            match: (value: string) => value === "/mapa" || value.startsWith("/mapa/")
+          }
+        : null,
+      canAccessCompetitor
+        ? {
+            href: "/analyses",
+            label: copy.competitorLabel,
+            icon: FileSearch,
+            match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
+          }
+        : null,
+      canAccessQualificationCenter
+        ? {
+            href: "/ferramentas/habilitacao",
+            label: copy.qualificationLabel,
+            icon: FileCheck2,
+            match: (value: string) =>
+              value === "/ferramentas/habilitacao" || value.startsWith("/ferramentas/habilitacao/")
+          }
+        : null,
+      canAccessBidAutomation
+        ? {
+            href: "/opportunities/bidding",
+            label: copy.biddingLabel,
+            icon: Gavel,
+            match: (value: string) => value === "/opportunities/bidding" || value.startsWith("/opportunities/bidding/")
+          }
+        : null,
+      canAccessReports
+        ? {
+            href: "/reports",
+            label: copy.reportsLabel,
+            icon: FileText
+          }
+        : null,
+      {
+        href: "/ferramentas",
+        label: copy.toolsLabel,
+        icon: Lightbulb,
+        match: (value: string) => value === "/ferramentas" || value.startsWith("/ferramentas/")
+      }
+    ] as Array<NavItem | null>).filter((item): item is NavItem => item != null);
+
+    if (canAccessChatMonitoring) {
+      items.splice(3, 0, {
+        href: "/monitoring",
+        label: copy.monitoringLabel,
+        icon: Activity,
+        match: (value: string) => value === "/monitoring" || value.startsWith("/monitoring/")
+      });
     }
-  ].filter((item): item is NavItem => item != null);
 
-  if (canAccessChatMonitoring) {
-    primaryItems.splice(3, 0, {
-      href: "/monitoring",
-      label: copy.monitoringLabel,
-      icon: Activity,
-      match: (value: string) => value === "/monitoring" || value.startsWith("/monitoring/")
-    });
-  }
+    return items;
+  }, [
+    canAccessBidAutomation,
+    canAccessChatMonitoring,
+    canAccessCompetitor,
+    canAccessMap,
+    canAccessQualificationCenter,
+    canAccessReports,
+    copy.biddingLabel,
+    copy.competitorLabel,
+    copy.mapLabel,
+    copy.monitoringLabel,
+    copy.qualificationLabel,
+    copy.radarLabel,
+    copy.reportsLabel,
+    copy.toolsLabel
+  ]);
 
-  const secondaryItems: NavItem[] = [
-    {
-      href: "/account",
-      label: copy.settingsLabel,
-      icon: Settings
-    },
-    {
-      href: "/pricing",
-      label: copy.plansLabel,
-      icon: WalletCards
+  const secondaryItems = useMemo<NavItem[]>(() => {
+    const items: NavItem[] = [
+      {
+        href: "/account",
+        label: copy.settingsLabel,
+        icon: Settings
+      },
+      {
+        href: "/pricing",
+        label: copy.plansLabel,
+        icon: WalletCards
+      }
+    ];
+
+    if (isAdmin) {
+      items.unshift({
+        href: "/admin",
+        label: copy.adminLabel,
+        icon: ShieldCheck
+      });
+      items.splice(1, 0, {
+        href: "/admin/privacy",
+        label: copy.privacyLabel,
+        icon: TriangleAlert,
+        match: (value) => value === "/admin/privacy" || value.startsWith("/admin/privacy/")
+      });
     }
-  ];
 
-  if (isAdmin) {
-    secondaryItems.unshift({
-      href: "/admin",
-      label: copy.adminLabel,
-      icon: ShieldCheck
-    });
-    secondaryItems.splice(1, 0, {
-      href: "/admin/privacy",
-      label: copy.privacyLabel,
-      icon: TriangleAlert,
-      match: (value) => value === "/admin/privacy" || value.startsWith("/admin/privacy/")
-    });
-  }
+    return items;
+  }, [copy.adminLabel, copy.plansLabel, copy.privacyLabel, copy.settingsLabel, isAdmin]);
 
   const sidebarContent = (
     <>
@@ -295,7 +318,7 @@ export function AppSidebar({
       </aside>
     </>
   );
-}
+});
 
 function SidebarGroup({
   label,

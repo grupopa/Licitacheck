@@ -1,15 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { NotificationPopupHost } from "@/components/layout/notification-popup-host";
 import { AppSidebar } from "@/components/layout/app-sidebar";
-import { WorkspaceVisualEditor } from "@/components/layout/workspace-visual-editor";
-import { AdminControlShell } from "@/components/admin/admin-control-shell";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
+
+const AdminControlShell = dynamic(
+  () => import("@/components/admin/admin-control-shell").then((mod) => mod.AdminControlShell),
+  { ssr: false, loading: () => <div className="min-h-screen bg-[#F8FAFC]" /> }
+);
+const NotificationPopupHost = dynamic(
+  () => import("@/components/layout/notification-popup-host").then((mod) => mod.NotificationPopupHost),
+  { ssr: false }
+);
+const WorkspaceVisualEditor = dynamic(
+  () => import("@/components/layout/workspace-visual-editor").then((mod) => mod.WorkspaceVisualEditor),
+  { ssr: false }
+);
 
 const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade", "/admin-login"]);
 const WORKSPACE_THEME_STORAGE_KEY = "licitacheck:workspace-theme";
