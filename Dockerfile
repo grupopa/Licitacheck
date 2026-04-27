@@ -22,6 +22,7 @@ RUN npm ci --no-audit --no-fund
 
 FROM base AS builder
 ENV ALLOW_BUILD_WITHOUT_DATABASE_URL=true
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN unset PRISMA_GENERATE_NO_ENGINE \
