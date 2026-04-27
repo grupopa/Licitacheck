@@ -43,3 +43,5 @@ Licitacheck_Robot
 *.7z
 *.dll
 *.exe
+*.traineddata
+*.Rmd
