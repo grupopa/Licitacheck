@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import {
   ArrowRight,
   ChevronRight,
@@ -10,12 +11,64 @@ import { SiteHeader } from "@/components/public/site-header";
 import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { Button } from "@/components/ui/button";
 import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service";
-import { getCurrentUser } from "@/server/auth/session";
-import { listPlans, getSiteSettings } from "@/server/billing/plan-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
+import { prisma } from "@/server/db";
 import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
 
 export const dynamic = "force-dynamic";
+
+const getLandingPlans = unstable_cache(
+  async () => {
+    const plans = await prisma.plan.findMany({
+      where: {
+        isActive: true
+      },
+      orderBy: {
+        displayOrder: "asc"
+      }
+    }).catch(() => []);
+
+    if (plans.length > 0) {
+      return plans;
+    }
+
+    return PLAN_CATALOG.map((plan, index) => ({
+        id: `fallback-${plan.key}`,
+        displayOrder: index,
+        isActive: true,
+        ...plan,
+        createdAt: new Date(),
+        updatedAt: new Date()
+    }));
+  },
+  ["landing-plans"],
+  { revalidate: 600 }
+);
+
+const getLandingSiteSettings = unstable_cache(
+  async () => {
+    const pricingFootnote = await prisma.siteSetting.findUnique({
+      where: {
+        key: "pricingFootnote"
+      },
+      select: {
+        value: true
+      }
+    }).catch(() => null);
+
+    return {
+      pricingFootnote: pricingFootnote?.value ?? DEFAULT_SITE_SETTINGS.pricingFootnote
+    };
+  },
+  ["landing-site-settings"],
+  { revalidate: 600 }
+);
+
+const getLandingManagedPageHtml = unstable_cache(
+  async () => getPublishedManagedPageHtml("landing").catch(() => null),
+  ["landing-managed-page-html"],
+  { revalidate: 120 }
+);
 
 const trustLogos = [
   "Grupo PA",
@@ -85,20 +138,10 @@ const faqs = [
 ];
 
 export default async function LandingPage() {
-  const currentUser = await getCurrentUser().catch(() => null);
   const [plans, siteSettings, managedPageHtml] = await Promise.all([
-    listPlans().catch(() =>
-      PLAN_CATALOG.map((plan, index) => ({
-        id: `fallback-${plan.key}`,
-        displayOrder: index,
-        isActive: true,
-        ...plan,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      }))
-    ),
-    getSiteSettings().catch(() => DEFAULT_SITE_SETTINGS),
-    getPublishedManagedPageHtml("landing").catch(() => null)
+    getLandingPlans(),
+    getLandingSiteSettings(),
+    getLandingManagedPageHtml()
   ]);
 
   const pricingFootnote =
@@ -106,13 +149,13 @@ export default async function LandingPage() {
       ? siteSettings.pricingFootnote
       : DEFAULT_SITE_SETTINGS.pricingFootnote;
 
-  const primaryCtaHref = currentUser ? "/dashboard" : "/register";
-  const primaryCtaLabel = currentUser ? "Acessar plataforma" : "Comecar agora";
+  const primaryCtaHref = "/register";
+  const primaryCtaLabel = "Comecar agora";
 
   if (managedPageHtml) {
     return (
       <div className="min-h-screen bg-[#040A17] text-[#E2E8F0]">
-        <SiteHeader isAuthenticated={Boolean(currentUser)} />
+        <SiteHeader />
         <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />
         </main>
@@ -123,7 +166,7 @@ export default async function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#040A17] text-[#E2E8F0]">
-      <SiteHeader isAuthenticated={Boolean(currentUser)} />
+      <SiteHeader />
 
       <main>
         <section className="w-full px-4 pb-16 pt-14 sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
@@ -277,7 +320,7 @@ export default async function LandingPage() {
                   prioritySupport: plan.prioritySupport,
                   teamSeats: plan.teamSeats
                 }))}
-                currentPlanKey={currentUser?.subscription.plan.key ?? null}
+                currentPlanKey={null}
                 theme="dark"
               />
             </div>
