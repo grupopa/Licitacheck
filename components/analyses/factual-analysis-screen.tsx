@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, Info, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileText, Info, ShieldAlert } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
@@ -305,6 +305,54 @@ function decisionSummary(decision: DecisionLabel) {
   return "Melhor não entrar neste edital nas condições atuais.";
 }
 
+function formatDecisionDisplay(input: {
+  decision: DecisionLabel;
+  summary?: string | null;
+  hasParsedDocument: boolean;
+}) {
+  const normalizedSummary = input.summary?.toLowerCase() ?? "";
+
+  if (input.decision === "ANALISAR" && input.hasParsedDocument) {
+    return {
+      label: "VALE ANALISAR",
+      summary:
+        !input.summary ||
+        normalizedSummary.includes("inconclusiva") ||
+        normalizedSummary.includes("extração incompleta") ||
+        normalizedSummary.includes("extracao incompleta")
+          ? "A licitação tem sinais interessantes e dados suficientes para avançar com conferência dos pontos de atenção antes da proposta."
+          : input.summary
+    };
+  }
+
+  return {
+    label: input.decision,
+    summary: input.summary ?? decisionSummary(input.decision)
+  };
+}
+
+function filterDisplayAlerts(input: {
+  alerts: string[];
+  estimatedValue: string;
+  hasParsedDocument: boolean;
+}) {
+  const hasEstimatedValue = input.estimatedValue !== "Não encontrado";
+
+  return input.alerts.filter((alert) => {
+    const normalized = alert.toLowerCase();
+
+    if (input.hasParsedDocument && /extra[cç][aã]o incompleta/.test(normalized)) {
+      return false;
+    }
+
+    if (hasEstimatedValue && normalized.includes("valor estimado")) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
 function humanFieldName(key: string) {
   return FIELD_LABELS[key] ?? key.replace(/_/g, " ");
 }
@@ -534,6 +582,16 @@ export function FactualAnalysisScreen({
               ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
               : "Não encontrado")
         ));
+  const decisionDisplay = formatDecisionDisplay({
+    decision,
+    summary: finalDecision?.summary,
+    hasParsedDocument
+  });
+  const displayAlerts = filterDisplayAlerts({
+    alerts,
+    estimatedValue,
+    hasParsedDocument
+  });
 
   return (
     <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
@@ -541,10 +599,19 @@ export function FactualAnalysisScreen({
         <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${tone.pill}`}>
           <Icon className="h-6 w-6" />
         </div>
-        <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decision}</p>
+        <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decisionDisplay.label}</p>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-          {finalDecision?.summary ?? decisionSummary(decision)}
+          {decisionDisplay.summary}
         </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <a
+            href={`/opportunities/${analysis.id}/report`}
+            className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+          >
+            <FileText className="h-4 w-4" />
+            Relatório completo
+          </a>
+        </div>
       </section>
 
       {opportunity ? (
@@ -649,7 +716,7 @@ export function FactualAnalysisScreen({
           icon={<Info className="h-5 w-5 text-amber-600" />}
           title="O que você precisa olhar com calma"
           empty="Nenhum ponto importante apareceu nesta rodada."
-          items={alerts}
+          items={displayAlerts}
         />
       </section>
 

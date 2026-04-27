@@ -203,7 +203,7 @@ export function NotificationPopupHost() {
             </Button>
             <Button type="button" onClick={() => void handleOpen(activePopup)} disabled={isOpening}>
               {isOpening ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Ver analise
+              Ver relatório
             </Button>
           </div>
         </div>

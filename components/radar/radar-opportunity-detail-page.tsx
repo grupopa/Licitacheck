@@ -592,7 +592,7 @@ export function RadarOpportunityDetailPage() {
                 </Button>
                 {analysisState.status === "ANALYZED" && analysisState.analysisId ? (
                   <Button asChild type="button" size="sm" className="gap-1.5">
-                    <a href={`/opportunities/${analysisState.analysisId}`}>Ver análise</a>
+                    <a href={`/opportunities/${analysisState.analysisId}/report`}>Relatório completo</a>
                   </Button>
                 ) : null}
               </div>
