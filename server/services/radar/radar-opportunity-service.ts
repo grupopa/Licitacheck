@@ -2618,6 +2618,39 @@ async function fetchRadarImportDetail(
   }
 }
 
+async function readIndexedRadarImportDetail(
+  control: string,
+  parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>
+) {
+  const indexed = await prisma.radarOpportunityIndex.findUnique({
+    where: {
+      numeroControlePncp: control
+    },
+    select: {
+      numeroControlePncp: true,
+      anoCompra: true,
+      sequencialCompra: true,
+      procurementNumber: true,
+      processo: true,
+      objetoCompra: true,
+      modalidadeNome: true,
+      valorTotalEstimado: true,
+      dataPublicacaoPncp: true,
+      dataAberturaProposta: true,
+      dataEncerramentoProposta: true,
+      situacaoCompraNome: true,
+      linkSistemaOrigem: true,
+      linkProcessoEletronico: true,
+      cnpj: true,
+      agency: true,
+      uf: true,
+      city: true
+    }
+  });
+
+  return indexed ? mapIndexedOpportunityToPurchaseDetail(indexed, parsedControl) : null;
+}
+
 async function fetchRadarImportFiles(
   control: string,
   parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>,
@@ -3025,17 +3058,67 @@ async function primeRadarOpportunityInBackground(input: {
   analysisId: string;
   numeroControlePncp: string;
   detail: PncpPurchaseDetail;
+  parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>;
   files: PncpFileReference[];
+  attachmentCollection: PncpAttachmentCollection | null;
   items: PncpPurchaseItem[];
   sessionDate: string;
   prefetched: RadarPrefetchEntry | null;
 }) {
   try {
+    const warnings: string[] = [];
+    let detail = input.detail;
+    let files = input.files;
+    let attachmentCollection = input.attachmentCollection;
+    let items = input.items;
+
+    if (!input.prefetched) {
+      detail = await fetchRadarImportDetail(input.numeroControlePncp, input.parsedControl, warnings).catch((error) => {
+        radarLogger.warn("Background PNCP detail refresh failed after quick import.", {
+          analysisId: input.analysisId,
+          numeroControlePncp: input.numeroControlePncp,
+          error
+        });
+        return input.detail;
+      });
+    }
+
+    if (!attachmentCollection) {
+      if (files.length === 0) {
+        files = await fetchRadarImportFiles(input.numeroControlePncp, input.parsedControl, warnings);
+      }
+
+      attachmentCollection = await persistPncpAttachments({
+        editalId: input.numeroControlePncp,
+        files
+      });
+      files = attachmentCollection.attachments.map(mapPersistedAttachmentToPncpFileReference);
+    }
+
+    if (items.length === 0) {
+      items = await withTimeout(fetchPncpPurchaseItems(input.parsedControl), 2_500, [] as PncpPurchaseItem[]);
+    }
+
+    await prisma.analysis.update({
+      where: {
+        id: input.analysisId
+      },
+      data: {
+        caseName: buildOpportunityCaseName(detail),
+        agency:
+          detail.orgaoEntidade?.razaoSocial ??
+          detail.unidadeOrgao?.nomeUnidade ??
+          "Órgão não informado",
+        editalNumber: detail.numeroCompra || detail.processo || input.numeroControlePncp,
+        sourceReferences: buildSourceReferences(detail, files, attachmentCollection, items) as Prisma.InputJsonValue
+      }
+    });
+
     await persistPreliminaryPncpAnalysis({
       analysisId: input.analysisId,
-      detail: input.detail,
-      files: input.files,
-      items: input.items,
+      detail,
+      files,
+      items,
       sessionDate: input.sessionDate
     });
 
@@ -3048,7 +3131,7 @@ async function primeRadarOpportunityInBackground(input: {
       userId: input.userId,
       analysisId: input.analysisId,
       numeroControlePncp: input.numeroControlePncp,
-      files: input.files,
+      files,
       prefetched: input.prefetched,
       skipSourceUrls: []
     });
@@ -3079,19 +3162,16 @@ export async function importRadarOpportunity(input: {
 
   const warnings: string[] = [];
   const prefetched = readRadarPrefetchCache(control);
-  const detail = prefetched?.detail ?? (await fetchRadarImportDetail(control, parsedControl, warnings));
+  const indexedDetail = prefetched ? null : await readIndexedRadarImportDetail(control, parsedControl);
+  const detail =
+    prefetched?.detail ??
+    indexedDetail ??
+    (await fetchRadarImportDetail(control, parsedControl, warnings));
   const existingAttachmentCollection = await readPncpAttachmentCollection(control);
-  let files =
+  const initialFiles =
     existingAttachmentCollection?.attachments.map(mapPersistedAttachmentToPncpFileReference) ??
     prefetched?.files ??
-    (await fetchRadarImportFiles(control, parsedControl, warnings));
-
-  const attachmentCollection =
-    existingAttachmentCollection ??
-    (await persistPncpAttachments({
-      editalId: control,
-      files
-    }));
+    [];
 
   if (existingAttachmentCollection) {
     radarLogger.info("attachmentsPersisted", {
@@ -3110,6 +3190,13 @@ export async function importRadarOpportunity(input: {
     });
   }
 
+  if (indexedDetail) {
+    warnings.push("Pré-análise criada com dados já indexados; documentos e itens seguem em processamento.");
+    radarLogger.info("Using indexed radar opportunity for quick import.", {
+      numeroControlePncp: control
+    });
+  }
+
   const caseName = buildOpportunityCaseName(detail);
   const agency =
     detail.orgaoEntidade?.razaoSocial ??
@@ -3118,7 +3205,7 @@ export async function importRadarOpportunity(input: {
   const editalNumber = detail.numeroCompra || detail.processo || control;
   const sessionDateResolution = pickSessionDate(detail);
   const sessionDate = sessionDateResolution.value;
-  const items = await withTimeout(fetchPncpPurchaseItems(parsedControl), 2_500, [] as PncpPurchaseItem[]);
+  const initialItems: PncpPurchaseItem[] = [];
 
   if (sessionDateResolution.source === "fallback") {
     warnings.push(
@@ -3126,22 +3213,28 @@ export async function importRadarOpportunity(input: {
     );
   }
 
-  const primaryAttachment = choosePrimaryPncpAttachment(attachmentCollection);
-  radarLogger.info("primaryAttachmentChosen", {
-    editalId: control,
-    primaryAttachment: primaryAttachment
-      ? {
-          id: primaryAttachment.id,
-          originalName: primaryAttachment.originalName,
-          sanitizedName: primaryAttachment.sanitizedName,
-          documentUrl: primaryAttachment.downloadUrl,
-          priority: primaryAttachment.priority
-        }
-      : null
-  });
-  files = attachmentCollection.attachments.map(mapPersistedAttachmentToPncpFileReference);
+  const primaryAttachment = existingAttachmentCollection
+    ? choosePrimaryPncpAttachment(existingAttachmentCollection)
+    : null;
+  if (primaryAttachment) {
+    radarLogger.info("primaryAttachmentChosen", {
+      editalId: control,
+      primaryAttachment: {
+        id: primaryAttachment.id,
+        originalName: primaryAttachment.originalName,
+        sanitizedName: primaryAttachment.sanitizedName,
+        documentUrl: primaryAttachment.downloadUrl,
+        priority: primaryAttachment.priority
+      }
+    });
+  }
 
-  const sourceReferences = buildSourceReferences(detail, files, attachmentCollection, items);
+  const sourceReferences = buildSourceReferences(
+    detail,
+    initialFiles,
+    existingAttachmentCollection,
+    initialItems
+  );
   const analysis = await createAnalysis(input.userId, {
     kind: "OPPORTUNITY_SCOUT",
     caseName,
@@ -3155,13 +3248,23 @@ export async function importRadarOpportunity(input: {
     sourceReferences
   });
 
+  await persistPreliminaryPncpAnalysis({
+    analysisId: analysis.id,
+    detail,
+    files: initialFiles,
+    items: initialItems,
+    sessionDate
+  });
+
   void primeRadarOpportunityInBackground({
     userId: input.userId,
     analysisId: analysis.id,
     numeroControlePncp: control,
     detail,
-    files,
-    items,
+    parsedControl,
+    files: initialFiles,
+    attachmentCollection: existingAttachmentCollection,
+    items: initialItems,
     sessionDate,
     prefetched,
   });
@@ -3388,14 +3491,30 @@ function resolveRadarAnalysisPipelineStatus(input: {
   editalParsedDocuments: unknown[];
 }): Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED"> {
   if (
-    input.opportunityAssessment ||
     input.extractedRequirements.length > 0 ||
     input.editalParsedDocuments.length > 0
   ) {
     return "ANALYZED";
   }
 
+  if (input.opportunityAssessment && !isPreliminaryOpportunityAssessment(input.opportunityAssessment)) {
+    return "ANALYZED";
+  }
+
   return "PROCESSING";
+}
+
+function isPreliminaryOpportunityAssessment(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const strategyActions = (value as { strategyActions?: unknown }).strategyActions;
+  if (!Array.isArray(strategyActions)) {
+    return false;
+  }
+
+  return strategyActions.some((item) => String(item).trim().toLowerCase() === "analysis_stage:preliminary");
 }
 
 function analysisSourceReferencesIncludePncpControl(
