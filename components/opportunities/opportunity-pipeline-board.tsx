@@ -52,6 +52,7 @@ export type OpportunityPipelineBoardItem = {
   agency: string;
   procurementObject: string | null;
   sessionDate: string;
+  displaySessionDate: string;
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   opportunityPipelineStage: string | null;
@@ -632,7 +633,7 @@ function OpportunityDecisionCard({
         </div>
         <div>
           <p className="text-slate-500">Data de abertura</p>
-          <p className="mt-1 font-semibold text-white">{formatDateTime(item.sessionDate)}</p>
+          <p className="mt-1 font-semibold text-white">{item.displaySessionDate}</p>
         </div>
       </div>
 
@@ -933,7 +934,7 @@ function IntelligencePanel({
                     label="Valor estimado"
                     value={value ? formatCurrencyBRL(value) : "Em leitura"}
                   />
-                  <PanelInfoRow label="Data de abertura" value={formatDateTime(selectedItem.sessionDate)} />
+                  <PanelInfoRow label="Data de abertura" value={selectedItem.displaySessionDate} />
                   <PanelInfoRow
                     label="Modalidade"
                     value={structured?.resumo.modo_disputa ?? "Pregão eletrônico"}
