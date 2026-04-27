@@ -43,10 +43,10 @@ function decisionReading(value: "PARTICIPAR" | "ANALISAR" | "DESCARTAR" | undefi
   }
 
   if (value === "ANALISAR") {
-    return "Conferir edital";
+    return "Analisar com cautela";
   }
 
-  return "Não parece bom agora";
+  return "Não priorizar sem revisão";
 }
 
 function renderList(items: string[] | undefined) {
@@ -74,7 +74,7 @@ function formatActionLabel(value: BidIntelligenceRecommendedAction) {
   if (value === "PARTICIPAR") return "Vale entrar";
   if (value === "MONITORAR") return "Acompanhar de perto";
   if (value === "PRECISA_COTACAO") return "Cotar antes";
-  return "Melhor não entrar";
+  return "Não priorizar sem revisão";
 }
 
 function getActionStyle(value: BidIntelligenceRecommendedAction) {

@@ -223,8 +223,8 @@ export function evaluateOpportunityDecisionV2(input: {
     decision === "PARTICIPAR"
       ? "Edital recomendado para participação. A leitura comercial atual mostra alinhamento suficiente, sem bloqueios relevantes."
       : decision === "DESCARTAR"
-        ? "Edital não recomendado para participação agora. Há motivo explícito forte para não priorizar esta oportunidade."
-        : "Vale analisar antes de decidir. Existem pontos de atenção ou dados incompletos que exigem conferência no edital.";
+        ? "Não priorizar sem conferência final. Os sinais atuais pesam contra a participação nesta oportunidade."
+        : "Vale analisar antes de decidir. Existem pontos de atenção que precisam entrar no balanço comercial.";
 
   const finalDecision: PublicProcurementDecision = {
     decision,
@@ -486,10 +486,7 @@ function buildHumanOutput(input: {
   const strongBlockers = input.evaluation.requirementSignals
     .filter((signal) => signal.severity === "strong" && signal.blocker)
     .map((signal) => signal.blocker as string);
-  // Alinhado com a regra de decisão: só marcamos "extração incompleta" quando
-  // realmente há 2+ campos críticos ausentes ou confiança muito baixa (<0.5).
-  // Ausência isolada de 1 campo não é motivo para abrir alerta de incompletude.
-  const incompleteExtraction =
+  const needsCarefulReview =
     input.evaluation.missingFields.length >= 2 || input.evaluation.extractionConfidence < 0.5;
 
   const favorPoints = unique([
@@ -502,8 +499,8 @@ function buildHumanOutput(input: {
   const attentionPoints = unique([
     ...strongBlockers,
     criticalAmbiguity ? "Tem dado importante ambíguo. Melhor conferir no edital antes de decidir" : "",
-    incompleteExtraction ? "Leitura documental parcial. Confira os pontos de atenção antes da decisão final." : "",
-    ...input.evaluation.missingFields.map((field) => `Dado essencial não localizado: ${field}.`),
+    needsCarefulReview ? "Alguns dados importantes pedem conferência antes da decisão final." : "",
+    ...input.evaluation.missingFields.map((field) => `Ponto para confirmar antes da proposta: ${field}.`),
     input.parsedDocument.requiresOcr ? "O texto do edital veio com baixa leitura. Vale conferir os pontos principais manualmente" : "",
     ...input.evaluation.requirementSignals.map((signal) => signal.alert),
     "Confira a validade dos documentos de habilitação antes de entrar",
@@ -514,11 +511,11 @@ function buildHumanOutput(input: {
     PARTICIPAR:
       "Vale a pena seguir com essa oportunidade. O edital tem dados principais claros e não apareceu nenhum ponto forte que atrapalhe a entrada.",
     ANALISAR:
-      incompleteExtraction
-        ? "Vale analisar com calma. Há informações úteis para avançar, mas alguns pontos ainda pedem conferência no edital."
-        : "Vale analisar com calma. Há pontos de atenção, mas não existe motivo forte suficiente para descartar automaticamente.",
+      needsCarefulReview
+        ? "Vale analisar com cautela. Há informações úteis, mas alguns pontos pesam contra e precisam entrar no balanço antes da proposta."
+        : "Vale analisar com cautela. Há pontos de atenção, mas não existe motivo forte suficiente para descartar automaticamente.",
     DESCARTAR:
-      "Melhor não priorizar esse edital agora. Há motivo explícito forte para descarte nesta triagem."
+      "Não priorizar sem uma conferência final. Os sinais atuais pesam contra a participação, mas a decisão final deve considerar o contexto do cliente."
   };
 
   return {

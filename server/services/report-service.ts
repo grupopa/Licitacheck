@@ -484,7 +484,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
           [
             ...finalDecision.attentionPoints,
             "Decisão preservada com base nos dados estruturados disponíveis.",
-            ...missingDecisionData.map((item) => `Dado essencial não localizado: ${item}.`)
+            ...missingDecisionData.map((item) => `Ponto para confirmar antes da proposta: ${item}.`)
           ],
           8
         )
