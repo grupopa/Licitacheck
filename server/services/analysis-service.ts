@@ -2995,6 +2995,33 @@ export async function rerunAnalysis(
   }
 
   if (!frozen?.parsedDocument) {
+    if (
+      analysis.kind === "OPPORTUNITY_SCOUT" &&
+      hasUsableOpportunityAssessment(analysis.opportunityAssessment)
+    ) {
+      await markOpportunityEnrichmentPartial(analysisId, "analysis_stage:failed_enrichment");
+      await prisma.analysis.update({
+        where: {
+          id: analysisId
+        },
+        data: {
+          status: "OPEN"
+        }
+      });
+      await refreshReport(userId, analysisId);
+
+      analysisLogger.warn("Preserved metadata-first opportunity analysis after document enrichment failed.", {
+        userId,
+        analysisId,
+        mode
+      });
+
+      return {
+        manualRequirements: [],
+        evaluations: []
+      };
+    }
+
     throwDocumentPipelineError({
       status: "DOCUMENT_URL_MISSING",
       message: ORIGINAL_EDITAL_NOT_FOUND_MESSAGE,
@@ -3271,6 +3298,65 @@ export async function rerunAnalysis(
     manualRequirements,
     evaluations
   };
+}
+
+function hasUsableOpportunityAssessment(
+  assessment:
+    | {
+        procurementObject?: string | null;
+        procurementContext?: string | null;
+        estimatedTotalValueCents?: number | null;
+        itemsSnapshot?: unknown;
+        pricingInsights?: unknown;
+        competitionSummary?: string | null;
+        executiveStatus?: string | null;
+      }
+    | null
+    | undefined
+) {
+  return Boolean(
+    assessment &&
+      ((assessment.procurementObject ?? "").trim().length > 0 ||
+        (assessment.procurementContext ?? "").trim().length > 0 ||
+        (typeof assessment.estimatedTotalValueCents === "number" &&
+          assessment.estimatedTotalValueCents > 0) ||
+        (Array.isArray(assessment.itemsSnapshot) && assessment.itemsSnapshot.length > 0) ||
+        (Array.isArray(assessment.pricingInsights) && assessment.pricingInsights.length > 0) ||
+        (assessment.competitionSummary ?? "").trim().length > 0 ||
+        Boolean(assessment.executiveStatus))
+  );
+}
+
+async function markOpportunityEnrichmentPartial(analysisId: string, stageMarker: string) {
+  const assessment = await prisma.opportunityAssessment.findUnique({
+    where: {
+      analysisId
+    },
+    select: {
+      strategyActions: true
+    }
+  });
+  const currentActions = Array.isArray(assessment?.strategyActions)
+    ? assessment.strategyActions.map((item) => String(item))
+    : [];
+  const nextActions = [
+    stageMarker,
+    "Edital não enriquecido.",
+    "Documento pendente ou falhou na leitura.",
+    "Decisão preservada com base nos dados estruturados.",
+    ...currentActions
+  ];
+
+  await prisma.opportunityAssessment.updateMany({
+    where: {
+      analysisId
+    },
+    data: {
+      strategyActions: toPrismaJsonValue([...new Set(nextActions)]),
+      technicalQualificationNote:
+        "Documento pendente ou falhou na leitura. A decisão foi preservada com base nos dados estruturados disponíveis."
+    }
+  });
 }
 
 export async function generateAiOnlyReport(userId: string, analysisId: string) {
@@ -3602,6 +3688,8 @@ export async function refreshReport(
       exposeMessage: true
     });
   }
+  aiInsight = enforceCanonicalReportDecision(aiInsight, snapshot);
+
   const contentSnapshot = aiInsight
     ? {
         ...snapshot,
@@ -3634,6 +3722,28 @@ export async function refreshReport(
       storagePath: reportPath
     }
   });
+}
+
+function enforceCanonicalReportDecision(
+  aiInsight: AiReportInsight | null,
+  snapshot: ReturnType<typeof buildReportSnapshot>
+) {
+  const canonicalFinalDecision = snapshot.opportunity?.finalDecision;
+
+  if (!aiInsight || !canonicalFinalDecision) {
+    return aiInsight;
+  }
+
+  return {
+    ...aiInsight,
+    finalDecision: canonicalFinalDecision,
+    structuredAnalysis: aiInsight.structuredAnalysis
+      ? {
+          ...aiInsight.structuredAnalysis,
+          decisao: canonicalFinalDecision
+        }
+      : aiInsight.structuredAnalysis
+  } satisfies AiReportInsight;
 }
 
 function resolveAllowedUploadMimeTypeFromBuffer(

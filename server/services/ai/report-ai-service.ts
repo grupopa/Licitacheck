@@ -474,6 +474,10 @@ function mapDecisionLabel(decision: z.infer<typeof decisionEnumSchema>) {
   return decision;
 }
 
+function readCanonicalFinalDecision(snapshot: ReportSnapshot): FinalDecisionV2 | null {
+  return snapshot.opportunity?.finalDecision ?? null;
+}
+
 function mapOpportunityLevelLabel(level: z.infer<typeof opportunityLevelEnumSchema>) {
   if (level === "high") {
     return "alto";
@@ -1225,6 +1229,7 @@ function buildDecisionPrompt(input: {
   strictness?: PromptStrictness;
 }) {
   const strictRetry = input.strictness === "STRICT_RETRY";
+  const canonicalFinalDecision = readCanonicalFinalDecision(input.snapshot);
   const decisionContext = {
     analysis: {
       id: input.analysis.id,
@@ -1245,6 +1250,7 @@ function buildDecisionPrompt(input: {
       : null,
     opportunitySignals: {
       editalData: input.snapshot.opportunity?.structuredAnalysis ?? null,
+      canonicalFinalDecision,
       competitionLevel: input.snapshot.opportunity?.competitionLevel ?? null,
       executiveStatus: input.snapshot.opportunity?.executiveStatus ?? null,
       estimatedTotalValueLabel: formatBrlFromCents(input.snapshot.opportunity?.estimatedTotalValueCents),
@@ -1257,10 +1263,12 @@ function buildDecisionPrompt(input: {
 
   return [
     "You are an executive bid decision engine specialized in Brazilian public procurement.",
-    "You are not a summarizer.",
+    canonicalFinalDecision
+      ? "The final decision is already determined by LicitaCheck's deterministic decision engine. You must not change it. Use this decision exactly as provided. Your task is only to explain the decision, summarize risks, highlight habilitation requirements, deadlines, delivery obligations, and commercial concerns."
+      : "No stored OpportunityAssessment decision was available in this context. Use conservative deterministic-style reasoning.",
     "You are not a general assistant.",
-    "You are evaluated by decision quality.",
-    "Prioritize decision over explanation.",
+    "You are evaluated by explanation quality and factual consistency with the provided decision.",
+    "Prioritize explaining the provided decision over creating a new decision.",
     "Too much information is considered an error.",
     "Only include information that changes the participation decision.",
     "If more than 10 relevant findings exist, select only the top 5 by business impact.",
@@ -1292,6 +1300,9 @@ function buildDecisionPrompt(input: {
     "",
     "Rules:",
     "- No markdown, no comments, no extra keys.",
+    canonicalFinalDecision
+      ? `- The decision field MUST be exactly "${canonicalFinalDecision.decision}". Do not override, downgrade, upgrade, reinterpret, or contradict the canonical final decision.`
+      : "- If missing canonical decision, use conservative deterministic-style reasoning.",
     "- Never use generic phrases. Every item must cite a concrete edital datum, risk, deadline, requirement or missing field from Decision context JSON.",
     "- Missing fields, low confidence, or partial conflict must produce ANALISAR with a critical risk, never automatic DESCARTAR.",
     "- Do not treat proposal start as session date. Use session date first; if absent, use proposal end only as a deadline fallback.",
@@ -1311,7 +1322,8 @@ function buildDecisionSystemPrompt(strictness: PromptStrictness = "STANDARD") {
   return [
     "You are an executive bid decision engine specialized in Brazilian public procurement.",
     "You are not a summarizer and not a general assistant.",
-    "Prioritize decision quality over completeness.",
+    "If a canonical final decision is provided, it is fixed by LicitaCheck's deterministic decision engine and must not be changed.",
+    "Prioritize explanation quality and consistency with the canonical decision over completeness.",
     "Use only high-impact evidence for participation decision.",
     "All user-facing output must be in Brazilian Portuguese (pt-BR).",
     strictness === "STRICT_RETRY"
@@ -1707,7 +1719,11 @@ export async function generateAiReportInsight(input: {
           continue;
         }
 
-        const normalizedPayload = normalizeDecisionPayload(generated.data, extractedSignals);
+        const canonicalFinalDecision = readCanonicalFinalDecision(input.snapshot);
+        const normalizedPayload = {
+          ...normalizeDecisionPayload(generated.data, extractedSignals),
+          ...(canonicalFinalDecision ? { decision: canonicalFinalDecision.decision } : {})
+        };
         const quality = validateDecisionPayload(normalizedPayload);
 
         if (!quality.valid) {
@@ -1777,21 +1793,23 @@ export async function generateAiReportInsight(input: {
           6,
           220
         );
-        const finalDecision: FinalDecisionV2 = {
-          decision: normalizedPayload.decision,
-          summary: normalizedPayload.final_summary,
-          favorPoints,
-          attentionPoints: dedupeByMeaning([...criticalAlerts, ...pointsOfAttention], 8, 220),
-          basicInfo: {
-            objeto: generalInfo.objeto,
-            orgao: generalInfo.orgao,
-            dataSessao: generalInfo.data,
-            valorEstimado: generalInfo.valorEstimado
-          },
-          sourceVersion: "v2"
-        };
+        const finalDecision: FinalDecisionV2 =
+          canonicalFinalDecision ?? {
+            decision: normalizedPayload.decision,
+            summary: normalizedPayload.final_summary,
+            favorPoints,
+            attentionPoints: dedupeByMeaning([...criticalAlerts, ...pointsOfAttention], 8, 220),
+            basicInfo: {
+              objeto: generalInfo.objeto,
+              orgao: generalInfo.orgao,
+              dataSessao: generalInfo.data,
+              valorEstimado: generalInfo.valorEstimado
+            },
+            sourceVersion: "v2"
+          };
+        const finalSummaryText = canonicalFinalDecision?.summary ?? normalizedPayload.final_summary;
         const executiveHeadline = limitText(decisionSuggested, 110);
-        const executiveSummary = limitText(normalizedPayload.final_summary, 500);
+        const executiveSummary = limitText(finalSummaryText, 500);
         const riskOutlook = limitText(normalizedPayload.main_reason, 240);
         const technicalAnalysis = limitText(
           normalizedPayload.key_factors
@@ -1848,7 +1866,7 @@ export async function generateAiReportInsight(input: {
                 220
               )
             : [];
-        const finalConclusion = limitText(normalizedPayload.final_summary, 420);
+        const finalConclusion = limitText(finalSummaryText, 420);
         const evidenceHighlights = dedupeByMeaning(
           normalizedPayload.key_factors.map((factor) => factor.factor),
           5,
@@ -1932,7 +1950,7 @@ export async function generateAiReportInsight(input: {
           generalInfo,
           executiveSummary,
           finalScore,
-          finalSummary: normalizedPayload.final_summary,
+          finalSummary: finalSummaryText,
           extractedSignals,
           finalDecision
         });

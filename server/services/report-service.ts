@@ -1,7 +1,7 @@
 import type { PublicSourceCheck } from "@prisma/client";
 
 import {
-  executiveStatusToFinalDecision,
+  buildCanonicalFinalDecisionFromAssessment,
   uniqueDecisionItems,
   type FinalDecisionV2
 } from "@/lib/final-decision";
@@ -309,44 +309,18 @@ function buildFinalDecision(input: {
   objectRisks: string[];
 }): FinalDecisionV2 {
   const opportunity = input.analysis.opportunityAssessment;
-  const decision = executiveStatusToFinalDecision(opportunity?.executiveStatus);
 
-  return {
-    decision,
-    summary:
-      opportunity?.commercialRecommendation ??
-      (decision === "PARTICIPAR"
-        ? "Edital recomendado para participação com base na leitura comercial atual."
-        : decision === "ANALISAR"
-          ? "Vale analisar antes de decidir. Confira os pontos pendentes no edital."
-          : "Edital não recomendado para participação nas condições atuais."),
-    favorPoints: uniqueDecisionItems(
-      [
-        opportunity?.competitionSummary,
-        opportunity?.pricingPositioningSummary,
-        opportunity?.marketSourceSummary,
-        ...input.pricingHighlights
-      ],
-      6
-    ),
-    attentionPoints: uniqueDecisionItems(
-      [
-        ...input.objectRisks,
-        ...input.clarificationTitles,
-        ...input.impugnationTitles,
-        ...readStringList(opportunity?.requiredDocumentHighlights),
-        ...readStringList(opportunity?.strategyActions)
-      ],
-      8
-    ),
-    basicInfo: {
-      objeto: opportunity?.procurementObject ?? null,
-      orgao: input.analysis.agency ?? null,
-      dataSessao: input.analysis.sessionDate.toISOString(),
-      valorEstimado: input.estimatedTotalValueLabel
-    },
-    sourceVersion: "v2"
-  };
+  return buildCanonicalFinalDecisionFromAssessment(opportunity, {
+    agency: input.analysis.agency,
+    sessionDate: input.analysis.sessionDate.toISOString(),
+    estimatedTotalValueLabel: input.estimatedTotalValueLabel,
+    additionalFavorPoints: input.pricingHighlights,
+    additionalAttentionPoints: [
+      ...input.objectRisks,
+      ...input.clarificationTitles,
+      ...input.impugnationTitles
+    ]
+  });
 }
 
 function readItemHighlights(value: unknown, maxItems = 12) {
@@ -506,11 +480,10 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
     if (missingDecisionData.length > 0) {
       finalDecision = {
         ...finalDecision,
-        decision: "ANALISAR",
-        summary: `Extração incompleta. Conferir edital antes da decisão final. Dados a validar: ${missingDecisionData.join(", ")}.`,
         attentionPoints: uniqueDecisionItems(
           [
             ...finalDecision.attentionPoints,
+            "Decisão preservada com base nos dados estruturados disponíveis.",
             ...missingDecisionData.map((item) => `Dado essencial não localizado: ${item}.`)
           ],
           8
