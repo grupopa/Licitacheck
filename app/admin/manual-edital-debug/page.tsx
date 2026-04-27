@@ -1,7 +1,15 @@
-import { ManualEditalDebugConsole } from "@/components/admin/manual-edital-debug-console";
+import dynamicImport from "next/dynamic";
+
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 
 export const dynamic = "force-dynamic";
+
+const ManualEditalDebugConsole = dynamicImport(
+  () => import("@/components/admin/manual-edital-debug-console").then((mod) => mod.ManualEditalDebugConsole),
+  {
+    loading: () => <div className="h-72 animate-pulse rounded-2xl border border-border bg-white" />
+  }
+);
 
 export default async function ManualEditalDebugPage() {
   await requireAdminPortalPageAccess("/admin/manual-edital-debug", "DASHBOARD_VIEW");

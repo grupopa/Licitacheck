@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { logSlowApiRoute } from "@/server/http/timing";
 import {
   getRadarOpportunityByControl,
   resolveRadarAnalysisStatesForControls
@@ -17,6 +18,7 @@ const radarOpportunityDetailQuerySchema = z.object({
 });
 
 export async function GET(request: Request) {
+  const startedAt = Date.now();
   try {
     const user = await requireCurrentUserForApi(request);
 
@@ -32,6 +34,10 @@ export async function GET(request: Request) {
     });
     const analysisState = analysisStates[payload.numeroControlePncp];
 
+    logSlowApiRoute("GET /api/radar/opportunity", startedAt, {
+      numeroControlePncp: payload.numeroControlePncp
+    });
+
     return NextResponse.json({
       ...result,
       analysisStatus: analysisState?.status ?? "NOT_ANALYZED",
@@ -42,6 +48,7 @@ export async function GET(request: Request) {
       }
     });
   } catch (error) {
+    logSlowApiRoute("GET /api/radar/opportunity", startedAt, { failed: true });
     return handleApiRouteError({
       error,
       route: "GET /api/radar/opportunity",

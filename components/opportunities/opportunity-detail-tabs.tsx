@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { FileText } from "lucide-react";
 
-import { AnalysisChatPanel } from "@/components/analyses/analysis-chat-panel";
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { OpportunityBidStrategyPanel } from "@/components/opportunities/opportunity-bid-strategy-panel";
@@ -19,6 +19,11 @@ import type {
   OpportunityItemView,
   PricingInsightView
 } from "@/types/view-models";
+
+const AnalysisChatPanel = dynamic(
+  () => import("@/components/analyses/analysis-chat-panel").then((mod) => mod.AnalysisChatPanel),
+  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-[#E5E7EB] bg-white" /> }
+);
 
 export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
   const opportunity = analysis.opportunityAssessment;
