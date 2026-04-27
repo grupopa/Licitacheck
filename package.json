@@ -20,6 +20,7 @@
     "prisma:seed": "tsx prisma/seed.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "radar:prewarm": "tsx scripts/radar-prewarm-cache.ts",
+    "performance:cleanup-caches": "tsx scripts/cleanup-performance-caches.ts",
     "radar:digest": "tsx scripts/process-opportunity-email-deliveries.ts --mode=weekly",
     "opportunity-email:process": "tsx scripts/process-opportunity-email-deliveries.ts",
     "email:test": "tsx scripts/send-test-email.ts",

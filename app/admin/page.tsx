@@ -39,12 +39,20 @@ export default async function AdminPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
         <MetricCard label="Usuários totais" value={String(usersTotal)} />
         <MetricCard label="Assinaturas ativas" value={String(subscriptionsActive)} />
         <MetricCard label="Receita mês" value={formatCurrencyBRL(data.billing.receivedCentsInMonth)} />
         <MetricCard label="Análises" value={String(analysesTotal)} />
         <MetricCard label="Erro Radar" value={radarErrorRate} />
+        <MetricCard
+          label="Cache Radar"
+          value={`${data.radarMetrics.cacheHitRatePercent.toFixed(1)}%`}
+        />
+        <MetricCard
+          label="P95 Radar"
+          value={data.radarMetrics.p95LatencyMs != null ? `${data.radarMetrics.p95LatencyMs} ms` : "n/d"}
+        />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">

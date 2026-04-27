@@ -62,6 +62,8 @@ const serverEnvSchema = z.object({
   APP_BASE_URL: z.string().trim().url().default("http://localhost:3000"),
   APP_AUTH_BASE_URL: z.string().trim().url().optional(),
   APP_ADMIN_BASE_URL: z.string().trim().url().optional(),
+  UPSTASH_REDIS_REST_URL: z.string().trim().url().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional(),
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -250,6 +252,8 @@ const parsed = serverEnvSchema.safeParse({
   APP_BASE_URL: process.env.APP_BASE_URL,
   APP_AUTH_BASE_URL: process.env.APP_AUTH_BASE_URL,
   APP_ADMIN_BASE_URL: process.env.APP_ADMIN_BASE_URL,
+  UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
+  UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
@@ -396,6 +400,8 @@ export const serverEnv = {
     parsed.data.APP_ADMIN_BASE_URL ||
     parsed.data.APP_AUTH_BASE_URL ||
     parsed.data.APP_BASE_URL,
+  upstashRedisRestUrl: parsed.data.UPSTASH_REDIS_REST_URL || undefined,
+  upstashRedisRestToken: parsed.data.UPSTASH_REDIS_REST_TOKEN || undefined,
   authCookieDomain: parsed.data.AUTH_COOKIE_DOMAIN || undefined,
   localStorageRoot: parsed.data.LOCAL_STORAGE_DIR.replace(/^[.][/\\]?/, ""),
   emailFileRoot: parsed.data.EMAIL_FILE_DIR.replace(/^[.][/\\]?/, ""),
@@ -458,6 +464,12 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   const isProduction = env.NODE_ENV === "production";
 
   const isAppBaseUrlLocalhost = isLocalhostLikeUrl(env.APP_BASE_URL);
+
+  if (!isBlank(env.UPSTASH_REDIS_REST_URL) !== !isBlank(env.UPSTASH_REDIS_REST_TOKEN)) {
+    issues.push(
+      "UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be configured together for shared production cache."
+    );
+  }
 
   if (env.EMAIL_DELIVERY_MODE === "smtp") {
     if (isBlank(env.EMAIL_FROM)) {

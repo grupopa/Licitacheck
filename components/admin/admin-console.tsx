@@ -70,6 +70,8 @@ type RadarMetrics = {
   failedSearches: number;
   errorRatePercent: number;
   averageLatencyMs: number | null;
+  p95LatencyMs: number | null;
+  cacheHitRatePercent: number;
   mostUsedSource: string | null;
   sourceBreakdown: Array<{
     source: string;
@@ -2068,7 +2070,10 @@ function formatRadarSourceLabel(source: string | null) {
     "pncp-hybrid": "PNCP hibrido",
     "pncp-search-live": "PNCP search",
     "pncp-stale-cache": "Cache local stale",
-    "memory-cache": "Cache em memoria"
+    "memory-cache": "Cache em memoria",
+    "route-memory-cache": "Cache rota (memoria)",
+    "route-shared-cache": "Cache rota (Redis)",
+    "route-persistent-cache": "Cache rota (persistente)"
   };
 
   return labels[source] ?? source;

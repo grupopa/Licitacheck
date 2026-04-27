@@ -1,6 +1,7 @@
 "use client";
 
 import type { Route } from "next";
+import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -253,6 +254,8 @@ type PersistedRadarResponseCache = {
 };
 
 const RADAR_DEFAULT_DAYS_BACK = 7;
+const RADAR_SEARCH_CACHE_TTL_MS = 1000 * 60 * 5;
+const RADAR_SEARCH_PAGE_SIZE = 36;
 
 type ImportExperienceStage =
   | "importing"
@@ -270,7 +273,7 @@ const defaultState: RadarSearchResponse = {
   items: [],
   total: 0,
   page: 1,
-  pageSize: 60
+  pageSize: RADAR_SEARCH_PAGE_SIZE
 };
 
 const defaultPreferences: RadarPreferences = {
@@ -287,6 +290,10 @@ const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 const VIEW_MODE_STORAGE_KEY = "licitacheck-radar-view-mode";
 const SEARCH_STATE_STORAGE_KEY = "licitacheck-radar-search-state";
 const SEARCH_RESPONSE_STORAGE_KEY = "licitacheck-radar-search-response";
+const opportunityCardRenderStyle = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "280px"
+} as CSSProperties;
 const radarModalityOptions = [
   "Pregao Eletronico",
   "Pregao Presencial",
@@ -437,6 +444,11 @@ function normalizeStoredRadarResponseCache(value: unknown): PersistedRadarRespon
     savedAt: data.savedAt,
     response
   };
+}
+
+function isFreshRadarResponseCache(cache: PersistedRadarResponseCache, now = Date.now()) {
+  const savedAt = new Date(cache.savedAt).getTime();
+  return Number.isFinite(savedAt) && now - savedAt <= RADAR_SEARCH_CACHE_TTL_MS;
 }
 
 export function RadarOpportunitiesPanel() {
@@ -788,8 +800,7 @@ export function RadarOpportunitiesPanel() {
   async function loadStates() {
     try {
       const result = await fetch("/api/locations/states", {
-        method: "GET",
-        cache: "no-store"
+        method: "GET"
       });
 
       if (!result.ok) {
@@ -815,8 +826,7 @@ export function RadarOpportunitiesPanel() {
         uf: currentUf.trim().toUpperCase()
       });
       const result = await fetch(`/api/locations/cities?${params.toString()}`, {
-        method: "GET",
-        cache: "no-store"
+        method: "GET"
       });
 
       if (!result.ok) {
@@ -964,6 +974,32 @@ export function RadarOpportunitiesPanel() {
     }
   }
 
+  function readCachedRadarSearchResponse(
+    mode: FilterMode,
+    snapshot: RadarSearchSnapshot,
+    selectedPage: number
+  ) {
+    if (mode === "favoritos") {
+      return null;
+    }
+
+    try {
+      const rawCachedResponse = window.localStorage.getItem(SEARCH_RESPONSE_STORAGE_KEY);
+      const cachedResponse = rawCachedResponse
+        ? normalizeStoredRadarResponseCache(JSON.parse(rawCachedResponse))
+        : null;
+      const cacheKey = createRadarSearchCacheKey(mode, snapshot, selectedPage);
+
+      if (cachedResponse?.searchKey !== cacheKey) {
+        return null;
+      }
+
+      return cachedResponse;
+    } catch {
+      return null;
+    }
+  }
+
   function fetchRadarData(
     customPage?: number,
     overrides?: Partial<RadarSearchSnapshot> & { filterMode?: FilterMode }
@@ -1029,13 +1065,20 @@ export function RadarOpportunitiesPanel() {
     params.set("somenteAbertas", snapshot.somenteAbertas ? "1" : "0");
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
-    params.set("pageSize", mode === "top50" ? "50" : "60");
+    params.set("pageSize", mode === "top50" ? "50" : String(RADAR_SEARCH_PAGE_SIZE));
+
+    const cachedResponse = readCachedRadarSearchResponse(mode, snapshot, selectedPage);
+    if (cachedResponse && isFreshRadarResponseCache(cachedResponse)) {
+      setResponse(cachedResponse.response);
+      const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
+      setAiSearchSummary(aiFeedback.summary);
+      setAiSearchSignals(aiFeedback.signals);
+    }
 
     startTransition(async () => {
       try {
         const result = await fetch(`/api/radar/opportunities?${params.toString()}`, {
-          method: "GET",
-          cache: "no-store"
+          method: "GET"
         });
 
         if (!result.ok) {
@@ -1054,6 +1097,15 @@ export function RadarOpportunitiesPanel() {
         setAiSearchSummary(aiFeedback.summary);
         setAiSearchSignals(aiFeedback.signals);
       } catch {
+        if (cachedResponse) {
+          setResponse(cachedResponse.response);
+          const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
+          setAiSearchSummary(aiFeedback.summary);
+          setAiSearchSignals(aiFeedback.signals);
+          setNotice("Mostrando resultado salvo localmente enquanto a base oficial nao responde.");
+          return;
+        }
+
         setError("Falha de comunicacao ao buscar licitacoes na base oficial.");
         setAiSearchSummary(null);
         setAiSearchSignals([]);
@@ -2015,6 +2067,7 @@ export function RadarOpportunitiesPanel() {
                       <article
                         key={item.numeroControlePncp}
                         className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-[#0E1C31]"
+                        style={opportunityCardRenderStyle}
                       >
                       <div className="flex items-start justify-between gap-3">
                         <p className="line-clamp-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
@@ -2738,6 +2791,7 @@ export function RadarOpportunitiesPanel() {
               return (
                 <article
                   key={item.numeroControlePncp}
+                  style={opportunityCardRenderStyle}
                   className={cn(
                     "rounded-[16px] border transition",
                     isCardGrid

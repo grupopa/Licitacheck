@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { radarSearchSchema } from "@/lib/validators";
 import { requireCurrentUserForApi } from "@/server/auth/session";
+import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
+import {
+  createRequestCacheKey,
+  createRouteMemoryCache,
+  getSharedRouteCache,
+  setSharedRouteCache
+} from "@/server/http/route-cache";
+import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
 import {
   interpretRadarSearchQuery,
   rerankRadarOpportunities
@@ -44,11 +53,101 @@ function parseBooleanQuery(value: string | null) {
 }
 
 const RADAR_DEFAULT_DAYS_BACK = 7;
+const radarOpportunitiesRouteCacheTtlMs = 1000 * 60 * 2;
+const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 5;
+const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
+  maxEntries: 160
+});
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v1:";
 
 function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
   const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
   const safeRight = typeof right === "number" && Number.isFinite(right) ? right : Number.POSITIVE_INFINITY;
   return safeLeft - safeRight;
+}
+
+function buildNoopRadarInterpretation() {
+  return {
+    source: "none" as const,
+    applied: false,
+    queryTerms: null,
+    uf: null,
+    city: null,
+    modality: null,
+    somenteAbertas: null,
+    confidence: null,
+    rationale: null
+  };
+}
+
+function buildNoopRadarRerank<T extends { numeroControlePncp: string }>(items: T[]) {
+  return {
+    source: "none" as const,
+    applied: false,
+    topSignals: [],
+    items,
+    scoreById: {} as Record<string, number>,
+    justificationById: {} as Record<string, string>
+  };
+}
+
+async function readPersistentRadarRouteCache(cacheKey: string) {
+  try {
+    const record = await prisma.radarSearchCache.findUnique({
+      where: {
+        cacheKey
+      },
+      select: {
+        payload: true,
+        expiresAt: true
+      }
+    });
+
+    if (!record || record.expiresAt <= new Date()) {
+      return null;
+    }
+
+    return record.payload;
+  } catch {
+    return null;
+  }
+}
+
+async function writePersistentRadarRouteCache(input: {
+  cacheKey: string;
+  payload: unknown;
+  ufScope: string;
+  modalityScope: string;
+  daysBack: number;
+  itemCount: number;
+}) {
+  try {
+    const expiresAt = new Date(Date.now() + radarOpportunitiesPersistentCacheTtlMs);
+    await prisma.radarSearchCache.upsert({
+      where: {
+        cacheKey: input.cacheKey
+      },
+      create: {
+        cacheKey: input.cacheKey,
+        ufScope: input.ufScope,
+        modalityScope: input.modalityScope,
+        daysBack: input.daysBack,
+        itemCount: input.itemCount,
+        payload: input.payload as Prisma.InputJsonValue,
+        expiresAt
+      },
+      update: {
+        ufScope: input.ufScope,
+        modalityScope: input.modalityScope,
+        daysBack: input.daysBack,
+        itemCount: input.itemCount,
+        payload: input.payload as Prisma.InputJsonValue,
+        expiresAt
+      }
+    });
+  } catch {
+    // Best-effort performance cache.
+  }
 }
 
 function compareNullableNumberDesc(left: number | null | undefined, right: number | null | undefined) {
@@ -197,7 +296,8 @@ function summarizeRadarDecisionSignals(
 }
 
 export async function GET(request: Request) {
-  const startedAt = Date.now();
+  const timer = createRouteTimer();
+  const startedAt = timer.startedAt;
   let userId: string | null = null;
   let source: RadarSearchSource = "pncp-live";
   let payloadForLog: {
@@ -216,6 +316,7 @@ export async function GET(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
     userId = user.id;
+    timer.mark("auth");
 
     const { searchParams } = new URL(request.url);
     const rawUfs = [
@@ -250,14 +351,141 @@ export async function GET(request: Request) {
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined
     });
+    timer.mark("parse");
+
+    payloadForLog = payload;
+    const routeCacheKey = createRequestCacheKey({
+      scope: "radar-opportunities",
+      userId: user.id,
+      url: request.url
+    });
+    const persistentRouteCacheKey = `${radarOpportunitiesPersistentCachePrefix}${routeCacheKey}`;
+    const cachedResponse = await getSharedRouteCache({
+      memoryCache: radarOpportunitiesRouteCache,
+      key: routeCacheKey
+    });
+    if (cachedResponse) {
+      void createRadarSearchLog({
+        userId,
+        query: payload.query ?? null,
+        ufScope:
+          payload.ufs && payload.ufs.length > 0
+            ? payload.ufs.join(",")
+            : payload.uf ?? null,
+        city: payload.city ?? null,
+        modalityScope:
+          payload.modalities && payload.modalities.length > 0
+            ? payload.modalities.join(",")
+            : payload.modality ?? null,
+        onlyOpen: payload.somenteAbertas,
+        daysBack: payload.daysBack,
+        page: payload.page,
+        pageSize: payload.pageSize,
+        source:
+          cachedResponse.layer === "redis"
+            ? "route-shared-cache"
+            : "route-memory-cache",
+        success: true,
+        totalResults:
+          typeof cachedResponse.value === "object" &&
+          cachedResponse.value !== null &&
+          "total" in cachedResponse.value &&
+          typeof cachedResponse.value.total === "number"
+            ? cachedResponse.value.total
+            : null,
+        returnedResults:
+          typeof cachedResponse.value === "object" &&
+          cachedResponse.value !== null &&
+          "items" in cachedResponse.value &&
+          Array.isArray(cachedResponse.value.items)
+            ? cachedResponse.value.items.length
+            : null,
+        durationMs: Date.now() - startedAt
+      });
+
+      logSlowApiRoute("GET /api/radar/opportunities", startedAt, {
+        cacheHit: true,
+        cacheLayer: cachedResponse.layer,
+        timing: timer.snapshot()
+      });
+
+      return NextResponse.json(cachedResponse.value, {
+        headers: {
+          "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+          "X-LicitaCheck-Cache": cachedResponse.layer === "redis" ? "shared-hit" : "hit"
+        }
+      });
+    }
+    const persistentCachedResponse = await readPersistentRadarRouteCache(persistentRouteCacheKey);
+    timer.mark("persistent_cache");
+    if (persistentCachedResponse) {
+      void setSharedRouteCache({
+        memoryCache: radarOpportunitiesRouteCache,
+        key: routeCacheKey,
+        value: persistentCachedResponse,
+        ttlMs: radarOpportunitiesRouteCacheTtlMs
+      });
+      void createRadarSearchLog({
+        userId,
+        query: payload.query ?? null,
+        ufScope:
+          payload.ufs && payload.ufs.length > 0
+            ? payload.ufs.join(",")
+            : payload.uf ?? null,
+        city: payload.city ?? null,
+        modalityScope:
+          payload.modalities && payload.modalities.length > 0
+            ? payload.modalities.join(",")
+            : payload.modality ?? null,
+        onlyOpen: payload.somenteAbertas,
+        daysBack: payload.daysBack,
+        page: payload.page,
+        pageSize: payload.pageSize,
+        source: "route-persistent-cache",
+        success: true,
+        totalResults:
+          typeof persistentCachedResponse === "object" &&
+          persistentCachedResponse !== null &&
+          "total" in persistentCachedResponse &&
+          typeof persistentCachedResponse.total === "number"
+            ? persistentCachedResponse.total
+            : null,
+        returnedResults:
+          typeof persistentCachedResponse === "object" &&
+          persistentCachedResponse !== null &&
+          "items" in persistentCachedResponse &&
+          Array.isArray(persistentCachedResponse.items)
+            ? persistentCachedResponse.items.length
+            : null,
+        durationMs: Date.now() - startedAt
+      });
+
+      logSlowApiRoute("GET /api/radar/opportunities", startedAt, {
+        cacheHit: true,
+        cacheLayer: "persistent",
+        timing: timer.snapshot()
+      });
+
+      return NextResponse.json(persistentCachedResponse, {
+        headers: {
+          "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+          "X-LicitaCheck-Cache": "persistent-hit"
+        }
+      });
+    }
+
     const hasExplicitUfFilter = Boolean(payload.uf) || Boolean(payload.ufs?.length);
     const hasExplicitCityFilter = Boolean(payload.city);
     const hasExplicitModalityFilter = Boolean(payload.modality) || Boolean(payload.modalities?.length);
     const hasExplicitOnlyOpenFilter = searchParams.has("somenteAbertas");
 
-    const interpreted = await interpretRadarSearchQuery({
-      query: payload.query
-    });
+    const shouldUseRadarAi = (payload.query ?? "").trim().length >= 4;
+    const interpreted = shouldUseRadarAi
+      ? await interpretRadarSearchQuery({
+          query: payload.query
+        })
+      : buildNoopRadarInterpretation();
+    timer.mark("interpret");
 
     const effectivePayload = {
       ...payload,
@@ -278,16 +506,20 @@ export async function GET(request: Request) {
         source = diagnostics.source;
       }
     });
+    timer.mark("search");
     const [personalizationContext, rerankResult] = await Promise.all([
       resolveRadarPersonalizationContext({
         userId: user.id,
         effectivePayload
       }),
-      rerankRadarOpportunities({
-        query: effectivePayload.query ?? payload.query,
-        items: result.items
-      })
+      shouldUseRadarAi
+        ? rerankRadarOpportunities({
+            query: effectivePayload.query ?? payload.query,
+            items: result.items
+          })
+        : Promise.resolve(buildNoopRadarRerank(result.items))
     ]);
+    timer.mark("personalization_rerank");
     const responseItems = applyRadarPersonalizationToOpportunities(
       rerankResult.applied ? rerankResult.items : result.items,
       personalizationContext
@@ -382,6 +614,7 @@ export async function GET(request: Request) {
       userId,
       numeroControlePncp: orderedResponseItems.map((item) => item.numeroControlePncp)
     });
+    timer.mark("analysis_state");
     const uniqueOrderedResponseItems = dedupeRadarOpportunitiesByControl(orderedResponseItems);
     const responseItemsWithAnalysisState = uniqueOrderedResponseItems.map((item) => {
       const analysisState = analysisStates[item.numeroControlePncp];
@@ -482,14 +715,45 @@ export async function GET(request: Request) {
       daysBack: effectivePayload.daysBack,
       page: effectivePayload.page,
       pageSize: effectivePayload.pageSize,
-      source,
+      source: shouldUseRadarAi ? source : `${source}:ai-skipped-simple`,
       success: true,
       totalResults: result.total,
       returnedResults: responseItemsWithAnalysisState.length,
       durationMs: Date.now() - startedAt
     });
 
-    return NextResponse.json(responsePayload);
+    void setSharedRouteCache({
+      memoryCache: radarOpportunitiesRouteCache,
+      key: routeCacheKey,
+      value: responsePayload,
+      ttlMs: radarOpportunitiesRouteCacheTtlMs
+    });
+    void writePersistentRadarRouteCache({
+      cacheKey: persistentRouteCacheKey,
+      payload: responsePayload,
+      ufScope:
+        effectivePayload.ufs && effectivePayload.ufs.length > 0
+          ? effectivePayload.ufs.join(",")
+          : effectivePayload.uf ?? "ALL",
+      modalityScope:
+        effectivePayload.modalities && effectivePayload.modalities.length > 0
+          ? effectivePayload.modalities.join(",")
+          : effectivePayload.modality ?? "ALL",
+      daysBack: effectivePayload.daysBack,
+      itemCount: responseItemsWithAnalysisState.length
+    });
+    logSlowApiRoute("GET /api/radar/opportunities", startedAt, {
+      cacheHit: false,
+      source: shouldUseRadarAi ? source : `${source}:ai-skipped-simple`,
+      timing: timer.snapshot()
+    });
+
+    return NextResponse.json(responsePayload, {
+      headers: {
+        "Cache-Control": "private, max-age=120, stale-while-revalidate=300",
+        "X-LicitaCheck-Cache": "miss"
+      }
+    });
   } catch (error) {
     void createRadarSearchLog({
       userId,

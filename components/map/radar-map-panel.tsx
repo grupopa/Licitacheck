@@ -99,6 +99,11 @@ type IpLocationResponse = {
   source?: "header" | "ip" | "none";
 };
 
+type MapCityDetailResponse = {
+  total: number;
+  opportunities: MapCityOpportunity[];
+};
+
 const radiusOptions = [150, 300, 600, 1200];
 const daysBackOptions = [30, 90, 180, 365];
 const RadarLeafletMap = dynamic(
@@ -132,6 +137,55 @@ const defaultResponse: RadarMapResponse = {
 };
 
 const radarPreferenceStorageKey = "licitacheck-radar-preferences";
+const radarMapResponseStorageKey = "licitacheck-radar-map-response";
+const RADAR_MAP_CACHE_TTL_MS = 1000 * 60 * 5;
+
+type PersistedRadarMapResponse = {
+  searchKey: string;
+  savedAt: string;
+  response: RadarMapResponse;
+};
+
+function createRadarMapCacheKey(input: {
+  query: string;
+  uf: string;
+  city: string;
+  radiusKm: number;
+  daysBack: number;
+  somenteAbertas: boolean;
+}) {
+  return JSON.stringify(input);
+}
+
+function normalizeStoredRadarMapResponse(value: unknown): PersistedRadarMapResponse | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const data = value as Record<string, unknown>;
+  const response = data.response as RadarMapResponse | undefined;
+
+  if (
+    typeof data.searchKey !== "string" ||
+    typeof data.savedAt !== "string" ||
+    !response ||
+    !Array.isArray(response.cities) ||
+    !Array.isArray(response.states)
+  ) {
+    return null;
+  }
+
+  return {
+    searchKey: data.searchKey,
+    savedAt: data.savedAt,
+    response
+  };
+}
+
+function isFreshRadarMapCache(cache: PersistedRadarMapResponse, now = Date.now()) {
+  const savedAt = new Date(cache.savedAt).getTime();
+  return Number.isFinite(savedAt) && now - savedAt <= RADAR_MAP_CACHE_TTL_MS;
+}
 
 export function RadarMapPanel() {
   const [isPending, startTransition] = useTransition();
@@ -146,6 +200,8 @@ export function RadarMapPanel() {
   const [payload, setPayload] = useState<RadarMapResponse>(defaultResponse);
   const [error, setError] = useState<string | null>(null);
   const [selectedCityKey, setSelectedCityKey] = useState<string | null>(null);
+  const [cityDetailsByKey, setCityDetailsByKey] = useState<Record<string, MapCityDetailResponse>>({});
+  const [loadingCityDetailsKey, setLoadingCityDetailsKey] = useState<string | null>(null);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
@@ -156,20 +212,71 @@ export function RadarMapPanel() {
     [payload.cities, selectedCityKey]
   );
   const selectedCityOpportunities = useMemo(
-    () => (selectedCity ? resolveCityOpportunities(selectedCity) : []),
-    [selectedCity]
+    () =>
+      selectedCity
+        ? cityDetailsByKey[selectedCity.key]?.opportunities ?? resolveCityOpportunities(selectedCity)
+        : [],
+    [cityDetailsByKey, selectedCity]
   );
+  const selectedCityTotal = selectedCity
+    ? cityDetailsByKey[selectedCity.key]?.total ?? selectedCity.count
+    : 0;
 
   useEffect(() => {
     void bootstrapInitialMap();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!selectedCity || cityDetailsByKey[selectedCity.key]) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      uf: selectedCity.uf,
+      city: selectedCity.city,
+      daysBack: String(daysBack),
+      somenteAbertas: somenteAbertas ? "1" : "0",
+      limit: "30"
+    });
+
+    setLoadingCityDetailsKey(selectedCity.key);
+    fetch(`/api/radar/map/city?${params.toString()}`, {
+      method: "GET",
+      signal: controller.signal
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          return null;
+        }
+
+        return (await response.json().catch(() => null)) as MapCityDetailResponse | null;
+      })
+      .then((data) => {
+        if (!data || !Array.isArray(data.opportunities)) {
+          return;
+        }
+
+        setCityDetailsByKey((current) => ({
+          ...current,
+          [selectedCity.key]: data
+        }));
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        setLoadingCityDetailsKey((current) =>
+          current === selectedCity.key ? null : current
+        );
+      });
+
+    return () => controller.abort();
+  }, [cityDetailsByKey, daysBack, selectedCity, somenteAbertas]);
+
   async function loadStates() {
     try {
       const response = await fetch("/api/locations/states", {
-        method: "GET",
-        cache: "no-store"
+        method: "GET"
       });
 
       if (!response.ok) {
@@ -328,11 +435,16 @@ export function RadarMapPanel() {
       params.set("city", effective.city);
     }
 
+    const cacheKey = createRadarMapCacheKey(effective);
+    const cachedResponse = readCachedRadarMapResponse(cacheKey);
+    if (cachedResponse && isFreshRadarMapCache(cachedResponse)) {
+      setPayload(cachedResponse.response);
+    }
+
     startTransition(async () => {
       try {
         const response = await fetch(`/api/radar/map?${params.toString()}`, {
-          method: "GET",
-          cache: "no-store"
+          method: "GET"
         });
 
         const data = (await response.json().catch(() => null)) as
@@ -346,6 +458,8 @@ export function RadarMapPanel() {
 
         const mapResponse = data as RadarMapResponse;
         setPayload(mapResponse);
+        setCityDetailsByKey({});
+        persistRadarMapResponse(cacheKey, mapResponse);
         setSelectedCityKey((current) => {
           const nearestKey = findNearestCityKey(
             mapResponse.cities,
@@ -362,9 +476,45 @@ export function RadarMapPanel() {
           return mapResponse.topCities[0]?.key ?? null;
         });
       } catch {
+        if (cachedResponse) {
+          setPayload(cachedResponse.response);
+          setError(null);
+          return;
+        }
+
         setError("Falha de comunicacao ao carregar mapa de licitacoes.");
       }
     });
+  }
+
+  function readCachedRadarMapResponse(searchKey: string) {
+    try {
+      const raw = window.localStorage.getItem(radarMapResponseStorageKey);
+      const cachedResponse = raw ? normalizeStoredRadarMapResponse(JSON.parse(raw)) : null;
+
+      if (cachedResponse?.searchKey !== searchKey) {
+        return null;
+      }
+
+      return cachedResponse;
+    } catch {
+      return null;
+    }
+  }
+
+  function persistRadarMapResponse(searchKey: string, response: RadarMapResponse) {
+    try {
+      window.localStorage.setItem(
+        radarMapResponseStorageKey,
+        JSON.stringify({
+          searchKey,
+          savedAt: new Date().toISOString(),
+          response
+        })
+      );
+    } catch {
+      // ignore storage errors
+    }
   }
 
   function handleUseCurrentLocation() {
@@ -690,9 +840,14 @@ export function RadarMapPanel() {
                             </Link>
                           ))}
                         </div>
-                        {selectedCity.count > selectedCityOpportunities.length ? (
+                        {loadingCityDetailsKey === selectedCity.key ? (
                           <p className="mt-2 text-[11px] text-[#64748B]">
-                            Mostrando {selectedCityOpportunities.length} de {selectedCity.count} licitacoes desta cidade.
+                            Carregando mais licitacoes desta cidade...
+                          </p>
+                        ) : null}
+                        {selectedCityTotal > selectedCityOpportunities.length ? (
+                          <p className="mt-2 text-[11px] text-[#64748B]">
+                            Mostrando {selectedCityOpportunities.length} de {selectedCityTotal} licitacoes desta cidade.
                           </p>
                         ) : null}
                       </div>

@@ -59,6 +59,8 @@ export type AdminRadarMetrics = {
   failedSearches: number;
   errorRatePercent: number;
   averageLatencyMs: number | null;
+  p95LatencyMs: number | null;
+  cacheHitRatePercent: number;
   mostUsedSource: string | null;
   sourceBreakdown: RadarSearchSourceMetric[];
   recentLogs: RadarSearchLogSnapshot[];
@@ -217,8 +219,13 @@ async function getAdminRadarMetrics(): Promise<AdminRadarMetrics> {
     failedSearches: 0,
     errorRatePercent: 0,
     averageLatencyMs: null,
+    p95LatencyMs: null,
+    cacheHitRatePercent: 0,
     mostUsedSource: null,
     sourceBreakdown: [
+      { source: "route-memory-cache", count: 0, sharePercent: 0 },
+      { source: "route-shared-cache", count: 0, sharePercent: 0 },
+      { source: "route-persistent-cache", count: 0, sharePercent: 0 },
       { source: "index-fresh", count: 0, sharePercent: 0 },
       { source: "index-stale", count: 0, sharePercent: 0 },
       { source: "pncp-live", count: 0, sharePercent: 0 },
@@ -276,6 +283,11 @@ async function getAdminRadarMetrics(): Promise<AdminRadarMetrics> {
       latencyValues.length > 0
         ? Math.round(latencyValues.reduce((total, value) => total + value, 0) / latencyValues.length)
         : null;
+    const sortedLatencyValues = [...latencyValues].sort((left, right) => left - right);
+    const p95LatencyMs =
+      sortedLatencyValues.length > 0
+        ? sortedLatencyValues[Math.min(sortedLatencyValues.length - 1, Math.ceil(sortedLatencyValues.length * 0.95) - 1)]
+        : null;
 
     const sourceCounts = new Map<string, number>();
     for (const item of windowLogs) {
@@ -284,6 +296,9 @@ async function getAdminRadarMetrics(): Promise<AdminRadarMetrics> {
     }
 
     const sourceOrder = [
+      "route-memory-cache",
+      "route-shared-cache",
+      "route-persistent-cache",
       "index-fresh",
       "index-stale",
       "pncp-live",
@@ -316,6 +331,9 @@ async function getAdminRadarMetrics(): Promise<AdminRadarMetrics> {
       sourceBreakdown
         .filter((item) => item.count > 0)
         .sort((left, right) => right.count - left.count)[0]?.source ?? null;
+    const cacheHits = [...sourceCounts.entries()]
+      .filter(([source]) => source.includes("cache"))
+      .reduce((total, [, count]) => total + count, 0);
 
     return {
       windowDays,
@@ -324,6 +342,8 @@ async function getAdminRadarMetrics(): Promise<AdminRadarMetrics> {
       failedSearches,
       errorRatePercent,
       averageLatencyMs,
+      p95LatencyMs,
+      cacheHitRatePercent: toPercent(cacheHits, totalSearches),
       mostUsedSource,
       sourceBreakdown,
       recentLogs

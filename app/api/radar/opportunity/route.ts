@@ -3,6 +3,12 @@ import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import {
+  createRequestCacheKey,
+  createRouteMemoryCache,
+  getSharedRouteCache,
+  setSharedRouteCache
+} from "@/server/http/route-cache";
 import { logSlowApiRoute } from "@/server/http/timing";
 import {
   getRadarOpportunityByControl,
@@ -17,6 +23,11 @@ const radarOpportunityDetailQuerySchema = z.object({
     .max(80)
 });
 
+const radarOpportunityDetailCache = createRouteMemoryCache<unknown>({
+  maxEntries: 300
+});
+const radarOpportunityDetailCacheTtlMs = 1000 * 60 * 5;
+
 export async function GET(request: Request) {
   const startedAt = Date.now();
   try {
@@ -26,6 +37,29 @@ export async function GET(request: Request) {
     const payload = radarOpportunityDetailQuerySchema.parse({
       numeroControlePncp: searchParams.get("numeroControlePncp") ?? ""
     });
+
+    const routeCacheKey = createRequestCacheKey({
+      scope: "radar-opportunity-detail",
+      userId: user.id,
+      url: request.url
+    });
+    const cachedResponse = await getSharedRouteCache({
+      memoryCache: radarOpportunityDetailCache,
+      key: routeCacheKey
+    });
+    if (cachedResponse) {
+      logSlowApiRoute("GET /api/radar/opportunity", startedAt, {
+        cacheHit: true,
+        cacheLayer: cachedResponse.layer
+      });
+
+      return NextResponse.json(cachedResponse.value, {
+        headers: {
+          "Cache-Control": "private, max-age=300, stale-while-revalidate=600",
+          "X-LicitaCheck-Cache": cachedResponse.layer === "redis" ? "shared-hit" : "hit"
+        }
+      });
+    }
 
     const result = await getRadarOpportunityByControl(payload.numeroControlePncp);
     const analysisStates = await resolveRadarAnalysisStatesForControls({
@@ -38,13 +72,23 @@ export async function GET(request: Request) {
       numeroControlePncp: payload.numeroControlePncp
     });
 
-    return NextResponse.json({
+    const responsePayload = {
       ...result,
       analysisStatus: analysisState?.status ?? "NOT_ANALYZED",
       analysisId: analysisState?.analysisId ?? null
-    }, {
+    };
+
+    void setSharedRouteCache({
+      memoryCache: radarOpportunityDetailCache,
+      key: routeCacheKey,
+      value: responsePayload,
+      ttlMs: radarOpportunityDetailCacheTtlMs
+    });
+
+    return NextResponse.json(responsePayload, {
       headers: {
-        "Cache-Control": "private, max-age=120, stale-while-revalidate=300"
+        "Cache-Control": "private, max-age=300, stale-while-revalidate=600",
+        "X-LicitaCheck-Cache": "miss"
       }
     });
   } catch (error) {
