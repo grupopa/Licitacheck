@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowLeft, CheckCircle2, Download, ExternalLink, FileText, ListChecks } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, CheckCircle2, ClipboardCheck, Download, ExternalLink, FileText, ListChecks, Target } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
@@ -9,6 +9,12 @@ import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision"
 import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
+import {
+  buildBidIntelligence,
+  type BidIntelligenceInput,
+  type BidIntelligenceRecommendedAction,
+  type BidIntelligenceResult
+} from "@/server/services/bid-intelligence-service";
 
 export const dynamic = "force-dynamic";
 
@@ -59,6 +65,292 @@ function renderList(items: string[] | undefined) {
   );
 }
 
+function topItems(items: string[] | undefined, count = 3) {
+  return (items ?? []).filter(Boolean).slice(0, count);
+}
+
+function formatActionLabel(value: BidIntelligenceRecommendedAction) {
+  if (value === "NAO_PARTICIPAR") return "NÃO PARTICIPAR";
+  if (value === "PRECISA_COTACAO") return "PRECISA COTAÇÃO";
+  return value;
+}
+
+function getActionStyle(value: BidIntelligenceRecommendedAction) {
+  if (value === "PARTICIPAR") {
+    return {
+      badge: "border-[#86EFAC] bg-[#ECFDF3] text-[#166534]",
+      panel: "border-[#BBF7D0] bg-[#F0FDF4]",
+      accent: "bg-[#16A34A]"
+    };
+  }
+
+  if (value === "NAO_PARTICIPAR") {
+    return {
+      badge: "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]",
+      panel: "border-[#FECACA] bg-[#FEF2F2]",
+      accent: "bg-[#DC2626]"
+    };
+  }
+
+  if (value === "PRECISA_COTACAO") {
+    return {
+      badge: "border-[#FDBA74] bg-[#FFF7ED] text-[#9A3412]",
+      panel: "border-[#FED7AA] bg-[#FFF7ED]",
+      accent: "bg-[#EA580C]"
+    };
+  }
+
+  return {
+    badge: "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]",
+    panel: "border-[#FDE68A] bg-[#FFFBEB]",
+    accent: "bg-[#D97706]"
+  };
+}
+
+function formatIntelligenceLevel(value: BidIntelligenceResult["intelligenceLevel"]) {
+  if (value === "metadata_plus_report") return "PNCP + Relatório";
+  if (value === "metadata_plus_history") return "Histórico + Relatório";
+  if (value === "full") return "Completo";
+  return "Dados PNCP";
+}
+
+function getScoreDescriptor(value: number) {
+  if (value >= 70) return "alto";
+  if (value >= 40) return "médio";
+  return "baixo";
+}
+
+function getScoreTone(value: number, inverse = false) {
+  const high = value >= 70;
+  const medium = value >= 40 && value < 70;
+  const isAttention = inverse ? high : !medium && !high;
+  const isPositive = inverse ? !medium && !high : high;
+
+  if (isPositive) {
+    return {
+      bar: "bg-[#16A34A]",
+      text: "text-[#166534]",
+      border: "border-[#BBF7D0]"
+    };
+  }
+
+  if (isAttention) {
+    return {
+      bar: "bg-[#DC2626]",
+      text: "text-[#991B1B]",
+      border: "border-[#FECACA]"
+    };
+  }
+
+  return {
+    bar: "bg-[#D97706]",
+    text: "text-[#92400E]",
+    border: "border-[#FDE68A]"
+  };
+}
+
+function ScoreMetricCard({
+  label,
+  value,
+  inverse = false
+}: {
+  label: string;
+  value: number;
+  inverse?: boolean;
+}) {
+  const tone = getScoreTone(value, inverse);
+
+  return (
+    <div className={`rounded-2xl border bg-white p-3 shadow-sm ${tone.border}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">{label}</p>
+          <p className={`mt-1 text-xs font-semibold uppercase ${tone.text}`}>
+            {getScoreDescriptor(value)}
+          </p>
+        </div>
+        <p className="text-2xl font-semibold leading-none text-[#0B0F1A]">{value}</p>
+      </div>
+      <div
+        className="mt-3 h-2 overflow-hidden rounded-full bg-[#E2E8F0]"
+        aria-label={`${label}: ${value} de 100, nível ${getScoreDescriptor(value)}`}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={value}
+        role="progressbar"
+      >
+        <div className={`h-full rounded-full ${tone.bar}`} style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function InsightSection({
+  title,
+  icon,
+  children
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-[#0B0F1A]">
+        {icon}
+        {title}
+      </h3>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+function StrategicReasonsList({ items }: { items: string[] }) {
+  if (items.length === 0) {
+    return <p className="text-sm leading-6 text-[#64748B]">Sem motivos estratégicos destacados nesta etapa.</p>;
+  }
+
+  return (
+    <ul className="space-y-2 text-sm leading-6 text-[#0B0F1A]">
+      {items.map((item) => (
+        <li key={item} className="flex gap-2">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#16A34A]" aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function RedFlagsList({ items }: { items: string[] }) {
+  if (items.length === 0) {
+    return <p className="text-sm leading-6 text-[#64748B]">Nenhum alerta crítico identificado nesta etapa.</p>;
+  }
+
+  return (
+    <ul className="space-y-2 text-sm leading-6 text-[#0B0F1A]">
+      {items.map((item) => (
+        <li key={item} className="flex gap-2">
+          <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-[#D97706]" aria-hidden="true" />
+          <span>{item}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function NextActionsList({ items }: { items: string[] }) {
+  if (items.length === 0) {
+    return <p className="text-sm leading-6 text-[#64748B]">Nenhuma próxima ação definida nesta etapa.</p>;
+  }
+
+  return (
+    <ol className="space-y-2 text-sm leading-6 text-[#0B0F1A]">
+      {items.map((item, index) => (
+        <li key={item} className="flex gap-2">
+          <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-[#CBD5E1] bg-white text-[11px] font-semibold text-[#334155]">
+            {index + 1}
+          </span>
+          <span>{item}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function BidIntelligenceCard({ intelligence }: { intelligence: BidIntelligenceResult }) {
+  const actionStyle = getActionStyle(intelligence.recommendedAction);
+  const strategicReasons = topItems(intelligence.strategicReasons);
+  const redFlags = topItems(intelligence.redFlags);
+  const nextActions = topItems(intelligence.nextBestActions);
+
+  return (
+    <section className="overflow-hidden rounded-[24px] border border-[#D8E2F0] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
+      <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-4 sm:px-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="panel-label flex items-center gap-2">
+              <Target className="h-4 w-4" aria-hidden="true" />
+              Inteligência de Disputa
+            </p>
+            <p className="mt-1 text-sm leading-6 text-[#475569]">
+              Análise estratégica inspirada em Procurement Intelligence
+            </p>
+          </div>
+          <span className="inline-flex rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs font-semibold text-[#334155]">
+            {formatIntelligenceLevel(intelligence.intelligenceLevel)}
+          </span>
+        </div>
+      </div>
+
+      <div className="space-y-5 p-4 sm:p-5">
+        <div className={`rounded-[20px] border p-4 ${actionStyle.panel}`}>
+          <div className="grid gap-4 md:grid-cols-[1fr_180px] md:items-center">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#64748B]">
+                Ação recomendada
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                <span
+                  className={`inline-flex rounded-full border px-4 py-2 text-sm font-semibold ${actionStyle.badge}`}
+                >
+                  {formatActionLabel(intelligence.recommendedAction)}
+                </span>
+                <span className={`h-2 w-2 rounded-full ${actionStyle.accent}`} aria-hidden="true" />
+              </div>
+            </div>
+            <div className="rounded-2xl border border-white/70 bg-white/80 p-4 shadow-sm">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">
+                <BarChart3 className="h-4 w-4" aria-hidden="true" />
+                Probabilidade estimada
+              </p>
+              <p className="mt-2 text-4xl font-semibold leading-none text-[#0B0F1A]">
+                {intelligence.winProbability}%
+              </p>
+            </div>
+          </div>
+          <p className="mt-4 max-w-3xl text-sm leading-7 text-[#334155]">
+            {intelligence.executiveSummary}
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <ScoreMetricCard label="Aderência" value={intelligence.fitScore} />
+          <ScoreMetricCard label="Risco" value={intelligence.riskScore} inverse />
+          <ScoreMetricCard label="Concorrência" value={intelligence.competitionScore} inverse />
+          <ScoreMetricCard label="Margem" value={intelligence.marginScore} />
+          <ScoreMetricCard label="Prontidão" value={intelligence.readinessScore} />
+        </div>
+
+        <div className="grid gap-3 lg:grid-cols-3">
+          <InsightSection
+            title="Motivos Estratégicos"
+            icon={<CheckCircle2 className="h-4 w-4 text-[#16A34A]" aria-hidden="true" />}
+          >
+            <StrategicReasonsList items={strategicReasons} />
+          </InsightSection>
+          <InsightSection
+            title="Alertas Críticos"
+            icon={<AlertTriangle className="h-4 w-4 text-[#D97706]" aria-hidden="true" />}
+          >
+            <RedFlagsList items={redFlags} />
+          </InsightSection>
+          <InsightSection
+            title="Próximas Ações"
+            icon={<ClipboardCheck className="h-4 w-4 text-[#2563EB]" aria-hidden="true" />}
+          >
+            <NextActionsList items={nextActions} />
+          </InsightSection>
+        </div>
+
+        <p className="text-xs font-medium text-[#64748B]">
+          Confiança da leitura: {intelligence.confidence}%
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function readOfficialLinks(sourceReferences: unknown) {
   if (!Array.isArray(sourceReferences)) {
     return {
@@ -106,6 +398,98 @@ function hasStrategyMarker(value: unknown, marker: string) {
   return Array.isArray(value)
     ? value.some((item) => String(item).trim().toLowerCase() === marker)
     : false;
+}
+
+function readSourceEnrichmentStatus(sourceReferences: unknown) {
+  if (!Array.isArray(sourceReferences)) return null;
+
+  const statuses = sourceReferences
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === "object")
+    .map((item) => (typeof item.edital_fetch_status === "string" ? item.edital_fetch_status : null))
+    .filter(Boolean);
+
+  if (statuses.includes("failed")) return "failed";
+  if (statuses.includes("completed")) return "completed";
+  if (statuses.includes("processing")) return "partial";
+  return statuses[0] ?? null;
+}
+
+function buildBidIntelligenceInput(input: {
+  analysis: Awaited<ReturnType<typeof getAnalysisDetail>>;
+  finalDecision: ReturnType<typeof buildCanonicalFinalDecisionFromAssessment> | undefined;
+  reportSnapshot: ReturnType<typeof parseReportSnapshot> | null;
+  aiInsight: ReturnType<typeof readAiInsightFromSnapshot> | null;
+}): BidIntelligenceInput {
+  const analysis = input.analysis;
+  const assessment = analysis?.opportunityAssessment;
+  const structured = input.aiInsight?.structuredAnalysis ?? input.reportSnapshot?.opportunity?.structuredAnalysis;
+  const enrichmentStatus =
+    hasStrategyMarker(assessment?.strategyActions, "analysis_stage:failed_enrichment")
+      ? "failed"
+      : readSourceEnrichmentStatus(analysis?.sourceReferences) ?? undefined;
+
+  return {
+    opportunity: {
+      id: analysis?.id ?? "",
+      title: analysis?.caseName,
+      objeto: assessment?.procurementObject ?? structured?.resumo.objeto ?? null,
+      orgao: analysis?.agency ?? structured?.resumo.orgao ?? null,
+      modalidade: structured?.resumo.modalidade ?? null,
+      valorEstimado:
+        typeof assessment?.estimatedTotalValueCents === "number"
+          ? assessment.estimatedTotalValueCents / 100
+          : null,
+      dataDisputa: analysis?.sessionDate ?? structured?.prazos.data_sessao ?? null,
+      dataLimiteProposta: structured?.prazos.data_fim_propostas ?? null,
+      source: "LicitaCheck"
+    },
+    assessment: assessment
+      ? {
+          decision: input.finalDecision?.decision ?? null,
+          score: assessment.commercialScore,
+          confidence: null,
+          reasons: input.finalDecision?.favorPoints ?? [],
+          risks: [
+            ...(input.finalDecision?.attentionPoints ?? []),
+            ...(Array.isArray(assessment.requiredDocumentHighlights)
+              ? assessment.requiredDocumentHighlights.filter((item): item is string => typeof item === "string")
+              : [])
+          ],
+          alerts: [
+            ...(Array.isArray(assessment.clarificationPoints)
+              ? assessment.clarificationPoints.map((item) =>
+                  item && typeof item === "object" && "title" in item
+                    ? String((item as { title?: unknown }).title ?? "")
+                    : ""
+                )
+              : []),
+            ...(Array.isArray(assessment.impugnationPoints)
+              ? assessment.impugnationPoints.map((item) =>
+                  item && typeof item === "object" && "title" in item
+                    ? String((item as { title?: unknown }).title ?? "")
+                    : ""
+                )
+              : [])
+          ].filter(Boolean)
+        }
+      : null,
+    report: {
+      habilitacao: structured?.analise?.pontos_criticos ?? null,
+      riscos: [
+        ...(input.aiInsight?.criticalFindings ?? []),
+        ...(input.aiInsight?.criticalAlerts ?? []),
+        ...(input.finalDecision?.attentionPoints ?? [])
+      ],
+      prazos: structured?.prazos ?? null,
+      itens: assessment?.itemsSnapshot ?? null,
+      resumo:
+        input.aiInsight?.executiveSummary ??
+        input.reportSnapshot?.opportunity?.finalDecision?.summary ??
+        null,
+      enrichmentStatus
+    },
+    historicalSignals: null
+  };
 }
 
 function humanScoreTone(value: number, max: number) {
@@ -213,6 +597,14 @@ export default async function OpportunityReportPage({ params }: Params) {
     analysis.opportunityAssessment?.strategyActions,
     "analysis_stage:failed_enrichment"
   );
+  const bidIntelligence = buildBidIntelligence(
+    buildBidIntelligenceInput({
+      analysis,
+      finalDecision,
+      reportSnapshot,
+      aiInsight
+    })
+  );
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
@@ -293,6 +685,8 @@ export default async function OpportunityReportPage({ params }: Params) {
                 </p>
               ) : null}
             </div>
+
+            <BidIntelligenceCard intelligence={bidIntelligence} />
 
             <div className="grid gap-3 md:grid-cols-3">
               <div className="rounded-2xl border border-border bg-white p-4">
