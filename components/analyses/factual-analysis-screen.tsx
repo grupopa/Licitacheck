@@ -299,10 +299,10 @@ function decisionSummary(decision: DecisionLabel) {
   }
 
   if (decision === "ANALISAR") {
-    return "Decisão inconclusiva. Conferir edital antes da decisão final.";
+    return "Vale analisar com cautela. Há sinais para avaliar antes de decidir.";
   }
 
-  return "Melhor não entrar neste edital nas condições atuais.";
+  return "Não priorizar sem uma conferência final dos pontos de atenção.";
 }
 
 function formatDecisionDisplay(input: {
@@ -319,18 +319,26 @@ function formatDecisionDisplay(input: {
       normalizedSummary.includes("extracao incompleta"))
   ) {
     return {
-      label: input.hasParsedDocument ? "VALE ANALISAR" : "ANALISAR COM CALMA",
+      label: "ANALISAR COM CAUTELA",
       summary:
-        "A licitação tem sinais úteis para avançar. Confira os pontos de atenção antes de preparar a proposta."
+        "A licitação tem sinais úteis, mas alguns pontos pesam contra. Compare os riscos e as oportunidades antes de preparar a proposta."
     };
   }
 
   if (input.decision === "ANALISAR" && input.hasParsedDocument) {
     return {
-      label: "VALE ANALISAR",
+      label: "ANALISAR COM CAUTELA",
       summary: !input.summary
-        ? "A licitação tem sinais interessantes e dados suficientes para avançar com conferência dos pontos de atenção antes da proposta."
+        ? "A licitação tem sinais interessantes, mas pede uma decisão ponderada antes da proposta."
         : input.summary
+    };
+  }
+
+  if (input.decision === "DESCARTAR") {
+    return {
+      label: "NÃO PRIORIZAR",
+      summary:
+        "Os sinais atuais pesam contra a participação. Use esta recomendação como apoio e confira os pontos críticos antes de descartar de vez."
     };
   }
 

@@ -173,7 +173,7 @@ describe("procurement decision engine", () => {
     });
 
     expect(decisionResult.output.decision).toBe("ANALISAR");
-    expect(decisionResult.output.summary).toMatch(/conferência no edital|conferir edital/i);
+    expect(decisionResult.output.summary).toMatch(/balanço antes da proposta|analisar com cautela/i);
     expect(decisionResult.internal.extractionConfidence).toBeLessThan(0.65);
     expect(decisionResult.internal.missingFields).toEqual(
       expect.arrayContaining(["valor estimado", "sessão ou fim de propostas"])

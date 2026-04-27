@@ -191,8 +191,8 @@ export default async function ReportPage({ params }: Params) {
                   {finalDecision?.decision === "PARTICIPAR"
                     ? "Cenário favorável"
                     : finalDecision?.decision === "ANALISAR"
-                      ? "Conferir edital"
-                      : "Não parece bom agora"}
+                      ? "Analisar com cautela"
+                      : "Não priorizar sem revisão"}
                 </p>
               </div>
             </div>
