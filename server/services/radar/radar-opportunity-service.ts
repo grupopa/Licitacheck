@@ -3619,8 +3619,8 @@ async function processRadarImportDocumentsInBackground(input: {
       userId: input.userId,
       type: "ANALYSIS_UPDATED",
       title: "Analise do edital concluida",
-      message: "A leitura do edital terminou. Clique para abrir a analise completa no pipeline.",
-      linkUrl: `/opportunities/${input.analysisId}`,
+      message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
+      linkUrl: `/opportunities/${input.analysisId}/report`,
       metadata: {
         popup: "analysis-ready",
         analysisId: input.analysisId,

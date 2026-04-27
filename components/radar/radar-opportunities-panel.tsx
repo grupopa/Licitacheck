@@ -2075,11 +2075,13 @@ export function RadarOpportunitiesPanel() {
                           <Link
                             href={
                               pipelineState.status === "ANALYZED" && pipelineState.analysisId
-                                ? (`/opportunities/${pipelineState.analysisId}` as Route)
+                                ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
                                 : detailHref
                             }
                           >
-                            Ver análise
+                            {pipelineState.status === "ANALYZED" && pipelineState.analysisId
+                              ? "Relatório completo"
+                              : "Ver detalhes"}
                           </Link>
                         </Button>
                         <AnalysisActionButton
@@ -2811,11 +2813,13 @@ export function RadarOpportunitiesPanel() {
                       <Link
                         href={
                           pipelineState.status === "ANALYZED" && pipelineState.analysisId
-                            ? (`/opportunities/${pipelineState.analysisId}` as Route)
+                            ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
                             : detailHref
                         }
                       >
-                        Ver análise
+                        {pipelineState.status === "ANALYZED" && pipelineState.analysisId
+                          ? "Relatório completo"
+                          : "Ver detalhes"}
                       </Link>
                     </Button>
                     <AnalysisActionButton
