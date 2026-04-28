@@ -7,8 +7,8 @@ import { DatabaseUnavailableState } from "@/components/shared/database-unavailab
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
-import { formatDateTime } from "@/lib/format";
 import { buildOpportunityHeaderTitle } from "@/lib/opportunity-display";
+import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser } from "@/server/auth/session";
 import {
   getAnalysisDetail,
@@ -58,6 +58,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
 
   const analysis = serializeAnalysisDetail(detail);
   const opportunity = analysis.opportunityAssessment;
+  const displaySessionDate = resolveOpportunityDisplaySessionDate(analysis);
   const diagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
   const documentPreparationState = diagnostic?.documentPreparationState ?? null;
   const documentUnavailableMessage =
@@ -81,7 +82,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
           procurementObject: opportunity?.procurementObject,
           agency: analysis.agency
         })}
-        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${formatDateTime(analysis.sessionDate)}`}
+        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <Button asChild variant="outline" className="border-[#E5E7EB]">
             <Link href="/opportunities" className="gap-2">

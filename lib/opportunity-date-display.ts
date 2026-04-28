@@ -1,4 +1,4 @@
-import { formatDateTime } from "@/lib/format";
+import { formatOfficialSessionDateTime } from "@/lib/format";
 import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -15,17 +15,7 @@ function formatOfficialDateTime(value: string | null | undefined) {
     return null;
   }
 
-  const br = value.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s*(?:às|as)\s*(\d{2}):(\d{2}))?/i);
-  if (br) {
-    return br[4] && br[5] ? `${br[1]}/${br[2]}/${br[3]} às ${br[4]}:${br[5]}` : `${br[1]}/${br[2]}/${br[3]}`;
-  }
-
-  const iso = value.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
-  if (iso) {
-    return iso[4] && iso[5] ? `${iso[3]}/${iso[2]}/${iso[1]} às ${iso[4]}:${iso[5]}` : `${iso[3]}/${iso[2]}/${iso[1]}`;
-  }
-
-  return value;
+  return formatOfficialSessionDateTime(value);
 }
 
 function readOfficialDateFromSourceReferences(value: unknown) {
@@ -52,17 +42,32 @@ function readOfficialDateFromSourceReferences(value: unknown) {
   return null;
 }
 
+function readStructuredDateFromGeneratedReports(value: unknown) {
+  if (!Array.isArray(value)) {
+    return null;
+  }
+
+  const firstReport = asRecord(value[0]);
+  const snapshotStructured = readAiInsightFromSnapshot(firstReport?.contentSnapshot)?.structuredAnalysis;
+  if (snapshotStructured?.prazos.data_sessao || snapshotStructured?.prazos.data_fim_propostas) {
+    return snapshotStructured.prazos.data_sessao ?? snapshotStructured.prazos.data_fim_propostas ?? null;
+  }
+
+  const aiInsight = asRecord(firstReport?.aiInsight);
+  const structuredAnalysis = asRecord(aiInsight?.structuredAnalysis);
+  const prazos = asRecord(structuredAnalysis?.prazos);
+
+  return readString(prazos, "data_sessao") ?? readString(prazos, "data_fim_propostas");
+}
+
 export function resolveOpportunityDisplaySessionDate(input: {
   sessionDate: Date | string;
   sourceReferences?: unknown;
-  generatedReports?: Array<{ contentSnapshot?: unknown }>;
+  generatedReports?: unknown;
 }) {
-  const structured = readAiInsightFromSnapshot(input.generatedReports?.[0]?.contentSnapshot)?.structuredAnalysis;
-
   return (
-    structured?.prazos.data_sessao ??
-    structured?.prazos.data_fim_propostas ??
+    readStructuredDateFromGeneratedReports(input.generatedReports) ??
     readOfficialDateFromSourceReferences(input.sourceReferences) ??
-    formatDateTime(input.sessionDate)
+    formatOfficialSessionDateTime(input.sessionDate)
   );
 }

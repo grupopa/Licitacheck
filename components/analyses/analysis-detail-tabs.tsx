@@ -13,7 +13,7 @@ import { SourceModeBadge } from "@/components/shared/source-mode-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
 import { getPublicSourceConfig } from "@/lib/public-source";
 import type { AnalysisDetailView } from "@/types/view-models";
 
@@ -41,7 +41,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     }
 
     const proposalDeadline = parsedFieldValue("proposal_deadline");
-    return proposalDeadline !== "Não encontrado" ? proposalDeadline : formatDateTime(analysis.sessionDate);
+    return proposalDeadline !== "Não encontrado" ? proposalDeadline : formatOfficialSessionDateTime(analysis.sessionDate);
   };
 
   const complianceCounts = analysis.extractedRequirements.reduce(

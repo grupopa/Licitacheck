@@ -31,7 +31,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { useViewportLayout } from "@/components/opportunities/use-viewport-layout";
-import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import { formatCurrencyBRL } from "@/lib/format";
 import {
   resolveDecisionLabel,
   sanitizeOpportunityDisplayName,
@@ -1812,7 +1812,7 @@ function resolveTimeline(
 ) {
   const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis;
   const proposalEnd = structured?.prazos.data_fim_propostas ?? null;
-  const session = structured?.prazos.data_sessao ?? proposalEnd ?? formatDateTime(selectedItem.sessionDate);
+  const session = structured?.prazos.data_sessao ?? proposalEnd ?? selectedItem.displaySessionDate;
 
   return [
     {

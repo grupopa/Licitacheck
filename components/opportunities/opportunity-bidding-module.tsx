@@ -7,7 +7,7 @@ import { ArrowRight } from "lucide-react";
 
 import { OpportunityBidStrategyPanel } from "@/components/opportunities/opportunity-bid-strategy-panel";
 import { Button } from "@/components/ui/button";
-import { formatDateTime } from "@/lib/format";
+import { formatOfficialSessionDateTime } from "@/lib/format";
 
 type BiddingOpportunityOption = {
   id: string;
@@ -60,7 +60,7 @@ export function OpportunityBiddingModule({
             </select>
             {selectedOpportunity ? (
               <p className="text-sm text-[#475467] dark:text-[#94A3B8]">
-                {selectedOpportunity.agency} | Sessao {formatDateTime(selectedOpportunity.sessionDate)}
+                {selectedOpportunity.agency} | Sessao {formatOfficialSessionDateTime(selectedOpportunity.sessionDate)}
               </p>
             ) : null}
           </div>

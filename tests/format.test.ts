@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
 
 describe("format helpers", () => {
   it("renders PNCP timestamps in Brasilia time", () => {
@@ -10,5 +10,11 @@ describe("format helpers", () => {
 
   it("renders date-only values in Brasilia time", () => {
     expect(formatDate("2026-04-07T03:00:00.000Z")).toBe("07/04/2026");
+  });
+
+  it("preserves official edital session wall-clock time", () => {
+    expect(formatOfficialSessionDateTime("2026-05-08T08:30:00.000Z")).toBe("08/05/2026 às 08:30");
+    expect(formatOfficialSessionDateTime(new Date("2026-05-08T08:30:00.000Z"))).toBe("08/05/2026 às 08:30");
+    expect(formatOfficialSessionDateTime("08/05/2026 às 08:30")).toBe("08/05/2026 às 08:30");
   });
 });
