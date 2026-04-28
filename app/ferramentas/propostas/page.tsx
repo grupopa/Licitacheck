@@ -19,15 +19,20 @@ export default async function ProposalToolPage() {
   const opportunityOptions = analyses.map((analysis) => ({
     analysisId: analysis.id,
     caseName: analysis.caseName,
-    agency: analysis.agency
+    agency: analysis.agency,
+    editalNumber: analysis.editalNumber,
+    sessionDate: analysis.sessionDate.toISOString(),
+    procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
+    estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
+    items: readOpportunityItems(analysis.opportunityAssessment?.itemsSnapshot)
   }));
 
   return (
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Ferramentas"
-        title="Modelo de proposta automatica"
-        description="Ambiente dedicado para gerar proposta comercial sem competir com outros blocos da suite."
+        title="Editor de propostas"
+        description="Ambiente dedicado para revisar e editar os campos comerciais da proposta por licitacao."
         actions={
           <Button
             asChild
@@ -49,6 +54,35 @@ export default async function ProposalToolPage() {
       )}
     </WorkspacePage>
   );
+}
+
+function readOpportunityItems(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item, index) => {
+      const record = item as Record<string, unknown>;
+      const itemLabel =
+        typeof record.itemLabel === "string" && record.itemLabel.trim()
+          ? record.itemLabel
+          : `Item ${index + 1}`;
+      const itemDescription =
+        typeof record.itemDescription === "string" && record.itemDescription.trim()
+          ? record.itemDescription
+          : itemLabel;
+
+      return {
+        id: `${typeof record.itemCode === "string" ? record.itemCode : "item"}-${index}`,
+        label: itemLabel,
+        description: itemDescription,
+        quantity: typeof record.quantity === "number" ? record.quantity : null,
+        unit: typeof record.unit === "string" ? record.unit : null,
+        suggestedUnitPriceCents: null
+      };
+    });
 }
 
 function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {

@@ -2,7 +2,11 @@ import type { Route } from "next";
 import Link from "next/link";
 import { ArrowLeft, Lock } from "lucide-react";
 
-import { ToolPricingCalculator } from "@/components/opportunities/tool-pricing-calculator";
+import {
+  ToolPricingCalculator,
+  type PricingInsightOption,
+  type PricingReferenceItem
+} from "@/components/opportunities/tool-pricing-calculator";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
@@ -25,7 +29,15 @@ export default async function PricingToolPage({
     analysisId: analysis.id,
     caseName: analysis.caseName,
     agency: analysis.agency,
-    estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null
+    editalNumber: analysis.editalNumber,
+    sessionDate: analysis.sessionDate.toISOString(),
+    procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
+    estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
+    pricingPositioningSummary: analysis.opportunityAssessment?.pricingPositioningSummary ?? null,
+    marketSourceSummary: analysis.opportunityAssessment?.marketSourceSummary ?? null,
+    commercialRecommendation: analysis.opportunityAssessment?.commercialRecommendation ?? null,
+    items: readOpportunityItems(analysis.opportunityAssessment?.itemsSnapshot),
+    pricingInsights: readPricingInsights(analysis.opportunityAssessment?.pricingInsights)
   }));
 
   return (
@@ -33,7 +45,7 @@ export default async function PricingToolPage({
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Precificacao automatica"
-        description="Modulo dedicado para montar preco com margem protegida e referencia comercial."
+        description="Modulo dedicado para transformar sinais do Radar e da analise em preco defendivel."
         actions={
           <Button
             asChild
@@ -58,6 +70,93 @@ export default async function PricingToolPage({
       )}
     </WorkspacePage>
   );
+}
+
+function readStringArray(value: unknown) {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function readOpportunityItems(value: unknown): PricingReferenceItem[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item, index) => {
+      const record = item as Record<string, unknown>;
+      const itemLabel =
+        typeof record.itemLabel === "string" && record.itemLabel.trim()
+          ? record.itemLabel
+          : `Item ${index + 1}`;
+      const itemDescription =
+        typeof record.itemDescription === "string" && record.itemDescription.trim()
+          ? record.itemDescription
+          : itemLabel;
+
+      return {
+        id: `${typeof record.itemCode === "string" ? record.itemCode : "item"}-${index}`,
+        label: itemLabel,
+        description: itemDescription,
+        quantity: typeof record.quantity === "number" ? record.quantity : null,
+        unit: typeof record.unit === "string" ? record.unit : null
+      };
+    });
+}
+
+function readPricingInsights(value: unknown): PricingInsightOption[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item, index) => {
+      const record = item as Record<string, unknown>;
+      const competitionLevel =
+        record.competitionLevel === "LOW" ||
+        record.competitionLevel === "MEDIUM" ||
+        record.competitionLevel === "HIGH" ||
+        record.competitionLevel === "MANUAL_REVIEW"
+          ? record.competitionLevel
+          : "MANUAL_REVIEW";
+      const source = record.source === "pncp_api" ? "pncp_api" : "mock_catalog";
+
+      return {
+        id: `${typeof record.familyKey === "string" ? record.familyKey : "insight"}-${index}`,
+        itemTitle: typeof record.itemTitle === "string" ? record.itemTitle : `Referencia ${index + 1}`,
+        familyLabel:
+          typeof record.familyLabel === "string"
+            ? record.familyLabel
+            : "Referencia manual necessaria",
+        competitionLevel,
+        averageUnitPriceCents:
+          typeof record.averageUnitPriceCents === "number" ? record.averageUnitPriceCents : null,
+        priceRangeMinCents:
+          typeof record.priceRangeMinCents === "number" ? record.priceRangeMinCents : null,
+        priceRangeMaxCents:
+          typeof record.priceRangeMaxCents === "number" ? record.priceRangeMaxCents : null,
+        estimatedTotalPriceCents:
+          typeof record.estimatedTotalPriceCents === "number"
+            ? record.estimatedTotalPriceCents
+            : null,
+        referenceCount: typeof record.referenceCount === "number" ? record.referenceCount : 0,
+        homologatedReferenceCount:
+          typeof record.homologatedReferenceCount === "number"
+            ? record.homologatedReferenceCount
+            : 0,
+        ataReferenceCount:
+          typeof record.ataReferenceCount === "number" ? record.ataReferenceCount : 0,
+        contractReferenceCount:
+          typeof record.contractReferenceCount === "number" ? record.contractReferenceCount : 0,
+        recentReferences: readStringArray(record.recentReferences),
+        summary: typeof record.summary === "string" ? record.summary : "",
+        confidence: typeof record.confidence === "number" ? record.confidence : 0,
+        source
+      };
+    });
 }
 
 function LockedToolState({ requiredPlanLabel }: { requiredPlanLabel: string }) {

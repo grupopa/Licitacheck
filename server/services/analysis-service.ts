@@ -871,9 +871,14 @@ export async function listOpportunityAnalyses(userId: string) {
       opportunityAssessment: {
         select: {
           procurementObject: true,
+          commercialRecommendation: true,
+          pricingPositioningSummary: true,
+          marketSourceSummary: true,
           commercialScore: true,
           estimatedTotalValueCents: true,
-          executiveStatus: true
+          executiveStatus: true,
+          itemsSnapshot: true,
+          pricingInsights: true
         }
       }
     }
