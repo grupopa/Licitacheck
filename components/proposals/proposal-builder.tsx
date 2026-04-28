@@ -1,0 +1,838 @@
+"use client";
+
+import Link from "next/link";
+import type { MutableRefObject } from "react";
+import { useMemo, useRef, useState } from "react";
+import type { Route } from "next";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  Check,
+  Copy,
+  Download,
+  FileDown,
+  FileText,
+  Lightbulb,
+  Loader2,
+  Lock,
+  Pencil,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+  Upload
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+
+type Profile = {
+  id?: string;
+  legalName: string;
+  cnpj: string;
+  address: string;
+  phone: string;
+  email: string;
+  responsibleName: string;
+  bankDetails?: string | null;
+  defaultValidity: string;
+  defaultDeliveryDeadline: string;
+  defaultWarranty: string;
+  defaultPaymentTerms: string;
+  logoUrl?: string | null;
+};
+
+type SourceItem = {
+  id: string;
+  itemNumber: string | null;
+  description: string;
+  unit: string | null;
+  quantity: number | null;
+  referenceUnitPriceCents: number | null;
+  referenceTotalPriceCents: number | null;
+  catser?: string | null;
+};
+
+type Proposal = {
+  id: string;
+  proposalNumber: string;
+  status: "DRAFT" | "GENERATED" | "SENT";
+  variantName?: string | null;
+  baseProposalId?: string | null;
+  strategyNotes?: string | null;
+  editalCompatibilityMode?: boolean;
+  validity: string;
+  deliveryDeadline: string;
+  warranty: string;
+  paymentTerms: string;
+  observations?: string | null;
+  totalValue: number;
+  pdfUrl?: string | null;
+  items: ProposalItem[];
+};
+
+type ProposalItem = {
+  id?: string;
+  sourceItemId?: string | null;
+  itemNumber?: string | null;
+  description: string;
+  originalDescription?: string | null;
+  unit?: string | null;
+  quantity: number;
+  brand?: string | null;
+  model?: string | null;
+  unitPrice: number;
+  totalPrice: number;
+  technicalNotes?: string | null;
+  technicalComplement?: string | null;
+  isService?: boolean;
+};
+
+type Suggestion = {
+  sourceItemId: string;
+  proposalNumber: string;
+  brand?: string | null;
+  model?: string | null;
+  unitPrice?: number | null;
+  description?: string | null;
+};
+
+type Workspace = {
+  profile: Profile | null;
+  proposal: Proposal | null;
+  opportunity: {
+    id: string;
+    caseName: string;
+    agency: string;
+    editalNumber: string;
+    sessionDate: string;
+    opportunityAssessment?: { procurementObject?: string | null } | null;
+  };
+  sourceItems: SourceItem[];
+  suggestions?: {
+    itemSuggestions?: Suggestion[];
+    lastConditions?: {
+      validity: string;
+      warranty: string;
+      paymentTerms: string;
+      deliveryDeadline: string;
+    } | null;
+  };
+};
+
+type StepId = "empresa" | "itens" | "condicoes" | "previa" | "pdf";
+type Conditions = {
+  validity: string;
+  deliveryDeadline: string;
+  warranty: string;
+  paymentTerms: string;
+  observations: string;
+};
+
+type ValidationGroups = {
+  company: string[];
+  items: string[];
+  conditions: string[];
+  values: string[];
+};
+
+const STEPS: Array<{ id: StepId; label: string }> = [
+  { id: "empresa", label: "Empresa" },
+  { id: "itens", label: "Itens" },
+  { id: "condicoes", label: "Condições" },
+  { id: "previa", label: "Prévia" },
+  { id: "pdf", label: "PDF" }
+];
+
+const EMPTY_PROFILE: Profile = {
+  legalName: "",
+  cnpj: "",
+  address: "",
+  phone: "",
+  email: "",
+  responsibleName: "",
+  bankDetails: "",
+  defaultValidity: "60 dias",
+  defaultDeliveryDeadline: "Conforme edital",
+  defaultWarranty: "Conforme edital e legislação aplicável",
+  defaultPaymentTerms: "Conforme condições previstas no edital",
+  logoUrl: ""
+};
+
+const VARIANT_OPTIONS = ["Agressiva", "Segura", "Marca alternativa", "Personalizada"];
+
+export function ProposalBuilder({ initialData, opportunityId }: { initialData: Workspace; opportunityId: string }) {
+  const [profile, setProfile] = useState<Profile>(initialData.profile ?? EMPTY_PROFILE);
+  const [profileSaved, setProfileSaved] = useState(Boolean(initialData.profile));
+  const [proposalId, setProposalId] = useState(initialData.proposal?.id ?? null);
+  const [proposalNumber, setProposalNumber] = useState(initialData.proposal?.proposalNumber ?? null);
+  const [pdfReady, setPdfReady] = useState(Boolean(initialData.proposal?.pdfUrl));
+  const [step, setStep] = useState<StepId>(initialData.profile ? "itens" : "empresa");
+  const [variantName, setVariantName] = useState(initialData.proposal?.variantName ?? "Segura");
+  const [strategyNotes, setStrategyNotes] = useState(initialData.proposal?.strategyNotes ?? "");
+  const [editalCompatibilityMode, setEditalCompatibilityMode] = useState(Boolean(initialData.proposal?.editalCompatibilityMode));
+  const [duplicateVariantName, setDuplicateVariantName] = useState("Agressiva");
+  const [items, setItems] = useState<ProposalItem[]>(() => buildInitialItems(initialData));
+  const [conditions, setConditions] = useState<Conditions>({
+    validity: initialData.proposal?.validity ?? initialData.suggestions?.lastConditions?.validity ?? profile.defaultValidity,
+    deliveryDeadline: initialData.proposal?.deliveryDeadline ?? initialData.suggestions?.lastConditions?.deliveryDeadline ?? profile.defaultDeliveryDeadline,
+    warranty: initialData.proposal?.warranty ?? initialData.suggestions?.lastConditions?.warranty ?? profile.defaultWarranty,
+    paymentTerms: initialData.proposal?.paymentTerms ?? initialData.suggestions?.lastConditions?.paymentTerms ?? profile.defaultPaymentTerms,
+    observations: initialData.proposal?.observations ?? ""
+  });
+  const [saving, setSaving] = useState<"profile" | "draft" | "pdf" | "duplicate" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const totalValue = useMemo(() => computeTotalValue(items), [items]);
+  const intelligence = useMemo(() => computePricingIntelligence(items), [items]);
+  const validation = useMemo(
+    () => validateProposal({ profile: profileSaved ? profile : null, items, conditions, totalValue }),
+    [conditions, items, profile, profileSaved, totalValue]
+  );
+  const isReady = Object.values(validation).every((group) => group.length === 0);
+  const downloadHref = proposalId ? (`/api/proposals/download/${proposalId}` as Route) : null;
+  const opportunityObject = initialData.opportunity.opportunityAssessment?.procurementObject ?? initialData.opportunity.caseName;
+
+  const saveProfile = async () => {
+    setSaving("profile");
+    setMessage(null);
+    try {
+      const response = await fetch("/api/proposals/profile", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(profile)
+      });
+      const payload = await readJson(response);
+      setProfile(payload.profile);
+      setProfileSaved(true);
+      setStep("itens");
+      setMessage("Dados da empresa salvos.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao salvar empresa.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const saveDraft = async () => {
+    setSaving("draft");
+    setMessage(null);
+    try {
+      const proposal = await persistProposal("PUT");
+      adoptProposal(proposal);
+      setMessage("Rascunho salvo.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao salvar rascunho.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const generatePdf = async () => {
+    if (!isReady) {
+      setStep("previa");
+      setMessage("A proposta ainda não pode ser gerada.");
+      return;
+    }
+
+    setSaving("pdf");
+    setMessage(null);
+    try {
+      const proposal = await persistProposal("POST");
+      adoptProposal(proposal);
+      setPdfReady(true);
+      setStep("pdf");
+      setMessage("PDF gerado e vinculado à oportunidade.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao gerar PDF.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const duplicateProposal = async () => {
+    setSaving("duplicate");
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/opportunities/${opportunityId}/proposal/duplicate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          proposalId,
+          variantName: duplicateVariantName,
+          strategyNotes,
+          draft: buildProposalPayload(proposalId, conditions, items, variantName, strategyNotes, editalCompatibilityMode)
+        })
+      });
+      const payload = await readJson(response);
+      adoptProposal(payload.proposal as Proposal);
+      setVariantName(payload.proposal.variantName ?? duplicateVariantName);
+      setPdfReady(false);
+      setMessage("Versão duplicada como rascunho.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao duplicar proposta.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const persistProposal = async (method: "PUT" | "POST") => {
+    const endpoint = method === "PUT" ? `/api/opportunities/${opportunityId}/proposal` : `/api/opportunities/${opportunityId}/proposal/generate`;
+    const response = await fetch(endpoint, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(buildProposalPayload(proposalId, conditions, items, variantName, strategyNotes, editalCompatibilityMode))
+    });
+    const payload = await readJson(response);
+    return payload.proposal as Proposal;
+  };
+
+  const adoptProposal = (proposal: Proposal) => {
+    setProposalId(proposal.id);
+    setProposalNumber(proposal.proposalNumber);
+    setPdfReady(Boolean(proposal.pdfUrl));
+  };
+
+  return (
+    <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-slate-100 sm:px-6">
+      <div className="mx-auto max-w-[1500px] space-y-5">
+        <Header
+          opportunity={initialData.opportunity}
+          saving={saving}
+          onEditCompany={() => setStep("empresa")}
+          onSaveDraft={saveDraft}
+          onGeneratePdf={generatePdf}
+        />
+
+        <nav className="grid gap-2 rounded-2xl border border-white/10 bg-[#0B1220] p-2 sm:grid-cols-5">
+          {STEPS.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setStep(item.id)}
+              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-white" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs">{index + 1}</span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-200">{message}</div> : null}
+
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
+          <main className="min-w-0">
+            {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} /> : null}
+            {step === "itens" ? <ItemsStep items={items} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
+            {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
+            {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
+            {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} /> : null}
+          </main>
+
+          <aside className="min-w-0 space-y-4">
+            <StrategySummary proposalNumber={proposalNumber} variantName={variantName} profileSaved={profileSaved} pdfReady={pdfReady} itemCount={items.length} totalValue={totalValue} />
+            <ReadinessPanel validation={validation} />
+            <PricingIntelligencePanel intelligence={intelligence} />
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
+  return (
+    <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <Link href="/opportunities" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
+          <ArrowLeft className="h-4 w-4" />
+          Voltar ao Kanban
+        </Link>
+        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
+        <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
+          {opportunity.agency} | Edital {opportunity.editalNumber} | Sessão {formatDateTime(opportunity.sessionDate)}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+          <Pencil className="mr-2 h-4 w-4" />
+          Editar dados da empresa
+        </Button>
+        <Button type="button" disabled={saving === "draft"} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-white hover:bg-slate-600">
+          {saving === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+          Salvar como rascunho
+        </Button>
+        <Button type="button" disabled={saving === "pdf"} onClick={onGeneratePdf} className="h-10 rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+          {saving === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+          Gerar PDF
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, onSave }: { profile: Profile; saving: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onSave: () => void }) {
+  const setField = (field: keyof Profile, value: string) => onChange({ ...profile, [field]: value });
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Empresa</p>
+          <h2 className="mt-2 text-xl font-semibold text-white">Dados para propostas</h2>
+        </div>
+        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+          <Upload className="mr-2 h-4 w-4" />
+          Logo
+        </Button>
+      </div>
+      <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => onLogoUpload(String(reader.result ?? ""));
+        reader.readAsDataURL(file);
+      }} />
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <Field label="Razão social" value={profile.legalName} onChange={(value) => setField("legalName", value)} />
+        <Field label="CNPJ" value={profile.cnpj} onChange={(value) => setField("cnpj", value)} />
+        <Field label="Endereço" value={profile.address} onChange={(value) => setField("address", value)} wide />
+        <Field label="Telefone" value={profile.phone} onChange={(value) => setField("phone", value)} />
+        <Field label="E-mail" value={profile.email} onChange={(value) => setField("email", value)} />
+        <Field label="Responsável" value={profile.responsibleName} onChange={(value) => setField("responsibleName", value)} />
+        <Field label="Validade padrão" value={profile.defaultValidity} onChange={(value) => setField("defaultValidity", value)} />
+        <Field label="Prazo de entrega padrão" value={profile.defaultDeliveryDeadline} onChange={(value) => setField("defaultDeliveryDeadline", value)} />
+        <Field label="Garantia padrão" value={profile.defaultWarranty} onChange={(value) => setField("defaultWarranty", value)} />
+        <Field label="Condições de pagamento padrão" value={profile.defaultPaymentTerms} onChange={(value) => setField("defaultPaymentTerms", value)} />
+        <Field label="Dados bancários" value={profile.bankDetails ?? ""} onChange={(value) => setField("bankDetails", value)} wide textarea />
+      </div>
+      <div className="mt-5 flex justify-end">
+        <Button type="button" disabled={saving} onClick={onSave} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+          {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+          Salvar empresa
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+function ItemsStep({ items, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
+  const updateItem = (index: number, patch: Partial<ProposalItem>) => {
+    onChange(items.map((item, itemIndex) => {
+      if (itemIndex !== index) return item;
+      const next = { ...item, ...patch };
+      return { ...next, totalPrice: computeTotal(next.quantity, next.unitPrice) };
+    }));
+  };
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Itens</p>
+          <h2 className="mt-2 text-xl font-semibold text-white">Itens, marcas e preços</h2>
+        </div>
+        <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+          <Plus className="mr-2 h-4 w-4" />
+          Adicionar item
+        </Button>
+      </div>
+      {editalCompatibilityMode ? (
+        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm leading-6 text-blue-100">
+          A descrição do edital será preservada para reduzir risco de divergência na proposta.
+        </div>
+      ) : null}
+      {items.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">Nenhum item extraído. Adicione manualmente os itens da proposta.</div> : null}
+      {items.map((item, index) => {
+        const suggestion = suggestions.find((candidate) => candidate.sourceItemId === item.sourceItemId);
+        const participation = computeTotalValue(items) > 0 ? Math.round((computeTotal(item.quantity, item.unitPrice) / computeTotalValue(items)) * 100) : 0;
+        return (
+          <div key={`${item.sourceItemId ?? "manual"}-${index}`} className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs text-slate-400">
+                <span className="rounded-full bg-white/10 px-2 py-1">Participação {participation}%</span>
+                {item.isService ? <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-200">Serviço</span> : <span className="rounded-full bg-blue-500/15 px-2 py-1 text-blue-200">Produto</span>}
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+                <input type="checkbox" checked={Boolean(item.isService)} onChange={(event) => updateItem(index, { isService: event.target.checked })} />
+                Item de serviço
+              </label>
+            </div>
+            {suggestion ? <SuggestionBox suggestion={suggestion} onApply={() => updateItem(index, { brand: suggestion.brand ?? "", model: suggestion.model ?? "", unitPrice: suggestion.unitPrice ?? item.unitPrice })} /> : null}
+            <div className="grid gap-3 md:grid-cols-[82px_minmax(0,1fr)_80px_95px_120px_120px_120px_120px_44px]">
+              <Field label="Item" value={item.itemNumber ?? ""} onChange={(value) => updateItem(index, { itemNumber: value })} />
+              <Field label={editalCompatibilityMode ? "Descrição protegida" : "Descrição / serviço"} value={editalCompatibilityMode ? item.originalDescription || item.description : item.description} onChange={(value) => updateItem(index, { description: value, originalDescription: item.originalDescription || value })} disabled={editalCompatibilityMode && Boolean(item.originalDescription || item.description)} icon={editalCompatibilityMode ? Lock : undefined} />
+              <Field label="Un." value={item.unit ?? ""} onChange={(value) => updateItem(index, { unit: value })} />
+              <NumberField label="Qtd." value={item.quantity} onChange={(value) => updateItem(index, { quantity: value })} />
+              <Field label="Marca" value={item.brand ?? ""} onChange={(value) => updateItem(index, { brand: value })} />
+              <Field label="Modelo" value={item.model ?? ""} onChange={(value) => updateItem(index, { model: value })} />
+              <MoneyField label="Unitário" value={item.unitPrice} onChange={(value) => updateItem(index, { unitPrice: value })} />
+              <div>
+                <p className="mb-2 text-xs font-semibold text-slate-400">Total</p>
+                <div className="flex h-10 items-center rounded-xl border border-white/10 bg-black/20 px-3 text-sm font-semibold text-white">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</div>
+              </div>
+              <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-rose-500/10 hover:text-rose-200" aria-label="Remover item">
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <Field label="Adicionar complemento técnico" value={item.technicalComplement ?? ""} onChange={(value) => updateItem(index, { technicalComplement: value })} textarea />
+              <Field label="Notas internas/técnicas" value={item.technicalNotes ?? ""} onChange={(value) => updateItem(index, { technicalNotes: value })} textarea />
+            </div>
+            <ItemAlerts item={item} participation={participation} />
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function SuggestionBox({ suggestion, onApply }: { suggestion: Suggestion; onApply: () => void }) {
+  return (
+    <div className="mb-3 rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-sm text-emerald-50">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-semibold">Sugestão baseada em proposta anterior</p>
+          <p className="mt-1 text-xs text-emerald-100/80">
+            {suggestion.proposalNumber} | Marca: {suggestion.brand ?? "-"} | Modelo: {suggestion.model ?? "-"} | Unitário: {formatCurrencyBRL(suggestion.unitPrice ?? 0)}
+          </p>
+        </div>
+        <Button type="button" onClick={onApply} className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500">Aplicar sugestão</Button>
+      </div>
+    </div>
+  );
+}
+
+function ConditionsStep(props: {
+  conditions: Conditions;
+  onChange: (conditions: Conditions) => void;
+  variantName: string;
+  strategyNotes: string;
+  duplicateVariantName: string;
+  editalCompatibilityMode: boolean;
+  savingDuplicate: boolean;
+  onVariantChange: (value: string) => void;
+  onStrategyNotesChange: (value: string) => void;
+  onDuplicateVariantChange: (value: string) => void;
+  onDuplicate: () => void;
+  onCompatibilityChange: (value: boolean) => void;
+}) {
+  const setField = (field: keyof Conditions, value: string) => props.onChange({ ...props.conditions, [field]: value });
+  return (
+    <section className="space-y-4">
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Estratégia da proposta</p>
+        <h2 className="mt-2 text-xl font-semibold text-white">Versões e posicionamento</h2>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <label>
+            <span className="mb-2 block text-xs font-semibold text-slate-400">Nome da versão</span>
+            <select value={props.variantName} onChange={(event) => props.onVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-[#0B1220]">{option}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="mb-2 block text-xs font-semibold text-slate-400">Duplicar como</span>
+            <select value={props.duplicateVariantName} onChange={(event) => props.onDuplicateVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+              {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-[#0B1220]">{option}</option>)}
+            </select>
+          </label>
+          <Field label="Observações estratégicas" value={props.strategyNotes} onChange={props.onStrategyNotesChange} wide textarea placeholder="Ex.: Versão segura com margem preservada." />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
+          <label className="flex items-center gap-3 text-sm font-semibold text-white">
+            <input type="checkbox" checked={props.editalCompatibilityMode} onChange={(event) => props.onCompatibilityChange(event.target.checked)} />
+            Usar descrição conforme edital
+          </label>
+          <Button type="button" disabled={props.savingDuplicate} onClick={props.onDuplicate} className="rounded-xl bg-slate-700 text-white hover:bg-slate-600">
+            {props.savingDuplicate ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />}
+            Duplicar proposta
+          </Button>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Condições comerciais</p>
+        <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <Field label="Validade" value={props.conditions.validity} onChange={(value) => setField("validity", value)} />
+          <Field label="Prazo de entrega" value={props.conditions.deliveryDeadline} onChange={(value) => setField("deliveryDeadline", value)} />
+          <Field label="Garantia" value={props.conditions.warranty} onChange={(value) => setField("warranty", value)} />
+          <Field label="Pagamento" value={props.conditions.paymentTerms} onChange={(value) => setField("paymentTerms", value)} />
+          <Field label="Observações públicas" value={props.conditions.observations} onChange={(value) => setField("observations", value)} wide textarea />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PreviewStep(props: { profile: Profile; opportunityObject: string; opportunity: Workspace["opportunity"]; proposalNumber: string | null; variantName: string; conditions: Conditions; items: ProposalItem[]; totalValue: number; validation: ValidationGroups; editalCompatibilityMode: boolean }) {
+  return (
+    <section className="space-y-4">
+      <ReadinessPanel validation={props.validation} />
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
+        <div className="rounded-xl bg-white p-6 text-slate-950">
+          <div className="flex items-start justify-between gap-5 border-b border-slate-200 pb-5">
+            <div className="flex items-start gap-4">
+              {props.profile.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={props.profile.logoUrl} alt="" className="h-14 w-24 rounded object-contain" />
+              ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-slate-100 text-slate-400"><Building2 className="h-6 w-6" /></div>}
+              <div>
+                <h2 className="text-lg font-bold">{props.profile.legalName || "Empresa"}</h2>
+                <p className="mt-1 text-sm text-slate-600">{props.profile.cnpj}</p>
+                <p className="text-sm text-slate-600">{props.profile.address}</p>
+              </div>
+            </div>
+            <div className="text-right text-sm text-slate-600">
+              <p className="font-semibold text-slate-900">{props.proposalNumber ?? "Rascunho"}</p>
+              <p>{props.variantName}</p>
+            </div>
+          </div>
+          <h1 className="mt-6 text-xl font-bold">Proposta comercial</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-700">Edital {props.opportunity.editalNumber} | {props.opportunity.agency}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-700">{props.opportunityObject}</p>
+          <div className="mt-5 overflow-x-auto">
+            <table className="w-full min-w-[820px] border-collapse text-sm">
+              <thead><tr className="bg-slate-900 text-left text-white">{["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+              <tbody>
+                {props.items.map((item, index) => (
+                  <tr key={index} className="border-b border-slate-200 align-top">
+                    <td className="px-3 py-2">{item.itemNumber}</td>
+                    <td className="px-3 py-2">
+                      <p>{props.editalCompatibilityMode ? item.originalDescription || item.description : item.description}</p>
+                      {item.technicalComplement ? <p className="mt-1 text-xs text-slate-500">{item.technicalComplement}</p> : null}
+                    </td>
+                    <td className="px-3 py-2">{item.quantity}</td>
+                    <td className="px-3 py-2">{item.unit}</td>
+                    <td className="px-3 py-2">{item.brand || "-"}</td>
+                    <td className="px-3 py-2">{item.model || "-"}</td>
+                    <td className="px-3 py-2">{formatCurrencyBRL(item.unitPrice)}</td>
+                    <td className="px-3 py-2 font-semibold">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-5 text-right text-xl font-bold">{formatCurrencyBRL(props.totalValue)}</div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, onGenerate }: { proposalNumber: string | null; pdfReady: boolean; downloadHref: Route | null; saving: boolean; validation: ValidationGroups; onGenerate: () => void }) {
+  const ready = Object.values(validation).every((group) => group.length === 0);
+  return (
+    <section className="space-y-4">
+      <ReadinessPanel validation={validation} />
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-8 text-center">
+        <FileText className="mx-auto h-10 w-10 text-blue-300" />
+        <h2 className="mt-4 text-xl font-semibold text-white">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
+        <div className="mt-6 flex justify-center gap-2">
+          <Button type="button" disabled={saving || !ready} onClick={onGenerate} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
+            Gerar PDF
+          </Button>
+          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function StrategySummary({ proposalNumber, variantName, profileSaved, pdfReady, itemCount, totalValue }: { proposalNumber: string | null; variantName: string; profileSaved: boolean; pdfReady: boolean; itemCount: number; totalValue: number }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Resumo</p>
+      <h2 className="mt-2 text-lg font-semibold text-white">{proposalNumber ?? "Nova proposta"}</h2>
+      <div className="mt-4 space-y-3 text-sm">
+        <SummaryLine label="Versão" value={variantName || "Sem versão"} />
+        <SummaryLine label="Itens" value={String(itemCount)} />
+        <SummaryLine label="Total" value={formatCurrencyBRL(totalValue)} />
+        <SummaryLine label="Empresa" value={profileSaved ? "Cadastro salvo" : "Cadastro pendente"} />
+        <SummaryLine label="PDF" value={pdfReady ? "Gerado" : "Pendente"} />
+      </div>
+    </section>
+  );
+}
+
+function ReadinessPanel({ validation }: { validation: ValidationGroups }) {
+  const ready = Object.values(validation).every((group) => group.length === 0);
+  const groups = [
+    ["Dados da empresa", validation.company],
+    ["Itens", validation.items],
+    ["Condições comerciais", validation.conditions],
+    ["Valores", validation.values]
+  ] as const;
+  return (
+    <section className={cn("rounded-2xl border p-4", ready ? "border-emerald-400/25 bg-emerald-500/10" : "border-amber-400/25 bg-amber-500/10")}>
+      <div className="flex items-center gap-2">
+        {ready ? <ShieldCheck className="h-5 w-5 text-emerald-300" /> : <AlertCircle className="h-5 w-5 text-amber-300" />}
+        <h3 className="font-semibold text-white">{ready ? "Pronto para gerar PDF" : "Corrija antes de gerar"}</h3>
+      </div>
+      {!ready ? <p className="mt-2 text-sm text-amber-100">A proposta ainda não pode ser gerada.</p> : null}
+      {!ready ? (
+        <div className="mt-4 space-y-3">
+          {groups.filter(([, issues]) => issues.length > 0).map(([label, issues]) => (
+            <div key={label}>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">{label}</p>
+              <ul className="mt-2 space-y-1 text-sm text-slate-100">
+                {issues.map((issue) => <li key={issue}>- {issue}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function PricingIntelligencePanel({ intelligence }: { intelligence: ReturnType<typeof computePricingIntelligence> }) {
+  return (
+    <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Inteligência interna</p>
+      <div className="mt-4 grid gap-2">
+        <Metric label="Valor total" value={formatCurrencyBRL(intelligence.total)} />
+        <Metric label="Maior item" value={intelligence.highest ? formatCurrencyBRL(intelligence.highest.total) : "-"} />
+        <Metric label="Itens sem marca" value={String(intelligence.withoutBrand)} />
+        <Metric label="Itens sem modelo" value={String(intelligence.withoutModel)} />
+        <Metric label="Média por item" value={formatCurrencyBRL(intelligence.average)} />
+      </div>
+      {intelligence.alerts.length > 0 ? (
+        <div className="mt-4 space-y-2">
+          {intelligence.alerts.map((alert) => <div key={alert} className="rounded-xl border border-amber-400/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-100">{alert}</div>)}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function ItemAlerts({ item, participation }: { item: ProposalItem; participation: number }) {
+  const alerts = [];
+  if (!item.isService && !item.brand?.trim()) alerts.push("Item sem marca.");
+  if (item.unitPrice <= 0) alerts.push("Preço unitário zerado.");
+  if (participation > 50) alerts.push("Este item representa mais de 50% do valor total da proposta.");
+  if (alerts.length === 0) return null;
+  return <div className="mt-3 flex flex-wrap gap-2">{alerts.map((alert) => <span key={alert} className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-100">{alert}</span>)}</div>;
+}
+
+function Field({ label, value, onChange, wide = false, textarea = false, disabled = false, icon: Icon, placeholder }: { label: string; value: string; onChange: (value: string) => void; wide?: boolean; textarea?: boolean; disabled?: boolean; icon?: typeof Lock; placeholder?: string }) {
+  return (
+    <label className={cn("block", wide && "md:col-span-2")}>
+      <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-400">{Icon ? <Icon className="h-3.5 w-3.5" /> : null}{label}</span>
+      {textarea ? <textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" /> : <input value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" />}
+    </label>
+  );
+}
+
+function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60" /></label>;
+}
+
+function MoneyField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
+  return <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span><input type="number" min="0" step="0.01" value={(value / 100).toFixed(2)} onChange={(event) => onChange(Math.round(Number(event.target.value) * 100))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60" /></label>;
+}
+
+function SummaryLine({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between gap-3"><span className="text-slate-400">{label}</span><span className="text-right font-semibold text-white">{value}</span></div>;
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm"><span className="text-slate-400">{label}</span><span className="font-semibold text-white">{value}</span></div>;
+}
+
+function buildInitialItems(initialData: Workspace) {
+  if (initialData.proposal?.items?.length) return initialData.proposal.items;
+  return initialData.sourceItems.map((item, index) => ({
+    sourceItemId: item.id,
+    itemNumber: item.itemNumber ?? String(index + 1),
+    description: item.description,
+    originalDescription: item.description,
+    unit: item.unit ?? "UN",
+    quantity: item.quantity ?? 1,
+    brand: "",
+    model: item.catser ? "Serviço" : "",
+    unitPrice: item.referenceUnitPriceCents ?? 0,
+    totalPrice: item.referenceTotalPriceCents ?? computeTotal(item.quantity ?? 1, item.referenceUnitPriceCents ?? 0),
+    technicalNotes: "",
+    technicalComplement: "",
+    isService: Boolean(item.catser)
+  }));
+}
+
+function validateProposal({ profile, items, conditions, totalValue }: { profile: Profile | null; items: ProposalItem[]; conditions: Conditions; totalValue: number }): ValidationGroups {
+  const groups: ValidationGroups = { company: [], items: [], conditions: [], values: [] };
+  if (!profile) groups.company.push("Cadastre os dados da empresa.");
+  if (!profile?.legalName?.trim()) groups.company.push("Informe a razão social da empresa.");
+  if (!profile?.cnpj?.trim()) groups.company.push("Informe o CNPJ da empresa.");
+  if (items.length === 0) groups.items.push("Adicione ao menos um item à proposta.");
+  items.forEach((item, index) => {
+    const label = item.itemNumber || String(index + 1);
+    if (!item.description?.trim() && !item.originalDescription?.trim()) groups.items.push(`O item ${label} está sem descrição.`);
+    if (item.quantity <= 0) groups.items.push(`O item ${label} está sem quantidade válida.`);
+    if (item.unitPrice <= 0) groups.items.push(`O item ${label} está sem preço unitário.`);
+    if (!item.isService && !item.brand?.trim()) groups.items.push(`O item ${label} precisa de marca.`);
+  });
+  if (!conditions.validity.trim()) groups.conditions.push("Informe a validade da proposta.");
+  if (!conditions.deliveryDeadline.trim()) groups.conditions.push("Informe o prazo de entrega.");
+  if (!conditions.warranty.trim()) groups.conditions.push("Informe a garantia.");
+  if (!conditions.paymentTerms.trim()) groups.conditions.push("Informe as condições de pagamento.");
+  if (totalValue <= 0) groups.values.push("O valor total da proposta deve ser maior que zero.");
+  return groups;
+}
+
+function computePricingIntelligence(items: ProposalItem[]) {
+  const rows = items.map((item) => ({ item, total: computeTotal(item.quantity, item.unitPrice) }));
+  const total = rows.reduce((sum, row) => sum + row.total, 0);
+  const highest = rows.length ? rows.reduce((best, row) => row.total > best.total ? row : best, rows[0]) : null;
+  const lowest = rows.length ? rows.reduce((best, row) => row.total < best.total ? row : best, rows[0]) : null;
+  const alerts = rows.flatMap(({ item, total: itemTotal }) => {
+    const itemAlerts = [];
+    if (!item.isService && !item.brand?.trim()) itemAlerts.push("Item sem marca.");
+    if (item.unitPrice <= 0) itemAlerts.push("Preço unitário zerado.");
+    if (total > 0 && itemTotal / total > 0.5) itemAlerts.push("Este item representa mais de 50% do valor total da proposta.");
+    return itemAlerts;
+  });
+  if (items.length === 1) alerts.push("Proposta com apenas um item. Revise margem e entrega.");
+  return {
+    subtotal: total,
+    total,
+    highest,
+    lowest,
+    withoutBrand: items.filter((item) => !item.isService && !item.brand?.trim()).length,
+    withoutModel: items.filter((item) => !item.isService && !item.model?.trim()).length,
+    average: items.length ? Math.round(total / items.length) : 0,
+    alerts: [...new Set(alerts)].slice(0, 5)
+  };
+}
+
+function buildProposalPayload(proposalId: string | null, conditions: Conditions, items: ProposalItem[], variantName: string, strategyNotes: string, editalCompatibilityMode: boolean) {
+  return {
+    proposalId,
+    variantName,
+    strategyNotes,
+    editalCompatibilityMode,
+    ...conditions,
+    items: items.map((item, index) => ({
+      ...item,
+      itemNumber: item.itemNumber || String(index + 1),
+      description: editalCompatibilityMode ? item.originalDescription || item.description : item.description,
+      originalDescription: item.originalDescription || item.description,
+      totalPrice: computeTotal(item.quantity, item.unitPrice)
+    }))
+  };
+}
+
+async function readJson(response: Response) {
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload) throw new Error(payload?.error ?? "Falha de comunicação.");
+  return payload;
+}
+
+function computeTotalValue(items: ProposalItem[]) {
+  return items.reduce((sum, item) => sum + computeTotal(item.quantity, item.unitPrice), 0);
+}
+
+function computeTotal(quantity: number, unitPrice: number) {
+  return Math.round((Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(unitPrice) ? unitPrice : 0));
+}
