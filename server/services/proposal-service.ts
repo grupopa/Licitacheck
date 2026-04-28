@@ -4,6 +4,10 @@ import type { Prisma, ProposalProfile, ProposalStatus } from "@prisma/client";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
+import { logger } from "@/server/logging/logger";
+import { isValidProposalItem } from "@/server/services/proposal-item-validation";
+
+const proposalLogger = logger.child({ scope: "proposal-service" });
 
 export type ProposalProfileInput = {
   legalName: string;
@@ -57,6 +61,7 @@ const proposalInclude = {
 
 type ProposalSourceItem = {
   id: string;
+  source?: "portal" | "pncp" | "assessment";
   itemNumber: string | null;
   description: string;
   unit: string | null;
@@ -64,6 +69,15 @@ type ProposalSourceItem = {
   referenceUnitPriceCents: number | null;
   referenceTotalPriceCents: number | null;
   catser?: string | null;
+};
+
+type ProposalItemImportDiagnostics = {
+  sourceUsed: "PNCP estruturado" | "planilha/anexo estruturado" | "tabela PDF" | "fallback" | "nenhuma";
+  candidatesFound: number;
+  accepted: number;
+  rejected: number;
+  rejectionReasons: Record<string, number>;
+  message?: string;
 };
 
 export async function getProposalWorkspace(userId: string, opportunityId: string) {
@@ -91,13 +105,79 @@ export async function getProposalWorkspace(userId: string, opportunityId: string
     });
   }
 
-  const sourceItems =
-    opportunity.editalItems.length > 0
-      ? opportunity.editalItems
-      : normalizeAssessmentItems(opportunity.opportunityAssessment?.itemsSnapshot);
+  const normalizedPortalItems = await findNormalizedPortalItemsForAnalysis(opportunity.sourceReferences);
+  const sourceSelection =
+    normalizedPortalItems.length > 0
+      ? {
+          sourceUsed: "PNCP estruturado" as const,
+          items: normalizedPortalItems
+        }
+      : opportunity.editalItems.length > 0
+        ? {
+            sourceUsed: "planilha/anexo estruturado" as const,
+            items: opportunity.editalItems.map((item) => ({ ...item, source: "pncp" as const }))
+          }
+        : {
+            sourceUsed: "fallback" as const,
+            items: normalizeAssessmentItems(opportunity.opportunityAssessment?.itemsSnapshot)
+          };
+  const { items: sourceItems, diagnostics: itemImportDiagnostics } = validateProposalSourceItems({
+    opportunityId: opportunity.id,
+    sourceUsed: sourceSelection.sourceUsed,
+    items: sourceSelection.items
+  });
   const suggestions = await getProposalSuggestions(userId, opportunity.id, sourceItems);
 
-  return { profile, opportunity, proposal: latestProposal, sourceItems, suggestions };
+  return { profile, opportunity, proposal: latestProposal, sourceItems, suggestions, itemImportDiagnostics };
+}
+
+async function findNormalizedPortalItemsForAnalysis(sourceReferences: Prisma.JsonValue | null | undefined): Promise<ProposalSourceItem[]> {
+  const control = extractPncpControlFromSourceReferences(sourceReferences);
+  if (!control) {
+    return [];
+  }
+
+  const items = await prisma.radarOpportunityItem.findMany({
+    where: {
+      opportunityId: control,
+      source: "PORTAL"
+    },
+    orderBy: [{ itemNumber: "asc" }, { createdAt: "asc" }],
+    take: 200
+  });
+
+  return items.map((item, index) => ({
+    id: `radar:${item.id}`,
+    source: "portal",
+    itemNumber: item.itemNumber ?? String(index + 1),
+    description: item.description,
+    unit: item.unit,
+    quantity: item.quantity,
+    referenceUnitPriceCents:
+      typeof item.estimatedUnitValue === "number" ? Math.round(item.estimatedUnitValue * 100) : null,
+    referenceTotalPriceCents:
+      typeof item.estimatedTotalValue === "number" ? Math.round(item.estimatedTotalValue * 100) : null,
+    catser: null
+  }));
+}
+
+function extractPncpControlFromSourceReferences(sourceReferences: Prisma.JsonValue | null | undefined) {
+  if (!Array.isArray(sourceReferences)) {
+    return null;
+  }
+
+  for (const entry of sourceReferences) {
+    const record = asRecord(entry);
+    if (!record) continue;
+    const normalized = asRecord(record.pncp_normalized);
+    const procurementId = normalized ? readString(normalized, ["procurementId"]) : null;
+    if (procurementId) return procurementId;
+    const url = readString(record, ["url", "pageUrl"]);
+    const match = url?.match(/(\d{14}-\d+-\d+\/\d{4})/);
+    if (match?.[1]) return match[1];
+  }
+
+  return null;
 }
 
 function normalizeAssessmentItems(snapshot: Prisma.JsonValue | null | undefined): ProposalSourceItem[] {
@@ -125,10 +205,11 @@ function normalizeAssessmentItems(snapshot: Prisma.JsonValue | null | undefined)
 
     return {
       id: readString(record, ["id"]) ?? `assessment-item-${index + 1}`,
+      source: "assessment",
       itemNumber: itemNumber ?? String(index + 1),
       description,
-      unit: readString(record, ["unit", "unidadeMedida", "unidade"]) ?? "UN",
-      quantity: quantity ?? 1,
+      unit: readString(record, ["unit", "unidadeMedida", "unidade"]),
+      quantity,
       referenceUnitPriceCents,
       referenceTotalPriceCents,
       catser: isService ? "SERVICO" : null
@@ -136,6 +217,63 @@ function normalizeAssessmentItems(snapshot: Prisma.JsonValue | null | undefined)
   });
 
   return items.filter((item): item is ProposalSourceItem => Boolean(item));
+}
+
+function validateProposalSourceItems(input: {
+  opportunityId: string;
+  sourceUsed: ProposalItemImportDiagnostics["sourceUsed"];
+  items: ProposalSourceItem[];
+}): { items: ProposalSourceItem[]; diagnostics: ProposalItemImportDiagnostics } {
+  const rejectionReasons: Record<string, number> = {};
+  const accepted: ProposalSourceItem[] = [];
+
+  for (const item of input.items) {
+    const validation = isValidProposalItem({
+      itemNumber: item.itemNumber,
+      description: item.description,
+      unit: item.unit,
+      quantity: item.quantity,
+      referenceUnitPriceCents: item.referenceUnitPriceCents,
+      referenceTotalPriceCents: item.referenceTotalPriceCents,
+      source: item.source,
+      inItemTable: item.source === "portal" || item.source === "pncp"
+    });
+
+    if (validation.valid) {
+      accepted.push(item);
+      continue;
+    }
+
+    rejectionReasons[validation.reason] = (rejectionReasons[validation.reason] ?? 0) + 1;
+    proposalLogger.warn("Proposal source item rejected.", {
+      opportunityId: input.opportunityId,
+      sourceUsed: input.sourceUsed,
+      itemNumber: item.itemNumber,
+      reason: validation.reason,
+      confidence: validation.confidence,
+      descriptionPreview: item.description.slice(0, 140)
+    });
+  }
+
+  const diagnostics: ProposalItemImportDiagnostics = {
+    sourceUsed: input.items.length > 0 ? input.sourceUsed : "nenhuma",
+    candidatesFound: input.items.length,
+    accepted: accepted.length,
+    rejected: input.items.length - accepted.length,
+    rejectionReasons
+  };
+
+  if (accepted.length === 0 && input.items.length > 0) {
+    diagnostics.message =
+      "Não foi possível importar os itens da proposta automaticamente. Os dados encontrados parecem pertencer a cláusulas do edital, não à tabela de itens. Revise os anexos ou importe uma planilha.";
+  }
+
+  proposalLogger.info("Proposal item import validation completed.", {
+    opportunityId: input.opportunityId,
+    ...diagnostics
+  });
+
+  return { items: accepted, diagnostics };
 }
 
 export async function upsertProposalProfile(userId: string, input: ProposalProfileInput) {
@@ -153,7 +291,8 @@ export async function saveProposalDraft(
   status: ProposalStatus = "DRAFT"
 ) {
   await assertOpportunity(userId, opportunityId);
-  const totalValue = input.items.reduce((sum, item) => sum + normalizeMoney(item.totalPrice), 0);
+  const validItems = validateProposalSaveItems(input.items, opportunityId);
+  const totalValue = validItems.reduce((sum, item) => sum + normalizeMoney(item.totalPrice), 0);
   const proposalNumber = input.proposalId ? undefined : await generateProposalNumber(userId, new Date());
 
   if (input.proposalId) {
@@ -197,13 +336,13 @@ export async function saveProposalDraft(
 
     await tx.proposalItem.deleteMany({ where: { proposalId: proposal.id } });
 
-    if (input.items.length > 0) {
+    if (validItems.length > 0) {
       await tx.proposalItem.createMany({
-        data: input.items.map((item, index) => {
+        data: validItems.map((item, index) => {
           const totalPrice = normalizeMoney(item.totalPrice || item.quantity * item.unitPrice);
           return {
             proposalId: proposal.id,
-            sourceItemId: item.sourceItemId || null,
+            sourceItemId: item.sourceItemId?.startsWith("radar:") ? null : item.sourceItemId || null,
             itemNumber: item.itemNumber || String(index + 1),
             description: item.description,
             originalDescription: item.originalDescription || item.description,
@@ -223,6 +362,44 @@ export async function saveProposalDraft(
 
     return tx.proposal.findUniqueOrThrow({ where: { id: proposal.id }, include: proposalInclude });
   });
+}
+
+function validateProposalSaveItems(items: ProposalItemInput[], opportunityId: string) {
+  const rejected: Array<{ itemNumber: string; reason: string }> = [];
+  const valid = items.filter((item, index) => {
+    const validation = isValidProposalItem({
+      itemNumber: item.itemNumber || String(index + 1),
+      description: item.description || item.originalDescription,
+      unit: item.unit,
+      quantity: item.quantity,
+      referenceUnitPriceCents: item.unitPrice,
+      referenceTotalPriceCents: item.totalPrice,
+      inItemTable: true
+    });
+    if (!validation.valid) {
+      rejected.push({ itemNumber: item.itemNumber || String(index + 1), reason: validation.reason });
+      return false;
+    }
+    return true;
+  });
+
+  if (rejected.length > 0) {
+    proposalLogger.warn("Proposal save rejected invalid items.", {
+      opportunityId,
+      candidatesFound: items.length,
+      accepted: valid.length,
+      rejected: rejected.length,
+      rejectionReasons: rejected.reduce(
+        (accumulator, item) => {
+          accumulator[item.reason] = (accumulator[item.reason] ?? 0) + 1;
+          return accumulator;
+        },
+        {} as Record<string, number>
+      )
+    });
+  }
+
+  return valid;
 }
 
 export async function duplicateProposalDraft(input: {
