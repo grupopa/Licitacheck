@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -24,6 +25,8 @@ import { normalizeSafeExternalUrl } from "@/lib/security/url";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
+  source: OpportunitySource;
+  confidence: OpportunityConfidence;
   procurementNumber: string | null;
   caseName: string;
   agency: string;
@@ -37,19 +40,55 @@ type RadarOpportunity = {
   closingAt: string | null;
   status: string | null;
   pncpUrl: string;
+  sourceUrl: string | null;
+  sourceRawText: string | null;
+  externalProcessNumber: string | null;
+  externalPortalName: string | null;
+  editalAvailable: boolean;
+  possibleDuplicateOf: string | null;
+  duplicateCandidate: boolean;
+  duplicateReason: string | null;
+  duplicateScore: number | null;
+  portalStatus: PortalEnrichmentStatus;
+  portalSourceName: string | null;
+  portalSourceUrl: string | null;
+  portalRawMetadata: unknown;
+  portalEnrichedAt: string | null;
+  enrichmentCandidate: unknown;
+  enrichmentError: string | null;
+  normalizedItemCount: number;
+  normalizedItemsEstimatedTotalValue: number | null;
+  normalizedItemsQuality: OpportunityItemDataQuality | null;
+  processingStage: OpportunityProcessingStage;
+  lastProcessedAt: string | null;
   processUrl: string | null;
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
   items: RadarOpportunityItem[];
+  portalItems: RadarOpportunityItem[];
   summary: {
     itemsCount: number;
     totalEstimatedItemsValue: number | null;
     itemsWithPublishedResult: number;
     averageReferenceUnitValue: number | null;
+    itemDataQuality: OpportunityItemDataQuality | null;
+  };
+  portalItemSummary: {
+    itemsCount: number;
+    totalEstimatedItemsValue: number | null;
+    itemsWithPublishedResult: number;
+    averageReferenceUnitValue: number | null;
+    itemDataQuality: OpportunityItemDataQuality | null;
   };
   documents: RadarOpportunityDocument[];
   warnings: string[];
 };
+
+type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+type OpportunityConfidence = "HIGH" | "MEDIUM" | "LOW";
+type PortalEnrichmentStatus = "NONE" | "PENDING" | "ENRICHED" | "CANDIDATE" | "FAILED" | "DISABLED";
+type OpportunityItemDataQuality = "HIGH" | "MEDIUM" | "LOW";
+type OpportunityProcessingStage = "BASIC" | "ENRICHING" | "ENRICHED" | "ANALYZED";
 
 type RadarOpportunityItem = {
   itemNumber: number | null;
@@ -62,6 +101,8 @@ type RadarOpportunityItem = {
   judgmentCriteria: string | null;
   status: string | null;
   hasPublishedResult: boolean;
+  requirementFlags?: unknown;
+  itemDataQuality?: OpportunityItemDataQuality | null;
   reference: {
     resultCount: number;
     suppliersCount: number;
@@ -97,6 +138,7 @@ export function RadarOpportunityDetailPage() {
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, startImportTransition] = useTransition();
+  const [isEnrichingPortal, startPortalEnrichmentTransition] = useTransition();
   const [item, setItem] = useState<RadarOpportunity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
@@ -134,11 +176,20 @@ export function RadarOpportunityDetailPage() {
         : {
             ...cached,
             items: [],
+            portalItems: [],
             summary: {
               itemsCount: 0,
               totalEstimatedItemsValue: null,
               itemsWithPublishedResult: 0,
-              averageReferenceUnitValue: null
+              averageReferenceUnitValue: null,
+              itemDataQuality: null
+            },
+            portalItemSummary: {
+              itemsCount: 0,
+              totalEstimatedItemsValue: null,
+              itemsWithPublishedResult: 0,
+              averageReferenceUnitValue: null,
+              itemDataQuality: null
             },
             documents: [],
             warnings: []
@@ -199,6 +250,8 @@ export function RadarOpportunityDetailPage() {
           const detail = payload as RadarOpportunity;
           writeRadarDetailSnapshot({
             numeroControlePncp: detail.numeroControlePncp,
+            source: detail.source,
+            confidence: detail.confidence,
             procurementNumber: detail.procurementNumber,
             caseName: detail.caseName,
             agency: detail.agency,
@@ -212,6 +265,27 @@ export function RadarOpportunityDetailPage() {
             closingAt: detail.closingAt,
             status: detail.status,
             pncpUrl: detail.pncpUrl,
+            sourceUrl: detail.sourceUrl,
+            sourceRawText: detail.sourceRawText,
+            externalProcessNumber: detail.externalProcessNumber,
+            externalPortalName: detail.externalPortalName,
+            editalAvailable: detail.editalAvailable,
+            possibleDuplicateOf: detail.possibleDuplicateOf,
+            duplicateCandidate: detail.duplicateCandidate,
+            duplicateReason: detail.duplicateReason,
+            duplicateScore: detail.duplicateScore,
+            portalStatus: detail.portalStatus,
+            portalSourceName: detail.portalSourceName,
+            portalSourceUrl: detail.portalSourceUrl,
+            portalRawMetadata: detail.portalRawMetadata,
+            portalEnrichedAt: detail.portalEnrichedAt,
+            enrichmentCandidate: detail.enrichmentCandidate,
+            enrichmentError: detail.enrichmentError,
+            normalizedItemCount: detail.normalizedItemCount,
+            normalizedItemsEstimatedTotalValue: detail.normalizedItemsEstimatedTotalValue,
+            normalizedItemsQuality: detail.normalizedItemsQuality,
+            processingStage: detail.processingStage,
+            lastProcessedAt: detail.lastProcessedAt,
             processUrl: detail.processUrl,
             analysisStatus: detail.analysisStatus ?? "NOT_ANALYZED",
             analysisId: detail.analysisId ?? null
@@ -329,6 +403,7 @@ export function RadarOpportunityDetailPage() {
 
   const safePncpUrl = normalizeSafeExternalUrl(item?.pncpUrl ?? null);
   const safeProcessUrl = normalizeSafeExternalUrl(item?.processUrl ?? null);
+  const safePortalUrl = normalizeSafeExternalUrl(item?.portalSourceUrl ?? item?.sourceUrl ?? null);
 
   function handleBack() {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -337,6 +412,47 @@ export function RadarOpportunityDetailPage() {
     }
 
     router.push("/radar");
+  }
+
+  function handlePortalEnrichment() {
+    if (!item || isEnrichingPortal) {
+      return;
+    }
+
+    startPortalEnrichmentTransition(async () => {
+      try {
+        const response = await fetch("/api/radar/opportunity/enrich", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            opportunityId: item.numeroControlePncp
+          })
+        });
+        const payload = (await response.json().catch(() => null)) as {
+          result?: { status?: PortalEnrichmentStatus; error?: string | null };
+          error?: string;
+        } | null;
+
+        if (!response.ok || !payload?.result) {
+          setImportError(payload?.error ?? "Falha ao enriquecer dados do portal.");
+          return;
+        }
+
+        setItem((current) =>
+          current
+            ? {
+                ...current,
+                portalStatus: payload.result?.status ?? current.portalStatus,
+                enrichmentError: payload.result?.error ?? current.enrichmentError
+              }
+            : current
+        );
+      } catch {
+        setImportError("Falha de comunicação ao enriquecer dados do portal.");
+      }
+    });
   }
 
   return (
@@ -359,6 +475,26 @@ export function RadarOpportunityDetailPage() {
           </CardTitle>
           {item ? (
             <p className="mt-2 text-base text-[#94A3B8]">{item.modality ?? "Modalidade não informada"}</p>
+          ) : null}
+          {item ? (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <SourceMetaBadge>{formatOpportunitySource(item.source ?? "PNCP")}</SourceMetaBadge>
+              <SourceMetaBadge tone={(item.confidence ?? "HIGH") === "HIGH" ? "success" : item.confidence === "MEDIUM" ? "warning" : "danger"}>
+                {formatOpportunityConfidence(item.confidence ?? "HIGH")}
+              </SourceMetaBadge>
+              <SourceMetaBadge tone={item.editalAvailable !== false ? "success" : "warning"}>
+                {item.editalAvailable !== false ? "Edital disponível" : "Edital não encontrado"}
+              </SourceMetaBadge>
+              {item.duplicateCandidate ? (
+                <SourceMetaBadge tone="warning">Possível duplicidade</SourceMetaBadge>
+              ) : null}
+              <SourceMetaBadge tone={resolvePortalStatusTone(item.portalStatus)}>
+                {formatPortalEnrichmentStatus(item.portalStatus)}
+              </SourceMetaBadge>
+              <SourceMetaBadge tone={resolveProcessingStageTone(item.processingStage, item.portalStatus, analysisState.status)}>
+                {formatProcessingStage(item.processingStage, item.portalStatus, analysisState.status)}
+              </SourceMetaBadge>
+            </div>
           ) : null}
         </CardHeader>
 
@@ -423,6 +559,27 @@ export function RadarOpportunityDetailPage() {
                   value={formatCurrency(item.summary.averageReferenceUnitValue)}
                 />
               </section>
+
+              {item.portalItemSummary.itemsCount > 0 ? (
+                <section className="grid gap-3 sm:grid-cols-3">
+                  <MiniMeta
+                    icon={FileText}
+                    label="Itens do portal"
+                    value={`${formatInteger(item.portalItemSummary.itemsCount)} itens identificados`}
+                  />
+                  <MiniMeta
+                    icon={DollarSign}
+                    label="Valor estimado dos itens"
+                    value={formatCurrency(item.portalItemSummary.totalEstimatedItemsValue)}
+                    highlight
+                  />
+                  <MiniMeta
+                    icon={ShieldCheck}
+                    label="Dados dos itens"
+                    value={formatItemQuality(item.portalItemSummary.itemDataQuality)}
+                  />
+                </section>
+              ) : null}
 
               {item.warnings.length > 0 ? (
                 <div className="space-y-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3">
@@ -503,6 +660,57 @@ export function RadarOpportunityDetailPage() {
                 )}
               </section>
 
+              {item.portalItems.length > 0 ? (
+                <details className="rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
+                  <summary className="cursor-pointer text-base font-semibold text-[#F8FAFC]">
+                    Itens encontrados no portal
+                  </summary>
+                  <div className="mt-3 overflow-x-auto rounded-2xl border border-[#24324F]">
+                    <table className="min-w-[1080px] text-left text-sm">
+                      <thead className="bg-[#0B1220] text-xs uppercase tracking-[0.08em] text-[#94A3B8]">
+                        <tr>
+                          <th className="px-2 py-2">Item</th>
+                          <th className="px-2 py-2">Descrição</th>
+                          <th className="px-2 py-2">Quantidade</th>
+                          <th className="px-2 py-2">Unidade</th>
+                          <th className="px-2 py-2">Valor unitário estimado</th>
+                          <th className="px-2 py-2">Valor total estimado</th>
+                          <th className="px-2 py-2">Alertas</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {item.portalItems.slice(0, 50).map((entry, index) => (
+                          <tr key={`${entry.itemNumber ?? "portal"}-${index}`} className="border-t border-[#24324F] align-top">
+                            <td className="px-2 py-2 font-medium text-[#E2E8F0]">
+                              {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
+                            </td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">
+                              <p className="line-clamp-3 max-w-[460px]">{entry.description}</p>
+                            </td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">{formatDecimal(entry.quantity)}</td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">{entry.unit ?? "-"}</td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">{formatCurrency(entry.estimatedUnitValue)}</td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">{formatCurrency(entry.estimatedTotalValue)}</td>
+                            <td className="px-2 py-2 text-[#CBD5E1]">
+                              <div className="flex max-w-[240px] flex-wrap gap-1">
+                                {formatItemAlerts(entry).map((alert) => (
+                                  <span key={alert} className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-xs text-amber-100">
+                                    {alert}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {item.portalItems.length > 50 ? (
+                    <p className="mt-2 text-xs text-[#94A3B8]">Mostrando os primeiros 50 itens do portal.</p>
+                  ) : null}
+                </details>
+              ) : null}
+
               <section className="space-y-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold text-[#F8FAFC]">Habilitação e arquivos</h3>
@@ -566,6 +774,27 @@ export function RadarOpportunityDetailPage() {
                     </a>
                   </Button>
                 ) : null}
+
+                {safePortalUrl ? (
+                  <Button asChild variant="outline" size="sm">
+                    <a href={safePortalUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+                      Abrir no portal
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                ) : null}
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={isEnrichingPortal || !item}
+                  onClick={handlePortalEnrichment}
+                >
+                  {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  Tentar enriquecer agora
+                </Button>
 
                 <Button
                   type="button"
@@ -684,6 +913,72 @@ function MiniMeta({
   );
 }
 
+function SourceMetaBadge({
+  children,
+  tone = "neutral"
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "success" | "warning" | "danger";
+}) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-300/30 bg-emerald-300/10 text-emerald-100"
+      : tone === "warning"
+        ? "border-amber-300/30 bg-amber-300/10 text-amber-100"
+        : tone === "danger"
+          ? "border-rose-300/30 bg-rose-300/10 text-rose-100"
+          : "border-[#24324F] bg-[#111C31] text-[#CBD5E1]";
+
+  return (
+    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${toneClass}`}>
+      {children}
+    </span>
+  );
+}
+
+function formatOpportunitySource(source: OpportunitySource) {
+  const labels: Record<OpportunitySource, string> = {
+    PNCP: "PNCP",
+    DOU: "DOU",
+    DOE_SP: "DOE SP",
+    DOE_MG: "DOE MG",
+    LICITANET: "Licitanet",
+    PORTAL: "Portal"
+  };
+
+  return labels[source] ?? "Fonte";
+}
+
+function formatOpportunityConfidence(confidence: OpportunityConfidence) {
+  const labels: Record<OpportunityConfidence, string> = {
+    HIGH: "Alta confiança",
+    MEDIUM: "Média confiança",
+    LOW: "Baixa confiança"
+  };
+
+  return labels[confidence] ?? "Confiança";
+}
+
+function formatPortalEnrichmentStatus(status: PortalEnrichmentStatus | null | undefined) {
+  const labels: Record<PortalEnrichmentStatus, string> = {
+    NONE: "Dados apenas do PNCP",
+    PENDING: "Enriquecendo dados do portal",
+    ENRICHED: "Dados enriquecidos pelo portal",
+    CANDIDATE: "Possível correspondência no portal",
+    FAILED: "Enriquecimento do portal falhou",
+    DISABLED: "Portal exige acesso manual/captcha"
+  };
+
+  return labels[status ?? "NONE"];
+}
+
+function resolvePortalStatusTone(status: PortalEnrichmentStatus | null | undefined): "neutral" | "success" | "warning" | "danger" {
+  if (status === "ENRICHED") return "success";
+  if (status === "PENDING" || status === "CANDIDATE" || status === "DISABLED") return "warning";
+  if (status === "FAILED") return "danger";
+  return "neutral";
+}
+
 function formatCurrency(value: number | null) {
   if (typeof value !== "number" || Number.isNaN(value)) {
     return "Sem valor";
@@ -736,6 +1031,57 @@ function formatReference(
   }
 
   return `${reference.resultCount} resultado(s) sem valor unitario divulgado`;
+}
+
+function formatItemQuality(quality: OpportunityItemDataQuality | null | undefined) {
+  if (quality === "HIGH") return "Alta";
+  if (quality === "MEDIUM") return "Média";
+  if (quality === "LOW") return "Baixa";
+  return "Não informado";
+}
+
+function formatProcessingStage(
+  stage: OpportunityProcessingStage | null | undefined,
+  portalStatus?: PortalEnrichmentStatus | null,
+  analysisStatus?: AnalysisPipelineStatus | null
+) {
+  if (analysisStatus === "ANALYZED" || stage === "ANALYZED") return "Análise disponível";
+  if (stage === "ENRICHING" || portalStatus === "PENDING") return "Carregando dados do portal...";
+  if (stage === "ENRICHED" || portalStatus === "ENRICHED" || portalStatus === "CANDIDATE") return "Dados enriquecidos";
+  return "Dados básicos";
+}
+
+function resolveProcessingStageTone(
+  stage: OpportunityProcessingStage | null | undefined,
+  portalStatus?: PortalEnrichmentStatus | null,
+  analysisStatus?: AnalysisPipelineStatus | null
+): "neutral" | "success" | "warning" | "danger" {
+  if (analysisStatus === "ANALYZED" || stage === "ANALYZED" || stage === "ENRICHED" || portalStatus === "ENRICHED") {
+    return "success";
+  }
+  if (stage === "ENRICHING" || portalStatus === "PENDING" || portalStatus === "CANDIDATE") {
+    return "warning";
+  }
+  if (portalStatus === "FAILED") {
+    return "danger";
+  }
+  return "neutral";
+}
+
+function formatItemAlerts(item: RadarOpportunityItem) {
+  const flags =
+    item.requirementFlags && typeof item.requirementFlags === "object" && !Array.isArray(item.requirementFlags)
+      ? (item.requirementFlags as Record<string, unknown>)
+      : {};
+  const alerts = [
+    flags.requiresBrand || flags.requiresModel ? "Exige marca/modelo" : null,
+    flags.requiresTechnicalCatalog ? "Exige catálogo" : null,
+    flags.requiresSample ? "Exige amostra" : null,
+    flags.requiresInstallation ? "Exige instalação" : null,
+    flags.requiresWarranty ? "Exige garantia" : null,
+    flags.requiresTechnicalAssistance ? "Exige assistência técnica" : null
+  ];
+  return alerts.filter((alert): alert is string => Boolean(alert));
 }
 
 function formatCompactDate(value: string | null) {

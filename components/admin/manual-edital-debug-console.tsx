@@ -88,12 +88,16 @@ export function ManualEditalDebugConsole() {
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [persist, setPersist] = useState(false);
+  const [douDate, setDouDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [douSections, setDouSections] = useState("DO3");
+  const [douDryRun, setDouDryRun] = useState(true);
   const [activeTab, setActiveTab] = useState(tabs[0]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<unknown>(null);
   const [result, setResult] = useState<DebugResult | null>(null);
+  const [douResult, setDouResult] = useState<unknown>(null);
 
   async function process(mode: "full" | "extraction" | "analysis" | "ui" = "full") {
     if (!file) {
@@ -129,6 +133,45 @@ export function ManualEditalDebugConsole() {
       }
       setResult(payload.result);
       setActiveTab("Pipeline");
+    } catch {
+      setError("Falha de comunicação com o servidor.");
+    } finally {
+      setLoading(null);
+    }
+  }
+
+  async function runDouIngestion() {
+    setLoading("dou");
+    setError(null);
+    setErrorDetails(null);
+    setDouResult(null);
+
+    try {
+      const response = await fetch("/api/admin/radar/dou", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          date: douDate,
+          sections: douSections,
+          dryRun: douDryRun
+        })
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        summary?: unknown;
+        error?: string;
+        details?: unknown;
+      } | null;
+
+      if (!response.ok || !payload?.summary) {
+        setError(payload?.error ?? "Falha ao executar ingestão DOU.");
+        setErrorDetails(payload?.details ?? null);
+        return;
+      }
+
+      setDouResult(payload.summary);
     } catch {
       setError("Falha de comunicação com o servidor.");
     } finally {
@@ -178,6 +221,36 @@ export function ManualEditalDebugConsole() {
           <div className="mt-3 space-y-2">
             <p className="text-sm font-medium text-red-600">{error}</p>
             {errorDetails ? <JsonBlock title="Detalhes técnicos" value={errorDetails} /> : null}
+          </div>
+        ) : null}
+      </section>
+
+      <section className="rounded-lg border border-border bg-card p-4">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <label className="grid w-full gap-1 text-sm font-medium lg:w-44">
+            Data DOU
+            <Input type="date" value={douDate} onChange={(event) => setDouDate(event.target.value)} />
+          </label>
+          <label className="grid flex-1 gap-1 text-sm font-medium">
+            Seções
+            <Input value={douSections} onChange={(event) => setDouSections(event.target.value)} placeholder="DO3,DO1E" />
+          </label>
+          <label className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+            <input
+              type="checkbox"
+              checked={douDryRun}
+              onChange={(event) => setDouDryRun(event.target.checked)}
+            />
+            Dry run
+          </label>
+          <Button onClick={runDouIngestion} disabled={Boolean(loading)} className="gap-2" variant="outline">
+            <Play className="h-4 w-4" />
+            {loading === "dou" ? "Executando..." : "Ingerir DOU/INLABS"}
+          </Button>
+        </div>
+        {douResult ? (
+          <div className="mt-3">
+            <JsonBlock title="Resumo DOU/INLABS" value={douResult} />
           </div>
         ) : null}
       </section>

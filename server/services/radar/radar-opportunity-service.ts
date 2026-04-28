@@ -14,7 +14,14 @@ import { isIP } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { path7za } from "7zip-bin";
-import { Prisma } from "@prisma/client";
+import {
+  OpportunityConfidence,
+  OpportunityItemDataQuality,
+  OpportunityProcessingStage,
+  OpportunitySource,
+  PortalEnrichmentStatus,
+  Prisma
+} from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
@@ -29,6 +36,12 @@ import {
   isTerminalRadarOpportunityStatus,
   terminalRadarOpportunityStatusTokens
 } from "@/server/services/radar/radar-opportunity-status-service";
+import {
+  normalizeAgencyName,
+  normalizeCnpj,
+  normalizeModalityName,
+  normalizeSearchText
+} from "@/server/services/radar/opportunity-normalization";
 import {
   createAnalysis,
   ingestDocumentFromBuffer,
@@ -81,7 +94,7 @@ const radarRateLimitBackoffMaxMs = 6_000;
 const radarSearchCacheTtlMs = 180_000;
 const radarPersistentCacheOpenTtlMs = 1000 * 60 * 20;
 const radarPersistentCachePublishedTtlMs = 1000 * 60 * 60 * 24;
-const radarPersistentCacheVersion = "v5";
+const radarPersistentCacheVersion = "v6";
 const radarPrefetchCacheTtlMs = 1000 * 60 * 60 * 6;
 const radarPrefetchCacheMaxEntries = 80;
 const radarPrefetchMaxDocuments = 4;
@@ -360,6 +373,8 @@ type RadarPrefetchEntry = {
 
 export type RadarOpportunity = {
   numeroControlePncp: string;
+  source: OpportunitySource;
+  confidence: OpportunityConfidence;
   procurementNumber: string | null;
   caseName: string;
   agency: string;
@@ -377,6 +392,27 @@ export type RadarOpportunity = {
   closingAt: string | null;
   status: string | null;
   pncpUrl: string;
+  sourceUrl: string | null;
+  sourceRawText: string | null;
+  externalProcessNumber: string | null;
+  externalPortalName: string | null;
+  editalAvailable: boolean;
+  possibleDuplicateOf: string | null;
+  duplicateCandidate: boolean;
+  duplicateReason: string | null;
+  duplicateScore: number | null;
+  portalStatus: PortalEnrichmentStatus;
+  portalSourceName: string | null;
+  portalSourceUrl: string | null;
+  portalRawMetadata: Prisma.JsonValue | null;
+  portalEnrichedAt: string | null;
+  enrichmentCandidate: Prisma.JsonValue | null;
+  enrichmentError: string | null;
+  normalizedItemCount: number;
+  normalizedItemsEstimatedTotalValue: number | null;
+  normalizedItemsQuality: OpportunityItemDataQuality | null;
+  processingStage: OpportunityProcessingStage;
+  lastProcessedAt: string | null;
   processUrl: string | null;
   analysisStatus?: RadarAnalysisPipelineStatus;
   analysisId?: string | null;
@@ -403,6 +439,8 @@ export type RadarOpportunityDetailItem = {
   status: string | null;
   hasPublishedResult: boolean;
   reference: RadarOpportunityItemReference | null;
+  requirementFlags?: Prisma.JsonValue | null;
+  itemDataQuality?: OpportunityItemDataQuality | null;
 };
 
 export type RadarOpportunityDetailSummary = {
@@ -410,6 +448,7 @@ export type RadarOpportunityDetailSummary = {
   totalEstimatedItemsValue: number | null;
   itemsWithPublishedResult: number;
   averageReferenceUnitValue: number | null;
+  itemDataQuality: OpportunityItemDataQuality | null;
 };
 
 export type RadarOpportunityDocumentLink = {
@@ -423,7 +462,9 @@ export type RadarOpportunityDocumentLink = {
 
 export type RadarOpportunityDetail = RadarOpportunity & {
   items: RadarOpportunityDetailItem[];
+  portalItems: RadarOpportunityDetailItem[];
   summary: RadarOpportunityDetailSummary;
+  portalItemSummary: RadarOpportunityDetailSummary;
   documents: RadarOpportunityDocumentLink[];
   warnings: string[];
 };
@@ -1287,11 +1328,24 @@ async function upsertRadarOpportunityIndexBatch(
     await prisma.$transaction(
       chunk.map((item) => {
         const mapped = mapPncpItemToRadarIndexRecord(item, options);
+        const updateData: Record<string, unknown> = { ...mapped.data };
+        delete updateData.portalStatus;
+        delete updateData.portalSourceName;
+        delete updateData.portalSourceUrl;
+        delete updateData.portalRawMetadata;
+        delete updateData.portalEnrichedAt;
+        delete updateData.enrichmentCandidate;
+        delete updateData.enrichmentError;
+        delete updateData.processingStage;
+        delete updateData.lastProcessedAt;
+        delete updateData.enrichmentAttemptCount;
+        delete updateData.nextEnrichmentAttemptAt;
+        delete updateData.lastEnrichmentDurationMs;
         return prisma.radarOpportunityIndex.upsert({
           where: {
             numeroControlePncp: mapped.numeroControlePncp
           },
-          update: mapped.data,
+          update: updateData as Prisma.RadarOpportunityIndexUpdateInput,
           create: {
             numeroControlePncp: mapped.numeroControlePncp,
             ...mapped.data
@@ -1318,7 +1372,7 @@ function mapPncpItemToRadarIndexRecord(
   const uf = sanitizeShortText(item.unidadeOrgao?.ufSigla?.toUpperCase() ?? null, 2);
   const modalidadeNome = sanitizeShortText(item.modalidadeNome ?? null, 120);
   const situacaoCompraNome = sanitizeShortText(item.situacaoCompraNome ?? null, 120);
-  const cnpjDigits = String(item.orgaoEntidade?.cnpj ?? "").replace(/\D/g, "");
+  const cnpjDigits = normalizeCnpj(String(item.orgaoEntidade?.cnpj ?? ""));
   const codigoUnidade = sanitizeShortText(item.unidadeOrgao?.codigoUnidade ?? null, 40);
   const queryText = [
     item.numeroControlePNCP,
@@ -1340,18 +1394,41 @@ function mapPncpItemToRadarIndexRecord(
       sequencialCompra: Number.isFinite(item.sequencialCompra) ? item.sequencialCompra : null,
       procurementNumber: sanitizeShortText(item.numeroCompra ?? null, 120),
       processo: sanitizeShortText(item.processo ?? null, 120),
+      source: "PNCP" as const,
+      confidence: "HIGH" as const,
+      sourceUrl: buildPncpOpportunityUrl(numeroControlePncp),
+      sourceRawText: sanitizeLongText(item.objetoCompra ?? null, 5000),
+      externalProcessNumber: sanitizeShortText(item.processo ?? item.numeroCompra ?? null, 120),
+      externalPortalName: "PNCP",
+      editalAvailable: true,
+      possibleDuplicateOf: null,
+      duplicateCandidate: false,
+      duplicateReason: null,
+      duplicateScore: null,
+      portalStatus: "PENDING" as const,
+      portalSourceName: null,
+      portalSourceUrl: null,
+      portalRawMetadata: Prisma.JsonNull,
+      portalEnrichedAt: null,
+      enrichmentCandidate: Prisma.JsonNull,
+      enrichmentError: null,
+      processingStage: "BASIC" as const,
+      lastProcessedAt: options.capturedAt,
+      enrichmentAttemptCount: 0,
+      nextEnrichmentAttemptAt: null,
+      lastEnrichmentDurationMs: null,
       objetoCompra: sanitizeLongText(item.objetoCompra ?? null, 5000),
       queryTextNormalized: normalizeLooseText(queryText),
       agency,
-      agencyNormalized: normalizeLooseText(agency),
-      cnpj: cnpjDigits.length === 14 ? cnpjDigits : null,
+      agencyNormalized: normalizeAgencyName(agency),
+      cnpj: cnpjDigits,
       uf,
       city,
       cityNormalized: normalizeLooseText(city),
       codigoIbge: sanitizeShortText(String(item.unidadeOrgao?.codigoIbge ?? "") || null, 12),
       codigoUnidadeAdministrativa: codigoUnidade,
       modalidadeNome,
-      modalidadeNormalized: normalizeLooseText(modalidadeNome),
+      modalidadeNormalized: normalizeModalityName(modalidadeNome),
       modalidadeId:
         typeof item.modalidadeId === "number" && Number.isFinite(item.modalidadeId)
           ? Math.trunc(item.modalidadeId)
@@ -1543,7 +1620,31 @@ function sanitizeLongText(value: string | null, maxLength: number) {
 
 function mapIndexedOpportunityToRadarCard(item: {
   numeroControlePncp: string;
+  source: OpportunitySource;
+  confidence: OpportunityConfidence;
   procurementNumber: string | null;
+  processo: string | null;
+  sourceUrl: string | null;
+  sourceRawText: string | null;
+  externalProcessNumber: string | null;
+  externalPortalName: string | null;
+  editalAvailable: boolean;
+  possibleDuplicateOf: string | null;
+  duplicateCandidate: boolean;
+  duplicateReason: string | null;
+  duplicateScore: number | null;
+  portalStatus: PortalEnrichmentStatus;
+  portalSourceName: string | null;
+  portalSourceUrl: string | null;
+  portalRawMetadata: Prisma.JsonValue | null;
+  portalEnrichedAt: Date | null;
+  enrichmentCandidate: Prisma.JsonValue | null;
+  enrichmentError: string | null;
+  normalizedItemCount: number;
+  normalizedItemsEstimatedTotalValue: number | null;
+  normalizedItemsQuality: OpportunityItemDataQuality | null;
+  processingStage: OpportunityProcessingStage;
+  lastProcessedAt: Date | null;
   objetoCompra: string | null;
   agency: string | null;
   uf: string | null;
@@ -1559,6 +1660,8 @@ function mapIndexedOpportunityToRadarCard(item: {
 }) {
   return {
     numeroControlePncp: item.numeroControlePncp,
+    source: item.source,
+    confidence: item.confidence,
     procurementNumber: item.procurementNumber,
     caseName: buildOpportunityCaseName({
       numeroControlePNCP: item.numeroControlePncp,
@@ -1576,6 +1679,27 @@ function mapIndexedOpportunityToRadarCard(item: {
     closingAt: item.dataEncerramentoProposta?.toISOString() ?? null,
     status: sanitizePublicStatus(item.situacaoCompraNome ?? undefined),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePncp),
+    sourceUrl: item.sourceUrl ?? buildPncpOpportunityUrl(item.numeroControlePncp),
+    sourceRawText: item.sourceRawText,
+    externalProcessNumber: item.externalProcessNumber ?? item.processo,
+    externalPortalName: item.externalPortalName ?? "PNCP",
+    editalAvailable: item.editalAvailable,
+    possibleDuplicateOf: item.possibleDuplicateOf,
+    duplicateCandidate: item.duplicateCandidate,
+    duplicateReason: item.duplicateReason,
+    duplicateScore: item.duplicateScore,
+    portalStatus: item.portalStatus,
+    portalSourceName: item.portalSourceName,
+    portalSourceUrl: item.portalSourceUrl,
+    portalRawMetadata: item.portalRawMetadata,
+    portalEnrichedAt: item.portalEnrichedAt?.toISOString() ?? null,
+    enrichmentCandidate: item.enrichmentCandidate,
+    enrichmentError: item.enrichmentError,
+    normalizedItemCount: item.normalizedItemCount,
+    normalizedItemsEstimatedTotalValue: item.normalizedItemsEstimatedTotalValue,
+    normalizedItemsQuality: item.normalizedItemsQuality,
+    processingStage: item.processingStage,
+    lastProcessedAt: item.lastProcessedAt?.toISOString() ?? null,
     processUrl: normalizeSafeExternalUrl(item.linkProcessoEletronico ?? item.linkSistemaOrigem)
   } satisfies RadarOpportunity;
 }
@@ -3922,6 +4046,8 @@ function mapPurchaseDetailToRadarOpportunity(
 
   return {
     numeroControlePncp: controlNumber,
+    source: "PNCP",
+    confidence: "HIGH",
     procurementNumber: detail.numeroCompra ?? null,
     caseName: buildOpportunityCaseName({
       numeroControlePNCP: controlNumber,
@@ -3940,6 +4066,27 @@ function mapPurchaseDetailToRadarOpportunity(
     closingAt: detail.dataEncerramentoProposta ?? null,
     status: sanitizePublicStatus(detail.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(controlNumber),
+    sourceUrl: buildPncpOpportunityUrl(controlNumber),
+    sourceRawText: normalizedObjectSummary || null,
+    externalProcessNumber: normalizeTextOrNull(detail.processo ?? detail.numeroCompra),
+    externalPortalName: "PNCP",
+    editalAvailable: true,
+    possibleDuplicateOf: null,
+    duplicateCandidate: false,
+    duplicateReason: null,
+    duplicateScore: null,
+    portalStatus: "PENDING",
+    portalSourceName: null,
+    portalSourceUrl: null,
+    portalRawMetadata: null,
+    portalEnrichedAt: null,
+    enrichmentCandidate: null,
+    enrichmentError: null,
+    normalizedItemCount: 0,
+    normalizedItemsEstimatedTotalValue: null,
+    normalizedItemsQuality: null,
+    processingStage: "BASIC",
+    lastProcessedAt: new Date().toISOString(),
     processUrl: normalizeSafeExternalUrl(detail.linkProcessoEletronico ?? detail.linkSistemaOrigem)
   };
 }
@@ -4095,8 +4242,39 @@ function buildRadarDetailSummary(items: RadarOpportunityDetailItem[]): RadarOppo
               referenceAverageValues.length
             ).toFixed(2)
           )
-        : null
+        : null,
+    itemDataQuality: resolveRadarItemsQuality(items)
   };
+}
+
+function resolveRadarItemsQuality(items: Array<Pick<RadarOpportunityDetailItem, "description" | "quantity" | "unit" | "estimatedUnitValue" | "estimatedTotalValue" | "itemDataQuality">>) {
+  const explicitQuality = items
+    .map((item) => item.itemDataQuality ?? null)
+    .filter((quality): quality is OpportunityItemDataQuality => quality !== null);
+  if (explicitQuality.length > 0) {
+    if (explicitQuality.filter((quality) => quality === "HIGH").length / explicitQuality.length >= 0.7) return "HIGH";
+    if (explicitQuality.filter((quality) => quality !== "LOW").length / explicitQuality.length >= 0.7) return "MEDIUM";
+    return "LOW";
+  }
+
+  if (items.length === 0) {
+    return null;
+  }
+
+  const scored = items.map((item) => {
+    const hasDescription = Boolean(item.description?.trim());
+    const hasQuantity = typeof item.quantity === "number" && item.quantity > 0;
+    const hasUnit = Boolean(item.unit?.trim());
+    const hasValue =
+      (typeof item.estimatedUnitValue === "number" && item.estimatedUnitValue > 0) ||
+      (typeof item.estimatedTotalValue === "number" && item.estimatedTotalValue > 0);
+    if (hasDescription && hasQuantity && hasUnit && hasValue) return "HIGH";
+    if (hasDescription && (hasQuantity || hasUnit)) return "MEDIUM";
+    return "LOW";
+  });
+  if (scored.filter((quality) => quality === "HIGH").length / scored.length >= 0.7) return "HIGH";
+  if (scored.filter((quality) => quality !== "LOW").length / scored.length >= 0.7) return "MEDIUM";
+  return "LOW";
 }
 
 function mapPncpFileToDocumentLink(file: PncpFileReference): RadarOpportunityDocumentLink | null {
@@ -4157,10 +4335,41 @@ function mapPurchaseDetailToRadarOpportunityDetail(
 
   return {
     ...base,
+    editalAvailable: documents.length > 0,
     items,
+    portalItems: [],
     summary: buildRadarDetailSummary(items),
+    portalItemSummary: buildRadarDetailSummary([]),
     documents,
     warnings: [...new Set((options?.warnings ?? []).filter((warning) => warning.trim().length > 0))]
+  };
+}
+
+function mapNormalizedOpportunityItemToRadarDetailItem(item: {
+  itemNumber: string | null;
+  description: string;
+  quantity: number | null;
+  unit: string | null;
+  estimatedUnitValue: number | null;
+  estimatedTotalValue: number | null;
+  requirementFlags: Prisma.JsonValue;
+  itemDataQuality: OpportunityItemDataQuality;
+}): RadarOpportunityDetailItem {
+  const parsedItemNumber = parseLooseNumber(item.itemNumber);
+  return {
+    itemNumber: parsedItemNumber != null ? Math.trunc(parsedItemNumber) : null,
+    description: item.description,
+    additionalInfo: null,
+    quantity: item.quantity,
+    unit: item.unit,
+    estimatedUnitValue: item.estimatedUnitValue,
+    estimatedTotalValue: item.estimatedTotalValue,
+    judgmentCriteria: null,
+    status: null,
+    hasPublishedResult: false,
+    reference: null,
+    requirementFlags: item.requirementFlags,
+    itemDataQuality: item.itemDataQuality
   };
 }
 
@@ -4173,6 +4382,76 @@ function mapPersistedAttachmentsToDocumentLinks(attachments: PncpPersistedAttach
     downloadStatus: attachment.downloadStatus,
     storageKey: attachment.storageKey
   }));
+}
+
+function mergePortalDocumentLinks(
+  documents: RadarOpportunityDocumentLink[],
+  portalRawMetadata: Prisma.JsonValue | null
+) {
+  const portalDocuments = extractPortalDocumentLinks(portalRawMetadata);
+  if (portalDocuments.length === 0) {
+    return documents;
+  }
+
+  const seenUrls = new Set(documents.map((document) => document.url));
+  return [
+    ...documents,
+    ...portalDocuments.filter((document) => {
+      if (seenUrls.has(document.url)) {
+        return false;
+      }
+      seenUrls.add(document.url);
+      return true;
+    })
+  ];
+}
+
+function extractPortalDocumentLinks(portalRawMetadata: Prisma.JsonValue | null): RadarOpportunityDocumentLink[] {
+  if (!portalRawMetadata || typeof portalRawMetadata !== "object" || Array.isArray(portalRawMetadata)) {
+    return [];
+  }
+
+  const metadata = portalRawMetadata as Record<string, unknown>;
+  const documentRows = Array.isArray(metadata.documents) ? metadata.documents : [];
+  const documentLinks = documentRows
+    .map((row): RadarOpportunityDocumentLink | null => {
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        return null;
+      }
+      const document = row as Record<string, unknown>;
+      const url = typeof document.url === "string" ? normalizeSafeExternalUrl(document.url) : null;
+      if (!url) {
+        return null;
+      }
+
+      return {
+        title:
+          typeof document.nome === "string"
+            ? document.nome
+            : typeof document.tituloDocumento === "string"
+              ? document.tituloDocumento
+              : "Documento do portal",
+        type: typeof document.tipo === "string" ? document.tipo : "Portal",
+        url,
+        isPrimary: /edital/i.test(`${document.tipo ?? ""} ${document.nome ?? ""} ${document.tituloDocumento ?? ""}`)
+      } satisfies RadarOpportunityDocumentLink;
+    })
+    .filter((document): document is RadarOpportunityDocumentLink => document !== null);
+
+  if (documentLinks.length > 0) {
+    return documentLinks;
+  }
+
+  const editalLinks = Array.isArray(metadata.editalLinks) ? metadata.editalLinks : [];
+  return editalLinks
+    .map((url) => (typeof url === "string" ? normalizeSafeExternalUrl(url) : null))
+    .filter((url): url is string => Boolean(url))
+    .map((url, index) => ({
+      title: index === 0 ? "Edital do portal" : `Anexo do portal ${index + 1}`,
+      type: "Portal",
+      url,
+      isPrimary: index === 0
+    }));
 }
 
 function mapPncpFilesToDocumentLinks(files: PncpFileReference[]) {
@@ -4462,6 +4741,81 @@ export async function getRadarOpportunityByControl(
     warnings
   });
 
+  const [portalMetadata, normalizedPortalItems] = await Promise.all([
+    prisma.radarOpportunityIndex
+    .findUnique({
+      where: { numeroControlePncp: control },
+      select: {
+        portalStatus: true,
+        portalSourceName: true,
+        portalSourceUrl: true,
+        portalRawMetadata: true,
+        portalEnrichedAt: true,
+        enrichmentCandidate: true,
+        enrichmentError: true,
+        normalizedItemCount: true,
+        normalizedItemsEstimatedTotalValue: true,
+        normalizedItemsQuality: true,
+        processingStage: true,
+        lastProcessedAt: true
+      }
+    })
+    .catch(() => null),
+    prisma.radarOpportunityItem
+      .findMany({
+        where: {
+          opportunityId: control,
+          source: "PORTAL"
+        },
+        orderBy: [{ itemNumber: "asc" }, { createdAt: "asc" }],
+        take: 200
+      })
+      .catch(() => [])
+  ]);
+
+  if (portalMetadata) {
+    result.portalStatus = portalMetadata.portalStatus;
+    result.portalSourceName = portalMetadata.portalSourceName;
+    result.portalSourceUrl = portalMetadata.portalSourceUrl;
+    result.portalRawMetadata = portalMetadata.portalRawMetadata;
+    result.portalEnrichedAt = portalMetadata.portalEnrichedAt?.toISOString() ?? null;
+    result.enrichmentCandidate = portalMetadata.enrichmentCandidate;
+    result.enrichmentError = portalMetadata.enrichmentError;
+    result.normalizedItemCount = portalMetadata.normalizedItemCount;
+    result.normalizedItemsEstimatedTotalValue = portalMetadata.normalizedItemsEstimatedTotalValue;
+    result.normalizedItemsQuality = portalMetadata.normalizedItemsQuality;
+    result.processingStage = portalMetadata.processingStage;
+    result.lastProcessedAt = portalMetadata.lastProcessedAt?.toISOString() ?? null;
+    result.documents = mergePortalDocumentLinks(result.documents, portalMetadata.portalRawMetadata);
+  }
+
+  if (normalizedPortalItems.length > 0) {
+    result.portalItems = normalizedPortalItems.map(mapNormalizedOpportunityItemToRadarDetailItem);
+    result.portalItemSummary = buildRadarDetailSummary(result.portalItems);
+  }
+
+  void prisma.radarOpportunityIndex
+    .update({
+      where: {
+        numeroControlePncp: control
+      },
+      data: {
+        source: "PNCP",
+        confidence: "HIGH",
+        sourceUrl: result.sourceUrl,
+        sourceRawText: result.sourceRawText,
+        externalProcessNumber: result.externalProcessNumber,
+        externalPortalName: result.externalPortalName,
+        editalAvailable: result.editalAvailable,
+        possibleDuplicateOf: null,
+        duplicateCandidate: false,
+        duplicateReason: null,
+        duplicateScore: null,
+        lastProcessedAt: new Date()
+      }
+    })
+    .catch(() => undefined);
+
   writeRadarDetailCache(control, result);
   return result;
 }
@@ -4469,6 +4823,8 @@ export async function getRadarOpportunityByControl(
 function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
   return {
     numeroControlePncp: item.numeroControlePNCP,
+    source: "PNCP",
+    confidence: "HIGH",
     procurementNumber: item.numeroCompra ?? null,
     caseName: buildOpportunityCaseName(item),
     agency:
@@ -4483,6 +4839,27 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     closingAt: item.dataEncerramentoProposta ?? null,
     status: sanitizePublicStatus(item.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
+    sourceUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
+    sourceRawText: item.objetoCompra ?? null,
+    externalProcessNumber: item.processo ?? item.numeroCompra ?? null,
+    externalPortalName: "PNCP",
+    editalAvailable: true,
+    possibleDuplicateOf: null,
+    duplicateCandidate: false,
+    duplicateReason: null,
+    duplicateScore: null,
+    portalStatus: "PENDING",
+    portalSourceName: null,
+    portalSourceUrl: null,
+    portalRawMetadata: null,
+    portalEnrichedAt: null,
+    enrichmentCandidate: null,
+    enrichmentError: null,
+    normalizedItemCount: 0,
+    normalizedItemsEstimatedTotalValue: null,
+    normalizedItemsQuality: null,
+    processingStage: "BASIC",
+    lastProcessedAt: null,
     processUrl: normalizeSafeExternalUrl(
       item.linkProcessoEletronico ?? item.linkSistemaOrigem
     )
@@ -5475,11 +5852,5 @@ function formatPncpDate(date: Date) {
 }
 
 function normalizeLooseText(value: string | undefined | null) {
-  return (value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return normalizeSearchText(value);
 }
