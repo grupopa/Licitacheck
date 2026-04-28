@@ -28,8 +28,8 @@ export const TOOL_SUITE_FEATURE_CATALOG = [
   },
   {
     key: "PROPOSAL_AUTOMATION",
-    label: "Modelo de proposta automatica",
-    shortLabel: "Modelo de proposta",
+    label: "Editor de propostas",
+    shortLabel: "Propostas",
     requiredPlanKey: "PRO"
   },
   {
@@ -99,13 +99,13 @@ function getToolSuiteFeatureDefinition(featureKey: ToolSuiteFeatureKey) {
 }
 
 function getWorkspaceModuleDefinition(moduleKey: WorkspaceModuleKey) {
-  const module = WORKSPACE_MODULE_CATALOG.find((item) => item.key === moduleKey);
+  const workspaceModule = WORKSPACE_MODULE_CATALOG.find((item) => item.key === moduleKey);
 
-  if (!module) {
+  if (!workspaceModule) {
     return null;
   }
 
-  return module;
+  return workspaceModule;
 }
 
 export function canAccessToolSuiteFeature(
@@ -126,14 +126,14 @@ export function canAccessWorkspaceModule(
   planKey: string | null | undefined,
   moduleKey: WorkspaceModuleKey
 ) {
-  const module = getWorkspaceModuleDefinition(moduleKey);
+  const workspaceModule = getWorkspaceModuleDefinition(moduleKey);
 
-  if (!module) {
+  if (!workspaceModule) {
     return false;
   }
 
   const normalizedPlanKey = normalizeAppPlanKey(planKey);
-  return hasPlanTierAccess(normalizedPlanKey, module.requiredPlanKey);
+  return hasPlanTierAccess(normalizedPlanKey, workspaceModule.requiredPlanKey);
 }
 
 export function getToolSuiteFeatureRequirement(
@@ -155,8 +155,8 @@ export function getWorkspaceModuleRequirement(
   planKey: string | null | undefined,
   moduleKey: WorkspaceModuleKey
 ): ToolSuiteRequirement {
-  const module = getWorkspaceModuleDefinition(moduleKey);
-  const requiredPlanKey = module?.requiredPlanKey ?? "ENTERPRISE";
+  const workspaceModule = getWorkspaceModuleDefinition(moduleKey);
+  const requiredPlanKey = workspaceModule?.requiredPlanKey ?? "ENTERPRISE";
   const normalizedPlanKey = normalizeAppPlanKey(planKey);
 
   return {

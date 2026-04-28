@@ -67,9 +67,9 @@ const toolCards: ToolCard[] = [
     id: "propostas",
     featureKey: "PROPOSAL_AUTOMATION",
     icon: ClipboardList,
-    title: "Modelo de Proposta Automatica",
+    title: "Editor de Propostas",
     description:
-      "Gere minuta comercial com estrutura executiva a partir da licitacao escolhida.",
+      "Edite campos, itens, condicoes comerciais e texto final da proposta por licitacao.",
     href: "/ferramentas/propostas",
     category: "essential"
   },
