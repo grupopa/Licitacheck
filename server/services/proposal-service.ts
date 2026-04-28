@@ -55,6 +55,17 @@ const proposalInclude = {
   }
 };
 
+type ProposalSourceItem = {
+  id: string;
+  itemNumber: string | null;
+  description: string;
+  unit: string | null;
+  quantity: number | null;
+  referenceUnitPriceCents: number | null;
+  referenceTotalPriceCents: number | null;
+  catser?: string | null;
+};
+
 export async function getProposalWorkspace(userId: string, opportunityId: string) {
   const [profile, opportunity, latestProposal] = await Promise.all([
     prisma.proposalProfile.findUnique({ where: { userId } }),
@@ -80,9 +91,51 @@ export async function getProposalWorkspace(userId: string, opportunityId: string
     });
   }
 
-  const suggestions = await getProposalSuggestions(userId, opportunity.id, opportunity.editalItems);
+  const sourceItems =
+    opportunity.editalItems.length > 0
+      ? opportunity.editalItems
+      : normalizeAssessmentItems(opportunity.opportunityAssessment?.itemsSnapshot);
+  const suggestions = await getProposalSuggestions(userId, opportunity.id, sourceItems);
 
-  return { profile, opportunity, proposal: latestProposal, sourceItems: opportunity.editalItems, suggestions };
+  return { profile, opportunity, proposal: latestProposal, sourceItems, suggestions };
+}
+
+function normalizeAssessmentItems(snapshot: Prisma.JsonValue | null | undefined): ProposalSourceItem[] {
+  const rows = Array.isArray(snapshot) ? snapshot : [];
+
+  const items: Array<ProposalSourceItem | null> = rows.map((entry, index) => {
+    const record = asRecord(entry);
+    if (!record) return null;
+
+    const description = readString(record, ["description", "itemDescription", "descricao", "objeto"]);
+    if (!description) return null;
+
+    const itemNumber =
+      readString(record, ["itemNumber", "itemCode", "numeroItem"]) ??
+      readItemNumberFromLabel(readString(record, ["itemLabel"]));
+    const quantity = readNumber(record, ["quantity", "quantidade", "qtd"]);
+    const referenceUnitPriceCents =
+      readCents(record, ["referenceUnitPriceCents"]) ??
+      readMoneyAsCents(record, ["estimatedUnitValue", "valorUnitarioEstimado", "unitPrice", "precoUnitario"]);
+    const referenceTotalPriceCents =
+      readCents(record, ["referenceTotalPriceCents"]) ??
+      readMoneyAsCents(record, ["estimatedTotalValue", "valorTotal", "totalPrice", "valorTotalEstimado"]);
+    const itemKind = readString(record, ["itemKind", "materialOuServicoNome", "tipo", "type"]);
+    const isService = itemKind ? /servi[cç]o/i.test(itemKind) : false;
+
+    return {
+      id: readString(record, ["id"]) ?? `assessment-item-${index + 1}`,
+      itemNumber: itemNumber ?? String(index + 1),
+      description,
+      unit: readString(record, ["unit", "unidadeMedida", "unidade"]) ?? "UN",
+      quantity: quantity ?? 1,
+      referenceUnitPriceCents,
+      referenceTotalPriceCents,
+      catser: isService ? "SERVICO" : null
+    };
+  });
+
+  return items.filter((item): item is ProposalSourceItem => Boolean(item));
 }
 
 export async function upsertProposalProfile(userId: string, input: ProposalProfileInput) {
@@ -345,6 +398,65 @@ async function generateProposalNumber(userId: string, date: Date) {
 
 function normalizeMoney(value: number) {
   return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function readString(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  }
+  return null;
+}
+
+function readNumber(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = parseNumberLike(record[key]);
+    if (value != null) return value;
+  }
+  return null;
+}
+
+function readCents(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = parseNumberLike(record[key]);
+    if (value != null) return Math.max(0, Math.round(value));
+  }
+  return null;
+}
+
+function readMoneyAsCents(record: Record<string, unknown>, keys: string[]) {
+  for (const key of keys) {
+    const value = parseNumberLike(record[key]);
+    if (value != null) return Math.max(0, Math.round(value * 100));
+  }
+  return null;
+}
+
+function parseNumberLike(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || !value.trim()) return null;
+
+  const compact = value.replace(/[^\d,.-]/g, "");
+  if (!compact) return null;
+  const lastComma = compact.lastIndexOf(",");
+  const lastDot = compact.lastIndexOf(".");
+  const decimalIndex = Math.max(lastComma, lastDot);
+  const normalized =
+    decimalIndex >= 0
+      ? `${compact.slice(0, decimalIndex).replace(/[^\d-]/g, "")}.${compact.slice(decimalIndex + 1).replace(/[^\d]/g, "")}`
+      : compact.replace(/[^\d-]/g, "");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function readItemNumberFromLabel(label: string | null) {
+  const match = label?.match(/\d+/);
+  return match?.[0] ?? null;
 }
 
 function buildDescriptionTerms(description: string) {
