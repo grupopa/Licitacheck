@@ -46,6 +46,7 @@ type Profile = {
 
 type SourceItem = {
   id: string;
+  source?: "portal" | "pncp" | "assessment";
   itemNumber: string | null;
   description: string;
   unit: string | null;
@@ -119,6 +120,14 @@ type Workspace = {
       paymentTerms: string;
       deliveryDeadline: string;
     } | null;
+  };
+  itemImportDiagnostics?: {
+    sourceUsed: string;
+    candidatesFound: number;
+    accepted: number;
+    rejected: number;
+    rejectionReasons: Record<string, number>;
+    message?: string;
   };
 };
 
@@ -326,7 +335,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
             {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} /> : null}
-            {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
+            {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
             {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} /> : null}
@@ -418,7 +427,7 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
   );
 }
 
-function ItemsStep({ items, sourceItems, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; sourceItems: SourceItem[]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
+function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; sourceItems: SourceItem[]; importDiagnostics?: Workspace["itemImportDiagnostics"]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
   const updateItem = (index: number, patch: Partial<ProposalItem>) => {
     onChange(items.map((item, itemIndex) => {
       if (itemIndex !== index) return item;
@@ -437,7 +446,7 @@ function ItemsStep({ items, sourceItems, suggestions, editalCompatibilityMode, o
           {sourceItems.length > 0 ? (
             <Button type="button" onClick={() => onChange(buildItemsFromSourceItems(sourceItems))} className="rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-100 hover:bg-blue-500/20">
               <FileText className="mr-2 h-4 w-4" />
-              Usar itens do PNCP
+              {sourceItems.some((item) => item.source === "portal") ? "Usar itens do portal" : "Usar itens estruturados"}
             </Button>
           ) : null}
           <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
@@ -451,9 +460,14 @@ function ItemsStep({ items, sourceItems, suggestions, editalCompatibilityMode, o
           A descrição do edital será preservada para reduzir risco de divergência na proposta.
         </div>
       ) : null}
+      {importDiagnostics?.message ? (
+        <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 px-4 py-3 text-sm leading-6 text-amber-100">
+          {importDiagnostics.message}
+        </div>
+      ) : null}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
-          {sourceItems.length > 0 ? "Itens do PNCP encontrados. Clique em Usar itens do PNCP para preencher a proposta." : "Nenhum item estruturado do PNCP foi encontrado. Adicione manualmente os itens da proposta."}
+          {sourceItems.length > 0 ? "Itens estruturados encontrados. Clique em Usar itens estruturados para preencher a proposta." : importDiagnostics?.message ?? "Nenhum item estruturado foi encontrado. Adicione manualmente os itens da proposta."}
         </div>
       ) : null}
       {items.map((item, index) => {

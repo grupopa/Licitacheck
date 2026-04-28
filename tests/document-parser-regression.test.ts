@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { detectTextBlocks } from "@/server/services/pdf/extract-text";
+import { extractItems } from "@/server/services/parser/extract-items";
 import { parseDocumentStructure } from "@/server/services/parser/parse-document";
 import type { TextDocumentStructure } from "@/server/services/parser/types";
 import { validateTextQuality } from "@/server/services/parser/validate-text";
@@ -269,5 +270,36 @@ describe("document parser regressions on structured architecture", () => {
     expect(quality.textQuality).toBe("LOW");
     expect(quality.requiresOcr).toBe(true);
     expect(quality.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("does not extract numbered legal clauses as proposal items", () => {
+    const items = extractItems(structureFromPages([
+      `
+      2.7.4. O impedimento de licitar e contratar será observado nos termos da legislação.
+      2.7.6. A vedação de participação também se aplica às empresas consorciadas.
+      5.12.1. Não havendo manifestação, será considerado encerrado o julgamento.
+      DA HABILITAÇÃO
+      A licitante deverá apresentar documentos conforme disposto neste edital.
+      `
+    ]));
+
+    expect(items).toEqual([]);
+  });
+
+  it("extracts only clear item table rows with quantity and unit", () => {
+    const items = extractItems(structureFromPages([
+      `
+      Item Descrição Unidade Qtd Valor unitário Valor total
+      1 Notebook corporativo com processador i5 e 16GB RAM 10 UN R$ 3.500,00 R$ 35.000,00
+      2 Serviço de instalação e configuração inicial 1 SERV R$ 2.000,00 R$ 2.000,00
+      5.12.1. Não havendo manifestação, será considerado encerrado o julgamento.
+      `
+    ]));
+
+    expect(items).toHaveLength(2);
+    expect(items.map((item) => item.itemCode)).toEqual(["1", "2"]);
+    expect(items[0]?.quantity).toBe(10);
+    expect(items[0]?.unit).toBe("UN");
+    expect(items.some((item) => item.description.includes("Não havendo"))).toBe(false);
   });
 });
