@@ -326,7 +326,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
             {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} /> : null}
-            {step === "itens" ? <ItemsStep items={items} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
+            {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
             {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} /> : null}
@@ -418,7 +418,7 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
   );
 }
 
-function ItemsStep({ items, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
+function ItemsStep({ items, sourceItems, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; sourceItems: SourceItem[]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
   const updateItem = (index: number, patch: Partial<ProposalItem>) => {
     onChange(items.map((item, itemIndex) => {
       if (itemIndex !== index) return item;
@@ -433,17 +433,29 @@ function ItemsStep({ items, suggestions, editalCompatibilityMode, onChange }: { 
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Itens</p>
           <h2 className="mt-2 text-xl font-semibold text-white">Itens, marcas e preços</h2>
         </div>
-        <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
-          <Plus className="mr-2 h-4 w-4" />
-          Adicionar item
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {sourceItems.length > 0 ? (
+            <Button type="button" onClick={() => onChange(buildItemsFromSourceItems(sourceItems))} className="rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-100 hover:bg-blue-500/20">
+              <FileText className="mr-2 h-4 w-4" />
+              Usar itens do PNCP
+            </Button>
+          ) : null}
+          <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+            <Plus className="mr-2 h-4 w-4" />
+            Adicionar item
+          </Button>
+        </div>
       </div>
       {editalCompatibilityMode ? (
         <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm leading-6 text-blue-100">
           A descrição do edital será preservada para reduzir risco de divergência na proposta.
         </div>
       ) : null}
-      {items.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">Nenhum item extraído. Adicione manualmente os itens da proposta.</div> : null}
+      {items.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
+          {sourceItems.length > 0 ? "Itens do PNCP encontrados. Clique em Usar itens do PNCP para preencher a proposta." : "Nenhum item estruturado do PNCP foi encontrado. Adicione manualmente os itens da proposta."}
+        </div>
+      ) : null}
       {items.map((item, index) => {
         const suggestion = suggestions.find((candidate) => candidate.sourceItemId === item.sourceItemId);
         const participation = computeTotalValue(items) > 0 ? Math.round((computeTotal(item.quantity, item.unitPrice) / computeTotalValue(items)) * 100) : 0;
@@ -730,7 +742,34 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
 }
 
 function MoneyField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span><input type="number" min="0" step="0.01" value={(value / 100).toFixed(2)} onChange={(event) => onChange(Math.round(Number(event.target.value) * 100))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60" /></label>;
+  const [draft, setDraft] = useState(formatCurrencyInput(value));
+  const [focused, setFocused] = useState(false);
+  const displayValue = focused ? draft : formatCurrencyInput(value);
+
+  return (
+    <label className="block">
+      <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={displayValue}
+        onFocus={() => {
+          setFocused(true);
+          setDraft(formatDecimalInput(value));
+        }}
+        onBlur={() => {
+          setFocused(false);
+          setDraft(formatCurrencyInput(parseCurrencyInput(draft)));
+        }}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          onChange(parseCurrencyInput(event.target.value));
+        }}
+        placeholder="0,00"
+        className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60"
+      />
+    </label>
+  );
 }
 
 function SummaryLine({ label, value }: { label: string; value: string }) {
@@ -743,7 +782,11 @@ function Metric({ label, value }: { label: string; value: string }) {
 
 function buildInitialItems(initialData: Workspace) {
   if (initialData.proposal?.items?.length) return initialData.proposal.items;
-  return initialData.sourceItems.map((item, index) => ({
+  return buildItemsFromSourceItems(initialData.sourceItems);
+}
+
+function buildItemsFromSourceItems(sourceItems: SourceItem[]): ProposalItem[] {
+  return sourceItems.map((item, index) => ({
     sourceItemId: item.id,
     itemNumber: item.itemNumber ?? String(index + 1),
     description: item.description,
@@ -758,6 +801,28 @@ function buildInitialItems(initialData: Workspace) {
     technicalComplement: "",
     isService: Boolean(item.catser)
   }));
+}
+
+function parseCurrencyInput(value: string) {
+  const compact = value.replace(/[^\d,.-]/g, "");
+  if (!compact) return 0;
+  const lastComma = compact.lastIndexOf(",");
+  const lastDot = compact.lastIndexOf(".");
+  const decimalIndex = Math.max(lastComma, lastDot);
+  const normalized =
+    decimalIndex >= 0
+      ? `${compact.slice(0, decimalIndex).replace(/[^\d-]/g, "") || "0"}.${compact.slice(decimalIndex + 1).replace(/[^\d]/g, "").slice(0, 2)}`
+      : compact.replace(/[^\d-]/g, "");
+  const parsed = Number(normalized);
+  return Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * 100)) : 0;
+}
+
+function formatCurrencyInput(cents: number) {
+  return (Math.max(0, cents) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatDecimalInput(cents: number) {
+  return cents > 0 ? formatCurrencyInput(cents) : "";
 }
 
 function validateProposal({ profile, items, conditions, totalValue }: { profile: Profile | null; items: ProposalItem[]; conditions: Conditions; totalValue: number }): ValidationGroups {
