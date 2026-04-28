@@ -364,6 +364,12 @@ enum MonitoringWorkerType {
   EVENT_NORMALIZATION
 }
 
+enum ProposalStatus {
+  DRAFT
+  GENERATED
+  SENT
+}
+
 model User {
   id                        String                      @id @default(cuid())
   name                      String
@@ -414,6 +420,8 @@ model User {
   supplierQuotes            SupplierQuote[]
   bidPricingScenarios       BidPricingScenario[]
   costProfile               UserCostProfile?
+  proposalProfile           ProposalProfile?
+  proposals                 Proposal[]
   privacyConsents           UserPrivacyConsent[]
   privacyConsentLogs        UserPrivacyConsentLog[]
   dataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestOwner")
@@ -863,12 +871,88 @@ model Analysis {
   priceSuggestionGroups    PriceSuggestionGroup[]
   supplierQuotes           SupplierQuote[]
   bidPricingScenarios      BidPricingScenario[]
+  proposals                Proposal[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
   @@index([userId, kind, createdAt])
   @@index([userId, kind, opportunityPipelineStage, createdAt])
   @@index([userId, kind, opportunityPipelineStage, opportunityRejectedAt])
+}
+
+model ProposalProfile {
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  legalName               String
+  cnpj                    String
+  address                 String
+  phone                   String
+  email                   String
+  responsibleName         String
+  bankDetails             String?
+  defaultValidity         String
+  defaultDeliveryDeadline String
+  defaultWarranty         String
+  defaultPaymentTerms     String
+  logoUrl                 String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Proposal {
+  id               String         @id @default(cuid())
+  opportunityId    String
+  userId           String
+  proposalNumber   String
+  status           ProposalStatus @default(DRAFT)
+  variantName      String?
+  baseProposalId   String?
+  strategyNotes    String?
+  editalCompatibilityMode Boolean @default(false)
+  validity         String
+  deliveryDeadline String
+  warranty         String
+  paymentTerms     String
+  observations     String?
+  totalValue        Int            @default(0)
+  pdfUrl            String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  opportunity       Analysis       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items             ProposalItem[]
+
+  @@unique([userId, proposalNumber])
+  @@index([opportunityId, createdAt])
+  @@index([userId, status, createdAt])
+}
+
+model ProposalItem {
+  id             String    @id @default(cuid())
+  proposalId     String
+  sourceItemId   String?
+  itemNumber     String?
+  description    String
+  originalDescription String?
+  unit           String?
+  quantity       Float     @default(1)
+  brand          String?
+  model          String?
+  unitPrice      Int       @default(0)
+  totalPrice     Int       @default(0)
+  technicalNotes String?
+  technicalComplement String?
+  isService      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  proposal       Proposal  @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  sourceItem     EditalItem? @relation(fields: [sourceItemId], references: [id], onDelete: SetNull)
+
+  @@index([proposalId])
+  @@index([sourceItemId])
 }
 
 model OpportunityBidProfile {
@@ -1118,6 +1202,7 @@ model EditalItem {
   supplierQuotes           SupplierQuote[]
   pricingScenarios         BidPricingScenario[]
   pricingJobs              PricingJob[]
+  proposalItems            ProposalItem[]
 
   @@index([userId, analysisId, createdAt])
   @@index([analysisId, normalizedDescription])

@@ -1,0 +1,511 @@
+import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf-lib";
+import type { Prisma, ProposalProfile, ProposalStatus } from "@prisma/client";
+
+import { formatCurrencyBRL, formatDate } from "@/lib/format";
+import { prisma } from "@/server/db";
+import { AppError } from "@/server/errors/app-error";
+
+export type ProposalProfileInput = {
+  legalName: string;
+  cnpj: string;
+  address: string;
+  phone: string;
+  email: string;
+  responsibleName: string;
+  bankDetails?: string;
+  defaultValidity: string;
+  defaultDeliveryDeadline: string;
+  defaultWarranty: string;
+  defaultPaymentTerms: string;
+  logoUrl?: string;
+};
+
+export type ProposalItemInput = {
+  sourceItemId?: string | null;
+  itemNumber?: string;
+  description: string;
+  originalDescription?: string | null;
+  unit?: string;
+  quantity: number;
+  brand?: string;
+  model?: string;
+  unitPrice: number;
+  totalPrice: number;
+  technicalNotes?: string;
+  technicalComplement?: string;
+  isService?: boolean;
+};
+
+export type ProposalSaveInput = {
+  proposalId?: string | null;
+  variantName?: string | null;
+  strategyNotes?: string | null;
+  editalCompatibilityMode?: boolean;
+  validity: string;
+  deliveryDeadline: string;
+  warranty: string;
+  paymentTerms: string;
+  observations?: string;
+  items: ProposalItemInput[];
+};
+
+const proposalInclude = {
+  items: {
+    orderBy: [{ itemNumber: "asc" as const }, { createdAt: "asc" as const }]
+  }
+};
+
+export async function getProposalWorkspace(userId: string, opportunityId: string) {
+  const [profile, opportunity, latestProposal] = await Promise.all([
+    prisma.proposalProfile.findUnique({ where: { userId } }),
+    prisma.analysis.findFirst({
+      where: { id: opportunityId, userId, kind: "OPPORTUNITY_SCOUT" },
+      include: {
+        editalItems: { orderBy: [{ itemNumber: "asc" }, { createdAt: "asc" }] },
+        opportunityAssessment: true
+      }
+    }),
+    prisma.proposal.findFirst({
+      where: { userId, opportunityId },
+      include: proposalInclude,
+      orderBy: { updatedAt: "desc" }
+    })
+  ]);
+
+  if (!opportunity) {
+    throw new AppError({
+      message: "Oportunidade não encontrada para geração de proposta.",
+      code: "PROPOSAL_OPPORTUNITY_NOT_FOUND",
+      statusCode: 404
+    });
+  }
+
+  const suggestions = await getProposalSuggestions(userId, opportunity.id, opportunity.editalItems);
+
+  return { profile, opportunity, proposal: latestProposal, sourceItems: opportunity.editalItems, suggestions };
+}
+
+export async function upsertProposalProfile(userId: string, input: ProposalProfileInput) {
+  return prisma.proposalProfile.upsert({
+    where: { userId },
+    create: { userId, ...normalizeProfileInput(input) },
+    update: normalizeProfileInput(input)
+  });
+}
+
+export async function saveProposalDraft(
+  userId: string,
+  opportunityId: string,
+  input: ProposalSaveInput,
+  status: ProposalStatus = "DRAFT"
+) {
+  await assertOpportunity(userId, opportunityId);
+  const totalValue = input.items.reduce((sum, item) => sum + normalizeMoney(item.totalPrice), 0);
+  const proposalNumber = input.proposalId ? undefined : await generateProposalNumber(userId, new Date());
+
+  if (input.proposalId) {
+    await assertProposal(userId, opportunityId, input.proposalId);
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const proposal = input.proposalId
+      ? await tx.proposal.update({
+          where: { id: input.proposalId },
+          data: {
+            status,
+            variantName: input.variantName || null,
+            strategyNotes: input.strategyNotes || null,
+            editalCompatibilityMode: Boolean(input.editalCompatibilityMode),
+            validity: input.validity,
+            deliveryDeadline: input.deliveryDeadline,
+            warranty: input.warranty,
+            paymentTerms: input.paymentTerms,
+            observations: input.observations || null,
+            totalValue
+          }
+        })
+      : await tx.proposal.create({
+          data: {
+            opportunityId,
+            userId,
+            proposalNumber: proposalNumber ?? (await generateProposalNumber(userId, new Date())),
+            status,
+            variantName: input.variantName || null,
+            strategyNotes: input.strategyNotes || null,
+            editalCompatibilityMode: Boolean(input.editalCompatibilityMode),
+            validity: input.validity,
+            deliveryDeadline: input.deliveryDeadline,
+            warranty: input.warranty,
+            paymentTerms: input.paymentTerms,
+            observations: input.observations || null,
+            totalValue
+          }
+        });
+
+    await tx.proposalItem.deleteMany({ where: { proposalId: proposal.id } });
+
+    if (input.items.length > 0) {
+      await tx.proposalItem.createMany({
+        data: input.items.map((item, index) => {
+          const totalPrice = normalizeMoney(item.totalPrice || item.quantity * item.unitPrice);
+          return {
+            proposalId: proposal.id,
+            sourceItemId: item.sourceItemId || null,
+            itemNumber: item.itemNumber || String(index + 1),
+            description: item.description,
+            originalDescription: item.originalDescription || item.description,
+            unit: item.unit || null,
+            quantity: item.quantity,
+            brand: item.brand || null,
+            model: item.model || null,
+            unitPrice: normalizeMoney(item.unitPrice),
+            totalPrice,
+            technicalNotes: item.technicalNotes || null,
+            technicalComplement: item.technicalComplement || null,
+            isService: Boolean(item.isService)
+          };
+        })
+      });
+    }
+
+    return tx.proposal.findUniqueOrThrow({ where: { id: proposal.id }, include: proposalInclude });
+  });
+}
+
+export async function duplicateProposalDraft(input: {
+  userId: string;
+  opportunityId: string;
+  baseProposalId?: string | null;
+  variantName: string;
+  strategyNotes?: string | null;
+  draft: ProposalSaveInput;
+}) {
+  await assertOpportunity(input.userId, input.opportunityId);
+  if (input.baseProposalId) {
+    await assertProposal(input.userId, input.opportunityId, input.baseProposalId);
+  }
+
+  const duplicated = await saveProposalDraft(input.userId, input.opportunityId, {
+    ...input.draft,
+    proposalId: null,
+    variantName: input.variantName,
+    strategyNotes: input.strategyNotes ?? input.draft.strategyNotes,
+    editalCompatibilityMode: input.draft.editalCompatibilityMode
+  });
+
+  return prisma.proposal.update({
+    where: { id: duplicated.id },
+    data: { baseProposalId: input.baseProposalId || input.draft.proposalId || null, status: "DRAFT" },
+    include: proposalInclude
+  });
+}
+
+export async function generateProposalPdf(userId: string, opportunityId: string, input: ProposalSaveInput) {
+  const [profile, workspace] = await Promise.all([
+    prisma.proposalProfile.findUnique({ where: { userId } }),
+    getProposalWorkspace(userId, opportunityId)
+  ]);
+  const validation = validateProposalForGeneration(profile, input);
+
+  if (!validation.isValid) {
+    throw new AppError({
+      message: "A proposta ainda não pode ser gerada.",
+      code: "PROPOSAL_VALIDATION_FAILED",
+      statusCode: 400,
+      details: validation
+    });
+  }
+
+  const proposal = await saveProposalDraft(userId, opportunityId, input, "GENERATED");
+  const pdfBytes = await renderProposalPdf({ profile: profile!, proposal, opportunity: workspace.opportunity });
+  const pdfUrl = `data:application/pdf;base64,${Buffer.from(pdfBytes).toString("base64")}`;
+
+  return prisma.proposal.update({
+    where: { id: proposal.id },
+    data: { status: "GENERATED", pdfUrl },
+    include: proposalInclude
+  });
+}
+
+export async function getProposalDownload(userId: string, proposalId: string) {
+  return prisma.proposal.findFirst({
+    where: { id: proposalId, userId, pdfUrl: { not: null } },
+    select: { proposalNumber: true, pdfUrl: true }
+  });
+}
+
+export async function getProposalSuggestions(userId: string, opportunityId: string, items: Array<{ id: string; description: string }>) {
+  const descriptionFilters = items
+    .flatMap((item) => buildDescriptionTerms(item.description).map((term) => ({ description: { contains: term, mode: "insensitive" as const } })))
+    .slice(0, 20);
+  const previousItems = descriptionFilters.length > 0
+    ? await prisma.proposalItem.findMany({
+        where: {
+          proposal: { userId, opportunityId: { not: opportunityId } },
+          OR: descriptionFilters
+        },
+        include: { proposal: { select: { proposalNumber: true, validity: true, warranty: true, paymentTerms: true, deliveryDeadline: true, updatedAt: true } } },
+        orderBy: { updatedAt: "desc" },
+        take: 30
+      })
+    : [];
+  const latestProposal = await prisma.proposal.findFirst({
+    where: { userId },
+    orderBy: { updatedAt: "desc" },
+    select: { validity: true, warranty: true, paymentTerms: true, deliveryDeadline: true }
+  });
+
+  const itemSuggestions = items
+    .map((item) => {
+      const terms = buildDescriptionTerms(item.description);
+      const match = previousItems.find((candidate) => terms.some((term) => candidate.description.toLowerCase().includes(term.toLowerCase())));
+      if (!match) return null;
+      return {
+        sourceItemId: item.id,
+        proposalNumber: match.proposal.proposalNumber,
+        brand: match.brand,
+        model: match.model,
+        unitPrice: match.unitPrice,
+        description: match.description
+      };
+    })
+    .filter(Boolean);
+
+  return { itemSuggestions, lastConditions: latestProposal };
+}
+
+function validateProposalForGeneration(profile: ProposalProfile | null, input: ProposalSaveInput) {
+  const issues = {
+    company: [] as string[],
+    items: [] as string[],
+    conditions: [] as string[],
+    values: [] as string[]
+  };
+
+  if (!profile) issues.company.push("Cadastre os dados da empresa.");
+  if (!profile?.legalName?.trim()) issues.company.push("Informe a razão social da empresa.");
+  if (!profile?.cnpj?.trim()) issues.company.push("Informe o CNPJ da empresa.");
+  if (input.items.length === 0) issues.items.push("Adicione ao menos um item à proposta.");
+
+  input.items.forEach((item, index) => {
+    const label = item.itemNumber || String(index + 1);
+    if (!item.description?.trim()) issues.items.push(`O item ${label} está sem descrição.`);
+    if (!Number.isFinite(item.quantity) || item.quantity <= 0) issues.items.push(`O item ${label} está sem quantidade válida.`);
+    if (!Number.isFinite(item.unitPrice) || item.unitPrice <= 0) issues.items.push(`O item ${label} está sem preço unitário.`);
+    if (!item.isService && !item.brand?.trim()) issues.items.push(`O item ${label} precisa de marca.`);
+  });
+
+  if (!input.validity?.trim()) issues.conditions.push("Informe a validade da proposta.");
+  if (!input.deliveryDeadline?.trim()) issues.conditions.push("Informe o prazo de entrega.");
+  if (!input.warranty?.trim()) issues.conditions.push("Informe a garantia.");
+  if (!input.paymentTerms?.trim()) issues.conditions.push("Informe as condições de pagamento.");
+
+  const total = input.items.reduce((sum, item) => sum + normalizeMoney(item.totalPrice || item.quantity * item.unitPrice), 0);
+  if (total <= 0) issues.values.push("O valor total da proposta deve ser maior que zero.");
+
+  return { isValid: Object.values(issues).every((group) => group.length === 0), issues };
+}
+
+function normalizeProfileInput(input: ProposalProfileInput) {
+  return {
+    legalName: input.legalName,
+    cnpj: input.cnpj,
+    address: input.address,
+    phone: input.phone,
+    email: input.email,
+    responsibleName: input.responsibleName,
+    bankDetails: input.bankDetails || null,
+    defaultValidity: input.defaultValidity,
+    defaultDeliveryDeadline: input.defaultDeliveryDeadline,
+    defaultWarranty: input.defaultWarranty,
+    defaultPaymentTerms: input.defaultPaymentTerms,
+    logoUrl: input.logoUrl || null
+  };
+}
+
+async function assertOpportunity(userId: string, opportunityId: string) {
+  const opportunity = await prisma.analysis.findFirst({ where: { id: opportunityId, userId, kind: "OPPORTUNITY_SCOUT" }, select: { id: true } });
+  if (!opportunity) {
+    throw new AppError({ message: "Oportunidade não encontrada para salvar a proposta.", code: "PROPOSAL_OPPORTUNITY_NOT_FOUND", statusCode: 404 });
+  }
+}
+
+async function assertProposal(userId: string, opportunityId: string, proposalId: string) {
+  const proposal = await prisma.proposal.findFirst({ where: { id: proposalId, userId, opportunityId }, select: { id: true } });
+  if (!proposal) {
+    throw new AppError({ message: "Proposta não encontrada para atualização.", code: "PROPOSAL_NOT_FOUND", statusCode: 404 });
+  }
+}
+
+async function generateProposalNumber(userId: string, date: Date) {
+  const year = date.getFullYear();
+  const count = await prisma.proposal.count({ where: { userId, proposalNumber: { startsWith: `LC-${year}-` } } });
+  return `LC-${year}-${String(count + 1).padStart(4, "0")}`;
+}
+
+function normalizeMoney(value: number) {
+  return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+}
+
+function buildDescriptionTerms(description: string) {
+  return description
+    .split(/\s+/)
+    .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter((word) => word.length >= 5)
+    .slice(0, 4);
+}
+
+type PdfInput = {
+  profile: ProposalProfile;
+  proposal: Prisma.ProposalGetPayload<{ include: typeof proposalInclude }>;
+  opportunity: Awaited<ReturnType<typeof getProposalWorkspace>>["opportunity"];
+};
+
+async function renderProposalPdf({ profile, proposal, opportunity }: PdfInput) {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(`Proposta ${proposal.proposalNumber}`);
+  pdf.setSubject(`LicitaCheck - ${opportunity.editalNumber}`);
+  pdf.setProducer("LicitaCheck");
+  const regular = await pdf.embedFont(StandardFonts.Helvetica);
+  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  let page = pdf.addPage([595.28, 841.89]);
+  const margin = 42;
+  const width = page.getWidth();
+  let y = 790;
+
+  const drawText = (text: string, x: number, currentY: number, size = 10, font = regular, color = rgb(0.08, 0.11, 0.18)) => {
+    page.drawText(safePdfText(text), { x, y: currentY, size, font, color });
+  };
+  const drawWrapped = (text: string, x: number, currentY: number, maxWidth: number, size = 10, font = regular) => {
+    for (const line of wrapText(safePdfText(text || "-"), maxWidth, size, font)) {
+      drawText(line, x, currentY, size, font);
+      currentY -= size + 4;
+    }
+    return currentY;
+  };
+  const addPage = () => {
+    page = pdf.addPage([595.28, 841.89]);
+    y = 790;
+    drawFooter(page, regular, profile, pdf.getPageCount(), margin);
+  };
+  const ensureSpace = (space: number) => {
+    if (y <= space) addPage();
+  };
+
+  page.drawRectangle({ x: 0, y: 760, width, height: 82, color: rgb(0.04, 0.07, 0.12) });
+  if (profile.logoUrl?.startsWith("data:image/")) {
+    const image = await embedLogo(pdf, profile.logoUrl).catch(() => null);
+    if (image) {
+      const ratio = Math.min(92 / image.width, 46 / image.height);
+      page.drawImage(image, { x: margin, y: 778, width: image.width * ratio, height: image.height * ratio });
+    }
+  }
+  drawText(profile.legalName, 154, 812, 14, bold, rgb(1, 1, 1));
+  drawText(`${profile.cnpj} | ${profile.phone} | ${profile.email}`, 154, 794, 8.5, regular, rgb(0.82, 0.88, 0.96));
+  drawText(profile.address, 154, 779, 8.5, regular, rgb(0.82, 0.88, 0.96));
+  y = 724;
+
+  drawText("PROPOSTA COMERCIAL", margin, y, 20, bold);
+  drawText(`Nº ${proposal.proposalNumber}`, width - 160, y + 3, 11, bold);
+  if (proposal.variantName) drawText(`Versão: ${proposal.variantName}`, width - 160, y - 12, 9);
+  y -= 26;
+  drawText(`Data: ${formatDate(proposal.updatedAt)}`, width - 160, y, 9);
+  y = drawWrapped(`Edital: ${opportunity.editalNumber}`, margin, y, width - 230, 10, bold);
+  y = drawWrapped(`Órgão comprador: ${opportunity.agency}`, margin, y, width - margin * 2, 10);
+  y = drawWrapped(`Objeto: ${opportunity.opportunityAssessment?.procurementObject ?? opportunity.caseName}`, margin, y, width - margin * 2, 10);
+  y -= 18;
+
+  const columns = [margin, 72, 258, 304, 342, 398, 458, 520];
+  drawTableHeader(page, columns, y, bold);
+  y -= 26;
+  for (const item of proposal.items) {
+    const description = proposal.editalCompatibilityMode ? item.originalDescription || item.description : item.description;
+    const detailLines = [
+      item.brand ? `Marca: ${item.brand}` : "",
+      item.model ? `Modelo: ${item.model}` : "",
+      item.technicalComplement ? `Complemento: ${item.technicalComplement}` : "",
+      item.technicalNotes ? `Observações: ${item.technicalNotes}` : ""
+    ].filter(Boolean);
+    const descLines = [...wrapText(description, 178, 8, regular).slice(0, 5), ...detailLines.flatMap((line) => wrapText(line, 178, 7, regular)).slice(0, 4)];
+    const rowHeight = Math.max(42, descLines.length * 11 + 14);
+    ensureSpace(rowHeight + 96);
+    page.drawRectangle({ x: margin, y: y - rowHeight + 12, width: width - margin * 2, height: rowHeight, borderColor: rgb(0.84, 0.88, 0.94), borderWidth: 0.6 });
+    drawText(item.itemNumber ?? "-", columns[0] + 4, y, 8);
+    let descY = y;
+    descLines.forEach((line, lineIndex) => {
+      drawText(line, columns[1] + 4, descY, lineIndex === 0 ? 8 : 7, lineIndex === 0 ? regular : regular);
+      descY -= 11;
+    });
+    drawText(String(item.quantity).replace(".", ","), columns[2] + 4, y, 8);
+    drawText(item.unit ?? "-", columns[3] + 4, y, 8);
+    drawText(item.brand ?? "-", columns[4] + 4, y, 8);
+    drawText(item.model ?? "-", columns[5] + 4, y, 8);
+    drawText(formatCurrencyBRL(item.unitPrice), columns[6] + 4, y, 8);
+    drawText(formatCurrencyBRL(item.totalPrice), columns[7] + 4, y, 8);
+    y -= rowHeight + 8;
+  }
+
+  ensureSpace(250);
+  page.drawRectangle({ x: width - 230, y: y - 34, width: 188, height: 36, color: rgb(0.04, 0.07, 0.12) });
+  drawText(`TOTAL ${formatCurrencyBRL(proposal.totalValue)}`, width - 218, y - 20, 13, bold, rgb(1, 1, 1));
+  y -= 68;
+  page.drawRectangle({ x: margin, y: y - 102, width: width - margin * 2, height: 116, borderColor: rgb(0.75, 0.81, 0.9), borderWidth: 0.8, color: rgb(0.97, 0.98, 1) });
+  drawText("Condições comerciais", margin + 14, y - 8, 12, bold);
+  y -= 28;
+  y = drawWrapped(`Validade: ${proposal.validity}`, margin + 14, y, width - margin * 2 - 28, 9);
+  y = drawWrapped(`Prazo de entrega: ${proposal.deliveryDeadline}`, margin + 14, y, width - margin * 2 - 28, 9);
+  y = drawWrapped(`Garantia: ${proposal.warranty}`, margin + 14, y, width - margin * 2 - 28, 9);
+  y = drawWrapped(`Pagamento: ${proposal.paymentTerms}`, margin + 14, y, width - margin * 2 - 28, 9);
+  if (proposal.observations) y = drawWrapped(`Observações: ${proposal.observations}`, margin + 14, y, width - margin * 2 - 28, 9);
+
+  y -= 48;
+  page.drawLine({ start: { x: margin, y }, end: { x: margin + 220, y }, thickness: 0.8, color: rgb(0.25, 0.31, 0.39) });
+  drawText(profile.responsibleName, margin, y - 16, 10, bold);
+  drawText("Responsável legal", margin, y - 30, 9);
+
+  pdf.getPages().forEach((currentPage, index) => {
+    drawFooter(currentPage, regular, profile, index + 1, margin);
+  });
+
+  return pdf.save();
+}
+
+function drawFooter(page: PDFPage, font: PDFFont, profile: ProposalProfile, pageNumber: number, margin: number) {
+  const width = page.getWidth();
+  page.drawLine({ start: { x: margin, y: 44 }, end: { x: width - margin, y: 44 }, thickness: 0.5, color: rgb(0.84, 0.88, 0.94) });
+  page.drawText(safePdfText(`${profile.legalName} | ${profile.phone} | ${profile.email}`), { x: margin, y: 26, size: 8, font, color: rgb(0.39, 0.45, 0.55) });
+  page.drawText(`Página ${pageNumber}`, { x: width - margin - 44, y: 26, size: 8, font, color: rgb(0.39, 0.45, 0.55) });
+}
+
+function drawTableHeader(page: PDFPage, columns: number[], y: number, font: PDFFont) {
+  page.drawRectangle({ x: 42, y: y - 8, width: 511.28, height: 22, color: rgb(0.04, 0.07, 0.12) });
+  ["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].forEach((label, index) => {
+    page.drawText(label, { x: columns[index] + 4, y: y - 1, size: 7.5, font, color: rgb(1, 1, 1) });
+  });
+}
+
+async function embedLogo(pdf: PDFDocument, dataUrl: string) {
+  const [header, base64] = dataUrl.split(",");
+  const bytes = Buffer.from(base64 ?? "", "base64");
+  return header.includes("image/png") ? pdf.embedPng(bytes) : pdf.embedJpg(bytes);
+}
+
+function safePdfText(text: string) {
+  return String(text ?? "").replace(/[^\u0009\u000A\u000D\u0020-\u00FF]/g, "");
+}
+
+function wrapText(text: string, maxWidth: number, size: number, font: Pick<PDFFont, "widthOfTextAtSize">) {
+  const words = String(text || "-").replace(/\s+/g, " ").trim().split(" ");
+  const lines: string[] = [];
+  let line = "";
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (font.widthOfTextAtSize(candidate, size) <= maxWidth) line = candidate;
+    else {
+      if (line) lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length > 0 ? lines : ["-"];
+}

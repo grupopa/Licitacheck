@@ -272,13 +272,16 @@ export function OpportunityPipelineBoard({
 
   const commandMetrics = useMemo(() => buildCommandMetrics(rankedItems), [rankedItems]);
 
-  const handleStrategicAction = async (
+  const updatePipelineStage = async (
     analysisId: string,
-    targetStage: OpportunityPipelineStage
+    targetStage: OpportunityPipelineStage,
+    options: {
+      refresh?: boolean;
+    } = {}
   ) => {
     const current = items.find((item) => item.id === analysisId);
     if (!current || current.stage === targetStage) {
-      return;
+      return true;
     }
 
     const previousItems = items;
@@ -311,15 +314,29 @@ export function OpportunityPipelineBoard({
         throw new Error(payload?.error ?? "Falha ao atualizar a decisão estratégica.");
       }
 
-      router.refresh();
+      if (options.refresh ?? true) {
+        router.refresh();
+      }
+      return true;
     } catch (error) {
       setItems(previousItems);
       setActionError(
         error instanceof Error ? error.message : "Falha ao atualizar a decisão estratégica."
       );
+      return false;
     } finally {
       setUpdatingStageId(null);
     }
+  };
+
+  const handleStrategicAction = async (
+    analysisId: string,
+    targetStage: OpportunityPipelineStage
+  ) => updatePipelineStage(analysisId, targetStage);
+
+  const handleEnterProposal = async (analysisId: string) => {
+    router.push(`/opportunities/${analysisId}/proposal` as Route);
+    void updatePipelineStage(analysisId, "ACOMPANHAMENTO", { refresh: false });
   };
 
   const handleDropOnStage = (stageId: DecisionStageId, droppedId: string | null) => {
@@ -516,7 +533,7 @@ export function OpportunityPipelineBoard({
                 previewUrl={previewUrl}
                 busy={Boolean(updatingStageId)}
                 onPreviewChange={setPreviewUrl}
-                onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
+                onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
                 onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
                 onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
               />
@@ -557,7 +574,7 @@ export function OpportunityPipelineBoard({
               previewUrl={previewUrl}
               busy={Boolean(updatingStageId)}
               onPreviewChange={setPreviewUrl}
-              onAdvance={(analysisId) => void handleStrategicAction(analysisId, "ACOMPANHAMENTO")}
+              onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
               onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
               onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
             />
@@ -1086,7 +1103,7 @@ function IntelligencePanel({
                 className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-500"
               >
                 {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Entrar com proposta
+                Criar proposta
               </Button>
             </div>
             <Button

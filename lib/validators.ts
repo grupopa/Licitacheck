@@ -83,6 +83,62 @@ export const updateOpportunityPipelineStageSchema = z.object({
   stage: opportunityPipelineStageSchema
 });
 
+const proposalTextField = z.string().trim().max(2000).optional().or(z.literal(""));
+
+export const proposalProfileSchema = z.object({
+  legalName: z.string().trim().min(2, "Informe a razão social.").max(180),
+  cnpj: z.string().trim().min(14, "Informe um CNPJ válido.").max(18),
+  address: z.string().trim().min(5, "Informe o endereço.").max(320),
+  phone: z.string().trim().min(6, "Informe o telefone.").max(40),
+  email: z.string().trim().email("Informe um e-mail válido.").max(160),
+  responsibleName: z.string().trim().min(2, "Informe o responsável.").max(140),
+  bankDetails: proposalTextField,
+  defaultValidity: z.string().trim().min(2, "Informe a validade padrão.").max(240),
+  defaultDeliveryDeadline: z.string().trim().min(2, "Informe o prazo de entrega padrão.").max(240),
+  defaultWarranty: z.string().trim().min(2, "Informe a garantia padrão.").max(240),
+  defaultPaymentTerms: z.string().trim().min(2, "Informe as condições de pagamento.").max(400),
+  logoUrl: z.string().trim().max(2_000_000).optional().or(z.literal(""))
+});
+
+export const proposalItemSchema = z.object({
+  id: z.string().trim().optional(),
+  sourceItemId: z.string().trim().optional().nullable(),
+  itemNumber: z.string().trim().max(40).optional().or(z.literal("")),
+  description: z.string().trim().min(2, "Informe a descrição do item.").max(2000),
+  originalDescription: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
+  unit: z.string().trim().max(40).optional().or(z.literal("")),
+  quantity: z.coerce.number().min(0).max(1_000_000_000).default(1),
+  brand: z.string().trim().max(120).optional().or(z.literal("")),
+  model: z.string().trim().max(160).optional().or(z.literal("")),
+  unitPrice: z.coerce.number().int().min(0).max(10_000_000_000).default(0),
+  totalPrice: z.coerce.number().int().min(0).max(100_000_000_000).default(0),
+  technicalNotes: proposalTextField,
+  technicalComplement: proposalTextField,
+  isService: z.boolean().default(false)
+});
+
+export const proposalSaveSchema = z.object({
+  proposalId: z.string().trim().optional().nullable(),
+  variantName: z.string().trim().max(80).optional().nullable().or(z.literal("")),
+  strategyNotes: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
+  editalCompatibilityMode: z.boolean().default(false),
+  validity: z.string().trim().min(1).max(240),
+  deliveryDeadline: z.string().trim().min(1).max(240),
+  warranty: z.string().trim().min(1).max(240),
+  paymentTerms: z.string().trim().min(1).max(400),
+  observations: proposalTextField,
+  items: z.array(proposalItemSchema).max(200).default([])
+});
+
+export const proposalDuplicateSchema = z.object({
+  proposalId: z.string().trim().optional().nullable(),
+  variantName: z
+    .enum(["Agressiva", "Segura", "Marca alternativa", "Personalizada"])
+    .or(z.string().trim().min(2).max(80)),
+  strategyNotes: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
+  draft: proposalSaveSchema
+});
+
 export const opportunityQuickIntakeSchema = z.object({
   caseName: z
     .string()
