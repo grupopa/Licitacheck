@@ -12,7 +12,7 @@ import {
   WorkspacePage
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
-import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import { formatCompanyIdentifier, formatOfficialSessionDateTime } from "@/lib/format";
 import { getWorkspaceModuleRequirement } from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listCompetitorAnalyses } from "@/server/services/analysis-service";
@@ -149,7 +149,7 @@ export default async function AnalysesPage() {
                       {formatCompanyIdentifier(analysis.competitorCnpj)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Sessão {formatDateTime(analysis.sessionDate)}
+                      Sessão {formatOfficialSessionDateTime(analysis.sessionDate)}
                     </p>
                   </div>
 

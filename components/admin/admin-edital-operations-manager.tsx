@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
 
 type AnalysisStatus = "OPEN" | "PENDING_REVIEW" | "COMPLETED";
 type OverallRisk = "LOW" | "MEDIUM" | "HIGH";
@@ -239,7 +239,7 @@ export function AdminEditalOperationsManager({ initialRows }: { initialRows: Edi
                       <p className="text-sm font-semibold text-slate-900">{row.caseName}</p>
                       <p className="text-xs text-muted-foreground">{row.agency}</p>
                       <p className="text-xs text-muted-foreground">
-                        Edital {row.editalNumber} · Sessão {formatDateTime(row.sessionDate)}
+                        Edital {row.editalNumber} · Sessão {formatOfficialSessionDateTime(row.sessionDate)}
                       </p>
                     </td>
                     <td className="px-4 py-3">

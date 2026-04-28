@@ -5,7 +5,7 @@ import {
   uniqueDecisionItems,
   type FinalDecisionV2
 } from "@/lib/final-decision";
-import { formatDateTime } from "@/lib/format";
+import { formatOfficialSessionDateTime } from "@/lib/format";
 import type { ReportSnapshot } from "@/lib/report-snapshot";
 import {
   analyzeProcurementObject,
@@ -235,8 +235,7 @@ function formatPncpDateTime(value: string | null) {
     return null;
   }
 
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
+  return formatOfficialSessionDateTime(value);
 }
 
 function formatPncpCurrency(value: number | null) {

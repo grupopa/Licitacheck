@@ -19,7 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDateTime, formatFileSize } from "@/lib/format";
+import { formatDateTime, formatFileSize, formatOfficialSessionDateTime } from "@/lib/format";
 
 type CanonicalChatMode =
   | "general"
@@ -1189,7 +1189,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
               <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">{analysisContext.caseName}</p>
               <p className="mt-1 text-xs text-[#475467]">
                 {analysisContext.agency} • Edital {analysisContext.editalNumber} • Sessao{" "}
-                {formatDateTime(analysisContext.sessionDate)}
+                {formatOfficialSessionDateTime(analysisContext.sessionDate)}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <span
@@ -1494,7 +1494,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 </p>
                 <p className="mt-1 text-xs text-[#475467]">
                   Edital {analysisContext.editalNumber} • Sessao{" "}
-                  {formatDateTime(analysisContext.sessionDate)}
+                  {formatOfficialSessionDateTime(analysisContext.sessionDate)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <span

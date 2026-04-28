@@ -6,6 +6,14 @@ function coerceDate(value: Date | string) {
   return value instanceof Date ? value : new Date(value);
 }
 
+function padDatePart(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+function formatOfficialDateParts(day: string, month: string, year: string, hour?: string, minute?: string) {
+  return hour && minute ? `${day}/${month}/${year} às ${hour}:${minute}` : `${day}/${month}/${year}`;
+}
+
 export function formatDate(value: Date | string) {
   const date = coerceDate(value);
 
@@ -32,6 +40,37 @@ export function formatDateTime(value: Date | string) {
     parts.find((part) => part.type === type)?.value ?? "";
 
   return `${readPart("day")}/${readPart("month")}/${readPart("year")} às ${readPart("hour")}:${readPart("minute")}`;
+}
+
+export function formatOfficialSessionDateTime(value: Date | string) {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    const br = trimmed.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s*(?:às|as)\s*(\d{2}):(\d{2}))?/i);
+
+    if (br) {
+      return formatOfficialDateParts(br[1], br[2], br[3], br[4], br[5]);
+    }
+
+    const iso = trimmed.match(/(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+
+    if (iso) {
+      return formatOfficialDateParts(iso[3], iso[2], iso[1], iso[4], iso[5]);
+    }
+  }
+
+  const date = coerceDate(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  return formatOfficialDateParts(
+    padDatePart(date.getUTCDate()),
+    padDatePart(date.getUTCMonth() + 1),
+    String(date.getUTCFullYear()),
+    padDatePart(date.getUTCHours()),
+    padDatePart(date.getUTCMinutes())
+  );
 }
 
 export function formatPercent(value: number) {

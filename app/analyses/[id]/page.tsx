@@ -24,7 +24,7 @@ import {
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
-import { formatCompanyIdentifier, formatDateTime } from "@/lib/format";
+import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
@@ -55,6 +55,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
   }
 
   const analysis = serializeAnalysisDetail(detail);
+  const displaySessionDate = formatOfficialSessionDateTime(analysis.sessionDate);
   const qualificationReadiness = await getQualificationReadinessByAnalysis({
     userId: user.id,
     analysisId: analysis.id
@@ -88,7 +89,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
       <WorkspaceHeader
         eyebrow="Avaliar concorrente"
         title={analysis.caseName}
-        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${formatDateTime(analysis.sessionDate)}`}
+        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>
             <Button asChild variant="outline" className="border-[#E5E7EB]">
@@ -300,7 +301,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
               <QuickMetric label="Edital" value={analysis.editalNumber} />
               <QuickMetric
                 label="Sessão"
-                value={formatDateTime(analysis.sessionDate)}
+                value={displaySessionDate}
               />
             </div>
           </SectionCard>

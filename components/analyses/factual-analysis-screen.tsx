@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileText, Info, Sh
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
-import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import type { AnalysisDetailView } from "@/types/view-models";
 
 type ParsedFieldView = {
@@ -96,8 +96,7 @@ function formatPncpDate(value: string | null) {
     return null;
   }
 
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : formatDateTime(parsed);
+  return formatOfficialSessionDateTime(value);
 }
 
 function formatPncpCurrency(value: number | null) {
@@ -390,7 +389,7 @@ function resolveSessionDisplay(input: {
       value: pncpFirstFieldValue(
         input.sessionField,
         input.pncpSession,
-        input.analysisSessionDate ? formatDateTime(input.analysisSessionDate) : "Não encontrado"
+        input.analysisSessionDate ? formatOfficialSessionDateTime(input.analysisSessionDate) : "Não encontrado"
       ),
       note: null as string | null
     };
@@ -405,7 +404,7 @@ function resolveSessionDisplay(input: {
   }
 
   return {
-    value: input.analysisSessionDate ? formatDateTime(input.analysisSessionDate) : "Não encontrado",
+    value: input.analysisSessionDate ? formatOfficialSessionDateTime(input.analysisSessionDate) : "Não encontrado",
     note: null
   };
 }

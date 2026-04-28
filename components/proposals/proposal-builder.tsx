@@ -25,7 +25,8 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
+import { formatCurrencyBRL } from "@/lib/format";
+import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { cn } from "@/lib/utils";
 
 type Profile = {
@@ -109,6 +110,7 @@ type Workspace = {
     agency: string;
     editalNumber: string;
     sessionDate: string;
+    sourceReferences?: unknown;
     opportunityAssessment?: { procurementObject?: string | null } | null;
   };
   sourceItems: SourceItem[];
@@ -353,6 +355,8 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
 }
 
 function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
+  const displaySessionDate = resolveOpportunityDisplaySessionDate(opportunity);
+
   return (
     <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div>
@@ -362,7 +366,7 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
-          {opportunity.agency} | Edital {opportunity.editalNumber} | Sessão {formatDateTime(opportunity.sessionDate)}
+          {opportunity.agency} | Edital {opportunity.editalNumber} | Sessão {displaySessionDate}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
