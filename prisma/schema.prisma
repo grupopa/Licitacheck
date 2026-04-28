@@ -246,6 +246,43 @@ enum OpportunityPipelineStage {
   GANHA
 }
 
+enum OpportunitySource {
+  PNCP
+  DOU
+  DOE_SP
+  DOE_MG
+  LICITANET
+  PORTAL
+}
+
+enum OpportunityConfidence {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum PortalEnrichmentStatus {
+  NONE
+  PENDING
+  ENRICHED
+  CANDIDATE
+  FAILED
+  DISABLED
+}
+
+enum OpportunityProcessingStage {
+  BASIC
+  ENRICHING
+  ENRICHED
+  ANALYZED
+}
+
+enum OpportunityItemDataQuality {
+  HIGH
+  MEDIUM
+  LOW
+}
+
 enum TenderFeedbackResult {
   GANHOU
   PERDEU
@@ -768,10 +805,36 @@ model OpportunityEmailJobRun {
 model RadarOpportunityIndex {
   id                          String    @id @default(cuid())
   numeroControlePncp          String    @unique
+  source                      OpportunitySource @default(PNCP)
+  confidence                  OpportunityConfidence @default(HIGH)
   anoCompra                   Int?
   sequencialCompra            Int?
   procurementNumber           String?
   processo                    String?
+  sourceUrl                   String?
+  sourceRawText               String?
+  externalProcessNumber       String?
+  externalPortalName          String?
+  editalAvailable             Boolean   @default(true)
+  possibleDuplicateOf         String?
+  duplicateCandidate          Boolean   @default(false)
+  duplicateReason             String?
+  duplicateScore              Float?
+  portalStatus                PortalEnrichmentStatus @default(NONE)
+  portalSourceName            String?
+  portalSourceUrl             String?
+  portalRawMetadata           Json?
+  portalEnrichedAt            DateTime?
+  enrichmentCandidate         Json?
+  enrichmentError             String?
+  normalizedItemCount         Int       @default(0)
+  normalizedItemsEstimatedTotalValue Float?
+  normalizedItemsQuality      OpportunityItemDataQuality?
+  processingStage             OpportunityProcessingStage @default(BASIC)
+  lastProcessedAt             DateTime?
+  enrichmentAttemptCount      Int       @default(0)
+  nextEnrichmentAttemptAt     DateTime?
+  lastEnrichmentDurationMs    Int?
   objetoCompra                String?
   queryTextNormalized         String?
   agency                      String?
@@ -800,6 +863,7 @@ model RadarOpportunityIndex {
   sourceCapturedAt            DateTime  @default(now())
   indexedAt                   DateTime  @updatedAt
   createdAt                   DateTime  @default(now())
+  normalizedItems             RadarOpportunityItem[]
 
   @@index([uf, dataPublicacaoPncp])
   @@index([uf, dataEncerramentoProposta, dataPublicacaoPncp])
@@ -813,7 +877,46 @@ model RadarOpportunityIndex {
   @@index([codigoUnidadeAdministrativa])
   @@index([dataAberturaProposta])
   @@index([dataEncerramentoProposta])
+  @@index([source, dataPublicacaoPncp])
+  @@index([source, confidence])
+  @@index([externalProcessNumber])
+  @@index([externalPortalName])
+  @@index([editalAvailable])
+  @@index([possibleDuplicateOf])
+  @@index([duplicateCandidate])
+  @@index([portalStatus, sourceCapturedAt])
+  @@index([portalSourceName])
+  @@index([normalizedItemCount])
+  @@index([normalizedItemsQuality])
+  @@index([processingStage, lastProcessedAt])
+  @@index([nextEnrichmentAttemptAt])
   @@index([sourceCapturedAt])
+}
+
+model RadarOpportunityItem {
+  id                       String                     @id @default(cuid())
+  opportunityId            String
+  source                   OpportunitySource
+  sourceItemId             String?
+  itemNumber               String?
+  loteNumber               String?
+  description              String
+  originalDescription      String
+  normalizedDescription    String
+  unit                     String?
+  quantity                 Float?
+  estimatedUnitValue       Float?
+  estimatedTotalValue      Float?
+  requirementFlags         Json
+  itemDataQuality          OpportunityItemDataQuality
+  rawMetadata              Json
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+  opportunity              RadarOpportunityIndex      @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
+
+  @@unique([opportunityId, source, sourceItemId])
+  @@index([opportunityId, source])
+  @@index([itemDataQuality])
 }
 
 model RadarSyncState {

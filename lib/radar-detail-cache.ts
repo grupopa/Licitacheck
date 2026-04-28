@@ -1,5 +1,7 @@
 export type RadarDetailSnapshot = {
   numeroControlePncp: string;
+  source: "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+  confidence: "HIGH" | "MEDIUM" | "LOW";
   procurementNumber: string | null;
   caseName: string;
   agency: string;
@@ -13,6 +15,27 @@ export type RadarDetailSnapshot = {
   closingAt: string | null;
   status: string | null;
   pncpUrl: string;
+  sourceUrl: string | null;
+  sourceRawText: string | null;
+  externalProcessNumber: string | null;
+  externalPortalName: string | null;
+  editalAvailable: boolean;
+  possibleDuplicateOf: string | null;
+  duplicateCandidate: boolean;
+  duplicateReason: string | null;
+  duplicateScore: number | null;
+  portalStatus: "NONE" | "PENDING" | "ENRICHED" | "CANDIDATE" | "FAILED" | "DISABLED";
+  portalSourceName: string | null;
+  portalSourceUrl: string | null;
+  portalRawMetadata: unknown;
+  portalEnrichedAt: string | null;
+  enrichmentCandidate: unknown;
+  enrichmentError: string | null;
+  normalizedItemCount: number;
+  normalizedItemsEstimatedTotalValue: number | null;
+  normalizedItemsQuality: "HIGH" | "MEDIUM" | "LOW" | null;
+  processingStage: "BASIC" | "ENRICHING" | "ENRICHED" | "ANALYZED";
+  lastProcessedAt: string | null;
   processUrl: string | null;
   analysisStatus?: "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
   analysisId?: string | null;
@@ -50,6 +73,18 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
 
     return {
       numeroControlePncp: String(parsed.numeroControlePncp ?? ""),
+      source:
+        parsed.source === "DOU" ||
+        parsed.source === "DOE_SP" ||
+        parsed.source === "DOE_MG" ||
+        parsed.source === "LICITANET" ||
+        parsed.source === "PORTAL"
+          ? parsed.source
+          : "PNCP",
+      confidence:
+        parsed.confidence === "MEDIUM" || parsed.confidence === "LOW"
+          ? parsed.confidence
+          : "HIGH",
       procurementNumber: typeof parsed.procurementNumber === "string" ? parsed.procurementNumber : null,
       caseName: typeof parsed.caseName === "string" ? parsed.caseName : "Edital",
       agency: typeof parsed.agency === "string" ? parsed.agency : "Órgão não informado",
@@ -63,6 +98,49 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
       closingAt: typeof parsed.closingAt === "string" ? parsed.closingAt : null,
       status: typeof parsed.status === "string" ? parsed.status : null,
       pncpUrl: typeof parsed.pncpUrl === "string" ? parsed.pncpUrl : "",
+      sourceUrl: typeof parsed.sourceUrl === "string" ? parsed.sourceUrl : null,
+      sourceRawText: typeof parsed.sourceRawText === "string" ? parsed.sourceRawText : null,
+      externalProcessNumber:
+        typeof parsed.externalProcessNumber === "string" ? parsed.externalProcessNumber : null,
+      externalPortalName:
+        typeof parsed.externalPortalName === "string" ? parsed.externalPortalName : null,
+      editalAvailable: typeof parsed.editalAvailable === "boolean" ? parsed.editalAvailable : true,
+      possibleDuplicateOf:
+        typeof parsed.possibleDuplicateOf === "string" ? parsed.possibleDuplicateOf : null,
+      duplicateCandidate:
+        typeof parsed.duplicateCandidate === "boolean" ? parsed.duplicateCandidate : false,
+      duplicateReason: typeof parsed.duplicateReason === "string" ? parsed.duplicateReason : null,
+      duplicateScore: typeof parsed.duplicateScore === "number" ? parsed.duplicateScore : null,
+      portalStatus:
+        parsed.portalStatus === "PENDING" ||
+        parsed.portalStatus === "ENRICHED" ||
+        parsed.portalStatus === "CANDIDATE" ||
+        parsed.portalStatus === "FAILED" ||
+        parsed.portalStatus === "DISABLED"
+          ? parsed.portalStatus
+          : "NONE",
+      portalSourceName: typeof parsed.portalSourceName === "string" ? parsed.portalSourceName : null,
+      portalSourceUrl: typeof parsed.portalSourceUrl === "string" ? parsed.portalSourceUrl : null,
+      portalRawMetadata: parsed.portalRawMetadata ?? null,
+      portalEnrichedAt: typeof parsed.portalEnrichedAt === "string" ? parsed.portalEnrichedAt : null,
+      enrichmentCandidate: parsed.enrichmentCandidate ?? null,
+      enrichmentError: typeof parsed.enrichmentError === "string" ? parsed.enrichmentError : null,
+      normalizedItemCount: typeof parsed.normalizedItemCount === "number" ? parsed.normalizedItemCount : 0,
+      normalizedItemsEstimatedTotalValue:
+        typeof parsed.normalizedItemsEstimatedTotalValue === "number" ? parsed.normalizedItemsEstimatedTotalValue : null,
+      normalizedItemsQuality:
+        parsed.normalizedItemsQuality === "HIGH" ||
+        parsed.normalizedItemsQuality === "MEDIUM" ||
+        parsed.normalizedItemsQuality === "LOW"
+          ? parsed.normalizedItemsQuality
+          : null,
+      processingStage:
+        parsed.processingStage === "ENRICHING" ||
+        parsed.processingStage === "ENRICHED" ||
+        parsed.processingStage === "ANALYZED"
+          ? parsed.processingStage
+          : "BASIC",
+      lastProcessedAt: typeof parsed.lastProcessedAt === "string" ? parsed.lastProcessedAt : null,
       processUrl: typeof parsed.processUrl === "string" ? parsed.processUrl : null,
       analysisStatus:
         parsed.analysisStatus === "PROCESSING" ||

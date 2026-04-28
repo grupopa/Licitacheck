@@ -43,6 +43,8 @@ import { cn } from "@/lib/utils";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
+  source: OpportunitySource;
+  confidence: OpportunityConfidence;
   procurementNumber: string | null;
   caseName: string;
   agency: string;
@@ -78,14 +80,43 @@ type RadarOpportunity = {
   closingAt: string | null;
   status: string | null;
   pncpUrl: string;
+  sourceUrl: string | null;
+  sourceRawText: string | null;
+  externalProcessNumber: string | null;
+  externalPortalName: string | null;
+  editalAvailable: boolean;
+  possibleDuplicateOf: string | null;
+  duplicateCandidate: boolean;
+  duplicateReason: string | null;
+  duplicateScore: number | null;
+  portalStatus: PortalEnrichmentStatus;
+  portalSourceName: string | null;
+  portalSourceUrl: string | null;
+  portalRawMetadata: unknown;
+  portalEnrichedAt: string | null;
+  enrichmentCandidate: unknown;
+  enrichmentError: string | null;
+  normalizedItemCount: number;
+  normalizedItemsEstimatedTotalValue: number | null;
+  normalizedItemsQuality: OpportunityItemDataQuality | null;
+  processingStage: OpportunityProcessingStage;
+  lastProcessedAt: string | null;
   processUrl: string | null;
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
 };
 
+type OpportunitySource = "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
+type OpportunityConfidence = "HIGH" | "MEDIUM" | "LOW";
+type PortalEnrichmentStatus = "NONE" | "PENDING" | "ENRICHED" | "CANDIDATE" | "FAILED" | "DISABLED";
+type OpportunityItemDataQuality = "HIGH" | "MEDIUM" | "LOW";
+type OpportunityProcessingStage = "BASIC" | "ENRICHING" | "ENRICHED" | "ANALYZED";
+
 function cacheRadarDetailSnapshot(item: RadarOpportunity) {
   writeRadarDetailSnapshot({
     numeroControlePncp: item.numeroControlePncp,
+    source: item.source,
+    confidence: item.confidence,
     procurementNumber: item.procurementNumber,
     caseName: item.caseName,
     agency: item.agency,
@@ -99,6 +130,27 @@ function cacheRadarDetailSnapshot(item: RadarOpportunity) {
     closingAt: item.closingAt,
     status: item.status,
     pncpUrl: item.pncpUrl,
+    sourceUrl: item.sourceUrl,
+    sourceRawText: item.sourceRawText,
+    externalProcessNumber: item.externalProcessNumber,
+    externalPortalName: item.externalPortalName,
+    editalAvailable: item.editalAvailable,
+    possibleDuplicateOf: item.possibleDuplicateOf,
+    duplicateCandidate: item.duplicateCandidate,
+    duplicateReason: item.duplicateReason,
+    duplicateScore: item.duplicateScore,
+    portalStatus: item.portalStatus,
+    portalSourceName: item.portalSourceName,
+    portalSourceUrl: item.portalSourceUrl,
+    portalRawMetadata: item.portalRawMetadata,
+    portalEnrichedAt: item.portalEnrichedAt,
+    enrichmentCandidate: item.enrichmentCandidate,
+    enrichmentError: item.enrichmentError,
+    normalizedItemCount: item.normalizedItemCount,
+    normalizedItemsEstimatedTotalValue: item.normalizedItemsEstimatedTotalValue,
+    normalizedItemsQuality: item.normalizedItemsQuality,
+    processingStage: item.processingStage,
+    lastProcessedAt: item.lastProcessedAt,
     processUrl: item.processUrl,
     analysisStatus: item.analysisStatus ?? "NOT_ANALYZED",
     analysisId: item.analysisId ?? null
@@ -255,7 +307,7 @@ type PersistedRadarResponseCache = {
 
 const RADAR_DEFAULT_DAYS_BACK = 7;
 const RADAR_SEARCH_CACHE_TTL_MS = 1000 * 60 * 5;
-const RADAR_SEARCH_PAGE_SIZE = 36;
+const RADAR_SEARCH_PAGE_SIZE = 48;
 
 type ImportExperienceStage =
   | "importing"
@@ -406,6 +458,7 @@ function createRadarSearchCacheKey(
   return JSON.stringify({
     mode,
     page: selectedPage,
+    pageSize: mode === "top50" ? 50 : RADAR_SEARCH_PAGE_SIZE,
     query: snapshot.query,
     uf: snapshot.uf,
     city: snapshot.city,
@@ -574,7 +627,6 @@ export function RadarOpportunitiesPanel() {
     return rotateRadarItems(sortedVisibleItems, rotationOffset);
   }, [
     filterMode,
-    keepApiOrderForRelevance,
     quickPreset,
     resultScope,
     rotationOffset,
@@ -1627,49 +1679,7 @@ export function RadarOpportunitiesPanel() {
 
     return counts;
   }, [visibleItems]);
-  const newTodayCount = useMemo(() => {
-    const today = new Date().toDateString();
-    return visibleItems.filter((item) => {
-      const publishedAt = item.publishedAt ? new Date(item.publishedAt) : null;
-      return publishedAt && !Number.isNaN(publishedAt.getTime()) && publishedAt.toDateString() === today;
-    }).length;
-  }, [visibleItems]);
-  const dueTomorrowCount = useMemo(() => {
-    const now = new Date();
-    const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-    const afterTomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2).getTime();
-
-    return visibleItems.filter((item) => {
-      const timestamp = getOptionalTimestamp(item.closingAt ?? item.openingAt);
-      return timestamp != null && timestamp >= tomorrowStart && timestamp < afterTomorrowStart;
-    }).length;
-  }, [visibleItems]);
-  const technicalRequirementCount = useMemo(
-    () =>
-      visibleItems.filter((item) =>
-        /crea|respons[aá]vel t[eé]cnico|qualifica[cç][aã]o t[eé]cnica|atestado|certifica[cç][aã]o|iso/i.test(
-          `${item.objectSummary} ${item.caseName} ${item.decisionReasons?.join(" ") ?? ""}`
-        )
-      ).length,
-    [visibleItems]
-  );
-  const savedFilterLabels = unique([
-    preferences.keywords.trim() ? "Perfil da empresa" : null,
-    preferences.ufs.length > 0 ? `UFs: ${preferences.ufs.slice(0, 3).join(", ")}` : null,
-    preferences.modalities.length > 0 ? `${preferences.modalities.length} modalidades` : null,
-    filterMode === "favoritos" ? "Favoritos" : null
-  ]);
   const potentialCount = statusCounts.good + statusCounts.analyze;
-  const dueTodayCount = useMemo(() => {
-    const now = new Date();
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const tomorrowStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
-
-    return visibleItems.filter((item) => {
-      const timestamp = getOptionalTimestamp(item.closingAt ?? item.openingAt);
-      return timestamp != null && timestamp >= todayStart && timestamp < tomorrowStart;
-    }).length;
-  }, [visibleItems]);
   const dashboardTabs = [
     {
       label: "Todos na página",
@@ -1719,6 +1729,16 @@ export function RadarOpportunitiesPanel() {
       onClick: () => setResultScope("saved")
     }
   ];
+  const handleChangeResultsPage = (nextPage: number) => {
+    const safePage = Math.min(totalPages, Math.max(1, nextPage));
+
+    setPage(safePage);
+    window.requestAnimationFrame(() => {
+      document
+        .getElementById("radar-results-start")
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   return (
     <>
@@ -1946,9 +1966,12 @@ export function RadarOpportunitiesPanel() {
           </div>
         </section>
 
-        <section className="mt-5 grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <section className="mt-5">
           <div className="min-w-0">
-            <div className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
+            <div
+              id="radar-results-start"
+              className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between"
+            >
               <div className="flex gap-2 overflow-x-auto">
                 {dashboardTabs.map((tab) => (
                   <button
@@ -1966,31 +1989,12 @@ export function RadarOpportunitiesPanel() {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {canPaginateResults ? (
-                  <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1 text-slate-200">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-                      disabled={response.page <= 1 || isPending}
-                      onClick={() => setPage((current) => Math.max(1, current - 1))}
-                    >
-                      Anterior
-                    </Button>
-                    <span className="px-2 text-xs font-semibold text-slate-300">
-                      Página {response.page} de {totalPages}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-                      disabled={response.page >= totalPages || isPending}
-                      onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                    >
-                      Próxima
-                    </Button>
-                  </div>
+                  <RadarPaginationControls
+                    currentPage={response.page}
+                    totalPages={totalPages}
+                    isPending={isPending}
+                    onPageChange={handleChangeResultsPage}
+                  />
                 ) : null}
                 <button
                   type="button"
@@ -2012,8 +2016,8 @@ export function RadarOpportunitiesPanel() {
             </div>
 
             {isPending ? (
-              <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
-                {Array.from({ length: 6 }).map((_, index) => (
+              <div className={cn("gap-4", viewMode === "grid" ? "grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
+                {Array.from({ length: 12 }).map((_, index) => (
                   <div key={index} className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
                 ))}
               </div>
@@ -2035,7 +2039,7 @@ export function RadarOpportunitiesPanel() {
                     <span className="font-semibold text-white">{visibleTotal}</span> oportunidades encontradas.
                   </p>
                 </div>
-                <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 2xl:grid-cols-3" : "flex flex-col")}>
+                <div className={cn("gap-4", viewMode === "grid" ? "grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
                   {renderItems.map((item) => {
                   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
                   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
@@ -2115,12 +2119,43 @@ export function RadarOpportunitiesPanel() {
                           ) : null}
                         </div>
                       </div>
+                      {item.normalizedItemCount > 0 ? (
+                        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-300">
+                          <p>{formatInteger(item.normalizedItemCount)} itens identificados</p>
+                          <p className="mt-1">
+                            Valor estimado dos itens: {formatCurrency(item.normalizedItemsEstimatedTotalValue)}
+                          </p>
+                          <p className="mt-1">Dados dos itens: {formatItemQuality(item.normalizedItemsQuality)}</p>
+                        </div>
+                      ) : null}
                       <div className="mt-4 flex items-center justify-between gap-3">
                         <SignalBadge label={statusSignal.label} tone={statusSignal.tone} />
                         <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                           <Clock3 className="h-3.5 w-3.5" />
                           {formatOpportunityDeadlineLabel(item)}
                         </span>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <SignalBadge label={formatOpportunitySource(item.source ?? "PNCP")} tone="neutral" />
+                        <SignalBadge
+                          label={formatOpportunityConfidence(item.confidence ?? "HIGH")}
+                          tone={resolveConfidenceTone(item.confidence ?? "HIGH")}
+                        />
+                        <SignalBadge
+                          label={formatEditalAvailability(item.editalAvailable !== false)}
+                          tone={item.editalAvailable !== false ? "success" : "warning"}
+                        />
+                        {item.duplicateCandidate ? (
+                          <SignalBadge label="Possível duplicidade" tone="warning" />
+                        ) : null}
+                        <SignalBadge
+                          label={formatPortalEnrichmentStatus(item.portalStatus)}
+                          tone={resolvePortalStatusTone(item.portalStatus)}
+                        />
+                        <SignalBadge
+                          label={formatProcessingStage(item.processingStage, item.portalStatus, item.analysisStatus)}
+                          tone={resolveProcessingStageTone(item.processingStage, item.portalStatus, item.analysisStatus)}
+                        />
                       </div>
                       <p className="mt-4 line-clamp-1 text-sm text-slate-300">{decisionReason}</p>
                       <div className="mt-5 grid gap-2">
@@ -2153,29 +2188,18 @@ export function RadarOpportunitiesPanel() {
             )}
           </div>
 
-          <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
-            <SmartSidebarCard title="Resumo do dia" items={[
-              `${newTodayCount} oportunidades novas hoje`,
-              `${visibleTotal} editais no radar atual`,
-              `${savedItems.length} favoritos salvos`
-            ]} />
-            <SmartSidebarCard title="Alertas do dia" items={[
-              `${technicalRequirementCount} editais podem exigir revisão técnica`,
-              `${statusCounts.risk} oportunidades com risco alto`,
-              `${quickPresetCounts.critical} editais com prazo apertado`
-            ]} tone="warning" />
-            <SmartSidebarCard title="Vencendo hoje" items={[
-              `${dueTodayCount} editais vencem hoje`,
-              `${dueTomorrowCount} editais vencem amanhã`,
-              `${quickPresetCounts.open} oportunidades ainda em prazo`
-            ]} />
-            <SmartSidebarCard title="Sugestões" items={[
-              statusCounts.good > 0 ? "Comece pelas boas oportunidades" : "Amplie o valor ou localização para achar melhores opções",
-              technicalRequirementCount > 0 ? "Separe os editais com exigência técnica para revisão" : "Salve um filtro com seu perfil ideal",
-              dueTodayCount > 0 ? "Priorize os editais que vencem hoje" : "Ordene por prioridade para acelerar a triagem"
-            ]} />
-            <SmartSidebarCard title="Filtros salvos" items={savedFilterLabels.length ? savedFilterLabels : ["Nenhum filtro salvo ainda"]} />
-          </aside>
+          {canPaginateResults ? (
+            <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
+              <RadarPaginationControls
+                currentPage={response.page}
+                totalPages={totalPages}
+                isPending={isPending}
+                onPageChange={handleChangeResultsPage}
+                showPageNumbers
+                className="justify-center sm:justify-between"
+              />
+            </div>
+          ) : null}
         </section>
       </div>
 
@@ -2850,12 +2874,43 @@ export function RadarOpportunitiesPanel() {
                     ) : null}
                   </div>
 
+                  {item.normalizedItemCount > 0 ? (
+                    <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+                      <p>{formatInteger(item.normalizedItemCount)} itens identificados</p>
+                      <p className="mt-1">Valor estimado dos itens: {formatCurrency(item.normalizedItemsEstimatedTotalValue)}</p>
+                      <p className="mt-1">Dados dos itens: {formatItemQuality(item.normalizedItemsQuality)}</p>
+                    </div>
+                  ) : null}
+
                   <div className="mt-4 flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-1 text-xs text-slate-500">
                       <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
                       {formatOpportunityDeadlineLabel(item)}
                     </span>
                     <SignalBadge label={statusSignal.label} tone={statusSignal.tone} />
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <SignalBadge label={formatOpportunitySource(item.source ?? "PNCP")} tone="neutral" />
+                    <SignalBadge
+                      label={formatOpportunityConfidence(item.confidence ?? "HIGH")}
+                      tone={resolveConfidenceTone(item.confidence ?? "HIGH")}
+                    />
+                    <SignalBadge
+                      label={formatEditalAvailability(item.editalAvailable !== false)}
+                      tone={item.editalAvailable !== false ? "success" : "warning"}
+                    />
+                    {item.duplicateCandidate ? (
+                      <SignalBadge label="Possível duplicidade" tone="warning" />
+                    ) : null}
+                    <SignalBadge
+                      label={formatPortalEnrichmentStatus(item.portalStatus)}
+                      tone={resolvePortalStatusTone(item.portalStatus)}
+                    />
+                    <SignalBadge
+                      label={formatProcessingStage(item.processingStage, item.portalStatus, item.analysisStatus)}
+                      tone={resolveProcessingStageTone(item.processingStage, item.portalStatus, item.analysisStatus)}
+                    />
                   </div>
 
                   {decisionReason ? (
@@ -3608,25 +3663,6 @@ function resolveOpportunityCardStatus(
   };
 }
 
-function unique(items: Array<string | null | undefined>) {
-  const seen = new Set<string>();
-  const result: string[] = [];
-
-  for (const item of items) {
-    const clean = item?.replace(/\s+/g, " ").trim();
-    const key = clean?.toLowerCase();
-
-    if (!clean || !key || seen.has(key)) {
-      continue;
-    }
-
-    seen.add(key);
-    result.push(clean);
-  }
-
-  return result;
-}
-
 function defaultOpportunityInsight(
   item: RadarOpportunity,
   status: "Boa oportunidade" | "Vale analisar" | "Risco alto"
@@ -3699,6 +3735,65 @@ function SignalBadge({
       <span className="truncate">{label}</span>
     </span>
   );
+}
+
+function formatOpportunitySource(source: OpportunitySource) {
+  const labels: Record<OpportunitySource, string> = {
+    PNCP: "PNCP",
+    DOU: "DOU",
+    DOE_SP: "DOE SP",
+    DOE_MG: "DOE MG",
+    LICITANET: "Licitanet",
+    PORTAL: "Portal"
+  };
+
+  return labels[source] ?? "Fonte";
+}
+
+function formatOpportunityConfidence(confidence: OpportunityConfidence) {
+  const labels: Record<OpportunityConfidence, string> = {
+    HIGH: "Alta confiança",
+    MEDIUM: "Média confiança",
+    LOW: "Baixa confiança"
+  };
+
+  return labels[confidence] ?? "Confiança";
+}
+
+function resolveConfidenceTone(confidence: OpportunityConfidence): "success" | "warning" | "danger" {
+  if (confidence === "LOW") {
+    return "danger";
+  }
+
+  if (confidence === "MEDIUM") {
+    return "warning";
+  }
+
+  return "success";
+}
+
+function formatEditalAvailability(value: boolean) {
+  return value ? "Edital disponível" : "Edital não encontrado";
+}
+
+function formatPortalEnrichmentStatus(status: PortalEnrichmentStatus | null | undefined) {
+  const labels: Record<PortalEnrichmentStatus, string> = {
+    NONE: "Dados apenas do PNCP",
+    PENDING: "Enriquecendo dados do portal",
+    ENRICHED: "Dados enriquecidos pelo portal",
+    CANDIDATE: "Possível correspondência no portal",
+    FAILED: "Enriquecimento do portal falhou",
+    DISABLED: "Portal exige acesso manual/captcha"
+  };
+
+  return labels[status ?? "NONE"];
+}
+
+function resolvePortalStatusTone(status: PortalEnrichmentStatus | null | undefined): "neutral" | "success" | "warning" | "danger" {
+  if (status === "ENRICHED") return "success";
+  if (status === "PENDING" || status === "CANDIDATE" || status === "DISABLED") return "warning";
+  if (status === "FAILED") return "danger";
+  return "neutral";
 }
 
 function AnalysisActionButton({
@@ -3844,34 +3939,86 @@ function FilterSelect({
   );
 }
 
-function SmartSidebarCard({
-  title,
-  items,
-  tone = "neutral"
+function getVisiblePaginationPages(totalPages: number, currentPage: number) {
+  const pages = new Set([1, totalPages]);
+
+  for (let pageNumber = currentPage - 2; pageNumber <= currentPage + 2; pageNumber += 1) {
+    if (pageNumber >= 1 && pageNumber <= totalPages) {
+      pages.add(pageNumber);
+    }
+  }
+
+  return Array.from(pages).sort((left, right) => left - right);
+}
+
+function RadarPaginationControls({
+  currentPage,
+  totalPages,
+  isPending,
+  onPageChange,
+  showPageNumbers = false,
+  className
 }: {
-  title: string;
-  items: string[];
-  tone?: "neutral" | "warning";
+  currentPage: number;
+  totalPages: number;
+  isPending: boolean;
+  onPageChange: (page: number) => void;
+  showPageNumbers?: boolean;
+  className?: string;
 }) {
+  const pageNumbers = showPageNumbers ? getVisiblePaginationPages(totalPages, currentPage) : [];
+
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/[0.06] p-5 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
-      <h2 className="text-base font-semibold text-white">{title}</h2>
-      <div className="mt-4 space-y-3">
-        {items.map((item) => (
-          <div
-            key={item}
-            className={cn(
-              "rounded-2xl border px-3 py-2 text-sm leading-5",
-              tone === "warning"
-                ? "border-amber-300/20 bg-amber-300/10 text-amber-100"
-                : "border-white/10 bg-slate-950/30 text-slate-300"
-            )}
-          >
-            {item}
-          </div>
-        ))}
+    <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
+      <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1 text-slate-200">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+          disabled={currentPage <= 1 || isPending}
+          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+        >
+          Anterior
+        </Button>
+        <span className="px-2 text-xs font-semibold text-slate-300">
+          Página {currentPage} de {totalPages}
+        </span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
+          disabled={currentPage >= totalPages || isPending}
+          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+        >
+          Próxima
+        </Button>
       </div>
-    </section>
+
+      {showPageNumbers ? (
+        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/25 p-1">
+          {pageNumbers.map((pageNumber) => (
+            <Button
+              key={pageNumber}
+              type="button"
+              variant={currentPage === pageNumber ? "default" : "ghost"}
+              size="sm"
+              className={cn(
+                "h-8 min-w-8 rounded-xl px-2 text-xs",
+                currentPage === pageNumber
+                  ? "bg-emerald-300 text-slate-950 hover:bg-emerald-200"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              )}
+              disabled={isPending}
+              onClick={() => onPageChange(pageNumber)}
+            >
+              {pageNumber}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -3981,6 +4128,51 @@ function formatCurrency(value: number | null) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
   }).format(value);
+}
+
+function formatInteger(value: number | null) {
+  if (typeof value !== "number" || Number.isNaN(value)) {
+    return "0";
+  }
+
+  return new Intl.NumberFormat("pt-BR", {
+    maximumFractionDigits: 0
+  }).format(value);
+}
+
+function formatItemQuality(quality: OpportunityItemDataQuality | null | undefined) {
+  if (quality === "HIGH") return "Alta";
+  if (quality === "MEDIUM") return "Média";
+  if (quality === "LOW") return "Baixa";
+  return "Não informado";
+}
+
+function formatProcessingStage(
+  stage: OpportunityProcessingStage | null | undefined,
+  portalStatus?: PortalEnrichmentStatus | null,
+  analysisStatus?: AnalysisPipelineStatus | null
+) {
+  if (analysisStatus === "ANALYZED" || stage === "ANALYZED") return "Análise disponível";
+  if (stage === "ENRICHING" || portalStatus === "PENDING") return "Carregando dados do portal...";
+  if (stage === "ENRICHED" || portalStatus === "ENRICHED" || portalStatus === "CANDIDATE") return "Dados enriquecidos";
+  return "Dados básicos";
+}
+
+function resolveProcessingStageTone(
+  stage: OpportunityProcessingStage | null | undefined,
+  portalStatus?: PortalEnrichmentStatus | null,
+  analysisStatus?: AnalysisPipelineStatus | null
+): "neutral" | "success" | "warning" | "danger" {
+  if (analysisStatus === "ANALYZED" || stage === "ANALYZED" || stage === "ENRICHED" || portalStatus === "ENRICHED") {
+    return "success";
+  }
+  if (stage === "ENRICHING" || portalStatus === "PENDING" || portalStatus === "CANDIDATE") {
+    return "warning";
+  }
+  if (portalStatus === "FAILED") {
+    return "danger";
+  }
+  return "neutral";
 }
 
 function formatDistanceKm(value: number) {

@@ -58,7 +58,7 @@ const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 5;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
-const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v1:";
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v2:";
 
 function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
   const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
