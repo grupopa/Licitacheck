@@ -44,8 +44,8 @@ COPY --from=builder /app/server ./server
 COPY --from=builder /app/lib ./lib
 COPY --from=builder /app/types ./types
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
-# Run as non-root user for security.
-RUN chown -R node:node /app
+# Pre-create /data so the node user can write to it at runtime.
+RUN mkdir -p /data && chown -R node:node /app /data
 USER node
 EXPOSE 3000
 CMD ["node", "scripts/railway-start.mjs"]
