@@ -597,14 +597,10 @@ export async function searchRadarOpportunities(
     if (!indexStatus.isFresh) {
       void triggerRadarIndexSyncInBackground("stale-index-search");
 
-      // Mantem performance alta: usa indice stale quando ja ha resultados.
-      // Se vier vazio em indice stale, tenta fallback oficial abaixo.
-      if (indexedResult.total > 0) {
-        options?.onDiagnostics?.({
-          source: "index-stale"
-        });
-        return indexedResult;
-      }
+      options?.onDiagnostics?.({
+        source: "index-stale"
+      });
+      return indexedResult;
     } else {
       options?.onDiagnostics?.({
         source: "index-fresh"
@@ -3444,33 +3440,9 @@ export async function resolveRadarAnalysisStatesForControls(input: {
   const controlLookup = new Map(
     controls.map((control) => [control, buildPncpOpportunityUrl(control)] as const)
   );
-  const candidates = await prisma.analysis.findMany({
-    where: {
-      userId: input.userId,
-      kind: "OPPORTUNITY_SCOUT",
-      sourceReferences: {
-        not: Prisma.JsonNull
-      }
-    },
-    orderBy: {
-      createdAt: "desc"
-    },
-    take: 1000,
-    include: {
-      opportunityAssessment: true,
-      extractedRequirements: {
-        select: {
-          id: true
-        },
-        take: 1
-      },
-      editalParsedDocuments: {
-        select: {
-          id: true
-        },
-        take: 1
-      }
-    }
+  const candidates = await findRadarAnalysisStateCandidates({
+    userId: input.userId,
+    controls
   });
   const states: Record<string, AnalysisPipelineStateForControl> = {};
 
@@ -3483,13 +3455,93 @@ export async function resolveRadarAnalysisStatesForControls(input: {
       if (analysisSourceReferencesIncludePncpControl(analysis.sourceReferences, control, pncpUrl)) {
         states[control] = {
           analysisId: analysis.id,
-          status: resolveRadarAnalysisPipelineStatus(analysis)
+          status: resolveRadarAnalysisPipelineStatus({
+            opportunityAssessment: analysis.opportunityAssessment,
+            extractedRequirements: analysis.hasExtractedRequirements ? [{}] : [],
+            editalParsedDocuments: analysis.hasParsedDocuments ? [{}] : []
+          })
         };
       }
     }
   }
 
   return states;
+}
+
+type RadarAnalysisStateCandidate = {
+  id: string;
+  sourceReferences: Prisma.JsonValue;
+  opportunityAssessment: {
+    strategyActions: Prisma.JsonValue | null;
+  } | null;
+  hasExtractedRequirements: boolean;
+  hasParsedDocuments: boolean;
+};
+
+type RadarAnalysisStateCandidateRow = {
+  id: string;
+  sourceReferences: Prisma.JsonValue;
+  strategyActions: Prisma.JsonValue | null;
+  hasExtractedRequirements: boolean;
+  hasParsedDocuments: boolean;
+};
+
+function escapeSqlLikePattern(value: string) {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
+async function findRadarAnalysisStateCandidates(input: {
+  userId: string;
+  controls: string[];
+}): Promise<RadarAnalysisStateCandidate[]> {
+  const referencePredicates = input.controls.flatMap((control) => {
+    const escapedControl = `%${escapeSqlLikePattern(control)}%`;
+    const escapedUrl = `%${escapeSqlLikePattern(buildPncpOpportunityUrl(control))}%`;
+
+    return [
+      Prisma.sql`a."sourceReferences"::text LIKE ${escapedControl} ESCAPE '\\'`,
+      Prisma.sql`a."sourceReferences"::text LIKE ${escapedUrl} ESCAPE '\\'`
+    ];
+  });
+
+  if (referencePredicates.length === 0) {
+    return [];
+  }
+
+  const rows = await prisma.$queryRaw<RadarAnalysisStateCandidateRow[]>(Prisma.sql`
+    SELECT
+      a."id",
+      a."sourceReferences",
+      oa."strategyActions",
+      EXISTS (
+        SELECT 1
+        FROM "ExtractedRequirement" er
+        WHERE er."analysisId" = a."id"
+        LIMIT 1
+      ) AS "hasExtractedRequirements",
+      EXISTS (
+        SELECT 1
+        FROM "EditalParsedDocument" epd
+        WHERE epd."analysisId" = a."id"
+        LIMIT 1
+      ) AS "hasParsedDocuments"
+    FROM "Analysis" a
+    LEFT JOIN "OpportunityAssessment" oa ON oa."analysisId" = a."id"
+    WHERE a."userId" = ${input.userId}
+      AND a."kind"::text = 'OPPORTUNITY_SCOUT'
+      AND a."sourceReferences" IS NOT NULL
+      AND (${Prisma.join(referencePredicates, " OR ")})
+    ORDER BY a."createdAt" DESC
+    LIMIT ${Math.min(Math.max(input.controls.length * 4, 80), 400)}
+  `);
+
+  return rows.map((row) => ({
+    id: row.id,
+    sourceReferences: row.sourceReferences,
+    opportunityAssessment: row.strategyActions == null ? null : { strategyActions: row.strategyActions },
+    hasExtractedRequirements: row.hasExtractedRequirements,
+    hasParsedDocuments: row.hasParsedDocuments
+  }));
 }
 
 type AnalysisPipelineStateForControl = {
