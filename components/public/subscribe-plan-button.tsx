@@ -1,8 +1,11 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { formatCurrencyBRL } from "@/lib/format";
+import type { BillingCycle, PaymentMethod } from "@/server/billing/plan-catalog";
 
 type StripeEmbeddedCheckoutInstance = {
   mount: (target: string | HTMLElement) => void;
@@ -24,6 +27,13 @@ declare global {
 
 const STRIPE_JS_URL = "https://js.stripe.com/v3/";
 let stripeScriptPromise: Promise<void> | null = null;
+
+type PaymentResult = {
+  pixQrCode?: string | null;
+  pixCopyPaste?: string | null;
+  boletoUrl?: string | null;
+  paymentId?: string | null;
+};
 
 function loadStripeScript() {
   if (typeof window === "undefined") {
@@ -62,15 +72,24 @@ function loadStripeScript() {
 
 export function SubscribePlanButton({
   planKey,
-  label = "Assinar plano"
+  label = "Assinar plano",
+  billingCycle = "monthly",
+  planName,
+  amountCents
 }: {
   planKey: "STARTER" | "PRO" | "ENTERPRISE";
   label?: string;
+  billingCycle?: BillingCycle;
+  planName?: string;
+  amountCents?: number;
 }) {
   const [loading, setLoading] = useState(false);
   const [initializingEmbeddedCheckout, setInitializingEmbeddedCheckout] = useState(false);
   const [embeddedClientSecret, setEmbeddedClientSecret] = useState<string | null>(null);
   const [embeddedOpen, setEmbeddedOpen] = useState(false);
+  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [paymentResult, setPaymentResult] = useState<PaymentResult | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("credit_card");
   const [error, setError] = useState<string | null>(null);
   const embeddedContainerRef = useRef<HTMLDivElement | null>(null);
   const embeddedContainerIdRef = useRef(
@@ -81,7 +100,7 @@ export function SubscribePlanButton({
     []
   );
 
-  async function handleCheckout() {
+  async function handleCheckout(selectedPaymentMethod: PaymentMethod) {
     try {
       setLoading(true);
       setError(null);
@@ -93,13 +112,19 @@ export function SubscribePlanButton({
         },
         body: JSON.stringify({
           planKey,
-          uiMode: "redirect"
+          uiMode: "redirect",
+          billingCycle,
+          paymentMethod: selectedPaymentMethod
         })
       });
 
       const payload = (await response.json().catch(() => ({}))) as {
         checkoutUrl?: string;
         clientSecret?: string | null;
+        paymentId?: string | null;
+        pixQrCode?: string | null;
+        pixCopyPaste?: string | null;
+        boletoUrl?: string | null;
         error?: string;
       };
 
@@ -109,6 +134,7 @@ export function SubscribePlanButton({
       }
 
       if (payload.clientSecret) {
+        setPaymentDialogOpen(false);
         setEmbeddedClientSecret(payload.clientSecret);
         setEmbeddedOpen(true);
         return;
@@ -119,12 +145,34 @@ export function SubscribePlanButton({
         return;
       }
 
+      if (payload.pixQrCode || payload.pixCopyPaste || payload.boletoUrl) {
+        setPaymentResult({
+          paymentId: payload.paymentId ?? null,
+          pixQrCode: payload.pixQrCode ?? null,
+          pixCopyPaste: payload.pixCopyPaste ?? null,
+          boletoUrl: payload.boletoUrl ?? null
+        });
+        setPaymentDialogOpen(true);
+        return;
+      }
+
       setError("Checkout indisponivel no momento. Tente novamente em instantes.");
     } catch {
       setError("Falha de comunicacao ao abrir checkout.");
     } finally {
       setLoading(false);
     }
+  }
+
+  function openPaymentDialog() {
+    setPaymentMethod(billingCycle === "monthly" ? "credit_card" : "pix");
+    setPaymentResult(null);
+    setError(null);
+    setPaymentDialogOpen(true);
+  }
+
+  function confirmPaymentMethod() {
+    void handleCheckout(paymentMethod);
   }
 
   useEffect(() => {
@@ -201,12 +249,131 @@ export function SubscribePlanButton({
     setInitializingEmbeddedCheckout(false);
   }
 
+  const pixImageSrc = paymentResult?.pixQrCode
+    ? paymentResult.pixQrCode.startsWith("data:")
+      ? paymentResult.pixQrCode
+      : `data:image/png;base64,${paymentResult.pixQrCode}`
+    : null;
+
   return (
     <div className="space-y-2">
-      <Button onClick={handleCheckout} className="w-full" disabled={loading}>
+      <Button onClick={openPaymentDialog} className="w-full" disabled={loading}>
         {loading ? "Abrindo pagamento..." : label}
       </Button>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
+
+      {paymentDialogOpen ? (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6">
+          <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
+            <div className="border-b border-slate-200 px-5 py-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                Checkout seguro
+              </p>
+              <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-lg font-semibold text-slate-950">
+                    {planName ?? "Plano LicitaCheck"}
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {billingCycle === "annual" ? "Ciclo anual" : "Ciclo mensal"}
+                  </p>
+                </div>
+                {typeof amountCents === "number" ? (
+                  <p className="text-xl font-semibold text-slate-950">
+                    {formatCurrencyBRL(amountCents)}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="space-y-4 px-5 py-5">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Forma de pagamento</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                  {[
+                    { key: "credit_card", label: "Cartão" },
+                    { key: "pix", label: "PIX" },
+                    { key: "boleto", label: "Boleto" }
+                  ].map((method) => {
+                    const isActive = paymentMethod === method.key;
+
+                    return (
+                      <button
+                        key={method.key}
+                        type="button"
+                        onClick={() => setPaymentMethod(method.key as PaymentMethod)}
+                        className={`rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
+                          isActive
+                            ? "border-slate-950 bg-slate-950 text-white shadow-sm"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        {method.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                {billingCycle === "annual" ? (
+                  <p>Plano anual disponível no PIX à vista ou cartão parcelado sem juros.</p>
+                ) : (
+                  <p>Mensalidade recorrente com checkout seguro.</p>
+                )}
+                <p>O acesso é liberado automaticamente após confirmação do pagamento.</p>
+                <p>Pagamentos processados com segurança.</p>
+              </div>
+
+              {paymentResult ? (
+                <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-4">
+                  <p className="text-sm font-semibold text-slate-900">Pagamento gerado</p>
+                  {pixImageSrc ? (
+                    <Image
+                      src={pixImageSrc}
+                      alt="QR Code PIX"
+                      width={160}
+                      height={160}
+                      unoptimized
+                      className="mx-auto h-40 w-40 rounded-xl border border-slate-200 bg-white p-2"
+                    />
+                  ) : null}
+                  {paymentResult.pixCopyPaste ? (
+                    <textarea
+                      readOnly
+                      value={paymentResult.pixCopyPaste}
+                      className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
+                    />
+                  ) : null}
+                  {paymentResult.boletoUrl ? (
+                    <Button asChild className="w-full">
+                      <a href={paymentResult.boletoUrl} target="_blank" rel="noreferrer">
+                        Abrir boleto
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setPaymentDialogOpen(false)}
+                  disabled={loading}
+                >
+                  Cancelar
+                </Button>
+                {paymentResult ? null : (
+                  <Button type="button" onClick={confirmPaymentMethod} disabled={loading}>
+                    {loading ? "Abrindo pagamento..." : "Continuar para pagamento"}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {embeddedOpen ? (
         <div className="fixed inset-0 z-[100] bg-slate-950/70 p-3 sm:p-6">

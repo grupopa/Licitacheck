@@ -417,6 +417,8 @@ export async function getAdminIntegrationsSnapshot() {
       : 0;
 
   return {
+    billingProvider: serverEnv.billingProvider,
+    asaasConfigured: Boolean(serverEnv.asaasApiKey && serverEnv.asaasWebhookToken),
     stripeEnabled: serverEnv.STRIPE_CHECKOUT_ENABLED,
     stripeKeyConfigured: Boolean(serverEnv.stripeSecretKey && serverEnv.stripePublishableKey),
     groqConfigured: Boolean(serverEnv.groqApiKey),

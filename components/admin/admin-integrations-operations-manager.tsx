@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 type IntegrationSnapshot = {
+  billingProvider: "asaas" | "stripe";
+  asaasConfigured: boolean;
   stripeEnabled: boolean;
   stripeKeyConfigured: boolean;
   groqConfigured: boolean;
@@ -318,9 +320,10 @@ export function AdminIntegrationsOperationsManager({
 
   return (
     <div className="admin-page">
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Stripe checkout" value={snapshot.stripeEnabled ? "Ativo" : "Inativo"} />
-        <MetricCard label="Chaves Stripe" value={snapshot.stripeKeyConfigured ? "OK" : "Pendente"} />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+        <MetricCard label="Billing provider" value={snapshot.billingProvider === "asaas" ? "Asaas" : "Stripe"} />
+        <MetricCard label="Asaas" value={snapshot.asaasConfigured ? "OK" : "Pendente"} />
+        <MetricCard label="Stripe" value={snapshot.stripeEnabled && snapshot.stripeKeyConfigured ? "OK" : "Opcional"} />
         <MetricCard label="Monitoramento V2" value={snapshot.monitoringEnabled ? "Ativo" : "Inativo"} />
         <MetricCard label="Falhas webhook" value={`${snapshot.failedWebhooks}/${snapshot.webhooks}`} />
       </div>
@@ -375,7 +378,7 @@ export function AdminIntegrationsOperationsManager({
           Os botões abaixo disparam os fluxos reais de e-mail do sistema, respeitando os perfis elegíveis e as configurações ativas do ambiente.
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Use "Simular" quando quiser validar elegibilidade sem envio. Use "Disparar agora" quando quiser mandar os e-mails de verdade para os destinatários configurados.
+          Use &quot;Simular&quot; quando quiser validar elegibilidade sem envio. Use &quot;Disparar agora&quot; quando quiser mandar os e-mails de verdade para os destinatários configurados.
         </p>
         {snapshot.radarPncpRateLimited24h > 0 ? (
           <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">

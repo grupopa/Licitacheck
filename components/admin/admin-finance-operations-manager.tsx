@@ -12,15 +12,49 @@ type BillingSessionRow = {
   id: string;
   userName: string;
   userEmail: string;
-  provider: "MERCADO_PAGO" | "STRIPE";
+  provider: "ASAAS" | "MERCADO_PAGO" | "STRIPE";
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   amountCents: number;
   status: SessionStatus;
   externalReference: string;
   providerCheckoutId: string | null;
+  billingCycle: "monthly" | "annual" | null;
+  paymentMethod: "credit_card" | "pix" | "boleto" | null;
+  providerCustomerId: string | null;
+  providerPaymentId: string | null;
+  providerSubscriptionId: string | null;
+  providerInvoiceUrl: string | null;
   createdAt: string;
   paidAt: string | null;
 };
+
+function formatBillingCycle(value: BillingSessionRow["billingCycle"]) {
+  if (value === "annual") {
+    return "Anual";
+  }
+
+  if (value === "monthly") {
+    return "Mensal";
+  }
+
+  return "Ciclo não informado";
+}
+
+function formatPaymentMethod(value: BillingSessionRow["paymentMethod"]) {
+  if (value === "credit_card") {
+    return "Cartão";
+  }
+
+  if (value === "pix") {
+    return "PIX";
+  }
+
+  if (value === "boleto") {
+    return "Boleto";
+  }
+
+  return "Método não informado";
+}
 
 export function AdminFinanceOperationsManager({
   initialRows
@@ -56,7 +90,10 @@ export function AdminFinanceOperationsManager({
         row.userName.toLowerCase().includes(normalized) ||
         row.userEmail.toLowerCase().includes(normalized) ||
         row.planKey.toLowerCase().includes(normalized) ||
-        row.externalReference.toLowerCase().includes(normalized)
+        row.externalReference.toLowerCase().includes(normalized) ||
+        row.provider.toLowerCase().includes(normalized) ||
+        (row.providerPaymentId?.toLowerCase().includes(normalized) ?? false) ||
+        (row.providerSubscriptionId?.toLowerCase().includes(normalized) ?? false)
       );
     });
   }, [query, rows]);
@@ -167,6 +204,7 @@ export function AdminFinanceOperationsManager({
                     <td className="px-4 py-3">
                       <p className="text-sm text-slate-900">{row.planKey}</p>
                       <p className="text-xs text-muted-foreground">{formatCurrencyBRL(row.amountCents)}</p>
+                      <p className="text-xs text-muted-foreground">{formatBillingCycle(row.billingCycle)}</p>
                       <p className="text-xs text-muted-foreground">Criado: {formatDateTime(row.createdAt)}</p>
                     </td>
                     <td className="px-4 py-3">
@@ -207,6 +245,25 @@ export function AdminFinanceOperationsManager({
                       <p className="mt-1 text-xs text-muted-foreground">
                         {row.paidAt ? formatDateTime(row.paidAt) : "Sem confirmação"}
                       </p>
+                      <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+                        <p>{formatPaymentMethod(row.paymentMethod)}</p>
+                        {row.providerCheckoutId ? <p>Checkout: {row.providerCheckoutId}</p> : null}
+                        {row.providerPaymentId ? <p>Pagamento: {row.providerPaymentId}</p> : null}
+                        {row.providerSubscriptionId ? (
+                          <p>Assinatura: {row.providerSubscriptionId}</p>
+                        ) : null}
+                        {row.providerCustomerId ? <p>Cliente: {row.providerCustomerId}</p> : null}
+                        {row.providerInvoiceUrl ? (
+                          <a
+                            href={row.providerInvoiceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex font-medium text-primary hover:underline"
+                          >
+                            Abrir cobrança
+                          </a>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <Button size="sm" disabled={loadingId === row.id} onClick={() => saveRow(row.id)}>

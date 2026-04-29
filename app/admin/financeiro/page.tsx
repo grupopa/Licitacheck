@@ -20,6 +20,12 @@ export default async function AdminFinanceiroPage() {
     status: transaction.status,
     externalReference: transaction.externalReference,
     providerCheckoutId: transaction.providerCheckoutId,
+    billingCycle: transaction.billingCycle,
+    paymentMethod: transaction.paymentMethod,
+    providerCustomerId: transaction.providerCustomerId,
+    providerPaymentId: transaction.providerPaymentId,
+    providerSubscriptionId: transaction.providerSubscriptionId,
+    providerInvoiceUrl: transaction.providerInvoiceUrl,
     createdAt: transaction.createdAt.toISOString(),
     paidAt: transaction.paidAt ? transaction.paidAt.toISOString() : null
   }));

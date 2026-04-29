@@ -142,6 +142,21 @@ export function getStripeIntegrationStatus(): IntegrationHealthStatus {
   };
 }
 
+export function getBillingIntegrationStatus(): IntegrationHealthStatus {
+  if (serverEnv.billingProvider === "stripe") {
+    return getStripeIntegrationStatus();
+  }
+
+  const configured = hasValue(serverEnv.asaasApiKey) && hasValue(serverEnv.asaasWebhookToken);
+
+  return {
+    enabled: true,
+    configured,
+    mode: `asaas:${serverEnv.ASAAS_ENV}`,
+    reason: configured ? undefined : "Configure ASAAS_API_KEY e ASAAS_WEBHOOK_TOKEN."
+  };
+}
+
 export function getAiIntegrationStatus(): IntegrationHealthStatus {
   if (!serverEnv.AI_ANALYSIS_ENABLED) {
     return {
@@ -167,7 +182,7 @@ export function getIntegrationsHealthSnapshot() {
   return {
     ai: getAiIntegrationStatus(),
     email: getEmailIntegrationStatus(),
-    billing: getStripeIntegrationStatus(),
+    billing: getBillingIntegrationStatus(),
     monitoring: {
       enabled: serverEnv.MONITORING_V2_ENABLED,
       configured:

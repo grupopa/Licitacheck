@@ -126,6 +126,13 @@ const serverEnvSchema = z.object({
   SMTP_SECURE: parseBooleanEnv(false),
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASSWORD: z.string().trim().optional(),
+  BILLING_PROVIDER: z.enum(["asaas", "stripe"]).default("asaas"),
+  ASAAS_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  ASAAS_API_KEY: z.string().trim().optional(),
+  ASAAS_WEBHOOK_TOKEN: z.string().trim().optional(),
+  ASAAS_WALLET_ID: z.string().trim().optional(),
+  ASAAS_SUCCESS_URL: z.string().trim().url().optional(),
+  ASAAS_CANCEL_URL: z.string().trim().url().optional(),
   STRIPE_CHECKOUT_ENABLED: parseBooleanEnv(false),
   STRIPE_SECRET_KEY: z.string().trim().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
@@ -283,6 +290,13 @@ const parsed = serverEnvSchema.safeParse({
   SMTP_SECURE: process.env.SMTP_SECURE,
   SMTP_USER: process.env.SMTP_USER,
   SMTP_PASSWORD: process.env.SMTP_PASSWORD,
+  BILLING_PROVIDER: process.env.BILLING_PROVIDER,
+  ASAAS_ENV: process.env.ASAAS_ENV,
+  ASAAS_API_KEY: process.env.ASAAS_API_KEY,
+  ASAAS_WEBHOOK_TOKEN: process.env.ASAAS_WEBHOOK_TOKEN,
+  ASAAS_WALLET_ID: process.env.ASAAS_WALLET_ID,
+  ASAAS_SUCCESS_URL: process.env.ASAAS_SUCCESS_URL,
+  ASAAS_CANCEL_URL: process.env.ASAAS_CANCEL_URL,
   STRIPE_CHECKOUT_ENABLED: process.env.STRIPE_CHECKOUT_ENABLED,
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
@@ -415,6 +429,16 @@ export const serverEnv = {
   smtpHost: parsed.data.SMTP_HOST || undefined,
   smtpUser: parsed.data.SMTP_USER || undefined,
   smtpPassword: parsed.data.SMTP_PASSWORD || undefined,
+  billingProvider: parsed.data.BILLING_PROVIDER,
+  asaasApiKey: parsed.data.ASAAS_API_KEY || undefined,
+  asaasWebhookToken: parsed.data.ASAAS_WEBHOOK_TOKEN || undefined,
+  asaasWalletId: parsed.data.ASAAS_WALLET_ID || undefined,
+  asaasBaseUrl:
+    parsed.data.ASAAS_ENV === "production"
+      ? "https://api.asaas.com/v3"
+      : "https://api-sandbox.asaas.com/v3",
+  asaasSuccessUrl: parsed.data.ASAAS_SUCCESS_URL || undefined,
+  asaasCancelUrl: parsed.data.ASAAS_CANCEL_URL || undefined,
   stripeSecretKey: parsed.data.STRIPE_SECRET_KEY || undefined,
   stripeWebhookSecret: parsed.data.STRIPE_WEBHOOK_SECRET || undefined,
   stripePublishableKey: parsed.data.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || undefined,
@@ -519,6 +543,22 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
         "STRIPE_CHECKOUT_ENABLED=true requires APP_BASE_URL with your public HTTPS domain."
       );
     }
+  }
+
+  if (env.BILLING_PROVIDER === "asaas") {
+    if (isBlank(env.ASAAS_API_KEY)) {
+      issues.push("ASAAS_API_KEY is required when BILLING_PROVIDER=asaas.");
+    }
+    if (isBlank(env.ASAAS_WEBHOOK_TOKEN)) {
+      issues.push("ASAAS_WEBHOOK_TOKEN is recommended when BILLING_PROVIDER=asaas.");
+    }
+    if (isProduction && isAppBaseUrlLocalhost) {
+      issues.push("BILLING_PROVIDER=asaas requires APP_BASE_URL with your public HTTPS domain.");
+    }
+  }
+
+  if (env.BILLING_PROVIDER === "stripe" && !env.STRIPE_CHECKOUT_ENABLED) {
+    issues.push("BILLING_PROVIDER=stripe requires STRIPE_CHECKOUT_ENABLED=true.");
   }
 
   if (env.AI_ANALYSIS_ENABLED) {
