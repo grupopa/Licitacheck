@@ -33,8 +33,27 @@ const nextConfig: NextConfig = {
     "7zip-bin",
     "puppeteer-core",
     "puppeteer-extra",
-    "puppeteer-extra-plugin-stealth"
-  ]
+    "puppeteer-extra-plugin-stealth",
+    // Prevent Next.js from bundling heavy server-only libs into the server bundle,
+    // reducing cold start time and memory usage.
+    "pdfjs-dist",
+    "mammoth"
+  ],
+  experimental: {
+    // Enables per-import tree-shaking for icon and UI component libraries,
+    // reducing client bundle size significantly.
+    optimizePackageImports: [
+      "lucide-react",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-label",
+      "@radix-ui/react-progress",
+      "@radix-ui/react-scroll-area",
+      "@radix-ui/react-select",
+      "@radix-ui/react-separator",
+      "@radix-ui/react-slot",
+      "@radix-ui/react-tabs"
+    ]
+  }
 };
 
 export default nextConfig;

@@ -12,6 +12,7 @@ import {
 import { issueEmailVerification } from "@/server/auth/email-verification";
 import { getPasswordPolicyIssues } from "@/lib/security/password-policy";
 import { normalizeCnpj } from "@/lib/cnpj";
+import { serverEnv } from "@/server/config/env";
 import {
   assertLoginAttemptAllowed,
   assertRegistrationAttemptAllowed,
@@ -31,7 +32,7 @@ const authLogger = logger.child({
   scope: "auth-service"
 });
 
-const AUTO_VERIFY_ON_EMAIL_FAILURE = process.env.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE !== "false";
+const AUTO_VERIFY_ON_EMAIL_FAILURE = serverEnv.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE;
 
 function isSchemaStorageUnavailable(error: unknown) {
   return (
@@ -80,9 +81,9 @@ async function tryRecoverBootstrapAdminUser(input: {
   userAgent?: string | null;
   ipAddress?: string | null;
 }) {
-  const bootstrapEmail = normalizeEmailAddress(process.env.ADMIN_BOOTSTRAP_EMAIL ?? "");
-  const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim();
-  const bootstrapName = process.env.ADMIN_BOOTSTRAP_NAME?.trim() || "Administrador LicitaCheck";
+  const bootstrapEmail = normalizeEmailAddress(serverEnv.ADMIN_BOOTSTRAP_EMAIL ?? "");
+  const bootstrapPassword = serverEnv.ADMIN_BOOTSTRAP_PASSWORD?.trim();
+  const bootstrapName = serverEnv.ADMIN_BOOTSTRAP_NAME?.trim() || "Administrador LicitaCheck";
 
   if (!bootstrapEmail || !bootstrapPassword) {
     return false;

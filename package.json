@@ -58,6 +58,7 @@
     "date-fns": "^4.1.0",
     "dotenv": "^16.5.0",
     "imapflow": "^1.2.18",
+    "isomorphic-dompurify": "1.13.0",
     "json5": "^2.2.3",
     "jsonrepair": "^3.13.3",
     "leaflet": "^1.9.4",

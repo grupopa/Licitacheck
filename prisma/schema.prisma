@@ -900,6 +900,14 @@ model RadarOpportunityIndex {
   @@index([processingStage, lastProcessedAt])
   @@index([nextEnrichmentAttemptAt])
   @@index([sourceCapturedAt])
+  // Indexes for text-based filter fields used in radar search queries.
+  // Note: LIKE '%token%' queries (leading wildcard) cannot use B-tree indexes.
+  // For full-text search performance, consider adding a GIN index with pg_trgm
+  // via a raw migration: CREATE INDEX ... USING gin (... gin_trgm_ops).
+  // These B-tree indexes help for prefix searches and equality filters.
+  @@index([queryTextNormalized])
+  @@index([situacaoNormalized])
+  @@index([agencyNormalized])
 }
 
 model RadarOpportunityItem {

@@ -40,7 +40,11 @@ import {
   resolvePublicPricingFootnote
 } from "@/server/settings/default-site-settings";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 2 minutes. Individual data fetchers use unstable_cache with their
+// own TTLs (plans: 10min, settings: 10min, managed HTML: 2min, featured opportunity: 5min).
+// Removing force-dynamic enables Next.js Full Route Cache, dramatically reducing TTFB
+// for the most visited page on the site.
+export const revalidate = 120;
 
 const getLandingPlans = unstable_cache(
   async () => {

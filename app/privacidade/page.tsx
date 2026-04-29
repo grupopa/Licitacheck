@@ -5,7 +5,8 @@ import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service
 import { getCurrentUser } from "@/server/auth/session";
 import { serverEnv } from "@/server/config/env";
 
-export const dynamic = "force-dynamic";
+// Revalidate every 5 minutes — content changes infrequently via admin panel.
+export const revalidate = 300;
 
 export default async function PrivacyPage() {
   const currentUser = await getCurrentUser().catch(() => null);

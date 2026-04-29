@@ -17,11 +17,15 @@ export type RequirementWithMatch = ExtractedRequirement & {
   requirementMatch: RequirementMatch | null;
 };
 
+export type UploadedDocumentWithoutText = Omit<UploadedDocument, "extractedText"> & {
+  extractedText?: string | null;
+};
+
 export type AnalysisDetail = Analysis & {
   companyCheck: CompanyCheck | null;
   opportunityAssessment: OpportunityAssessment | null;
   publicSourceChecks: PublicSourceCheck[];
-  uploadedDocuments: UploadedDocument[];
+  uploadedDocuments: UploadedDocumentWithoutText[];
   extractedRequirements: RequirementWithMatch[];
   generatedReports: GeneratedReport[];
   editalParsedDocuments?: EditalParsedDocument[];

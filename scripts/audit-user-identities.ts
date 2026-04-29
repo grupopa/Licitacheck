@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
 
 type EmailDuplicateRow = {
@@ -25,7 +26,7 @@ type IndexRow = {
 const normalizedEmailUniqueIndexName = "User_email_normalized_unique_idx";
 
 async function main() {
-  const emailDuplicates = (await prisma.$queryRawUnsafe(`
+  const emailDuplicates = (await prisma.$queryRaw(Prisma.sql`
     SELECT
       LOWER(email) AS normalized_email,
       COUNT(*)::int AS count,
@@ -36,7 +37,7 @@ async function main() {
     ORDER BY COUNT(*) DESC, normalized_email ASC
   `)) as EmailDuplicateRow[];
 
-  const cnpjDuplicates = (await prisma.$queryRawUnsafe(`
+  const cnpjDuplicates = (await prisma.$queryRaw(Prisma.sql`
     SELECT
       cnpj,
       COUNT(*)::int AS count,
@@ -46,7 +47,7 @@ async function main() {
     HAVING COUNT(*) > 1
     ORDER BY COUNT(*) DESC, cnpj ASC
   `)) as CnpjDuplicateRow[];
-  const linkedCnpjCrossAccountDuplicates = (await prisma.$queryRawUnsafe(`
+  const linkedCnpjCrossAccountDuplicates = (await prisma.$queryRaw(Prisma.sql`
     SELECT
       expanded.cnpj,
       COUNT(*)::int AS count,
@@ -70,7 +71,7 @@ async function main() {
     HAVING COUNT(DISTINCT expanded.user_id) > 1
     ORDER BY COUNT(*) DESC, expanded.cnpj ASC
   `)) as CnpjDuplicateRow[];
-  const emailNormalizationDrift = (await prisma.$queryRawUnsafe(`
+  const emailNormalizationDrift = (await prisma.$queryRaw(Prisma.sql`
     SELECT
       id,
       email,
@@ -80,12 +81,12 @@ async function main() {
     ORDER BY "createdAt" ASC, id ASC
     LIMIT 50
   `)) as EmailNormalizationDriftRow[];
-  const normalizedEmailUniqueIndexRows = (await prisma.$queryRawUnsafe(`
+  const normalizedEmailUniqueIndexRows = (await prisma.$queryRaw(Prisma.sql`
     SELECT indexname AS index_name
     FROM pg_indexes
     WHERE schemaname = 'public'
       AND tablename = 'User'
-      AND indexname = '${normalizedEmailUniqueIndexName}'
+      AND indexname = ${normalizedEmailUniqueIndexName}
     LIMIT 1
   `)) as IndexRow[];
   const hasNormalizedEmailUniqueIndex = Boolean(normalizedEmailUniqueIndexRows[0]?.index_name);

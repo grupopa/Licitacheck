@@ -101,6 +101,26 @@ const detailInclude = {
   uploadedDocuments: {
     orderBy: {
       uploadedAt: "desc" as const
+    },
+    // Exclude extractedText — it can be hundreds of KB per document and is not
+    // needed for the detail view. Fetch it separately only when required.
+    select: {
+      id: true,
+      analysisId: true,
+      originalName: true,
+      storagePath: true,
+      mimeType: true,
+      bucket: true,
+      category: true,
+      extractionStatus: true,
+      classificationConfidence: true,
+      parsedIssueDate: true,
+      parsedExpiryDate: true,
+      unreadable: true,
+      fileSizeBytes: true,
+      notes: true,
+      uploadedAt: true,
+      updatedAt: true
     }
   },
   extractedRequirements: {
@@ -1803,15 +1823,19 @@ export async function deleteOpportunityAnalysis(input: {
     }
   });
 
-  for (const document of analysis.uploadedDocuments) {
-    await fileStorage.remove(document.storagePath).catch((error) => {
-      analysisLogger.warn("Failed to remove file after opportunity deletion.", {
-        analysisId: analysis.id,
-        storagePath: document.storagePath,
-        error
-      });
-    });
-  }
+  // Remove files in parallel instead of sequentially to avoid blocking the
+  // response for the duration of N storage round-trips.
+  await Promise.all(
+    analysis.uploadedDocuments.map((document) =>
+      fileStorage.remove(document.storagePath).catch((error) => {
+        analysisLogger.warn("Failed to remove file after opportunity deletion.", {
+          analysisId: analysis.id,
+          storagePath: document.storagePath,
+          error
+        });
+      })
+    )
+  );
 }
 
 export async function cleanupExpiredRejectedOpportunities(input?: {
@@ -1884,15 +1908,18 @@ export async function cleanupExpiredRejectedOpportunities(input?: {
   });
 
   for (const analysis of staleAnalyses) {
-    for (const document of analysis.uploadedDocuments) {
-      await fileStorage.remove(document.storagePath).catch((error) => {
-        analysisLogger.warn("Failed to remove file after retention cleanup.", {
-          analysisId: analysis.id,
-          storagePath: document.storagePath,
-          error
-        });
-      });
-    }
+    // Remove all documents for this analysis in parallel.
+    await Promise.all(
+      analysis.uploadedDocuments.map((document) =>
+        fileStorage.remove(document.storagePath).catch((error) => {
+          analysisLogger.warn("Failed to remove file after retention cleanup.", {
+            analysisId: analysis.id,
+            storagePath: document.storagePath,
+            error
+          });
+        })
+      )
+    );
   }
 
   analysisLogger.info("Removed expired rejected opportunities.", {

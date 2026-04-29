@@ -31,6 +31,16 @@ RUN unset PRISMA_GENERATE_NO_ENGINE \
 
 FROM base AS runner
 ENV NODE_ENV=production
-COPY --from=builder /app ./
+# Copy only production dependencies and built output — excludes devDependencies source files.
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/scripts ./scripts
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/next.config.ts ./next.config.ts
+# Run as non-root user for security.
+RUN chown -R node:node /app
+USER node
 EXPOSE 3000
 CMD ["node", "scripts/railway-start.mjs"]
