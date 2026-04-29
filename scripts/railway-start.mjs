@@ -226,6 +226,9 @@ const pricingWorkerMaxJobs =
   pricingWorkerMaxJobsRaw <= 20
     ? Math.trunc(pricingWorkerMaxJobsRaw)
     : 4;
+const shouldRunGinIndexes = process.env.RUN_GIN_INDEXES_ON_START === undefined
+  ? true
+  : process.env.RUN_GIN_INDEXES_ON_START === "true";
 const shouldBootstrapAdmin =
   Boolean(process.env.ADMIN_BOOTSTRAP_EMAIL?.trim()) &&
   Boolean(process.env.ADMIN_BOOTSTRAP_PASSWORD?.trim());
@@ -407,6 +410,27 @@ async function bootstrapAdminIfConfigured() {
     console.warn(
       "[railway-start] Continuing startup without admin bootstrap. Set ADMIN_BOOTSTRAP_FAIL_ON_ERROR=true to make this fatal."
     );
+  }
+}
+
+async function createGinIndexesIfNeeded() {
+  if (!shouldRunGinIndexes) {
+    console.log("[railway-start] GIN trigram indexes skipped (RUN_GIN_INDEXES_ON_START=false).");
+    return;
+  }
+
+  console.log("[railway-start] Creating GIN trigram indexes for radar search (idempotent)...");
+  try {
+    await run(npxCommand, ["tsx", "scripts/create-gin-indexes.ts"], {
+      env: {
+        ...process.env,
+        PRISMA_CLIENT_ENGINE_TYPE: "library"
+      }
+    });
+    console.log("[railway-start] GIN trigram indexes ready.");
+  } catch (error) {
+    // Non-fatal: the app works without these indexes, just slower for LIKE queries.
+    console.error("[railway-start] GIN index creation failed (non-fatal).", error);
   }
 }
 
@@ -992,6 +1016,7 @@ async function main() {
   if (shouldPushSchema) {
     await dedupeMonitoringAlertDeliveriesIfNeeded();
     await pushSchemaWithRetry();
+    await createGinIndexesIfNeeded();
   }
 
   await enforceUserEmailIdentityIfNeeded();
