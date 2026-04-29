@@ -49,6 +49,23 @@ type AsaasCustomerResponse = {
   id?: string;
 };
 
+type AsaasRequestContext = {
+  provider: "asaas";
+  asaasEnv: "sandbox" | "production";
+  endpoint: string;
+  planKey?: PlanKey;
+  billingCycle?: BillingCycle;
+  paymentMethod?: PaymentMethod;
+  amountCents?: number;
+  installments?: number | null;
+  hasCustomerId?: boolean;
+  hasCustomerData?: boolean;
+  customerHasName?: boolean;
+  customerHasEmail?: boolean;
+  customerHasCpfCnpj?: boolean;
+  customerHasPhone?: boolean;
+};
+
 type AsaasWebhookPayload = {
   event?: string;
   payment?: Record<string, unknown>;
@@ -124,11 +141,39 @@ function requireAsaasApiKey() {
   return serverEnv.asaasApiKey;
 }
 
+function readAsaasError(payload: Record<string, unknown>) {
+  const firstError = Array.isArray(payload.errors) && isRecord(payload.errors[0])
+    ? payload.errors[0]
+    : null;
+
+  return {
+    errorCode:
+      asTrimmedString(firstError?.code) ??
+      asTrimmedString(payload.code) ??
+      asTrimmedString(payload.error),
+    errorMessage:
+      asTrimmedString(firstError?.description) ??
+      asTrimmedString(payload.message) ??
+      asTrimmedString(payload.error_description)
+  };
+}
+
 async function fetchAsaasJson<TResponse>(input: {
   path: string;
   method: "GET" | "POST" | "PUT";
   body?: Record<string, unknown>;
+  context?: Partial<AsaasRequestContext>;
 }) {
+  const endpoint = `${serverEnv.asaasBaseUrl}${input.path}`;
+  const logContext = {
+    provider: "asaas" as const,
+    asaasEnv: serverEnv.ASAAS_ENV,
+    endpoint: input.path,
+    ...input.context
+  };
+
+  asaasLogger.info("Asaas API request started.", logContext);
+
   const response = await fetch(`${serverEnv.asaasBaseUrl}${input.path}`, {
     method: input.method,
     headers: {
@@ -140,32 +185,38 @@ async function fetchAsaasJson<TResponse>(input: {
   });
 
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+  const { errorCode, errorMessage } = readAsaasError(payload);
 
   if (!response.ok) {
-    const rawMessage =
-      asTrimmedString(payload.message) ??
-      (Array.isArray(payload.errors) && isRecord(payload.errors[0])
-        ? asTrimmedString(payload.errors[0].description)
-        : null);
-
     asaasLogger.error("Asaas API request failed.", {
-      path: input.path,
+      ...logContext,
       status: response.status,
-      rawMessage
+      errorCode,
+      errorMessage
     });
 
     throw new AppError({
-      message: "Falha ao iniciar pagamento no Asaas. Tente novamente em instantes.",
+      message:
+        response.status >= 400 && response.status < 500
+          ? "Não foi possível abrir o checkout do Asaas com os dados atuais. Revise seus dados de cobrança e tente novamente."
+          : "Falha temporária ao iniciar pagamento no Asaas. Tente novamente em instantes.",
       code: "ASAAS_API_ERROR",
       statusCode: response.status >= 400 && response.status < 500 ? 400 : 502,
       exposeMessage: true,
       details: {
         path: input.path,
+        endpoint,
         status: response.status,
-        rawMessage
+        errorCode,
+        rawMessage: errorMessage
       }
     });
   }
+
+  asaasLogger.info("Asaas API request succeeded.", {
+    ...logContext,
+    status: response.status
+  });
 
   return payload as TResponse;
 }
@@ -256,11 +307,22 @@ async function findPreviousAsaasCustomerId(userId: string) {
 }
 
 async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
+  const customerPhone = digitsOnly(input.customer.phone);
+  const customerCpfCnpj = digitsOnly(input.customer.cpfCnpj);
   const body = {
     name: input.customer.name,
     email: input.customer.email,
-    cpfCnpj: digitsOnly(input.customer.cpfCnpj),
-    mobilePhone: digitsOnly(input.customer.phone)
+    cpfCnpj: customerCpfCnpj,
+    phone: customerPhone,
+    mobilePhone: customerPhone
+  };
+  const context = {
+    provider: "asaas" as const,
+    asaasEnv: serverEnv.ASAAS_ENV,
+    customerHasName: Boolean(input.customer.name.trim()),
+    customerHasEmail: Boolean(input.customer.email.trim()),
+    customerHasCpfCnpj: Boolean(customerCpfCnpj),
+    customerHasPhone: Boolean(customerPhone)
   };
   const previousCustomerId = await findPreviousAsaasCustomerId(input.userId);
 
@@ -268,7 +330,8 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
     const updated = await fetchAsaasJson<AsaasCustomerResponse>({
       path: `/customers/${encodeURIComponent(previousCustomerId)}`,
       method: "PUT",
-      body
+      body,
+      context
     }).catch(() => null);
 
     if (updated?.id) {
@@ -279,7 +342,8 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
   const created = await fetchAsaasJson<AsaasCustomerResponse>({
     path: "/customers",
     method: "POST",
-    body
+    body,
+    context
   });
 
   if (!created.id) {
@@ -292,6 +356,10 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
   }
 
   return created.id;
+}
+
+function canAttachCustomerToCheckout(input: CreateCheckoutInput) {
+  return Boolean(digitsOnly(input.customer.phone));
 }
 
 function extractCheckoutUrl(payload: AsaasCheckoutResponse) {
@@ -688,6 +756,29 @@ export class AsaasBillingProvider implements BillingProvider {
         paymentMethod,
         planKey: input.planKey
       });
+      const installmentLimit =
+        billingCycle === "annual" && paymentMethod === "credit_card"
+          ? getAnnualInstallmentLimit(input.planKey)
+          : null;
+      const shouldAttachCustomer = canAttachCustomerToCheckout(input);
+      if (!shouldAttachCustomer) {
+        asaasLogger.warn("Asaas checkout will collect missing customer phone.", {
+          provider: "asaas",
+          asaasEnv: serverEnv.ASAAS_ENV,
+          planKey: input.planKey,
+          billingCycle,
+          paymentMethod,
+          amountCents,
+          installments: installmentLimit,
+          endpoint: "/checkouts",
+          hasCustomerId: false,
+          hasCustomerData: false,
+          customerHasName: Boolean(input.customer.name.trim()),
+          customerHasEmail: Boolean(input.customer.email.trim()),
+          customerHasCpfCnpj: Boolean(digitsOnly(input.customer.cpfCnpj)),
+          customerHasPhone: false
+        });
+      }
       const checkoutPayload: Record<string, unknown> = {
         billingTypes: [chargeConfig.billingType],
         chargeTypes: chargeConfig.chargeTypes,
@@ -698,7 +789,6 @@ export class AsaasBillingProvider implements BillingProvider {
           expiredUrl: checkoutUrls.cancelUrl,
           successUrl: checkoutUrls.successUrl
         },
-        customer: asaasCustomerId,
         items: [
           {
             name: `Plano ${input.plan.name} ${billingCycle === "annual" ? "Anual" : "Mensal"}`,
@@ -708,6 +798,10 @@ export class AsaasBillingProvider implements BillingProvider {
           }
         ]
       };
+
+      if (shouldAttachCustomer) {
+        checkoutPayload.customer = asaasCustomerId;
+      }
 
       if (chargeConfig.subscription) {
         checkoutPayload.subscription = chargeConfig.subscription;
@@ -724,7 +818,20 @@ export class AsaasBillingProvider implements BillingProvider {
       const asaasCheckout = await fetchAsaasJson<AsaasCheckoutResponse>({
         path: "/checkouts",
         method: "POST",
-        body: checkoutPayload
+        body: checkoutPayload,
+        context: {
+          planKey: input.planKey,
+          billingCycle,
+          paymentMethod,
+          amountCents,
+          installments: installmentLimit,
+          hasCustomerId: shouldAttachCustomer,
+          hasCustomerData: false,
+          customerHasName: Boolean(input.customer.name.trim()),
+          customerHasEmail: Boolean(input.customer.email.trim()),
+          customerHasCpfCnpj: Boolean(digitsOnly(input.customer.cpfCnpj)),
+          customerHasPhone: Boolean(digitsOnly(input.customer.phone))
+        }
       });
       const asaasCheckoutId = asTrimmedString(asaasCheckout.id);
       const checkoutUrl = extractCheckoutUrl(asaasCheckout);
@@ -760,10 +867,7 @@ export class AsaasBillingProvider implements BillingProvider {
             boletoUrl,
             pixQrCode: pixQrCode ? "present" : null,
             pixCopyPaste: pixCopyPaste ? "present" : null,
-            installmentLimit:
-              billingCycle === "annual" && paymentMethod === "credit_card"
-                ? getAnnualInstallmentLimit(input.planKey)
-                : null
+            installmentLimit
           })
         }
       });
@@ -771,11 +875,13 @@ export class AsaasBillingProvider implements BillingProvider {
       return {
         provider: "asaas" as const,
         checkoutUrl: checkoutUrl ?? undefined,
+        invoiceUrl: checkoutUrl ?? undefined,
         paymentId: asTrimmedString(asaasCheckout.payment) ?? undefined,
         subscriptionId: asTrimmedString(asaasCheckout.subscription) ?? undefined,
         pixQrCode: pixQrCode ?? undefined,
         pixCopyPaste: pixCopyPaste ?? undefined,
-        boletoUrl: boletoUrl ?? undefined
+        boletoUrl: boletoUrl ?? undefined,
+        bankSlipUrl: boletoUrl ?? undefined
       };
     } catch (error) {
       await prisma.billingCheckoutSession.update({

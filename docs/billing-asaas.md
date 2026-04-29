@@ -52,6 +52,26 @@ O valor nunca vem do frontend. O backend calcula preço a partir do plano e cicl
 - Anual: PIX à vista, boleto à vista ou cartão parcelado sem juros
 - Parcelamento anual: Essencial até 3x, Profissional até 6x, Empresa até 12x
 
+## Teste manual de payload
+
+Para inspecionar os payloads sem criar cobranças:
+
+```bash
+npx tsx scripts/debug-asaas-checkout.ts
+```
+
+Para criar checkouts reais no ambiente configurado, defina dados de teste e use `--execute`:
+
+```bash
+ASAAS_DEBUG_CUSTOMER_NAME="Cliente Teste" \
+ASAAS_DEBUG_CUSTOMER_EMAIL="cliente@example.com" \
+ASAAS_DEBUG_CUSTOMER_CPFCNPJ="12345678909" \
+ASAAS_DEBUG_CUSTOMER_PHONE="11999999999" \
+npx tsx scripts/debug-asaas-checkout.ts --execute
+```
+
+O script cobre: Essencial mensal PIX, Profissional anual cartão e Empresa anual boleto.
+
 ## Ativação
 
 Webhooks `PAYMENT_RECEIVED` e `PAYMENT_CONFIRMED` ativam o plano do usuário automaticamente. O período é calculado internamente:
