@@ -32,6 +32,7 @@ type PaymentResult = {
   pixQrCode?: string | null;
   pixCopyPaste?: string | null;
   boletoUrl?: string | null;
+  bankSlipUrl?: string | null;
   paymentId?: string | null;
 };
 
@@ -120,11 +121,13 @@ export function SubscribePlanButton({
 
       const payload = (await response.json().catch(() => ({}))) as {
         checkoutUrl?: string;
+        invoiceUrl?: string | null;
         clientSecret?: string | null;
         paymentId?: string | null;
         pixQrCode?: string | null;
         pixCopyPaste?: string | null;
         boletoUrl?: string | null;
+        bankSlipUrl?: string | null;
         error?: string;
       };
 
@@ -140,17 +143,20 @@ export function SubscribePlanButton({
         return;
       }
 
-      if (payload.checkoutUrl) {
-        window.location.href = payload.checkoutUrl;
+      const redirectUrl = payload.checkoutUrl ?? payload.invoiceUrl;
+
+      if (redirectUrl) {
+        window.location.href = redirectUrl;
         return;
       }
 
-      if (payload.pixQrCode || payload.pixCopyPaste || payload.boletoUrl) {
+      if (payload.pixQrCode || payload.pixCopyPaste || payload.boletoUrl || payload.bankSlipUrl) {
         setPaymentResult({
           paymentId: payload.paymentId ?? null,
           pixQrCode: payload.pixQrCode ?? null,
           pixCopyPaste: payload.pixCopyPaste ?? null,
-          boletoUrl: payload.boletoUrl ?? null
+          boletoUrl: payload.boletoUrl ?? null,
+          bankSlipUrl: payload.bankSlipUrl ?? null
         });
         setPaymentDialogOpen(true);
         return;
@@ -345,9 +351,13 @@ export function SubscribePlanButton({
                       className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
                     />
                   ) : null}
-                  {paymentResult.boletoUrl ? (
+                  {paymentResult.boletoUrl || paymentResult.bankSlipUrl ? (
                     <Button asChild className="w-full">
-                      <a href={paymentResult.boletoUrl} target="_blank" rel="noreferrer">
+                      <a
+                        href={paymentResult.boletoUrl ?? paymentResult.bankSlipUrl ?? "#"}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
                         Abrir boleto
                       </a>
                     </Button>

@@ -98,13 +98,15 @@ export async function POST(request: Request) {
       {
         ok: true,
         checkoutUrl: checkout.checkoutUrl,
+        invoiceUrl: checkout.invoiceUrl ?? null,
         clientSecret: checkout.clientSecret ?? null,
         provider: checkout.provider,
         paymentId: checkout.paymentId ?? null,
         subscriptionId: checkout.subscriptionId ?? null,
         pixQrCode: checkout.pixQrCode ?? null,
         pixCopyPaste: checkout.pixCopyPaste ?? null,
-        boletoUrl: checkout.boletoUrl ?? null
+        boletoUrl: checkout.boletoUrl ?? null,
+        bankSlipUrl: checkout.bankSlipUrl ?? null
       },
       {
         headers: {

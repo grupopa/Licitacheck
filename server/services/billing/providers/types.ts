@@ -31,12 +31,14 @@ export type CreateCheckoutInput = {
 export type CreateCheckoutResult = {
   provider: BillingProviderName;
   checkoutUrl?: string;
+  invoiceUrl?: string;
   clientSecret?: string | null;
   paymentId?: string;
   subscriptionId?: string;
   pixQrCode?: string;
   pixCopyPaste?: string;
   boletoUrl?: string;
+  bankSlipUrl?: string;
 };
 
 export type WebhookResult = {
