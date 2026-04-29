@@ -31,7 +31,14 @@ import {
 import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
 import { prisma } from "@/server/db";
-import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
+import {
+  getLandingFeaturedOpportunity,
+  type LandingFeaturedOpportunity
+} from "@/server/landing/featured-opportunity";
+import {
+  DEFAULT_SITE_SETTINGS,
+  resolvePublicPricingFootnote
+} from "@/server/settings/default-site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -47,7 +54,11 @@ const getLandingPlans = unstable_cache(
     }).catch(() => []);
 
     if (plans.length > 0) {
-      return plans;
+      return plans.map((plan) => {
+        const catalogPlan = PLAN_CATALOG.find((item) => item.key === plan.key);
+
+        return catalogPlan ? { ...plan, ...catalogPlan } : plan;
+      });
     }
 
     return PLAN_CATALOG.map((plan, index) => ({
@@ -222,16 +233,14 @@ const primaryCtaHref = "/register";
 const primaryCtaLabel = "Começar teste agora";
 
 export default async function LandingPage() {
-  const [plans, siteSettings, managedPageHtml] = await Promise.all([
+  const [plans, siteSettings, managedPageHtml, featuredOpportunity] = await Promise.all([
     getLandingPlans(),
     getLandingSiteSettings(),
-    getLandingManagedPageHtml()
+    getLandingManagedPageHtml(),
+    getLandingFeaturedOpportunity()
   ]);
 
-  const pricingFootnote =
-    typeof siteSettings.pricingFootnote === "string"
-      ? siteSettings.pricingFootnote
-      : DEFAULT_SITE_SETTINGS.pricingFootnote;
+  const pricingFootnote = resolvePublicPricingFootnote(siteSettings.pricingFootnote);
 
   if (managedPageHtml) {
     return (
@@ -286,7 +295,7 @@ export default async function LandingPage() {
               </p>
             </div>
 
-            <DemoPanel />
+            <DemoPanel opportunity={featuredOpportunity} />
           </div>
         </section>
 
@@ -540,40 +549,83 @@ function InfoCard({
   );
 }
 
-function DemoPanel() {
+function DemoPanel({ opportunity }: { opportunity: LandingFeaturedOpportunity }) {
+  const isReal = opportunity.mode === "real";
+
   return (
     <div className="rounded-[14px] border border-white/12 bg-white/[0.06] p-4 shadow-[0_28px_80px_-48px_rgba(0,0,0,0.95)] backdrop-blur sm:p-5">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FDE68A]">
-            Fluxo de decisão
+            {opportunity.badge}
           </p>
-          <p className="mt-1 text-sm text-[#D6DEE8]">Exemplo de análise, sem dados reais</p>
+          <p className="mt-1 text-sm text-[#D6DEE8]">
+            {isReal ? "Dados públicos capturados do radar" : "Exemplo visual, sem dados reais"}
+          </p>
         </div>
         <span className="rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#047857]">
-          Análise pronta
+          {opportunity.status}
         </span>
       </div>
 
       <div className="mt-4 rounded-[10px] bg-[#F8FAFC] p-4 text-[#111827]">
-        <p className="text-sm font-semibold">Pregão Eletrônico - Equipamentos de TI</p>
-        <p className="mt-1 text-xs text-[#6B7280]">Painel demonstrativo</p>
+        <p className="text-sm font-semibold">{opportunity.title}</p>
+        <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#6B7280]">
+          {opportunity.objectSummary}
+        </p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <MiniMetric label="Decisão" value="PARTICIPAR" tone="green" />
-          <MiniMetric label="Valor estimado" value="R$ 148.000,00" />
-          <MiniMetric label="Risco" value="Médio" tone="amber" />
-          <MiniMetric label="Prazo" value="08/05/2026 às 08:00" />
+          {isReal ? (
+            <>
+              <MiniMetric label="Órgão" value={opportunity.agency} />
+              <MiniMetric label="Local" value={opportunity.location} />
+              <MiniMetric label="Valor estimado" value={opportunity.estimatedValue} />
+              <MiniMetric label="Prazo" value={opportunity.deadline} />
+              <MiniMetric label="Modalidade" value={opportunity.modality} />
+              <MiniMetric label="Origem" value={opportunity.origin} />
+            </>
+          ) : (
+            <>
+              <MiniMetric label="Decisão" value={opportunity.decision} tone="green" />
+              <MiniMetric label="Valor estimado" value={opportunity.estimatedValue} />
+              <MiniMetric label="Risco" value={opportunity.risk} tone="amber" />
+              <MiniMetric label="Prazo" value={opportunity.deadline} />
+            </>
+          )}
         </div>
 
-        <div className="mt-4 rounded-[8px] border border-[#FED7AA] bg-[#FFF7ED] p-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B45309]">
-            Habilitação
-          </p>
-          <p className="mt-1 text-sm font-medium text-[#111827]">
-            Atenção em atestado técnico antes da disputa.
-          </p>
-        </div>
+        {isReal ? (
+          <div className="mt-4 rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D4ED8]">
+              Próxima etapa
+            </p>
+            <p className="mt-1 text-sm font-medium text-[#111827]">
+              Analisar edital e conferir a origem oficial antes de participar.
+            </p>
+            {opportunity.officialUrl ? (
+              <Button asChild size="sm" className="mt-3 h-9 bg-[#111827] text-white hover:bg-[#1F2937]">
+                <a href={opportunity.officialUrl} target="_blank" rel="noreferrer">
+                  Ver origem oficial
+                </a>
+              </Button>
+            ) : null}
+            <p className="mt-3 text-xs leading-5 text-[#475569]">
+              Dados públicos. Consulte sempre a origem oficial antes de participar.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-[8px] border border-[#FED7AA] bg-[#FFF7ED] p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B45309]">
+              Habilitação
+            </p>
+            <p className="mt-1 text-sm font-medium text-[#111827]">
+              {opportunity.qualification}
+            </p>
+            <p className="mt-3 text-xs leading-5 text-[#92400E]">
+              Exemplo visual. Não representa uma oportunidade real.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

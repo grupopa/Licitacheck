@@ -617,7 +617,7 @@ export async function GET(request: Request) {
     if (!canAccess) {
       throw new AppError({
         message:
-          "Seu plano atual nao inclui busca homologada. Faca upgrade para o plano Basico ou superior.",
+          "Seu plano atual não inclui busca homologada. Faça upgrade para o plano Essencial ou superior.",
         code: "PLAN_FEATURE_BLOCKED",
         statusCode: 403,
         exposeMessage: true

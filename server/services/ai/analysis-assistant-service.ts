@@ -999,7 +999,7 @@ function buildFallbackWarning(error: unknown) {
   }
 
   if (error.code === "OLLAMA_TIMEOUT") {
-    return `IA local em protecao de desempenho (timeout de ${assistantAiTimeoutMs}ms). ${fallbackSuffix}`;
+    return `IA em proteção de desempenho (timeout de ${assistantAiTimeoutMs}ms). ${fallbackSuffix}`;
   }
 
   if (error.code === "OLLAMA_UNREACHABLE") {

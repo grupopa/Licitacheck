@@ -60,7 +60,13 @@ function loadStripeScript() {
   return stripeScriptPromise;
 }
 
-export function SubscribePlanButton({ planKey }: { planKey: "STARTER" | "PRO" | "ENTERPRISE" }) {
+export function SubscribePlanButton({
+  planKey,
+  label = "Assinar plano"
+}: {
+  planKey: "STARTER" | "PRO" | "ENTERPRISE";
+  label?: string;
+}) {
   const [loading, setLoading] = useState(false);
   const [initializingEmbeddedCheckout, setInitializingEmbeddedCheckout] = useState(false);
   const [embeddedClientSecret, setEmbeddedClientSecret] = useState<string | null>(null);
@@ -198,7 +204,7 @@ export function SubscribePlanButton({ planKey }: { planKey: "STARTER" | "PRO" | 
   return (
     <div className="space-y-2">
       <Button onClick={handleCheckout} className="w-full" disabled={loading}>
-        {loading ? "Abrindo pagamento..." : "Assinar plano"}
+        {loading ? "Abrindo pagamento..." : label}
       </Button>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
 

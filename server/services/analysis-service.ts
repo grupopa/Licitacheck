@@ -417,7 +417,7 @@ function assertCompetitorModuleAllowed(planKey: string) {
 
   throw new AppError({
     message:
-      "Seu plano atual nao inclui analise de concorrente. Faca upgrade para o plano Intermediario ou Avancado.",
+      "Seu plano atual não inclui análise de concorrente. Faça upgrade para o plano Profissional ou Empresa.",
     code: "PLAN_COMPETITOR_ANALYSIS_BLOCKED",
     statusCode: 403,
     exposeMessage: true
@@ -451,10 +451,10 @@ function assertSubscriptionWindowAllowsNewAnalysis(input: {
 
 function buildAnalysisLimitMessage(planKey: string) {
   if (planKey === FREE_TRIAL_PLAN_KEY) {
-    return "Teste gratis de 7 dias permite ate 5 revisoes de licitacao. Escolha um plano pago para continuar.";
+    return "Teste grátis de 7 dias permite até 3 análises. Escolha um plano pago para continuar.";
   }
 
-  return "Seu plano atingiu o limite mensal de analises. Ajuste o plano para seguir com novos casos.";
+  return "Seu plano atingiu o limite mensal de análises. Ajuste o plano para seguir com novos casos.";
 }
 
 export async function getDashboardSnapshot(userId: string): Promise<DashboardSnapshot> {

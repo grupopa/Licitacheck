@@ -6,7 +6,10 @@ import { getPublishedManagedPageHtml } from "@/server/admin/managed-page-service
 import { getCurrentUser } from "@/server/auth/session";
 import { listPlans, getSiteSettings } from "@/server/billing/plan-service";
 import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
-import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
+import {
+  DEFAULT_SITE_SETTINGS,
+  resolvePublicPricingFootnote
+} from "@/server/settings/default-site-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -27,10 +30,7 @@ export default async function PricingPage() {
     getPublishedManagedPageHtml("pricing").catch(() => null)
   ]);
 
-  const pricingFootnote =
-    typeof siteSettings.pricingFootnote === "string"
-      ? siteSettings.pricingFootnote
-      : DEFAULT_SITE_SETTINGS.pricingFootnote;
+  const pricingFootnote = resolvePublicPricingFootnote(siteSettings.pricingFootnote);
 
   if (managedPageHtml) {
     return (
@@ -45,19 +45,19 @@ export default async function PricingPage() {
   }
   const planGuides = [
     {
-      title: "Basico",
-      profile: "Quem esta estruturando a operacao",
+      title: "Essencial",
+      profile: "Quem está estruturando a operação",
       outcome: "1 CNPJ por conta, volume inicial e custo controlado."
     },
     {
-      title: "Intermediario",
-      profile: "Quem ja participa de mais editais por mes",
-      outcome: "1 CNPJ por conta com maior volume e IA habilitada."
+      title: "Profissional",
+      profile: "Quem já participa de mais editais por mês",
+      outcome: "1 CNPJ por conta com maior volume e relatórios completos."
     },
     {
-      title: "Avancado",
-      profile: "Quem precisa governanca e escala comercial",
-      outcome: "Ate 2 CNPJs por conta e suporte prioritario."
+      title: "Empresa",
+      profile: "Quem precisa de governança e escala comercial",
+      outcome: "Até 2 CNPJs por conta e suporte prioritário."
     }
   ] as const;
 
@@ -71,7 +71,7 @@ export default async function PricingPage() {
             Planos do LicitaCheck
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">
-            Comece no teste gratis de 7 dias, valide valor real na sua rotina e depois escolha o
+            Comece no teste grátis de 7 dias, valide valor real na sua rotina e depois escolha o
             plano ideal para o seu momento operacional.
           </p>
         </section>
