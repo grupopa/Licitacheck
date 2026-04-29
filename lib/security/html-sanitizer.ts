@@ -1,4 +1,24 @@
+import DOMPurify from "isomorphic-dompurify";
+
 const MAX_MANAGED_HTML_LENGTH = 120_000;
+
+// Allowlist of tags and attributes safe for managed content pages.
+const ALLOWED_TAGS = [
+  "p", "br", "strong", "b", "em", "i", "u", "s",
+  "ul", "ol", "li",
+  "h1", "h2", "h3", "h4", "h5", "h6",
+  "a", "span", "div", "section", "article", "blockquote",
+  "table", "thead", "tbody", "tr", "th", "td",
+  "img", "figure", "figcaption",
+  "hr"
+];
+
+const ALLOWED_ATTR = [
+  "href", "target", "rel",
+  "src", "alt", "width", "height",
+  "class", "id",
+  "colspan", "rowspan"
+];
 
 function clampLength(value: string) {
   if (value.length <= MAX_MANAGED_HTML_LENGTH) {
@@ -9,29 +29,14 @@ function clampLength(value: string) {
 }
 
 export function sanitizeManagedHtml(rawHtml: string) {
-  let sanitized = clampLength(rawHtml.trim());
+  const clamped = clampLength(rawHtml.trim());
 
-  // Remove active executable blocks.
-  sanitized = sanitized.replace(
-    /<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi,
-    ""
-  );
-  sanitized = sanitized.replace(
-    /<iframe\b[^<]*(?:(?!<\/iframe>)<[^<]*)*<\/iframe>/gi,
-    ""
-  );
-  sanitized = sanitized.replace(
-    /<(object|embed)\b[^<]*(?:(?!<\/\1>)<[^<]*)*<\/\1>/gi,
-    ""
-  );
-
-  // Remove inline event handlers and javascript: URLs.
-  sanitized = sanitized.replace(/\son[a-z-]+\s*=\s*(["']).*?\1/gi, "");
-  sanitized = sanitized.replace(/\son[a-z-]+\s*=\s*[^\s>]+/gi, "");
-  sanitized = sanitized.replace(
-    /\s(href|src|formaction)\s*=\s*(["'])\s*javascript:[^"']*\2/gi,
-    ' $1="#"'
-  );
-
-  return sanitized.trim();
+  return DOMPurify.sanitize(clamped, {
+    ALLOWED_TAGS,
+    ALLOWED_ATTR,
+    // Force all links to be safe.
+    FORCE_BODY: true,
+    // Prevent DOM clobbering.
+    SANITIZE_DOM: true
+  });
 }

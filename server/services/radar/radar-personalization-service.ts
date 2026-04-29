@@ -135,6 +135,9 @@ export type RadarDashboardOpportunity = {
 };
 
 const historyContextTtlMs = 5 * 60 * 1000;
+// Cap at 500 entries to prevent unbounded memory growth with many concurrent users.
+// Uses LRU eviction: delete + re-insert on read moves entry to end of Map iteration order.
+const HISTORY_CONTEXT_CACHE_MAX_ENTRIES = 500;
 const historyContextCache = new Map<
   string,
   {
@@ -143,6 +146,21 @@ const historyContextCache = new Map<
   }
 >();
 const historyContextInflight = new Map<string, Promise<RadarDecisionHistoryContext>>();
+
+function pruneHistoryContextCache() {
+  const now = Date.now();
+  for (const [key, entry] of historyContextCache) {
+    if (entry.expiresAt <= now) {
+      historyContextCache.delete(key);
+    }
+  }
+  // Evict oldest entries (FIFO by insertion order) if still over limit.
+  while (historyContextCache.size > HISTORY_CONTEXT_CACHE_MAX_ENTRIES) {
+    const oldestKey = historyContextCache.keys().next().value as string | undefined;
+    if (!oldestKey) break;
+    historyContextCache.delete(oldestKey);
+  }
+}
 
 const positivePipelineStages = new Set([
   "APROVADA",
@@ -217,6 +235,9 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
   const now = Date.now();
   const cached = historyContextCache.get(cacheKey);
   if (cached && cached.expiresAt > now) {
+    // Move to end to approximate LRU eviction order.
+    historyContextCache.delete(cacheKey);
+    historyContextCache.set(cacheKey, cached);
     return cached.value;
   }
 
@@ -376,6 +397,7 @@ async function resolveRadarDecisionHistoryContext(userId: string): Promise<Radar
       value: resolved,
       expiresAt: Date.now() + historyContextTtlMs
     });
+    pruneHistoryContextCache();
 
     return resolved;
   })()

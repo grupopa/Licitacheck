@@ -127,7 +127,21 @@ const serverEnvSchema = z.object({
   SMTP_USER: z.string().trim().optional(),
   SMTP_PASSWORD: z.string().trim().optional(),
   BILLING_PROVIDER: z.enum(["asaas", "stripe"]).default("asaas"),
-  ASAAS_ENV: z.enum(["sandbox", "production"]).default("sandbox"),
+  ASAAS_ENV: z
+    .enum(["sandbox", "production"])
+    .default("sandbox")
+    .refine(
+      (value) => {
+        if (process.env.NODE_ENV === "production" && value === "sandbox") {
+          return false;
+        }
+        return true;
+      },
+      {
+        message:
+          "ASAAS_ENV must be 'production' when NODE_ENV is 'production'. Set ASAAS_ENV=production in your environment."
+      }
+    ),
   ASAAS_API_KEY: z.string().trim().optional(),
   ASAAS_WEBHOOK_TOKEN: z.string().trim().optional(),
   ASAAS_WALLET_ID: z.string().trim().optional(),
@@ -189,6 +203,10 @@ const serverEnvSchema = z.object({
   RADAR_AI_RERANK_MAX_ITEMS: z.coerce.number().int().min(2).max(80).default(24),
   RADAR_AI_TIMEOUT_MS: z.coerce.number().int().min(1500).max(45000).default(6500),
   CRON_SECRET: z.string().trim().optional(),
+  ADMIN_BOOTSTRAP_EMAIL: z.string().trim().email().optional(),
+  ADMIN_BOOTSTRAP_PASSWORD: z.string().trim().min(12).optional(),
+  ADMIN_BOOTSTRAP_NAME: z.string().trim().optional(),
+  AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: parseBooleanEnv(true),
   MONITORING_V2_ENABLED: parseBooleanEnv(true),
   MONITORING_SECRET_KEY: z.string().trim().optional(),
   MONITORING_WEBHOOK_SECRET: z.string().trim().optional(),
@@ -349,6 +367,10 @@ const parsed = serverEnvSchema.safeParse({
   RADAR_AI_RERANK_MAX_ITEMS: process.env.RADAR_AI_RERANK_MAX_ITEMS,
   RADAR_AI_TIMEOUT_MS: process.env.RADAR_AI_TIMEOUT_MS,
   CRON_SECRET: process.env.CRON_SECRET,
+  ADMIN_BOOTSTRAP_EMAIL: process.env.ADMIN_BOOTSTRAP_EMAIL,
+  ADMIN_BOOTSTRAP_PASSWORD: process.env.ADMIN_BOOTSTRAP_PASSWORD,
+  ADMIN_BOOTSTRAP_NAME: process.env.ADMIN_BOOTSTRAP_NAME,
+  AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: process.env.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE,
   MONITORING_V2_ENABLED: process.env.MONITORING_V2_ENABLED,
   MONITORING_SECRET_KEY: process.env.MONITORING_SECRET_KEY,
   MONITORING_WEBHOOK_SECRET: process.env.MONITORING_WEBHOOK_SECRET,

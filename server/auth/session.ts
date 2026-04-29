@@ -67,37 +67,41 @@ function getCookieValue(cookieHeader: string | null, key: string) {
 }
 
 async function pruneUserSessions(userId: string) {
-  await prisma.userSession.deleteMany({
-    where: {
-      userId,
-      expiresAt: {
-        lte: new Date()
-      }
-    }
-  });
-
-  const sessionsToDelete = await prisma.userSession.findMany({
-    where: {
-      userId
-    },
-    orderBy: {
-      createdAt: "desc"
-    },
-    skip: MAX_ACTIVE_SESSIONS_PER_USER - 1,
-    select: {
-      id: true
-    }
-  });
-
-  if (sessionsToDelete.length > 0) {
-    await prisma.userSession.deleteMany({
+  await prisma.$transaction(async (tx) => {
+    // Remove expired sessions first.
+    await tx.userSession.deleteMany({
       where: {
-        id: {
-          in: sessionsToDelete.map((session) => session.id)
+        userId,
+        expiresAt: {
+          lte: new Date()
         }
       }
     });
-  }
+
+    // Enforce per-user session cap atomically within the same transaction.
+    const sessionsToDelete = await tx.userSession.findMany({
+      where: {
+        userId
+      },
+      orderBy: {
+        createdAt: "desc"
+      },
+      skip: MAX_ACTIVE_SESSIONS_PER_USER - 1,
+      select: {
+        id: true
+      }
+    });
+
+    if (sessionsToDelete.length > 0) {
+      await tx.userSession.deleteMany({
+        where: {
+          id: {
+            in: sessionsToDelete.map((session) => session.id)
+          }
+        }
+      });
+    }
+  });
 }
 
 function trimSessionField(value: string | null | undefined) {

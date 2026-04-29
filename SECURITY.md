@@ -2,20 +2,34 @@
 
 ## Supported Versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
-
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+| Version | Supported |
+| ------- | --------- |
+| latest  | yes       |
 
 ## Reporting a Vulnerability
 
-Use this section to tell people how to report a vulnerability.
+If you discover a security vulnerability in LicitaCheck, please report it responsibly.
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+**Do not open a public GitHub issue for security vulnerabilities.**
+
+Contact us at: contato@licitacheck.com.br
+
+Please include:
+- A description of the vulnerability and its potential impact
+- Steps to reproduce the issue
+- Any relevant logs, screenshots, or proof-of-concept code
+
+You can expect an acknowledgment within 3 business days and a status update within 10 business days.
+If the vulnerability is accepted, we will work on a fix and coordinate disclosure with you.
+If declined, we will explain why.
+
+## Security Measures
+
+- Passwords hashed with scrypt (Node.js native) with random salt
+- Session tokens stored as SHA-256 hashes only (opaque token pattern)
+- Rate limiting and exponential lockout on all authentication endpoints
+- CSRF protection via Origin/Referer/Sec-Fetch-Site verification
+- Security headers applied on all responses (CSP, HSTS, X-Frame-Options, etc.)
+- Webhook signatures verified with HMAC-SHA256 (Stripe) and timing-safe token comparison (Asaas)
+- All inputs validated with Zod schemas before processing
+- Prisma ORM with parameterized queries (no raw SQL interpolation in production paths)
