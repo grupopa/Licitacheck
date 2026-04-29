@@ -29,6 +29,8 @@ export type AuthenticatedUser = User & {
   subscription: Awaited<ReturnType<typeof ensureUserSubscription>>;
 };
 
+export type FastAuthenticatedApiUser = Pick<User, "id" | "role">;
+
 export type AccountSessionItem = {
   id: string;
   createdAt: string;
@@ -339,6 +341,97 @@ async function findUserFromToken(token: string | null) {
   } satisfies AuthenticatedUser;
 }
 
+async function findFastApiUserFromToken(token: string | null) {
+  if (!token) {
+    return null;
+  }
+
+  const session = await prisma.userSession.findUnique({
+    where: {
+      tokenHash: hashSessionToken(token)
+    },
+    select: {
+      id: true,
+      expiresAt: true,
+      user: {
+        select: {
+          id: true,
+          role: true,
+          emailVerifiedAt: true,
+          subscriptions: {
+            orderBy: {
+              currentPeriodEnd: "desc"
+            },
+            take: 1,
+            select: {
+              currentPeriodEnd: true,
+              plan: {
+                select: {
+                  key: true
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  if (!session) {
+    return null;
+  }
+
+  if (session.expiresAt <= new Date()) {
+    await prisma.userSession
+      .delete({
+        where: {
+          id: session.id
+        }
+      })
+      .catch(() => undefined);
+
+    return null;
+  }
+
+  if (!session.user.emailVerifiedAt) {
+    await prisma.userSession
+      .delete({
+        where: {
+          id: session.id
+        }
+      })
+      .catch(() => undefined);
+
+    return null;
+  }
+
+  if (await isUserBlocked(session.user.id)) {
+    await prisma.userSession
+      .delete({
+        where: {
+          id: session.id
+        }
+      })
+      .catch(() => undefined);
+
+    return null;
+  }
+
+  const latestSubscription = session.user.subscriptions[0] ?? null;
+  const trialExpired =
+    session.user.role !== "ADMIN" &&
+    latestSubscription?.plan.key === "FREE_TRIAL" &&
+    latestSubscription.currentPeriodEnd <= new Date();
+
+  return {
+    user: {
+      id: session.user.id,
+      role: session.user.role
+    } satisfies FastAuthenticatedApiUser,
+    trialExpired
+  };
+}
+
 export async function createUserSession(input: {
   userId: string;
   userAgent?: string | null;
@@ -502,6 +595,35 @@ export async function requireCurrentUserForApi(request: Request) {
   }
 
   return user;
+}
+
+export async function requireFastCurrentUserForApi(request: Request) {
+  const session = await findFastApiUserFromToken(
+    getCookieValue(request.headers.get("cookie"), AUTH_COOKIE_NAME)
+  );
+
+  if (!session) {
+    throw new AppError({
+      message: "SessÃ£o invÃ¡lida ou expirada.",
+      code: "UNAUTHORIZED",
+      statusCode: 401
+    });
+  }
+
+  const pathname = resolveRequestPathname(request);
+  if (session.trialExpired && !isTrialExpiredApiBypassPath(pathname)) {
+    throw new AppError({
+      message: "Seu teste gratuito de 7 dias expirou. Escolha um plano para continuar.",
+      code: "TRIAL_EXPIRED",
+      statusCode: 403,
+      exposeMessage: true,
+      details: {
+        redirectTo: TRIAL_EXPIRED_REDIRECT_PATH
+      }
+    });
+  }
+
+  return session.user;
 }
 
 export async function requireCurrentAdminForApi(request: Request) {

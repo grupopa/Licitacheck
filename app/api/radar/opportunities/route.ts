@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { radarSearchSchema } from "@/lib/validators";
-import { requireCurrentUserForApi } from "@/server/auth/session";
+import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -14,13 +14,10 @@ import {
 } from "@/server/http/route-cache";
 import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
 import {
-  interpretRadarSearchQuery,
-  rerankRadarOpportunities
-} from "@/server/services/radar/radar-ai-search-service";
-import {
   applyRadarPersonalizationToOpportunities,
   buildRadarPersonalizationSummary,
-  resolveRadarPersonalizationContext
+  resolveRadarPersonalizationContext,
+  type RadarPersonalizationContext
 } from "@/server/services/radar/radar-personalization-service";
 import { enrichRadarOpportunity } from "@/server/services/radar/radar-opportunity-enrichment-service";
 import {
@@ -53,31 +50,19 @@ function parseBooleanQuery(value: string | null) {
 }
 
 const RADAR_DEFAULT_DAYS_BACK = 7;
+const RADAR_OPTIONAL_LIST_STEP_TIMEOUT_MS = 800;
 const radarOpportunitiesRouteCacheTtlMs = 1000 * 60 * 2;
 const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 5;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
-const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v2:";
+const radarOpportunitiesRouteCacheScope = "radar-opportunities:v3";
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v3:";
 
 function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
   const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
   const safeRight = typeof right === "number" && Number.isFinite(right) ? right : Number.POSITIVE_INFINITY;
   return safeLeft - safeRight;
-}
-
-function buildNoopRadarInterpretation() {
-  return {
-    source: "none" as const,
-    applied: false,
-    queryTerms: null,
-    uf: null,
-    city: null,
-    modality: null,
-    somenteAbertas: null,
-    confidence: null,
-    rationale: null
-  };
 }
 
 function buildNoopRadarRerank<T extends { numeroControlePncp: string }>(items: T[]) {
@@ -89,6 +74,169 @@ function buildNoopRadarRerank<T extends { numeroControlePncp: string }>(items: T
     scoreById: {} as Record<string, number>,
     justificationById: {} as Record<string, string>
   };
+}
+
+function normalizeListSearchText(value: string | null | undefined) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function extractDeterministicRankingTerms(query: string | null | undefined) {
+  return [
+    ...new Set(
+      normalizeListSearchText(query)
+        .split(/\s+/g)
+        .map((term) => term.trim())
+        .filter((term) => term.length >= 3)
+    )
+  ].slice(0, 10);
+}
+
+function scoreRadarOpportunityDeterministically<T extends {
+  caseName?: string | null;
+  objectSummary?: string | null;
+  agency?: string | null;
+  city?: string | null;
+  uf?: string | null;
+  modality?: string | null;
+  openingAt?: string | null;
+}>(item: T, terms: string[]) {
+  if (terms.length === 0) {
+    return 0;
+  }
+
+  const objectText = normalizeListSearchText(item.objectSummary);
+  const titleText = normalizeListSearchText(item.caseName);
+  const modalityText = normalizeListSearchText(item.modality);
+  const searchableText = normalizeListSearchText(
+    [item.caseName, item.objectSummary, item.agency, item.city, item.uf, item.modality]
+      .filter(Boolean)
+      .join(" ")
+  );
+  let score = 0;
+
+  for (const term of terms) {
+    if (objectText.includes(term)) {
+      score += 2.2;
+      continue;
+    }
+
+    if (titleText.includes(term)) {
+      score += 1.8;
+      continue;
+    }
+
+    if (modalityText.includes(term)) {
+      score += 1.4;
+      continue;
+    }
+
+    if (searchableText.includes(term)) {
+      score += 1;
+    }
+  }
+
+  if (item.openingAt) {
+    const openingTs = new Date(item.openingAt).getTime();
+    if (Number.isFinite(openingTs) && openingTs >= Date.now()) {
+      score += 0.8;
+    }
+  }
+
+  return Math.max(0, Math.min(10, Number(score.toFixed(2))));
+}
+
+function buildDeterministicRadarRerank<T extends {
+  numeroControlePncp: string;
+  caseName?: string | null;
+  objectSummary?: string | null;
+  agency?: string | null;
+  city?: string | null;
+  uf?: string | null;
+  modality?: string | null;
+  openingAt?: string | null;
+}>(query: string | null | undefined, items: T[]) {
+  const terms = extractDeterministicRankingTerms(query);
+  if (terms.length === 0 || items.length <= 1) {
+    return buildNoopRadarRerank(items);
+  }
+
+  const scores = new Map(
+    items.map((item) => [
+      item.numeroControlePncp,
+      scoreRadarOpportunityDeterministically(item, terms)
+    ] as const)
+  );
+  const sortedItems = [...items].sort((left, right) => {
+    const rightScore = scores.get(right.numeroControlePncp) ?? 0;
+    const leftScore = scores.get(left.numeroControlePncp) ?? 0;
+    if (rightScore !== leftScore) {
+      return rightScore - leftScore;
+    }
+
+    return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
+  });
+  const scoreById = Object.fromEntries(scores.entries());
+
+  return {
+    source: "deterministic" as const,
+    applied: true,
+    topSignals: sortedItems.slice(0, 3).map((item) => {
+      const score = scores.get(item.numeroControlePncp) ?? 0;
+      return `${item.caseName ?? item.numeroControlePncp} (${score.toFixed(1)}/10)`;
+    }),
+    items: sortedItems,
+    scoreById,
+    justificationById: {} as Record<string, string>
+  };
+}
+
+async function runOptionalRadarListStep<T>(
+  createPromise: () => Promise<T>,
+  fallback: T
+): Promise<{ value: T; skipped: boolean }> {
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+  const work = createPromise();
+  const guardedWork = work
+    .then((value) => ({ value, skipped: false }))
+    .catch(() => ({ value: fallback, skipped: true }));
+  const timeout = new Promise<{ value: T; skipped: boolean }>((resolve) => {
+    timeoutHandle = setTimeout(
+      () => resolve({ value: fallback, skipped: true }),
+      RADAR_OPTIONAL_LIST_STEP_TIMEOUT_MS
+    );
+  });
+  const result = await Promise.race([guardedWork, timeout]);
+  if (timeoutHandle) {
+    clearTimeout(timeoutHandle);
+  }
+  void work.catch(() => undefined);
+
+  return result;
+}
+
+function isExplicitRadarPersonalizationRequested(searchParams: URLSearchParams) {
+  return (
+    parseBooleanQuery(searchParams.get("personalization")) ??
+    parseBooleanQuery(searchParams.get("personalize")) ??
+    false
+  );
+}
+
+function isExplicitDeterministicRerankRequested(searchParams: URLSearchParams) {
+  const explicitBoolean =
+    parseBooleanQuery(searchParams.get("deterministicRerank")) ??
+    parseBooleanQuery(searchParams.get("deterministic_rerank")) ??
+    parseBooleanQuery(searchParams.get("rerank"));
+  if (typeof explicitBoolean === "boolean") {
+    return explicitBoolean;
+  }
+
+  return searchParams.get("rerank")?.trim().toLowerCase() === "deterministic";
 }
 
 async function readPersistentRadarRouteCache(cacheKey: string) {
@@ -184,6 +332,21 @@ function readOptionalDateTimeField(source: unknown, key: string) {
   }
 
   return null;
+}
+
+function readOptionalStringArrayField(source: unknown, key: string) {
+  if (!source || typeof source !== "object") {
+    return [];
+  }
+
+  const raw = (source as Record<string, unknown>)[key];
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+
+  return raw
+    .map((item) => (typeof item === "string" ? item.trim() : ""))
+    .filter(Boolean);
 }
 
 function parseOpportunityOpeningTimestamp(value: string | null | undefined) {
@@ -314,7 +477,7 @@ export async function GET(request: Request) {
   } | null = null;
 
   try {
-    const user = await requireCurrentUserForApi(request);
+    const user = await requireFastCurrentUserForApi(request);
     userId = user.id;
     timer.mark("auth");
 
@@ -353,9 +516,11 @@ export async function GET(request: Request) {
     });
     timer.mark("parse");
 
+    const personalizationRequested = isExplicitRadarPersonalizationRequested(searchParams);
+    const deterministicRerankRequested = isExplicitDeterministicRerankRequested(searchParams);
     payloadForLog = payload;
     const routeCacheKey = createRequestCacheKey({
-      scope: "radar-opportunities",
+      scope: radarOpportunitiesRouteCacheScope,
       userId: user.id,
       url: request.url
     });
@@ -474,30 +639,7 @@ export async function GET(request: Request) {
       });
     }
 
-    const hasExplicitUfFilter = Boolean(payload.uf) || Boolean(payload.ufs?.length);
-    const hasExplicitCityFilter = Boolean(payload.city);
-    const hasExplicitModalityFilter = Boolean(payload.modality) || Boolean(payload.modalities?.length);
-    const hasExplicitOnlyOpenFilter = searchParams.has("somenteAbertas");
-
-    const shouldUseRadarAi = (payload.query ?? "").trim().length >= 4;
-    const interpreted = shouldUseRadarAi
-      ? await interpretRadarSearchQuery({
-          query: payload.query
-        })
-      : buildNoopRadarInterpretation();
-    timer.mark("interpret");
-
-    const effectivePayload = {
-      ...payload,
-      query: interpreted.queryTerms ?? payload.query,
-      uf: hasExplicitUfFilter ? payload.uf : interpreted.uf ?? payload.uf,
-      city: hasExplicitCityFilter ? payload.city : interpreted.city ?? payload.city,
-      modality: hasExplicitModalityFilter ? payload.modality : interpreted.modality ?? payload.modality,
-      somenteAbertas:
-        hasExplicitOnlyOpenFilter || typeof interpreted.somenteAbertas !== "boolean"
-          ? payload.somenteAbertas
-          : interpreted.somenteAbertas
-    };
+    const effectivePayload = payload;
 
     payloadForLog = effectivePayload;
 
@@ -507,23 +649,28 @@ export async function GET(request: Request) {
       }
     });
     timer.mark("search");
-    const [personalizationContext, rerankResult] = await Promise.all([
-      resolveRadarPersonalizationContext({
-        userId: user.id,
-        effectivePayload
-      }),
-      shouldUseRadarAi
-        ? rerankRadarOpportunities({
-            query: effectivePayload.query ?? payload.query,
-            items: result.items
-          })
-        : Promise.resolve(buildNoopRadarRerank(result.items))
-    ]);
-    timer.mark("personalization_rerank");
-    const responseItems = applyRadarPersonalizationToOpportunities(
-      rerankResult.applied ? rerankResult.items : result.items,
-      personalizationContext
-    );
+    const personalizationResult = personalizationRequested
+      ? await runOptionalRadarListStep<RadarPersonalizationContext | null>(
+          () =>
+            resolveRadarPersonalizationContext({
+              userId: user.id,
+              effectivePayload
+            }),
+          null
+        )
+      : { value: null, skipped: false };
+    timer.mark("personalization_optional");
+
+    const personalizationContext = personalizationResult.value;
+    const rerankResult = deterministicRerankRequested
+      ? buildDeterministicRadarRerank(effectivePayload.query ?? payload.query, result.items)
+      : buildNoopRadarRerank(result.items);
+    timer.mark("deterministic_rerank");
+
+    const rankedItems = rerankResult.applied ? rerankResult.items : result.items;
+    const responseItems = personalizationContext
+      ? applyRadarPersonalizationToOpportunities(rankedItems, personalizationContext)
+      : rankedItems;
     const enrichedResponseItems = responseItems.map((item) => {
       const rawAiRelevanceScore = rerankResult.scoreById[item.numeroControlePncp];
       const aiRelevanceScore =
@@ -540,11 +687,11 @@ export async function GET(request: Request) {
         fitReasons: item.profileFitReasons ?? [],
         aiRelevanceScore,
         aiJustification: aiRelevanceJustification,
-        historyScore: item.historySignalScore ?? null,
-        historyReasons: item.historySignalReasons ?? [],
+        historyScore: readOptionalNumberField(item, "historySignalScore"),
+        historyReasons: readOptionalStringArrayField(item, "historySignalReasons"),
         distanceFromReferenceKm: item.distanceFromReferenceKm ?? null,
         openingAt: item.openingAt,
-        hasProfileSignals: personalizationContext.fitContext.hasSignals
+        hasProfileSignals: personalizationContext?.fitContext.hasSignals ?? false
       });
       const enrichment = enrichRadarOpportunity({
         agency: item.agency,
@@ -575,7 +722,7 @@ export async function GET(request: Request) {
       };
     });
     const shouldPrioritizePersonalization =
-      personalizationContext.fitContext.hasSignals &&
+      Boolean(personalizationContext?.fitContext.hasSignals) &&
       !effectivePayload.query &&
       !payload.query;
     const orderedResponseItems = shouldPrioritizePersonalization
@@ -610,12 +757,17 @@ export async function GET(request: Request) {
           return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
         })
       : enrichedResponseItems;
-    const analysisStates = await resolveRadarAnalysisStatesForControls({
-      userId,
-      numeroControlePncp: orderedResponseItems.map((item) => item.numeroControlePncp)
-    });
-    timer.mark("analysis_state");
     const uniqueOrderedResponseItems = dedupeRadarOpportunitiesByControl(orderedResponseItems);
+    const analysisStateResult = await runOptionalRadarListStep(
+      () =>
+        resolveRadarAnalysisStatesForControls({
+          userId: user.id,
+          numeroControlePncp: uniqueOrderedResponseItems.map((item) => item.numeroControlePncp)
+        }),
+      {}
+    );
+    const analysisStates = analysisStateResult.value;
+    timer.mark("analysis_state");
     const responseItemsWithAnalysisState = uniqueOrderedResponseItems.map((item) => {
       const analysisState = analysisStates[item.numeroControlePncp];
 
@@ -639,30 +791,14 @@ export async function GET(request: Request) {
       rerankResult.applied && responseItemsWithAnalysisState.length > 0
         ? Number((rerankedItemsCount / responseItemsWithAnalysisState.length).toFixed(2))
         : null;
-    const interpretationApplied =
-      interpreted.applied &&
-      ((effectivePayload.query ?? null) !== (payload.query ?? null) ||
-        (effectivePayload.uf ?? null) !== (payload.uf ?? null) ||
-        (effectivePayload.city ?? null) !== (payload.city ?? null) ||
-        (effectivePayload.modality ?? null) !== (payload.modality ?? null) ||
-        effectivePayload.somenteAbertas !== payload.somenteAbertas);
     const responsePayload = {
       ...result,
       items: responseItemsWithAnalysisState,
-      personalization: buildRadarPersonalizationSummary(personalizationContext),
+      personalization: personalizationContext
+        ? buildRadarPersonalizationSummary(personalizationContext)
+        : null,
       ai: {
-        interpretation: interpretationApplied
-          ? {
-              source: interpreted.source,
-              queryTerms: effectivePayload.query ?? null,
-              uf: effectivePayload.uf ?? null,
-              city: effectivePayload.city ?? null,
-              modality: effectivePayload.modality ?? null,
-              somenteAbertas: effectivePayload.somenteAbertas,
-              confidence: interpreted.confidence,
-              rationale: interpreted.rationale
-            }
-          : null,
+        interpretation: null,
         rerank: rerankResult.applied
           ? {
               source: rerankResult.source,
@@ -672,19 +808,19 @@ export async function GET(request: Request) {
           : null,
         orchestration: {
           strategy:
-            rerankResult.applied && personalizationContext.fitContext.hasSignals
+            rerankResult.applied && personalizationContext?.fitContext.hasSignals
               ? "hybrid-ai-fit"
               : rerankResult.applied
                 ? "rerank-focused"
-                : personalizationContext.fitContext.hasSignals
+                : personalizationContext?.fitContext.hasSignals
                   ? "fit-personalized"
                   : "baseline",
           averageConfidence: decisionSummary.averageConfidence,
           highConfidenceCount: decisionSummary.highConfidenceCount,
           actionDistribution: decisionSummary.actionDistribution,
           decisionModel: "decision-layer-v3",
-          historyEnabled: personalizationContext.historyContext.hasSignals,
-          historySampleSize: personalizationContext.historyContext.sampleSize,
+          historyEnabled: personalizationContext?.historyContext.hasSignals ?? false,
+          historySampleSize: personalizationContext?.historyContext.sampleSize ?? 0,
           layerAverages: decisionSummary.layerAverages
         }
       }
@@ -715,7 +851,9 @@ export async function GET(request: Request) {
       daysBack: effectivePayload.daysBack,
       page: effectivePayload.page,
       pageSize: effectivePayload.pageSize,
-      source: shouldUseRadarAi ? source : `${source}:ai-skipped-simple`,
+      source: deterministicRerankRequested
+        ? `${source}:deterministic-rerank`
+        : `${source}:ai-disabled-listing`,
       success: true,
       totalResults: result.total,
       returnedResults: responseItemsWithAnalysisState.length,
@@ -744,7 +882,13 @@ export async function GET(request: Request) {
     });
     logSlowApiRoute("GET /api/radar/opportunities", startedAt, {
       cacheHit: false,
-      source: shouldUseRadarAi ? source : `${source}:ai-skipped-simple`,
+      source: deterministicRerankRequested
+        ? `${source}:deterministic-rerank`
+        : `${source}:ai-disabled-listing`,
+      optionalSkipped: {
+        personalization: personalizationRequested && personalizationResult.skipped,
+        analysisState: analysisStateResult.skipped
+      },
       timing: timer.snapshot()
     });
 
