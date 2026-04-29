@@ -11,6 +11,7 @@ export type UserNotificationItem = {
   title: string;
   message: string;
   linkUrl: string | null;
+  actionUrl?: string | null;
   metadata?: Record<string, unknown> | null;
   readAt: string | null;
   createdAt: string;
@@ -22,4 +23,5 @@ export type UserNotificationListResult = {
   total: number;
   page: number;
   pageSize: number;
+  hasMore?: boolean;
 };
