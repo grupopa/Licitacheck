@@ -1,6 +1,14 @@
+import type { Route } from "next";
 import Link from "next/link";
 
 import { LicitacheckLogo } from "@/components/public/brand-logo";
+import {
+  publicCompanyCnpj,
+  publicCompanyName,
+  publicContactEmail,
+  publicWhatsappDisplay,
+  publicWhatsappUrl
+} from "@/lib/public-contact";
 
 export function SiteFooter() {
   return (
@@ -16,6 +24,10 @@ export function SiteFooter() {
             Plataforma para busca e análise de editais, verificação de competidores por CNPJ,
             revisão documental e organização de indícios para decisão em licitações.
           </p>
+          <div className="mt-5 space-y-1 leading-6 text-[#CBD5E1]">
+            <p className="font-semibold text-[#E2E8F0]">{publicCompanyName}</p>
+            <p>CNPJ {publicCompanyCnpj}</p>
+          </div>
         </div>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -34,11 +46,22 @@ export function SiteFooter() {
           <Link href="/privacidade" className="transition-colors hover:text-[#93C5FD]">
             Política de privacidade
           </Link>
+          <Link href={"/contato" as Route} className="transition-colors hover:text-[#93C5FD]">
+            Contato
+          </Link>
           <a
-            href="mailto:contato@licitacheck.com.br"
+            href={`mailto:${publicContactEmail}`}
             className="transition-colors hover:text-[#93C5FD]"
           >
             Contato comercial
+          </a>
+          <a
+            href={publicWhatsappUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="transition-colors hover:text-[#93C5FD]"
+          >
+            WhatsApp {publicWhatsappDisplay}
           </a>
         </div>
       </div>

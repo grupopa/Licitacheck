@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import Link from "next/link";
 
 import { LicitacheckLogo } from "@/components/public/brand-logo";
@@ -33,6 +34,9 @@ export function SiteHeader({
           </Link>
           <Link href="/#precos" className="transition-colors hover:text-[#93C5FD]">
             Planos
+          </Link>
+          <Link href={"/contato" as Route} className="transition-colors hover:text-[#93C5FD]">
+            Contato
           </Link>
           <Link href="/#faq" className="transition-colors hover:text-[#93C5FD]">
             FAQ
