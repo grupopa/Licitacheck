@@ -132,6 +132,8 @@ const serverEnvSchema = z.object({
     .default("sandbox")
     .refine(
       (value) => {
+        // Skip validation during Next.js build — env vars are not available at build time.
+        if (allowBuildWithoutDatabaseUrl) return true;
         if (process.env.NODE_ENV === "production" && value === "sandbox") {
           return false;
         }
