@@ -167,7 +167,7 @@ export default async function OnboardingPage() {
           id: "monitoring-upgrade",
           title: "Destravar monitoramento premium",
           description:
-            "O chat do pregoeiro em tempo real está disponível no plano Avançado.",
+            "O chat do pregoeiro em tempo real está disponível no plano Empresa.",
           done: false,
           href: "/pricing",
           cta: "Ver upgrade"
@@ -287,7 +287,7 @@ export default async function OnboardingPage() {
               hint={
                 linkedCnpjLimit > 1
                   ? "Plano atual permite CNPJ adicional"
-                  : "Upgrade para Avancado libera 2 CNPJs"
+                  : "Upgrade para Empresa libera 2 CNPJs"
               }
             />
           </div>

@@ -9,7 +9,7 @@ const ACTIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ["ACTIVE", "TRIALING"
 const FREE_TRIAL_PLAN_KEY: PlanKey = "FREE_TRIAL";
 const FREE_TRIAL_PERIOD_DAYS = 7;
 const DEFAULT_PAID_PERIOD_DAYS = 30;
-const PLAN_CATALOG_VERSION = "2026-04-08-basic-intermediate-advanced";
+const PLAN_CATALOG_VERSION = "2026-04-29-essential-professional-enterprise";
 const PLAN_CATALOG_VERSION_SETTING_KEY = "billing.planCatalogVersion";
 
 export type UserSubscriptionWithPlan = UserSubscription & {

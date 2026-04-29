@@ -9,5 +9,18 @@ export const DEFAULT_SITE_SETTINGS = {
     "Relatorio executivo para decisao comercial, proposta e revisao administrativa"
   ],
   pricingFootnote:
-    "Novos cadastros entram no Teste gratis de 7 dias (Radar + ate 5 revisoes de licitacao). Depois do periodo, o cliente escolhe Basico, Intermediario ou Avancado no checkout Stripe."
+    "Os planos podem ser ajustados conforme volume de análises, CNPJs e usuários. Recursos avançados podem depender da disponibilidade do módulo contratado. Análises adicionais podem ser contratadas conforme volume."
 } as const;
+
+const legacyPricingFootnotePattern =
+  /\b(?:Basico|Básico|Intermediario|Intermediário|Avancado|Avançado)\b|5 revis(?:o|õ)es|IA local/i;
+
+export function resolvePublicPricingFootnote(value: unknown) {
+  const text = typeof value === "string" ? value.trim() : "";
+
+  if (!text || legacyPricingFootnotePattern.test(text)) {
+    return DEFAULT_SITE_SETTINGS.pricingFootnote;
+  }
+
+  return text;
+}

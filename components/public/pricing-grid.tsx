@@ -24,20 +24,42 @@ type PricingPlan = {
   teamSeats: number;
 };
 
+const ANNUAL_PRICE_CENTS_BY_PLAN: Partial<Record<PricingPlan["key"], number>> = {
+  STARTER: 149000,
+  PRO: 349000,
+  ENTERPRISE: 799000
+};
+
 function getPlanIdealProfile(planKey: PricingPlan["key"]) {
   if (planKey === "FREE_TRIAL") {
     return "Ideal para validar o fluxo na primeira semana.";
   }
 
   if (planKey === "STARTER") {
-    return "Ideal para empresa enxuta com operacao inicial.";
+    return "Ideal para empresa enxuta com operação inicial.";
   }
 
   if (planKey === "PRO") {
-    return "Ideal para operacao recorrente com time comercial ativo.";
+    return "Ideal para operação recorrente com time comercial ativo.";
   }
 
-  return "Ideal para operacao madura com mais volume e governanca.";
+  return "Ideal para operação madura com mais volume e governança.";
+}
+
+function getPlanCtaLabel(planKey: PricingPlan["key"]) {
+  if (planKey === "FREE_TRIAL") {
+    return "Criar conta grátis";
+  }
+
+  if (planKey === "STARTER") {
+    return "Começar com Essencial";
+  }
+
+  if (planKey === "PRO") {
+    return "Começar com Profissional";
+  }
+
+  return "Começar com Empresa";
 }
 
 function getPlanFeatures(plan: PricingPlan) {
@@ -48,22 +70,22 @@ function getPlanFeatures(plan: PricingPlan) {
   if (plan.key === "FREE_TRIAL") {
     return [
       "7 dias de acesso inicial",
-      "Radar de licitacoes liberado",
-      "Ate 5 revisoes de licitacao",
+      "Radar de licitações liberado",
+      "3 análises no período de teste",
       "1 CNPJ vinculado durante o teste",
-      "Ferramentas premium em modo demonstracao",
-      "Analise de concorrente bloqueada",
+      "Ferramentas premium em modo demonstração",
+      "Análise de concorrente bloqueada",
       "Ao final do teste, escolha um plano pago"
     ];
   }
 
   const baseFeatures = [
-    `${plan.analysesPerMonth} analises por mes`,
+    `${plan.analysesPerMonth} análises por mês`,
     `${plan.teamSeats} assento(s)`,
     `${linkedCnpjLimit} CNPJ(s) vinculado(s) por conta`,
-    plan.aiEnabled ? "Resumo executivo com IA local" : "Motor deterministico sem IA local",
-    plan.exportEnabled ? "Exportacao e relatorio imprimivel" : "Sem exportacao",
-    plan.prioritySupport ? "Suporte prioritario" : "Suporte padrao"
+    plan.aiEnabled ? "Relatórios executivos e recursos avançados" : "Triagem objetiva e checklist operacional",
+    plan.exportEnabled ? "Exportação e relatório imprimível" : "Sem exportação",
+    plan.prioritySupport ? "Suporte prioritário" : "Suporte padrão"
   ];
   const unlockedToolLabels = unlockedTools.map((feature) => feature.shortLabel);
   if (unlockedToolLabels.length > 0) {
@@ -74,14 +96,14 @@ function getPlanFeatures(plan: PricingPlan) {
   }
 
   if (plan.key === "STARTER") {
-    baseFeatures.push("Analise de concorrente disponivel a partir do plano Intermediario.");
+    baseFeatures.push("Análise de concorrente disponível a partir do plano Profissional.");
   } else if (plan.key === "PRO" || plan.key === "ENTERPRISE") {
-    baseFeatures.push("Analise de concorrente por CNPJ com trilha documental.");
+    baseFeatures.push("Análise de concorrente por CNPJ com trilha documental.");
   }
 
   if (plan.key === "ENTERPRISE") {
     baseFeatures.push(
-      `Mais de ${MAX_SELF_SERVICE_LINKED_CNPJS} CNPJs mediante validacao comercial`,
+      `Mais de ${MAX_SELF_SERVICE_LINKED_CNPJS} CNPJs mediante validação comercial`,
       "Chat do pregoeiro e monitoramento premium completo"
     );
   }
@@ -108,6 +130,8 @@ export function PricingGrid({
         const isFeatured = plan.key === "PRO";
         const isCurrent = currentPlanKey === plan.key;
         const isPaidPlan = plan.key !== "FREE_TRIAL";
+        const annualPriceCents = ANNUAL_PRICE_CENTS_BY_PLAN[plan.key];
+        const ctaLabel = getPlanCtaLabel(plan.key);
         const cardClassName = isFeatured
           ? isDark
             ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-white shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
@@ -199,8 +223,24 @@ export function PricingGrid({
                         : "text-muted-foreground"
                   }`}
                 >
-                  {plan.key === "FREE_TRIAL" ? "gratis por 7 dias" : "por mes"}
+                  {plan.key === "FREE_TRIAL" ? "grátis por 7 dias" : "por mês"}
                 </p>
+                {annualPriceCents ? (
+                  <div
+                    className={`mt-4 rounded-[14px] border px-3 py-2 text-sm leading-6 ${
+                      isFeatured
+                        ? isDark
+                          ? "border-[#3B82F6]/30 bg-[#0E1D3A] text-[#DBEAFE]"
+                          : "border-white/10 bg-white/5 text-slate-200"
+                        : isDark
+                          ? "border-[#334155] bg-[#0E1A30] text-[#CBD5E1]"
+                          : "border-slate-200 bg-white text-slate-700"
+                    }`}
+                  >
+                    <p className="font-semibold">{formatCurrencyBRL(annualPriceCents)} por ano</p>
+                    <p className="text-xs uppercase tracking-[0.14em]">Economize 2 meses</p>
+                  </div>
+                ) : null}
               </div>
               <p
                 className={`border-t pt-4 text-sm leading-7 ${
@@ -265,7 +305,10 @@ export function PricingGrid({
                   </div>
                 ) : currentPlanKey ? (
                   isPaidPlan ? (
-                    <SubscribePlanButton planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"} />
+                    <SubscribePlanButton
+                      planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"}
+                      label={ctaLabel}
+                    />
                   ) : (
                     <div
                       className={`rounded-[20px] border px-4 py-3 text-sm ${
@@ -290,7 +333,7 @@ export function PricingGrid({
                     }`}
                   >
                     <a href="/register">
-                      {plan.key === "FREE_TRIAL" ? "Criar conta gratis" : "Comecar com este plano"}
+                      {ctaLabel}
                     </a>
                   </Button>
                 )

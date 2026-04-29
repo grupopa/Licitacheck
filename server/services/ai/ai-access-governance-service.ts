@@ -20,10 +20,10 @@ type AiAuditPrimitive = string | number | boolean | null;
 
 function buildPlanBlockedMessage(capability: AiCapability) {
   if (capability === "REPORT") {
-    return "Seu plano atual nao inclui relatorio com IA. Faca upgrade para o plano Intermediario ou Avancado.";
+    return "Seu plano atual não inclui relatório com IA. Faça upgrade para o plano Profissional ou Empresa.";
   }
 
-  return "Seu plano atual nao inclui assistente de IA. Faca upgrade para o plano Intermediario ou Avancado.";
+  return "Seu plano atual não inclui assistente de IA. Faça upgrade para o plano Profissional ou Empresa.";
 }
 
 function buildAction(status: AiAuditStatus) {

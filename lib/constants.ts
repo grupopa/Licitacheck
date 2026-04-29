@@ -3,10 +3,10 @@ export const DEFAULT_USER_ID = "demo-user";
 export const DEFAULT_DASHBOARD_PATH = "/dashboard";
 
 export const PLAN_KEY_LABELS = {
-  FREE_TRIAL: "Teste gratis 7 dias",
-  STARTER: "Basico",
-  PRO: "Intermediario",
-  ENTERPRISE: "Avancado"
+  FREE_TRIAL: "Teste grátis 7 dias",
+  STARTER: "Essencial",
+  PRO: "Profissional",
+  ENTERPRISE: "Empresa"
 } as const;
 
 export type AppPlanKey = keyof typeof PLAN_KEY_LABELS;

@@ -156,7 +156,7 @@ export async function PATCH(request: Request) {
       throw new AppError({
         message:
           `Seu plano atual (${planLabel}) permite ate ${planLinkedCnpjLimit} CNPJ por conta. ` +
-          "Atualize para o plano Avancado para usar ate 2 CNPJs.",
+          "Atualize para o plano Empresa para usar até 2 CNPJs.",
         code: "PLAN_CNPJ_LIMIT_REACHED",
         statusCode: 403
       });

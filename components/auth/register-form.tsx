@@ -90,8 +90,8 @@ export function RegisterForm() {
           <Field label="CNPJ" error={form.formState.errors.businessCnpj?.message}>
             <Input placeholder="00.000.000/0000-00" {...form.register("businessCnpj")} />
             <p className="text-xs text-muted-foreground">
-              No teste gratis, cada conta comeca com 1 CNPJ. Depois voce pode ampliar no plano
-              Avancado.
+              No teste grátis, cada conta começa com 1 CNPJ. Depois você pode ampliar no plano
+              Empresa.
             </p>
           </Field>
           <Field label="E-mail" error={form.formState.errors.email?.message}>
@@ -168,7 +168,7 @@ export function RegisterForm() {
             {isPending ? "Criando conta..." : "Criar conta"}
           </Button>
           <p className="text-xs text-muted-foreground">
-            Teste gratis por 7 dias. Ao final, escolha Basico, Intermediario ou Avancado.
+            Teste grátis por 7 dias. Ao final, escolha Essencial, Profissional ou Empresa.
           </p>
 
           <p className="text-sm text-muted-foreground">
