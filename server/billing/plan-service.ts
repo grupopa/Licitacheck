@@ -1,8 +1,20 @@
-import type { Plan, PlanKey, Prisma, SiteSetting, SubscriptionStatus, UserSubscription } from "@prisma/client";
+import type {
+  PaymentProvider,
+  Plan,
+  PlanKey,
+  Prisma,
+  SiteSetting,
+  SubscriptionStatus,
+  UserSubscription
+} from "@prisma/client";
 
 import { getPlanAdditionalCnpjLimit } from "@/lib/constants";
 import { prisma } from "@/server/db";
-import { PLAN_CATALOG } from "@/server/billing/plan-catalog";
+import {
+  PLAN_CATALOG,
+  type BillingCycle,
+  type PaymentMethod
+} from "@/server/billing/plan-catalog";
 import { DEFAULT_SITE_SETTINGS } from "@/server/settings/default-site-settings";
 
 const ACTIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ["ACTIVE", "TRIALING"];
@@ -20,6 +32,14 @@ type ChangeUserPlanOptions = {
   periodStart?: Date;
   periodEnd?: Date;
   status?: SubscriptionStatus;
+  provider?: PaymentProvider;
+  billingCycle?: BillingCycle;
+  paymentMethod?: PaymentMethod;
+  providerCustomerId?: string | null;
+  providerPaymentId?: string | null;
+  providerSubscriptionId?: string | null;
+  providerInvoiceUrl?: string | null;
+  amountCents?: number | null;
 };
 
 export async function ensureBasePlansAndSettings() {
@@ -283,7 +303,15 @@ export async function changeUserPlan(
       planId: plan.id,
       status,
       currentPeriodStart: periodStart,
-      currentPeriodEnd: periodEnd
+      currentPeriodEnd: periodEnd,
+      provider: options?.provider,
+      billingCycle: options?.billingCycle,
+      paymentMethod: options?.paymentMethod,
+      providerCustomerId: options?.providerCustomerId ?? undefined,
+      providerPaymentId: options?.providerPaymentId ?? undefined,
+      providerSubscriptionId: options?.providerSubscriptionId ?? undefined,
+      providerInvoiceUrl: options?.providerInvoiceUrl ?? undefined,
+      amountCents: options?.amountCents ?? undefined
     },
     include: {
       plan: true

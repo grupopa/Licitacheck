@@ -1,5 +1,52 @@
 import type { PlanKey } from "@prisma/client";
 
+export type BillingCycle = "monthly" | "annual";
+export type PaymentMethod = "credit_card" | "pix" | "boleto";
+
+export const PLAN_ANNUAL_PRICE_CENTS: Partial<Record<PlanKey, number>> = {
+  STARTER: 149000,
+  PRO: 349000,
+  ENTERPRISE: 799000
+};
+
+export const PLAN_ANNUAL_INSTALLMENT_LIMITS: Partial<Record<PlanKey, number>> = {
+  STARTER: 3,
+  PRO: 6,
+  ENTERPRISE: 12
+};
+
+export function getPlanPriceCents(input: {
+  planKey: PlanKey;
+  priceMonthlyCents: number;
+  billingCycle: BillingCycle;
+}) {
+  if (input.planKey === "FREE_TRIAL") {
+    return 0;
+  }
+
+  if (input.billingCycle === "annual") {
+    return PLAN_ANNUAL_PRICE_CENTS[input.planKey] ?? input.priceMonthlyCents * 10;
+  }
+
+  return input.priceMonthlyCents;
+}
+
+export function getAnnualInstallmentLimit(planKey: PlanKey) {
+  return PLAN_ANNUAL_INSTALLMENT_LIMITS[planKey] ?? 1;
+}
+
+export function addBillingPeriod(periodStart: Date, billingCycle: BillingCycle) {
+  const periodEnd = new Date(periodStart);
+
+  if (billingCycle === "annual") {
+    periodEnd.setFullYear(periodEnd.getFullYear() + 1);
+    return periodEnd;
+  }
+
+  periodEnd.setMonth(periodEnd.getMonth() + 1);
+  return periodEnd;
+}
+
 export const PLAN_CATALOG: ReadonlyArray<{
   key: PlanKey;
   name: string;

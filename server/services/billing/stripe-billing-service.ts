@@ -8,6 +8,10 @@ import type {
 } from "@prisma/client";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
+import {
+  getPlanPriceCents,
+  type BillingCycle
+} from "@/server/billing/plan-catalog";
 import { changeUserPlan } from "@/server/billing/plan-service";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
@@ -26,6 +30,7 @@ type CreateCheckoutInput = {
   payerEmail: string;
   plan: Pick<Plan, "key" | "name" | "priceMonthlyCents">;
   uiMode?: "redirect" | "embedded";
+  billingCycle?: BillingCycle;
 };
 
 type StripeCheckoutSessionResponse = {
@@ -601,13 +606,20 @@ export function verifyStripeWebhookSignature(input: {
 export async function createStripeCheckout(input: CreateCheckoutInput) {
   const useEmbeddedCheckout = input.uiMode === "embedded";
   const uiMode = useEmbeddedCheckout ? "embedded_page" : "redirect";
+  const billingCycle = input.billingCycle === "annual" ? "annual" : "monthly";
+  const amountCents = getPlanPriceCents({
+    planKey: input.plan.key,
+    priceMonthlyCents: input.plan.priceMonthlyCents,
+    billingCycle
+  });
+  const recurringInterval = billingCycle === "annual" ? "year" : "month";
   const externalReference = `lc_${input.userId}_${input.plan.key}_${Date.now()}`;
   const checkoutSession = await prisma.billingCheckoutSession.create({
     data: {
       userId: input.userId,
       provider: "STRIPE",
       planKey: input.plan.key,
-      amountCents: input.plan.priceMonthlyCents,
+      amountCents,
       currency: "BRL",
       externalReference,
       status: "PENDING"
@@ -632,21 +644,26 @@ export async function createStripeCheckout(input: CreateCheckoutInput) {
 
     body.set("line_items[0][quantity]", "1");
     body.set("line_items[0][price_data][currency]", "brl");
-    body.set("line_items[0][price_data][unit_amount]", String(input.plan.priceMonthlyCents));
-    body.set("line_items[0][price_data][recurring][interval]", "month");
+    body.set("line_items[0][price_data][unit_amount]", String(amountCents));
+    body.set("line_items[0][price_data][recurring][interval]", recurringInterval);
     body.set(
       "line_items[0][price_data][product_data][name]",
-      `Assinatura ${input.plan.name} - LicitaCheck`
+      `Assinatura ${input.plan.name} ${billingCycle === "annual" ? "Anual" : "Mensal"} - LicitaCheck`
     );
 
     body.set("metadata[externalReference]", externalReference);
     body.set("metadata[userId]", input.userId);
     body.set("metadata[planKey]", input.plan.key);
+    body.set("metadata[billingCycle]", billingCycle);
     body.set("subscription_data[metadata][externalReference]", externalReference);
     body.set("subscription_data[metadata][userId]", input.userId);
     body.set("subscription_data[metadata][planKey]", input.plan.key);
+    body.set("subscription_data[metadata][billingCycle]", billingCycle);
     body.set("subscription_data[metadata][checkoutSessionId]", checkoutSession.id);
-    body.set("subscription_data[description]", `Plano ${input.plan.name} - LicitaCheck`);
+    body.set(
+      "subscription_data[description]",
+      `Plano ${input.plan.name} ${billingCycle === "annual" ? "Anual" : "Mensal"} - LicitaCheck`
+    );
 
     body.set("allow_promotion_codes", "true");
     body.set("billing_address_collection", "auto");
@@ -686,7 +703,9 @@ export async function createStripeCheckout(input: CreateCheckoutInput) {
           uiMode,
           stripeMode: stripeCheckout.mode ?? null,
           stripeStatus: stripeCheckout.status ?? null,
-          stripePaymentStatus: stripeCheckout.payment_status ?? null
+          stripePaymentStatus: stripeCheckout.payment_status ?? null,
+          billingCycle,
+          amountCents
         })
       }
     });

@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { CheckCircle2, Sparkles } from "lucide-react";
 
 import { SubscribePlanButton } from "@/components/public/subscribe-plan-button";
@@ -6,6 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPlanLinkedCnpjLimit, MAX_SELF_SERVICE_LINKED_CNPJS } from "@/lib/constants";
 import { formatCurrencyBRL } from "@/lib/format";
+import {
+  getAnnualInstallmentLimit,
+  PLAN_ANNUAL_PRICE_CENTS,
+  type BillingCycle
+} from "@/server/billing/plan-catalog";
 import {
   listLockedToolSuiteFeatures,
   listUnlockedToolSuiteFeatures
@@ -22,12 +30,6 @@ type PricingPlan = {
   exportEnabled: boolean;
   prioritySupport: boolean;
   teamSeats: number;
-};
-
-const ANNUAL_PRICE_CENTS_BY_PLAN: Partial<Record<PricingPlan["key"], number>> = {
-  STARTER: 149000,
-  PRO: 349000,
-  ENTERPRISE: 799000
 };
 
 function getPlanIdealProfile(planKey: PricingPlan["key"]) {
@@ -111,6 +113,48 @@ function getPlanFeatures(plan: PricingPlan) {
   return baseFeatures;
 }
 
+function getAnnualPaymentLabel(planKey: PricingPlan["key"]) {
+  if (planKey === "FREE_TRIAL") {
+    return null;
+  }
+
+  const installmentLimit = getAnnualInstallmentLimit(planKey);
+  return `PIX à vista ou cartão em até ${installmentLimit}x sem juros`;
+}
+
+function getPlanAnnualPriceCents(plan: PricingPlan) {
+  return PLAN_ANNUAL_PRICE_CENTS[plan.key] ?? plan.priceMonthlyCents * 10;
+}
+
+function getPlanDisplayPrice(plan: PricingPlan, billingCycle: BillingCycle) {
+  if (plan.key === "FREE_TRIAL") {
+    return {
+      priceCents: 0,
+      periodLabel: "grátis por 7 dias",
+      monthlyEquivalentCents: null,
+      annualSavingsCents: null
+    };
+  }
+
+  if (billingCycle === "annual") {
+    const annualPriceCents = getPlanAnnualPriceCents(plan);
+
+    return {
+      priceCents: annualPriceCents,
+      periodLabel: "por ano",
+      monthlyEquivalentCents: Math.round(annualPriceCents / 12),
+      annualSavingsCents: plan.priceMonthlyCents * 12 - annualPriceCents
+    };
+  }
+
+  return {
+    priceCents: plan.priceMonthlyCents,
+    periodLabel: "por mês",
+    monthlyEquivalentCents: null,
+    annualSavingsCents: null
+  };
+}
+
 export function PricingGrid({
   plans,
   showCallToAction = true,
@@ -123,28 +167,77 @@ export function PricingGrid({
   theme?: "light" | "dark";
 }) {
   const isDark = theme === "dark";
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
 
   return (
-    <div className="grid gap-5 xl:grid-cols-4">
-      {plans.map((plan) => {
-        const isFeatured = plan.key === "PRO";
-        const isCurrent = currentPlanKey === plan.key;
-        const isPaidPlan = plan.key !== "FREE_TRIAL";
-        const annualPriceCents = ANNUAL_PRICE_CENTS_BY_PLAN[plan.key];
-        const ctaLabel = getPlanCtaLabel(plan.key);
-        const cardClassName = isFeatured
-          ? isDark
-            ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-white shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
-            : "border-slate-900 bg-slate-950 text-white shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
-          : isDark
-            ? "border-[#23324A] bg-[#0A1428] text-[#E2E8F0] shadow-[0_24px_60px_-42px_rgba(2,6,23,0.95)]"
-            : "surface-strong text-slate-900";
+    <div className="space-y-7">
+      <div className="flex justify-center">
+        <div
+          className={`flex w-full max-w-md flex-col items-center gap-3 rounded-full border p-1.5 sm:w-auto sm:flex-row ${
+            isDark
+              ? "border-[#334155] bg-[#0A1428]/80"
+              : "border-slate-200 bg-white/85 shadow-[0_20px_50px_-35px_rgba(15,23,42,0.65)]"
+          }`}
+        >
+          <div className="grid w-full grid-cols-2 gap-1 sm:w-auto">
+            {(["monthly", "annual"] as const).map((cycle) => {
+              const isActive = billingCycle === cycle;
 
-        return (
-          <Card
-            key={plan.key}
-            className={`relative flex h-full flex-col overflow-hidden ${cardClassName}`}
-          >
+              return (
+                <button
+                  key={cycle}
+                  type="button"
+                  onClick={() => setBillingCycle(cycle)}
+                  className={`h-10 rounded-full px-6 text-sm font-semibold transition ${
+                    isActive
+                      ? isDark
+                        ? "bg-white text-[#0B1220] shadow-sm"
+                        : "bg-slate-950 text-white shadow-sm"
+                      : isDark
+                        ? "text-[#CBD5E1] hover:bg-white/5"
+                        : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                  aria-pressed={isActive}
+                >
+                  {cycle === "monthly" ? "Mensal" : "Anual"}
+                </button>
+              );
+            })}
+          </div>
+          {billingCycle === "annual" ? (
+            <span
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
+                isDark
+                  ? "bg-[#F59E0B] text-[#111827]"
+                  : "bg-[#FEF3C7] text-[#92400E]"
+              }`}
+            >
+              Economize 2 meses
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-4">
+        {plans.map((plan) => {
+          const isFeatured = plan.key === "PRO";
+          const isCurrent = currentPlanKey === plan.key;
+          const isPaidPlan = plan.key !== "FREE_TRIAL";
+          const ctaLabel = getPlanCtaLabel(plan.key);
+          const displayPrice = getPlanDisplayPrice(plan, billingCycle);
+          const cardClassName = isFeatured
+            ? isDark
+              ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-white shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
+              : "border-slate-900 bg-slate-950 text-white shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
+            : isDark
+              ? "border-[#23324A] bg-[#0A1428] text-[#E2E8F0] shadow-[0_24px_60px_-42px_rgba(2,6,23,0.95)]"
+              : "surface-strong text-slate-900";
+
+          return (
+            <Card
+              key={plan.key}
+              className={`relative flex h-full flex-col overflow-hidden ${cardClassName}`}
+            >
             {isFeatured ? (
               <div className="absolute right-4 top-4">
                 <Badge
@@ -210,7 +303,7 @@ export function PricingGrid({
                         : "text-slate-950"
                   }`}
                 >
-                  {formatCurrencyBRL(plan.priceMonthlyCents)}
+                  {formatCurrencyBRL(displayPrice.priceCents)}
                 </p>
                 <p
                   className={`mt-2 text-[13px] font-medium uppercase tracking-[0.14em] ${
@@ -223,22 +316,53 @@ export function PricingGrid({
                         : "text-muted-foreground"
                   }`}
                 >
-                  {plan.key === "FREE_TRIAL" ? "grátis por 7 dias" : "por mês"}
+                  {displayPrice.periodLabel}
                 </p>
-                {annualPriceCents ? (
-                  <div
-                    className={`mt-4 rounded-[14px] border px-3 py-2 text-sm leading-6 ${
-                      isFeatured
-                        ? isDark
-                          ? "border-[#3B82F6]/30 bg-[#0E1D3A] text-[#DBEAFE]"
-                          : "border-white/10 bg-white/5 text-slate-200"
-                        : isDark
-                          ? "border-[#334155] bg-[#0E1A30] text-[#CBD5E1]"
-                          : "border-slate-200 bg-white text-slate-700"
-                    }`}
-                  >
-                    <p className="font-semibold">{formatCurrencyBRL(annualPriceCents)} por ano</p>
-                    <p className="text-xs uppercase tracking-[0.14em]">Economize 2 meses</p>
+                {billingCycle === "annual" && plan.key !== "FREE_TRIAL" ? (
+                  <div className="mt-4 space-y-2">
+                    {displayPrice.monthlyEquivalentCents ? (
+                      <p
+                        className={`text-sm font-medium ${
+                          isFeatured
+                            ? isDark
+                              ? "text-[#BFDBFE]"
+                              : "text-slate-300"
+                            : isDark
+                              ? "text-[#94A3B8]"
+                              : "text-slate-600"
+                        }`}
+                      >
+                        equivale a {formatCurrencyBRL(displayPrice.monthlyEquivalentCents)}/mês
+                      </p>
+                    ) : null}
+                    {displayPrice.annualSavingsCents && displayPrice.annualSavingsCents > 0 ? (
+                      <p
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                          isFeatured
+                            ? "bg-[#F59E0B] text-[#111827]"
+                            : isDark
+                              ? "bg-[#F59E0B] text-[#111827]"
+                              : "bg-[#FEF3C7] text-[#92400E]"
+                        }`}
+                      >
+                        Economize {formatCurrencyBRL(displayPrice.annualSavingsCents)} por ano
+                      </p>
+                    ) : null}
+                    {getAnnualPaymentLabel(plan.key) ? (
+                      <p
+                        className={`text-xs font-medium ${
+                          isFeatured
+                            ? isDark
+                              ? "text-[#BFDBFE]"
+                              : "text-slate-300"
+                            : isDark
+                              ? "text-[#94A3B8]"
+                              : "text-slate-500"
+                        }`}
+                      >
+                        {getAnnualPaymentLabel(plan.key)}
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -308,6 +432,9 @@ export function PricingGrid({
                     <SubscribePlanButton
                       planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"}
                       label={ctaLabel}
+                      billingCycle={billingCycle}
+                      planName={plan.name}
+                      amountCents={displayPrice.priceCents}
                     />
                   ) : (
                     <div
@@ -332,7 +459,7 @@ export function PricingGrid({
                         : ""
                     }`}
                   >
-                    <a href="/register">
+                    <a href={`/register?plan=${plan.key}&billingCycle=${billingCycle}`}>
                       {ctaLabel}
                     </a>
                   </Button>
@@ -340,8 +467,9 @@ export function PricingGrid({
               ) : null}
             </CardContent>
           </Card>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

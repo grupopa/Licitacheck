@@ -314,12 +314,13 @@ ADMIN_BOOTSTRAP_NAME=Seu Nome
 EMAIL_DELIVERY_MODE=brevo_api
 EMAIL_FROM=LicitaCheck <no-reply@seudominio.com.br>
 BREVO_API_KEY=<brevo-api-key>
-MP_CHECKOUT_ENABLED=true
-MP_ACCESS_TOKEN=<mercado-pago-access-token>
-MP_WEBHOOK_TOKEN=<token-aleatorio-forte>
-MP_WEBHOOK_SECRET=<mercado-pago-webhook-secret>
-NEXT_PUBLIC_MP_PUBLIC_KEY=<mercado-pago-public-key>
+BILLING_PROVIDER=asaas
+ASAAS_ENV=production
+ASAAS_API_KEY=<asaas-api-key>
+ASAAS_WEBHOOK_TOKEN=<token-aleatorio-forte>
 ```
+
+Para configurar PIX, cartão, boleto e recorrência via Asaas, veja `docs/billing-asaas.md`.
 
 Optional:
 

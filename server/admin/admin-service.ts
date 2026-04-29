@@ -145,12 +145,18 @@ export type AdminBillingTransaction = {
   userId: string;
   userName: string;
   userEmail: string;
-  provider: "MERCADO_PAGO" | "STRIPE";
+  provider: "ASAAS" | "MERCADO_PAGO" | "STRIPE";
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   amountCents: number;
   status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELED";
   externalReference: string;
   providerCheckoutId: string | null;
+  billingCycle: "monthly" | "annual" | null;
+  paymentMethod: "credit_card" | "pix" | "boleto" | null;
+  providerCustomerId: string | null;
+  providerPaymentId: string | null;
+  providerSubscriptionId: string | null;
+  providerInvoiceUrl: string | null;
   createdAt: Date;
   paidAt: Date | null;
 };
@@ -174,6 +180,14 @@ export type AdminBillingOverview = {
 
 export type AdminAiOrchestrationMetrics = ReturnType<typeof getAiOrchestrationMetrics>;
 export type AdminDocumentValidityMetrics = AdminDocumentValiditySummary;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function asTrimmedString(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
+}
 
 export type AdminPortalUser = {
   id: string;
@@ -953,20 +967,39 @@ export async function getAdminBillingOverview(input?: {
         planKey: item.planKey as "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE"
       }));
 
-    const recentTransactions: AdminBillingTransaction[] = recentTransactionsRaw.map((row) => ({
-      id: row.id,
-      userId: row.userId,
-      userName: row.user.name,
-      userEmail: row.user.email,
-      provider: row.provider as "MERCADO_PAGO" | "STRIPE",
-      planKey: row.planKey as "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE",
-      amountCents: row.amountCents,
-      status: row.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELED",
-      externalReference: row.externalReference,
-      providerCheckoutId: row.providerCheckoutId,
-      createdAt: row.createdAt,
-      paidAt: row.paidAt
-    }));
+    const recentTransactions: AdminBillingTransaction[] = recentTransactionsRaw.map((row) => {
+      const metadata = isRecord(row.metadata) ? row.metadata : {};
+      const billingCycle = asTrimmedString(metadata.billingCycle);
+      const paymentMethod = asTrimmedString(metadata.paymentMethod);
+
+      return {
+        id: row.id,
+        userId: row.userId,
+        userName: row.user.name,
+        userEmail: row.user.email,
+        provider: row.provider as "ASAAS" | "MERCADO_PAGO" | "STRIPE",
+        planKey: row.planKey as "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE",
+        amountCents: row.amountCents,
+        status: row.status as "PENDING" | "APPROVED" | "REJECTED" | "CANCELED",
+        externalReference: row.externalReference,
+        providerCheckoutId: row.providerCheckoutId,
+        billingCycle: billingCycle === "annual" || billingCycle === "monthly" ? billingCycle : null,
+        paymentMethod:
+          paymentMethod === "credit_card" || paymentMethod === "pix" || paymentMethod === "boleto"
+            ? paymentMethod
+            : null,
+        providerCustomerId:
+          asTrimmedString(metadata.asaasCustomerId) ?? asTrimmedString(metadata.stripeCustomerId),
+        providerPaymentId:
+          asTrimmedString(metadata.asaasPaymentId) ?? asTrimmedString(metadata.stripePaymentIntentId),
+        providerSubscriptionId:
+          asTrimmedString(metadata.asaasSubscriptionId) ??
+          asTrimmedString(metadata.stripeSubscriptionId),
+        providerInvoiceUrl: asTrimmedString(metadata.providerInvoiceUrl),
+        createdAt: row.createdAt,
+        paidAt: row.paidAt
+      };
+    });
 
     return {
       monthLabel,
