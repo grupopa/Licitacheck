@@ -25,6 +25,7 @@ import {
 
 import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
+import { stripHtmlToText } from "@/lib/text";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import {
@@ -4142,7 +4143,7 @@ function normalizeTextOrNull(value: unknown) {
       : typeof value === "number" || typeof value === "boolean"
         ? String(value)
         : "";
-  const clean = raw.replace(/\s+/g, " ").trim();
+  const clean = stripHtmlToText(raw).replace(/\s+/g, " ").trim();
   return clean || null;
 }
 

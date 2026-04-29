@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
+import { stripHtmlToText } from "@/lib/text";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
@@ -628,10 +629,12 @@ export function RadarOpportunityDetailPage() {
                               {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
                             </td>
                             <td className="px-2 py-2 text-[#CBD5E1]">
-                              <p className="line-clamp-2 max-w-[440px]">{entry.description}</p>
+                              <p className="line-clamp-2 max-w-[440px]">
+                                {stripHtmlToText(entry.description) || "-"}
+                              </p>
                               {entry.additionalInfo ? (
                                 <p className="mt-1 line-clamp-2 text-xs text-[#94A3B8]">
-                                  {entry.additionalInfo}
+                                  {stripHtmlToText(entry.additionalInfo)}
                                 </p>
                               ) : null}
                             </td>
@@ -685,7 +688,9 @@ export function RadarOpportunityDetailPage() {
                               {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
                             </td>
                             <td className="px-2 py-2 text-[#CBD5E1]">
-                              <p className="line-clamp-3 max-w-[460px]">{entry.description}</p>
+                              <p className="line-clamp-3 max-w-[460px]">
+                                {stripHtmlToText(entry.description) || "-"}
+                              </p>
                             </td>
                             <td className="px-2 py-2 text-[#CBD5E1]">{formatDecimal(entry.quantity)}</td>
                             <td className="px-2 py-2 text-[#CBD5E1]">{entry.unit ?? "-"}</td>

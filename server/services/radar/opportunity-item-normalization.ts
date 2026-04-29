@@ -1,5 +1,6 @@
 import { Prisma, type OpportunityItemDataQuality, type OpportunitySource } from "@prisma/client";
 
+import { stripHtmlToText } from "@/lib/text";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
@@ -409,7 +410,7 @@ function resolveOverallQuality(
 function readString(record: PcpRawItem, keys: string[]) {
   for (const key of keys) {
     const value = record[key];
-    if (typeof value === "string" && value.trim()) return normalizeWhitespace(value);
+    if (typeof value === "string" && value.trim()) return normalizeWhitespace(stripHtmlToText(value));
     if (typeof value === "number" && Number.isFinite(value)) return String(value);
   }
   return null;

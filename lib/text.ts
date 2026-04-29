@@ -1,5 +1,36 @@
 const TOKEN_SEPARATOR = /[^a-z0-9]+/g;
 
+const HTML_ENTITY_MAP: Record<string, string> = {
+  amp: "&",
+  apos: "'",
+  gt: ">",
+  lt: "<",
+  nbsp: " ",
+  quot: "\""
+};
+
+export function decodeHtmlEntities(value: string) {
+  return value
+    .replace(/&#(\d+);/g, (match, dec: string) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex: string) => {
+      const code = Number.parseInt(hex, 16);
+      return Number.isFinite(code) ? String.fromCodePoint(code) : match;
+    })
+    .replace(/&([a-z]+);/gi, (match, name: string) => HTML_ENTITY_MAP[name.toLowerCase()] ?? match);
+}
+
+export function stripHtmlToText(value: string | null | undefined) {
+  return decodeHtmlEntities(value ?? "")
+    .replace(/<\s*(?:br|\/p|\/div|\/li|\/tr)\b[^>]*>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\u00a0/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function normalizeSearchText(value: string) {
   return value
     .normalize("NFD")
