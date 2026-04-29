@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import type { UserNotificationItem, UserNotificationListResult } from "@/types/notifications";
 
 const notificationsUpdatedEvent = "licitacheck:notifications-updated";
-const pollIntervalMs = 20_000;
+const pollIntervalMs = 60_000;
+const minimumFetchIntervalMs = 60_000;
 const dismissedPopupStorageKey = "licitacheck:dismissed-notification-popups";
 
 function isAnalysisReadyPopup(item: UserNotificationItem) {
@@ -38,12 +39,22 @@ export function NotificationPopupHost() {
 
   useEffect(() => {
     let active = true;
+    let lastFetchAt = 0;
 
-    const load = async () => {
+    const load = async (options?: { force?: boolean }) => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+
+      if (!options?.force && Date.now() - lastFetchAt < minimumFetchIntervalMs) {
+        return;
+      }
+
+      lastFetchAt = Date.now();
+
       try {
         const response = await fetch("/api/notifications?page=1&pageSize=10", {
-          method: "GET",
-          cache: "no-store"
+          method: "GET"
         });
         if (!response.ok || !active) {
           return;
@@ -66,15 +77,22 @@ export function NotificationPopupHost() {
     }, pollIntervalMs);
 
     const onNotificationsUpdated = () => {
-      void load();
+      void load({ force: true });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
     };
 
     window.addEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       active = false;
       window.clearInterval(interval);
       window.removeEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, []);
 

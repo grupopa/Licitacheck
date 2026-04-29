@@ -12,6 +12,8 @@ type UnreadPayload = {
   unreadCount?: number;
 };
 const notificationsUpdatedEvent = "licitacheck:notifications-updated";
+const unreadPollIntervalMs = 60_000;
+const minimumUnreadFetchIntervalMs = 60_000;
 
 export function NotificationsBellButton({ theme = "light" }: { theme?: "light" | "dark" }) {
   const [unreadCount, setUnreadCount] = useState(0);
@@ -44,19 +46,41 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
   }, []);
 
   useEffect(() => {
-    void loadUnreadCount();
-    const intervalId = window.setInterval(() => {
-      void loadUnreadCount();
-    }, 45_000);
-    const onNotificationsUpdated = () => {
+    let lastFetchAt = 0;
+    const loadWhenVisible = (options?: { force?: boolean }) => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+
+      if (!options?.force && Date.now() - lastFetchAt < minimumUnreadFetchIntervalMs) {
+        return;
+      }
+
+      lastFetchAt = Date.now();
       void loadUnreadCount();
     };
 
+    lastFetchAt = Date.now();
+    void loadUnreadCount();
+    const intervalId = window.setInterval(() => {
+      loadWhenVisible();
+    }, unreadPollIntervalMs);
+    const onNotificationsUpdated = () => {
+      loadWhenVisible({ force: true });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        loadWhenVisible();
+      }
+    };
+
     window.addEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
       window.clearInterval(intervalId);
       window.removeEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [loadUnreadCount]);
 

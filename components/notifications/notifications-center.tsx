@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BellRing, CheckCheck, Loader2, RefreshCcw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,14 @@ import type { UserNotificationItem, UserNotificationListResult } from "@/types/n
 
 const pageSize = 20;
 const notificationsUpdatedEvent = "licitacheck:notifications-updated";
+const notificationsCacheTtlMs = 30_000;
+const notificationsPayloadCache = new Map<
+  number,
+  {
+    fetchedAt: number;
+    payload: UserNotificationListResult;
+  }
+>();
 
 function resolveTypeLabel(type: UserNotificationItem["type"]) {
   if (type === "ANALYSIS_CREATED") return "Analise criada";
@@ -66,19 +74,20 @@ export function NotificationsCenter() {
   const [markingAll, setMarkingAll] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
 
-  const pageCount = useMemo(
-    () => Math.max(1, Math.ceil(payload.total / payload.pageSize)),
-    [payload.pageSize, payload.total]
-  );
+  const load = useCallback(async (nextPage: number, options?: { force?: boolean }) => {
+    const cached = notificationsPayloadCache.get(nextPage);
+    if (!options?.force && cached && Date.now() - cached.fetchedAt < notificationsCacheTtlMs) {
+      setPayload(cached.payload);
+      setPage(cached.payload.page);
+      return;
+    }
 
-  const load = useCallback(async (nextPage: number) => {
     setLoading(true);
     setError(null);
 
     try {
       const response = await fetch(`/api/notifications?page=${nextPage}&pageSize=${pageSize}`, {
-        method: "GET",
-        cache: "no-store"
+        method: "GET"
       });
 
       if (!response.ok) {
@@ -88,6 +97,10 @@ export function NotificationsCenter() {
       }
 
       const nextPayload = (await response.json()) as UserNotificationListResult;
+      notificationsPayloadCache.set(nextPayload.page, {
+        fetchedAt: Date.now(),
+        payload: nextPayload
+      });
       setPayload(nextPayload);
       setPage(nextPayload.page);
     } catch {
@@ -122,7 +135,8 @@ export function NotificationsCenter() {
         return;
       }
 
-      await load(page);
+      notificationsPayloadCache.clear();
+      await load(page, { force: true });
       window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
       setError("Falha de comunicacao ao marcar notificacao.");
@@ -146,7 +160,8 @@ export function NotificationsCenter() {
         return;
       }
 
-      await load(page);
+      notificationsPayloadCache.clear();
+      await load(page, { force: true });
       window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
       setError("Falha de comunicacao ao marcar notificacoes.");
@@ -160,7 +175,11 @@ export function NotificationsCenter() {
         <WorkspaceHeader
           eyebrow="Central"
           title="Notificações"
-          description={`${payload.unreadCount} nao lida(s) de ${payload.total} notificacao(oes).`}
+          description={
+            payload.hasMore
+              ? `${payload.unreadCount} nao lida(s) nesta pagina. Ha mais notificacoes.`
+              : `${payload.unreadCount} nao lida(s) nesta pagina.`
+          }
           actions={
             <>
             <Button
@@ -168,7 +187,7 @@ export function NotificationsCenter() {
               variant="outline"
               size="sm"
               className="gap-2"
-              onClick={() => void load(page)}
+              onClick={() => void load(page, { force: true })}
               disabled={loading || markingAll || markingId !== null}
             >
               {loading ? (
@@ -278,10 +297,10 @@ export function NotificationsCenter() {
           </div>
         )}
 
-        {payload.total > payload.pageSize ? (
+        {page > 1 || payload.hasMore ? (
           <div className="mt-4 flex items-center justify-between rounded-xl border border-border bg-card px-6 py-4">
             <p className="text-sm text-muted-foreground">
-              Pagina {page} de {pageCount}
+              Pagina {page}
             </p>
             <div className="flex gap-2">
               <Button
@@ -298,7 +317,7 @@ export function NotificationsCenter() {
                 variant="outline"
                 size="sm"
                 onClick={() => void load(page + 1)}
-                disabled={page >= pageCount || loading}
+                disabled={!payload.hasMore || loading}
               >
                 Proxima
               </Button>

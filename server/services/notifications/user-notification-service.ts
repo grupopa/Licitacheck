@@ -13,6 +13,15 @@ const notificationLogger = logger.child({
   scope: "user-notification-service"
 });
 
+const notificationListCacheTtlMs = 20_000;
+const notificationListCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    result: UserNotificationListResult;
+  }
+>();
+
 function isNotificationStorageUnavailable(error: unknown) {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -26,7 +35,6 @@ function toNotificationItem(record: {
   title: string;
   message: string;
   linkUrl: string | null;
-  metadata: Prisma.JsonValue | null;
   readAt: Date | null;
   createdAt: Date;
 }): UserNotificationItem {
@@ -36,10 +44,7 @@ function toNotificationItem(record: {
     title: record.title,
     message: record.message,
     linkUrl: record.linkUrl,
-    metadata:
-      record.metadata && typeof record.metadata === "object" && !Array.isArray(record.metadata)
-        ? (record.metadata as Record<string, unknown>)
-        : null,
+    actionUrl: record.linkUrl,
     readAt: record.readAt ? record.readAt.toISOString() : null,
     createdAt: record.createdAt.toISOString()
   };
@@ -62,6 +67,22 @@ function normalizeText(value: string, maxLength: number) {
   return `${normalized.slice(0, maxLength - 1).trim()}...`;
 }
 
+function buildNotificationListCacheKey(input: {
+  userId: string;
+  page: number;
+  pageSize: number;
+}) {
+  return `${input.userId}:${input.page}:${input.pageSize}`;
+}
+
+export function invalidateUserNotificationListCache(userId: string) {
+  for (const key of notificationListCache.keys()) {
+    if (key.startsWith(`${userId}:`)) {
+      notificationListCache.delete(key);
+    }
+  }
+}
+
 export async function listUserNotifications(input: {
   userId: string;
   page?: number;
@@ -70,49 +91,58 @@ export async function listUserNotifications(input: {
   const page = clamp(input.page ?? 1, 1, 200);
   const pageSize = clamp(input.pageSize ?? 20, 5, 50);
   const skip = (page - 1) * pageSize;
+  const cacheKey = buildNotificationListCacheKey({
+    userId: input.userId,
+    page,
+    pageSize
+  });
+  const cached = notificationListCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.result;
+  }
+
+  if (cached) {
+    notificationListCache.delete(cacheKey);
+  }
 
   try {
-    const [items, total, unreadCount] = await Promise.all([
-      prisma.userNotification.findMany({
-        where: {
-          userId: input.userId
-        },
-        orderBy: {
-          createdAt: "desc"
-        },
-        skip,
-        take: pageSize,
-        select: {
-          id: true,
-          type: true,
-          title: true,
-          message: true,
-          linkUrl: true,
-          metadata: true,
-          readAt: true,
-          createdAt: true
-        }
-      }),
-      prisma.userNotification.count({
-        where: {
-          userId: input.userId
-        }
-      }),
-      prisma.userNotification.count({
-        where: {
-          userId: input.userId,
-          readAt: null
-        }
-      })
-    ]);
-
-    return {
-      items: items.map((item) => toNotificationItem(item)),
-      unreadCount,
-      total,
+    const items = await prisma.userNotification.findMany({
+      where: {
+        userId: input.userId
+      },
+      orderBy: {
+        createdAt: "desc"
+      },
+      skip,
+      take: pageSize + 1,
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        message: true,
+        linkUrl: true,
+        readAt: true,
+        createdAt: true
+      }
+    });
+    const hasMore = items.length > pageSize;
+    const visibleItems = hasMore ? items.slice(0, pageSize) : items;
+    const result = {
+      items: visibleItems.map((item) => toNotificationItem(item)),
+      unreadCount: visibleItems.filter((item) => item.readAt === null).length,
+      total: skip + visibleItems.length + (hasMore ? 1 : 0),
       page,
-      pageSize
+      pageSize,
+      hasMore
     };
+
+    notificationListCache.set(cacheKey, {
+      expiresAt: Date.now() + notificationListCacheTtlMs,
+      result
+    });
+
+    return result;
   } catch (error) {
     if (isNotificationStorageUnavailable(error)) {
       notificationLogger.warn("Notification table unavailable while listing notifications.", {
@@ -124,7 +154,8 @@ export async function listUserNotifications(input: {
         unreadCount: 0,
         total: 0,
         page,
-        pageSize
+        pageSize,
+        hasMore: false
       };
     }
 
@@ -170,6 +201,7 @@ export async function markUserNotificationAsRead(input: {
     });
 
     if (updated.count > 0) {
+      invalidateUserNotificationListCache(input.userId);
       return {
         ok: true
       };
@@ -225,6 +257,8 @@ export async function markAllUserNotificationsAsRead(userId: string) {
       }
     });
 
+    invalidateUserNotificationListCache(userId);
+
     return {
       ok: true,
       updatedCount: result.count
@@ -262,7 +296,7 @@ export async function createUserNotification(input: {
   }
 
   try {
-    return await prisma.userNotification.create({
+    const notification = await prisma.userNotification.create({
       data: {
         userId: input.userId,
         type: input.type,
@@ -275,6 +309,10 @@ export async function createUserNotification(input: {
         id: true
       }
     });
+
+    invalidateUserNotificationListCache(input.userId);
+
+    return notification;
   } catch (error) {
     if (isNotificationStorageUnavailable(error)) {
       notificationLogger.warn("Notification table unavailable while creating notification.", {
