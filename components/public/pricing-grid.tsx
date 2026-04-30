@@ -236,7 +236,7 @@ export function PricingGrid({
           return (
             <Card
               key={plan.key}
-              className={`relative flex h-full flex-col overflow-hidden ${cardClassName}`}
+              className={`relative flex h-full min-w-0 flex-col overflow-hidden ${cardClassName}`}
             >
             {isFeatured ? (
               <div className="absolute right-4 top-4">
@@ -253,7 +253,7 @@ export function PricingGrid({
               </div>
             ) : null}
 
-            <CardHeader className="space-y-5 pb-3">
+            <CardHeader className="space-y-5 pb-3 max-sm:p-5">
               <div>
                 <p
                   className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
@@ -295,7 +295,7 @@ export function PricingGrid({
               </div>
               <div>
                 <p
-                  className={`text-[2.45rem] font-semibold leading-none tracking-tight ${
+                  className={`text-[2.05rem] font-semibold leading-none tracking-tight sm:text-[2.45rem] ${
                     isFeatured
                       ? "text-white"
                       : isDark
@@ -381,7 +381,7 @@ export function PricingGrid({
               </p>
             </CardHeader>
 
-            <CardContent className="flex grow flex-col space-y-5 pt-2">
+            <CardContent className="flex grow flex-col space-y-5 pt-2 max-sm:p-5 max-sm:pt-2">
               <ul className="grow space-y-3">
                 {getPlanFeatures(plan).map((feature) => (
                   <li

@@ -54,13 +54,16 @@ export default function CloudSessionViewerPage() {
   }, [id]);
 
   useEffect(() => {
-    void fetchScreenshot();
-    void checkStatus();
+    const initialPoll = window.setTimeout(() => {
+      void fetchScreenshot();
+      void checkStatus();
+    }, 0);
     intervalRef.current = setInterval(() => {
       void fetchScreenshot();
       void checkStatus();
     }, POLL_INTERVAL_MS);
     return () => {
+      window.clearTimeout(initialPoll);
       if (intervalRef.current) clearInterval(intervalRef.current);
     };
   }, [fetchScreenshot, checkStatus]);
@@ -156,6 +159,7 @@ export default function CloudSessionViewerPage() {
               onKeyDown={handleKeyDown}
               readOnly
             />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               ref={imgRef}
               src={screenshotUrl}

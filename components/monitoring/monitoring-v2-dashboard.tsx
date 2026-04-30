@@ -892,6 +892,74 @@ export function MonitoringV2Dashboard() {
     [processStatsById]
   );
 
+  const selectedProcessEvents = useMemo(() => {
+    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
+    if (!selectedKey) {
+      return comprasGovEvents;
+    }
+    return comprasGovEvents.filter(
+      (event) => normalizeProcessIdentifier(event.processId) === selectedKey
+    );
+  }, [comprasGovEvents, selectedProcessId]);
+
+  useEffect(() => {
+    if (!expandedEventId) {
+      return;
+    }
+
+    if (!comprasGovEvents.some((event) => event.id === expandedEventId)) {
+      const timer = window.setTimeout(() => setExpandedEventId(null), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [comprasGovEvents, expandedEventId]);
+
+  useEffect(() => {
+    if (comprasGovProcesses.length === 0) {
+      const timer = window.setTimeout(() => setSelectedProcessId(""), 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
+    const hasSelected = comprasGovProcesses.some(
+      (process) => normalizeProcessIdentifier(process.processId) === selectedKey
+    );
+
+    if (!hasSelected) {
+      const nextProcessId = comprasGovProcesses[0]?.processId ?? "";
+      const timer = window.setTimeout(() => setSelectedProcessId(nextProcessId), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [comprasGovProcesses, selectedProcessId]);
+
+  useEffect(() => {
+    return () => {
+      stopCloudSessionPolling();
+      stopLoginPopupWatcher();
+      if (cloudSessionIdRef.current) {
+        void cancelCloudSession(cloudSessionIdRef.current);
+        cloudSessionIdRef.current = null;
+      }
+      cloudSessionEndpointRef.current = null;
+      cloudSessionPortalRef.current = null;
+      if (loginPopupRef.current && !loginPopupRef.current.closed) {
+        loginPopupRef.current.close();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!showConnectionModal) {
+      const timer = window.setTimeout(() => setIsBridgeInstalled(null), 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (!isComprasGovPortalSelected || connectionForm.provider === "EMAIL") {
+      return;
+    }
+
+    void checkComprasGovBridgeAvailability({ silent: true });
+  }, [showConnectionModal, isComprasGovPortalSelected, connectionForm.provider]);
+
   if (CLIENT_DESKTOP_BRIDGE_MODE) {
     return (
       <div className="p-6 lg:p-8">
@@ -1214,72 +1282,6 @@ export function MonitoringV2Dashboard() {
       </div>
     );
   }
-  const selectedProcessEvents = useMemo(() => {
-    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
-    if (!selectedKey) {
-      return comprasGovEvents;
-    }
-    return comprasGovEvents.filter(
-      (event) => normalizeProcessIdentifier(event.processId) === selectedKey
-    );
-  }, [comprasGovEvents, selectedProcessId]);
-
-  useEffect(() => {
-    if (!expandedEventId) {
-      return;
-    }
-
-    if (!comprasGovEvents.some((event) => event.id === expandedEventId)) {
-      setExpandedEventId(null);
-    }
-  }, [comprasGovEvents, expandedEventId]);
-
-  useEffect(() => {
-    if (comprasGovProcesses.length === 0) {
-      setSelectedProcessId("");
-      return;
-    }
-
-    const selectedKey = normalizeProcessIdentifier(selectedProcessId);
-    const hasSelected = comprasGovProcesses.some(
-      (process) => normalizeProcessIdentifier(process.processId) === selectedKey
-    );
-
-    if (!hasSelected) {
-      setSelectedProcessId(comprasGovProcesses[0]?.processId ?? "");
-    }
-  }, [comprasGovProcesses, selectedProcessId]);
-
-  useEffect(() => {
-    return () => {
-      stopCloudSessionPolling();
-      stopLoginPopupWatcher();
-      if (cloudSessionIdRef.current) {
-        void cancelCloudSession(cloudSessionIdRef.current);
-        cloudSessionIdRef.current = null;
-      }
-      cloudSessionEndpointRef.current = null;
-      cloudSessionPortalRef.current = null;
-      if (loginPopupRef.current && !loginPopupRef.current.closed) {
-        loginPopupRef.current.close();
-      }
-    };
-  }, []);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!showConnectionModal) {
-      setIsBridgeInstalled(null);
-      return;
-    }
-
-    if (!isComprasGovPortalSelected || connectionForm.provider === "EMAIL") {
-      return;
-    }
-
-    void checkComprasGovBridgeAvailability({ silent: true });
-  }, [showConnectionModal, isComprasGovPortalSelected, connectionForm.provider]);
-
   function openConnectionModal(title: string, portalId: string) {
     const normalizedPortalId = portalId.trim().toLowerCase();
     setConnectionModalTitle(title);
@@ -3298,4 +3300,3 @@ function playAlertTone() {
     // no-op
   }
 }
-

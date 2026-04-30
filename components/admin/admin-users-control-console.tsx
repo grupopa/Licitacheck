@@ -208,7 +208,6 @@ export function AdminUsersControlConsole({
     setActionLoading(`BULK:${action}`);
     let okCount = 0;
     for (const id of selectedIds) {
-      // eslint-disable-next-line no-await-in-loop
       const response = await fetch(`/api/admin/users/${id}/lifecycle`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
