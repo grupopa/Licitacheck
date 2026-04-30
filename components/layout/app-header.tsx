@@ -72,12 +72,12 @@ export function AppHeader({
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             size="icon"
             variant="outline"
-            className="border-border/80 lg:hidden"
+            className="shrink-0 border-border/80 lg:hidden"
             onClick={onToggleMobileMenu}
             title={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
           >
@@ -88,7 +88,7 @@ export function AppHeader({
             type="button"
             size="icon"
             variant="outline"
-            className="hidden border-border/80 lg:inline-flex"
+            className="hidden shrink-0 border-border/80 lg:inline-flex"
             onClick={onToggleSidebar}
             title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
           >
@@ -101,7 +101,7 @@ export function AppHeader({
 
           <div
             className={cn(
-              "inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
+              "inline-flex shrink-0 items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
             )}
           >
             <span>{`Plano ${planLabel}`}</span>
@@ -139,7 +139,7 @@ export function AppHeader({
             size="sm"
             variant="outline"
             className={cn(
-              "gap-2",
+              "shrink-0 gap-2",
               "border-border/80"
             )}
             onClick={onToggleTheme}

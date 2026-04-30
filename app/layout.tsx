@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Roboto } from "next/font/google";
 
 import "@/app/globals.css";
@@ -16,6 +16,13 @@ export const metadata: Metadata = {
   title: `${APP_NAME} | Inteligência em Licitações`,
   description:
     "Encontre editais, valide documentos de habilitação, analise itens e monitore licitações para atuar com mais segurança em compras públicas."
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  minimumScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
