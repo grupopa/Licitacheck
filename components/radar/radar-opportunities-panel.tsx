@@ -1742,24 +1742,25 @@ export function RadarOpportunitiesPanel() {
 
   return (
     <>
-      <div className="min-h-screen rounded-[28px] bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:p-6">
+      <div className="min-h-screen rounded-none bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-400 text-lg font-black text-slate-950">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400 text-lg font-black text-slate-950">
               L
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">
                 Licitacheck
               </p>
-              <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+              <h1 className="text-xl font-semibold tracking-tight text-white sm:text-3xl">
                 Painel de oportunidades
               </h1>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative min-w-0 sm:w-80">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            {/* Search — full width on mobile, fixed on sm+ */}
+            <div className="relative min-w-0 w-full sm:w-80 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 aria-label="Buscar oportunidades"
@@ -1784,32 +1785,36 @@ export function RadarOpportunitiesPanel() {
                 {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
               </button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
-              onClick={() => setShowAdvancedControls((current) => !current)}
-            >
-              <SlidersHorizontal className="mr-2 h-4 w-4" />
-              Filtros
-            </Button>
-            <Button asChild className="h-11 rounded-2xl bg-emerald-400 px-5 text-slate-950 hover:bg-emerald-300">
-              <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
-            </Button>
-            <Link
-              href={"/notifications" as Route}
-              aria-label="Abrir notificações"
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14"
-            >
-              <Bell className="h-4 w-4" />
-            </Link>
-            <Link
-              href={"/account" as Route}
-              aria-label="Abrir minha conta"
-              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14"
-            >
-              <UserCircle className="h-5 w-5" />
-            </Link>
+            {/* Action row — wraps naturally on small screens */}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+                onClick={() => setShowAdvancedControls((current) => !current)}
+              >
+                <SlidersHorizontal className="mr-2 h-4 w-4" />
+                Filtros
+              </Button>
+              <Button asChild className="h-11 rounded-2xl bg-emerald-400 px-5 text-slate-950 hover:bg-emerald-300">
+                <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
+              </Button>
+              {/* Bell and account links hidden on mobile — already in app header/sidebar */}
+              <Link
+                href={"/notifications" as Route}
+                aria-label="Abrir notificações"
+                className="hidden h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14 sm:flex"
+              >
+                <Bell className="h-4 w-4" />
+              </Link>
+              <Link
+                href={"/account" as Route}
+                aria-label="Abrir minha conta"
+                className="hidden h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14 sm:flex"
+              >
+                <UserCircle className="h-5 w-5" />
+              </Link>
+            </div>
           </div>
         </header>
 
@@ -1822,7 +1827,7 @@ export function RadarOpportunitiesPanel() {
           </p>
         </div>
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {isPending ? (
             <>
               <DashboardMetricSkeleton />
@@ -1894,7 +1899,7 @@ export function RadarOpportunitiesPanel() {
             </Button>
           </div>
           {showAdvancedControls ? (
-            <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 md:grid-cols-4">
+            <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2 md:grid-cols-4">
               <FilterSelect
                 label="Distância"
                 value={sortBy === "nearest" ? "nearest" : ""}
@@ -2039,7 +2044,7 @@ export function RadarOpportunitiesPanel() {
                     <span className="font-semibold text-white">{visibleTotal}</span> oportunidades encontradas.
                   </p>
                 </div>
-                <div className={cn("gap-4", viewMode === "grid" ? "grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
+                <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
                   {renderItems.map((item) => {
                   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
                   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);

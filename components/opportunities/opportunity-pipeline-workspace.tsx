@@ -45,7 +45,7 @@ export function OpportunityPipelineWorkspace({
 
 function PipelineBoardSkeleton() {
   return (
-    <div className="grid gap-4 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {Array.from({ length: 4 }).map((_, columnIndex) => (
         <div key={columnIndex} className="rounded-2xl border border-white/10 bg-[#0B1220]/80 p-4">
           <div className="h-4 w-28 animate-pulse rounded bg-white/10" />

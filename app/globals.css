@@ -271,7 +271,8 @@
 
   .report-matrix-scroll {
     width: 100%;
-    overflow: hidden;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .report-matrix-table {
