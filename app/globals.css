@@ -72,6 +72,7 @@
   body {
     @apply bg-background text-foreground antialiased font-sans;
     font-feature-settings: "rlig" 1, "calt" 1;
+    overflow-x: hidden;
   }
 
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
@@ -416,6 +417,38 @@
     outline: 3px solid #16a34a !important;
     outline-offset: 3px;
     background-color: rgba(220, 252, 231, 0.85);
+  }
+
+  /* ── Responsive utilities ─────────────────────────────────────── */
+
+  /* Horizontal scroll container with touch momentum and hidden scrollbar */
+  .scroll-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .scroll-x::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Table wrapper that enables horizontal scroll on small screens */
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Prevent any direct child from shrinking below its content width */
+  .no-shrink > * {
+    flex-shrink: 0;
+  }
+
+  /* Safe area padding for notched devices (iOS, Android) */
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .safe-top {
+    padding-top: env(safe-area-inset-top, 0px);
   }
 }
 

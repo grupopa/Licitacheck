@@ -360,7 +360,7 @@ export function OpportunityPipelineBoard({
         )}
       >
         <section className="min-w-0 space-y-4">
-          <header className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
+          <header className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(320px,565px)] md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight text-white">
                 Kanban de Oportunidades
@@ -371,7 +371,7 @@ export function OpportunityPipelineBoard({
             </div>
 
             <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end lg:justify-end">
-              <label className="relative w-full flex-1 sm:min-w-[180px] sm:max-w-[290px] lg:max-w-[290px]">
+              <label className="relative min-w-0 flex-1 sm:min-w-[180px] sm:max-w-[290px] lg:max-w-[290px]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                 <input
                   value={query}
@@ -393,7 +393,7 @@ export function OpportunityPipelineBoard({
             </div>
           </header>
 
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid gap-2 grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
             <CommandMetric
               icon={Banknote}
               label="Valor total em jogo"
@@ -454,7 +454,7 @@ export function OpportunityPipelineBoard({
                       handleDropOnStage(stage.id, event.dataTransfer.getData("text/plain") || null);
                     }}
                     className={cn(
-                      "flex h-[min(520px,calc(100vh-430px))] min-h-[340px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220]",
+                      "flex h-[min(480px,calc(100svh-360px))] min-h-[280px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220] sm:h-[min(520px,calc(100svh-430px))] sm:min-h-[340px]",
                       stage.surface,
                       draggingId && "ring-1 ring-white/10"
                     )}
@@ -729,10 +729,10 @@ function BottomDashboardWidgets({
   const total = performanceRows.reduce((sum, row) => sum + row.count, 0);
 
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1.05fr_1fr_0.85fr]">
+    <div className="grid gap-3 md:grid-cols-2 min-[1800px]:grid-cols-[1.05fr_1fr_0.85fr]">
       <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
         <h3 className="text-sm font-semibold text-white">Ações rápidas</h3>
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
+        <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(104px,1fr))] gap-3">
           <QuickAction href="/opportunities/new" icon={FilePlus2} label="Nova licitação" />
           <QuickAction href="/radar" icon={Download} label="Importar edital" />
           <QuickAction href="/ferramentas/precificacao" icon={SearchCheck} label="Pesquisar preços" />
@@ -1152,7 +1152,7 @@ function CommandMetric({
         <Icon className="h-4 w-4" />
         <p className="text-xs font-medium">{label}</p>
       </div>
-      <p className={cn("mt-3 text-2xl font-semibold tracking-tight", valueClass)}>{value}</p>
+      <p className={cn("mt-3 break-words text-xl font-semibold tracking-tight 2xl:text-2xl", valueClass)}>{value}</p>
       <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p>
     </div>
   );

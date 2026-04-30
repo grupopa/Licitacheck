@@ -94,6 +94,7 @@ export function AppShellClient({
   const [theme, setTheme] = useState<WorkspaceTheme>("dark");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [isCompactDesktopViewport, setIsCompactDesktopViewport] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isPublic = !user || isPublicPath(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
@@ -116,10 +117,12 @@ export function AppShellClient({
       return;
     }
 
-    const media = window.matchMedia("(max-width: 1023px)");
+    const mobileMedia = window.matchMedia("(max-width: 1023px)");
+    const compactDesktopMedia = window.matchMedia("(min-width: 1024px) and (max-width: 1365px)");
     const syncViewport = () => {
-      const nextIsMobile = media.matches;
+      const nextIsMobile = mobileMedia.matches;
       setIsMobileViewport(nextIsMobile);
+      setIsCompactDesktopViewport(compactDesktopMedia.matches);
 
       if (nextIsMobile) {
         setSidebarCollapsed(false);
@@ -130,13 +133,21 @@ export function AppShellClient({
 
     syncViewport();
 
-    if (typeof media.addEventListener === "function") {
-      media.addEventListener("change", syncViewport);
-      return () => media.removeEventListener("change", syncViewport);
+    if (typeof mobileMedia.addEventListener === "function") {
+      mobileMedia.addEventListener("change", syncViewport);
+      compactDesktopMedia.addEventListener("change", syncViewport);
+      return () => {
+        mobileMedia.removeEventListener("change", syncViewport);
+        compactDesktopMedia.removeEventListener("change", syncViewport);
+      };
     }
 
-    media.addListener(syncViewport);
-    return () => media.removeListener(syncViewport);
+    mobileMedia.addListener(syncViewport);
+    compactDesktopMedia.addListener(syncViewport);
+    return () => {
+      mobileMedia.removeListener(syncViewport);
+      compactDesktopMedia.removeListener(syncViewport);
+    };
   }, [isPublic]);
 
   useEffect(() => {
@@ -205,6 +216,9 @@ export function AppShellClient({
     );
   }
 
+  const effectiveSidebarCollapsed =
+    !isMobileViewport && (sidebarCollapsed || isCompactDesktopViewport);
+
   return (
     <div className={isDark ? "min-h-screen bg-background text-foreground" : "min-h-screen bg-background text-foreground"}>
       <div className="flex min-h-screen">
@@ -214,7 +228,7 @@ export function AppShellClient({
           planKey={user.planKey}
           theme={theme}
           copy={internalContent.sidebar}
-          collapsed={isMobileViewport ? false : sidebarCollapsed}
+          collapsed={effectiveSidebarCollapsed}
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
         />
@@ -230,7 +244,7 @@ export function AppShellClient({
             onToggleTheme={() => {
               setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
             }}
-            sidebarCollapsed={sidebarCollapsed}
+            sidebarCollapsed={effectiveSidebarCollapsed}
             onToggleSidebar={() => {
               setSidebarCollapsed((current) => !current);
             }}
