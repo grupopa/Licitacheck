@@ -29,6 +29,9 @@ const redisRestEnabled = Boolean(redisRestUrl && redisRestToken);
 const redisUrlEnabled = Boolean(redisConnectionUrl);
 const redisEnabled = redisRestEnabled || redisUrlEnabled;
 
+// Namespace prefix to avoid key collisions between environments/services.
+const CACHE_KEY_PREFIX = process.env.REDIS_KEY_PREFIX ?? "licitacheck";
+
 // ---------------------------------------------------------------------------
 // Persistent Redis TCP connection pool (single persistent socket per process).
 // Replaces the previous per-command connect/disconnect pattern which added
@@ -48,11 +51,18 @@ type RedisConnection = {
   pendingQueue: PendingCommand[];
   chunks: Buffer[];
   reconnectTimer: ReturnType<typeof setTimeout> | null;
+  reconnectAttempts: number;
+  keepaliveTimer: ReturnType<typeof setInterval> | null;
 };
 
 let redisConn: RedisConnection | null = null;
 
-function createPersistentRedisConnection(): RedisConnection {
+// Exponential backoff: 1s, 2s, 4s, 8s, capped at 30s.
+function getReconnectDelay(attempts: number): number {
+  return Math.min(1000 * Math.pow(2, attempts), 30_000);
+}
+
+function createPersistentRedisConnection(reconnectAttempts = 0): RedisConnection {
   if (!redisConnectionUrl) throw new Error("No REDIS_URL configured");
 
   const parsedUrl = new URL(redisConnectionUrl);
@@ -70,24 +80,36 @@ function createPersistentRedisConnection(): RedisConnection {
     ready: false,
     pendingQueue: [],
     chunks: [],
-    reconnectTimer: null
+    reconnectTimer: null,
+    reconnectAttempts,
+    keepaliveTimer: null
   };
 
   function scheduleReconnect() {
     if (conn.reconnectTimer) return;
     conn.ready = false;
-    // Cancel individual command timeouts and drain with null (cache miss).
+
+    // Stop keepalive pings.
+    if (conn.keepaliveTimer) {
+      clearInterval(conn.keepaliveTimer);
+      conn.keepaliveTimer = null;
+    }
+
+    // Drain pending commands as cache misses so callers don't hang.
     for (const pending of conn.pendingQueue) {
       clearTimeout(pending.timeoutHandle);
       pending.resolve(null);
     }
     conn.pendingQueue = [];
+
     // Close the old socket to free the file descriptor.
     try { socket.destroy(); } catch { /* ignore */ }
+
+    const delay = getReconnectDelay(conn.reconnectAttempts);
     conn.reconnectTimer = setTimeout(() => {
       conn.reconnectTimer = null;
-      redisConn = createPersistentRedisConnection();
-    }, 2000);
+      redisConn = createPersistentRedisConnection(conn.reconnectAttempts + 1);
+    }, delay);
   }
 
   function drainQueue() {
@@ -95,6 +117,20 @@ function createPersistentRedisConnection(): RedisConnection {
     for (const pending of conn.pendingQueue) {
       socket.write(encodeRedisCommand(pending.parts));
     }
+  }
+
+  function startKeepalive() {
+    // Send PING every 30s to keep the connection alive and detect dead sockets
+    // without relying on socket.setTimeout (which fires on any inactivity,
+    // including idle periods between legitimate cache operations).
+    conn.keepaliveTimer = setInterval(() => {
+      if (!conn.ready) return;
+      // Fire-and-forget PING — enqueue as a real command so the response
+      // is consumed by the queue and doesn't desync pending commands.
+      void sendRedisCommandPooled(["PING"]);
+    }, 30_000);
+    // Don't keep the process alive just for keepalive pings.
+    if (conn.keepaliveTimer.unref) conn.keepaliveTimer.unref();
   }
 
   socket.once("connect", () => {
@@ -105,46 +141,62 @@ function createPersistentRedisConnection(): RedisConnection {
       socket.write(authCmd);
     } else {
       conn.ready = true;
+      conn.reconnectAttempts = 0;
       drainQueue();
+      startKeepalive();
     }
   });
 
   socket.on("data", (chunk: Buffer) => {
     conn.chunks.push(chunk);
-    const response = Buffer.concat(conn.chunks);
 
     // Wait for AUTH +OK before marking ready.
     if (!conn.ready && password) {
+      const response = Buffer.concat(conn.chunks);
       const text = response.toString("utf8");
       if (text.startsWith("+OK\r\n")) {
         conn.chunks = [];
         conn.ready = true;
+        conn.reconnectAttempts = 0;
         drainQueue();
+        startKeepalive();
       } else if (text.startsWith("-") && text.includes("\r\n")) {
         scheduleReconnect();
       }
       return;
     }
 
-    // Use a length-aware RESP parser to detect complete responses.
-    // This correctly handles bulk strings whose content ends with \r\n.
-    if (!isCompleteRespResponse(response)) return;
-
+    // Process all complete RESP responses from the accumulated buffer.
+    // A single data event may contain multiple responses (e.g. pipelined replies),
+    // so we loop until no more complete responses remain.
+    let buf = Buffer.concat(conn.chunks);
     conn.chunks = [];
-    const pending = conn.pendingQueue.shift();
-    if (pending) {
-      clearTimeout(pending.timeoutHandle);
-      try {
-        pending.resolve(parseRedisResponse(response));
-      } catch (err) {
-        pending.reject(err instanceof Error ? err : new Error(String(err)));
+
+    while (buf.length > 0) {
+      const consumed = getRespResponseLength(buf);
+      if (consumed === 0) {
+        // Incomplete response — save remainder and wait for more data.
+        conn.chunks = [buf];
+        break;
+      }
+
+      const responseSlice = buf.slice(0, consumed);
+      buf = buf.slice(consumed);
+
+      const pending = conn.pendingQueue.shift();
+      if (pending) {
+        clearTimeout(pending.timeoutHandle);
+        try {
+          pending.resolve(parseRedisResponse(responseSlice));
+        } catch (err) {
+          pending.reject(err instanceof Error ? err : new Error(String(err)));
+        }
       }
     }
   });
 
   socket.on("error", () => scheduleReconnect());
   socket.on("close", () => scheduleReconnect());
-  socket.setTimeout(5000, () => scheduleReconnect());
 
   return conn;
 }
@@ -153,7 +205,7 @@ function getOrCreateRedisConnection(): RedisConnection | null {
   if (!redisUrlEnabled) return null;
   if (!redisConn) {
     try {
-      redisConn = createPersistentRedisConnection();
+      redisConn = createPersistentRedisConnection(0);
     } catch {
       return null;
     }
@@ -289,9 +341,11 @@ async function readRedisCache<T>(key: string) {
     return null;
   }
 
+  const namespacedKey = `${CACHE_KEY_PREFIX}:${key}`;
+
   try {
     if (redisUrlEnabled) {
-      const result = await sendRedisCommandPooled(["GET", key]);
+      const result = await sendRedisCommandPooled(["GET", namespacedKey]);
       if (!result) {
         return null;
       }
@@ -299,7 +353,7 @@ async function readRedisCache<T>(key: string) {
       return parseStoredRedisCache<T>(result);
     }
 
-    const response = await fetch(`${redisRestUrl}/get/${encodeURIComponent(key)}`, {
+    const response = await fetch(`${redisRestUrl}/get/${encodeURIComponent(namespacedKey)}`, {
       headers: {
         Authorization: `Bearer ${redisRestToken}`
       },
@@ -326,6 +380,8 @@ async function writeRedisCache<T>(key: string, value: T, ttlMs: number) {
     return;
   }
 
+  const namespacedKey = `${CACHE_KEY_PREFIX}:${key}`;
+
   try {
     const seconds = Math.max(1, Math.ceil(ttlMs / 1000));
     const storedValue = JSON.stringify({
@@ -334,7 +390,7 @@ async function writeRedisCache<T>(key: string, value: T, ttlMs: number) {
     });
 
     if (redisUrlEnabled) {
-      await sendRedisCommandPooled(["SET", key, storedValue, "EX", String(seconds)]);
+      await sendRedisCommandPooled(["SET", namespacedKey, storedValue, "EX", String(seconds)]);
       return;
     }
 
@@ -344,7 +400,7 @@ async function writeRedisCache<T>(key: string, value: T, ttlMs: number) {
         Authorization: `Bearer ${redisRestToken}`,
         "Content-Type": "application/json"
       },
-      body: JSON.stringify([["SET", key, storedValue, "EX", seconds]]),
+      body: JSON.stringify([["SET", namespacedKey, storedValue, "EX", seconds]]),
       cache: "no-store"
     });
   } catch {
@@ -353,53 +409,78 @@ async function writeRedisCache<T>(key: string, value: T, ttlMs: number) {
 }
 
 function parseStoredRedisCache<T>(raw: string) {
-  const parsed = JSON.parse(raw) as { expiresAt: number; value: T };
-  const ttlMs = parsed.expiresAt - Date.now();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+
+  if (
+    typeof parsed !== "object" ||
+    parsed === null ||
+    typeof (parsed as Record<string, unknown>).expiresAt !== "number" ||
+    !("value" in (parsed as Record<string, unknown>))
+  ) {
+    return null;
+  }
+
+  const { expiresAt, value } = parsed as { expiresAt: number; value: T };
+  const ttlMs = expiresAt - Date.now();
   if (ttlMs <= 0) {
     return null;
   }
 
-  return {
-    value: parsed.value,
-    ttlMs
-  };
+  return { value, ttlMs };
 }
 
-// Determines whether a Buffer contains a complete RESP response.
-// Uses length-aware parsing for bulk strings ($N) to avoid false positives
-// when the payload content itself ends with \r\n.
-function isCompleteRespResponse(buf: Buffer): boolean {
-  if (buf.length === 0) return false;
+// Returns the number of bytes that form a complete RESP response at the start
+// of `buf`, or 0 if the response is not yet complete. Handles all RESP types
+// including arrays (*), so pipelined responses are correctly framed.
+function getRespResponseLength(buf: Buffer): number {
+  if (buf.length === 0) return 0;
 
   const first = buf[0];
 
-  // Simple string: +...\r\n
-  // Error:         -...\r\n
-  // Integer:       :...\r\n
+  // Simple string (+), error (-), integer (:)
   if (first === 0x2b || first === 0x2d || first === 0x3a) {
-    return buf.includes(Buffer.from("\r\n"));
+    const end = buf.indexOf(Buffer.from("\r\n"));
+    if (end === -1) return 0;
+    return end + 2;
   }
 
-  // Null bulk string: $-1\r\n
-  if (buf.length >= 5 && buf.slice(0, 5).toString() === "$-1\r\n") {
-    return true;
-  }
-
-  // Bulk string: $<length>\r\n<data>\r\n
+  // Bulk string ($)
   if (first === 0x24) {
     const headerEnd = buf.indexOf(Buffer.from("\r\n"));
-    if (headerEnd === -1) return false;
-
+    if (headerEnd === -1) return 0;
     const length = Number(buf.slice(1, headerEnd).toString());
-    if (!Number.isFinite(length) || length < 0) return false;
-
-    // Total expected: header + \r\n + data + \r\n
-    const expected = headerEnd + 2 + length + 2;
-    return buf.length >= expected;
+    // Null bulk string: $-1\r\n
+    if (length === -1) return headerEnd + 2;
+    if (!Number.isFinite(length) || length < 0) return 0;
+    const total = headerEnd + 2 + length + 2;
+    return buf.length >= total ? total : 0;
   }
 
-  // For any other type, fall back to checking for \r\n terminator.
-  return buf.includes(Buffer.from("\r\n"));
+  // Array (*)
+  if (first === 0x2a) {
+    const headerEnd = buf.indexOf(Buffer.from("\r\n"));
+    if (headerEnd === -1) return 0;
+    const count = Number(buf.slice(1, headerEnd).toString());
+    // Null array: *-1\r\n
+    if (count === -1) return headerEnd + 2;
+    if (!Number.isFinite(count) || count < 0) return 0;
+    let offset = headerEnd + 2;
+    for (let i = 0; i < count; i++) {
+      const elementLen = getRespResponseLength(buf.slice(offset));
+      if (elementLen === 0) return 0;
+      offset += elementLen;
+    }
+    return offset;
+  }
+
+  // Unknown type — scan for \r\n as fallback.
+  const end = buf.indexOf(Buffer.from("\r\n"));
+  return end === -1 ? 0 : end + 2;
 }
 
 function encodeRedisCommand(parts: string[]) {
