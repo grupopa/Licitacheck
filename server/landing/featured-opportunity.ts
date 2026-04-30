@@ -2,6 +2,7 @@ import { unstable_cache } from "next/cache";
 
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { prisma } from "@/server/db";
+import { fetchJson } from "@/server/providers/shared/http-client";
 
 type LandingOpportunityRow = {
   numeroControlePncp: string;
@@ -20,6 +21,31 @@ type LandingOpportunityRow = {
   externalPortalName: string | null;
   linkSistemaOrigem: string | null;
   linkProcessoEletronico: string | null;
+};
+
+type PncpLandingOpportunityRecord = {
+  numeroControlePNCP: string;
+  numeroCompra?: string | null;
+  processo?: string | null;
+  objetoCompra: string | null;
+  modalidadeNome: string | null;
+  valorTotalEstimado: number | null;
+  dataAberturaProposta: string | null;
+  dataEncerramentoProposta: string | null;
+  dataPublicacaoPncp: string | null;
+  orgaoEntidade?: {
+    razaoSocial?: string | null;
+  } | null;
+  unidadeOrgao?: {
+    ufSigla?: string | null;
+    municipioNome?: string | null;
+  } | null;
+  linkSistemaOrigem?: string | null;
+  linkProcessoEletronico?: string | null;
+};
+
+type PncpLandingOpportunityResponse = {
+  data?: PncpLandingOpportunityRecord[];
 };
 
 export type LandingFeaturedOpportunity =
@@ -52,6 +78,11 @@ export type LandingFeaturedOpportunity =
 
 const LANDING_FEATURED_REVALIDATE_SECONDS = 600;
 const LANDING_FEATURED_RESULT_LIMIT = 80;
+const PNCP_LANDING_LOOKBACK_DAYS = 10;
+const PNCP_LANDING_PAGE_SIZE = 10;
+const PNCP_LANDING_PAGES_PER_MODALITY = 1;
+const PNCP_LANDING_TIMEOUT_MS = 3_500;
+const PNCP_LANDING_MODALITY_IDS = [6, 8] as const;
 
 const landingSegments = [
   {
@@ -99,8 +130,19 @@ const landingFeaturedFallback: LandingFeaturedOpportunity = {
 
 export const getLandingFeaturedOpportunity = unstable_cache(
   async (): Promise<LandingFeaturedOpportunity> => {
+    const now = new Date();
+
     try {
-      const now = new Date();
+      const directPncpOpportunity = await getDirectPncpFeaturedOpportunity(now);
+
+      if (directPncpOpportunity) {
+        return directPncpOpportunity;
+      }
+    } catch {
+      // The landing page should keep rendering even when the public PNCP API is slow or unavailable.
+    }
+
+    try {
       const recentStart = new Date(now);
       recentStart.setDate(recentStart.getDate() - 45);
 
@@ -176,6 +218,79 @@ export const getLandingFeaturedOpportunity = unstable_cache(
   { revalidate: LANDING_FEATURED_REVALIDATE_SECONDS }
 );
 
+async function getDirectPncpFeaturedOpportunity(now: Date) {
+  const rows = await fetchDirectPncpLandingRows(now);
+  const selected = selectLandingOpportunity(rows, now);
+
+  return selected ? mapLandingOpportunity(selected, "direct-pncp") : null;
+}
+
+async function fetchDirectPncpLandingRows(now: Date): Promise<LandingOpportunityRow[]> {
+  const startDate = new Date(now);
+  startDate.setDate(startDate.getDate() - PNCP_LANDING_LOOKBACK_DAYS);
+
+  const responses = await Promise.all(
+    PNCP_LANDING_MODALITY_IDS.flatMap((modalityId) =>
+      Array.from({ length: PNCP_LANDING_PAGES_PER_MODALITY }, (_, index) =>
+        fetchJson<PncpLandingOpportunityResponse>(
+          "https://pncp.gov.br/api/consulta/v1/contratacoes/publicacao" +
+            `?dataInicial=${formatPncpApiDate(startDate)}` +
+            `&dataFinal=${formatPncpApiDate(now)}` +
+            `&codigoModalidadeContratacao=${modalityId}` +
+            `&pagina=${index + 1}` +
+            `&tamanhoPagina=${PNCP_LANDING_PAGE_SIZE}`,
+          {
+            provider: "pncp-landing-featured",
+            timeoutMs: PNCP_LANDING_TIMEOUT_MS,
+            silentStatusCodes: [404, 429, 500, 502, 503, 504]
+          }
+        ).catch(() => ({ data: [] }))
+      )
+    )
+  );
+
+  const uniqueRows = new Map<string, LandingOpportunityRow>();
+
+  for (const record of responses.flatMap((response) => response.data ?? [])) {
+    const row = mapPncpLandingRecord(record);
+
+    if (!row || uniqueRows.has(row.numeroControlePncp)) {
+      continue;
+    }
+
+    uniqueRows.set(row.numeroControlePncp, row);
+  }
+
+  return Array.from(uniqueRows.values());
+}
+
+function mapPncpLandingRecord(record: PncpLandingOpportunityRecord): LandingOpportunityRow | null {
+  const control = normalizeDisplayText(record.numeroControlePNCP);
+
+  if (!control || !normalizeDisplayText(record.objetoCompra)) {
+    return null;
+  }
+
+  return {
+    numeroControlePncp: control,
+    objetoCompra: record.objetoCompra,
+    agency: record.orgaoEntidade?.razaoSocial ?? null,
+    uf: record.unidadeOrgao?.ufSigla ?? null,
+    city: record.unidadeOrgao?.municipioNome ?? null,
+    modalidadeNome: record.modalidadeNome,
+    valorTotalEstimado: record.valorTotalEstimado,
+    dataAberturaProposta: parsePncpDate(record.dataAberturaProposta),
+    dataEncerramentoProposta: parsePncpDate(record.dataEncerramentoProposta),
+    dataPublicacaoPncp: parsePncpDate(record.dataPublicacaoPncp),
+    sourceUrl: buildPncpOpportunityUrl(control),
+    portalSourceName: "PNCP ao vivo",
+    portalSourceUrl: null,
+    externalPortalName: "PNCP",
+    linkSistemaOrigem: record.linkSistemaOrigem ?? null,
+    linkProcessoEletronico: record.linkProcessoEletronico ?? null
+  };
+}
+
 function selectLandingOpportunity(rows: LandingOpportunityRow[], now: Date) {
   if (rows.length === 0) {
     return null;
@@ -247,14 +362,17 @@ function scoreLandingOpportunity(row: LandingOpportunityRow, now: Date) {
   return score;
 }
 
-function mapLandingOpportunity(row: LandingOpportunityRow): LandingFeaturedOpportunity {
+function mapLandingOpportunity(
+  row: LandingOpportunityRow,
+  source: "direct-pncp" | "radar-index" = "radar-index"
+): LandingFeaturedOpportunity {
   const modality = normalizeDisplayText(row.modalidadeNome) ?? "Modalidade não informada";
   const objectSummary = truncateText(normalizeDisplayText(row.objetoCompra) ?? "Objeto não informado", 150);
 
   return {
     mode: "real",
-    badge: "Oportunidade real do radar",
-    status: "Radar atualizado",
+    badge: source === "direct-pncp" ? "Oportunidade real do PNCP" : "Oportunidade real do radar",
+    status: source === "direct-pncp" ? "PNCP ao vivo" : "Radar atualizado",
     title: modality,
     objectSummary,
     agency: normalizeDisplayText(row.agency) ?? "Órgão não informado",
@@ -299,6 +417,23 @@ function buildPncpOpportunityUrl(numeroControlePncp: string) {
   }
 
   return `https://pncp.gov.br/app/editais/${match[1]}/${match[3]}/${Number(match[2])}`;
+}
+
+function formatPncpApiDate(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}${month}${day}`;
+}
+
+function parsePncpDate(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) ? parsed : null;
 }
 
 function normalizeSearchText(value: string) {
