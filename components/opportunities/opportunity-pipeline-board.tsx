@@ -360,7 +360,7 @@ export function OpportunityPipelineBoard({
         )}
       >
         <section className="min-w-0 space-y-4">
-          <header className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
+          <header className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight text-white">
                 Kanban de Oportunidades
@@ -370,8 +370,8 @@ export function OpportunityPipelineBoard({
               </p>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
-              <label className="relative min-w-[220px] flex-1 lg:max-w-[290px]">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end lg:justify-end">
+              <label className="relative w-full flex-1 sm:min-w-[180px] sm:max-w-[290px] lg:max-w-[290px]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                 <input
                   value={query}
@@ -393,7 +393,7 @@ export function OpportunityPipelineBoard({
             </div>
           </header>
 
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-5">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <CommandMetric
               icon={Banknote}
               label="Valor total em jogo"
@@ -437,9 +437,9 @@ export function OpportunityPipelineBoard({
             </div>
           ) : null}
 
-          <div className="overflow-x-auto pb-3">
+          <div className="overflow-x-auto pb-3 [scroll-snap-type:x_mandatory] sm:[scroll-snap-type:none]">
             <div
-              className="mx-auto grid w-max grid-flow-col gap-3 px-1"
+              className="mx-auto grid w-max grid-flow-col gap-3 px-1 [&>*]:[scroll-snap-align:start]"
               style={{ gridAutoColumns: `${viewport.columnWidth}px` }}
             >
               {DECISION_STAGES.map((stage) => {
@@ -729,7 +729,7 @@ function BottomDashboardWidgets({
   const total = performanceRows.reduce((sum, row) => sum + row.count, 0);
 
   return (
-    <div className="grid gap-3 xl:grid-cols-[1.05fr_1fr_0.85fr]">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[1.05fr_1fr_0.85fr]">
       <section className="rounded-2xl border border-white/10 bg-[#111827]/80 p-4">
         <h3 className="text-sm font-semibold text-white">Ações rápidas</h3>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">

@@ -265,7 +265,7 @@ export default async function LandingPage() {
       <main>
         <section className="relative overflow-hidden bg-[#07111F] px-4 pb-16 pt-14 text-white sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F59E0B] to-transparent" />
-          <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_0.92fr] lg:items-center">
+          <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2 md:items-center lg:grid-cols-[1fr_0.92fr] lg:items-center">
             <div>
               <p className="inline-flex items-center rounded-full border border-[#D97706]/35 bg-[#451A03]/45 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE68A]">
                 Licitações públicas sem improviso
@@ -336,7 +336,7 @@ export default async function LandingPage() {
         </section>
 
         <section className="bg-[#15110B] px-4 py-16 text-white sm:px-6 lg:px-8">
-          <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.72fr_1fr] lg:items-center">
+          <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-center lg:grid-cols-[0.72fr_1fr] lg:items-center">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FCD34D]">
                 Painel demonstrativo
@@ -380,7 +380,7 @@ export default async function LandingPage() {
               description="O fluxo foi pensado para reduzir leitura manual, organizar riscos e transformar cada edital em uma decisão clara."
             />
 
-            <div className="mt-10 grid gap-5 lg:grid-cols-3">
+            <div className="mt-10 grid gap-5 sm:grid-cols-3 lg:grid-cols-3">
               {steps.map((step) => (
                 <StepCard key={step.number} {...step} />
               ))}
@@ -389,7 +389,7 @@ export default async function LandingPage() {
         </section>
 
         <section className="px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.82fr_1fr] lg:items-start">
+          <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-start lg:grid-cols-[0.82fr_1fr] lg:items-start">
             <SectionHeading
               eyebrow="Na prática"
               title="O que muda na prática"

@@ -121,12 +121,12 @@ export function AppHeader({
             </span>
           </div>
 
-          {!isMobileViewport && isEssentialView ? (
+          {isEssentialView ? (
             <Button
               asChild
               size="sm"
               className={cn(
-                "gap-2",
+                "hidden gap-2 lg:inline-flex",
                 "bg-primary text-primary-foreground hover:bg-primary/95"
               )}
             >
@@ -143,9 +143,10 @@ export function AppHeader({
               "border-border/80"
             )}
             onClick={onToggleTheme}
+            title={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
           >
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {isDark ? "Tema claro" : "Tema escuro"}
+            <span className="hidden sm:inline">{isDark ? "Tema claro" : "Tema escuro"}</span>
           </Button>
 
           <Button
