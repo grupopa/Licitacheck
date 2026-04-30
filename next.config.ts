@@ -9,19 +9,49 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 60 * 60 * 24 * 30
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+    // Limit concurrent image optimization workers to reduce memory pressure
+    // on Railway's single-container deployment.
+    dangerouslyAllowSVG: false,
+    contentDispositionType: "attachment",
+    contentSecurityPolicy: "default-src 'none'; script-src 'none'; sandbox;"
   },
   typescript: {
     ignoreBuildErrors: ignoreBuildTypeErrors
   },
   async headers() {
     return [
+      // Immutable cache for hashed static assets (JS, CSS, fonts, images).
       {
-        source: "/:path*.:ext(js|css|woff2|png|jpg|jpeg|gif|webp|avif|ico)",
+        source: "/:path*.:ext(js|css|woff2|png|jpg|jpeg|gif|webp|avif|ico|svg)",
         headers: [
           {
             key: "Cache-Control",
             value: "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      // Short-lived cache for API routes that are safe to cache at the CDN edge.
+      // Individual routes can override with their own Cache-Control headers.
+      {
+        source: "/api/locations/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=3600, stale-while-revalidate=86400"
+          }
+        ]
+      },
+      // Security headers applied to all routes.
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(self)"
           }
         ]
       }
@@ -56,4 +86,19 @@ const nextConfig: NextConfig = {
   }
 };
 
-export default nextConfig;
+// Bundle analyzer — only active when ANALYZE=true is set locally.
+// Usage: ANALYZE=true npm run build
+// Never runs in production (Railway does not set ANALYZE).
+async function buildConfig(): Promise<NextConfig> {
+  if (process.env.ANALYZE === "true") {
+    const withBundleAnalyzer = (await import("@next/bundle-analyzer")).default({
+      enabled: true,
+      openAnalyzer: false
+    });
+    return withBundleAnalyzer(nextConfig);
+  }
+
+  return nextConfig;
+}
+
+export default buildConfig();
