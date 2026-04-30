@@ -56,23 +56,23 @@ export function AppHeader({
     >
       <div
         className={cn(
-          "flex min-h-[74px] flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:px-6",
+          "flex min-h-[74px] w-full min-w-0 flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:px-6",
           hasPageHeading ? "lg:justify-between" : "lg:justify-end"
         )}
       >
         {hasPageHeading ? (
-          <div className="min-w-0">
+          <div className="min-w-0 max-sm:w-full">
             <p className="panel-label">
             {pageEyebrow ?? "Operação"}
             </p>
-            <h1 className="text-xl font-semibold text-foreground">{pageTitle ?? "Workspace"}</h1>
+            <h1 className="break-words text-xl font-semibold text-foreground">{pageTitle ?? "Workspace"}</h1>
             {pageDescription ? (
               <p className="mt-1 text-sm leading-6 text-muted-foreground">{pageDescription}</p>
             ) : null}
           </div>
         ) : null}
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
           <Button
             type="button"
             size="icon"
@@ -101,13 +101,13 @@ export function AppHeader({
 
           <div
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground"
+              "inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground sm:flex-none"
             )}
           >
-            <span>{`Plano ${planLabel}`}</span>
+            <span className="truncate">{`Plano ${planLabel}`}</span>
             <span
               className={cn(
-                "rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.12em]",
+                "shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.12em]",
                 isEssentialView
                   ? isDark
                     ? "bg-[#7C2D12] text-[#FED7AA]"
@@ -136,10 +136,10 @@ export function AppHeader({
 
           <Button
             type="button"
-            size="sm"
+            size="icon"
             variant="outline"
             className={cn(
-              "shrink-0 gap-2",
+              "shrink-0 gap-2 sm:h-9 sm:w-auto sm:px-3.5",
               "border-border/80"
             )}
             onClick={onToggleTheme}

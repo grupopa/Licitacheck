@@ -159,7 +159,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
     const element = findElementByPath(selectedPath);
     const text = element?.textContent?.trim().replace(/\s+/g, " ").slice(0, 54);
     return `${element?.tagName.toLowerCase() ?? "elemento"}${text ? `: ${text}` : ""}`;
-  }, [selectedPath, selectedText]);
+  }, [selectedPath]);
 
   const loadEdits = useCallback(async () => {
     if (!enabled) {
@@ -181,7 +181,10 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
   }, [enabled, pathname]);
 
   useEffect(() => {
-    void loadEdits();
+    const timer = window.setTimeout(() => {
+      void loadEdits();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [loadEdits]);
 
   useEffect(() => {

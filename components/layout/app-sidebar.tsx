@@ -310,7 +310,7 @@ export const AppSidebar = memo(function AppSidebar({
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-[320px] flex-col border-r border-border bg-card/98 shadow-[0_30px_80px_-30px_rgba(2,6,23,0.95)] transition-transform lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-[min(88vw,320px)] max-w-full flex-col border-r border-border bg-card/98 shadow-[0_30px_80px_-30px_rgba(2,6,23,0.95)] transition-transform lg:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >

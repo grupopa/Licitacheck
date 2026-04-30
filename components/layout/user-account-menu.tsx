@@ -71,7 +71,7 @@ export function UserAccountMenu({
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="relative shrink-0">
       <button
         type="button"
         className={cn(
@@ -99,7 +99,7 @@ export function UserAccountMenu({
         <div
           role="menu"
           className={cn(
-            "absolute right-0 top-[calc(100%+8px)] z-50 w-64 rounded-xl border p-2 shadow-lg",
+            "absolute right-0 top-[calc(100%+8px)] z-50 w-[min(16rem,calc(100vw-2rem))] rounded-xl border p-2 shadow-lg",
             isDark ? "border-[#2B3A55] bg-[#0F172A]" : "border-[#E5E7EB] bg-white"
           )}
         >

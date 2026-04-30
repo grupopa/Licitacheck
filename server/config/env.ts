@@ -56,15 +56,30 @@ function projectPreferredEnv(key: string) {
   return Object.prototype.hasOwnProperty.call(projectEnv, key) ? projectEnv[key] : process.env[key];
 }
 
+function emptyStringAsUndefined(value: unknown) {
+  if (typeof value === "string" && value.trim() === "") {
+    return undefined;
+  }
+
+  return value;
+}
+
+const optionalUrlEnv = z.preprocess(emptyStringAsUndefined, z.string().trim().url().optional());
+const optionalEmailEnv = z.preprocess(emptyStringAsUndefined, z.string().trim().email().optional());
+const optionalPasswordEnv = z.preprocess(
+  emptyStringAsUndefined,
+  z.string().trim().min(12).optional()
+);
+
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required."),
   APP_BASE_URL: z.string().trim().url().default("http://localhost:3000"),
-  APP_AUTH_BASE_URL: z.string().trim().url().optional(),
-  APP_ADMIN_BASE_URL: z.string().trim().url().optional(),
-  UPSTASH_REDIS_REST_URL: z.string().trim().url().optional(),
+  APP_AUTH_BASE_URL: optionalUrlEnv,
+  APP_ADMIN_BASE_URL: optionalUrlEnv,
+  UPSTASH_REDIS_REST_URL: optionalUrlEnv,
   UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional(),
-  REDIS_URL: z.string().trim().url().optional(),
+  REDIS_URL: optionalUrlEnv,
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -147,8 +162,8 @@ const serverEnvSchema = z.object({
   ASAAS_API_KEY: z.string().trim().optional(),
   ASAAS_WEBHOOK_TOKEN: z.string().trim().optional(),
   ASAAS_WALLET_ID: z.string().trim().optional(),
-  ASAAS_SUCCESS_URL: z.string().trim().url().optional(),
-  ASAAS_CANCEL_URL: z.string().trim().url().optional(),
+  ASAAS_SUCCESS_URL: optionalUrlEnv,
+  ASAAS_CANCEL_URL: optionalUrlEnv,
   STRIPE_CHECKOUT_ENABLED: parseBooleanEnv(false),
   STRIPE_SECRET_KEY: z.string().trim().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
@@ -205,8 +220,8 @@ const serverEnvSchema = z.object({
   RADAR_AI_RERANK_MAX_ITEMS: z.coerce.number().int().min(2).max(80).default(24),
   RADAR_AI_TIMEOUT_MS: z.coerce.number().int().min(1500).max(45000).default(6500),
   CRON_SECRET: z.string().trim().optional(),
-  ADMIN_BOOTSTRAP_EMAIL: z.string().trim().email().optional(),
-  ADMIN_BOOTSTRAP_PASSWORD: z.string().trim().min(12).optional(),
+  ADMIN_BOOTSTRAP_EMAIL: optionalEmailEnv,
+  ADMIN_BOOTSTRAP_PASSWORD: optionalPasswordEnv,
   ADMIN_BOOTSTRAP_NAME: z.string().trim().optional(),
   AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: parseBooleanEnv(true),
   MONITORING_V2_ENABLED: parseBooleanEnv(true),
@@ -251,8 +266,8 @@ const serverEnvSchema = z.object({
   MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID: z.string().trim().optional(),
   MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN: z.string().trim().optional(),
   MONITORING_WHATSAPP_TWILIO_FROM: z.string().trim().optional(),
-  MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL: z.string().trim().url().optional(),
-  MONITORING_WHATSAPP_EVOLUTION_BASE_URL: z.string().trim().url().optional(),
+  MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL: optionalUrlEnv,
+  MONITORING_WHATSAPP_EVOLUTION_BASE_URL: optionalUrlEnv,
   MONITORING_WHATSAPP_EVOLUTION_APIKEY: z.string().trim().optional(),
   MONITORING_WHATSAPP_EVOLUTION_INSTANCE: z.string().trim().optional(),
   OCR_ENABLED: parseBooleanEnv(true),

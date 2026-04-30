@@ -92,7 +92,11 @@ export function AppShellClient({
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
   const [theme, setTheme] = useState<WorkspaceTheme>("dark");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY) === "true"
+  );
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isCompactDesktopViewport, setIsCompactDesktopViewport] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -155,17 +159,6 @@ export function AppShellClient({
       return;
     }
 
-    const persistedSidebar = window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY);
-    if (persistedSidebar === "true") {
-      setSidebarCollapsed(true);
-    }
-  }, [isPublic]);
-
-  useEffect(() => {
-    if (isPublic) {
-      return;
-    }
-
     window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, theme);
   }, [isPublic, theme]);
 
@@ -192,7 +185,8 @@ export function AppShellClient({
   }, [isDark, isPublic]);
 
   useEffect(() => {
-    setMobileMenuOpen(false);
+    const closeMenu = window.setTimeout(() => setMobileMenuOpen(false), 0);
+    return () => window.clearTimeout(closeMenu);
   }, [pathname]);
 
   if (isPublic) {

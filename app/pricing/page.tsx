@@ -65,9 +65,9 @@ export default async function PricingPage() {
     <div className="min-h-screen">
       <SiteHeader isAuthenticated={Boolean(currentUser)} />
       <main className="mx-auto max-w-[1240px] space-y-8 px-4 pb-12 pt-8 sm:px-6 lg:px-8">
-        <section className="hero-panel px-7 py-8">
+        <section className="hero-panel px-5 py-7 sm:px-7 sm:py-8">
           <p className="panel-label">Preços</p>
-          <h1 className="mt-3 text-5xl font-semibold tracking-tight text-slate-950">
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
             Planos do LicitaCheck
           </h1>
           <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">

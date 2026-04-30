@@ -122,7 +122,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
 
     const text = element.textContent?.trim().replace(/\s+/g, " ").slice(0, 42);
     return `${element.tagName.toLowerCase()}${text ? `: ${text}` : ""}`;
-  }, [selectedEditorId, html]);
+  }, [selectedEditorId]);
 
   useEffect(() => {
     if (editorMode !== "visual" || !editorRef.current) {
@@ -131,7 +131,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
 
     editorRef.current.innerHTML = prepareHtmlForVisualEditor(html);
     setSelectedEditorId(null);
-  }, [activeKey, editorMode]);
+  }, [activeKey, editorMode, html]);
 
   const switchPage = (page: ManagedPage) => {
     setActiveKey(page.key);
