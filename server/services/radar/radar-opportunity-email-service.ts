@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { Prisma, type OpportunityEmailDeliveryType } from "@prisma/client";
 
 import { normalizeEmailAddress } from "@/server/auth/email-address";
+import { buildUnsubscribeUrl } from "@/server/auth/unsubscribe-token";
 import { getEmailIntegrationStatus } from "@/server/config/integrations";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
@@ -881,6 +882,7 @@ export async function enqueueOpportunityEmailsForMode(input: {
       const payload = buildOpportunityEmailPayload({
         mode: input.mode,
         recipientName: profile.user.name,
+        userId: profile.userId,
         windowKey: input.window.key,
         items: eligibleItems
       });
@@ -905,6 +907,7 @@ export async function enqueueOpportunityEmailsForMode(input: {
             ? buildOpportunityEmailPayload({
                 mode: input.mode,
                 recipientName: profile.user.name,
+                userId: profile.userId,
                 windowKey: input.window.key,
                 items: [item]
               })
@@ -1090,7 +1093,12 @@ async function selectScoredOpportunitiesForUser(input: {
   ]);
 
   const threshold = input.mode === "immediate" ? immediateThreshold : digestThreshold;
-  const maxItems = input.mode === "immediate" ? defaultImmediateMaxItems : defaultDigestMaxItems;
+  const maxItems =
+    input.mode === "immediate"
+      ? defaultImmediateMaxItems
+      : input.mode === "daily"
+        ? 5
+        : defaultDigestMaxItems;
 
   const nonTerminalRows = rows.filter((row) => !isTerminalRadarOpportunityStatus(row));
   const personalizedRows = applyRadarPersonalizationToOpportunities(
@@ -1828,6 +1836,7 @@ function parseDeliveryMetadata(value: Prisma.JsonValue | null) {
 function buildOpportunityEmailPayload(input: {
   mode: OpportunityEmailMode;
   recipientName: string;
+  userId: string;
   windowKey: string;
   items: ScoredOpportunity[];
 }) {
@@ -1844,6 +1853,7 @@ function buildOpportunityEmailPayload(input: {
 
 function buildImmediateEmail(input: {
   recipientName: string;
+  userId: string;
   items: ScoredOpportunity[];
 }) {
   const item = input.items[0];
@@ -1854,7 +1864,7 @@ function buildImmediateEmail(input: {
     <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}.</p>
     <p style="margin:0 0 16px;color:#334155;">Identificamos um edital com aderencia relevante ao perfil configurado na sua conta.</p>
     ${renderDigestOpportunityCard(item)}
-    ${renderPreferencesFootnote()}
+    ${renderPreferencesFootnote(input.userId, "all")}
   `);
   const text = [
     "Oportunidade prioritaria identificada",
@@ -1871,7 +1881,8 @@ function buildImmediateEmail(input: {
     `Por que importa: ${item.reason}`,
     `Ver analise completa: ${item.radarUrl}`,
     "",
-    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`,
+    `Cancelar recebimento: ${buildUnsubscribeUrl({ userId: input.userId, mode: "all" })}`
   ].join("\n");
 
   return {
@@ -1883,6 +1894,7 @@ function buildImmediateEmail(input: {
 
 function buildDailyDigestEmail(input: {
   recipientName: string;
+  userId: string;
   windowKey: string;
   items: ScoredOpportunity[];
 }) {
@@ -1895,7 +1907,7 @@ function buildDailyDigestEmail(input: {
     <p style="margin:0 0 14px;color:#334155;">Segue o resumo das oportunidades com melhor alinhamento ao perfil salvo na sua conta.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
-    ${renderPreferencesFootnote()}
+    ${renderPreferencesFootnote(input.userId, "daily")}
   `);
   const text = [
     "LicitaCheck | Resumo diario de oportunidades",
@@ -1909,7 +1921,7 @@ function buildDailyDigestEmail(input: {
     `- Recomendados: ${summary.recommended}`,
     `- Em analise: ${summary.attention}`,
     "",
-    ...input.items.flatMap((item, index) => [
+    ...input.items.flatMap((item) => [
       `${item.agency} — ${compactOpportunityType(item.modality)}`,
       `Objeto: ${item.summary}`,
       `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
@@ -1921,7 +1933,8 @@ function buildDailyDigestEmail(input: {
       `Abrir analise: ${item.radarUrl}`,
       ""
     ]),
-    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`,
+    `Cancelar digest diario: ${buildUnsubscribeUrl({ userId: input.userId, mode: "daily" })}`
   ].join("\n");
 
   return {
@@ -1933,6 +1946,7 @@ function buildDailyDigestEmail(input: {
 
 function buildWeeklyDigestEmail(input: {
   recipientName: string;
+  userId: string;
   windowKey: string;
   items: ScoredOpportunity[];
 }) {
@@ -1945,7 +1959,7 @@ function buildWeeklyDigestEmail(input: {
     <p style="margin:0 0 12px;color:#334155;">Consolidamos abaixo as oportunidades com melhor aderencia ao perfil configurado para a sua empresa.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
-    ${renderPreferencesFootnote()}
+    ${renderPreferencesFootnote(input.userId, "weekly")}
   `);
   const text = [
     `LicitaCheck | Resumo semanal de oportunidades (${formatDatePtBr(input.windowKey)})`,
@@ -1959,7 +1973,7 @@ function buildWeeklyDigestEmail(input: {
     `- Recomendados: ${summary.recommended}`,
     `- Em analise: ${summary.attention}`,
     "",
-    ...input.items.flatMap((item, index) => [
+    ...input.items.flatMap((item) => [
       `${item.agency} — ${compactOpportunityType(item.modality)}`,
       `Objeto: ${item.summary}`,
       `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
@@ -1971,7 +1985,8 @@ function buildWeeklyDigestEmail(input: {
       `Abrir analise: ${item.radarUrl}`,
       ""
     ]),
-    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`
+    `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`,
+    `Cancelar digest semanal: ${buildUnsubscribeUrl({ userId: input.userId, mode: "weekly" })}`
   ].join("\n");
 
   return {
@@ -2024,9 +2039,16 @@ function buildShellHtml(content: string) {
   `;
 }
 
-function renderPreferencesFootnote() {
+function renderPreferencesFootnote(userId: string, mode: "daily" | "weekly" | "all") {
   const accountUrl = escapeHtml(buildAccountPreferencesUrl());
-  return `<p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">Voce esta recebendo esta comunicacao porque ativou o monitoramento de oportunidades na sua conta. Se quiser ajustar a frequencia ou os filtros, acesse <a href="${accountUrl}" style="color:#0f172a;">${accountUrl}</a>.</p>`;
+  const unsubscribeUrl = escapeHtml(buildUnsubscribeUrl({ userId, mode }));
+  return `
+    <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">
+      Voce esta recebendo esta comunicacao porque ativou o monitoramento de oportunidades na sua conta.
+      Para ajustar a frequencia ou os filtros, acesse <a href="${accountUrl}" style="color:#0f172a;">${accountUrl}</a>.
+      Para cancelar o recebimento deste tipo de e-mail, <a href="${unsubscribeUrl}" style="color:#0f172a;">clique aqui</a>.
+    </p>
+  `;
 }
 
 function buildAccountPreferencesUrl() {

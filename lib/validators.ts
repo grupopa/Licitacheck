@@ -572,6 +572,7 @@ export const accountProfileSchema = z.object({
       "Informe ate 6 CNPJs adicionais por vez."
     ),
   opportunityDigestEnabled: z.boolean().default(true),
+  dailyOpportunityDigestEnabled: z.boolean().default(false),
   opportunityDigestEmail: z
     .string()
     .trim()
@@ -583,7 +584,7 @@ export const accountProfileSchema = z.object({
 export const accountChangePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Informe sua senha atual."),
-    newPassword: z.string().min(12, PASSWORD_POLICY_HINT).max(120, "Use ate 120 caracteres na senha."),
+    newPassword: z.string().min(8, PASSWORD_POLICY_HINT).max(120, "Use ate 120 caracteres na senha."),
     confirmNewPassword: z.string().min(1, "Confirme a nova senha.")
   })
   .superRefine((data, context) => {

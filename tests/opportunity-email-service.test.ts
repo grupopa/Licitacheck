@@ -89,6 +89,7 @@ describe("opportunity email service", () => {
   it("builds the compact daily digest format with fallback labels", () => {
     const email = opportunityEmailInternals.buildDailyDigestEmail({
       recipientName: "Cliente Teste",
+      userId: "user-1",
       windowKey: "2026-04-21",
       items: [
         {
