@@ -184,6 +184,15 @@ async function ensureVerificationChannelOrAutoVerify(input: {
       error
     });
 
+    // Never auto-verify when the email delivery service is simply not configured.
+    // This would silently skip activation emails in production without any notice.
+    const isDeliveryNotConfigured =
+      error instanceof AppError && error.code === "EMAIL_DELIVERY_NOT_CONFIGURED";
+
+    if (isDeliveryNotConfigured) {
+      throw error;
+    }
+
     if (!AUTO_VERIFY_ON_EMAIL_FAILURE) {
       throw error;
     }
