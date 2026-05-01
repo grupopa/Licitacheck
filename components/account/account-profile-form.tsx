@@ -76,6 +76,10 @@ export function AccountProfileForm({
     control: form.control,
     name: "opportunityDigestEnabled"
   }) ?? false;
+  const dailyDigestEnabled = useWatch({
+    control: form.control,
+    name: "dailyOpportunityDigestEnabled"
+  }) ?? false;
   const primaryBusinessCnpj = useWatch({
     control: form.control,
     name: "businessCnpj"
@@ -169,12 +173,12 @@ export function AccountProfileForm({
     });
   });
 
-  async function sendDigestNow() {
+  async function sendDigestNow(mode: "daily" | "weekly" = "weekly") {
     setDigestDispatchState(null);
     setIsSendingDigestNow(true);
 
     try {
-      const response = await fetch("/api/account/digest", {
+      const response = await fetch(`/api/account/digest?mode=${mode}`, {
         method: "POST"
       });
       const payload = (await response.json().catch(() => null)) as DigestDispatchResponse | null;
@@ -422,20 +426,51 @@ export function AccountProfileForm({
             </span>
           </label>
         </div>
+        <div className="subtle-card px-4 py-3">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border border-border"
+              {...form.register("dailyOpportunityDigestEnabled")}
+            />
+            <div className="space-y-1">
+              <span className="text-sm leading-6 text-foreground">
+                Ativar envio diário dos 5 melhores editais do dia.
+              </span>
+              <p className="text-xs text-muted-foreground">
+                Enviado todos os dias às 08h (horário de Brasília) com as oportunidades de maior aderência ao seu perfil.
+              </p>
+            </div>
+          </label>
+        </div>
         <div className="flex flex-wrap gap-3">
           <Button
             type="button"
             variant="outline"
             disabled={isPending || isSendingDigestNow || !digestEnabled || digestDispatchBlocked}
             onClick={() => {
-              void sendDigestNow();
+              void sendDigestNow("weekly");
             }}
           >
             {isSendingDigestNow
               ? "Enviando digest..."
               : digestDispatchBlocked
                 ? `Aguarde ${digestRetryAfterSeconds}s`
-                : "Enviar digest agora"}
+                : "Enviar digest semanal agora"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isPending || isSendingDigestNow || !dailyDigestEnabled || digestDispatchBlocked}
+            onClick={() => {
+              void sendDigestNow("daily");
+            }}
+          >
+            {isSendingDigestNow
+              ? "Enviando digest..."
+              : digestDispatchBlocked
+                ? `Aguarde ${digestRetryAfterSeconds}s`
+                : "Enviar digest diário agora"}
           </Button>
         </div>
         {digestDispatchState ? (

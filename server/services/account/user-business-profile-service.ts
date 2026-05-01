@@ -181,6 +181,7 @@ export async function syncUserBusinessProfile(input: {
   userId: string;
   cnpj: string;
   digestEnabled: boolean;
+  dailyDigestEnabled: boolean;
   digestEmail: string | null;
   additionalCnpjs?: string[];
   maxLinkedCnpjs?: number;
@@ -238,6 +239,7 @@ export async function syncUserBusinessProfile(input: {
       keywordHints: snapshot.keywordHints,
       opportunityDigestEnabled: input.digestEnabled,
       weeklyOpportunityDigestEnabled: input.digestEnabled,
+      dailyOpportunityDigestEnabled: input.dailyDigestEnabled,
       opportunityDigestEmail: input.digestEmail,
       lastCnpjSyncAt: new Date()
     },
@@ -254,6 +256,7 @@ export async function syncUserBusinessProfile(input: {
       keywordHints: snapshot.keywordHints,
       opportunityDigestEnabled: input.digestEnabled,
       weeklyOpportunityDigestEnabled: input.digestEnabled,
+      dailyOpportunityDigestEnabled: input.dailyDigestEnabled,
       opportunityDigestEmail: input.digestEmail,
       lastCnpjSyncAt: new Date()
     }

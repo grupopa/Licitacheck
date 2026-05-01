@@ -89,7 +89,8 @@ export async function PATCH(request: Request) {
         additionalCnpjs: true,
         opportunityDigestEnabled: true,
         opportunityDigestEmail: true,
-        weeklyOpportunityDigestEnabled: true
+        weeklyOpportunityDigestEnabled: true,
+        dailyOpportunityDigestEnabled: true
       }
     });
 
@@ -162,6 +163,7 @@ export async function PATCH(request: Request) {
       });
     }
     const digestEnabled = payload.opportunityDigestEnabled === true;
+    const dailyDigestEnabled = payload.dailyOpportunityDigestEnabled === true;
     const digestEmail = normalizeOptional(payload.opportunityDigestEmail) ?? user.email;
     const previousDigestEmail =
       normalizeOptional(currentBusinessProfile?.opportunityDigestEmail ?? undefined) ??
@@ -222,6 +224,7 @@ export async function PATCH(request: Request) {
         userId: currentUser.id,
         cnpj: normalizedBusinessCnpj,
         digestEnabled,
+        dailyDigestEnabled,
         digestEmail,
         additionalCnpjs: additionalBusinessCnpjs,
         maxLinkedCnpjs: planLinkedCnpjLimit
@@ -298,6 +301,7 @@ export async function PATCH(request: Request) {
             ? formatCnpjLines(businessSnapshot.additionalCnpjs)
             : "",
           opportunityDigestEnabled: normalizedBusinessCnpj ? digestEnabled : false,
+          dailyOpportunityDigestEnabled: normalizedBusinessCnpj ? dailyDigestEnabled : false,
           opportunityDigestEmail:
             normalizedBusinessCnpj && digestEnabled ? digestEmail ?? user.email : ""
         },
