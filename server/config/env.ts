@@ -92,7 +92,7 @@ const serverEnvSchema = z.object({
     ),
   STORAGE_DRIVER: z.enum(["local"]).default("local"),
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
-  MAX_UPLOAD_FILE_SIZE_BYTES: z.coerce.number().int().positive().default(10 * 1024 * 1024),
+  MAX_UPLOAD_FILE_SIZE_BYTES: z.coerce.number().int().positive().default(25 * 1024 * 1024),
   MAX_UPLOAD_FILES_PER_REQUEST: z.coerce.number().int().min(1).max(10).default(5),
   ALLOWED_UPLOAD_EXTENSIONS: z
     .string()

@@ -5210,6 +5210,10 @@ function buildSourceReferences(
   const attachmentByUrl = new Map(
     (attachmentCollection?.attachments ?? []).map((attachment) => [attachment.downloadUrl, attachment])
   );
+  const fallbackPrimaryFileUrl =
+    attachmentCollection?.primaryAttachmentId
+      ? null
+      : normalizeSafeExternalUrl(sortPncpFilesForEditalDiscovery(files)[0]?.url ?? null);
 
   for (const file of files.slice(0, maxDocumentsToDownload)) {
     const fileUrl = normalizeSafeExternalUrl(file.url);
@@ -5226,7 +5230,7 @@ function buildSourceReferences(
       pageUrl,
       documentUrl: fileUrl,
       fileName: attachment?.sanitizedName ?? file.titulo ?? null,
-      isPrimary: attachment?.isPrimary ?? false
+      isPrimary: attachment?.isPrimary ?? fileUrl === fallbackPrimaryFileUrl
     });
   }
 
