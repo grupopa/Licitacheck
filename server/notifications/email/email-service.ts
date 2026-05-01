@@ -129,8 +129,6 @@ async function sendEmailWithSmtp(input: SendEmailInput): Promise<SendEmailResult
   });
 
   try {
-    await transporter.verify();
-
     const response = await transporter.sendMail({
       from: serverEnv.emailFrom,
       to: input.to,

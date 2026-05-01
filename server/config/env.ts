@@ -68,7 +68,7 @@ const optionalUrlEnv = z.preprocess(emptyStringAsUndefined, z.string().trim().ur
 const optionalEmailEnv = z.preprocess(emptyStringAsUndefined, z.string().trim().email().optional());
 const optionalPasswordEnv = z.preprocess(
   emptyStringAsUndefined,
-  z.string().trim().min(12).optional()
+  z.string().trim().min(8).optional()
 );
 
 const serverEnvSchema = z.object({

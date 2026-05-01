@@ -188,7 +188,7 @@ export const resetPasswordSchema = z.object({
   token: z.string().trim().min(32, "Token de recuperacao invalido."),
   password: z
     .string()
-    .min(12, PASSWORD_POLICY_HINT)
+    .min(8, PASSWORD_POLICY_HINT)
     .max(120, "Use ate 120 caracteres na senha.")
 });
 export const registerSchema = z
@@ -212,7 +212,7 @@ export const registerSchema = z
     email: z.string().trim().email("Informe um e-mail válido."),
     password: z
       .string()
-      .min(12, PASSWORD_POLICY_HINT)
+      .min(8, PASSWORD_POLICY_HINT)
       .max(120, "Use até 120 caracteres na senha."),
     acceptTerms: z.boolean().default(false),
     acceptPrivacyPolicy: z.boolean().default(false),
@@ -297,7 +297,7 @@ export const adminCreatePortalUserSchema = z
     email: z.string().trim().email("Informe um e-mail válido."),
     password: z
       .string()
-      .min(12, PASSWORD_POLICY_HINT)
+      .min(8, PASSWORD_POLICY_HINT)
       .max(120, "Use até 120 caracteres na senha."),
     permissions: z.array(adminPermissionSchema).min(1).max(ADMIN_PERMISSION_VALUES.length)
   })
@@ -394,7 +394,7 @@ export const adminUserLifecycleActionSchema = z
     newPassword: z
       .string()
       .trim()
-      .min(12, PASSWORD_POLICY_HINT)
+      .min(8, PASSWORD_POLICY_HINT)
       .max(120, "Use até 120 caracteres na nova senha.")
       .optional()
       .or(z.literal(""))

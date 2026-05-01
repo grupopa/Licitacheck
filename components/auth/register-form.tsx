@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PASSWORD_POLICY_HINT } from "@/lib/security/password-policy";
+import { PasswordStrengthIndicator } from "@/components/auth/password-strength-indicator";
 import { registerSchema } from "@/lib/validators";
 
 type FormValues = z.input<typeof registerSchema>;
@@ -35,6 +35,10 @@ export function RegisterForm() {
       radarPersonalizationConsent: false
     }
   });
+
+  const watchedPassword = useWatch({ control: form.control, name: "password" });
+  const watchedEmail = useWatch({ control: form.control, name: "email" });
+  const watchedName = useWatch({ control: form.control, name: "name" });
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmissionError(null);
@@ -99,14 +103,18 @@ export function RegisterForm() {
           </Field>
           <Field label="Senha" error={form.formState.errors.password?.message}>
             <Input type="password" placeholder="Crie uma senha forte" {...form.register("password")} />
-            <p className="text-sm text-muted-foreground">{PASSWORD_POLICY_HINT}</p>
+            <PasswordStrengthIndicator
+              password={watchedPassword}
+              email={watchedEmail}
+              name={watchedName}
+            />
           </Field>
 
-          <div className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
-            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+          <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 {...form.register("acceptTerms")}
               />
               <span>
@@ -121,10 +129,10 @@ export function RegisterForm() {
               <p className="text-sm text-destructive">{form.formState.errors.acceptTerms.message}</p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm text-[#0B0F1A]">
+            <label className="flex items-start gap-3 text-sm text-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 {...form.register("acceptPrivacyPolicy")}
               />
               <span>
@@ -146,10 +154,10 @@ export function RegisterForm() {
               </p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm text-[#475467]">
+            <label className="flex items-start gap-3 text-sm text-muted-foreground">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-[#CBD5E1]"
+                className="mt-0.5 h-4 w-4 rounded border border-border"
                 {...form.register("radarPersonalizationConsent")}
               />
               <span>
