@@ -350,7 +350,7 @@ export function OpportunityPipelineBoard({
   };
 
   return (
-    <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-slate-100 sm:px-5 lg:px-6">
+    <div className="min-h-full bg-[#070B14] px-4 pb-5 pt-7 text-slate-100 sm:px-5 sm:pt-8 lg:px-6">
       <div
         className={cn(
           "mx-auto grid max-w-[1600px] gap-4",
@@ -524,7 +524,7 @@ export function OpportunityPipelineBoard({
 
         {viewport.showRightPanel ? (
           <aside className="min-w-0">
-            <div className="sticky top-24">
+            <div className="sticky top-28">
               <IntelligencePanel
                 selectedItem={selectedSummary}
                 detail={detail}
