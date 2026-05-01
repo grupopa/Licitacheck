@@ -50,8 +50,8 @@ export function AppHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-20 border-b backdrop-blur-sm print:hidden",
-        "border-border/80 bg-card/90"
+        "sticky top-0 z-30 border-b print:hidden",
+        "border-border/80 bg-card shadow-[0_12px_32px_-28px_rgba(2,6,23,0.85)]"
       )}
     >
       <div
