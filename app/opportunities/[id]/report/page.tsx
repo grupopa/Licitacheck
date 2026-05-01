@@ -467,16 +467,17 @@ function readOfficialLinks(sourceReferences: unknown) {
             : "",
       type: typeof item.type === "string" ? item.type : "",
       source: typeof item.source === "string" ? item.source : "",
+      fileName: typeof item.fileName === "string" ? item.fileName : "",
       isPrimary: item.isPrimary === true
     }))
     .filter((item) => item.url);
   const primaryDocument =
     references
       .filter((item) => {
-        const normalized = `${item.type} ${item.label}`.toLowerCase();
+        const normalized = `${item.type} ${item.label} ${item.fileName}`.toLowerCase();
         return item.type === "document" || normalized.includes("arquivo") || normalized.includes("edital");
       })
-      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))[0] ?? null;
+      .sort((left, right) => scoreOfficialDocument(right) - scoreOfficialDocument(left))[0] ?? null;
   const pncpUrl = references.find(
     (item) => item.source === "pncp" || item.label.toLowerCase().includes("pncp")
   )?.url ?? null;
@@ -487,6 +488,35 @@ function readOfficialLinks(sourceReferences: unknown) {
     pncpUrl,
     processUrl
   };
+}
+
+function scoreOfficialDocument(item: {
+  label: string;
+  type: string;
+  fileName: string;
+  isPrimary: boolean;
+}) {
+  const normalized = `${item.type} ${item.label} ${item.fileName}`
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  let score = item.isPrimary ? 1000 : 0;
+
+  if (normalized.includes("edital")) score += 220;
+  if (normalized.includes("instrumento convocatorio")) score += 210;
+  if (normalized.includes("aviso de contratacao") || normalized.includes("aviso contratacao")) {
+    score += 180;
+  }
+  if (normalized.includes("termo de referencia") || normalized.includes("termo referencia")) {
+    score += 160;
+  }
+  if (normalized.includes("estudo tecnico") || normalized.includes("etp")) score += 80;
+  if (normalized.includes(".pdf")) score += 30;
+  if (normalized.includes(".docx") || normalized.includes(".doc")) score += 15;
+  if (normalized.includes("declaracao")) score -= 80;
+  if (normalized.includes("parentesco") || normalized.includes("menor")) score -= 60;
+
+  return score;
 }
 
 function hasStrategyMarker(value: unknown, marker: string) {
@@ -1033,4 +1063,3 @@ export default async function OpportunityReportPage({ params }: Params) {
     </div>
   );
 }
-

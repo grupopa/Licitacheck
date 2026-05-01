@@ -8,6 +8,11 @@ const zipSignature = Buffer.from([0x50, 0x4b]);
 const docxMimeType =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const textMimeType = "text/plain";
+const genericBinaryMimeTypes = new Set([
+  "application/octet-stream",
+  "binary/octet-stream",
+  "application/x-download"
+]);
 const controlCharactersRegex = /[\u0000-\u001f\u007f]/g;
 const controlCharactersTestRegex = /[\u0000-\u001f\u007f]/;
 const maxFileNameLength = 180;
@@ -116,7 +121,11 @@ export function resolveAllowedUploadMimeType(file: File) {
         : extension === ".docx"
           ? docxMimeType
           : "application/octet-stream";
-  const normalizedMimeType = file.type.trim().toLowerCase() || fallbackMimeType;
+  const browserMimeType = file.type.trim().toLowerCase();
+  const normalizedMimeType =
+    !browserMimeType || genericBinaryMimeTypes.has(browserMimeType)
+      ? fallbackMimeType
+      : browserMimeType;
   const expectedMimeType =
     extension && extension in extensionToMimeTypeMap
       ? extensionToMimeTypeMap[extension as keyof typeof extensionToMimeTypeMap]
@@ -135,7 +144,7 @@ export function resolveAllowedUploadMimeType(file: File) {
     });
   }
 
-  if (expectedMimeType && normalizedMimeType !== expectedMimeType && normalizedMimeType !== "") {
+  if (expectedMimeType && normalizedMimeType !== expectedMimeType) {
     throw new AppError({
       message: "A extensao do arquivo nao corresponde ao tipo MIME informado.",
       code: "UPLOAD_MIME_EXTENSION_MISMATCH",

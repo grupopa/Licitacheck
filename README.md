@@ -108,7 +108,7 @@ Create `.env` from `.env.example`.
 | `LOCAL_STORAGE_DIR` | No | `./storage/uploads` | Local upload root |
 | `STORAGE_DRIVER` | No | `local` | Storage driver selector |
 | `LOG_LEVEL` | No | `info` | Structured log level |
-| `MAX_UPLOAD_FILE_SIZE_BYTES` | No | `10485760` | Max upload size per file |
+| `MAX_UPLOAD_FILE_SIZE_BYTES` | No | `26214400` | Max upload size per file |
 | `MAX_UPLOAD_FILES_PER_REQUEST` | No | `5` | Max files per upload request |
 | `ALLOWED_UPLOAD_EXTENSIONS` | No | `.pdf,.txt` | Allowed upload extensions |
 | `ALLOWED_UPLOAD_MIME_TYPES` | No | `application/pdf,text/plain` | Allowed upload MIME types |
