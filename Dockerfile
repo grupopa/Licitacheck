@@ -18,7 +18,7 @@ RUN apt-get update \
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --legacy-peer-deps
 
 FROM base AS builder
 ENV ALLOW_BUILD_WITHOUT_DATABASE_URL=true
