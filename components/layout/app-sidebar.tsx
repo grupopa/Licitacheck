@@ -6,8 +6,6 @@ import { usePathname } from "next/navigation";
 import { memo, useMemo, useState } from "react";
 import {
   Activity,
-  BarChart2,
-  Bell,
   CalendarDays,
   Compass,
   FileCheck2,
@@ -19,9 +17,7 @@ import {
   Map,
   Settings,
   ShieldCheck,
-  Star,
   TriangleAlert,
-  Users,
   WalletCards,
   X
 } from "lucide-react";
@@ -86,16 +82,16 @@ export const AppSidebar = memo(function AppSidebar({
           (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
       },
       {
+        href: "/agenda",
+        label: "Agenda",
+        icon: CalendarDays,
+        match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
+      },
+      {
         href: "/radar",
         label: copy.radarLabel,
         icon: Compass,
         match: (value: string) => value === "/radar" || value.startsWith("/radar/")
-      },
-      {
-        href: "/analyses",
-        label: "Análises",
-        icon: BarChart2,
-        match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
       },
       canAccessMap
         ? {
@@ -140,12 +136,6 @@ export const AppSidebar = memo(function AppSidebar({
             icon: FileText
           }
         : null,
-      {
-        href: "/agenda",
-        label: "Agenda",
-        icon: CalendarDays,
-        match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
-      },
       {
         href: "/ferramentas",
         label: copy.toolsLabel,
