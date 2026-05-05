@@ -917,7 +917,7 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   ensureSpace(compactLayout ? 92 : 130);
   const signatureDate = proposal.proposalDate ?? proposal.updatedAt;
   y -= compactLayout ? 12 : 20;
-  y = drawWrapped(`${signerLocation ?? "Local"}, ${formatDate(signatureDate)}.`, margin, y, width - margin * 2, 9);
+  y = drawWrapped(`${signerLocation ?? "Local"}, ${formatDateInWords(signatureDate)}.`, margin, y, width - margin * 2, 9);
   y -= compactLayout ? 28 : 34;
   page.drawLine({ start: { x: margin, y }, end: { x: margin + 240, y }, thickness: 0.8, color: rgb(0.25, 0.31, 0.39) });
   drawText(profile.responsibleName, margin, y - 16, 10, bold);
@@ -1056,6 +1056,15 @@ function extractCityUfFromAddress(address: string | null | undefined) {
   const trailingUf = normalized.match(/(?:-|,)\s*([A-Za-zÀ-ÿ\s.'-]{2,})\s*-\s*([A-Z]{2})\b/);
   if (trailingUf?.[1] && trailingUf[2]) return `${trailingUf[1].trim()}/${trailingUf[2]}`;
   return null;
+}
+
+function formatDateInWords(value: Date | string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  }).format(value instanceof Date ? value : new Date(value));
 }
 
 function safePdfText(text: string) {
