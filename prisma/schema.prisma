@@ -878,6 +878,7 @@ model RadarOpportunityIndex {
   publicBiddingNumber         String?
   publicBiddingYear           String?
   publicBiddingModality       String?
+  publicBiddingType           String?
   publicBiddingIdentitySource String?
   publicBiddingIdentityConfidence String?
   pncpControlNumber           String?
@@ -887,6 +888,10 @@ model RadarOpportunityIndex {
   pncpProposalEndAt           DateTime?
   pncpDisputeMode             String?
   pncpPriceRegistration       Boolean?
+  pncpBuyerName               String?
+  pncpBuyerUnit               String?
+  pncpLocation                String?
+  pncpRawData                 Json?
   processo                    String?
   sourceUrl                   String?
   sourceRawText               String?
@@ -1029,6 +1034,7 @@ model Analysis {
   publicBiddingNumber      String?
   publicBiddingYear        String?
   publicBiddingModality    String?
+  publicBiddingType        String?
   publicBiddingIdentitySource String?
   publicBiddingIdentityConfidence String?
   pncpControlNumber        String?
@@ -1038,6 +1044,10 @@ model Analysis {
   pncpProposalEndAt        DateTime?
   pncpDisputeMode          String?
   pncpPriceRegistration    Boolean?
+  pncpBuyerName            String?
+  pncpBuyerUnit            String?
+  pncpLocation             String?
+  pncpRawData              Json?
   sessionDate              DateTime
   opportunityPipelineStage OpportunityPipelineStage?
   opportunityRejectedAt    DateTime?

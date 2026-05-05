@@ -47,6 +47,7 @@ import {
   normalizeModalityName,
   normalizeSearchText
 } from "@/server/services/radar/opportunity-normalization";
+import { saveNormalizedOpportunityItems } from "@/server/services/radar/opportunity-item-normalization";
 import {
   createAnalysis,
   ingestDocumentFromBuffer,
@@ -389,6 +390,7 @@ export type RadarOpportunity = {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;
@@ -1654,10 +1656,11 @@ function normalizePncpPriceRegistration(value: unknown) {
 
 function mapIdentityToRadarPersistence(identity: PublicBiddingIdentity) {
   return {
-    publicBiddingLabel: identity.publicLabel,
-    publicBiddingNumber: identity.publicNumber,
-    publicBiddingYear: identity.publicYear,
-    publicBiddingModality: identity.modality,
+    publicBiddingLabel: identity.publicBiddingLabel,
+    publicBiddingNumber: identity.publicBiddingNumber,
+    publicBiddingYear: identity.publicBiddingYear,
+    publicBiddingModality: identity.publicBiddingModality,
+    publicBiddingType: identity.publicBiddingType,
     publicBiddingIdentitySource: identity.source,
     publicBiddingIdentityConfidence: identity.confidence,
     pncpControlNumber: identity.pncpControlNumber
@@ -1709,6 +1712,7 @@ function mapIndexedOpportunityToRadarCard(item: {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;
@@ -1757,6 +1761,7 @@ function mapIndexedOpportunityToRadarCard(item: {
     publicBiddingNumber: item.publicBiddingNumber,
     publicBiddingYear: item.publicBiddingYear,
     publicBiddingModality: item.publicBiddingModality,
+    publicBiddingType: item.publicBiddingType,
     publicBiddingIdentitySource: item.publicBiddingIdentitySource,
     publicBiddingIdentityConfidence: item.publicBiddingIdentityConfidence,
     pncpControlNumber: item.pncpControlNumber ?? item.numeroControlePncp,
@@ -3321,20 +3326,43 @@ async function primeRadarOpportunityInBackground(input: {
       items = await withTimeout(fetchPncpPurchaseItems(input.parsedControl), 2_500, [] as PncpPurchaseItem[]);
     }
 
+    if (items.length > 0) {
+      await saveNormalizedOpportunityItems({
+        opportunityId: input.numeroControlePncp,
+        source: "PNCP",
+        rawItems: items
+      }).catch((error) => {
+        radarLogger.warn("Failed to persist PNCP structured items in background.", {
+          numeroControlePncp: input.numeroControlePncp,
+          error
+        });
+      });
+    }
+
     await prisma.analysis.update({
       where: {
         id: input.analysisId
       },
-      data: {
-        caseName: buildOpportunityCaseName(detail),
-        agency:
-          detail.orgaoEntidade?.razaoSocial ??
-          detail.unidadeOrgao?.nomeUnidade ??
-          "Órgão não informado",
-        editalNumber: detail.numeroCompra || detail.processo || input.numeroControlePncp,
-        sourceReferences: buildSourceReferences(detail, files, attachmentCollection, items) as Prisma.InputJsonValue
-      }
-    });
+    data: {
+      caseName: buildOpportunityCaseName(detail),
+      agency:
+        detail.orgaoEntidade?.razaoSocial ??
+        detail.unidadeOrgao?.nomeUnidade ??
+        "Órgão não informado",
+      editalNumber: resolvePublicIdentityFromPurchaseDetail(detail).publicBiddingLabel ?? "Não identificado",
+      ...mapIdentityToRadarPersistence(resolvePublicIdentityFromPurchaseDetail(detail)),
+      pncpEstimatedValue: detail.valorTotalEstimado ?? undefined,
+      pncpProposalStartAt: parsePncpDateTime(detail.dataAberturaProposta) ?? undefined,
+      pncpProposalEndAt: parsePncpDateTime(detail.dataEncerramentoProposta) ?? undefined,
+      pncpDisputeMode: detail.modoDisputaNome ?? undefined,
+      pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco) ?? undefined,
+      pncpBuyerName: detail.orgaoEntidade?.razaoSocial ?? undefined,
+      pncpBuyerUnit: detail.unidadeOrgao?.nomeUnidade ?? undefined,
+      pncpLocation: [detail.unidadeOrgao?.municipioNome, detail.unidadeOrgao?.ufSigla].filter(Boolean).join("/") || undefined,
+      pncpRawData: detail as unknown as Prisma.InputJsonValue,
+      sourceReferences: buildSourceReferences(detail, files, attachmentCollection, items) as Prisma.InputJsonValue
+    }
+  });
 
     await persistPreliminaryPncpAnalysis({
       analysisId: input.analysisId,
@@ -3429,10 +3457,31 @@ export async function importRadarOpportunity(input: {
     detail.orgaoEntidade?.razaoSocial ??
     detail.unidadeOrgao?.nomeUnidade ??
     "Órgão não informado";
-  const editalNumber = publicIdentity.publicLabel ?? "Não identificado";
+  const editalNumber = publicIdentity.publicBiddingLabel ?? "Não identificado";
   const sessionDateResolution = pickSessionDate(detail);
   const sessionDate = sessionDateResolution.value;
-  const initialItems: PncpPurchaseItem[] = [];
+  const initialItems: PncpPurchaseItem[] = await withTimeout(
+    fetchPncpPurchaseItems(parsedControl),
+    3_500,
+    [] as PncpPurchaseItem[]
+  );
+
+  if (initialItems.length > 0) {
+    radarLogger.info("[proposal-assistant] PNCP items found during import.", {
+      numeroControlePncp: control,
+      itemCount: initialItems.length
+    });
+    await saveNormalizedOpportunityItems({
+      opportunityId: control,
+      source: "PNCP",
+      rawItems: initialItems
+    }).catch((error) => {
+      radarLogger.warn("Failed to persist PNCP structured items during import.", {
+        numeroControlePncp: control,
+        error
+      });
+    });
+  }
 
   if (sessionDateResolution.source === "fallback") {
     warnings.push(
@@ -3471,10 +3520,11 @@ export async function importRadarOpportunity(input: {
     caseName,
     agency,
     editalNumber,
-    publicBiddingLabel: publicIdentity.publicLabel,
-    publicBiddingNumber: publicIdentity.publicNumber,
-    publicBiddingYear: publicIdentity.publicYear,
-    publicBiddingModality: publicIdentity.modality,
+    publicBiddingLabel: publicIdentity.publicBiddingLabel,
+    publicBiddingNumber: publicIdentity.publicBiddingNumber,
+    publicBiddingYear: publicIdentity.publicBiddingYear,
+    publicBiddingModality: publicIdentity.publicBiddingModality,
+    publicBiddingType: publicIdentity.publicBiddingType,
     publicBiddingIdentitySource: publicIdentity.source,
     publicBiddingIdentityConfidence: publicIdentity.confidence,
     pncpControlNumber: publicIdentity.pncpControlNumber ?? control,
@@ -3484,6 +3534,10 @@ export async function importRadarOpportunity(input: {
     pncpProposalEndAt: detail.dataEncerramentoProposta,
     pncpDisputeMode: detail.modoDisputaNome ?? null,
     pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco),
+    pncpBuyerName: detail.orgaoEntidade?.razaoSocial ?? null,
+    pncpBuyerUnit: detail.unidadeOrgao?.nomeUnidade ?? null,
+    pncpLocation: [detail.unidadeOrgao?.municipioNome, detail.unidadeOrgao?.ufSigla].filter(Boolean).join("/") || null,
+    pncpRawData: detail as unknown as Prisma.InputJsonValue,
     sessionDate,
     competitorCnpj: parsedControl.cnpj,
     notes:
@@ -3511,7 +3565,11 @@ export async function importRadarOpportunity(input: {
       pncpProposalStartAt: parsePncpDateTime(detail.dataAberturaProposta) ?? undefined,
       pncpProposalEndAt: parsePncpDateTime(detail.dataEncerramentoProposta) ?? undefined,
       pncpDisputeMode: detail.modoDisputaNome ?? undefined,
-      pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco) ?? undefined
+      pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco) ?? undefined,
+      pncpBuyerName: detail.orgaoEntidade?.razaoSocial ?? undefined,
+      pncpBuyerUnit: detail.unidadeOrgao?.nomeUnidade ?? undefined,
+      pncpLocation: [detail.unidadeOrgao?.municipioNome, detail.unidadeOrgao?.ufSigla].filter(Boolean).join("/") || undefined,
+      pncpRawData: detail as unknown as Prisma.InputJsonValue
     }
   }).catch((error) => {
     radarLogger.warn("Failed to persist public bidding identity on radar index.", {
@@ -4249,10 +4307,11 @@ function mapPurchaseDetailToRadarOpportunity(
     source: "PNCP",
     confidence: "HIGH",
     procurementNumber: detail.numeroCompra ?? null,
-    publicBiddingLabel: publicIdentity.publicLabel,
-    publicBiddingNumber: publicIdentity.publicNumber,
-    publicBiddingYear: publicIdentity.publicYear,
-    publicBiddingModality: publicIdentity.modality,
+    publicBiddingLabel: publicIdentity.publicBiddingLabel,
+    publicBiddingNumber: publicIdentity.publicBiddingNumber,
+    publicBiddingYear: publicIdentity.publicBiddingYear,
+    publicBiddingModality: publicIdentity.publicBiddingModality,
+    publicBiddingType: publicIdentity.publicBiddingType,
     publicBiddingIdentitySource: publicIdentity.source,
     publicBiddingIdentityConfidence: publicIdentity.confidence,
     pncpControlNumber: publicIdentity.pncpControlNumber ?? controlNumber,
@@ -5036,10 +5095,11 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     source: "PNCP",
     confidence: "HIGH",
     procurementNumber: item.numeroCompra ?? null,
-    publicBiddingLabel: publicIdentity.publicLabel,
-    publicBiddingNumber: publicIdentity.publicNumber,
-    publicBiddingYear: publicIdentity.publicYear,
-    publicBiddingModality: publicIdentity.modality,
+    publicBiddingLabel: publicIdentity.publicBiddingLabel,
+    publicBiddingNumber: publicIdentity.publicBiddingNumber,
+    publicBiddingYear: publicIdentity.publicBiddingYear,
+    publicBiddingModality: publicIdentity.publicBiddingModality,
+    publicBiddingType: publicIdentity.publicBiddingType,
     publicBiddingIdentitySource: publicIdentity.source,
     publicBiddingIdentityConfidence: publicIdentity.confidence,
     pncpControlNumber: publicIdentity.pncpControlNumber ?? item.numeroControlePNCP,

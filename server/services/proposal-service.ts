@@ -11,7 +11,7 @@ import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
 
-const proposalLogger = logger.child({ scope: "proposal-service" });
+const proposalLogger = logger.child({ scope: "proposal-assistant" });
 
 export type ProposalProfileInput = {
   legalName: string;
@@ -138,13 +138,45 @@ export async function getProposalWorkspace(userId: string, opportunityId: string
     });
   }
 
-  const normalizedPortalItems = await findNormalizedPortalItemsForAnalysis(opportunity.sourceReferences);
+  proposalLogger.info("[proposal-assistant] Loading opportunity", {
+    opportunityId: opportunity.id
+  });
+  proposalLogger.info("[proposal-assistant] Source: PNCP", {
+    opportunityId: opportunity.id,
+    pncpControlNumber: opportunity.pncpControlNumber
+  });
+
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
+  if (publicIdentity.publicBiddingLabel) {
+    proposalLogger.info("[proposal-assistant] PNCP identity resolved: " + publicIdentity.publicBiddingLabel, {
+      opportunityId: opportunity.id
+    });
+  } else {
+    proposalLogger.info("[proposal-assistant] Public bidding number not found; using PNCP control number as reference only", {
+      opportunityId: opportunity.id,
+      pncpControlNumber: publicIdentity.pncpControlNumber
+    });
+  }
+  proposalLogger.info("[proposal-assistant] PNCP modality: " + (publicIdentity.publicBiddingType ?? publicIdentity.publicBiddingModality ?? "não identificada"), {
+    opportunityId: opportunity.id
+  });
+  proposalLogger.info("[proposal-assistant] PNCP control number: " + (publicIdentity.pncpControlNumber ?? "não informado"), {
+    opportunityId: opportunity.id
+  });
+
+  const normalizedPortalItems = await findNormalizedPncpItemsForAnalysis(opportunity.sourceReferences, opportunity.pncpControlNumber);
+  const isPncpOpportunity = Boolean(publicIdentity.pncpControlNumber ?? opportunity.pncpControlNumber);
   const sourceSelection =
     normalizedPortalItems.length > 0
       ? {
           sourceUsed: "PNCP estruturado" as const,
           items: normalizedPortalItems
         }
+      : isPncpOpportunity
+        ? {
+            sourceUsed: "nenhuma" as const,
+            items: []
+          }
       : opportunity.editalItems.length > 0
         ? {
             sourceUsed: "planilha/anexo estruturado" as const,
@@ -154,6 +186,14 @@ export async function getProposalWorkspace(userId: string, opportunityId: string
             sourceUsed: "fallback" as const,
             items: normalizeAssessmentItems(opportunity.opportunityAssessment?.itemsSnapshot)
           };
+  proposalLogger.info("[proposal-assistant] PNCP items found: " + normalizedPortalItems.length, {
+    opportunityId: opportunity.id
+  });
+  if (normalizedPortalItems.length > 0) {
+    proposalLogger.info("[proposal-assistant] Using PNCP structured items", {
+      opportunityId: opportunity.id
+    });
+  }
   const { items: sourceItems, diagnostics: itemImportDiagnostics } = validateProposalSourceItems({
     opportunityId: opportunity.id,
     sourceUsed: sourceSelection.sourceUsed,
@@ -164,8 +204,11 @@ export async function getProposalWorkspace(userId: string, opportunityId: string
   return { profile, opportunity, proposal: latestProposal, sourceItems, suggestions, itemImportDiagnostics };
 }
 
-async function findNormalizedPortalItemsForAnalysis(sourceReferences: Prisma.JsonValue | null | undefined): Promise<ProposalSourceItem[]> {
-  const control = extractPncpControlFromSourceReferences(sourceReferences);
+async function findNormalizedPncpItemsForAnalysis(
+  sourceReferences: Prisma.JsonValue | null | undefined,
+  pncpControlNumber?: string | null
+): Promise<ProposalSourceItem[]> {
+  const control = pncpControlNumber || extractPncpControlFromSourceReferences(sourceReferences);
   if (!control) {
     return [];
   }
@@ -173,7 +216,7 @@ async function findNormalizedPortalItemsForAnalysis(sourceReferences: Prisma.Jso
   const items = await prisma.radarOpportunityItem.findMany({
     where: {
       opportunityId: control,
-      source: "PORTAL"
+      source: { in: ["PNCP", "PORTAL"] }
     },
     orderBy: [{ itemNumber: "asc" }, { createdAt: "asc" }],
     take: 200
@@ -181,7 +224,7 @@ async function findNormalizedPortalItemsForAnalysis(sourceReferences: Prisma.Jso
 
   return items.map((item, index) => ({
     id: `radar:${item.id}`,
-    source: "portal",
+    source: "pncp",
     itemNumber: item.itemNumber ?? String(index + 1),
     description: item.description,
     unit: item.unit,
@@ -557,7 +600,6 @@ function validateProposalForGeneration(profile: ProposalProfile | null, input: P
     if (!item.description?.trim()) issues.items.push(`O item ${label} está sem descrição.`);
     if (!Number.isFinite(item.quantity) || item.quantity <= 0) issues.items.push(`O item ${label} está sem quantidade válida.`);
     if (!Number.isFinite(item.unitPrice) || item.unitPrice <= 0) issues.items.push(`O item ${label} está sem preço unitário.`);
-    if (!item.isService && !item.brand?.trim()) issues.items.push(`O item ${label} precisa de marca.`);
   });
 
   if (!input.validity?.trim()) issues.conditions.push("Informe a validade da proposta.");
@@ -777,8 +819,8 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
 
   section("Dados da licitação");
   const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
-  line("Edital/Pregão", proposal.biddingIdentityLabel || formatPublicBiddingDisplay(publicIdentity), { bold: true });
-  line("Modalidade", proposal.biddingModality || publicIdentity.modality);
+  line("Licitação", proposal.biddingIdentityLabel || formatPublicBiddingDisplay(publicIdentity), { bold: true });
+  line("Modalidade", proposal.biddingModality || publicIdentity.publicBiddingType || publicIdentity.publicBiddingModality);
   line("Órgão comprador", opportunity.agency);
   line("Unidade compradora", proposal.buyingUnit);
   line("Local", proposal.location);

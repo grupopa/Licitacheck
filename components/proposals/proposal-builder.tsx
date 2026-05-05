@@ -140,6 +140,19 @@ type Workspace = {
     agency: string;
     editalNumber: string;
     sessionDate: string;
+    publicBiddingLabel?: string | null;
+    publicBiddingModality?: string | null;
+    publicBiddingType?: string | null;
+    pncpControlNumber?: string | null;
+    pncpVisibleTitle?: string | null;
+    pncpEstimatedValue?: number | string | null;
+    pncpProposalStartAt?: string | null;
+    pncpProposalEndAt?: string | null;
+    pncpDisputeMode?: string | null;
+    pncpPriceRegistration?: boolean | null;
+    pncpBuyerName?: string | null;
+    pncpBuyerUnit?: string | null;
+    pncpLocation?: string | null;
     sourceReferences?: unknown;
     opportunityAssessment?: { procurementObject?: string | null } | null;
   };
@@ -256,16 +269,16 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   const [conditions, setConditions] = useState<Conditions>({
     template: "COMPLETE",
     proposalDate: initialData.proposal?.proposalDate?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
-    biddingIdentityLabel: initialData.proposal?.biddingIdentityLabel ?? initialData.opportunity.editalNumber ?? "Não identificado",
-    biddingModality: initialData.proposal?.biddingModality ?? "",
-    buyingUnit: initialData.proposal?.buyingUnit ?? "",
-    location: initialData.proposal?.location ?? "",
-    pncpControlNumber: initialData.proposal?.pncpControlNumber ?? "",
+    biddingIdentityLabel: initialData.proposal?.biddingIdentityLabel ?? initialData.opportunity.publicBiddingLabel ?? initialData.opportunity.editalNumber ?? "Número público da licitação não identificado",
+    biddingModality: initialData.proposal?.biddingModality ?? initialData.opportunity.publicBiddingType ?? initialData.opportunity.publicBiddingModality ?? "",
+    buyingUnit: initialData.proposal?.buyingUnit ?? initialData.opportunity.pncpBuyerUnit ?? "",
+    location: initialData.proposal?.location ?? initialData.opportunity.pncpLocation ?? "",
+    pncpControlNumber: initialData.proposal?.pncpControlNumber ?? initialData.opportunity.pncpControlNumber ?? "",
     administrativeProcess: initialData.proposal?.administrativeProcess ?? "",
-    proposalDeadline: initialData.proposal?.proposalDeadline?.slice(0, 16) ?? "",
-    disputeMode: initialData.proposal?.disputeMode ?? "",
-    priceRegistration: booleanToDraft(initialData.proposal?.priceRegistration),
-    estimatedValue: initialData.proposal?.estimatedValue ? formatCurrencyInput(initialData.proposal.estimatedValue) : "",
+    proposalDeadline: initialData.proposal?.proposalDeadline?.slice(0, 16) ?? initialData.opportunity.pncpProposalEndAt?.slice(0, 16) ?? "",
+    disputeMode: initialData.proposal?.disputeMode ?? initialData.opportunity.pncpDisputeMode ?? "",
+    priceRegistration: booleanToDraft(initialData.proposal?.priceRegistration ?? initialData.opportunity.pncpPriceRegistration),
+    estimatedValue: initialData.proposal?.estimatedValue ? formatCurrencyInput(initialData.proposal.estimatedValue) : initialData.opportunity.pncpEstimatedValue ? formatCurrencyInput(Number(initialData.opportunity.pncpEstimatedValue) * 100) : "",
     freight: initialData.proposal?.freight ?? "",
     deliveryLocation: initialData.proposal?.deliveryLocation ?? "",
     contractContact: initialData.proposal?.contractContact ?? "",
@@ -417,12 +430,13 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
           ))}
         </nav>
 
+        <PncpStatusNotice workspace={initialData} />
         {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-200">{message}</div> : null}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
             {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} /> : null}
-            {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} /> : null}
+            {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} onMessage={setMessage} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
             {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} /> : null}
@@ -441,6 +455,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
 
 function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
   const displaySessionDate = resolveOpportunityDisplaySessionDate(opportunity);
+  const biddingLabel = opportunity.publicBiddingLabel ?? opportunity.editalNumber ?? "Número público da licitação não identificado";
 
   return (
     <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -451,8 +466,9 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
-          {opportunity.agency} | Edital/Pregão: {opportunity.editalNumber || "Não identificado"} | Sessão {displaySessionDate}
+          {opportunity.pncpBuyerName ?? opportunity.agency} | {biddingLabel} | Sessão {displaySessionDate}
         </p>
+        {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-slate-500">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
@@ -525,7 +541,7 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
   );
 }
 
-function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalCompatibilityMode, onChange }: { items: ProposalItem[]; sourceItems: SourceItem[]; importDiagnostics?: Workspace["itemImportDiagnostics"]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void }) {
+function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalCompatibilityMode, onChange, onMessage }: { items: ProposalItem[]; sourceItems: SourceItem[]; importDiagnostics?: Workspace["itemImportDiagnostics"]; suggestions: Suggestion[]; editalCompatibilityMode: boolean; onChange: (items: ProposalItem[]) => void; onMessage: (message: string | null) => void }) {
   const updateItem = (index: number, patch: Partial<ProposalItem>) => {
     onChange(items.map((item, itemIndex) => {
       if (itemIndex !== index) return item;
@@ -544,9 +560,13 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
           {sourceItems.length > 0 ? (
             <Button type="button" onClick={() => onChange(buildItemsFromSourceItems(sourceItems))} className="rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-100 hover:bg-blue-500/20">
               <FileText className="mr-2 h-4 w-4" />
-              {sourceItems.some((item) => item.source === "portal") ? "Usar itens do portal" : "Usar itens estruturados"}
+              Usar itens do PNCP
             </Button>
           ) : null}
+          <Button type="button" onClick={() => onMessage("Não foi possível identificar uma tabela de itens nos anexos. Os itens do PNCP ou preenchidos manualmente foram mantidos.")} className="rounded-xl border border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+            <Upload className="mr-2 h-4 w-4" />
+            Tentar importar itens dos anexos
+          </Button>
           <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
             <Plus className="mr-2 h-4 w-4" />
             Adicionar item
@@ -565,7 +585,7 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
       ) : null}
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
-          {sourceItems.length > 0 ? "Itens estruturados encontrados. Clique em Usar itens estruturados para preencher a proposta." : importDiagnostics?.message ?? "Nenhum item estruturado foi encontrado. Adicione manualmente os itens da proposta."}
+          {sourceItems.length > 0 ? "Itens estruturados do PNCP encontrados. Clique em Usar itens do PNCP para preencher a proposta." : importDiagnostics?.message ?? "Nenhum item estruturado foi encontrado no PNCP. Adicione manualmente os itens da proposta."}
         </div>
       ) : null}
       {items.map((item, index) => {
@@ -682,7 +702,7 @@ function ConditionsStep(props: {
             <p className="mt-1 text-sm font-semibold text-white">Completo/Padrão Licitação</p>
           </div>
           <Field label="Data da proposta" value={props.conditions.proposalDate} onChange={(value) => setField("proposalDate", value)} />
-          <Field label="Edital/Pregão" value={props.conditions.biddingIdentityLabel} onChange={(value) => setField("biddingIdentityLabel", value)} />
+          <Field label="Licitação" value={props.conditions.biddingIdentityLabel} onChange={(value) => setField("biddingIdentityLabel", value)} />
           <Field label="Modalidade" value={props.conditions.biddingModality} onChange={(value) => setField("biddingModality", value)} />
           <Field label="Validade" value={props.conditions.validity} onChange={(value) => setField("validity", value)} />
           <Field label="Prazo de entrega" value={props.conditions.deliveryDeadline} onChange={(value) => setField("deliveryDeadline", value)} />
@@ -742,7 +762,7 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
             </div>
           </div>
           <h1 className="mt-6 text-xl font-bold">Proposta comercial</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-700">Edital/Pregão: {props.opportunity.editalNumber || "Não identificado"} | {props.opportunity.agency}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-700">{props.conditions.biddingIdentityLabel || props.opportunity.publicBiddingLabel || "Número público não identificado"} | {props.opportunity.pncpBuyerName ?? props.opportunity.agency}</p>
           <p className="mt-2 text-sm leading-6 text-slate-700">{props.opportunityObject}</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
@@ -879,6 +899,22 @@ function Field({ label, value, onChange, wide = false, textarea = false, disable
   );
 }
 
+function PncpStatusNotice({ workspace }: { workspace: Workspace }) {
+  const hasPncpItems = workspace.sourceItems.some((item) => item.source === "pncp" || item.source === "portal");
+  const modality = workspace.opportunity.publicBiddingType ?? workspace.opportunity.publicBiddingModality;
+  return (
+    <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm leading-6 text-blue-50">
+      {hasPncpItems
+        ? "Itens e dados da licitação carregados automaticamente do PNCP. Revise os valores ofertados, marca e modelo antes de gerar a proposta."
+        : "Não encontramos itens estruturados no PNCP para esta contratação. Você pode preencher manualmente ou tentar importar dos anexos."}
+      {!workspace.opportunity.publicBiddingLabel ? (
+        <span className="block text-blue-100/80">Número público da licitação não identificado. O ID PNCP foi mantido como referência.</span>
+      ) : null}
+      {modality ? <span className="block text-blue-100/80">Modalidade identificada: {modality}</span> : null}
+    </div>
+  );
+}
+
 function TriStateField({ label, value, onChange }: { label: string; value: "sim" | "nao" | ""; onChange: (value: string) => void }) {
   return (
     <label className="block">
@@ -949,7 +985,7 @@ function buildItemsFromSourceItems(sourceItems: SourceItem[]): ProposalItem[] {
     unit: item.unit ?? "UN",
     quantity: item.quantity ?? 1,
     brand: "",
-    model: item.catser ? "Serviço" : "",
+    model: "",
     unitPrice: item.referenceUnitPriceCents ?? 0,
     totalPrice: item.referenceTotalPriceCents ?? computeTotal(item.quantity ?? 1, item.referenceUnitPriceCents ?? 0),
     technicalNotes: "",
@@ -1003,7 +1039,6 @@ function validateProposal({ profile, items, conditions, totalValue }: { profile:
     if (!item.description?.trim() && !item.originalDescription?.trim()) groups.items.push(`O item ${label} está sem descrição.`);
     if (item.quantity <= 0) groups.items.push(`O item ${label} está sem quantidade válida.`);
     if (item.unitPrice <= 0) groups.items.push(`O item ${label} está sem preço unitário.`);
-    if (!item.isService && !item.brand?.trim()) groups.items.push(`O item ${label} precisa de marca.`);
   });
   if (!conditions.validity.trim()) groups.conditions.push("Informe a validade da proposta.");
   if (!conditions.deliveryDeadline.trim()) groups.conditions.push("Informe o prazo de entrega.");

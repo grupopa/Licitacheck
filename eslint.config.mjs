@@ -4,6 +4,7 @@ const config = [
   {
     ignores: [
       ".next/**",
+      ".kilo/**",
       ".repo-research/**",
       "Licitacheck/**",
       "Licitacheck_Monitor/**",

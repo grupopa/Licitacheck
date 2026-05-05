@@ -1,0 +1,13 @@
+ALTER TABLE "RadarOpportunityIndex"
+  ADD COLUMN IF NOT EXISTS "publicBiddingType" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpBuyerName" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpBuyerUnit" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpLocation" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpRawData" JSONB;
+
+ALTER TABLE "Analysis"
+  ADD COLUMN IF NOT EXISTS "publicBiddingType" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpBuyerName" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpBuyerUnit" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpLocation" TEXT,
+  ADD COLUMN IF NOT EXISTS "pncpRawData" JSONB;

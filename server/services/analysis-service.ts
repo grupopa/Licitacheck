@@ -577,6 +577,7 @@ export async function createAnalysis(
     publicBiddingNumber?: string | null;
     publicBiddingYear?: string | null;
     publicBiddingModality?: string | null;
+    publicBiddingType?: string | null;
     publicBiddingIdentitySource?: string | null;
     publicBiddingIdentityConfidence?: string | null;
     pncpControlNumber?: string | null;
@@ -586,6 +587,10 @@ export async function createAnalysis(
     pncpProposalEndAt?: string | Date | null;
     pncpDisputeMode?: string | null;
     pncpPriceRegistration?: boolean | null;
+    pncpBuyerName?: string | null;
+    pncpBuyerUnit?: string | null;
+    pncpLocation?: string | null;
+    pncpRawData?: Prisma.InputJsonValue | null;
     sessionDate: string;
     competitorCnpj?: string;
     notes?: string;
@@ -641,6 +646,7 @@ export async function createAnalysis(
       publicBiddingNumber: input.publicBiddingNumber,
       publicBiddingYear: input.publicBiddingYear,
       publicBiddingModality: input.publicBiddingModality,
+      publicBiddingType: input.publicBiddingType,
       publicBiddingIdentitySource: input.publicBiddingIdentitySource,
       publicBiddingIdentityConfidence: input.publicBiddingIdentityConfidence,
       pncpControlNumber: input.pncpControlNumber,
@@ -650,6 +656,10 @@ export async function createAnalysis(
       pncpProposalEndAt: input.pncpProposalEndAt ? new Date(input.pncpProposalEndAt) : undefined,
       pncpDisputeMode: input.pncpDisputeMode,
       pncpPriceRegistration: input.pncpPriceRegistration,
+      pncpBuyerName: input.pncpBuyerName,
+      pncpBuyerUnit: input.pncpBuyerUnit,
+      pncpLocation: input.pncpLocation,
+      pncpRawData: input.pncpRawData ?? undefined,
       sessionDate: new Date(input.sessionDate),
       opportunityPipelineStage:
         kind === "OPPORTUNITY_SCOUT" ? "NOVA_OPORTUNIDADE" : undefined,
@@ -806,11 +816,12 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
       kind: "OPPORTUNITY_SCOUT",
       caseName: metadata.caseName,
       agency: metadata.agency,
-      editalNumber: publicIdentity.publicLabel ?? metadata.editalNumber,
-      publicBiddingLabel: publicIdentity.publicLabel,
-      publicBiddingNumber: publicIdentity.publicNumber,
-      publicBiddingYear: publicIdentity.publicYear,
-      publicBiddingModality: publicIdentity.modality,
+      editalNumber: publicIdentity.publicBiddingLabel ?? metadata.editalNumber,
+      publicBiddingLabel: publicIdentity.publicBiddingLabel,
+      publicBiddingNumber: publicIdentity.publicBiddingNumber,
+      publicBiddingYear: publicIdentity.publicBiddingYear,
+      publicBiddingModality: publicIdentity.publicBiddingModality,
+      publicBiddingType: publicIdentity.publicBiddingType,
       publicBiddingIdentitySource: publicIdentity.source,
       publicBiddingIdentityConfidence: publicIdentity.confidence,
       pncpControlNumber: publicIdentity.pncpControlNumber,
@@ -2869,16 +2880,17 @@ async function applyFrozenParsedMetadata(input: {
     const publicIdentity = resolvePublicBiddingIdentity({
       title: editalNumber
     });
-    const displayNumber = publicIdentity.publicLabel ?? editalNumber;
+    const displayNumber = publicIdentity.publicBiddingLabel ?? editalNumber;
 
     if (displayNumber !== input.analysis.editalNumber) {
       data.editalNumber = displayNumber;
     }
 
-    data.publicBiddingLabel = publicIdentity.publicLabel;
-    data.publicBiddingNumber = publicIdentity.publicNumber;
-    data.publicBiddingYear = publicIdentity.publicYear;
-    data.publicBiddingModality = publicIdentity.modality;
+    data.publicBiddingLabel = publicIdentity.publicBiddingLabel;
+    data.publicBiddingNumber = publicIdentity.publicBiddingNumber;
+    data.publicBiddingYear = publicIdentity.publicBiddingYear;
+    data.publicBiddingModality = publicIdentity.publicBiddingModality;
+    data.publicBiddingType = publicIdentity.publicBiddingType;
     data.publicBiddingIdentitySource = publicIdentity.source;
     data.publicBiddingIdentityConfidence = publicIdentity.confidence;
   }

@@ -3,67 +3,87 @@ import { describe, expect, it } from "vitest";
 import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 
 describe("resolvePublicBiddingIdentity", () => {
-  it("extracts public edital identity from PNCP title", () => {
+  it("uses PNCP title and never falls back to modalidadeId as the public number", () => {
     const identity = resolvePublicBiddingIdentity({
       pncpVisibleTitle: "Edital nº 157/2026",
+      modalidadeId: 68,
+      modalidadeNome: "Pregão Eletrônico",
       numeroControlePNCP: "83021808000182-1-000180/2026"
     });
 
-    expect(identity.publicLabel).toBe("Edital nº 157/2026");
-    expect(identity.publicNumber).toBe("157");
-    expect(identity.publicYear).toBe("2026");
-    expect(identity.confidence).toBe("high");
+    expect(identity.publicBiddingLabel).toBe("Pregão Eletrônico nº 157/2026");
+    expect(identity.publicBiddingNumber).toBe("157");
+    expect(identity.publicBiddingYear).toBe("2026");
+    expect(identity.publicBiddingType).toBe("Pregão Eletrônico");
+    expect(identity.publicBiddingLabel).not.toBe("68");
     expect(identity.source).toBe("pncp_title");
   });
 
-  it("extracts pregao eletronico with number and year", () => {
+  it("normalizes modalidade Pregão Eletrônico", () => {
     const identity = resolvePublicBiddingIdentity({
-      pncpVisibleTitle: "PREGÃO ELETRÔNICO Nº 157/2026"
+      modalidadeNome: "Pregão Eletrônico"
     });
 
-    expect(identity.publicLabel).toBe("Pregão Eletrônico nº 157/2026");
-    expect(identity.publicNumber).toBe("157");
-    expect(identity.publicYear).toBe("2026");
+    expect(identity.publicBiddingType).toBe("Pregão Eletrônico");
   });
 
-  it("does not promote MOD. 68 as edital number", () => {
+  it("normalizes Dispensa with electronic procedure as Dispensa Eletrônica", () => {
     const identity = resolvePublicBiddingIdentity({
+      modalidadeNome: "Dispensa de Licitação",
+      modoDisputaNome: "Eletrônico"
+    });
+
+    expect(identity.publicBiddingModality).toBe("Dispensa");
+    expect(identity.publicBiddingType).toBe("Dispensa Eletrônica");
+  });
+
+  it("does not promote MOD. 68 as edital number and accepts DISP. 030 only when classified as dispensa", () => {
+    const unclassified = resolvePublicBiddingIdentity({
       objectText: "DISP. 030 - MOD. 68 - CONTRATAÇÃO DE LICENÇA DO SOFTWARE CANVA"
     });
+    expect(unclassified.publicBiddingLabel).toBeNull();
+    expect(unclassified.rawCandidates.some((candidate) => candidate.value.includes("030"))).toBe(true);
+    expect(unclassified.rawCandidates.some((candidate) => candidate.value.includes("68"))).toBe(false);
 
-    expect(identity.publicLabel).toBeNull();
-    expect(identity.rawCandidates.some((candidate) => candidate.value.includes("030"))).toBe(true);
-    expect(identity.rawCandidates.some((candidate) => candidate.value.includes("68"))).toBe(false);
+    const classified = resolvePublicBiddingIdentity({
+      objectText: "DISP. 030 - MOD. 68 - CONTRATAÇÃO DE LICENÇA DO SOFTWARE CANVA",
+      modalidadeNome: "Dispensa"
+    });
+    expect(classified.publicBiddingLabel).toBe("Dispensa nº 030");
+    expect(classified.publicBiddingLabel).not.toContain("68");
   });
 
-  it("never uses modalidadeId as edital number", () => {
+  it("never uses modalidadeId as bidding number", () => {
     const identity = resolvePublicBiddingIdentity({
       modalidadeId: 68,
       modalidadeNome: "Pregão Eletrônico",
       anoCompra: 2026
     });
 
-    expect(identity.publicLabel).toBeNull();
-    expect(identity.publicNumber).toBeNull();
+    expect(identity.publicBiddingNumber).toBeNull();
+    expect(identity.publicBiddingLabel).toBeNull();
   });
 
-  it("stores numeroControlePNCP separately from public number", () => {
+  it("stores numeroControlePNCP only as PNCP control number", () => {
     const identity = resolvePublicBiddingIdentity({
       numeroControlePNCP: "83021808000182-1-000180/2026"
     });
 
     expect(identity.pncpControlNumber).toBe("83021808000182-1-000180/2026");
-    expect(identity.publicNumber).toBeNull();
-    expect(identity.publicLabel).toBeNull();
+    expect(identity.publicBiddingNumber).toBeNull();
+    expect(identity.publicBiddingLabel).toBeNull();
   });
 
-  it("keeps PNCP control when public number is absent", () => {
+  it("uses structured numeroCompra and anoCompra from PNCP as a high-confidence public number", () => {
     const identity = resolvePublicBiddingIdentity({
-      objectText: "Contratação de licenças de software sem número público no objeto.",
-      numeroControlePNCP: "83021808000182-1-000180/2026"
+      modalidadeNome: "Concorrência - Eletrônica",
+      numeroCompra: "012",
+      anoCompra: 2026
     });
 
-    expect(identity.publicLabel).toBeNull();
-    expect(identity.pncpControlNumber).toBe("83021808000182-1-000180/2026");
+    expect(identity.publicBiddingLabel).toBe("Concorrência Eletrônica nº 012/2026");
+    expect(identity.publicBiddingType).toBe("Concorrência Eletrônica");
+    expect(identity.source).toBe("pncp_structured_data");
+    expect(identity.confidence).toBe("high");
   });
 });

@@ -34,6 +34,7 @@ type RadarOpportunity = {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;
@@ -268,6 +269,7 @@ export function RadarOpportunityDetailPage() {
             publicBiddingNumber: detail.publicBiddingNumber,
             publicBiddingYear: detail.publicBiddingYear,
             publicBiddingModality: detail.publicBiddingModality,
+            publicBiddingType: detail.publicBiddingType,
             publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
             publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
             pncpControlNumber: detail.pncpControlNumber,
@@ -572,7 +574,7 @@ export function RadarOpportunityDetailPage() {
                 />
                 <div className="grid gap-3">
                   <MiniMeta icon={Gavel} label="Órgão" value={item.agency} />
-                  <MiniMeta icon={FileText} label="Edital/Pregão" value={formatRadarEditalTitle(item)} />
+                  <MiniMeta icon={FileText} label="Licitação" value={formatRadarEditalTitle(item)} />
                   <MiniMeta icon={FileText} label="ID PNCP" value={item.pncpControlNumber ?? item.numeroControlePncp} />
                   <MiniMeta icon={MapPin} label="Local" value={formatLocation(item.city, item.uf)} />
                   <MiniMeta icon={DollarSign} label="Valor estimado" value={formatCurrency(item.estimatedValue)} highlight />
@@ -1188,7 +1190,7 @@ function formatRadarEditalTitle(item: {
   numeroControlePncp: string;
   publicBiddingLabel?: string | null;
 }) {
-  return item.publicBiddingLabel ?? "Edital/Pregão não identificado";
+  return item.publicBiddingLabel ?? "Número público não identificado";
 }
 
 function resolveDetailImportStepIndex(stage: DetailImportStage) {
