@@ -39,6 +39,7 @@ type PageHeaderMeta = {
 };
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
+  if (pathname === "/home") return { title: "Início" };
   if (pathname === "/dashboard") return {};
   if (pathname === "/radar") {
     return {};

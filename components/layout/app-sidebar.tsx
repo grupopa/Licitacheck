@@ -12,6 +12,7 @@ import {
   FileSearch,
   FileText,
   Gavel,
+  Home,
   LayoutDashboard,
   Lightbulb,
   Map,
@@ -72,6 +73,12 @@ export const AppSidebar = memo(function AppSidebar({
 
   const primaryItems = useMemo<NavItem[]>(() => {
     const items = ([
+      {
+        href: "/home",
+        label: "Início",
+        icon: Home,
+        match: (value: string) => value === "/home"
+      },
       {
         href: "/dashboard",
         label: "Dashboard",
