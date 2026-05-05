@@ -21,7 +21,23 @@ export type UploadedDocumentWithoutText = Omit<UploadedDocument, "extractedText"
   extractedText?: string | null;
 };
 
-export type AnalysisDetail = Analysis & {
+type AnalysisPublicBiddingFields =
+  | "publicBiddingLabel"
+  | "publicBiddingNumber"
+  | "publicBiddingYear"
+  | "publicBiddingModality"
+  | "publicBiddingIdentitySource"
+  | "publicBiddingIdentityConfidence"
+  | "pncpControlNumber"
+  | "pncpVisibleTitle"
+  | "pncpEstimatedValue"
+  | "pncpProposalStartAt"
+  | "pncpProposalEndAt"
+  | "pncpDisputeMode"
+  | "pncpPriceRegistration";
+
+export type AnalysisDetail = Omit<Analysis, AnalysisPublicBiddingFields> &
+  Partial<Pick<Analysis, AnalysisPublicBiddingFields>> & {
   companyCheck: CompanyCheck | null;
   opportunityAssessment: OpportunityAssessment | null;
   publicSourceChecks: PublicSourceCheck[];

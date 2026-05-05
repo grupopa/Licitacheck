@@ -3,6 +3,10 @@ import type { Prisma } from "@prisma/client";
 
 import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
 import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireFastCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -51,6 +55,13 @@ const opportunityIntelligenceSelect = {
   caseName: true,
   agency: true,
   editalNumber: true,
+  publicBiddingLabel: true,
+  publicBiddingNumber: true,
+  publicBiddingYear: true,
+  publicBiddingModality: true,
+  publicBiddingIdentitySource: true,
+  publicBiddingIdentityConfidence: true,
+  pncpControlNumber: true,
   sessionDate: true,
   competitorCnpj: true,
   notes: true,
@@ -275,6 +286,12 @@ function buildIntelligenceResponse(
     };
   }
 
+  const sourceReferences = readSourceReferences(analysis.sourceReferences);
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis({
+    ...analysis,
+    sourceReferences
+  });
+
   return {
     ok: true,
     status,
@@ -283,11 +300,18 @@ function buildIntelligenceResponse(
       kind: analysis.kind,
       caseName: analysis.caseName,
       agency: analysis.agency,
-      editalNumber: analysis.editalNumber,
+      editalNumber: formatPublicBiddingDisplay(publicIdentity),
+      publicBiddingLabel: publicIdentity.publicLabel,
+      publicBiddingNumber: publicIdentity.publicNumber,
+      publicBiddingYear: publicIdentity.publicYear,
+      publicBiddingModality: publicIdentity.modality,
+      publicBiddingIdentitySource: publicIdentity.source,
+      publicBiddingIdentityConfidence: publicIdentity.confidence,
+      pncpControlNumber: publicIdentity.pncpControlNumber,
       sessionDate: analysis.sessionDate.toISOString(),
       competitorCnpj: analysis.competitorCnpj,
       notes: analysis.notes,
-      sourceReferences: readSourceReferences(analysis.sourceReferences),
+      sourceReferences,
       status: analysis.status,
       overallRisk: analysis.overallRisk,
       companyCheck: null,

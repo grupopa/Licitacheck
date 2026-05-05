@@ -104,7 +104,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow label="Caso" value={analysis.caseName} />
               <InfoRow label="Orgao" value={analysis.agency} />
-              <InfoRow label="Edital" value={analysis.editalNumber} />
+              <InfoRow label="Edital/Pregão" value={analysis.editalNumber} />
+              {analysis.pncpControlNumber ? (
+                <InfoRow label="ID PNCP" value={analysis.pncpControlNumber} />
+              ) : null}
               <InfoRow label="Sessao" value={sessionFieldValue()} />
               {isOpportunity ? (
                 <>

@@ -2,6 +2,10 @@ import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportu
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
@@ -15,10 +19,13 @@ export default async function OpportunitiesPage() {
     return <DatabaseUnavailableState />;
   }
 
-  const boardItems = analyses.map((analysis) => ({
+  const boardItems = analyses.map((analysis) => {
+    const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
+
+    return {
     id: analysis.id,
     caseName: analysis.caseName,
-    editalNumber: analysis.editalNumber,
+    editalNumber: formatPublicBiddingDisplay(publicIdentity),
     agency: analysis.agency,
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     sessionDate: analysis.sessionDate.toISOString(),
@@ -33,7 +40,8 @@ export default async function OpportunitiesPage() {
       executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
     },
     isProcessing: !analysis.opportunityAssessment
-  }));
+    };
+  });
 
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">

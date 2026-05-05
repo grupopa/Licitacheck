@@ -26,6 +26,10 @@ import {
 import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
+import {
+  resolvePublicBiddingIdentity,
+  type PublicBiddingIdentity
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import {
@@ -301,6 +305,7 @@ type PncpPurchaseDetail = {
   numeroCompra?: string;
   processo?: string;
   objetoCompra?: string;
+  modalidadeId?: number;
   modoDisputaNome?: string;
   modalidadeNome?: string;
   valorTotalEstimado?: number | null;
@@ -310,6 +315,9 @@ type PncpPurchaseDetail = {
   situacaoCompraNome?: string;
   linkSistemaOrigem?: string | null;
   linkProcessoEletronico?: string | null;
+  registroPreco?: boolean | string | null;
+  tipoInstrumentoConvocatorioNome?: string | null;
+  tipoInstrumentoConvocatorioCodigo?: string | number | null;
   orgaoEntidade?: {
     cnpj?: string;
     razaoSocial?: string;
@@ -377,6 +385,14 @@ export type RadarOpportunity = {
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
+  pncpVisibleTitle: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -1371,6 +1387,8 @@ function mapPncpItemToRadarIndexRecord(
   const situacaoCompraNome = sanitizeShortText(item.situacaoCompraNome ?? null, 120);
   const cnpjDigits = normalizeCnpj(String(item.orgaoEntidade?.cnpj ?? ""));
   const codigoUnidade = sanitizeShortText(item.unidadeOrgao?.codigoUnidade ?? null, 40);
+  const publicIdentity = resolvePublicIdentityFromPncpItem(item);
+  const publicIdentityData = mapIdentityToRadarPersistence(publicIdentity);
   const queryText = [
     item.numeroControlePNCP,
     item.numeroCompra,
@@ -1390,6 +1408,15 @@ function mapPncpItemToRadarIndexRecord(
       anoCompra: Number.isFinite(item.anoCompra) ? item.anoCompra : null,
       sequencialCompra: Number.isFinite(item.sequencialCompra) ? item.sequencialCompra : null,
       procurementNumber: sanitizeShortText(item.numeroCompra ?? null, 120),
+      ...publicIdentityData,
+      pncpEstimatedValue:
+        typeof item.valorTotalEstimado === "number" && Number.isFinite(item.valorTotalEstimado)
+          ? item.valorTotalEstimado
+          : null,
+      pncpProposalStartAt: parsePncpDateTime(item.dataAberturaProposta),
+      pncpProposalEndAt: parsePncpDateTime(item.dataEncerramentoProposta),
+      pncpDisputeMode: sanitizeShortText(item.modoDisputaNome ?? null, 80),
+      pncpPriceRegistration: null,
       processo: sanitizeShortText(item.processo ?? null, 120),
       source: "PNCP" as const,
       confidence: "HIGH" as const,
@@ -1615,11 +1642,77 @@ function sanitizeLongText(value: string | null, maxLength: number) {
   return compact.slice(0, maxLength);
 }
 
+function normalizePncpPriceRegistration(value: unknown) {
+  if (typeof value === "boolean") return value;
+  if (typeof value !== "string") return null;
+
+  const normalized = normalizeSearchText(value);
+  if (normalized === "sim" || normalized === "true") return true;
+  if (normalized === "nao" || normalized === "não" || normalized === "false") return false;
+  return null;
+}
+
+function mapIdentityToRadarPersistence(identity: PublicBiddingIdentity) {
+  return {
+    publicBiddingLabel: identity.publicLabel,
+    publicBiddingNumber: identity.publicNumber,
+    publicBiddingYear: identity.publicYear,
+    publicBiddingModality: identity.modality,
+    publicBiddingIdentitySource: identity.source,
+    publicBiddingIdentityConfidence: identity.confidence,
+    pncpControlNumber: identity.pncpControlNumber
+  };
+}
+
+function resolvePublicIdentityFromPncpItem(item: PncpSearchItem) {
+  return resolvePublicBiddingIdentity({
+    pncpApiData: item as unknown as Record<string, unknown>,
+    objectText: item.objetoCompra,
+    modalidadeNome: item.modalidadeNome,
+    modalidadeId: item.modalidadeId,
+    numeroCompra: item.numeroCompra,
+    anoCompra: item.anoCompra,
+    sequencialCompra: item.sequencialCompra,
+    numeroControlePNCP: item.numeroControlePNCP
+  });
+}
+
+function resolvePublicIdentityFromPurchaseDetail(
+  detail: PncpPurchaseDetail,
+  options?: {
+    pncpVisibleTitle?: string | null;
+    pncpHtml?: string | null;
+  }
+) {
+  return resolvePublicBiddingIdentity({
+    pncpApiData: detail as unknown as Record<string, unknown>,
+    pncpVisibleTitle: options?.pncpVisibleTitle,
+    pncpHtml: options?.pncpHtml,
+    objectText: detail.objetoCompra,
+    modalidadeNome: detail.modalidadeNome,
+    modalidadeId: detail.modalidadeId,
+    numeroCompra: detail.numeroCompra,
+    anoCompra: detail.anoCompra,
+    sequencialCompra: detail.sequencialCompra,
+    numeroControlePNCP: detail.numeroControlePNCP,
+    tipoInstrumentoConvocatorioNome: detail.tipoInstrumentoConvocatorioNome,
+    tipoInstrumentoConvocatorioCodigo: detail.tipoInstrumentoConvocatorioCodigo
+  });
+}
+
 function mapIndexedOpportunityToRadarCard(item: {
   numeroControlePncp: string;
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
+  pncpVisibleTitle: string | null;
   processo: string | null;
   sourceUrl: string | null;
   sourceRawText: string | null;
@@ -1660,6 +1753,14 @@ function mapIndexedOpportunityToRadarCard(item: {
     source: item.source,
     confidence: item.confidence,
     procurementNumber: item.procurementNumber,
+    publicBiddingLabel: item.publicBiddingLabel,
+    publicBiddingNumber: item.publicBiddingNumber,
+    publicBiddingYear: item.publicBiddingYear,
+    publicBiddingModality: item.publicBiddingModality,
+    publicBiddingIdentitySource: item.publicBiddingIdentitySource,
+    publicBiddingIdentityConfidence: item.publicBiddingIdentityConfidence,
+    pncpControlNumber: item.pncpControlNumber ?? item.numeroControlePncp,
+    pncpVisibleTitle: item.pncpVisibleTitle,
     caseName: buildOpportunityCaseName({
       numeroControlePNCP: item.numeroControlePncp,
       numeroCompra: item.procurementNumber ?? undefined,
@@ -3318,12 +3419,17 @@ export async function importRadarOpportunity(input: {
     });
   }
 
+  const pncpPage = await fetchPncpVisibleTitle(buildPncpOpportunityUrl(control));
+  const publicIdentity = resolvePublicIdentityFromPurchaseDetail(detail, {
+    pncpVisibleTitle: pncpPage?.title ?? null,
+    pncpHtml: pncpPage?.html ?? null
+  });
   const caseName = buildOpportunityCaseName(detail);
   const agency =
     detail.orgaoEntidade?.razaoSocial ??
     detail.unidadeOrgao?.nomeUnidade ??
     "Órgão não informado";
-  const editalNumber = detail.numeroCompra || detail.processo || control;
+  const editalNumber = publicIdentity.publicLabel ?? "Não identificado";
   const sessionDateResolution = pickSessionDate(detail);
   const sessionDate = sessionDateResolution.value;
   const initialItems: PncpPurchaseItem[] = [];
@@ -3365,6 +3471,19 @@ export async function importRadarOpportunity(input: {
     caseName,
     agency,
     editalNumber,
+    publicBiddingLabel: publicIdentity.publicLabel,
+    publicBiddingNumber: publicIdentity.publicNumber,
+    publicBiddingYear: publicIdentity.publicYear,
+    publicBiddingModality: publicIdentity.modality,
+    publicBiddingIdentitySource: publicIdentity.source,
+    publicBiddingIdentityConfidence: publicIdentity.confidence,
+    pncpControlNumber: publicIdentity.pncpControlNumber ?? control,
+    pncpVisibleTitle: pncpPage?.title ?? null,
+    pncpEstimatedValue: detail.valorTotalEstimado ?? null,
+    pncpProposalStartAt: detail.dataAberturaProposta,
+    pncpProposalEndAt: detail.dataEncerramentoProposta,
+    pncpDisputeMode: detail.modoDisputaNome ?? null,
+    pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco),
     sessionDate,
     competitorCnpj: parsedControl.cnpj,
     notes:
@@ -3379,6 +3498,26 @@ export async function importRadarOpportunity(input: {
     files: initialFiles,
     items: initialItems,
     sessionDate
+  });
+
+  await prisma.radarOpportunityIndex.update({
+    where: {
+      numeroControlePncp: control
+    },
+    data: {
+      ...mapIdentityToRadarPersistence(publicIdentity),
+      pncpVisibleTitle: pncpPage?.title ?? undefined,
+      pncpEstimatedValue: detail.valorTotalEstimado ?? undefined,
+      pncpProposalStartAt: parsePncpDateTime(detail.dataAberturaProposta) ?? undefined,
+      pncpProposalEndAt: parsePncpDateTime(detail.dataEncerramentoProposta) ?? undefined,
+      pncpDisputeMode: detail.modoDisputaNome ?? undefined,
+      pncpPriceRegistration: normalizePncpPriceRegistration(detail.registroPreco) ?? undefined
+    }
+  }).catch((error) => {
+    radarLogger.warn("Failed to persist public bidding identity on radar index.", {
+      numeroControlePncp: control,
+      error
+    });
   });
 
   void primeRadarOpportunityInBackground({
@@ -4103,12 +4242,21 @@ function mapPurchaseDetailToRadarOpportunity(
       ? Math.trunc(Number(options?.objectSummaryLimit))
       : 420;
   const normalizedObjectSummary = normalizeTextOrNull(detail.objetoCompra) ?? "";
+  const publicIdentity = resolvePublicIdentityFromPurchaseDetail(detail);
 
   return {
     numeroControlePncp: controlNumber,
     source: "PNCP",
     confidence: "HIGH",
     procurementNumber: detail.numeroCompra ?? null,
+    publicBiddingLabel: publicIdentity.publicLabel,
+    publicBiddingNumber: publicIdentity.publicNumber,
+    publicBiddingYear: publicIdentity.publicYear,
+    publicBiddingModality: publicIdentity.modality,
+    publicBiddingIdentitySource: publicIdentity.source,
+    publicBiddingIdentityConfidence: publicIdentity.confidence,
+    pncpControlNumber: publicIdentity.pncpControlNumber ?? controlNumber,
+    pncpVisibleTitle: null,
     caseName: buildOpportunityCaseName({
       numeroControlePNCP: controlNumber,
       numeroCompra: detail.numeroCompra,
@@ -4881,11 +5029,21 @@ export async function getRadarOpportunityByControl(
 }
 
 function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
+  const publicIdentity = resolvePublicIdentityFromPncpItem(item);
+
   return {
     numeroControlePncp: item.numeroControlePNCP,
     source: "PNCP",
     confidence: "HIGH",
     procurementNumber: item.numeroCompra ?? null,
+    publicBiddingLabel: publicIdentity.publicLabel,
+    publicBiddingNumber: publicIdentity.publicNumber,
+    publicBiddingYear: publicIdentity.publicYear,
+    publicBiddingModality: publicIdentity.modality,
+    publicBiddingIdentitySource: publicIdentity.source,
+    publicBiddingIdentityConfidence: publicIdentity.confidence,
+    pncpControlNumber: publicIdentity.pncpControlNumber ?? item.numeroControlePNCP,
+    pncpVisibleTitle: null,
     caseName: buildOpportunityCaseName(item),
     agency:
       item.orgaoEntidade?.razaoSocial ?? item.unidadeOrgao?.nomeUnidade ?? "Órgão não informado",
@@ -5071,6 +5229,46 @@ function buildOpportunityCaseName(item: {
   }
 
   return `${base} - ${objectSnippet}`;
+}
+
+async function fetchPncpVisibleTitle(pageUrl: string) {
+  const safeUrl = normalizeSafeExternalUrl(pageUrl);
+  if (!safeUrl) return null;
+
+  try {
+    const response = await fetch(safeUrl, {
+      method: "GET",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000)
+    });
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const html = await response.text();
+    const h1 = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i)?.[1];
+    const title = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1];
+    const visible = stripHtmlToText(h1 ?? title ?? "").replace(/\s+/g, " ").trim();
+
+    if (!visible || /portal nacional de contrata/i.test(visible)) {
+      return {
+        title: null,
+        html
+      };
+    }
+
+    return {
+      title: visible.slice(0, 240),
+      html
+    };
+  } catch (error) {
+    radarLogger.warn("Failed to fetch PNCP public page title.", {
+      pageUrl: safeUrl,
+      error
+    });
+    return null;
+  }
 }
 
 function pickSessionDate(detail: PncpPurchaseDetail): {

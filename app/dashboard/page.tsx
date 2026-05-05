@@ -3,6 +3,10 @@ import type { OpportunityPipelineBoardItem } from "@/components/opportunities/op
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { createRouteMemoryCache, getSharedRouteCache, setSharedRouteCache } from "@/server/http/route-cache";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
@@ -35,10 +39,13 @@ export default async function DashboardPage() {
     });
   }
 
-  const boardItems: OpportunityPipelineBoardItem[] = analyses.map((a) => ({
+  const boardItems: OpportunityPipelineBoardItem[] = analyses.map((a) => {
+    const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(a);
+
+    return {
     id: a.id,
     caseName: a.caseName,
-    editalNumber: a.editalNumber ?? "",
+    editalNumber: formatPublicBiddingDisplay(publicIdentity),
     agency: a.agency ?? "",
     procurementObject: a.opportunityAssessment?.procurementObject ?? null,
     sessionDate: a.sessionDate.toISOString(),
@@ -54,7 +61,8 @@ export default async function DashboardPage() {
         }
       : null,
     isProcessing: !a.opportunityAssessment
-  }));
+    };
+  });
 
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">

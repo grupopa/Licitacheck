@@ -874,6 +874,19 @@ model RadarOpportunityIndex {
   anoCompra                   Int?
   sequencialCompra            Int?
   procurementNumber           String?
+  publicBiddingLabel          String?
+  publicBiddingNumber         String?
+  publicBiddingYear           String?
+  publicBiddingModality       String?
+  publicBiddingIdentitySource String?
+  publicBiddingIdentityConfidence String?
+  pncpControlNumber           String?
+  pncpVisibleTitle            String?
+  pncpEstimatedValue          Decimal?
+  pncpProposalStartAt         DateTime?
+  pncpProposalEndAt           DateTime?
+  pncpDisputeMode             String?
+  pncpPriceRegistration       Boolean?
   processo                    String?
   sourceUrl                   String?
   sourceRawText               String?
@@ -1012,6 +1025,19 @@ model Analysis {
   caseName                 String
   agency                   String
   editalNumber             String
+  publicBiddingLabel       String?
+  publicBiddingNumber      String?
+  publicBiddingYear        String?
+  publicBiddingModality    String?
+  publicBiddingIdentitySource String?
+  publicBiddingIdentityConfidence String?
+  pncpControlNumber        String?
+  pncpVisibleTitle         String?
+  pncpEstimatedValue       Decimal?
+  pncpProposalStartAt      DateTime?
+  pncpProposalEndAt        DateTime?
+  pncpDisputeMode          String?
+  pncpPriceRegistration    Boolean?
   sessionDate              DateTime
   opportunityPipelineStage OpportunityPipelineStage?
   opportunityRejectedAt    DateTime?
@@ -1065,7 +1091,18 @@ model ProposalProfile {
   phone                   String
   email                   String
   responsibleName         String
+  stateRegistration       String?
+  responsibleCpf          String?
+  responsibleRg           String?
+  responsibleRole         String?
   bankDetails             String?
+  bankName                String?
+  bankCode                String?
+  bankAgency              String?
+  bankAccount             String?
+  pixKey                  String?
+  simplesNational         Boolean?
+  icmsHighlight           Boolean?
   defaultValidity         String
   defaultDeliveryDeadline String
   defaultWarranty         String
@@ -1088,6 +1125,24 @@ model Proposal {
   baseProposalId   String?
   strategyNotes    String?
   editalCompatibilityMode Boolean @default(false)
+  template         String         @default("COMPLETE")
+  proposalDate     DateTime?
+  biddingIdentityLabel String?
+  biddingModality  String?
+  buyingUnit       String?
+  location         String?
+  pncpControlNumber String?
+  administrativeProcess String?
+  proposalDeadline DateTime?
+  disputeMode      String?
+  priceRegistration Boolean?
+  estimatedValue   Decimal?
+  freight          String?
+  deliveryLocation String?
+  contractContact  String?
+  customDeclarations Json?
+  simplesNational  Boolean?
+  icmsHighlight    Boolean?
   validity         String
   deliveryDeadline String
   warranty         String

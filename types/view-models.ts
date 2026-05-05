@@ -240,6 +240,13 @@ export type AnalysisDetailView = {
   caseName: string;
   agency: string;
   editalNumber: string;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
   sessionDate: string;
   competitorCnpj: string | null;
   notes: string | null;

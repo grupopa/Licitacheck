@@ -334,7 +334,7 @@ export function ToolProposalModel({
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>{selected.agency}</span>
             <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
-            <span>Edital {selected.editalNumber || "nao informado"}</span>
+            <span>Edital/Pregão: {selected.editalNumber || "Não identificado"}</span>
             <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
             <span>{formatDateLabel(selected.sessionDate)}</span>
           </div>
@@ -360,7 +360,7 @@ export function ToolProposalModel({
               onChange={(event) => updateDraft("proposalNumber", event.target.value)}
             />
           </Field>
-          <Field label="Edital">
+          <Field label="Edital/Pregão">
             <Input
               value={draft.editalNumber}
               onChange={(event) => updateDraft("editalNumber", event.target.value)}
@@ -815,7 +815,7 @@ function buildProposalText(input: {
     `Numero: ${draft.proposalNumber || "Nao informado"}`,
     `Status: ${statusLabel(draft.status)}`,
     `Orgao: ${draft.recipient || selected.agency}`,
-    `Edital: ${draft.editalNumber || selected.editalNumber || "Nao informado"}`,
+    `Edital/Pregão: ${draft.editalNumber || selected.editalNumber || "Não identificado"}`,
     `Processo: ${draft.processNumber || "Nao informado"}`,
     `Modalidade: ${draft.modality || "Nao informado"}`,
     `Sessao: ${formatDateLabel(selected.sessionDate)}`,

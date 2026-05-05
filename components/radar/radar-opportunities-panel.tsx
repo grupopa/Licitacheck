@@ -47,6 +47,14 @@ type RadarOpportunity = {
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
+  pncpVisibleTitle: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -119,6 +127,14 @@ function cacheRadarDetailSnapshot(item: RadarOpportunity) {
     source: item.source,
     confidence: item.confidence,
     procurementNumber: item.procurementNumber,
+    publicBiddingLabel: item.publicBiddingLabel,
+    publicBiddingNumber: item.publicBiddingNumber,
+    publicBiddingYear: item.publicBiddingYear,
+    publicBiddingModality: item.publicBiddingModality,
+    publicBiddingIdentitySource: item.publicBiddingIdentitySource,
+    publicBiddingIdentityConfidence: item.publicBiddingIdentityConfidence,
+    pncpControlNumber: item.pncpControlNumber,
+    pncpVisibleTitle: item.pncpVisibleTitle,
     caseName: item.caseName,
     agency: item.agency,
     uf: item.uf,
@@ -4476,60 +4492,7 @@ function formatRadarCardObject(item: {
 function formatRadarEditalReference(item: {
   procurementNumber: string | null;
   numeroControlePncp: string;
+  publicBiddingLabel?: string | null;
 }) {
-  const normalizedNumber = normalizeProcurementNumber(item.procurementNumber);
-  const yearFromControl = extractYearFromControl(item.numeroControlePncp);
-
-  if (normalizedNumber?.includes("/")) {
-    return `Edital ${normalizedNumber}`;
-  }
-
-  if (normalizedNumber && yearFromControl) {
-    return `Edital ${normalizedNumber}/${yearFromControl}`;
-  }
-
-  if (normalizedNumber) {
-    return `Edital ${normalizedNumber}`;
-  }
-
-  const sequencialFromControl = extractSequencialFromControl(item.numeroControlePncp);
-  if (sequencialFromControl && yearFromControl) {
-    return `Edital ${sequencialFromControl}/${yearFromControl}`;
-  }
-
-  return `Controle ${item.numeroControlePncp}`;
-}
-function normalizeProcurementNumber(value: string | null) {
-  if (!value) {
-    return null;
-  }
-
-  const trimmed = value.trim();
-  const withYear = trimmed.match(/(\d{1,8})\s*\/\s*(\d{4})/);
-
-  if (withYear?.[1] && withYear[2]) {
-    return `${Number(withYear[1])}/${withYear[2]}`;
-  }
-
-  const digits = trimmed.match(/\d+/g)?.join("");
-  if (!digits) {
-    return null;
-  }
-
-  return String(Number(digits));
-}
-
-function extractYearFromControl(controlNumber: string) {
-  const match = controlNumber.match(/\/(\d{4})$/);
-  return match?.[1] ?? null;
-}
-
-function extractSequencialFromControl(controlNumber: string) {
-  const match = controlNumber.match(/-\d+-(\d+)\/\d{4}$/);
-
-  if (!match?.[1]) {
-    return null;
-  }
-
-  return String(Number(match[1]));
+  return item.publicBiddingLabel ?? "Edital/Pregão não identificado";
 }

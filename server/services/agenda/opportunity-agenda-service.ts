@@ -3,6 +3,7 @@ import { type OpportunityAgendaStatus } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
+import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 
 const SAO_PAULO_TIME_ZONE = "America/Sao_Paulo";
 
@@ -18,6 +19,13 @@ export async function addOpportunityToAgenda(input: {
     select: {
       numeroControlePncp: true,
       procurementNumber: true,
+      publicBiddingLabel: true,
+      publicBiddingNumber: true,
+      publicBiddingYear: true,
+      publicBiddingModality: true,
+      publicBiddingIdentitySource: true,
+      publicBiddingIdentityConfidence: true,
+      pncpControlNumber: true,
       objetoCompra: true,
       queryTextNormalized: true,
       agency: true,
@@ -182,13 +190,23 @@ function resolveAgendaWindow(start?: Date, end?: Date) {
 
 function buildOpportunityTitle(opportunity: {
   procurementNumber: string | null;
+  publicBiddingLabel?: string | null;
+  publicBiddingNumber?: string | null;
+  publicBiddingYear?: string | null;
+  publicBiddingModality?: string | null;
+  publicBiddingIdentitySource?: string | null;
+  publicBiddingIdentityConfidence?: string | null;
+  pncpControlNumber?: string | null;
   numeroControlePncp: string;
   objetoCompra: string | null;
   queryTextNormalized: string | null;
 }) {
-  const edital = opportunity.procurementNumber
-    ? `Edital ${opportunity.procurementNumber}`
-    : `Controle ${opportunity.numeroControlePncp}`;
+  const identity = resolvePublicBiddingIdentity({
+    title: opportunity.publicBiddingLabel,
+    numeroCompra: opportunity.procurementNumber,
+    numeroControlePncp: opportunity.pncpControlNumber ?? opportunity.numeroControlePncp
+  });
+  const edital = identity.publicLabel ?? `ID PNCP ${opportunity.numeroControlePncp}`;
   const object = (opportunity.objetoCompra ?? opportunity.queryTextNormalized ?? "").trim();
   return object ? `${edital} - ${truncate(object, 90)}` : edital;
 }

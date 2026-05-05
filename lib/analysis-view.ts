@@ -11,6 +11,10 @@ import type {
   OpportunityItemView,
   PricingInsightView
 } from "@/types/view-models";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 
 function readStringArray(value: unknown) {
   return Array.isArray(value)
@@ -245,16 +249,36 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
 }
 
 export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailView {
+  const sourceReferences = readSourceReferences(detail.sourceReferences);
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis({
+    editalNumber: detail.editalNumber,
+    sourceReferences,
+    publicBiddingLabel: detail.publicBiddingLabel,
+    publicBiddingNumber: detail.publicBiddingNumber,
+    publicBiddingYear: detail.publicBiddingYear,
+    publicBiddingModality: detail.publicBiddingModality,
+    publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
+    publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
+    pncpControlNumber: detail.pncpControlNumber
+  });
+
   return {
     id: detail.id,
     kind: detail.kind,
     caseName: detail.caseName,
     agency: detail.agency,
-    editalNumber: detail.editalNumber,
+    editalNumber: formatPublicBiddingDisplay(publicIdentity),
+    publicBiddingLabel: publicIdentity.publicLabel,
+    publicBiddingNumber: publicIdentity.publicNumber,
+    publicBiddingYear: publicIdentity.publicYear,
+    publicBiddingModality: publicIdentity.modality,
+    publicBiddingIdentitySource: publicIdentity.source,
+    publicBiddingIdentityConfidence: publicIdentity.confidence,
+    pncpControlNumber: publicIdentity.pncpControlNumber,
     sessionDate: detail.sessionDate.toISOString(),
     competitorCnpj: detail.competitorCnpj,
     notes: detail.notes,
-    sourceReferences: readSourceReferences(detail.sourceReferences),
+    sourceReferences,
     status: detail.status,
     overallRisk: detail.overallRisk,
     companyCheck: detail.companyCheck

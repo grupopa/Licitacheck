@@ -10,6 +10,7 @@ import { prisma } from "@/server/db";
 import { AppError, isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
+import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 import {
   applyRadarPersonalizationToOpportunities,
   resolveRadarPersonalizationContext
@@ -55,6 +56,13 @@ type OpportunityEmailMode = "immediate" | "daily" | "weekly";
 type CandidateRow = {
   numeroControlePncp: string;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
   objetoCompra: string | null;
   agency: string | null;
   uf: string | null;
@@ -1082,6 +1090,13 @@ async function selectScoredOpportunitiesForUser(input: {
       select: {
         numeroControlePncp: true,
         procurementNumber: true,
+        publicBiddingLabel: true,
+        publicBiddingNumber: true,
+        publicBiddingYear: true,
+        publicBiddingModality: true,
+        publicBiddingIdentitySource: true,
+        publicBiddingIdentityConfidence: true,
+        pncpControlNumber: true,
         objetoCompra: true,
         agency: true,
         uf: true,
@@ -1124,9 +1139,12 @@ async function selectScoredOpportunitiesForUser(input: {
     nonTerminalRows.map((row) => ({
         candidate: row,
         numeroControlePncp: row.numeroControlePncp,
-        caseName: row.procurementNumber
-          ? `Edital ${row.procurementNumber}`
-          : `Controle ${row.numeroControlePncp}`,
+        caseName:
+          resolvePublicBiddingIdentity({
+            title: row.publicBiddingLabel,
+            numeroCompra: row.procurementNumber,
+            numeroControlePncp: row.pncpControlNumber ?? row.numeroControlePncp
+          }).publicLabel ?? `ID PNCP ${row.numeroControlePncp}`,
         agency: row.agency,
         objectSummary: row.objetoCompra ?? row.queryTextNormalized ?? "",
         modality: row.modalidadeNome,
@@ -1302,9 +1320,12 @@ function mapScoredOpportunity(
     reasons: string[];
   }
 ): ScoredOpportunity {
-  const title = candidate.procurementNumber
-    ? `Edital ${candidate.procurementNumber}`
-    : `Controle ${candidate.numeroControlePncp}`;
+  const identity = resolvePublicBiddingIdentity({
+    title: candidate.publicBiddingLabel,
+    numeroCompra: candidate.procurementNumber,
+    numeroControlePncp: candidate.pncpControlNumber ?? candidate.numeroControlePncp
+  });
+  const title = identity.publicLabel ?? `ID PNCP ${candidate.numeroControlePncp}`;
   const deadline = candidate.dataEncerramentoProposta ?? candidate.dataAberturaProposta;
   const score = Number(decision.confidence.toFixed(2));
   const item = {

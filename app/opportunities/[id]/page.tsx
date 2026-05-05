@@ -82,7 +82,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
           procurementObject: opportunity?.procurementObject,
           agency: analysis.agency
         })}
-        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
+        description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <Button asChild variant="outline" className="border-[#E5E7EB]">
             <Link href="/opportunities" className="gap-2">

@@ -142,7 +142,7 @@ export default async function AnalysesPage() {
                   <div className="min-w-0 space-y-2">
                     <h3 className="text-base font-semibold text-foreground">{analysis.caseName}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {analysis.agency} | Edital {analysis.editalNumber}
+                      {analysis.agency} | Edital/Pregão: {analysis.editalNumber}
                     </p>
                     <p className="text-sm text-muted-foreground">
                       {analysis.companyCheck?.companyName ?? "Empresa não consolidada"} |{" "}

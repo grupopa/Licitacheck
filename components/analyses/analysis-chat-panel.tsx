@@ -1188,7 +1188,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
               </p>
               <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">{analysisContext.caseName}</p>
               <p className="mt-1 text-xs text-[#475467]">
-                {analysisContext.agency} • Edital {analysisContext.editalNumber} • Sessao{" "}
+                {analysisContext.agency} • Edital/Pregão: {analysisContext.editalNumber} • Sessao{" "}
                 {formatOfficialSessionDateTime(analysisContext.sessionDate)}
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -1493,7 +1493,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                   {analysisContext.agency}
                 </p>
                 <p className="mt-1 text-xs text-[#475467]">
-                  Edital {analysisContext.editalNumber} • Sessao{" "}
+                  Edital/Pregão: {analysisContext.editalNumber} • Sessao{" "}
                   {formatOfficialSessionDateTime(analysisContext.sessionDate)}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
