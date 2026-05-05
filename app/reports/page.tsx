@@ -18,6 +18,10 @@ import {
   canAccessWorkspaceModule,
   getWorkspaceModuleRequirement
 } from "@/lib/tool-suite-access";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getReportsIndex } from "@/server/services/analysis-service";
 
@@ -187,7 +191,8 @@ function ReportCard({ report }: { report: ReportItem }) {
 }
 
 function buildReportExecutiveSubtitle(report: ReportItem) {
-  const edital = report.analysis.editalNumber ? `Edital ${report.analysis.editalNumber}` : null;
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(report.analysis);
+  const edital = `Edital/Pregão: ${formatPublicBiddingDisplay(publicIdentity)}`;
   return [report.analysis.caseName, edital].filter(Boolean).join(" • ");
 }
 

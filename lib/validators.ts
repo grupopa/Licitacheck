@@ -84,6 +84,14 @@ export const updateOpportunityPipelineStageSchema = z.object({
 });
 
 const proposalTextField = z.string().trim().max(2000).optional().or(z.literal(""));
+const proposalShortField = z.string().trim().max(240).optional().nullable().or(z.literal(""));
+const proposalOptionalDate = z
+  .string()
+  .trim()
+  .refine((value) => value.length === 0 || !Number.isNaN(new Date(value).getTime()), "Data inválida.")
+  .optional()
+  .nullable()
+  .or(z.literal(""));
 
 export const proposalProfileSchema = z.object({
   legalName: z.string().trim().min(2, "Informe a razão social.").max(180),
@@ -92,7 +100,18 @@ export const proposalProfileSchema = z.object({
   phone: z.string().trim().min(6, "Informe o telefone.").max(40),
   email: z.string().trim().email("Informe um e-mail válido.").max(160),
   responsibleName: z.string().trim().min(2, "Informe o responsável.").max(140),
+  stateRegistration: proposalShortField,
+  responsibleCpf: proposalShortField,
+  responsibleRg: proposalShortField,
+  responsibleRole: proposalShortField,
   bankDetails: proposalTextField,
+  bankName: proposalShortField,
+  bankCode: proposalShortField,
+  bankAgency: proposalShortField,
+  bankAccount: proposalShortField,
+  pixKey: proposalShortField,
+  simplesNational: z.boolean().optional().nullable(),
+  icmsHighlight: z.boolean().optional().nullable(),
   defaultValidity: z.string().trim().min(2, "Informe a validade padrão.").max(240),
   defaultDeliveryDeadline: z.string().trim().min(2, "Informe o prazo de entrega padrão.").max(240),
   defaultWarranty: z.string().trim().min(2, "Informe a garantia padrão.").max(240),
@@ -122,6 +141,24 @@ export const proposalSaveSchema = z.object({
   variantName: z.string().trim().max(80).optional().nullable().or(z.literal("")),
   strategyNotes: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
   editalCompatibilityMode: z.boolean().default(false),
+  template: z.literal("COMPLETE").default("COMPLETE"),
+  proposalDate: proposalOptionalDate,
+  biddingIdentityLabel: proposalShortField,
+  biddingModality: proposalShortField,
+  buyingUnit: proposalShortField,
+  location: proposalShortField,
+  pncpControlNumber: proposalShortField,
+  administrativeProcess: proposalShortField,
+  proposalDeadline: proposalOptionalDate,
+  disputeMode: proposalShortField,
+  priceRegistration: z.boolean().optional().nullable(),
+  estimatedValue: z.coerce.number().int().min(0).max(100_000_000_000).optional().nullable(),
+  freight: proposalShortField,
+  deliveryLocation: proposalShortField,
+  contractContact: proposalShortField,
+  customDeclarations: z.array(z.string().trim().max(800)).max(12).optional().default([]),
+  simplesNational: z.boolean().optional().nullable(),
+  icmsHighlight: z.boolean().optional().nullable(),
   validity: z.string().trim().min(1).max(240),
   deliveryDeadline: z.string().trim().min(1).max(240),
   warranty: z.string().trim().min(1).max(240),

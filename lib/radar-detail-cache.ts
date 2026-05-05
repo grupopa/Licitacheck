@@ -3,6 +3,14 @@ export type RadarDetailSnapshot = {
   source: "PNCP" | "DOU" | "DOE_SP" | "DOE_MG" | "LICITANET" | "PORTAL";
   confidence: "HIGH" | "MEDIUM" | "LOW";
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
+  pncpVisibleTitle: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -86,6 +94,16 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
           ? parsed.confidence
           : "HIGH",
       procurementNumber: typeof parsed.procurementNumber === "string" ? parsed.procurementNumber : null,
+      publicBiddingLabel: typeof parsed.publicBiddingLabel === "string" ? parsed.publicBiddingLabel : null,
+      publicBiddingNumber: typeof parsed.publicBiddingNumber === "string" ? parsed.publicBiddingNumber : null,
+      publicBiddingYear: typeof parsed.publicBiddingYear === "string" ? parsed.publicBiddingYear : null,
+      publicBiddingModality: typeof parsed.publicBiddingModality === "string" ? parsed.publicBiddingModality : null,
+      publicBiddingIdentitySource:
+        typeof parsed.publicBiddingIdentitySource === "string" ? parsed.publicBiddingIdentitySource : null,
+      publicBiddingIdentityConfidence:
+        typeof parsed.publicBiddingIdentityConfidence === "string" ? parsed.publicBiddingIdentityConfidence : null,
+      pncpControlNumber: typeof parsed.pncpControlNumber === "string" ? parsed.pncpControlNumber : null,
+      pncpVisibleTitle: typeof parsed.pncpVisibleTitle === "string" ? parsed.pncpVisibleTitle : null,
       caseName: typeof parsed.caseName === "string" ? parsed.caseName : "Edital",
       agency: typeof parsed.agency === "string" ? parsed.agency : "Órgão não informado",
       uf: typeof parsed.uf === "string" ? parsed.uf : null,

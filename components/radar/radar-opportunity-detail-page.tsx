@@ -30,6 +30,14 @@ type RadarOpportunity = {
   source: OpportunitySource;
   confidence: OpportunityConfidence;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  publicBiddingNumber: string | null;
+  publicBiddingYear: string | null;
+  publicBiddingModality: string | null;
+  publicBiddingIdentitySource: string | null;
+  publicBiddingIdentityConfidence: string | null;
+  pncpControlNumber: string | null;
+  pncpVisibleTitle: string | null;
   caseName: string;
   agency: string;
   uf: string | null;
@@ -256,6 +264,14 @@ export function RadarOpportunityDetailPage() {
             source: detail.source,
             confidence: detail.confidence,
             procurementNumber: detail.procurementNumber,
+            publicBiddingLabel: detail.publicBiddingLabel,
+            publicBiddingNumber: detail.publicBiddingNumber,
+            publicBiddingYear: detail.publicBiddingYear,
+            publicBiddingModality: detail.publicBiddingModality,
+            publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
+            publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
+            pncpControlNumber: detail.pncpControlNumber,
+            pncpVisibleTitle: detail.pncpVisibleTitle,
             caseName: detail.caseName,
             agency: detail.agency,
             uf: detail.uf,
@@ -491,13 +507,13 @@ export function RadarOpportunityDetailPage() {
           Voltar para lista
         </Button>
         {controlNumber ? (
-          <p className="text-sm font-medium text-[#94A3B8]">Controle: {controlNumber}</p>
+          <p className="text-sm font-medium text-[#94A3B8]">ID PNCP: {controlNumber}</p>
         ) : null}
       </div>
 
       <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
         <CardHeader className="border-b border-[#24324F] pb-5">
-          <p className="panel-label">Detalhe do edital</p>
+          <p className="panel-label">Detalhe da licitação</p>
           <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">
             {item ? formatRadarEditalTitle(item) : "Detalhe da licitação"}
           </CardTitle>
@@ -556,6 +572,8 @@ export function RadarOpportunityDetailPage() {
                 />
                 <div className="grid gap-3">
                   <MiniMeta icon={Gavel} label="Órgão" value={item.agency} />
+                  <MiniMeta icon={FileText} label="Edital/Pregão" value={formatRadarEditalTitle(item)} />
+                  <MiniMeta icon={FileText} label="ID PNCP" value={item.pncpControlNumber ?? item.numeroControlePncp} />
                   <MiniMeta icon={MapPin} label="Local" value={formatLocation(item.city, item.uf)} />
                   <MiniMeta icon={DollarSign} label="Valor estimado" value={formatCurrency(item.estimatedValue)} highlight />
                 </div>
@@ -1168,63 +1186,9 @@ function formatLocation(city: string | null, uf: string | null) {
 function formatRadarEditalTitle(item: {
   procurementNumber: string | null;
   numeroControlePncp: string;
+  publicBiddingLabel?: string | null;
 }) {
-  const normalizedNumber = normalizeProcurementNumber(item.procurementNumber);
-  const yearFromControl = extractYearFromControl(item.numeroControlePncp);
-
-  if (normalizedNumber?.includes("/")) {
-    return `Edital nº ${normalizedNumber}`;
-  }
-
-  if (normalizedNumber && yearFromControl) {
-    return `Edital nº ${normalizedNumber}/${yearFromControl}`;
-  }
-
-  if (normalizedNumber) {
-    return `Edital nº ${normalizedNumber}`;
-  }
-
-  const sequencialFromControl = extractSequencialFromControl(item.numeroControlePncp);
-  if (sequencialFromControl && yearFromControl) {
-    return `Edital nº ${sequencialFromControl}/${yearFromControl}`;
-  }
-
-  return `Controle ${item.numeroControlePncp}`;
-}
-
-function normalizeProcurementNumber(value: string | null) {
-  if (!value) {
-    return null;
-  }
-
-  const trimmed = value.trim();
-  const withYear = trimmed.match(/(\d{1,8})\s*\/\s*(\d{4})/);
-
-  if (withYear?.[1] && withYear[2]) {
-    return `${Number(withYear[1])}/${withYear[2]}`;
-  }
-
-  const digits = trimmed.match(/\d+/g)?.join("");
-  if (!digits) {
-    return null;
-  }
-
-  return String(Number(digits));
-}
-
-function extractYearFromControl(controlNumber: string) {
-  const match = controlNumber.match(/\/(\d{4})$/);
-  return match?.[1] ?? null;
-}
-
-function extractSequencialFromControl(controlNumber: string) {
-  const match = controlNumber.match(/-\d+-(\d+)\/\d{4}$/);
-
-  if (!match?.[1]) {
-    return null;
-  }
-
-  return String(Number(match[1]));
+  return item.publicBiddingLabel ?? "Edital/Pregão não identificado";
 }
 
 function resolveDetailImportStepIndex(stage: DetailImportStage) {

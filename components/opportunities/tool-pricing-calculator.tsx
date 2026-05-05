@@ -236,7 +236,7 @@ export function ToolPricingCalculator({
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>{selectedReference.agency}</span>
             <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
-            <span>Edital {selectedReference.editalNumber || "nao informado"}</span>
+            <span>Edital/Pregão: {selectedReference.editalNumber || "Não identificado"}</span>
             <span className="h-1 w-1 rounded-full bg-muted-foreground/50" />
             <span>{formatCompactDate(selectedReference.sessionDate)}</span>
           </div>
@@ -650,7 +650,7 @@ function buildPricingMemo(input: {
     "",
     `Licitacao: ${input.selectedReference.caseName}`,
     `Orgao: ${input.selectedReference.agency}`,
-    `Edital: ${input.selectedReference.editalNumber || "Nao informado"}`,
+    `Edital/Pregão: ${input.selectedReference.editalNumber || "Não identificado"}`,
     `Objeto: ${input.selectedReference.procurementObject || "Nao informado"}`,
     "",
     "REFERENCIA DE MERCADO",

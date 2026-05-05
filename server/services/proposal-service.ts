@@ -2,6 +2,10 @@ import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf
 import type { Prisma, ProposalProfile, ProposalStatus } from "@prisma/client";
 
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
@@ -16,7 +20,18 @@ export type ProposalProfileInput = {
   phone: string;
   email: string;
   responsibleName: string;
+  stateRegistration?: string | null;
+  responsibleCpf?: string | null;
+  responsibleRg?: string | null;
+  responsibleRole?: string | null;
   bankDetails?: string;
+  bankName?: string | null;
+  bankCode?: string | null;
+  bankAgency?: string | null;
+  bankAccount?: string | null;
+  pixKey?: string | null;
+  simplesNational?: boolean | null;
+  icmsHighlight?: boolean | null;
   defaultValidity: string;
   defaultDeliveryDeadline: string;
   defaultWarranty: string;
@@ -45,6 +60,24 @@ export type ProposalSaveInput = {
   variantName?: string | null;
   strategyNotes?: string | null;
   editalCompatibilityMode?: boolean;
+  template?: "COMPLETE";
+  proposalDate?: string | null;
+  biddingIdentityLabel?: string | null;
+  biddingModality?: string | null;
+  buyingUnit?: string | null;
+  location?: string | null;
+  pncpControlNumber?: string | null;
+  administrativeProcess?: string | null;
+  proposalDeadline?: string | null;
+  disputeMode?: string | null;
+  priceRegistration?: boolean | null;
+  estimatedValue?: number | null;
+  freight?: string | null;
+  deliveryLocation?: string | null;
+  contractContact?: string | null;
+  customDeclarations?: string[];
+  simplesNational?: boolean | null;
+  icmsHighlight?: boolean | null;
   validity: string;
   deliveryDeadline: string;
   warranty: string;
@@ -308,6 +341,7 @@ export async function saveProposalDraft(
             variantName: input.variantName || null,
             strategyNotes: input.strategyNotes || null,
             editalCompatibilityMode: Boolean(input.editalCompatibilityMode),
+            ...normalizeProposalTemplateInput(input),
             validity: input.validity,
             deliveryDeadline: input.deliveryDeadline,
             warranty: input.warranty,
@@ -325,6 +359,7 @@ export async function saveProposalDraft(
             variantName: input.variantName || null,
             strategyNotes: input.strategyNotes || null,
             editalCompatibilityMode: Boolean(input.editalCompatibilityMode),
+            ...normalizeProposalTemplateInput(input),
             validity: input.validity,
             deliveryDeadline: input.deliveryDeadline,
             warranty: input.warranty,
@@ -544,12 +579,52 @@ function normalizeProfileInput(input: ProposalProfileInput) {
     phone: input.phone,
     email: input.email,
     responsibleName: input.responsibleName,
+    stateRegistration: input.stateRegistration || null,
+    responsibleCpf: input.responsibleCpf || null,
+    responsibleRg: input.responsibleRg || null,
+    responsibleRole: input.responsibleRole || null,
     bankDetails: input.bankDetails || null,
+    bankName: input.bankName || null,
+    bankCode: input.bankCode || null,
+    bankAgency: input.bankAgency || null,
+    bankAccount: input.bankAccount || null,
+    pixKey: input.pixKey || null,
+    simplesNational: input.simplesNational ?? null,
+    icmsHighlight: input.icmsHighlight ?? null,
     defaultValidity: input.defaultValidity,
     defaultDeliveryDeadline: input.defaultDeliveryDeadline,
     defaultWarranty: input.defaultWarranty,
     defaultPaymentTerms: input.defaultPaymentTerms,
     logoUrl: input.logoUrl || null
+  };
+}
+
+function parseOptionalProposalDate(value: string | null | undefined) {
+  if (!value?.trim()) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function normalizeProposalTemplateInput(input: ProposalSaveInput) {
+  return {
+    template: "COMPLETE",
+    proposalDate: parseOptionalProposalDate(input.proposalDate) ?? new Date(),
+    biddingIdentityLabel: input.biddingIdentityLabel || null,
+    biddingModality: input.biddingModality || null,
+    buyingUnit: input.buyingUnit || null,
+    location: input.location || null,
+    pncpControlNumber: input.pncpControlNumber || null,
+    administrativeProcess: input.administrativeProcess || null,
+    proposalDeadline: parseOptionalProposalDate(input.proposalDeadline),
+    disputeMode: input.disputeMode || null,
+    priceRegistration: input.priceRegistration ?? null,
+    estimatedValue: input.estimatedValue ?? null,
+    freight: input.freight || null,
+    deliveryLocation: input.deliveryLocation || null,
+    contractContact: input.contractContact || null,
+    customDeclarations: (input.customDeclarations ?? []).filter((item) => item.trim().length > 0),
+    simplesNational: input.simplesNational ?? null,
+    icmsHighlight: input.icmsHighlight ?? null
   };
 }
 
@@ -651,21 +726,25 @@ type PdfInput = {
 };
 
 async function renderProposalPdf({ profile, proposal, opportunity }: PdfInput) {
+  return renderCompleteProposalPdf({ profile, proposal, opportunity });
+}
+
+async function renderCompleteProposalPdf({ profile, proposal, opportunity }: PdfInput) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Proposta ${proposal.proposalNumber}`);
-  pdf.setSubject(`LicitaCheck - ${opportunity.editalNumber}`);
+  pdf.setSubject(`LicitaCheck - proposta completa`);
   pdf.setProducer("LicitaCheck");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   let page = pdf.addPage([595.28, 841.89]);
-  const margin = 42;
+  const margin = 38;
   const width = page.getWidth();
-  let y = 790;
+  let y = 792;
 
-  const drawText = (text: string, x: number, currentY: number, size = 10, font = regular, color = rgb(0.08, 0.11, 0.18)) => {
+  const drawText = (text: string, x: number, currentY: number, size = 9, font = regular, color = rgb(0.08, 0.11, 0.18)) => {
     page.drawText(safePdfText(text), { x, y: currentY, size, font, color });
   };
-  const drawWrapped = (text: string, x: number, currentY: number, maxWidth: number, size = 10, font = regular) => {
+  const drawWrapped = (text: string, x: number, currentY: number, maxWidth: number, size = 9, font = regular) => {
     for (const line of wrapText(safePdfText(text || "-"), maxWidth, size, font)) {
       drawText(line, x, currentY, size, font);
       currentY -= size + 4;
@@ -674,83 +753,136 @@ async function renderProposalPdf({ profile, proposal, opportunity }: PdfInput) {
   };
   const addPage = () => {
     page = pdf.addPage([595.28, 841.89]);
-    y = 790;
-    drawFooter(page, regular, profile, pdf.getPageCount(), margin);
+    y = 792;
+    drawCompleteHeader(page, profile, proposal, margin, bold, regular);
+    y = 724;
   };
   const ensureSpace = (space: number) => {
     if (y <= space) addPage();
   };
+  const section = (title: string) => {
+    ensureSpace(110);
+    page.drawRectangle({ x: margin, y: y - 7, width: width - margin * 2, height: 20, color: rgb(0.92, 0.95, 0.99) });
+    drawText(title.toUpperCase(), margin + 8, y - 1, 9, bold, rgb(0.04, 0.07, 0.12));
+    y -= 28;
+  };
+  const line = (label: string, value: unknown, options?: { bold?: boolean }) => {
+    const text = normalizePdfValue(value);
+    if (!text) return;
+    y = drawWrapped(`${label}: ${text}`, margin, y, width - margin * 2, 9, options?.bold ? bold : regular);
+  };
 
-  page.drawRectangle({ x: 0, y: 760, width, height: 82, color: rgb(0.04, 0.07, 0.12) });
-  if (profile.logoUrl?.startsWith("data:image/")) {
-    const image = await embedLogo(pdf, profile.logoUrl).catch(() => null);
-    if (image) {
-      const ratio = Math.min(92 / image.width, 46 / image.height);
-      page.drawImage(image, { x: margin, y: 778, width: image.width * ratio, height: image.height * ratio });
-    }
-  }
-  drawText(profile.legalName, 154, 812, 14, bold, rgb(1, 1, 1));
-  drawText(`${profile.cnpj} | ${profile.phone} | ${profile.email}`, 154, 794, 8.5, regular, rgb(0.82, 0.88, 0.96));
-  drawText(profile.address, 154, 779, 8.5, regular, rgb(0.82, 0.88, 0.96));
+  drawCompleteHeader(page, profile, proposal, margin, bold, regular);
   y = 724;
 
-  drawText("PROPOSTA COMERCIAL", margin, y, 20, bold);
-  drawText(`Nº ${proposal.proposalNumber}`, width - 160, y + 3, 11, bold);
-  if (proposal.variantName) drawText(`Versão: ${proposal.variantName}`, width - 160, y - 12, 9);
-  y -= 26;
-  drawText(`Data: ${formatDate(proposal.updatedAt)}`, width - 160, y, 9);
-  y = drawWrapped(`Edital: ${opportunity.editalNumber}`, margin, y, width - 230, 10, bold);
-  y = drawWrapped(`Órgão comprador: ${opportunity.agency}`, margin, y, width - margin * 2, 10);
-  y = drawWrapped(`Objeto: ${opportunity.opportunityAssessment?.procurementObject ?? opportunity.caseName}`, margin, y, width - margin * 2, 10);
-  y -= 18;
+  section("Dados da licitação");
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
+  line("Edital/Pregão", proposal.biddingIdentityLabel || formatPublicBiddingDisplay(publicIdentity), { bold: true });
+  line("Modalidade", proposal.biddingModality || publicIdentity.modality);
+  line("Órgão comprador", opportunity.agency);
+  line("Unidade compradora", proposal.buyingUnit);
+  line("Local", proposal.location);
+  line("Objeto", opportunity.opportunityAssessment?.procurementObject ?? opportunity.caseName);
+  line("ID PNCP", proposal.pncpControlNumber || publicIdentity.pncpControlNumber);
+  line("Processo administrativo", proposal.administrativeProcess);
+  line("Data final de recebimento de propostas", proposal.proposalDeadline ? formatDate(proposal.proposalDeadline) : null);
+  line("Modo de disputa", proposal.disputeMode);
+  line("Registro de preço", formatNullableBoolean(proposal.priceRegistration));
+  line("Valor estimado da compra", proposal.estimatedValue != null ? formatCurrencyBRL(Number(proposal.estimatedValue)) : null);
+  y -= 8;
 
-  const columns = [margin, 72, 258, 304, 342, 398, 458, 520];
-  drawTableHeader(page, columns, y, bold);
-  y -= 26;
+  section("Identificação do licitante");
+  line("Razão social", profile.legalName, { bold: true });
+  line("CNPJ", profile.cnpj);
+  line("Inscrição estadual", profile.stateRegistration);
+  line("Endereço", profile.address);
+  line("E-mail", profile.email);
+  line("Telefone", profile.phone);
+  line("Representante legal", profile.responsibleName);
+  line("CPF", profile.responsibleCpf);
+  line("RG", profile.responsibleRg);
+  line("Cargo/Função", profile.responsibleRole);
+  line("Optante pelo Simples Nacional", formatNullableBoolean(proposal.simplesNational ?? profile.simplesNational));
+  line("Destaque de ICMS nos documentos fiscais", formatNullableBoolean(proposal.icmsHighlight ?? profile.icmsHighlight));
+  y -= 8;
+
+  section("Itens e valores");
+  const columns = [margin, 64, 248, 310, 366, 402, 442, 498];
+  drawCompleteTableHeader(page, columns, y, bold);
+  y -= 24;
   for (const item of proposal.items) {
     const description = proposal.editalCompatibilityMode ? item.originalDescription || item.description : item.description;
-    const detailLines = [
-      item.brand ? `Marca: ${item.brand}` : "",
-      item.model ? `Modelo: ${item.model}` : "",
-      item.technicalComplement ? `Complemento: ${item.technicalComplement}` : "",
-      item.technicalNotes ? `Observações: ${item.technicalNotes}` : ""
-    ].filter(Boolean);
-    const descLines = [...wrapText(description, 178, 8, regular).slice(0, 5), ...detailLines.flatMap((line) => wrapText(line, 178, 7, regular)).slice(0, 4)];
-    const rowHeight = Math.max(42, descLines.length * 11 + 14);
-    ensureSpace(rowHeight + 96);
-    page.drawRectangle({ x: margin, y: y - rowHeight + 12, width: width - margin * 2, height: rowHeight, borderColor: rgb(0.84, 0.88, 0.94), borderWidth: 0.6 });
-    drawText(item.itemNumber ?? "-", columns[0] + 4, y, 8);
+    const descText = [description, item.technicalComplement ? `Complemento: ${item.technicalComplement}` : ""].filter(Boolean).join(" ");
+    const descLines = wrapText(descText, 178, 7.2, regular).slice(0, 6);
+    const rowHeight = Math.max(38, descLines.length * 9 + 16);
+    if (y - rowHeight <= 86) {
+      addPage();
+      drawCompleteTableHeader(page, columns, y, bold);
+      y -= 24;
+    }
+    page.drawRectangle({ x: margin, y: y - rowHeight + 10, width: width - margin * 2, height: rowHeight, borderColor: rgb(0.82, 0.86, 0.92), borderWidth: 0.5 });
+    drawText(item.itemNumber ?? "-", columns[0] + 3, y, 7.2);
     let descY = y;
-    descLines.forEach((line, lineIndex) => {
-      drawText(line, columns[1] + 4, descY, lineIndex === 0 ? 8 : 7, lineIndex === 0 ? regular : regular);
-      descY -= 11;
+    descLines.forEach((descLine) => {
+      drawText(descLine, columns[1] + 3, descY, 7.2);
+      descY -= 9;
     });
-    drawText(String(item.quantity).replace(".", ","), columns[2] + 4, y, 8);
-    drawText(item.unit ?? "-", columns[3] + 4, y, 8);
-    drawText(item.brand ?? "-", columns[4] + 4, y, 8);
-    drawText(item.model ?? "-", columns[5] + 4, y, 8);
-    drawText(formatCurrencyBRL(item.unitPrice), columns[6] + 4, y, 8);
-    drawText(formatCurrencyBRL(item.totalPrice), columns[7] + 4, y, 8);
-    y -= rowHeight + 8;
+    drawText(item.brand ?? "-", columns[2] + 3, y, 7.2);
+    drawText(item.model ?? "-", columns[3] + 3, y, 7.2);
+    drawText(item.unit ?? "-", columns[4] + 3, y, 7.2);
+    drawText(String(item.quantity).replace(".", ","), columns[5] + 3, y, 7.2);
+    drawText(formatCurrencyBRL(item.unitPrice), columns[6] + 3, y, 7.2);
+    drawText(formatCurrencyBRL(item.totalPrice), columns[7] + 3, y, 7.2);
+    y -= rowHeight + 7;
+  }
+  ensureSpace(120);
+  page.drawRectangle({ x: width - 238, y: y - 28, width: 200, height: 30, color: rgb(0.04, 0.07, 0.12) });
+  drawText(`VALOR GLOBAL: ${formatCurrencyBRL(proposal.totalValue)}`, width - 228, y - 17, 10, bold, rgb(1, 1, 1));
+  y -= 56;
+
+  section("Condições comerciais");
+  line("Validade da proposta", proposal.validity || "Conforme edital ou 60 dias");
+  line("Prazo de entrega", proposal.deliveryDeadline || "Conforme edital");
+  line("Prazo de pagamento", proposal.paymentTerms || "Conforme edital");
+  line("Garantia", proposal.warranty || "Conforme edital e legislação aplicável");
+  line("Frete", proposal.freight);
+  line("Local de entrega/execução", proposal.deliveryLocation);
+  line("Contato para assinatura/contrato", proposal.contractContact);
+  line("Observações", proposal.observations);
+  y -= 8;
+
+  const bankRows = ([
+    ["Banco", profile.bankName],
+    ["Código do banco", profile.bankCode],
+    ["Agência", profile.bankAgency],
+    ["Conta corrente", profile.bankAccount],
+    ["Chave Pix", profile.pixKey],
+    ["Dados bancários", profile.bankDetails]
+  ] as Array<[string, unknown]>).filter(([, value]) => normalizePdfValue(value));
+  if (bankRows.length > 0) {
+    section("Dados bancários");
+    bankRows.forEach(([label, value]) => line(label, value));
+    y -= 8;
   }
 
-  ensureSpace(250);
-  page.drawRectangle({ x: width - 230, y: y - 34, width: 188, height: 36, color: rgb(0.04, 0.07, 0.12) });
-  drawText(`TOTAL ${formatCurrencyBRL(proposal.totalValue)}`, width - 218, y - 20, 13, bold, rgb(1, 1, 1));
-  y -= 68;
-  page.drawRectangle({ x: margin, y: y - 102, width: width - margin * 2, height: 116, borderColor: rgb(0.75, 0.81, 0.9), borderWidth: 0.8, color: rgb(0.97, 0.98, 1) });
-  drawText("Condições comerciais", margin + 14, y - 8, 12, bold);
-  y -= 28;
-  y = drawWrapped(`Validade: ${proposal.validity}`, margin + 14, y, width - margin * 2 - 28, 9);
-  y = drawWrapped(`Prazo de entrega: ${proposal.deliveryDeadline}`, margin + 14, y, width - margin * 2 - 28, 9);
-  y = drawWrapped(`Garantia: ${proposal.warranty}`, margin + 14, y, width - margin * 2 - 28, 9);
-  y = drawWrapped(`Pagamento: ${proposal.paymentTerms}`, margin + 14, y, width - margin * 2 - 28, 9);
-  if (proposal.observations) y = drawWrapped(`Observações: ${proposal.observations}`, margin + 14, y, width - margin * 2 - 28, 9);
+  section("Declarações");
+  for (const declaration of readProposalDeclarations(proposal.customDeclarations)) {
+    ensureSpace(78);
+    y = drawWrapped(`• ${declaration}`, margin, y, width - margin * 2, 8.5);
+    y -= 4;
+  }
 
-  y -= 48;
-  page.drawLine({ start: { x: margin, y }, end: { x: margin + 220, y }, thickness: 0.8, color: rgb(0.25, 0.31, 0.39) });
+  ensureSpace(130);
+  const signatureDate = proposal.proposalDate ?? proposal.updatedAt;
+  y -= 20;
+  y = drawWrapped(`${proposal.location || "Local"}, ${formatDate(signatureDate)}.`, margin, y, width - margin * 2, 9);
+  y -= 34;
+  page.drawLine({ start: { x: margin, y }, end: { x: margin + 240, y }, thickness: 0.8, color: rgb(0.25, 0.31, 0.39) });
   drawText(profile.responsibleName, margin, y - 16, 10, bold);
-  drawText("Responsável legal", margin, y - 30, 9);
+  drawText(profile.responsibleRole || "Responsável legal", margin, y - 30, 9);
+  drawText(profile.legalName, margin, y - 44, 9);
+  const docs = [profile.responsibleCpf ? `CPF ${profile.responsibleCpf}` : "", profile.responsibleRg ? `RG ${profile.responsibleRg}` : ""].filter(Boolean).join(" | ");
+  if (docs) drawText(docs, margin, y - 58, 8.5);
 
   pdf.getPages().forEach((currentPage, index) => {
     drawFooter(currentPage, regular, profile, index + 1, margin);
@@ -766,11 +898,51 @@ function drawFooter(page: PDFPage, font: PDFFont, profile: ProposalProfile, page
   page.drawText(`Página ${pageNumber}`, { x: width - margin - 44, y: 26, size: 8, font, color: rgb(0.39, 0.45, 0.55) });
 }
 
-function drawTableHeader(page: PDFPage, columns: number[], y: number, font: PDFFont) {
-  page.drawRectangle({ x: 42, y: y - 8, width: 511.28, height: 22, color: rgb(0.04, 0.07, 0.12) });
-  ["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].forEach((label, index) => {
-    page.drawText(label, { x: columns[index] + 4, y: y - 1, size: 7.5, font, color: rgb(1, 1, 1) });
+function drawCompleteHeader(page: PDFPage, profile: ProposalProfile, proposal: Prisma.ProposalGetPayload<{ include: typeof proposalInclude }>, margin: number, bold: PDFFont, regular: PDFFont) {
+  const width = page.getWidth();
+  page.drawRectangle({ x: 0, y: 754, width, height: 88, color: rgb(0.04, 0.07, 0.12) });
+  page.drawText("PROPOSTA COMERCIAL", { x: margin, y: 812, size: 16, font: bold, color: rgb(1, 1, 1) });
+  page.drawText(safePdfText(`Nº ${proposal.proposalNumber}`), { x: margin, y: 794, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(`Data: ${formatDate(proposal.proposalDate ?? proposal.updatedAt)}`), { x: margin, y: 780, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(profile.legalName), { x: 304, y: 812, size: 11, font: bold, color: rgb(1, 1, 1) });
+  page.drawText(safePdfText(`${profile.cnpj} | ${profile.phone}`), { x: 304, y: 796, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(profile.email), { x: 304, y: 782, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
+}
+
+function drawCompleteTableHeader(page: PDFPage, columns: number[], y: number, font: PDFFont) {
+  page.drawRectangle({ x: 38, y: y - 8, width: 519.28, height: 22, color: rgb(0.04, 0.07, 0.12) });
+  ["Item", "Descrição", "Marca", "Modelo", "Un.", "Qtd.", "Unit.", "Total"].forEach((label, index) => {
+    page.drawText(label, { x: columns[index] + 3, y: y - 1, size: 6.8, font, color: rgb(1, 1, 1) });
   });
+}
+
+function normalizePdfValue(value: unknown) {
+  if (value == null) return "";
+  if (typeof value === "boolean") return value ? "Sim" : "Não";
+  const normalized = String(value).replace(/\s+/g, " ").trim();
+  return normalized && normalized !== "-" ? normalized : "";
+}
+
+function formatNullableBoolean(value: boolean | null | undefined) {
+  if (value === true) return "Sim";
+  if (value === false) return "Não";
+  return null;
+}
+
+function readProposalDeclarations(value: Prisma.JsonValue | null) {
+  if (Array.isArray(value)) {
+    const custom = value.filter((item): item is string => typeof item === "string" && item.trim().length > 0);
+    if (custom.length > 0) return custom;
+  }
+
+  return [
+    "Declaro que serão atendidas todas as condições comerciais estabelecidas no edital, termo de referência e seus anexos.",
+    "Declaro que nos preços propostos encontram-se incluídos todos os tributos, encargos sociais, trabalhistas, previdenciários, fiscais, comerciais e financeiros, taxas, seguros, frete até o destino e quaisquer outros custos que incidam direta ou indiretamente sobre o fornecimento do objeto.",
+    "Declaro que esta proposta foi elaborada de forma independente.",
+    "Declaro estar ciente e de acordo com todas as normas e condições da licitação.",
+    "Declaro que a empresa cumpre as condições de habilitação exigidas no edital, quando aplicável.",
+    "Declaro que a empresa não possui impedimentos para contratar com a Administração Pública, nos termos da legislação aplicável."
+  ];
 }
 
 async function embedLogo(pdf: PDFDocument, dataUrl: string) {

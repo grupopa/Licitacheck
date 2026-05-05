@@ -8,6 +8,10 @@ import {
 import { formatOfficialSessionDateTime } from "@/lib/format";
 import type { ReportSnapshot } from "@/lib/report-snapshot";
 import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
+import {
   analyzeProcurementObject,
   buildOpportunitySectionAnalyses
 } from "@/server/services/opportunity/opportunity-document-intelligence";
@@ -263,6 +267,7 @@ function formatPncpCurrency(value: number | null) {
 }
 
 function readPncpMetadata(analysis: AnalysisDetail) {
+  const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
   const references = Array.isArray(analysis.sourceReferences) ? analysis.sourceReferences : [];
   const source =
     references.find((item) => {
@@ -282,9 +287,7 @@ function readPncpMetadata(analysis: AnalysisDetail) {
       readStringValue(asRecord(raw.orgaoEntidade), "razaoSocial") ??
       readStringValue(asRecord(raw.unidadeOrgao), "nomeUnidade"),
     numeroEdital:
-      readStringValue(normalized, "numeroContratacao") ??
-      readStringValue(raw, "numeroCompra") ??
-      readStringValue(normalized, "procurementId"),
+      formatPublicBiddingDisplay(publicIdentity),
     modalidade: readStringValue(normalized, "modalidade") ?? readStringValue(raw, "modalidadeNome"),
     objeto: readStringValue(normalized, "objeto") ?? readStringValue(raw, "objetoCompra"),
     valorEstimado: formatPncpCurrency(valueReais),

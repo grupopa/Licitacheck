@@ -1,4 +1,5 @@
 import { BRAZIL_STATE_CENTERS, haversineDistanceKm } from "@/lib/brazil-state-centers";
+import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { resolveMunicipalityCoordinates } from "@/lib/municipality-coordinates";
 import { prisma } from "@/server/db";
 import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
@@ -103,6 +104,8 @@ type ResolveContextInput = {
 type DigestCandidateRow = {
   numeroControlePncp: string;
   procurementNumber: string | null;
+  publicBiddingLabel: string | null;
+  pncpControlNumber: string | null;
   objetoCompra: string | null;
   agency: string | null;
   uf: string | null;
@@ -689,6 +692,8 @@ export async function listRadarDashboardTopOpportunities(input: {
     select: {
       numeroControlePncp: true,
       procurementNumber: true,
+      publicBiddingLabel: true,
+      pncpControlNumber: true,
       objetoCompra: true,
       agency: true,
       uf: true,
@@ -746,9 +751,13 @@ function mapDashboardCandidate(
   row: DigestCandidateRow,
   context: RadarPersonalizationContext
 ): RadarDashboardOpportunity {
-  const caseName = row.procurementNumber
-    ? `Edital ${row.procurementNumber}`
-    : `Controle ${row.numeroControlePncp}`;
+  const publicIdentity = resolvePublicBiddingIdentity({
+    title: row.publicBiddingLabel,
+    numeroCompra: row.procurementNumber,
+    modalidade: row.modalidadeNome,
+    numeroControlePncp: row.pncpControlNumber ?? row.numeroControlePncp
+  });
+  const caseName = publicIdentity.publicLabel ?? `ID PNCP ${row.pncpControlNumber ?? row.numeroControlePncp}`;
   const objectSummary = row.objetoCompra ?? row.queryTextNormalized ?? "";
   const openingAt = row.dataAberturaProposta?.toISOString() ?? null;
   const distanceFromReferenceKm = resolveOpportunityDistanceKm(

@@ -10,6 +10,10 @@ import {
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
@@ -25,11 +29,14 @@ export default async function PricingToolPage({
   const planKey = normalizeAppPlanKey(user.subscription.plan.key);
   const requirement = getToolSuiteFeatureRequirement(planKey, "PRICING_AUTOMATION");
   const analyses = await listOpportunityAnalyses(user.id).catch(() => []);
-  const opportunityOptions = analyses.map((analysis) => ({
+  const opportunityOptions = analyses.map((analysis) => {
+    const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
+
+    return {
     analysisId: analysis.id,
     caseName: analysis.caseName,
     agency: analysis.agency,
-    editalNumber: analysis.editalNumber,
+    editalNumber: formatPublicBiddingDisplay(publicIdentity),
     sessionDate: analysis.sessionDate.toISOString(),
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
@@ -38,7 +45,8 @@ export default async function PricingToolPage({
     commercialRecommendation: analysis.opportunityAssessment?.commercialRecommendation ?? null,
     items: readOpportunityItems(analysis.opportunityAssessment?.itemsSnapshot),
     pricingInsights: readPricingInsights(analysis.opportunityAssessment?.pricingInsights)
-  }));
+    };
+  });
 
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">

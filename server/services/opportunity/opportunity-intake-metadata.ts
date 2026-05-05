@@ -1,4 +1,5 @@
 import { normalizeSearchText } from "@/lib/text";
+import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 
 type OpportunityIntakeMetadataInput = {
   caseName?: string;
@@ -43,12 +44,6 @@ const AGENCY_PATTERNS = [
   /instituto federal [^\n.;]{4,140}/i,
   /policia militar [^\n.;]{4,140}/i,
   /hospital [^\n.;]{4,140}/i
-] as const;
-
-const EDITAL_PATTERNS = [
-  /edital\s*(?:n[.oº°-]*\s*)?([a-z]{0,6}[-/\s]*\d{1,4}\/\d{2,4})/i,
-  /(?:pregao|concorrencia|dispensa|inexigibilidade|credenciamento|chamamento publico|leilao)(?:\s+eletronico|\s+presencial)?\s*(?:n[.oº°-]*\s*)?([a-z]{0,6}[-/\s]*\d{1,4}\/\d{2,4})/i,
-  /\b(?:pe|pregao eletronico|srp|cp)\s*[-/]?\s*(\d{1,4}\/\d{2,4})\b/i
 ] as const;
 
 const SESSION_PATTERNS = [
@@ -114,16 +109,14 @@ function normalizeEditalNumber(value: string) {
 
 function extractEditalNumber(text: string, fileNames: string[]) {
   const scope = `${text.slice(0, 6000)}\n${fileNames.join("\n")}`;
+  const identity = resolvePublicBiddingIdentity({
+    extractedEditalText: scope,
+    attachmentTexts: fileNames
+  });
 
-  for (const pattern of EDITAL_PATTERNS) {
-    const match = scope.match(pattern);
-
-    if (match?.[1]) {
-      return normalizeEditalNumber(match[1]);
-    }
-  }
-
-  return null;
+  return identity.publicNumber && identity.publicYear
+    ? normalizeEditalNumber(`${identity.publicNumber}/${identity.publicYear}`)
+    : null;
 }
 
 function toDateTimeLocalString(datePart: string, timePart?: string | null) {

@@ -38,7 +38,18 @@ type Profile = {
   phone: string;
   email: string;
   responsibleName: string;
+  stateRegistration?: string | null;
+  responsibleCpf?: string | null;
+  responsibleRg?: string | null;
+  responsibleRole?: string | null;
   bankDetails?: string | null;
+  bankName?: string | null;
+  bankCode?: string | null;
+  bankAgency?: string | null;
+  bankAccount?: string | null;
+  pixKey?: string | null;
+  simplesNational?: boolean | null;
+  icmsHighlight?: boolean | null;
   defaultValidity: string;
   defaultDeliveryDeadline: string;
   defaultWarranty: string;
@@ -66,6 +77,24 @@ type Proposal = {
   baseProposalId?: string | null;
   strategyNotes?: string | null;
   editalCompatibilityMode?: boolean;
+  template?: "COMPLETE";
+  proposalDate?: string | null;
+  biddingIdentityLabel?: string | null;
+  biddingModality?: string | null;
+  buyingUnit?: string | null;
+  location?: string | null;
+  pncpControlNumber?: string | null;
+  administrativeProcess?: string | null;
+  proposalDeadline?: string | null;
+  disputeMode?: string | null;
+  priceRegistration?: boolean | null;
+  estimatedValue?: number | null;
+  freight?: string | null;
+  deliveryLocation?: string | null;
+  contractContact?: string | null;
+  customDeclarations?: string[];
+  simplesNational?: boolean | null;
+  icmsHighlight?: boolean | null;
   validity: string;
   deliveryDeadline: string;
   warranty: string;
@@ -136,6 +165,24 @@ type Workspace = {
 
 type StepId = "empresa" | "itens" | "condicoes" | "previa" | "pdf";
 type Conditions = {
+  template: "COMPLETE";
+  proposalDate: string;
+  biddingIdentityLabel: string;
+  biddingModality: string;
+  buyingUnit: string;
+  location: string;
+  pncpControlNumber: string;
+  administrativeProcess: string;
+  proposalDeadline: string;
+  disputeMode: string;
+  priceRegistration: "sim" | "nao" | "";
+  estimatedValue: string;
+  freight: string;
+  deliveryLocation: string;
+  contractContact: string;
+  simplesNational: "sim" | "nao" | "";
+  icmsHighlight: "sim" | "nao" | "";
+  customDeclarations: string;
   validity: string;
   deliveryDeadline: string;
   warranty: string;
@@ -165,7 +212,18 @@ const EMPTY_PROFILE: Profile = {
   phone: "",
   email: "",
   responsibleName: "",
+  stateRegistration: "",
+  responsibleCpf: "",
+  responsibleRg: "",
+  responsibleRole: "Responsável legal",
   bankDetails: "",
+  bankName: "",
+  bankCode: "",
+  bankAgency: "",
+  bankAccount: "",
+  pixKey: "",
+  simplesNational: null,
+  icmsHighlight: null,
   defaultValidity: "60 dias",
   defaultDeliveryDeadline: "Conforme edital",
   defaultWarranty: "Conforme edital e legislação aplicável",
@@ -174,6 +232,14 @@ const EMPTY_PROFILE: Profile = {
 };
 
 const VARIANT_OPTIONS = ["Agressiva", "Segura", "Marca alternativa", "Personalizada"];
+const DEFAULT_DECLARATIONS = [
+  "Declaro que serão atendidas todas as condições comerciais estabelecidas no edital, termo de referência e seus anexos.",
+  "Declaro que nos preços propostos encontram-se incluídos todos os tributos, encargos sociais, trabalhistas, previdenciários, fiscais, comerciais e financeiros, taxas, seguros, frete até o destino e quaisquer outros custos que incidam direta ou indiretamente sobre o fornecimento do objeto.",
+  "Declaro que esta proposta foi elaborada de forma independente.",
+  "Declaro estar ciente e de acordo com todas as normas e condições da licitação.",
+  "Declaro que a empresa cumpre as condições de habilitação exigidas no edital, quando aplicável.",
+  "Declaro que a empresa não possui impedimentos para contratar com a Administração Pública, nos termos da legislação aplicável."
+];
 
 export function ProposalBuilder({ initialData, opportunityId }: { initialData: Workspace; opportunityId: string }) {
   const [profile, setProfile] = useState<Profile>(initialData.profile ?? EMPTY_PROFILE);
@@ -188,6 +254,24 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   const [duplicateVariantName, setDuplicateVariantName] = useState("Agressiva");
   const [items, setItems] = useState<ProposalItem[]>(() => buildInitialItems(initialData));
   const [conditions, setConditions] = useState<Conditions>({
+    template: "COMPLETE",
+    proposalDate: initialData.proposal?.proposalDate?.slice(0, 10) ?? new Date().toISOString().slice(0, 10),
+    biddingIdentityLabel: initialData.proposal?.biddingIdentityLabel ?? initialData.opportunity.editalNumber ?? "Não identificado",
+    biddingModality: initialData.proposal?.biddingModality ?? "",
+    buyingUnit: initialData.proposal?.buyingUnit ?? "",
+    location: initialData.proposal?.location ?? "",
+    pncpControlNumber: initialData.proposal?.pncpControlNumber ?? "",
+    administrativeProcess: initialData.proposal?.administrativeProcess ?? "",
+    proposalDeadline: initialData.proposal?.proposalDeadline?.slice(0, 16) ?? "",
+    disputeMode: initialData.proposal?.disputeMode ?? "",
+    priceRegistration: booleanToDraft(initialData.proposal?.priceRegistration),
+    estimatedValue: initialData.proposal?.estimatedValue ? formatCurrencyInput(initialData.proposal.estimatedValue) : "",
+    freight: initialData.proposal?.freight ?? "",
+    deliveryLocation: initialData.proposal?.deliveryLocation ?? "",
+    contractContact: initialData.proposal?.contractContact ?? "",
+    simplesNational: booleanToDraft(initialData.proposal?.simplesNational ?? profile.simplesNational),
+    icmsHighlight: booleanToDraft(initialData.proposal?.icmsHighlight ?? profile.icmsHighlight),
+    customDeclarations: (initialData.proposal?.customDeclarations ?? DEFAULT_DECLARATIONS).join("\n\n"),
     validity: initialData.proposal?.validity ?? initialData.suggestions?.lastConditions?.validity ?? profile.defaultValidity,
     deliveryDeadline: initialData.proposal?.deliveryDeadline ?? initialData.suggestions?.lastConditions?.deliveryDeadline ?? profile.defaultDeliveryDeadline,
     warranty: initialData.proposal?.warranty ?? initialData.suggestions?.lastConditions?.warranty ?? profile.defaultWarranty,
@@ -367,7 +451,7 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
-          {opportunity.agency} | Edital {opportunity.editalNumber} | Sessão {displaySessionDate}
+          {opportunity.agency} | Edital/Pregão: {opportunity.editalNumber || "Não identificado"} | Sessão {displaySessionDate}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -412,15 +496,24 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <Field label="Razão social" value={profile.legalName} onChange={(value) => setField("legalName", value)} />
         <Field label="CNPJ" value={profile.cnpj} onChange={(value) => setField("cnpj", value)} />
+        <Field label="Inscrição estadual" value={profile.stateRegistration ?? ""} onChange={(value) => setField("stateRegistration", value)} />
         <Field label="Endereço" value={profile.address} onChange={(value) => setField("address", value)} wide />
         <Field label="Telefone" value={profile.phone} onChange={(value) => setField("phone", value)} />
         <Field label="E-mail" value={profile.email} onChange={(value) => setField("email", value)} />
         <Field label="Responsável" value={profile.responsibleName} onChange={(value) => setField("responsibleName", value)} />
+        <Field label="CPF do responsável" value={profile.responsibleCpf ?? ""} onChange={(value) => setField("responsibleCpf", value)} />
+        <Field label="RG do responsável" value={profile.responsibleRg ?? ""} onChange={(value) => setField("responsibleRg", value)} />
+        <Field label="Cargo/função" value={profile.responsibleRole ?? ""} onChange={(value) => setField("responsibleRole", value)} />
         <Field label="Validade padrão" value={profile.defaultValidity} onChange={(value) => setField("defaultValidity", value)} />
         <Field label="Prazo de entrega padrão" value={profile.defaultDeliveryDeadline} onChange={(value) => setField("defaultDeliveryDeadline", value)} />
         <Field label="Garantia padrão" value={profile.defaultWarranty} onChange={(value) => setField("defaultWarranty", value)} />
         <Field label="Condições de pagamento padrão" value={profile.defaultPaymentTerms} onChange={(value) => setField("defaultPaymentTerms", value)} />
         <Field label="Dados bancários" value={profile.bankDetails ?? ""} onChange={(value) => setField("bankDetails", value)} wide textarea />
+        <Field label="Banco" value={profile.bankName ?? ""} onChange={(value) => setField("bankName", value)} />
+        <Field label="Código do banco" value={profile.bankCode ?? ""} onChange={(value) => setField("bankCode", value)} />
+        <Field label="Agência" value={profile.bankAgency ?? ""} onChange={(value) => setField("bankAgency", value)} />
+        <Field label="Conta corrente" value={profile.bankAccount ?? ""} onChange={(value) => setField("bankAccount", value)} />
+        <Field label="Chave Pix" value={profile.pixKey ?? ""} onChange={(value) => setField("pixKey", value)} />
       </div>
       <div className="mt-5 flex justify-end">
         <Button type="button" disabled={saving} onClick={onSave} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
@@ -584,11 +677,34 @@ function ConditionsStep(props: {
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Condições comerciais</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
+            <span className="block text-xs font-semibold text-slate-400">Modelo da proposta</span>
+            <p className="mt-1 text-sm font-semibold text-white">Completo/Padrão Licitação</p>
+          </div>
+          <Field label="Data da proposta" value={props.conditions.proposalDate} onChange={(value) => setField("proposalDate", value)} />
+          <Field label="Edital/Pregão" value={props.conditions.biddingIdentityLabel} onChange={(value) => setField("biddingIdentityLabel", value)} />
+          <Field label="Modalidade" value={props.conditions.biddingModality} onChange={(value) => setField("biddingModality", value)} />
           <Field label="Validade" value={props.conditions.validity} onChange={(value) => setField("validity", value)} />
           <Field label="Prazo de entrega" value={props.conditions.deliveryDeadline} onChange={(value) => setField("deliveryDeadline", value)} />
           <Field label="Garantia" value={props.conditions.warranty} onChange={(value) => setField("warranty", value)} />
           <Field label="Pagamento" value={props.conditions.paymentTerms} onChange={(value) => setField("paymentTerms", value)} />
+          <Field label="Frete" value={props.conditions.freight} onChange={(value) => setField("freight", value)} />
+          <Field label="Local de entrega/execução" value={props.conditions.deliveryLocation} onChange={(value) => setField("deliveryLocation", value)} />
           <Field label="Observações públicas" value={props.conditions.observations} onChange={(value) => setField("observations", value)} wide textarea />
+        </div>
+        <div className="mt-6 grid gap-4 border-t border-white/10 pt-5 md:grid-cols-2">
+          <Field label="Unidade compradora" value={props.conditions.buyingUnit} onChange={(value) => setField("buyingUnit", value)} />
+          <Field label="Local" value={props.conditions.location} onChange={(value) => setField("location", value)} />
+          <Field label="ID PNCP" value={props.conditions.pncpControlNumber} onChange={(value) => setField("pncpControlNumber", value)} />
+          <Field label="Processo administrativo" value={props.conditions.administrativeProcess} onChange={(value) => setField("administrativeProcess", value)} />
+          <Field label="Data final de propostas" value={props.conditions.proposalDeadline} onChange={(value) => setField("proposalDeadline", value)} />
+          <Field label="Modo de disputa" value={props.conditions.disputeMode} onChange={(value) => setField("disputeMode", value)} />
+          <Field label="Valor estimado da compra" value={props.conditions.estimatedValue} onChange={(value) => setField("estimatedValue", value)} />
+          <Field label="Contato para contrato/assinatura" value={props.conditions.contractContact} onChange={(value) => setField("contractContact", value)} />
+          <TriStateField label="Registro de preço" value={props.conditions.priceRegistration} onChange={(value) => setField("priceRegistration", value)} />
+          <TriStateField label="Optante pelo Simples Nacional" value={props.conditions.simplesNational} onChange={(value) => setField("simplesNational", value)} />
+          <TriStateField label="Destaque de ICMS" value={props.conditions.icmsHighlight} onChange={(value) => setField("icmsHighlight", value)} />
+          <Field label="Declarações" value={props.conditions.customDeclarations} onChange={(value) => setField("customDeclarations", value)} wide textarea />
         </div>
       </div>
     </section>
@@ -622,10 +738,11 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
             <div className="text-right text-sm text-slate-600">
               <p className="font-semibold text-slate-900">{props.proposalNumber ?? "Rascunho"}</p>
               <p>{props.variantName}</p>
+              <p>Modelo Completo/Padrão Licitação</p>
             </div>
           </div>
           <h1 className="mt-6 text-xl font-bold">Proposta comercial</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-700">Edital {props.opportunity.editalNumber} | {props.opportunity.agency}</p>
+          <p className="mt-2 text-sm leading-6 text-slate-700">Edital/Pregão: {props.opportunity.editalNumber || "Não identificado"} | {props.opportunity.agency}</p>
           <p className="mt-2 text-sm leading-6 text-slate-700">{props.opportunityObject}</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
@@ -762,6 +879,19 @@ function Field({ label, value, onChange, wide = false, textarea = false, disable
   );
 }
 
+function TriStateField({ label, value, onChange }: { label: string; value: "sim" | "nao" | ""; onChange: (value: string) => void }) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+        <option value="" className="bg-[#0B1220]">Não informado</option>
+        <option value="sim" className="bg-[#0B1220]">Sim</option>
+        <option value="nao" className="bg-[#0B1220]">Não</option>
+      </select>
+    </label>
+  );
+}
+
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
   return <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60" /></label>;
 }
@@ -850,6 +980,18 @@ function formatDecimalInput(cents: number) {
   return cents > 0 ? formatCurrencyInput(cents) : "";
 }
 
+function booleanToDraft(value: boolean | null | undefined): "sim" | "nao" | "" {
+  if (value === true) return "sim";
+  if (value === false) return "nao";
+  return "";
+}
+
+function draftToBoolean(value: "sim" | "nao" | "" | string): boolean | null {
+  if (value === "sim") return true;
+  if (value === "nao") return false;
+  return null;
+}
+
 function validateProposal({ profile, items, conditions, totalValue }: { profile: Profile | null; items: ProposalItem[]; conditions: Conditions; totalValue: number }): ValidationGroups {
   const groups: ValidationGroups = { company: [], items: [], conditions: [], values: [] };
   if (!profile) groups.company.push("Cadastre os dados da empresa.");
@@ -903,6 +1045,24 @@ function buildProposalPayload(proposalId: string | null, conditions: Conditions,
     strategyNotes,
     editalCompatibilityMode,
     ...conditions,
+    template: "COMPLETE",
+    proposalDate: conditions.proposalDate,
+    biddingIdentityLabel: conditions.biddingIdentityLabel,
+    biddingModality: conditions.biddingModality,
+    buyingUnit: conditions.buyingUnit,
+    location: conditions.location,
+    pncpControlNumber: conditions.pncpControlNumber,
+    administrativeProcess: conditions.administrativeProcess,
+    proposalDeadline: conditions.proposalDeadline,
+    disputeMode: conditions.disputeMode,
+    priceRegistration: draftToBoolean(conditions.priceRegistration),
+    estimatedValue: parseCurrencyInput(conditions.estimatedValue),
+    freight: conditions.freight,
+    deliveryLocation: conditions.deliveryLocation,
+    contractContact: conditions.contractContact,
+    customDeclarations: conditions.customDeclarations.split(/\n{2,}|\n-/).map((item) => item.replace(/^-\s*/, "").trim()).filter(Boolean),
+    simplesNational: draftToBoolean(conditions.simplesNational),
+    icmsHighlight: draftToBoolean(conditions.icmsHighlight),
     items: items.map((item, index) => ({
       ...item,
       itemNumber: item.itemNumber || String(index + 1),

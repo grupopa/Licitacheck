@@ -89,7 +89,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
       <WorkspaceHeader
         eyebrow="Avaliar concorrente"
         title={analysis.caseName}
-        description={`${analysis.agency} | Edital ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
+        description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>
             <Button asChild variant="outline" className="border-[#E5E7EB]">
@@ -298,7 +298,10 @@ export default async function AnalysisDetailPage({ params }: Params) {
           >
             <div className="space-y-3">
               <QuickMetric label="Órgão" value={analysis.agency} />
-              <QuickMetric label="Edital" value={analysis.editalNumber} />
+              <QuickMetric label="Edital/Pregão" value={analysis.editalNumber} />
+              {analysis.pncpControlNumber ? (
+                <QuickMetric label="ID PNCP" value={analysis.pncpControlNumber} />
+              ) : null}
               <QuickMetric
                 label="Sessão"
                 value={displaySessionDate}

@@ -17,6 +17,7 @@ import {
 import { normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSearchText } from "@/lib/text";
 import { canAccessWorkspaceModule } from "@/lib/tool-suite-access";
+import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -572,6 +573,19 @@ export async function createAnalysis(
     caseName: string;
     agency: string;
     editalNumber: string;
+    publicBiddingLabel?: string | null;
+    publicBiddingNumber?: string | null;
+    publicBiddingYear?: string | null;
+    publicBiddingModality?: string | null;
+    publicBiddingIdentitySource?: string | null;
+    publicBiddingIdentityConfidence?: string | null;
+    pncpControlNumber?: string | null;
+    pncpVisibleTitle?: string | null;
+    pncpEstimatedValue?: number | string | null;
+    pncpProposalStartAt?: string | Date | null;
+    pncpProposalEndAt?: string | Date | null;
+    pncpDisputeMode?: string | null;
+    pncpPriceRegistration?: boolean | null;
     sessionDate: string;
     competitorCnpj?: string;
     notes?: string;
@@ -623,6 +637,19 @@ export async function createAnalysis(
       caseName: input.caseName,
       agency: input.agency,
       editalNumber: input.editalNumber,
+      publicBiddingLabel: input.publicBiddingLabel,
+      publicBiddingNumber: input.publicBiddingNumber,
+      publicBiddingYear: input.publicBiddingYear,
+      publicBiddingModality: input.publicBiddingModality,
+      publicBiddingIdentitySource: input.publicBiddingIdentitySource,
+      publicBiddingIdentityConfidence: input.publicBiddingIdentityConfidence,
+      pncpControlNumber: input.pncpControlNumber,
+      pncpVisibleTitle: input.pncpVisibleTitle,
+      pncpEstimatedValue: input.pncpEstimatedValue,
+      pncpProposalStartAt: input.pncpProposalStartAt ? new Date(input.pncpProposalStartAt) : undefined,
+      pncpProposalEndAt: input.pncpProposalEndAt ? new Date(input.pncpProposalEndAt) : undefined,
+      pncpDisputeMode: input.pncpDisputeMode,
+      pncpPriceRegistration: input.pncpPriceRegistration,
       sessionDate: new Date(input.sessionDate),
       opportunityPipelineStage:
         kind === "OPPORTUNITY_SCOUT" ? "NOVA_OPORTUNIDADE" : undefined,
@@ -763,6 +790,15 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
     inferredEditalNumber: metadata.inferredEditalNumber,
     inferredSessionDate: metadata.inferredSessionDate
   });
+  const publicIdentity = resolvePublicBiddingIdentity({
+    title: input.editalNumber,
+    extractedEditalText: editalText,
+    attachmentTexts: [
+      termText,
+      ...preparedFiles.map((item) => item.file.name)
+    ],
+    objectText: metadata.inferredObject
+  });
 
   const analysis = await prisma.analysis.create({
     data: {
@@ -770,7 +806,14 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
       kind: "OPPORTUNITY_SCOUT",
       caseName: metadata.caseName,
       agency: metadata.agency,
-      editalNumber: metadata.editalNumber,
+      editalNumber: publicIdentity.publicLabel ?? metadata.editalNumber,
+      publicBiddingLabel: publicIdentity.publicLabel,
+      publicBiddingNumber: publicIdentity.publicNumber,
+      publicBiddingYear: publicIdentity.publicYear,
+      publicBiddingModality: publicIdentity.modality,
+      publicBiddingIdentitySource: publicIdentity.source,
+      publicBiddingIdentityConfidence: publicIdentity.confidence,
+      pncpControlNumber: publicIdentity.pncpControlNumber,
       sessionDate: new Date(metadata.sessionDate),
       opportunityPipelineStage: "NOVA_OPORTUNIDADE",
       notes: metadata.notes,
@@ -2822,8 +2865,22 @@ async function applyFrozenParsedMetadata(input: {
     data.agency = agency;
   }
 
-  if (editalNumber && editalNumber !== input.analysis.editalNumber) {
-    data.editalNumber = editalNumber;
+  if (editalNumber) {
+    const publicIdentity = resolvePublicBiddingIdentity({
+      title: editalNumber
+    });
+    const displayNumber = publicIdentity.publicLabel ?? editalNumber;
+
+    if (displayNumber !== input.analysis.editalNumber) {
+      data.editalNumber = displayNumber;
+    }
+
+    data.publicBiddingLabel = publicIdentity.publicLabel;
+    data.publicBiddingNumber = publicIdentity.publicNumber;
+    data.publicBiddingYear = publicIdentity.publicYear;
+    data.publicBiddingModality = publicIdentity.modality;
+    data.publicBiddingIdentitySource = publicIdentity.source;
+    data.publicBiddingIdentityConfidence = publicIdentity.confidence;
   }
 
   if (sessionDate && sessionDate.getTime() !== input.analysis.sessionDate.getTime()) {

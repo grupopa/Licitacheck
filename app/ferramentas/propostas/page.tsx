@@ -6,6 +6,10 @@ import { ToolProposalModel } from "@/components/opportunities/tool-proposal-mode
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { getToolSuiteFeatureRequirement, normalizeAppPlanKey } from "@/lib/tool-suite-access";
+import {
+  formatPublicBiddingDisplay,
+  resolvePublicBiddingIdentityFromAnalysis
+} from "@/src/lib/bidding/resolve-public-bidding-identity";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 
@@ -16,16 +20,20 @@ export default async function ProposalToolPage() {
   const planKey = normalizeAppPlanKey(user.subscription.plan.key);
   const requirement = getToolSuiteFeatureRequirement(planKey, "PROPOSAL_AUTOMATION");
   const analyses = await listOpportunityAnalyses(user.id).catch(() => []);
-  const opportunityOptions = analyses.map((analysis) => ({
+  const opportunityOptions = analyses.map((analysis) => {
+    const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
+
+    return {
     analysisId: analysis.id,
     caseName: analysis.caseName,
     agency: analysis.agency,
-    editalNumber: analysis.editalNumber,
+    editalNumber: formatPublicBiddingDisplay(publicIdentity),
     sessionDate: analysis.sessionDate.toISOString(),
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     estimatedTotalValueCents: analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
     items: readOpportunityItems(analysis.opportunityAssessment?.itemsSnapshot)
-  }));
+    };
+  });
 
   return (
     <WorkspacePage>
