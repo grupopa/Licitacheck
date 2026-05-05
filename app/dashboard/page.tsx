@@ -1,5 +1,8 @@
 import { DashboardOverview } from "@/components/dashboard/dashboard-overview";
+import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
+import type { OpportunityPipelineBoardItem } from "@/components/opportunities/opportunity-pipeline-board";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
+import { WorkspacePage } from "@/components/workspace/ops-components";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 import { createRouteMemoryCache, getSharedRouteCache, setSharedRouteCache } from "@/server/http/route-cache";
@@ -12,10 +15,10 @@ export const dynamic = "force-dynamic";
 
 type AnalysisItem = Awaited<ReturnType<typeof listOpportunityAnalyses>>[number];
 
-const dashboardBoardCache = createRouteMemoryCache<AnalysisItem[]>({
+const dashboardCache = createRouteMemoryCache<AnalysisItem[]>({
   maxEntries: 200
 });
-const dashboardBoardCacheTtlMs = 30 * 1000;
+const dashboardCacheTtlMs = 30 * 1000;
 
 export default async function DashboardPage() {
   const user = await requireCurrentUser();
@@ -25,9 +28,9 @@ export default async function DashboardPage() {
     redirect(preferredEntryPath);
   }
 
-  const cacheKey = `dashboard:overview:v2:${user.id}`;
+  const cacheKey = `dashboard:v3:${user.id}`;
   const cachedItems = await getSharedRouteCache({
-    memoryCache: dashboardBoardCache,
+    memoryCache: dashboardCache,
     key: cacheKey
   });
   const analyses = cachedItems?.value ?? await listOpportunityAnalyses(user.id).catch(() => undefined);
@@ -38,14 +41,14 @@ export default async function DashboardPage() {
 
   if (!cachedItems) {
     void setSharedRouteCache({
-      memoryCache: dashboardBoardCache,
+      memoryCache: dashboardCache,
       key: cacheKey,
       value: analyses,
-      ttlMs: dashboardBoardCacheTtlMs
+      ttlMs: dashboardCacheTtlMs
     });
   }
 
-  // Derive KPI counts
+  // KPI counts
   const participarList = analyses.filter(
     (a) => a.opportunityAssessment?.executiveStatus === "PRIORIZAR"
   );
@@ -58,7 +61,7 @@ export default async function DashboardPage() {
   const participar = participarList.length;
   const naoParticipar = naoParticiparList.length;
 
-  // Build recommendation list (last 8 with a decision)
+  // Recommendation list (last 8 with a decision)
   const recommendations: RecommendationItem[] = analyses
     .filter((a) => a.opportunityAssessment?.executiveStatus != null)
     .slice(0, 8)
@@ -80,7 +83,7 @@ export default async function DashboardPage() {
         : "—"
     }));
 
-  // Build licitacoes table (last 10)
+  // Licitacoes table (last 10)
   const licitacoes: LicitacaoRow[] = analyses.slice(0, 10).map((a) => {
     const status = a.opportunityAssessment?.executiveStatus;
     const recomendacao =
@@ -110,14 +113,43 @@ export default async function DashboardPage() {
     };
   });
 
+  // Board items for kanban
+  const boardItems: OpportunityPipelineBoardItem[] = analyses.map((a) => ({
+    id: a.id,
+    caseName: a.caseName,
+    editalNumber: a.editalNumber ?? "",
+    agency: a.agency ?? "",
+    procurementObject: a.opportunityAssessment?.procurementObject ?? null,
+    sessionDate: a.sessionDate.toISOString(),
+    displaySessionDate: resolveOpportunityDisplaySessionDate(a),
+    status: a.status,
+    overallRisk: a.overallRisk,
+    opportunityPipelineStage: a.opportunityPipelineStage,
+    opportunityAssessment: a.opportunityAssessment
+      ? {
+          commercialScore: a.opportunityAssessment.commercialScore ?? null,
+          estimatedTotalValueCents:
+            a.opportunityAssessment.estimatedTotalValueCents ?? null,
+          executiveStatus: a.opportunityAssessment.executiveStatus
+        }
+      : null,
+    isProcessing: !a.opportunityAssessment
+  }));
+
   return (
-    <DashboardOverview
-      analisadas={analisadas}
-      oportunidades={oportunidades}
-      participar={participar}
-      naoParticipar={naoParticipar}
-      recommendations={recommendations}
-      licitacoes={licitacoes}
-    />
+    <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
+      {/* KPI + chart + recommendations + table */}
+      <DashboardOverview
+        analisadas={analisadas}
+        oportunidades={oportunidades}
+        participar={participar}
+        naoParticipar={naoParticipar}
+        recommendations={recommendations}
+        licitacoes={licitacoes}
+      />
+
+      {/* Kanban pipeline */}
+      <OpportunityPipelineWorkspace initialItems={boardItems} />
+    </WorkspacePage>
   );
 }
