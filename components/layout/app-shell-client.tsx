@@ -248,7 +248,7 @@ export function AppShellClient({
               setMobileMenuOpen((current) => !current);
             }}
           />
-          <main className="flex-1 overflow-x-hidden bg-[radial-gradient(circle_at_top_left,rgba(37,99,235,0.06),transparent_34rem)] print:p-0">
+          <main className="flex-1 overflow-x-hidden bg-[#F6F9FC] print:p-0 dark:bg-background">
             {children}
           </main>
           <NotificationPopupHost />

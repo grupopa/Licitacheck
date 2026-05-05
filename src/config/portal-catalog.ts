@@ -83,7 +83,7 @@ export const portalCatalog: PortalCatalogEntry[] = [
     id: "comprasgov",
     name: "Compras.gov",
     slug: "comprasgov",
-    logoUrl: "/portals/comprasgov.png",
+    logoUrl: "/portals/comprasgov.svg",
     brandColor: "#0F766E",
     detectionPatterns: [
       "compras.gov.br",

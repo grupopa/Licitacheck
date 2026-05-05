@@ -17,7 +17,7 @@ O sistema analisa oportunidades dos **últimos 45 dias** e pontua cada uma:
 - **+3 pontos**: Data de abertura futura
 - **+1 ponto**: Tem valor estimado
 
-As **15 oportunidades com maior score** são enviadas por e-mail.
+As **20 oportunidades com maior score** são enviadas por e-mail, organizadas como agenda de segunda a sexta com ate 4 oportunidades por dia.
 
 ---
 
@@ -32,8 +32,8 @@ name: Enviar Digest Semanal
 
 on:
   schedule:
-    # Toda segunda-feira às 8h (horário de Brasília = 11h UTC)
-    - cron: '0 11 * * 1'
+    # Todo domingo às 18h (horário de Brasília = 21h UTC)
+    - cron: '0 21 * * 0'
   workflow_dispatch: # Permite executar manualmente
 
 jobs:
@@ -130,7 +130,8 @@ Assunto: Radar semanal de oportunidades - 13/01/2025
 
 Olá, João Silva.
 
-Baseado no seu CNPJ e preferências do Radar, selecionamos 15 oportunidades
+Baseado no seu CNPJ e preferências do Radar, selecionamos 20 oportunidades
+da semana, separadas por dia util para facilitar priorizacao.
 relevantes para sua empresa esta semana.
 
 Palavras-chave monitoradas:
@@ -177,7 +178,7 @@ Verifique os logs no Railway para acompanhar:
 ```
 [api:digest] Iniciando envio de digests...
 [radar:digest] Enviando para user@empresa.com.br
-[radar:digest] 15 oportunidades selecionadas
+[radar:digest] 20 oportunidades selecionadas
 [radar:digest] E-mail enviado com sucesso
 [api:digest] Envio concluído { sent: 5, skipped: 2, failed: 0 }
 ```
@@ -187,7 +188,7 @@ Verifique os logs no Railway para acompanhar:
 ## ❓ Perguntas Frequentes
 
 **Q: Com que frequência é enviado?**  
-A: Toda segunda-feira às 8h da manhã (horário de Brasília).
+A: Todo domingo às 18h (horário de Brasília).
 
 **Q: Posso alterar o horário?**  
 A: Sim! Ajuste o cron expression no serviço de agendamento.

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   CalendarClock,
+  CalendarPlus,
   DollarSign,
   ExternalLink,
   FileText,
@@ -155,6 +156,7 @@ export function RadarOpportunityDetailPage() {
     analysisId: null
   });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isAddingToAgenda, setIsAddingToAgenda] = useState(false);
 
   const controlNumber = useMemo(
     () => (searchParams.get("controle") ?? "").trim(),
@@ -454,6 +456,31 @@ export function RadarOpportunityDetailPage() {
         setImportError("Falha de comunicação ao enriquecer dados do portal.");
       }
     });
+  }
+
+  async function handleAddToAgenda() {
+    if (!item || isAddingToAgenda) {
+      return;
+    }
+
+    setIsAddingToAgenda(true);
+    try {
+      const response = await fetch("/api/agenda", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          opportunityId: item.numeroControlePncp,
+          createdFrom: "radar-detail"
+        })
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+      showToast(response.ok ? "Oportunidade adicionada na agenda." : payload?.error ?? "Falha ao adicionar na agenda.");
+    } finally {
+      setIsAddingToAgenda(false);
+    }
   }
 
   return (
@@ -799,6 +826,22 @@ export function RadarOpportunityDetailPage() {
                 >
                   {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
                   Tentar enriquecer agora
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  disabled={isAddingToAgenda || !item}
+                  onClick={() => void handleAddToAgenda()}
+                >
+                  {isAddingToAgenda ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CalendarPlus className="h-3.5 w-3.5" />
+                  )}
+                  Adicionar à agenda
                 </Button>
 
                 <Button

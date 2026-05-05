@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { opportunityEmailInternals } from "@/server/services/radar/radar-opportunity-email-service";
 
 describe("opportunity email service", () => {
-  it("uses one dedup key across delivery modes for the same edital version", () => {
+  it("keeps separate dedup keys for each delivery cadence", () => {
     const first = opportunityEmailInternals.buildDedupKey({
       userId: "user-1",
       mode: "immediate",
@@ -19,10 +19,10 @@ describe("opportunity email service", () => {
       contentHash: "hash-a"
     });
 
-    expect(digest).toBe(first);
+    expect(digest).not.toBe(first);
   });
 
-  it("allows resend only when the meaningful edital hash changes", () => {
+  it("allows resend when the digest window or meaningful edital hash changes", () => {
     const first = opportunityEmailInternals.buildDedupKey({
       userId: "user-1",
       mode: "weekly",
@@ -44,9 +44,17 @@ describe("opportunity email service", () => {
       opportunityId: "12345678000195-1-000001/2026",
       contentHash: "hash-b"
     });
+    const nextWindow = opportunityEmailInternals.buildDedupKey({
+      userId: "user-1",
+      mode: "weekly",
+      windowKey: "2026-04-27",
+      opportunityId: "12345678000195-1-000001/2026",
+      contentHash: "hash-a"
+    });
 
     expect(same).toBe(first);
     expect(updated).not.toBe(first);
+    expect(nextWindow).not.toBe(first);
   });
 
   it("builds timezone-safe Sao Paulo daily and weekly windows", () => {
@@ -60,11 +68,11 @@ describe("opportunity email service", () => {
     );
 
     expect(daily.key).toBe("2026-04-21");
-    expect(daily.startsAt.toISOString()).toBe("2026-04-20T11:00:00.000Z");
-    expect(daily.endsAt.toISOString()).toBe("2026-04-21T11:00:00.000Z");
+    expect(daily.startsAt.toISOString()).toBe("2026-04-21T03:00:00.000Z");
+    expect(daily.endsAt.toISOString()).toBe("2026-04-22T03:00:00.000Z");
     expect(weekly.key).toBe("2026-04-20");
-    expect(weekly.startsAt.toISOString()).toBe("2026-04-13T11:00:00.000Z");
-    expect(weekly.endsAt.toISOString()).toBe("2026-04-20T11:00:00.000Z");
+    expect(weekly.startsAt.toISOString()).toBe("2026-04-20T03:00:00.000Z");
+    expect(weekly.endsAt.toISOString()).toBe("2026-04-25T03:00:00.000Z");
   });
 
   it("hashes equivalent content deterministically", () => {
@@ -86,7 +94,7 @@ describe("opportunity email service", () => {
     expect(right).toBe(left);
   });
 
-  it("builds the compact daily digest format with fallback labels", () => {
+  it("builds the compact daily reminder format with fallback labels", () => {
     const email = opportunityEmailInternals.buildDailyDigestEmail({
       recipientName: "Cliente Teste",
       userId: "user-1",
@@ -117,14 +125,61 @@ describe("opportunity email service", () => {
       ]
     });
 
-    expect(email.subject).toContain("LicitaCheck | Resumo diario de oportunidades");
-    expect(email.text).toContain("LicitaCheck | Resumo diario de oportunidades");
+    expect(email.subject).toContain("LicitaCheck | Lembrete de hoje");
+    expect(email.text).toContain("LicitaCheck | Lembrete de oportunidades de hoje");
     expect(email.text).toContain("- Total analisados: 1");
     expect(email.text).toContain("Valor estimado: Não informado");
-    expect(email.text).toContain("Prazo: Ver edital");
+    expect(email.text).toContain("Data-chave: Ver edital");
     expect(email.text).toContain("Recomendacao: Priorizar");
     expect(email.html).toContain("Prefeitura Municipal de Teste");
-    expect(email.html).toContain("preferencias de recebimento");
+    expect(email.html).toContain("antes que o dia operacional comece");
+  });
+
+  it("builds the weekly agenda grouped by business day", () => {
+    const baseItem = {
+      editalId: "001/2026",
+      title: "Edital 001/2026",
+      location: "Sao Paulo/SP",
+      modality: "Pregão Eletrônico",
+      estimatedValue: null,
+      summary: "Aquisição de computadores para unidades administrativas.",
+      score: 0.88,
+      urgency: "HIGH" as const,
+      reason: "Alta aderência ao perfil cadastrado.",
+      attentionPoints: ["Prazo curto para envio de proposta."],
+      decisionAction: "PRIORIZAR" as const,
+      officialUrl: "https://pncp.gov.br/app/editais",
+      processUrl: null,
+      radarUrl: "https://app.exemplo/radar/detalhe?controle=opp-1",
+      contentHash: "hash-1",
+      significantUpdatedAt: null,
+      sourceUpdatedAt: null
+    };
+    const email = opportunityEmailInternals.buildWeeklyDigestEmail({
+      recipientName: "Cliente Teste",
+      userId: "user-test-1",
+      windowKey: "2026-04-20",
+      items: [
+        {
+          ...baseItem,
+          opportunityId: "opp-1",
+          agency: "Prefeitura Municipal de Teste",
+          deadline: "2026-04-20T13:00:00.000Z"
+        },
+        {
+          ...baseItem,
+          opportunityId: "opp-2",
+          agency: "Secretaria Estadual de Teste",
+          deadline: "2026-04-21T13:00:00.000Z"
+        }
+      ]
+    });
+
+    expect(email.subject).toContain("LicitaCheck | Oportunidades da semana");
+    expect(email.text).toContain("Segunda-feira");
+    expect(email.text).toContain("Terca-feira");
+    expect(email.text).toContain("pauta comercial");
+    expect(email.html).toContain("Oportunidades da semana");
   });
 
   it("keeps a small operational fallback selection for manual digest dispatch", () => {

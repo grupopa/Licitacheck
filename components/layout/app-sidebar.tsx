@@ -6,17 +6,22 @@ import { usePathname } from "next/navigation";
 import { memo, useMemo, useState } from "react";
 import {
   Activity,
+  BarChart2,
+  Bell,
+  CalendarDays,
   Compass,
   FileCheck2,
   FileSearch,
   FileText,
   Gavel,
-  Lightbulb,
   LayoutDashboard,
+  Lightbulb,
   Map,
   Settings,
   ShieldCheck,
+  Star,
   TriangleAlert,
+  Users,
   WalletCards,
   X
 } from "lucide-react";
@@ -58,7 +63,6 @@ export const AppSidebar = memo(function AppSidebar({
 }) {
   const pathname = usePathname();
   const [hoverExpanded, setHoverExpanded] = useState(false);
-  const isDark = theme === "dark";
   const desktopCollapsed = collapsed && !hoverExpanded;
   const canAccessMap = canAccessWorkspaceModule(planKey, "MAP");
   const canAccessReports = canAccessWorkspaceModule(planKey, "REPORTS");
@@ -87,6 +91,12 @@ export const AppSidebar = memo(function AppSidebar({
         icon: Compass,
         match: (value: string) => value === "/radar" || value.startsWith("/radar/")
       },
+      {
+        href: "/analyses",
+        label: "Análises",
+        icon: BarChart2,
+        match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
+      },
       canAccessMap
         ? {
             href: "/mapa",
@@ -109,7 +119,8 @@ export const AppSidebar = memo(function AppSidebar({
             label: copy.qualificationLabel,
             icon: FileCheck2,
             match: (value: string) =>
-              value === "/ferramentas/habilitacao" || value.startsWith("/ferramentas/habilitacao/")
+              value === "/ferramentas/habilitacao" ||
+              value.startsWith("/ferramentas/habilitacao/")
           }
         : null,
       canAccessBidAutomation
@@ -117,7 +128,9 @@ export const AppSidebar = memo(function AppSidebar({
             href: "/opportunities/bidding",
             label: copy.biddingLabel,
             icon: Gavel,
-            match: (value: string) => value === "/opportunities/bidding" || value.startsWith("/opportunities/bidding/")
+            match: (value: string) =>
+              value === "/opportunities/bidding" ||
+              value.startsWith("/opportunities/bidding/")
           }
         : null,
       canAccessReports
@@ -128,10 +141,17 @@ export const AppSidebar = memo(function AppSidebar({
           }
         : null,
       {
+        href: "/agenda",
+        label: "Agenda",
+        icon: CalendarDays,
+        match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
+      },
+      {
         href: "/ferramentas",
         label: copy.toolsLabel,
         icon: Lightbulb,
-        match: (value: string) => value === "/ferramentas" || value.startsWith("/ferramentas/")
+        match: (value: string) =>
+          value === "/ferramentas" || value.startsWith("/ferramentas/")
       }
     ] as Array<NavItem | null>).filter((item): item is NavItem => item != null);
 
@@ -140,7 +160,8 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/monitoring",
         label: copy.monitoringLabel,
         icon: Activity,
-        match: (value: string) => value === "/monitoring" || value.startsWith("/monitoring/")
+        match: (value: string) =>
+          value === "/monitoring" || value.startsWith("/monitoring/")
       });
     }
 
@@ -186,7 +207,8 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/admin/privacy",
         label: copy.privacyLabel,
         icon: TriangleAlert,
-        match: (value) => value === "/admin/privacy" || value.startsWith("/admin/privacy/")
+        match: (value) =>
+          value === "/admin/privacy" || value.startsWith("/admin/privacy/")
       });
     }
 
@@ -195,65 +217,75 @@ export const AppSidebar = memo(function AppSidebar({
 
   const sidebarContent = (
     <>
-      <div className={cn("border-b border-border/80 py-4", desktopCollapsed ? "px-3" : "px-4")}>
-        <div className={cn("flex items-center", desktopCollapsed ? "justify-center" : "justify-between gap-3")}>
-          <Link
-            href={"/dashboard" as Route}
-            className={cn(
-              "group -m-1 flex items-center rounded-xl p-1 transition-colors",
-              desktopCollapsed ? "justify-center" : "gap-3",
-              "hover:bg-muted/70"
-            )}
-            title={desktopCollapsed ? APP_NAME : undefined}
-            onClick={onCloseMobile}
-          >
-            <LicitacheckMark className="h-11 w-11 rounded-xl" />
-            {!desktopCollapsed ? (
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-foreground group-hover:text-primary">
-                  {APP_NAME}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {planName}
-                </p>
-              </div>
-            ) : null}
-          </Link>
+      {/* Logo */}
+      <div
+        className={cn(
+          "flex items-center border-b border-white/10 py-5",
+          desktopCollapsed ? "justify-center px-3" : "px-5"
+        )}
+      >
+        <Link
+          href={"/dashboard" as Route}
+          className="flex items-center gap-3"
+          title={desktopCollapsed ? APP_NAME : undefined}
+          onClick={onCloseMobile}
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB]">
+            <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          </div>
+          {!desktopCollapsed && (
+            <span className="text-base font-semibold leading-none tracking-tight">
+              <span className="text-white">Licita</span>
+              <span className="text-[#2563EB]">Check</span>
+            </span>
+          )}
+        </Link>
 
-          {onCloseMobile && !desktopCollapsed ? (
-            <button
-              type="button"
-              onClick={onCloseMobile}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border/80 bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:hidden"
-              title="Fechar menu"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
+        {onCloseMobile && !desktopCollapsed && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
+            title="Fechar menu"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      <div className={cn("flex-1 overflow-y-auto py-4", desktopCollapsed ? "px-2" : "px-3")}>
-        <SidebarGroup label={copy.operationLabel} theme={theme} collapsed={desktopCollapsed}>
+      {/* Nav */}
+      <div
+        className={cn(
+          "flex-1 overflow-y-auto py-4",
+          desktopCollapsed ? "px-2" : "px-3"
+        )}
+      >
+        <SidebarGroup
+          label={copy.operationLabel}
+          collapsed={desktopCollapsed}
+        >
           {primaryItems.map((item) => (
             <SidebarLink
-              key={item.label}
+              key={item.href + item.label}
               item={item}
               pathname={pathname}
-              theme={theme}
               collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
           ))}
         </SidebarGroup>
 
-        <SidebarGroup label={copy.accountLabel} theme={theme} collapsed={desktopCollapsed}>
+        <SidebarGroup
+          label={copy.accountLabel}
+          collapsed={desktopCollapsed}
+        >
           {secondaryItems.map((item) => (
             <SidebarLink
-              key={item.label}
+              key={item.href + item.label}
               item={item}
               pathname={pathname}
-              theme={theme}
               collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
@@ -261,56 +293,65 @@ export const AppSidebar = memo(function AppSidebar({
         </SidebarGroup>
       </div>
 
-      {copy.showFooter && !desktopCollapsed ? (
-        <div className="border-t border-border/80 px-4 py-4">
-          <div
-            className={cn(
-              "subtle-card px-3 py-3"
-            )}
-          >
-            <p className="panel-label">
-              {copy.footerTitle}
-            </p>
-            <p className="mt-2 text-xs leading-6 text-muted-foreground">
-              {copy.footerText}
-            </p>
+      {/* Plan card + user */}
+      {!desktopCollapsed && (
+        <div className="border-t border-white/10 px-4 py-4 space-y-3">
+          {copy.showFooter && (
+            <div className="rounded-xl bg-white/10 px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-white/50">
+                {copy.footerTitle}
+              </p>
+              <p className="mt-1.5 text-xs leading-5 text-white/70">
+                {copy.footerText}
+              </p>
+            </div>
+          )}
+          <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-semibold text-white">
+              U
+            </div>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-white">
+                {planName}
+              </p>
+            </div>
           </div>
         </div>
-      ) : null}
+      )}
     </>
   );
 
   return (
     <>
+      {/* Desktop sidebar */}
       <aside
         onMouseEnter={() => {
-          if (collapsed) {
-            setHoverExpanded(true);
-          }
+          if (collapsed) setHoverExpanded(true);
         }}
-        onMouseLeave={() => {
-          setHoverExpanded(false);
-        }}
+        onMouseLeave={() => setHoverExpanded(false)}
         className={cn(
-          "sticky top-0 hidden h-screen shrink-0 border-r transition-[width] duration-200 ease-out print:hidden lg:flex lg:flex-col",
-          desktopCollapsed ? "w-[72px]" : "w-[240px]",
-          isDark ? "border-border bg-card/95" : "border-border bg-card/95"
+          "sticky top-0 hidden h-screen shrink-0 flex-col bg-[#0A2540] transition-[width] duration-200 ease-out print:hidden lg:flex",
+          desktopCollapsed ? "w-[72px]" : "w-[260px]"
         )}
       >
         {sidebarContent}
       </aside>
 
+      {/* Mobile overlay */}
       <div
         className={cn(
-          "fixed inset-0 z-40 bg-[#020617]/70 backdrop-blur-[2px] transition-opacity lg:hidden",
-          mobileOpen ? "pointer-events-auto opacity-100" : "pointer-events-none opacity-0"
+          "fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] transition-opacity lg:hidden",
+          mobileOpen
+            ? "pointer-events-auto opacity-100"
+            : "pointer-events-none opacity-0"
         )}
         onClick={onCloseMobile}
       />
 
+      {/* Mobile drawer */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[min(88vw,320px)] max-w-full flex-col border-r border-border bg-card/98 shadow-[0_30px_80px_-30px_rgba(2,6,23,0.95)] transition-transform lg:hidden",
+          "fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-[320px] flex-col bg-[#0A2540] shadow-2xl transition-transform lg:hidden",
           mobileOpen ? "translate-x-0" : "-translate-x-full"
         )}
       >
@@ -323,22 +364,20 @@ export const AppSidebar = memo(function AppSidebar({
 function SidebarGroup({
   label,
   children,
-  theme,
   collapsed
 }: {
   label: string;
   children: React.ReactNode;
-  theme: "light" | "dark";
   collapsed: boolean;
 }) {
   return (
-    <section className="mb-5">
-      {!collapsed ? (
-        <p className="px-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+    <section className="mb-6">
+      {!collapsed && (
+        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
           {label}
         </p>
-      ) : null}
-      <nav className="mt-2 space-y-1">{children}</nav>
+      )}
+      <nav className="space-y-0.5">{children}</nav>
     </section>
   );
 }
@@ -346,13 +385,11 @@ function SidebarGroup({
 function SidebarLink({
   item,
   pathname,
-  theme,
   collapsed,
   onClick
 }: {
   item: NavItem;
   pathname: string;
-  theme: "light" | "dark";
   collapsed: boolean;
   onClick?: () => void;
 }) {
@@ -367,15 +404,15 @@ function SidebarLink({
       title={collapsed ? item.label : undefined}
       onClick={onClick}
       className={cn(
-        "flex items-center rounded-xl py-2 text-sm font-medium transition-colors",
+        "flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
-          ? "bg-primary/10 text-primary"
-          : "text-muted-foreground hover:bg-muted/75 hover:text-foreground"
+          ? "bg-[#2563EB] text-white shadow-sm"
+          : "text-white/60 hover:bg-white/10 hover:text-white"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      {!collapsed ? <span>{item.label}</span> : null}
+      {!collapsed && <span>{item.label}</span>}
     </Link>
   );
 }

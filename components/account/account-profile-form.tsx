@@ -399,7 +399,7 @@ export function AccountProfileForm({
             ) : null}
           </Field>
           <Field
-            label="E-mail para digest semanal"
+            label="E-mail para digest de oportunidades"
             error={form.formState.errors.opportunityDigestEmail?.message}
           >
             <Input
@@ -422,7 +422,7 @@ export function AccountProfileForm({
               {...form.register("opportunityDigestEnabled")}
             />
             <span className="text-sm leading-6 text-foreground">
-              Ativar envio semanal de licitacoes alinhadas ao perfil do CNPJ.
+              Ativar lembretes diarios e agenda semanal de licitacoes alinhadas ao perfil do CNPJ.
             </span>
           </label>
         </div>

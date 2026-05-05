@@ -29,7 +29,9 @@ const immediateThreshold = 0.85;
 const digestThreshold = 0.6;
 const defaultMaxUsers = 200;
 const defaultCandidatePool = 280;
-const defaultDigestMaxItems = 15;
+const defaultDailyDigestMaxItems = 5;
+const defaultWeeklyDigestMaxItems = 20;
+const defaultWeeklyDigestMaxItemsPerDay = 4;
 const defaultImmediateMaxItems = 10;
 const defaultQueueBatchSize = 50;
 const deliveryLeaseMs = Math.min(
@@ -212,23 +214,22 @@ function addDays(date: Date, days: number) {
 function buildWindow(mode: OpportunityEmailMode, now = new Date()) {
   const parts = getSaoPauloDateParts(now);
   if (mode === "daily") {
-    const end = saoPauloLocalDateTimeToUtc(parts.dateKey, 8);
+    const start = saoPauloLocalDateTimeToUtc(parts.dateKey, 0);
     return {
       key: parts.dateKey,
-      startsAt: addDays(end, -1),
-      endsAt: end
+      startsAt: start,
+      endsAt: addDays(start, 1)
     };
   }
 
   if (mode === "weekly") {
     const todayStart = saoPauloLocalDateTimeToUtc(parts.dateKey, 0);
-    const thisMondayStart = addDays(todayStart, -(parts.weekday - 1));
-    const end = new Date(thisMondayStart);
-    end.setUTCHours(11, 0, 0, 0);
+    const daysSinceSunday = parts.weekday === 7 ? 0 : parts.weekday;
+    const sundayStart = addDays(todayStart, -daysSinceSunday);
     return {
-      key: thisMondayStart.toISOString().slice(0, 10),
-      startsAt: addDays(end, -7),
-      endsAt: end
+      key: addDays(sundayStart, 1).toISOString().slice(0, 10),
+      startsAt: addDays(sundayStart, 1),
+      endsAt: addDays(sundayStart, 6)
     };
   }
 
@@ -246,10 +247,10 @@ function isScheduledWindowDue(mode: OpportunityEmailMode, now = new Date()) {
 
   const parts = getSaoPauloDateParts(now);
   if (mode === "daily") {
-    return parts.hour >= 8;
+    return parts.hour >= 7;
   }
 
-  return parts.weekday > 1 || (parts.weekday === 1 && parts.hour >= 8);
+  return parts.weekday === 7 && parts.hour >= 18;
 }
 
 type JobLockResult =
@@ -445,7 +446,7 @@ function shouldSendMode(
   }
 
   if (mode === "daily") {
-    return profile.dailyOpportunityDigestEnabled;
+    return profile.dailyOpportunityDigestEnabled || profile.opportunityDigestEnabled;
   }
 
   return profile.weeklyOpportunityDigestEnabled && profile.opportunityDigestEnabled;
@@ -788,7 +789,7 @@ export async function enqueueOpportunityEmailsForMode(input: {
         if (targetedRun && !diagnostics) {
           diagnostics = buildDispatchDiagnostic(
             "notification-preference-disabled",
-            "O digest semanal está desativado nas preferências deste cliente."
+            "As notificações de oportunidades estão desativadas nas preferências deste cliente."
           );
         }
         opportunityEmailLogger.info("Skipped opportunity e-mail for disabled preference.", {
@@ -1034,22 +1035,40 @@ async function selectScoredOpportunitiesForUser(input: {
   }
 
   const preferredUfs = personalizationContext.fitContext.preferredUfs;
-  const windowWhere: Prisma.RadarOpportunityIndexWhereInput = {
-    OR: [
-      {
-        createdAt: {
-          gte: input.window.startsAt,
-          lt: input.window.endsAt
+  const windowWhere: Prisma.RadarOpportunityIndexWhereInput =
+    input.mode === "daily" || input.mode === "weekly"
+      ? {
+          OR: [
+            {
+              dataAberturaProposta: {
+                gte: input.window.startsAt,
+                lt: input.window.endsAt
+              }
+            },
+            {
+              dataEncerramentoProposta: {
+                gte: input.window.startsAt,
+                lt: input.window.endsAt
+              }
+            }
+          ]
         }
-      },
-      {
-        sourceUpdatedAt: {
-          gte: input.window.startsAt,
-          lt: input.window.endsAt
-        }
-      }
-    ]
-  };
+      : {
+          OR: [
+            {
+              createdAt: {
+                gte: input.window.startsAt,
+                lt: input.window.endsAt
+              }
+            },
+            {
+              sourceUpdatedAt: {
+                gte: input.window.startsAt,
+                lt: input.window.endsAt
+              }
+            }
+          ]
+        };
   const where: Prisma.RadarOpportunityIndexWhereInput = {
     ...windowWhere,
     uf: preferredUfs.length > 0 ? { in: preferredUfs } : undefined
@@ -1097,8 +1116,8 @@ async function selectScoredOpportunitiesForUser(input: {
     input.mode === "immediate"
       ? defaultImmediateMaxItems
       : input.mode === "daily"
-        ? 5
-        : defaultDigestMaxItems;
+        ? defaultDailyDigestMaxItems
+        : defaultWeeklyDigestMaxItems;
 
   const nonTerminalRows = rows.filter((row) => !isTerminalRadarOpportunityStatus(row));
   const personalizedRows = applyRadarPersonalizationToOpportunities(
@@ -1138,7 +1157,7 @@ async function selectScoredOpportunitiesForUser(input: {
       };
     });
   const qualifyingRows = scoredRows.filter(({ decision }) => decision.confidence >= threshold);
-  const selectedRows = qualifyingRows
+  const rankedRows = qualifyingRows
     .sort((left, right) => {
       if (right.decision.confidence !== left.decision.confidence) {
         return right.decision.confidence - left.decision.confidence;
@@ -1147,8 +1166,11 @@ async function selectScoredOpportunitiesForUser(input: {
       const leftDeadline = left.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
       const rightDeadline = right.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
       return leftDeadline - rightDeadline;
-    })
-    .slice(0, maxItems);
+    });
+  const selectedRows =
+    input.mode === "weekly"
+      ? selectWeeklyAgendaRows(rankedRows, input.window, maxItems)
+      : rankedRows.slice(0, maxItems);
   const fallbackRows = selectFallbackDispatchRows({
     scoredRows,
     maxItems,
@@ -1220,6 +1242,56 @@ function selectFallbackDispatchRows(input: {
       return leftDeadline - rightDeadline;
     })
     .slice(0, Math.min(input.maxItems, 5));
+}
+
+function selectWeeklyAgendaRows(
+  rows: RankedOpportunityCandidate[],
+  window: {
+    startsAt: Date;
+    endsAt: Date;
+  },
+  maxItems: number
+) {
+  const selected: RankedOpportunityCandidate[] = [];
+  const perDay = new Map<number, number>();
+
+  for (const row of rows) {
+    if (selected.length >= maxItems) {
+      break;
+    }
+
+    const eventDate = resolveOpportunityAgendaDate(row.entry.candidate);
+    if (!eventDate || eventDate < window.startsAt || eventDate >= window.endsAt) {
+      continue;
+    }
+
+    const weekday = getSaoPauloWeekday(eventDate);
+    if (weekday < 1 || weekday > 5) {
+      continue;
+    }
+
+    const dayCount = perDay.get(weekday) ?? 0;
+    if (dayCount >= defaultWeeklyDigestMaxItemsPerDay) {
+      continue;
+    }
+
+    selected.push(row);
+    perDay.set(weekday, dayCount + 1);
+  }
+
+  return selected;
+}
+
+function resolveOpportunityAgendaDate(candidate: CandidateRow) {
+  return candidate.dataEncerramentoProposta ?? candidate.dataAberturaProposta;
+}
+
+function getSaoPauloWeekday(date: Date) {
+  const weekdayLabel = new Intl.DateTimeFormat("en-US", {
+    timeZone: SAO_PAULO_TIME_ZONE,
+    weekday: "short"
+  }).format(date);
+  return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(weekdayLabel) + 1;
 }
 
 function mapScoredOpportunity(
@@ -1309,6 +1381,7 @@ async function filterAlreadyDeliveredItems(input: {
       where: {
         userId: input.userId,
         opportunityId: item.opportunityId,
+        deliveryType: mapDeliveryType(input.mode),
         contentHash: item.contentHash,
         status: "SENT"
       },
@@ -1350,7 +1423,14 @@ function buildDedupKey(input: {
   opportunityId: string;
   contentHash: string;
 }) {
-  return `${input.userId}:OPPORTUNITY:${input.opportunityId}:${input.contentHash}`;
+  return [
+    input.userId,
+    mapDeliveryType(input.mode),
+    input.windowKey,
+    "OPPORTUNITY",
+    input.opportunityId,
+    input.contentHash
+  ].join(":");
 }
 
 async function recordSkippedDelivery(input: {
@@ -1532,6 +1612,59 @@ export async function processOpportunityEmailQueue(input?: {
             lastDigestRecipient: job.recipientEmail,
             lastDigestWeekKey: metadata.windowKey,
             lastDigestItemCount: Array.isArray(metadata.items) ? metadata.items.length : 1
+          }
+        });
+      }
+      if (job.deliveryType === "WEEKLY" && metadata.windowKey) {
+        await prisma.radarOpportunityDigestLog.upsert({
+          where: {
+            userId_weekKey: {
+              userId: job.userId,
+              weekKey: metadata.windowKey
+            }
+          },
+          update: {
+            businessProfileId: job.businessProfileId,
+            recipientEmail: job.recipientEmail,
+            opportunityControlNumbers: Array.isArray(metadata.items)
+              ? metadata.items
+                  .map((item) =>
+                    typeof item === "object" && item !== null && "opportunityId" in item
+                      ? String((item as { opportunityId?: unknown }).opportunityId ?? "").trim()
+                      : ""
+                  )
+                  .filter(Boolean)
+              : [job.opportunityId],
+            itemCount: Array.isArray(metadata.items) ? metadata.items.length : 1,
+            sourceSnapshot: {
+              deliveryId: job.id,
+              deliveryType: job.deliveryType,
+              windowKey: metadata.windowKey,
+              subject: job.subject
+            } as Prisma.InputJsonValue,
+            sentAt: new Date()
+          },
+          create: {
+            userId: job.userId,
+            businessProfileId: job.businessProfileId,
+            weekKey: metadata.windowKey,
+            recipientEmail: job.recipientEmail,
+            opportunityControlNumbers: Array.isArray(metadata.items)
+              ? metadata.items
+                  .map((item) =>
+                    typeof item === "object" && item !== null && "opportunityId" in item
+                      ? String((item as { opportunityId?: unknown }).opportunityId ?? "").trim()
+                      : ""
+                  )
+                  .filter(Boolean)
+              : [job.opportunityId],
+            itemCount: Array.isArray(metadata.items) ? metadata.items.length : 1,
+            sourceSnapshot: {
+              deliveryId: job.id,
+              deliveryType: job.deliveryType,
+              windowKey: metadata.windowKey,
+              subject: job.subject
+            } as Prisma.InputJsonValue
           }
         });
       }
@@ -1899,21 +2032,23 @@ function buildDailyDigestEmail(input: {
   items: ScoredOpportunity[];
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `LicitaCheck | Resumo diario de oportunidades | ${formatDatePtBr(input.windowKey)}`;
+  const subject = `LicitaCheck | Lembrete de hoje | ${formatDatePtBr(input.windowKey)}`;
   const summary = summarizeDigestItems(input.items);
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;font-weight:700;">Resumo diario de oportunidades</h1>
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;font-weight:700;">Lembrete de oportunidades de hoje</h1>
     <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
-    <p style="margin:0 0 14px;color:#334155;">Segue o resumo das oportunidades com melhor alinhamento ao perfil salvo na sua conta.</p>
+    <p style="margin:0 0 14px;color:#334155;">Estas sao as oportunidades com data-chave hoje. A ideia e simples: lembrar o que merece sua atencao antes que o dia operacional comece.</p>
+    <p style="margin:0 0 16px;color:#334155;">Priorize as que fizerem sentido, confira documentos e deixe a decisao encaminhada com o minimo de retrabalho.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
     ${renderPreferencesFootnote(input.userId, "daily")}
   `);
   const text = [
-    "LicitaCheck | Resumo diario de oportunidades",
+    "LicitaCheck | Lembrete de oportunidades de hoje",
     "",
     `Ola, ${firstName(input.recipientName)}.`,
-    "Segue o resumo das oportunidades com melhor alinhamento ao perfil salvo na sua conta.",
+    "Estas sao as oportunidades com data-chave hoje. A ideia e simples: lembrar o que merece sua atencao antes que o dia operacional comece.",
+    "Priorize as que fizerem sentido, confira documentos e deixe a decisao encaminhada com o minimo de retrabalho.",
     "",
     "Resumo:",
     `- Total analisados: ${summary.total}`,
@@ -1925,7 +2060,7 @@ function buildDailyDigestEmail(input: {
       `${item.agency} — ${compactOpportunityType(item.modality)}`,
       `Objeto: ${item.summary}`,
       `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
-      `Prazo: ${formatDigestDeadline(item.deadline)}`,
+      `Data-chave: ${formatDigestDeadline(item.deadline)}`,
       `Aderencia: ${formatDigestScore(item.score)}`,
       `Recomendacao: ${formatDigestDecision(item.decisionAction)}`,
       "Pontos de atencao:",
@@ -1952,20 +2087,26 @@ function buildWeeklyDigestEmail(input: {
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
   const summary = summarizeDigestItems(input.items);
-  const subject = `LicitaCheck | Resumo semanal de oportunidades | ${formatDatePtBr(input.windowKey)}`;
+  const agenda = buildWeeklyAgenda(input.items);
+  const subject = `LicitaCheck | Oportunidades da semana | ${formatDatePtBr(input.windowKey)}`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;font-weight:700;">Resumo semanal de oportunidades</h1>
+    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;font-weight:700;">Oportunidades da semana</h1>
     <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
-    <p style="margin:0 0 12px;color:#334155;">Consolidamos abaixo as oportunidades com melhor aderencia ao perfil configurado para a sua empresa.</p>
+    <p style="margin:0 0 12px;color:#334155;">Selecionamos as licitacoes mais relevantes que acontecem entre segunda e sexta para voce entrar na semana com foco, prioridade e menos tempo perdido em edital desalinhado.</p>
+    <p style="margin:0 0 16px;color:#334155;">Use este mapa como uma pauta comercial: escolha onde agir primeiro, valide os documentos criticos e antecipe propostas com melhor chance de retorno.</p>
+    <p style="margin:0 0 18px;">
+      <a href="${escapeHtml(buildAgendaAddManyUrl(input.items))}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 15px;border-radius:6px;">Adicionar todas na agenda</a>
+    </p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
     ${renderPreferencesFootnote(input.userId, "weekly")}
   `);
   const text = [
-    `LicitaCheck | Resumo semanal de oportunidades (${formatDatePtBr(input.windowKey)})`,
+    `LicitaCheck | Oportunidades da semana (${formatDatePtBr(input.windowKey)})`,
     "",
     `Ola, ${firstName(input.recipientName)}.`,
-    "Consolidamos abaixo as oportunidades com melhor aderencia ao perfil configurado para a sua empresa.",
+    "Selecionamos as licitacoes mais relevantes que acontecem entre segunda e sexta para voce entrar na semana com foco, prioridade e menos tempo perdido em edital desalinhado.",
+    "Use este mapa como uma pauta comercial: escolha onde agir primeiro, valide documentos criticos e antecipe propostas com melhor chance de retorno.",
     "",
     "Resumo:",
     `- Total analisados: ${summary.total}`,
@@ -1996,6 +2137,55 @@ function buildWeeklyDigestEmail(input: {
   };
 }
 
+function buildWeeklyAgenda(items: ScoredOpportunity[]) {
+  const groups = new Map<number, ScoredOpportunity[]>();
+  for (const item of items) {
+    const date = item.deadline ? new Date(item.deadline) : null;
+    const weekday = date && !Number.isNaN(date.getTime()) ? getSaoPauloWeekday(date) : 0;
+    const key = weekday >= 1 && weekday <= 5 ? weekday : 0;
+    const current = groups.get(key) ?? [];
+    current.push(item);
+    groups.set(key, current);
+  }
+
+  return [1, 2, 3, 4, 5, 0]
+    .map((weekday) => ({
+      weekday,
+      label: weekday === 0 ? "Sem data definida" : formatWeekdayLabel(weekday),
+      items: (groups.get(weekday) ?? []).slice(0, defaultWeeklyDigestMaxItemsPerDay)
+    }))
+    .filter((group) => group.items.length > 0);
+}
+
+function renderWeeklyAgendaDay(day: ReturnType<typeof buildWeeklyAgenda>[number]) {
+  return `
+    <section style="margin:0 0 18px;">
+      <h2 style="margin:0 0 10px;color:#0f172a;font-size:18px;font-weight:800;">${escapeHtml(day.label)}</h2>
+      ${day.items.map((item) => renderDigestOpportunityCard(item)).join("")}
+    </section>
+  `;
+}
+
+function formatWeekdayLabel(weekday: number) {
+  if (weekday === 1) {
+    return "Segunda-feira";
+  }
+
+  if (weekday === 2) {
+    return "Terca-feira";
+  }
+
+  if (weekday === 3) {
+    return "Quarta-feira";
+  }
+
+  if (weekday === 4) {
+    return "Quinta-feira";
+  }
+
+  return "Sexta-feira";
+}
+
 function renderDigestSummaryBox(summary: ReturnType<typeof summarizeDigestItems>) {
   return `
     <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
@@ -2021,6 +2211,7 @@ function renderDigestOpportunityCard(item: ScoredOpportunity) {
       </ul>
       <p style="margin:0;">
         <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">Abrir analise no painel</a>
+        <a href="${escapeHtml(buildAgendaAddUrl(item.opportunityId))}" style="display:inline-block;margin-left:8px;background:#ffffff;color:#0f172a;text-decoration:none;font-weight:700;padding:9px 13px;border-radius:6px;border:1px solid #cbd5e1;">Adicionar a agenda</a>
       </p>
     </article>
   `;
@@ -2054,6 +2245,17 @@ function renderPreferencesFootnote(userId: string, mode: "daily" | "weekly" | "a
 function buildAccountPreferencesUrl() {
   const baseUrl = serverEnv.APP_BASE_URL.replace(/\/+$/, "");
   return `${baseUrl}/account`;
+}
+
+function buildAgendaAddUrl(opportunityId: string) {
+  const baseUrl = serverEnv.APP_BASE_URL.replace(/\/+$/, "");
+  return `${baseUrl}/agenda?add=${encodeURIComponent(opportunityId)}`;
+}
+
+function buildAgendaAddManyUrl(items: ScoredOpportunity[]) {
+  const baseUrl = serverEnv.APP_BASE_URL.replace(/\/+$/, "");
+  const ids = items.map((item) => item.opportunityId).filter(Boolean).slice(0, 30);
+  return `${baseUrl}/agenda?addMany=${encodeURIComponent(ids.join(","))}`;
 }
 
 function formatScore(value: number) {
@@ -2230,6 +2432,7 @@ export const opportunityEmailInternals = {
   buildContentHash,
   normalizeDeliveryMode,
   buildDailyDigestEmail,
+  buildWeeklyDigestEmail,
   summarizeDigestItems,
   selectFallbackDispatchRows
 };

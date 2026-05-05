@@ -1,0 +1,75 @@
+name: Enviar Lembretes da Agenda
+
+on:
+  schedule:
+    # Dias uteis as 10:00 UTC (07:00 America/Sao_Paulo)
+    - cron: "0 10 * * 1-5"
+
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Forcar envio mesmo se ja lembrou hoje"
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: "Simular envio sem enviar e-mails"
+        required: false
+        type: boolean
+        default: false
+      user_id:
+        description: "Enviar apenas para um usuario especifico (ID)"
+        required: false
+        type: string
+
+jobs:
+  send-agenda-reminders:
+    name: Enviar lembretes da agenda
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Enviar lembretes via API
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${{ secrets.APP_URL }}" ]]; then
+            echo "APP_URL nao configurado nos secrets do GitHub."
+            exit 1
+          fi
+
+          BASE_URL="${{ secrets.APP_URL }}"
+          BASE_URL="${BASE_URL%/}"
+          URL="${BASE_URL}/api/agenda/reminders"
+          PARAMS=""
+
+          if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
+            PARAMS="force=true"
+          fi
+
+          if [[ "${{ github.event.inputs.dry_run }}" == "true" ]]; then
+            PARAMS="${PARAMS:+${PARAMS}&}dry-run=true"
+          fi
+
+          if [[ -n "${{ github.event.inputs.user_id }}" ]]; then
+            PARAMS="${PARAMS:+${PARAMS}&}user-id=${{ github.event.inputs.user_id }}"
+          fi
+
+          FULL_URL="${URL}${PARAMS:+?${PARAMS}}"
+          echo "POST ${FULL_URL}"
+
+          HTTP_STATUS=$(curl -X POST "${FULL_URL}" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -w "%{http_code}" \
+            -o /tmp/response.json \
+            -s)
+
+          echo "HTTP status: $HTTP_STATUS"
+          cat /tmp/response.json | jq "." || cat /tmp/response.json
+
+          if [[ "$HTTP_STATUS" != "200" && "$HTTP_STATUS" != "201" ]]; then
+            echo "Falha ao enviar lembretes. Status: $HTTP_STATUS"
+            exit 1
+          fi

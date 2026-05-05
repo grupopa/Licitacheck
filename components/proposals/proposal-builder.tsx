@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import type { MutableRefObject } from "react";
 import { useMemo, useRef, useState } from "react";
@@ -603,8 +604,14 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
           <div className="flex items-start justify-between gap-5 border-b border-slate-200 pb-5">
             <div className="flex items-start gap-4">
               {props.profile.logoUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={props.profile.logoUrl} alt="" className="h-14 w-24 rounded object-contain" />
+                <Image
+                  src={props.profile.logoUrl}
+                  alt=""
+                  width={96}
+                  height={56}
+                  className="h-14 w-24 rounded object-contain"
+                  unoptimized
+                />
               ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-slate-100 text-slate-400"><Building2 className="h-6 w-6" /></div>}
               <div>
                 <h2 className="text-lg font-bold">{props.profile.legalName || "Empresa"}</h2>
