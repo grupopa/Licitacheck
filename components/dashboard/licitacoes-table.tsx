@@ -41,7 +41,7 @@ function RecomendacaoBadge({ type }: { type: RecommendationType }) {
 
 function ModalidadeBadge({ value }: { value: string }) {
   return (
-    <span className="inline-flex items-center rounded-md border border-[#E5E7EB] bg-[#F6F9FC] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+    <span className="inline-flex items-center rounded-md border border-[#E5E7EB] bg-[#F6F9FC] px-2.5 py-1 text-xs font-semibold text-[#64748B]">
       {value}
     </span>
   );
@@ -105,19 +105,19 @@ export function LicitacoesTable({ rows }: { rows: LicitacaoRow[] }) {
                   <ModalidadeBadge value={row.modalidade} />
                 </td>
                 <td className="px-4 py-3.5">
-                  <span className="font-mono text-xs text-[#64748B]">{row.numero}</span>
+                  <span className="font-mono text-sm text-[#64748B]">{row.numero}</span>
                 </td>
                 <td className="max-w-[160px] px-4 py-3.5">
-                  <p className="truncate text-xs font-medium text-[#0A2540]">{row.orgao}</p>
+                  <p className="truncate text-sm font-medium text-[#0A2540]">{row.orgao}</p>
                 </td>
                 <td className="max-w-[220px] px-4 py-3.5">
-                  <p className="line-clamp-2 text-xs text-[#64748B]">{row.objeto}</p>
+                  <p className="line-clamp-2 text-sm text-[#64748B]">{row.objeto}</p>
                 </td>
                 <td className="px-4 py-3.5">
                   <span className="text-sm font-bold text-[#0A2540]">{row.valorEstimado}</span>
                 </td>
                 <td className="px-4 py-3.5">
-                  <span className="text-xs text-[#64748B]">{row.abertura}</span>
+                  <span className="text-sm text-[#64748B]">{row.abertura}</span>
                 </td>
                 <td className="px-4 py-3.5">
                   <RecomendacaoBadge type={row.recomendacao} />

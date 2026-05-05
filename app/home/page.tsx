@@ -78,8 +78,21 @@ export default async function HomePage() {
 
     return {
       id: a.id,
-      modalidade: a.editalNumber?.split("/")[0] ?? "Pregão",
-      numero: a.editalNumber ?? "—",
+      modalidade: (() => {
+        const raw = a.editalNumber ?? "";
+        // Match "Pregão Eletrônico 90001/2026" → modalidade = "Pregão Eletrônico"
+        const match = raw.match(/^(.*?)\s+\d+\/\d{4}$/);
+        if (match?.[1]?.trim()) return match[1].trim();
+        // If only number like "90001/2026", default
+        if (/^\d+\/\d{4}$/.test(raw)) return "Pregão Eletrônico";
+        return raw || "Pregão Eletrônico";
+      })(),
+      numero: (() => {
+        const raw = a.editalNumber ?? "";
+        // Extract "90001/2026" from end of string
+        const match = raw.match(/(\d+\/\d{4})$/);
+        return match?.[1] ?? (raw || "—");
+      })(),
       orgao: a.agency ?? "—",
       objeto: a.opportunityAssessment?.procurementObject ?? a.caseName,
       valorEstimado: a.opportunityAssessment?.estimatedTotalValueCents
