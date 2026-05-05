@@ -2119,7 +2119,7 @@ function buildWeeklyDigestEmail(input: {
       <a href="${escapeHtml(buildAgendaAddManyUrl(input.items))}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 15px;border-radius:6px;">Adicionar todas na agenda</a>
     </p>
     ${renderDigestSummaryBox(summary)}
-    ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
+    ${agenda.map((day) => renderWeeklyAgendaDay(day)).join("")}
     ${renderPreferencesFootnote(input.userId, "weekly")}
   `);
   const text = [
@@ -2135,17 +2135,20 @@ function buildWeeklyDigestEmail(input: {
     `- Recomendados: ${summary.recommended}`,
     `- Em analise: ${summary.attention}`,
     "",
-    ...input.items.flatMap((item) => [
-      `${item.agency} — ${compactOpportunityType(item.modality)}`,
-      `Objeto: ${item.summary}`,
-      `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
-      `Prazo: ${formatDigestDeadline(item.deadline)}`,
-      `Aderencia: ${formatDigestScore(item.score)}`,
-      `Recomendacao: ${formatDigestDecision(item.decisionAction)}`,
-      "Pontos de atencao:",
-      ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
-      `Abrir analise: ${item.radarUrl}`,
-      ""
+    ...agenda.flatMap((day) => [
+      day.label,
+      ...day.items.flatMap((item) => [
+        `${item.agency} — ${compactOpportunityType(item.modality)}`,
+        `Objeto: ${item.summary}`,
+        `Valor estimado: ${formatEstimatedValue(item.estimatedValue)}`,
+        `Prazo: ${formatDigestDeadline(item.deadline)}`,
+        `Aderencia: ${formatDigestScore(item.score)}`,
+        `Recomendacao: ${formatDigestDecision(item.decisionAction)}`,
+        "Pontos de atencao:",
+        ...formatDigestAttentionPoints(item).map((point) => `- ${point}`),
+        `Abrir analise: ${item.radarUrl}`,
+        ""
+      ])
     ]),
     `Preferencias de notificacao: ${buildAccountPreferencesUrl()}`,
     `Cancelar digest semanal: ${buildUnsubscribeUrl({ userId: input.userId, mode: "weekly" })}`

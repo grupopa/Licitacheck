@@ -192,7 +192,7 @@ function ReportCard({ report }: { report: ReportItem }) {
 
 function buildReportExecutiveSubtitle(report: ReportItem) {
   const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(report.analysis);
-  const edital = `Edital/Pregão: ${formatPublicBiddingDisplay(publicIdentity)}`;
+  const edital = `Licitação: ${formatPublicBiddingDisplay(publicIdentity)}`;
   return [report.analysis.caseName, edital].filter(Boolean).join(" • ");
 }
 

@@ -7,6 +7,7 @@ export type RadarDetailSnapshot = {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;
@@ -98,6 +99,7 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
       publicBiddingNumber: typeof parsed.publicBiddingNumber === "string" ? parsed.publicBiddingNumber : null,
       publicBiddingYear: typeof parsed.publicBiddingYear === "string" ? parsed.publicBiddingYear : null,
       publicBiddingModality: typeof parsed.publicBiddingModality === "string" ? parsed.publicBiddingModality : null,
+      publicBiddingType: typeof parsed.publicBiddingType === "string" ? parsed.publicBiddingType : null,
       publicBiddingIdentitySource:
         typeof parsed.publicBiddingIdentitySource === "string" ? parsed.publicBiddingIdentitySource : null,
       publicBiddingIdentityConfidence:

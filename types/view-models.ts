@@ -244,6 +244,7 @@ export type AnalysisDetailView = {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;

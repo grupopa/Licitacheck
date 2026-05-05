@@ -95,7 +95,10 @@ export function getPasswordPolicyIssues(
   const criteria = getPasswordCriteria(password, context);
   const issues: string[] = [];
 
-  if (!criteria.find((c) => c.key === "min_length")!.met) {
+  const coreCriteria = ["min_length", "uppercase", "lowercase", "number", "symbol"];
+  const hasCoreIssue = criteria.some((criterion) => coreCriteria.includes(criterion.key) && !criterion.met);
+
+  if (hasCoreIssue) {
     issues.push(PASSWORD_POLICY_HINT);
   }
 

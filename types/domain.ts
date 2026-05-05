@@ -26,6 +26,7 @@ type AnalysisPublicBiddingFields =
   | "publicBiddingNumber"
   | "publicBiddingYear"
   | "publicBiddingModality"
+  | "publicBiddingType"
   | "publicBiddingIdentitySource"
   | "publicBiddingIdentityConfidence"
   | "pncpControlNumber"
@@ -34,7 +35,11 @@ type AnalysisPublicBiddingFields =
   | "pncpProposalStartAt"
   | "pncpProposalEndAt"
   | "pncpDisputeMode"
-  | "pncpPriceRegistration";
+  | "pncpPriceRegistration"
+  | "pncpBuyerName"
+  | "pncpBuyerUnit"
+  | "pncpLocation"
+  | "pncpRawData";
 
 export type AnalysisDetail = Omit<Analysis, AnalysisPublicBiddingFields> &
   Partial<Pick<Analysis, AnalysisPublicBiddingFields>> & {

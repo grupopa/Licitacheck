@@ -51,6 +51,7 @@ type RadarOpportunity = {
   publicBiddingNumber: string | null;
   publicBiddingYear: string | null;
   publicBiddingModality: string | null;
+  publicBiddingType: string | null;
   publicBiddingIdentitySource: string | null;
   publicBiddingIdentityConfidence: string | null;
   pncpControlNumber: string | null;
@@ -131,6 +132,7 @@ function cacheRadarDetailSnapshot(item: RadarOpportunity) {
     publicBiddingNumber: item.publicBiddingNumber,
     publicBiddingYear: item.publicBiddingYear,
     publicBiddingModality: item.publicBiddingModality,
+    publicBiddingType: item.publicBiddingType,
     publicBiddingIdentitySource: item.publicBiddingIdentitySource,
     publicBiddingIdentityConfidence: item.publicBiddingIdentityConfidence,
     pncpControlNumber: item.pncpControlNumber,
@@ -4494,5 +4496,5 @@ function formatRadarEditalReference(item: {
   numeroControlePncp: string;
   publicBiddingLabel?: string | null;
 }) {
-  return item.publicBiddingLabel ?? "Edital/Pregão não identificado";
+  return item.publicBiddingLabel ?? "Número público não identificado";
 }
