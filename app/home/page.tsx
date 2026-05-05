@@ -11,8 +11,6 @@ import { createRouteMemoryCache, getSharedRouteCache, setSharedRouteCache } from
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
 import type { RecommendationItem } from "@/components/dashboard/recommendation-list";
 import type { LicitacaoRow } from "@/components/dashboard/licitacoes-table";
-import Link from "next/link";
-import { ArrowRight, LayoutDashboard } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -101,18 +99,13 @@ export default async function HomePage() {
   return (
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
       <div className="space-y-6 p-6">
-        {/* Greeting + CTA */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <GreetingBanner userName={user.name} />
-          <Link
-            href="/dashboard"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#1D4ED8]"
-          >
-            <LayoutDashboard className="h-4 w-4" />
-            Ir para o Pipeline
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+        {/* Hero greeting */}
+        <GreetingBanner
+          userName={user.name}
+          analisadas={analisadas}
+          participar={participar}
+          naoParticipar={naoParticipar}
+        />
 
         {/* KPI Cards */}
         <KpiGrid

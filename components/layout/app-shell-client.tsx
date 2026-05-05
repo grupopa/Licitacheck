@@ -92,7 +92,11 @@ export function AppShellClient({
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
-  const [theme, setTheme] = useState<WorkspaceTheme>("dark");
+  const [theme, setTheme] = useState<WorkspaceTheme>(() => {
+    if (typeof window === "undefined") return "light";
+    const persisted = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
+    return persisted === "dark" ? "dark" : "light";
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -104,18 +108,6 @@ export function AppShellClient({
   const isPublic = !user || isPublicPath(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
   const isDark = theme === "dark";
-
-  useEffect(() => {
-    if (isPublic) {
-      return;
-    }
-
-    const persistedTheme = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
-    if (persistedTheme === "light" || persistedTheme === "dark") {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setTheme(persistedTheme);
-    }
-  }, [isPublic]);
 
   useEffect(() => {
     if (isPublic) {
