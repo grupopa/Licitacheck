@@ -44,6 +44,8 @@ export async function getAdminOperationalAlerts() {
     digestEnabledProfiles,
     digestFailures24h,
     staleDigestProfiles,
+    agendaReminderFailures24h,
+    agendaReminderSent24h,
     staleExtractions,
     failedDocumentQueueJobs24h,
     queuedDocumentBacklog,
@@ -114,16 +116,35 @@ export async function getAdminOperationalAlerts() {
     prisma.userBusinessProfile.count({
       where: {
         opportunityDigestEnabled: true,
-        OR: [
-          {
-            lastDigestSentAt: null
-          },
-          {
-            lastDigestSentAt: {
-              lt: staleDigestThreshold
+        weeklyOpportunityDigestEnabled: true,
+        cnpj: {
+          not: ""
+        },
+        opportunityEmailDeliveries: {
+          none: {
+            deliveryType: "WEEKLY",
+            status: "SENT",
+            sentAt: {
+              gte: staleDigestThreshold
             }
           }
-        ]
+        }
+      }
+    }),
+    prisma.opportunityAgendaReminderLog.count({
+      where: {
+        createdAt: {
+          gte: since24h
+        },
+        status: "FAILED"
+      }
+    }),
+    prisma.opportunityAgendaReminderLog.count({
+      where: {
+        createdAt: {
+          gte: since24h
+        },
+        status: "SENT"
       }
     }),
     prisma.uploadedDocument.count({
@@ -277,6 +298,18 @@ export async function getAdminOperationalAlerts() {
         "Contas com digest ativo registraram erro no envio nas últimas 24h. Revise credenciais de e-mail e fila de entrega.",
       metricLabel: "Falha digest 24h",
       metricValue: `${digestFailureRate.toFixed(1)}% (${digestFailures24h}/${digestEnabledProfiles})`
+    });
+  }
+
+  if (agendaReminderFailures24h > 0) {
+    alerts.push({
+      id: "agenda-reminder-failures",
+      severity: agendaReminderFailures24h >= 5 ? "warning" : "info",
+      title: "Falha em lembretes da agenda",
+      description:
+        "Alguns lembretes de licitacoes do dia nao foram entregues. Revise o e-mail transacional e o cron da agenda.",
+      metricLabel: "Falhas 24h",
+      metricValue: `${agendaReminderFailures24h} falha(s), ${agendaReminderSent24h} enviado(s)`
     });
   }
 

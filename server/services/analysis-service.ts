@@ -915,7 +915,23 @@ export async function listCompetitorAnalyses(userId: string) {
       createdAt: "desc"
     },
     include: {
-      companyCheck: true,
+      companyCheck: {
+        // Exclude companyData (full Receita Federal dump) — not needed for the list view.
+        select: {
+          id: true,
+          analysisId: true,
+          companyName: true,
+          cnpj: true,
+          tradeName: true,
+          address: true,
+          checkedAt: true,
+          registrationStatus: true,
+          riskSummary: true,
+          redFlags: true,
+          createdAt: true,
+          updatedAt: true
+        }
+      },
       generatedReports: {
         orderBy: {
           createdAt: "desc"

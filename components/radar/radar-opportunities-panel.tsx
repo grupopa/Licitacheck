@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   Building2,
   Bell,
+  CalendarPlus,
   type LucideIcon,
   ExternalLink,
   Filter,
@@ -542,6 +543,7 @@ export function RadarOpportunitiesPanel() {
   const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingControls, setImportingControls] = useState<Record<string, true>>({});
+  const [addingAgendaControls, setAddingAgendaControls] = useState<Record<string, true>>({});
   const [analysisPipelineState, setAnalysisPipelineState] = useState<
     Record<string, AnalysisPipelineState>
   >({});
@@ -1591,6 +1593,52 @@ export function RadarOpportunitiesPanel() {
     })();
   }
 
+  async function handleAddToAgenda(item: RadarOpportunity) {
+    const control = item.numeroControlePncp;
+    if (addingAgendaControls[control]) {
+      return;
+    }
+
+    setAddingAgendaControls((current) => ({
+      ...current,
+      [control]: true
+    }));
+
+    try {
+      const response = await fetch("/api/agenda", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          opportunityId: control,
+          createdFrom: "radar"
+        })
+      });
+      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+
+      if (!response.ok) {
+        showToast(payload?.error ?? "Falha ao adicionar na agenda.");
+        return;
+      }
+
+      showToast("Oportunidade adicionada na agenda.");
+    } catch {
+      showToast("Falha de comunicacao com a agenda.");
+    } finally {
+      setAddingAgendaControls((current) => {
+        if (!current[control]) {
+          return current;
+        }
+
+        const next = { ...current };
+        delete next[control];
+        return next;
+      });
+    }
+  }
+
   const resultScopeTabs: Array<{
     key: RadarResultScope;
     label: string;
@@ -2060,6 +2108,7 @@ export function RadarOpportunitiesPanel() {
                   const editalReference = formatRadarEditalReference(item);
                   const isFavoriteItem = isFavorite(item.numeroControlePncp);
                   const isRejectedItem = isRejected(item.numeroControlePncp);
+                  const isAddingToAgenda = Boolean(addingAgendaControls[item.numeroControlePncp]);
                   const pipelineState =
                     analysisPipelineState[item.numeroControlePncp] ??
                     ({
@@ -2102,8 +2151,10 @@ export function RadarOpportunitiesPanel() {
                             isFavorite={isFavoriteItem}
                             isRejected={isRejectedItem}
                             onOpenDetail={() => cacheRadarDetailSnapshot(item)}
+                            onAddToAgenda={() => void handleAddToAgenda(item)}
                             onToggleFavorite={() => toggleFavorite(item)}
                             onToggleRejected={() => toggleRejected(item)}
+                            isAddingToAgenda={isAddingToAgenda}
                           />
                         </div>
                       </div>
@@ -2184,6 +2235,20 @@ export function RadarOpportunitiesPanel() {
                           onReanalyze={() => handleImport(item, { reanalyze: true })}
                           className="border-white/15 text-slate-100 hover:bg-white/10"
                         />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-10 w-full gap-2 rounded-2xl border-white/15 text-slate-100 hover:bg-white/10"
+                          disabled={isAddingToAgenda}
+                          onClick={() => void handleAddToAgenda(item)}
+                        >
+                          {isAddingToAgenda ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CalendarPlus className="h-4 w-4" />
+                          )}
+                          Agenda
+                        </Button>
                       </div>
                       </article>
                     );
@@ -2805,6 +2870,7 @@ export function RadarOpportunitiesPanel() {
               const isCardGrid = viewMode === "grid";
               const isFavoriteItem = isFavorite(item.numeroControlePncp);
               const isRejectedItem = isRejected(item.numeroControlePncp);
+              const isAddingToAgenda = Boolean(addingAgendaControls[item.numeroControlePncp]);
               const pipelineState =
                 analysisPipelineState[item.numeroControlePncp] ??
                 ({
@@ -2847,8 +2913,10 @@ export function RadarOpportunitiesPanel() {
                       isFavorite={isFavoriteItem}
                       isRejected={isRejectedItem}
                       onOpenDetail={() => cacheRadarDetailSnapshot(item)}
+                      onAddToAgenda={() => void handleAddToAgenda(item)}
                       onToggleFavorite={() => toggleFavorite(item)}
                       onToggleRejected={() => toggleRejected(item)}
+                      isAddingToAgenda={isAddingToAgenda}
                     />
                   </div>
 
@@ -2922,7 +2990,7 @@ export function RadarOpportunitiesPanel() {
                     <p className="mt-3 line-clamp-2 text-xs leading-5 text-slate-600">{decisionReason}</p>
                   ) : null}
 
-                  <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                  <div className="mt-5 grid gap-2 sm:grid-cols-3">
                     <Button asChild size="sm" className="h-9 w-full">
                       <Link
                         href={
@@ -2942,6 +3010,21 @@ export function RadarOpportunitiesPanel() {
                       onStart={() => handleImport(item)}
                       onReanalyze={() => handleImport(item, { reanalyze: true })}
                     />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-9 w-full gap-2"
+                      disabled={isAddingToAgenda}
+                      onClick={() => void handleAddToAgenda(item)}
+                    >
+                      {isAddingToAgenda ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <CalendarPlus className="h-4 w-4" />
+                      )}
+                      Agenda
+                    </Button>
                   </div>
                 </article>
               );
@@ -4033,7 +4116,9 @@ function OpportunityCardMenu({
   processUrl,
   isFavorite,
   isRejected,
+  isAddingToAgenda,
   onOpenDetail,
+  onAddToAgenda,
   onToggleFavorite,
   onToggleRejected
 }: {
@@ -4042,7 +4127,9 @@ function OpportunityCardMenu({
   processUrl: string | null;
   isFavorite: boolean;
   isRejected: boolean;
+  isAddingToAgenda: boolean;
   onOpenDetail: () => void;
+  onAddToAgenda: () => void;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
 }) {
@@ -4058,6 +4145,23 @@ function OpportunityCardMenu({
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
         <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink>
         {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
+          onClick={(event) => {
+            event.preventDefault();
+            onAddToAgenda();
+            event.currentTarget.closest("details")?.removeAttribute("open");
+          }}
+          disabled={isAddingToAgenda}
+        >
+          {isAddingToAgenda ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <CalendarPlus className="h-3.5 w-3.5" />
+          )}
+          Agenda
+        </button>
         <button
           type="button"
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"

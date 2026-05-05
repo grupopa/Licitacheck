@@ -1,13 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Roboto } from "next/font/google";
+import { Inter } from "next/font/google";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { APP_NAME } from "@/lib/constants";
 
-const roboto = Roboto({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -32,7 +32,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR">
-      <body className={roboto.variable}>
+      <body className={inter.variable}>
         <AppShell>{children}</AppShell>
       </body>
     </html>

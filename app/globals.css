@@ -6,40 +6,53 @@
 
 @layer base {
   :root {
-    --font-sans: "Roboto", system-ui, sans-serif;
-    --font-display: "Roboto", system-ui, sans-serif;
-    --background: 210 33% 98%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --font-sans: "Inter", system-ui, sans-serif;
+    --font-display: "Inter", system-ui, sans-serif;
+
+    /* Design system — LicitaCheck brand */
+    --ds-dark-blue: #0A2540;
+    --ds-blue: #2563EB;
+    --ds-green: #16A34A;
+    --ds-red: #DC2626;
+    --ds-bg: #F6F9FC;
+    --ds-card: #FFFFFF;
+    --ds-border: #E5E7EB;
+    --ds-text-primary: #0A2540;
+    --ds-text-secondary: #64748B;
+
+    /* Tailwind CSS variable tokens (HSL) */
+    --background: 216 50% 97%;       /* #F6F9FC */
+    --foreground: 213 74% 15%;       /* #0A2540 */
+    --card: 0 0% 100%;               /* #FFFFFF */
+    --card-foreground: 213 74% 15%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 221 83% 53%;
+    --popover-foreground: 213 74% 15%;
+    --primary: 221 83% 53%;          /* #2563EB */
     --primary-foreground: 0 0% 100%;
     --secondary: 214 32% 93%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 18% 42%;
+    --secondary-foreground: 213 74% 15%;
+    --muted: 216 33% 95%;
+    --muted-foreground: 215 16% 47%; /* #64748B */
     --accent: 214 95% 96%;
     --accent-foreground: 221 83% 36%;
-    --destructive: 0 84% 60%;
+    --destructive: 0 72% 51%;        /* #DC2626 */
     --destructive-foreground: 0 0% 100%;
-    --success: 142 71% 45%;
+    --success: 142 71% 36%;          /* #16A34A */
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 38 92% 22%;
-    --border: 214 32% 88%;
-    --input: 214 32% 88%;
+    --border: 220 13% 91%;           /* #E5E7EB */
+    --input: 220 13% 91%;
     --ring: 221 83% 53%;
-    --radius: 0.875rem;
+    --radius: 0.75rem;               /* 12px */
   }
 
   .dark {
-    --background: 222 57% 7%;
+    --background: 213 74% 8%;
     --foreground: 213 31% 91%;
-    --card: 221 43% 11%;
+    --card: 213 60% 11%;
     --card-foreground: 213 31% 91%;
-    --popover: 220 39% 11%;
+    --popover: 213 55% 11%;
     --popover-foreground: 213 31% 91%;
     --primary: 217 91% 60%;
     --primary-foreground: 0 0% 100%;

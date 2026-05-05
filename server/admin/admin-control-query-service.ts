@@ -7,8 +7,14 @@ import {
   isRuntimeAiProviderRunnable
 } from "@/server/services/ai/ai-provider-config";
 import { getSiteSettings } from "@/server/billing/plan-service";
+import { unstable_cache } from "next/cache";
 
-export async function listAdminCompanies() {
+// Admin list queries are expensive (400–600 rows with joins) and change infrequently.
+// Cache for 60 seconds to avoid hammering the database on every admin panel refresh.
+const ADMIN_LIST_CACHE_TTL_SECONDS = 60;
+
+export const listAdminCompanies = unstable_cache(
+  async function _listAdminCompanies() {
   const profiles = await prisma.userBusinessProfile.findMany({
     orderBy: {
       updatedAt: "desc"
@@ -25,22 +31,26 @@ export async function listAdminCompanies() {
     }
   });
 
-  return profiles.map((profile) => ({
-    id: profile.id,
-    cnpj: profile.cnpj,
-    companyName: profile.companyName,
-    tradeName: profile.tradeName,
-    primaryCnaeCode: profile.primaryCnaeCode,
-    primaryCnaeDescription: profile.primaryCnaeDescription,
-    secondaryCnaeCodes: profile.secondaryCnaeCodes,
-    secondaryCnaeDescriptions: profile.secondaryCnaeDescriptions,
-    keywordHints: profile.keywordHints,
-    user: profile.user,
-    updatedAt: profile.updatedAt
-  }));
-}
+    return profiles.map((profile) => ({
+      id: profile.id,
+      cnpj: profile.cnpj,
+      companyName: profile.companyName,
+      tradeName: profile.tradeName,
+      primaryCnaeCode: profile.primaryCnaeCode,
+      primaryCnaeDescription: profile.primaryCnaeDescription,
+      secondaryCnaeCodes: profile.secondaryCnaeCodes,
+      secondaryCnaeDescriptions: profile.secondaryCnaeDescriptions,
+      keywordHints: profile.keywordHints,
+      user: profile.user,
+      updatedAt: profile.updatedAt
+    }));
+  },
+  ["admin-companies-list"],
+  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
+);
 
-export async function listAdminSubscriptions() {
+export const listAdminSubscriptions = unstable_cache(
+  async function _listAdminSubscriptions() {
   const subscriptions = await prisma.userSubscription.findMany({
     orderBy: {
       updatedAt: "desc"
@@ -65,157 +75,45 @@ export async function listAdminSubscriptions() {
   });
 
   return subscriptions;
-}
+  },
+  ["admin-subscriptions-list"],
+  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
+);
 
-export async function getAdminMonetizationSnapshot() {
-  const [billing, activeSubscriptions] = await Promise.all([
-    getAdminBillingOverview({
-      transactionsLimit: 200
-    }),
-    prisma.userSubscription.findMany({
+export const listAdminEditais = unstable_cache(
+  async function _listAdminEditais() {
+    return prisma.analysis.findMany({
       where: {
-        status: {
-          in: ["ACTIVE", "TRIALING"]
-        }
+        kind: "OPPORTUNITY_SCOUT"
       },
-      include: {
-        plan: {
+      orderBy: {
+        updatedAt: "desc"
+      },
+      take: 400,
+      select: {
+        id: true,
+        kind: true,
+        caseName: true,
+        agency: true,
+        editalNumber: true,
+        sessionDate: true,
+        opportunityPipelineStage: true,
+        overallRisk: true,
+        status: true,
+        updatedAt: true,
+        user: {
           select: {
-            priceMonthlyCents: true
+            id: true,
+            name: true,
+            email: true
           }
         }
       }
-    })
-  ]);
-
-  const mrrCents = activeSubscriptions.reduce(
-    (total, subscription) =>
-      subscription.status === "ACTIVE" ? total + subscription.plan.priceMonthlyCents : total,
-    0
-  );
-  const trials = activeSubscriptions.filter((subscription) => subscription.status === "TRIALING").length;
-  const active = activeSubscriptions.filter((subscription) => subscription.status === "ACTIVE").length;
-
-  return {
-    mrrCents,
-    trials,
-    active,
-    billing
-  };
-}
-
-export async function getAdminUsageSnapshot() {
-  const since7d = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-  const [
-    usersTotal,
-    usersActive7d,
-    usersNew7d,
-    usersNew30d,
-    analysesTotal,
-    analyses30d,
-    monitoringItems,
-    botsEnabled,
-    logins7d,
-    alerts30d
-  ] = await Promise.all([
-    prisma.user.count(),
-    prisma.userSession.groupBy({
-      by: ["userId"],
-      where: {
-        createdAt: {
-          gte: since7d
-        }
-      }
-    }).then((rows) => rows.length),
-    prisma.user.count({
-      where: {
-        createdAt: {
-          gte: since7d
-        }
-      }
-    }),
-    prisma.user.count({
-      where: {
-        createdAt: {
-          gte: since30d
-        }
-      }
-    }),
-    prisma.analysis.count(),
-    prisma.analysis.count({
-      where: {
-        createdAt: {
-          gte: since30d
-        }
-      }
-    }),
-    prisma.monitoringItem.count(),
-    prisma.opportunityBidProfile.count({
-      where: {
-        isEnabled: true
-      }
-    }),
-    prisma.userSession.count({
-      where: {
-        createdAt: {
-          gte: since7d
-        }
-      }
-    }),
-    prisma.monitoringEvent.count({
-      where: {
-        createdAt: {
-          gte: since30d
-        }
-      }
-    })
-  ]);
-
-  return {
-    usersTotal,
-    usersActive7d,
-    usersNew7d,
-    usersNew30d,
-    analysesTotal,
-    analyses30d,
-    monitoringItems,
-    botsEnabled,
-    logins7d,
-    alerts30d
-  };
-}
-
-export async function listAdminEditais() {
-  return prisma.analysis.findMany({
-    where: {
-      kind: "OPPORTUNITY_SCOUT"
-    },
-    orderBy: {
-      updatedAt: "desc"
-    },
-    take: 400,
-    select: {
-      id: true,
-      kind: true,
-      caseName: true,
-      agency: true,
-      editalNumber: true,
-      sessionDate: true,
-      opportunityPipelineStage: true,
-      overallRisk: true,
-      status: true,
-      updatedAt: true,
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true
-        }
-      }
-    }
-  });
-}
+    });
+  },
+  ["admin-editais-list"],
+  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
+);
 
 export async function listAdminAiAnalyses() {
   const [recentReports, assistantMessages, chatMessages] = await Promise.all([
@@ -307,31 +205,163 @@ export async function getAdminMonitoringSnapshot() {
   };
 }
 
-export async function listAdminMonitoringItems() {
-  return prisma.monitoringItem.findMany({
-    orderBy: {
-      updatedAt: "desc"
-    },
-    take: 400,
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true
-        }
-      },
-      portalConnection: {
-        select: {
-          id: true,
-          provider: true,
-          status: true,
-          portal: true
+export async function getAdminUsageSnapshot() {
+  const now = Date.now();
+  const since7d = new Date(now - 7 * 24 * 60 * 60 * 1000);
+  const since30d = new Date(now - 30 * 24 * 60 * 60 * 1000);
+
+  const [
+    usersTotal,
+    usersActive7d,
+    usersNew7d,
+    usersNew30d,
+    logins7d,
+    analysesTotal,
+    analyses30d,
+    monitoringItems,
+    botsEnabled,
+    alerts30d
+  ] = await Promise.all([
+    prisma.user.count(),
+    prisma.user.count({
+      where: {
+        sessions: {
+          some: {
+            updatedAt: {
+              gte: since7d
+            }
+          }
         }
       }
-    }
-  });
+    }),
+    prisma.user.count({
+      where: {
+        createdAt: {
+          gte: since7d
+        }
+      }
+    }),
+    prisma.user.count({
+      where: {
+        createdAt: {
+          gte: since30d
+        }
+      }
+    }),
+    prisma.userSession.count({
+      where: {
+        updatedAt: {
+          gte: since7d
+        }
+      }
+    }),
+    prisma.analysis.count(),
+    prisma.analysis.count({
+      where: {
+        createdAt: {
+          gte: since30d
+        }
+      }
+    }),
+    prisma.monitoringItem.count(),
+    prisma.opportunityBidProfile.count({
+      where: {
+        isEnabled: true
+      }
+    }),
+    prisma.monitoringAlertDelivery.count({
+      where: {
+        createdAt: {
+          gte: since30d
+        }
+      }
+    })
+  ]);
+
+  return {
+    usersTotal,
+    usersActive7d,
+    usersNew7d,
+    usersNew30d,
+    logins7d,
+    analysesTotal,
+    analyses30d,
+    monitoringItems,
+    botsEnabled,
+    alerts30d
+  };
 }
+
+export async function getAdminMonetizationSnapshot() {
+  const [billing, active, trials, activeSubscriptions] = await Promise.all([
+    getAdminBillingOverview(),
+    prisma.userSubscription.count({
+      where: {
+        status: "ACTIVE"
+      }
+    }),
+    prisma.userSubscription.count({
+      where: {
+        status: "TRIALING"
+      }
+    }),
+    prisma.userSubscription.findMany({
+      where: {
+        status: "ACTIVE"
+      },
+      select: {
+        amountCents: true,
+        plan: {
+          select: {
+            priceMonthlyCents: true
+          }
+        }
+      }
+    })
+  ]);
+
+  const mrrCents = activeSubscriptions.reduce(
+    (total, subscription) => total + (subscription.amountCents ?? subscription.plan.priceMonthlyCents),
+    0
+  );
+
+  return {
+    billing,
+    active,
+    trials,
+    mrrCents
+  };
+}
+
+export const listAdminMonitoringItems = unstable_cache(
+  async function _listAdminMonitoringItems() {
+    return prisma.monitoringItem.findMany({
+      orderBy: {
+        updatedAt: "desc"
+      },
+      take: 400,
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true
+          }
+        },
+        portalConnection: {
+          select: {
+            id: true,
+            provider: true,
+            status: true,
+            portal: true
+          }
+        }
+      }
+    });
+  },
+  ["admin-monitoring-items-list"],
+  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
+);
 
 export async function listAdminBiddingBots() {
   return prisma.opportunityBidProfile.findMany({

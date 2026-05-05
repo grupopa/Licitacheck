@@ -1,15 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, ShieldCheck, Sun } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
 import { Button } from "@/components/ui/button";
-import { getPlanKeyLabel } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import {
-  canAccessWorkspaceModule,
-  getWorkspaceModuleRequirement
-} from "@/lib/tool-suite-access";
 
 export function AppHeader({
   userName,
@@ -40,156 +35,78 @@ export function AppHeader({
   mobileMenuOpen: boolean;
   onToggleMobileMenu: () => void;
 }) {
-  const planLabel = getPlanKeyLabel(planKey);
-  const canAccessCompetitor = canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS");
-  const competitorRequirement = getWorkspaceModuleRequirement(planKey, "COMPETITOR_ANALYSIS");
-  const isEssentialView = !competitorRequirement.allowed;
-  const isDark = theme === "dark";
   const hasPageHeading = Boolean(pageTitle || pageEyebrow || pageDescription);
 
+  const today = new Date().toLocaleDateString("pt-BR", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric"
+  });
+
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-30 border-b print:hidden",
-        "border-border/80 bg-card shadow-[0_12px_32px_-28px_rgba(2,6,23,0.85)]"
-      )}
-    >
+    <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm print:hidden dark:border-border dark:bg-card/95">
       <div
         className={cn(
-          "flex min-h-[74px] w-full min-w-0 flex-col gap-3 px-4 py-3 lg:flex-row lg:items-center lg:px-6",
-          hasPageHeading ? "lg:justify-between" : "lg:justify-end"
+          "flex min-h-[64px] items-center gap-3 px-4 lg:px-6",
+          "justify-between"
         )}
       >
-        {hasPageHeading ? (
-          <div className="min-w-0 max-sm:w-full">
-            <p className="panel-label">
-            {pageEyebrow ?? "Operação"}
-            </p>
-            <h1 className="break-words text-xl font-semibold text-foreground">{pageTitle ?? "Workspace"}</h1>
-            {pageDescription ? (
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">{pageDescription}</p>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
+        {/* Left: sidebar toggle + page title */}
+        <div className="flex min-w-0 items-center gap-3">
+          {/* Mobile menu toggle */}
           <Button
             type="button"
             size="icon"
-            variant="outline"
-            className="shrink-0 border-border/80 lg:hidden"
+            variant="ghost"
+            className="shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] lg:hidden"
             onClick={onToggleMobileMenu}
             title={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-5 w-5" />
           </Button>
 
+          {/* Desktop sidebar toggle */}
           <Button
             type="button"
             size="icon"
-            variant="outline"
-            className="hidden shrink-0 border-border/80 lg:inline-flex"
+            variant="ghost"
+            className="hidden shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] lg:inline-flex"
             onClick={onToggleSidebar}
             title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
           >
             {sidebarCollapsed ? (
-              <PanelLeftOpen className="h-4 w-4" />
+              <PanelLeftOpen className="h-5 w-5" />
             ) : (
-              <PanelLeftClose className="h-4 w-4" />
+              <PanelLeftClose className="h-5 w-5" />
             )}
           </Button>
 
-          <div
-            className={cn(
-              "inline-flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground sm:flex-none"
-            )}
-          >
-            <span className="truncate">{`Plano ${planLabel}`}</span>
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2 py-0.5 text-[10px] uppercase tracking-[0.12em]",
-                isEssentialView
-                  ? isDark
-                    ? "bg-[#7C2D12] text-[#FED7AA]"
-                    : "bg-[#FFEDD5] text-[#9A3412]"
-                  : isDark
-                    ? "bg-[#14532D] text-[#BBF7D0]"
-                    : "bg-[#DCFCE7] text-[#166534]"
+          {hasPageHeading && (
+            <div className="min-w-0">
+              {pageEyebrow && (
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#64748B]">
+                  {pageEyebrow}
+                </p>
               )}
-            >
-              {isEssentialView ? "Essencial" : "Completo"}
-            </span>
+              <h1 className="truncate text-lg font-semibold text-[#0A2540] dark:text-foreground">
+                {pageTitle ?? "Workspace"}
+              </h1>
+            </div>
+          )}
+        </div>
+
+        {/* Right: date, notifications, avatar */}
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Date */}
+          <div className="hidden items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F6F9FC] px-3 py-1.5 text-sm text-[#64748B] sm:flex dark:border-border dark:bg-muted">
+            <span className="capitalize">{today}</span>
           </div>
 
-          {isEssentialView ? (
-            <Button
-              asChild
-              size="sm"
-              className={cn(
-                "hidden gap-2 lg:inline-flex",
-                "bg-primary text-primary-foreground hover:bg-primary/95"
-              )}
-            >
-              <Link href="/pricing">Fazer upgrade</Link>
-            </Button>
-          ) : null}
-
-          <Button
-            type="button"
-            size="icon"
-            variant="outline"
-            className={cn(
-              "shrink-0 gap-2 sm:h-9 sm:w-auto sm:px-3.5",
-              "border-border/80"
-            )}
-            onClick={onToggleTheme}
-            title={isDark ? "Mudar para tema claro" : "Mudar para tema escuro"}
-          >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            <span className="hidden sm:inline">{isDark ? "Tema claro" : "Tema escuro"}</span>
-          </Button>
-
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="gap-2 border-border/80 max-sm:hidden"
-          >
-            <Link href="/opportunities/new">
-              <Plus className="h-4 w-4" />
-              Nova licitação
-            </Link>
-          </Button>
-
-          {canAccessCompetitor ? (
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="gap-2 border-border/80 max-sm:hidden"
-            >
-              <Link href="/analyses/new">
-                <ArrowRight className="h-4 w-4" />
-                Novo concorrente
-              </Link>
-            </Button>
-          ) : null}
-
-          {isAdmin ? (
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="gap-2 border-border/80 max-sm:hidden"
-            >
-              <Link href="/admin">
-                <ShieldCheck className="h-4 w-4" />
-                Admin
-              </Link>
-            </Button>
-          ) : null}
-
+          {/* Notifications */}
           <NotificationsBellButton theme={theme} />
+
+          {/* User avatar */}
           <UserAccountMenu userName={userName} isAdmin={isAdmin} theme={theme} />
         </div>
       </div>

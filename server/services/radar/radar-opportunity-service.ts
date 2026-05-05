@@ -3639,7 +3639,14 @@ async function findExistingRadarAnalysis(input: {
     },
     take: 500,
     include: {
-      opportunityAssessment: true,
+      opportunityAssessment: {
+        // Only strategyActions is needed by isPreliminaryOpportunityAssessment.
+        // Excluding all other Json fields (itemsSnapshot, pricingInsights, etc.)
+        // avoids loading MBs of data across 500 analyses.
+        select: {
+          strategyActions: true
+        }
+      },
       extractedRequirements: {
         select: {
           id: true
