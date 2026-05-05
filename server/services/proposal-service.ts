@@ -1,4 +1,4 @@
-import { PDFDocument, type PDFFont, type PDFPage, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, StandardFonts, rgb } from "pdf-lib";
 import type { Prisma, ProposalProfile, ProposalStatus } from "@prisma/client";
 
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
@@ -9,6 +9,7 @@ import {
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
+import { resolveBusinessProfileSnapshotByCnpj } from "@/server/services/account/user-business-profile-service";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
 
 const proposalLogger = logger.child({ scope: "proposal-assistant" });
@@ -778,6 +779,9 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   pdf.setProducer("LicitaCheck");
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const logo = await loadProfileLogo(pdf, profile.logoUrl);
+  const signerLocation = await resolveProposalSignerLocation(profile);
+  const compactLayout = proposal.items.length <= 1;
   let page = pdf.addPage([595.28, 841.89]);
   const margin = 38;
   const width = page.getWidth();
@@ -796,17 +800,17 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   const addPage = () => {
     page = pdf.addPage([595.28, 841.89]);
     y = 792;
-    drawCompleteHeader(page, profile, proposal, margin, bold, regular);
-    y = 724;
+    drawCompleteHeader(page, profile, proposal, margin, bold, regular, logo);
+    y = compactLayout ? 732 : 724;
   };
   const ensureSpace = (space: number) => {
     if (y <= space) addPage();
   };
   const section = (title: string) => {
-    ensureSpace(110);
+    ensureSpace(compactLayout ? 78 : 110);
     page.drawRectangle({ x: margin, y: y - 7, width: width - margin * 2, height: 20, color: rgb(0.92, 0.95, 0.99) });
     drawText(title.toUpperCase(), margin + 8, y - 1, 9, bold, rgb(0.04, 0.07, 0.12));
-    y -= 28;
+    y -= compactLayout ? 24 : 28;
   };
   const line = (label: string, value: unknown, options?: { bold?: boolean }) => {
     const text = normalizePdfValue(value);
@@ -814,8 +818,8 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
     y = drawWrapped(`${label}: ${text}`, margin, y, width - margin * 2, 9, options?.bold ? bold : regular);
   };
 
-  drawCompleteHeader(page, profile, proposal, margin, bold, regular);
-  y = 724;
+  drawCompleteHeader(page, profile, proposal, margin, bold, regular, logo);
+  y = compactLayout ? 732 : 724;
 
   section("Dados da licitação");
   const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
@@ -825,62 +829,43 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   line("Unidade compradora", proposal.buyingUnit);
   line("Local", proposal.location);
   line("Objeto", opportunity.opportunityAssessment?.procurementObject ?? opportunity.caseName);
-  line("ID PNCP", proposal.pncpControlNumber || publicIdentity.pncpControlNumber);
   line("Processo administrativo", proposal.administrativeProcess);
-  line("Data final de recebimento de propostas", proposal.proposalDeadline ? formatDate(proposal.proposalDeadline) : null);
-  line("Modo de disputa", proposal.disputeMode);
-  line("Registro de preço", formatNullableBoolean(proposal.priceRegistration));
-  line("Valor estimado da compra", proposal.estimatedValue != null ? formatCurrencyBRL(Number(proposal.estimatedValue)) : null);
-  y -= 8;
-
-  section("Identificação do licitante");
-  line("Razão social", profile.legalName, { bold: true });
-  line("CNPJ", profile.cnpj);
-  line("Inscrição estadual", profile.stateRegistration);
-  line("Endereço", profile.address);
-  line("E-mail", profile.email);
-  line("Telefone", profile.phone);
-  line("Representante legal", profile.responsibleName);
-  line("CPF", profile.responsibleCpf);
-  line("RG", profile.responsibleRg);
-  line("Cargo/Função", profile.responsibleRole);
-  line("Optante pelo Simples Nacional", formatNullableBoolean(proposal.simplesNational ?? profile.simplesNational));
-  line("Destaque de ICMS nos documentos fiscais", formatNullableBoolean(proposal.icmsHighlight ?? profile.icmsHighlight));
-  y -= 8;
+  y -= compactLayout ? 4 : 8;
 
   section("Itens e valores");
   const columns = [margin, 64, 248, 310, 366, 402, 442, 498];
   drawCompleteTableHeader(page, columns, y, bold);
-  y -= 24;
+  y -= compactLayout ? 20 : 24;
   for (const item of proposal.items) {
     const description = proposal.editalCompatibilityMode ? item.originalDescription || item.description : item.description;
     const descText = [description, item.technicalComplement ? `Complemento: ${item.technicalComplement}` : ""].filter(Boolean).join(" ");
-    const descLines = wrapText(descText, 178, 7.2, regular).slice(0, 6);
-    const rowHeight = Math.max(38, descLines.length * 9 + 16);
+    const itemFontSize = compactLayout ? 6.8 : 7.2;
+    const descLines = wrapText(descText, 178, itemFontSize, regular).slice(0, compactLayout ? 5 : 6);
+    const rowHeight = Math.max(compactLayout ? 32 : 38, descLines.length * (compactLayout ? 8 : 9) + 14);
     if (y - rowHeight <= 86) {
       addPage();
       drawCompleteTableHeader(page, columns, y, bold);
-      y -= 24;
+      y -= compactLayout ? 20 : 24;
     }
     page.drawRectangle({ x: margin, y: y - rowHeight + 10, width: width - margin * 2, height: rowHeight, borderColor: rgb(0.82, 0.86, 0.92), borderWidth: 0.5 });
-    drawText(item.itemNumber ?? "-", columns[0] + 3, y, 7.2);
+    drawText(item.itemNumber ?? "-", columns[0] + 3, y, itemFontSize);
     let descY = y;
     descLines.forEach((descLine) => {
-      drawText(descLine, columns[1] + 3, descY, 7.2);
-      descY -= 9;
+      drawText(descLine, columns[1] + 3, descY, itemFontSize);
+      descY -= compactLayout ? 8 : 9;
     });
-    drawText(item.brand ?? "-", columns[2] + 3, y, 7.2);
-    drawText(item.model ?? "-", columns[3] + 3, y, 7.2);
-    drawText(item.unit ?? "-", columns[4] + 3, y, 7.2);
-    drawText(String(item.quantity).replace(".", ","), columns[5] + 3, y, 7.2);
-    drawText(formatCurrencyBRL(item.unitPrice), columns[6] + 3, y, 7.2);
-    drawText(formatCurrencyBRL(item.totalPrice), columns[7] + 3, y, 7.2);
-    y -= rowHeight + 7;
+    drawText(item.brand ?? "-", columns[2] + 3, y, itemFontSize);
+    drawText(item.model ?? "-", columns[3] + 3, y, itemFontSize);
+    drawText(item.unit ?? "-", columns[4] + 3, y, itemFontSize);
+    drawText(String(item.quantity).replace(".", ","), columns[5] + 3, y, itemFontSize);
+    drawText(formatCurrencyBRL(item.unitPrice), columns[6] + 3, y, itemFontSize);
+    drawText(formatCurrencyBRL(item.totalPrice), columns[7] + 3, y, itemFontSize);
+    y -= rowHeight + (compactLayout ? 4 : 7);
   }
-  ensureSpace(120);
+  ensureSpace(compactLayout ? 82 : 120);
   page.drawRectangle({ x: width - 238, y: y - 28, width: 200, height: 30, color: rgb(0.04, 0.07, 0.12) });
   drawText(`VALOR GLOBAL: ${formatCurrencyBRL(proposal.totalValue)}`, width - 228, y - 17, 10, bold, rgb(1, 1, 1));
-  y -= 56;
+  y -= compactLayout ? 42 : 56;
 
   section("Condições comerciais");
   line("Validade da proposta", proposal.validity || "Conforme edital ou 60 dias");
@@ -909,16 +894,31 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
 
   section("Declarações");
   for (const declaration of readProposalDeclarations(proposal.customDeclarations)) {
-    ensureSpace(78);
-    y = drawWrapped(`• ${declaration}`, margin, y, width - margin * 2, 8.5);
-    y -= 4;
+    ensureSpace(compactLayout ? 48 : 78);
+    y = drawWrapped(declaration, margin, y, width - margin * 2, compactLayout ? 8 : 8.5);
+    y -= compactLayout ? 2 : 4;
   }
 
-  ensureSpace(130);
+  y -= compactLayout ? 4 : 8;
+  section("Dados do licitante");
+  line("Razão social", profile.legalName, { bold: true });
+  line("CNPJ", profile.cnpj);
+  line("Inscrição estadual", profile.stateRegistration);
+  line("Endereço", profile.address);
+  line("E-mail", profile.email);
+  line("Telefone", profile.phone);
+  line("Representante legal", profile.responsibleName);
+  line("CPF", profile.responsibleCpf);
+  line("RG", profile.responsibleRg);
+  line("Cargo/Função", profile.responsibleRole);
+  line("Optante pelo Simples Nacional", formatNullableBoolean(proposal.simplesNational ?? profile.simplesNational));
+  line("Destaque de ICMS nos documentos fiscais", formatNullableBoolean(proposal.icmsHighlight ?? profile.icmsHighlight));
+
+  ensureSpace(compactLayout ? 92 : 130);
   const signatureDate = proposal.proposalDate ?? proposal.updatedAt;
-  y -= 20;
-  y = drawWrapped(`${proposal.location || "Local"}, ${formatDate(signatureDate)}.`, margin, y, width - margin * 2, 9);
-  y -= 34;
+  y -= compactLayout ? 12 : 20;
+  y = drawWrapped(`${signerLocation ?? "Local"}, ${formatDate(signatureDate)}.`, margin, y, width - margin * 2, 9);
+  y -= compactLayout ? 28 : 34;
   page.drawLine({ start: { x: margin, y }, end: { x: margin + 240, y }, thickness: 0.8, color: rgb(0.25, 0.31, 0.39) });
   drawText(profile.responsibleName, margin, y - 16, 10, bold);
   drawText(profile.responsibleRole || "Responsável legal", margin, y - 30, 9);
@@ -940,12 +940,30 @@ function drawFooter(page: PDFPage, font: PDFFont, profile: ProposalProfile, page
   page.drawText(`Página ${pageNumber}`, { x: width - margin - 44, y: 26, size: 8, font, color: rgb(0.39, 0.45, 0.55) });
 }
 
-function drawCompleteHeader(page: PDFPage, profile: ProposalProfile, proposal: Prisma.ProposalGetPayload<{ include: typeof proposalInclude }>, margin: number, bold: PDFFont, regular: PDFFont) {
+function drawCompleteHeader(
+  page: PDFPage,
+  profile: ProposalProfile,
+  proposal: Prisma.ProposalGetPayload<{ include: typeof proposalInclude }>,
+  margin: number,
+  bold: PDFFont,
+  regular: PDFFont,
+  logo: PDFImage | null
+) {
   const width = page.getWidth();
   page.drawRectangle({ x: 0, y: 754, width, height: 88, color: rgb(0.04, 0.07, 0.12) });
-  page.drawText("PROPOSTA COMERCIAL", { x: margin, y: 812, size: 16, font: bold, color: rgb(1, 1, 1) });
-  page.drawText(safePdfText(`Nº ${proposal.proposalNumber}`), { x: margin, y: 794, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
-  page.drawText(safePdfText(`Data: ${formatDate(proposal.proposalDate ?? proposal.updatedAt)}`), { x: margin, y: 780, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  const titleX = logo ? margin + 62 : margin;
+  if (logo) {
+    const dimensions = fitImage(logo, 48, 52);
+    page.drawImage(logo, {
+      x: margin,
+      y: 780,
+      width: dimensions.width,
+      height: dimensions.height
+    });
+  }
+  page.drawText("PROPOSTA COMERCIAL", { x: titleX, y: 812, size: 16, font: bold, color: rgb(1, 1, 1) });
+  page.drawText(safePdfText(`Nº ${proposal.proposalNumber}`), { x: titleX, y: 794, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(`Data: ${formatDate(proposal.proposalDate ?? proposal.updatedAt)}`), { x: titleX, y: 780, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
   page.drawText(safePdfText(profile.legalName), { x: 304, y: 812, size: 11, font: bold, color: rgb(1, 1, 1) });
   page.drawText(safePdfText(`${profile.cnpj} | ${profile.phone}`), { x: 304, y: 796, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
   page.drawText(safePdfText(profile.email), { x: 304, y: 782, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
@@ -991,6 +1009,53 @@ async function embedLogo(pdf: PDFDocument, dataUrl: string) {
   const [header, base64] = dataUrl.split(",");
   const bytes = Buffer.from(base64 ?? "", "base64");
   return header.includes("image/png") ? pdf.embedPng(bytes) : pdf.embedJpg(bytes);
+}
+
+async function loadProfileLogo(pdf: PDFDocument, logoUrl: string | null | undefined) {
+  if (!logoUrl?.trim()) return null;
+  try {
+    return await embedLogo(pdf, logoUrl);
+  } catch (error) {
+    proposalLogger.warn("Failed to embed proposal logo.", {
+      error
+    });
+    return null;
+  }
+}
+
+function fitImage(image: PDFImage, maxWidth: number, maxHeight: number) {
+  const scale = Math.min(maxWidth / image.width, maxHeight / image.height);
+  return {
+    width: image.width * scale,
+    height: image.height * scale
+  };
+}
+
+async function resolveProposalSignerLocation(profile: ProposalProfile) {
+  const cnpj = profile.cnpj.replace(/\D/g, "");
+  if (cnpj.length === 14) {
+    const snapshot = await resolveBusinessProfileSnapshotByCnpj(cnpj).catch((error) => {
+      proposalLogger.warn("Failed to resolve proposal signer city from CNPJ.", {
+        cnpj,
+        error
+      });
+      return null;
+    });
+    const location = [snapshot?.locationCity, snapshot?.locationUf].filter(Boolean).join("/");
+    if (location) return location;
+  }
+
+  return extractCityUfFromAddress(profile.address);
+}
+
+function extractCityUfFromAddress(address: string | null | undefined) {
+  const normalized = address?.replace(/\s+/g, " ").trim();
+  if (!normalized) return null;
+  const cityUf = normalized.match(/([A-Za-zÀ-ÿ\s.'-]{2,})\s*\/\s*([A-Z]{2})\b/);
+  if (cityUf?.[1] && cityUf[2]) return `${cityUf[1].trim()}/${cityUf[2]}`;
+  const trailingUf = normalized.match(/(?:-|,)\s*([A-Za-zÀ-ÿ\s.'-]{2,})\s*-\s*([A-Z]{2})\b/);
+  if (trailingUf?.[1] && trailingUf[2]) return `${trailingUf[1].trim()}/${trailingUf[2]}`;
+  return null;
 }
 
 function safePdfText(text: string) {
