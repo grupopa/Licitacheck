@@ -8,6 +8,7 @@ type GreetingBannerProps = {
   analisadas?: number;
   participar?: number;
   naoParticipar?: number;
+  emAnalise?: number;
 };
 
 function getGreeting() {
@@ -17,7 +18,7 @@ function getGreeting() {
   return "Boa noite";
 }
 
-export function GreetingBanner({ userName, analisadas = 0, participar = 0, naoParticipar = 0 }: GreetingBannerProps) {
+export function GreetingBanner({ userName, analisadas = 0, participar = 0, naoParticipar = 0, emAnalise = 0 }: GreetingBannerProps) {
   const firstName = userName.split(" ")[0];
   const greeting = getGreeting();
   const total = participar + naoParticipar;
@@ -53,13 +54,19 @@ export function GreetingBanner({ userName, analisadas = 0, participar = 0, naoPa
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
               <span className="text-xs text-[#94A3B8]">
-                <span className="font-semibold text-white">{participar}</span> vale a pena
+                <span className="font-semibold text-white">{participar}</span> participar
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-[#DC2626]" />
               <span className="text-xs text-[#94A3B8]">
-                <span className="font-semibold text-white">{naoParticipar}</span> deixa passar
+                <span className="font-semibold text-white">{naoParticipar}</span> não participar
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-[#94A3B8]" />
+              <span className="text-xs text-[#94A3B8]">
+                <span className="font-semibold text-white">{emAnalise}</span> em análise
               </span>
             </div>
             {total > 0 && (
