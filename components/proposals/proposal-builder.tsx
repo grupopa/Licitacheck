@@ -14,6 +14,7 @@ import {
   Download,
   FileDown,
   FileText,
+  ExternalLink,
   Lightbulb,
   Loader2,
   Lock,
@@ -802,12 +803,14 @@ function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, o
         <FileText className="mx-auto h-10 w-10 text-blue-300" />
         <h2 className="mt-4 text-xl font-semibold text-white">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
         <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
-        <div className="mt-6 flex justify-center gap-2">
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
           <Button type="button" disabled={saving || !ready} onClick={onGenerate} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
           {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
+          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Link></Button> : null}
+          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
         </div>
       </div>
     </section>
