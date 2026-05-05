@@ -79,19 +79,34 @@ export default async function HomePage() {
     return {
       id: a.id,
       modalidade: (() => {
-        const raw = a.editalNumber ?? "";
-        // Match "Pregão Eletrônico 90001/2026" → modalidade = "Pregão Eletrônico"
-        const match = raw.match(/^(.*?)\s+\d+\/\d{4}$/);
-        if (match?.[1]?.trim()) return match[1].trim();
-        // If only number like "90001/2026", default
-        if (/^\d+\/\d{4}$/.test(raw)) return "Pregão Eletrônico";
-        return raw || "Pregão Eletrônico";
+        const raw = a.editalNumber?.trim() ?? "";
+        // Map common prefixes to full names
+        const prefixMap: Record<string, string> = {
+          PE: "Pregão Eletrônico",
+          PP: "Pregão Presencial",
+          CP: "Concorrência Pública",
+          CC: "Concorrência",
+          TP: "Tomada de Preços",
+          CV: "Convite",
+          DE: "Dispensa Eletrônica",
+          DL: "Dispensa de Licitação",
+          DI: "Dispensa",
+          IN: "Inexigibilidade",
+          RDC: "RDC",
+          SRP: "SRP",
+          RP: "Registro de Preços",
+        };
+        const match = raw.match(/^([A-Z]{2,3})\s+/);
+        if (match?.[1] && prefixMap[match[1]]) return prefixMap[match[1]];
+        if (match?.[1]) return match[1];
+        return "Pregão Eletrônico";
       })(),
       numero: (() => {
-        const raw = a.editalNumber ?? "";
-        // Extract "90001/2026" from end of string
-        const match = raw.match(/(\d+\/\d{4})$/);
-        return match?.[1] ?? (raw || "—");
+        const raw = a.editalNumber?.trim() ?? "";
+        // Remove leading prefix like "PE ", "CP " etc
+        const withoutPrefix = raw.replace(/^[A-Z]{2,3}\s+/, "");
+        // Return what's left, or fallback
+        return withoutPrefix || raw || "—";
       })(),
       orgao: a.agency ?? "—",
       objeto: a.opportunityAssessment?.procurementObject ?? a.caseName,
