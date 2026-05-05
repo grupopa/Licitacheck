@@ -561,7 +561,7 @@ export async function isInitialOnboardingRequired(userId: string) {
 export async function resolveAuthenticatedAppEntryPath(userId: string) {
   return (await isInitialOnboardingRequired(userId))
     ? ONBOARDING_REDIRECT_PATH
-    : "/dashboard";
+    : "/home";
 }
 
 export async function requireCurrentAdmin() {
