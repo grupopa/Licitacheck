@@ -1,48 +1,76 @@
-import { TrendingUp } from "lucide-react";
+import { BarChart2, CheckCircle2, XCircle, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type KpiCardProps = {
   title: string;
   value: string | number;
-  growth?: string;
-  growthPositive?: boolean;
-  accent?: "blue" | "green" | "red" | "default";
+  subtitle?: string;
+  icon: React.ReactNode;
+  accent: "blue" | "green" | "red" | "slate";
+  progress?: number; // 0-100
 };
 
-export function KpiCard({
-  title,
-  value,
-  growth,
-  growthPositive = true,
-  accent = "default"
-}: KpiCardProps) {
-  const accentColors = {
-    blue: "bg-[#EFF6FF] text-[#2563EB]",
-    green: "bg-[#F0FDF4] text-[#16A34A]",
-    red: "bg-[#FEF2F2] text-[#DC2626]",
-    default: "bg-[#F6F9FC] text-[#64748B]"
-  };
+const accentMap = {
+  blue: {
+    border: "border-l-[#2563EB]",
+    iconBg: "bg-[#EFF6FF]",
+    iconColor: "text-[#2563EB]",
+    bar: "bg-[#2563EB]",
+    barBg: "bg-[#EFF6FF]",
+  },
+  green: {
+    border: "border-l-[#16A34A]",
+    iconBg: "bg-[#F0FDF4]",
+    iconColor: "text-[#16A34A]",
+    bar: "bg-[#16A34A]",
+    barBg: "bg-[#F0FDF4]",
+  },
+  red: {
+    border: "border-l-[#DC2626]",
+    iconBg: "bg-[#FEF2F2]",
+    iconColor: "text-[#DC2626]",
+    bar: "bg-[#DC2626]",
+    barBg: "bg-[#FEF2F2]",
+  },
+  slate: {
+    border: "border-l-[#64748B]",
+    iconBg: "bg-[#F6F9FC]",
+    iconColor: "text-[#64748B]",
+    bar: "bg-[#64748B]",
+    barBg: "bg-[#F6F9FC]",
+  },
+};
 
+export function KpiCard({ title, value, subtitle, icon, accent, progress }: KpiCardProps) {
+  const a = accentMap[accent];
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.05)]">
-      <p className="text-sm font-medium text-[#64748B]">{title}</p>
-      <p className="mt-2 text-3xl font-semibold text-[#0A2540]">{value}</p>
-      {growth && (
-        <div className="mt-2 flex items-center gap-1">
-          <TrendingUp
-            className={cn(
-              "h-3.5 w-3.5",
-              growthPositive ? "text-[#16A34A]" : "text-[#DC2626]"
-            )}
-          />
-          <span
-            className={cn(
-              "text-xs font-medium",
-              growthPositive ? "text-[#16A34A]" : "text-[#DC2626]"
-            )}
-          >
-            {growth}
-          </span>
+    <div
+      className={cn(
+        "relative rounded-xl border border-[#E5E7EB] border-l-4 bg-white p-5 shadow-[0_2px_8px_rgba(0,0,0,0.05)] transition-shadow hover:shadow-[0_4px_16px_rgba(0,0,0,0.10)]",
+        a.border
+      )}
+    >
+      <div className="flex items-start justify-between">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-[#64748B]">{title}</p>
+          <p className="mt-2 text-3xl font-bold text-[#0A2540] tabular-nums">{value}</p>
+          {subtitle && (
+            <p className="mt-1 text-xs text-[#64748B]">{subtitle}</p>
+          )}
+        </div>
+        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", a.iconBg)}>
+          <span className={cn("h-5 w-5", a.iconColor)}>{icon}</span>
+        </div>
+      </div>
+      {progress !== undefined && (
+        <div className="mt-4">
+          <div className={cn("h-1.5 w-full rounded-full", a.barBg)}>
+            <div
+              className={cn("h-1.5 rounded-full transition-all", a.bar)}
+              style={{ width: `${Math.min(100, Math.max(0, progress))}%` }}
+            />
+          </div>
+          <p className="mt-1 text-[10px] text-[#64748B]">{progress}% do total</p>
         </div>
       )}
     </div>
@@ -56,41 +84,42 @@ type KpiGridProps = {
   naoParticipar: number;
 };
 
-export function KpiGrid({
-  analisadas,
-  oportunidades,
-  participar,
-  naoParticipar
-}: KpiGridProps) {
+export function KpiGrid({ analisadas, oportunidades, participar, naoParticipar }: KpiGridProps) {
+  const total = participar + naoParticipar;
+  const pctParticipar = total > 0 ? Math.round((participar / total) * 100) : 0;
+  const pctNao = total > 0 ? Math.round((naoParticipar / total) * 100) : 0;
+
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <KpiCard
         title="Licitações Analisadas"
         value={analisadas}
-        growth="+12% este mês"
-        growthPositive
+        subtitle="Total acumulado"
+        icon={<Search className="h-5 w-5" />}
         accent="blue"
       />
       <KpiCard
         title="Oportunidades"
         value={oportunidades}
-        growth="+8% esta semana"
-        growthPositive
-        accent="default"
+        subtitle="Com recomendação ativa"
+        icon={<BarChart2 className="h-5 w-5" />}
+        accent="slate"
       />
       <KpiCard
-        title="Vale a pena"
+        title="Participar"
         value={participar}
-        growth="+5% este mês"
-        growthPositive
+        subtitle="Recomendadas para participar"
+        icon={<CheckCircle2 className="h-5 w-5" />}
         accent="green"
+        progress={pctParticipar}
       />
       <KpiCard
-        title="Deixa passar"
+        title="Não Participar"
         value={naoParticipar}
-        growth="-3% este mês"
-        growthPositive={false}
+        subtitle="Não recomendadas"
+        icon={<XCircle className="h-5 w-5" />}
         accent="red"
+        progress={pctNao}
       />
     </div>
   );
