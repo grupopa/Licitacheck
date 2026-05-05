@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 
-type RecommendationType = "PARTICIPAR" | "NAO_PARTICIPAR" | "PENDENTE";
+type RecommendationType = "PARTICIPAR" | "NAO_PARTICIPAR" | "EM_ANALISE";
 
 type LicitacaoRow = {
   id: string;
@@ -32,9 +32,9 @@ function RecomendacaoBadge({ type }: { type: RecommendationType }) {
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#F6F9FC] px-2.5 py-1 text-[10px] font-semibold text-[#64748B]">
-      <span className="h-1.5 w-1.5 rounded-full bg-[#CBD5E1]" />
-      Em análise
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-1 text-[10px] font-semibold text-[#64748B]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
+      Em Análise
     </span>
   );
 }

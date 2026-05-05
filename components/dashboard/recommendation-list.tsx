@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 
-type RecommendationBadge = "PARTICIPAR" | "NAO_PARTICIPAR";
+type RecommendationBadge = "PARTICIPAR" | "NAO_PARTICIPAR" | "EM_ANALISE";
 
 type RecommendationItem = {
   id: string;
@@ -21,10 +21,18 @@ function Badge({ type }: { type: RecommendationBadge }) {
       </span>
     );
   }
+  if (type === "NAO_PARTICIPAR") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-0.5 text-[10px] font-semibold text-[#DC2626]">
+        <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
+        Não Participar
+      </span>
+    );
+  }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF2F2] px-2.5 py-0.5 text-[10px] font-semibold text-[#DC2626]">
-      <span className="h-1.5 w-1.5 rounded-full bg-[#DC2626]" />
-      Não Participar
+    <span className="inline-flex items-center gap-1 rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[10px] font-semibold text-[#64748B]">
+      <span className="h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
+      Em Análise
     </span>
   );
 }

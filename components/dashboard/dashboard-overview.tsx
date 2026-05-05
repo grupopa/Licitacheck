@@ -9,37 +9,36 @@ import type { LicitacaoRow } from "@/components/dashboard/licitacoes-table";
 
 type DashboardOverviewProps = {
   analisadas: number;
-  oportunidades: number;
   participar: number;
   naoParticipar: number;
+  emAnalise: number;
   recommendations: RecommendationItem[];
   licitacoes: LicitacaoRow[];
 };
 
 export function DashboardOverview({
   analisadas,
-  oportunidades,
   participar,
   naoParticipar,
+  emAnalise,
   recommendations,
   licitacoes
 }: DashboardOverviewProps) {
   return (
     <div className="space-y-6 p-6">
-      {/* KPI Cards */}
       <KpiGrid
         analisadas={analisadas}
-        oportunidades={oportunidades}
         participar={participar}
         naoParticipar={naoParticipar}
+        emAnalise={emAnalise}
       />
 
-      {/* Chart + Recommendations */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-1">
           <DecisionDonutChart
             participar={participar}
             naoParticipar={naoParticipar}
+            emAnalise={emAnalise}
           />
         </div>
         <div className="lg:col-span-2">
@@ -47,7 +46,6 @@ export function DashboardOverview({
         </div>
       </div>
 
-      {/* Table */}
       <LicitacoesTable rows={licitacoes} />
     </div>
   );

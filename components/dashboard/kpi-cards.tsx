@@ -7,7 +7,7 @@ type KpiCardProps = {
   subtitle?: string;
   icon: React.ReactNode;
   accent: "blue" | "green" | "red" | "slate";
-  progress?: number; // 0-100
+  progress?: number;
 };
 
 const accentMap = {
@@ -36,8 +36,8 @@ const accentMap = {
     border: "border-l-[#64748B]",
     iconBg: "bg-[#F6F9FC]",
     iconColor: "text-[#64748B]",
-    bar: "bg-[#64748B]",
-    barBg: "bg-[#F6F9FC]",
+    bar: "bg-[#94A3B8]",
+    barBg: "bg-[#F1F5F9]",
   },
 };
 
@@ -79,15 +79,16 @@ export function KpiCard({ title, value, subtitle, icon, accent, progress }: KpiC
 
 type KpiGridProps = {
   analisadas: number;
-  oportunidades: number;
   participar: number;
   naoParticipar: number;
+  emAnalise: number;
 };
 
-export function KpiGrid({ analisadas, oportunidades, participar, naoParticipar }: KpiGridProps) {
-  const total = participar + naoParticipar;
-  const pctParticipar = total > 0 ? Math.round((participar / total) * 100) : 0;
-  const pctNao = total > 0 ? Math.round((naoParticipar / total) * 100) : 0;
+export function KpiGrid({ analisadas, participar, naoParticipar, emAnalise }: KpiGridProps) {
+  const total = analisadas || 1;
+  const pctParticipar = Math.round((participar / total) * 100);
+  const pctNao = Math.round((naoParticipar / total) * 100);
+  const pctAnalise = Math.round((emAnalise / total) * 100);
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -97,13 +98,6 @@ export function KpiGrid({ analisadas, oportunidades, participar, naoParticipar }
         subtitle="Total acumulado"
         icon={<Search className="h-5 w-5" />}
         accent="blue"
-      />
-      <KpiCard
-        title="Oportunidades"
-        value={oportunidades}
-        subtitle="Com recomendação ativa"
-        icon={<BarChart2 className="h-5 w-5" />}
-        accent="slate"
       />
       <KpiCard
         title="Participar"
@@ -120,6 +114,14 @@ export function KpiGrid({ analisadas, oportunidades, participar, naoParticipar }
         icon={<XCircle className="h-5 w-5" />}
         accent="red"
         progress={pctNao}
+      />
+      <KpiCard
+        title="Em Análise"
+        value={emAnalise}
+        subtitle="Aguardando decisão"
+        icon={<BarChart2 className="h-5 w-5" />}
+        accent="slate"
+        progress={pctAnalise}
       />
     </div>
   );
