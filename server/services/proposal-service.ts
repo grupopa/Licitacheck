@@ -799,9 +799,8 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   };
   const addPage = () => {
     page = pdf.addPage([595.28, 841.89]);
-    y = 792;
     drawCompleteHeader(page, profile, proposal, margin, bold, regular, logo);
-    y = compactLayout ? 732 : 724;
+    y = compactLayout ? 660 : 654;
   };
   const ensureSpace = (space: number) => {
     if (y <= space) addPage();
@@ -819,7 +818,7 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   };
 
   drawCompleteHeader(page, profile, proposal, margin, bold, regular, logo);
-  y = compactLayout ? 732 : 724;
+  y = compactLayout ? 660 : 654;
 
   section("Dados da licitação");
   const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
@@ -951,22 +950,22 @@ function drawCompleteHeader(
 ) {
   const width = page.getWidth();
   page.drawRectangle({ x: 0, y: 754, width, height: 88, color: rgb(0.04, 0.07, 0.12) });
-  const titleX = logo ? margin + 62 : margin;
+  const companyX = logo ? margin + 128 : margin;
   if (logo) {
-    const dimensions = fitImage(logo, 48, 52);
+    const dimensions = fitImage(logo, 108, 76);
     page.drawImage(logo, {
       x: margin,
-      y: 780,
+      y: 760,
       width: dimensions.width,
       height: dimensions.height
     });
   }
-  page.drawText("PROPOSTA COMERCIAL", { x: titleX, y: 812, size: 16, font: bold, color: rgb(1, 1, 1) });
-  page.drawText(safePdfText(`Nº ${proposal.proposalNumber}`), { x: titleX, y: 794, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
-  page.drawText(safePdfText(`Data: ${formatDate(proposal.proposalDate ?? proposal.updatedAt)}`), { x: titleX, y: 780, size: 9, font: regular, color: rgb(0.82, 0.88, 0.96) });
-  page.drawText(safePdfText(profile.legalName), { x: 304, y: 812, size: 11, font: bold, color: rgb(1, 1, 1) });
-  page.drawText(safePdfText(`${profile.cnpj} | ${profile.phone}`), { x: 304, y: 796, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
-  page.drawText(safePdfText(profile.email), { x: 304, y: 782, size: 8, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(profile.legalName), { x: companyX, y: 812, size: 12, font: bold, color: rgb(1, 1, 1) });
+  page.drawText(safePdfText(`${profile.cnpj} | ${profile.phone}`), { x: companyX, y: 794, size: 8.5, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText(safePdfText(profile.email), { x: companyX, y: 778, size: 8.5, font: regular, color: rgb(0.82, 0.88, 0.96) });
+  page.drawText("PROPOSTA COMERCIAL", { x: margin, y: 724, size: 18, font: bold, color: rgb(0.04, 0.07, 0.12) });
+  page.drawText(safePdfText(`Nº ${proposal.proposalNumber}`), { x: margin, y: 704, size: 9.5, font: regular, color: rgb(0.16, 0.22, 0.32) });
+  page.drawText(safePdfText(`Data: ${formatDate(proposal.proposalDate ?? proposal.updatedAt)}`), { x: margin, y: 690, size: 9.5, font: regular, color: rgb(0.16, 0.22, 0.32) });
 }
 
 function drawCompleteTableHeader(page: PDFPage, columns: number[], y: number, font: PDFFont) {
