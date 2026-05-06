@@ -63,9 +63,29 @@ describe("http security helpers", () => {
 
   it("builds strict headers", () => {
     const headers = getSecurityHeaders(true);
+    const csp = buildContentSecurityPolicy(true);
 
-    expect(buildContentSecurityPolicy(true)).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("script-src 'self' 'unsafe-inline' https://js.stripe.com");
+    expect(csp).toContain("connect-src 'self' https:");
+    expect(csp).toContain("frame-src 'self' blob: https:");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("upgrade-insecure-requests");
+    expect(csp).not.toContain("'unsafe-eval'");
     expect(headers.get("X-Frame-Options")).toBe("DENY");
     expect(headers.get("Strict-Transport-Security")).toContain("max-age=31536000");
+    expect(headers.get("Permissions-Policy")).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()"
+    );
+  });
+
+  it("keeps development headers compatible with Next.js dev server", () => {
+    const headers = getSecurityHeaders(false);
+    const csp = buildContentSecurityPolicy(false);
+
+    expect(headers.get("Strict-Transport-Security")).toBeNull();
+    expect(csp).not.toContain("upgrade-insecure-requests");
+    expect(csp).toContain("'unsafe-eval'");
+    expect(csp).toContain("ws: wss:");
   });
 });

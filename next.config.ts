@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
+import { getSecurityHeaderEntries } from "./lib/security/http-security";
+
 const ignoreBuildTypeErrors =
   (process.env.NEXT_BUILD_IGNORE_TYPE_ERRORS ?? "true").toLowerCase() !== "false";
+const isProduction = process.env.NODE_ENV === "production";
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
@@ -18,6 +21,20 @@ const nextConfig: NextConfig = {
   },
   typescript: {
     ignoreBuildErrors: ignoreBuildTypeErrors
+  },
+  async redirects() {
+    return [
+      {
+        source: "/privacidade",
+        destination: "/politica-de-privacidade",
+        permanent: true
+      },
+      {
+        source: "/termos",
+        destination: "/termos-de-uso",
+        permanent: true
+      }
+    ];
   },
   async headers() {
     return [
@@ -45,15 +62,7 @@ const nextConfig: NextConfig = {
       // Security headers applied to all routes.
       {
         source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(self)"
-          }
-        ]
+        headers: getSecurityHeaderEntries(isProduction)
       }
     ];
   },

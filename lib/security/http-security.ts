@@ -82,36 +82,19 @@ export function hasTrustedRequestOrigin(input: {
 }
 
 export function buildContentSecurityPolicy(isProduction: boolean) {
-  const mapTileSources = [
-    "https://*.tile.openstreetmap.org",
-    "https://*.basemaps.cartocdn.com",
-    "https://server.arcgisonline.com"
-  ].join(" ");
-  const stripeScriptSources = ["https://js.stripe.com"].join(" ");
-  const stripeFrameSources = [
-    "https://js.stripe.com",
-    "https://hooks.stripe.com",
-    "https://checkout.stripe.com"
-  ].join(" ");
-  const stripeConnectSources = [
-    "https://api.stripe.com",
-    "https://r.stripe.com",
-    "https://m.stripe.network"
-  ].join(" ");
-  const stripeImageSources = ["https://q.stripe.com"].join(" ");
-
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "form-action 'self'",
     "object-src 'none'",
-    `img-src 'self' data: blob: ${mapTileSources} ${stripeImageSources}`,
-    "font-src 'self' data:",
-    "style-src 'self' 'unsafe-inline'",
-    `script-src 'self' 'unsafe-inline' ${stripeScriptSources}`,
-    `connect-src 'self' ${mapTileSources} ${stripeConnectSources}`,
-    `frame-src 'self' ${stripeFrameSources}`,
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"} https://js.stripe.com`,
+    `connect-src 'self' https:${isProduction ? "" : " ws: wss:"}`,
+    "frame-src 'self' blob: https:",
+    "worker-src 'self' blob:",
     "media-src 'self' blob:"
   ];
 
@@ -122,19 +105,59 @@ export function buildContentSecurityPolicy(isProduction: boolean) {
   return directives.join("; ");
 }
 
+export type SecurityHeaderEntry = {
+  key: string;
+  value: string;
+};
+
+export function getSecurityHeaderEntries(isProduction: boolean): SecurityHeaderEntry[] {
+  const entries: SecurityHeaderEntry[] = [
+    {
+      key: "Content-Security-Policy",
+      value: buildContentSecurityPolicy(isProduction)
+    },
+    {
+      key: "Referrer-Policy",
+      value: "strict-origin-when-cross-origin"
+    },
+    {
+      key: "X-Content-Type-Options",
+      value: "nosniff"
+    },
+    {
+      key: "X-Frame-Options",
+      value: "DENY"
+    },
+    {
+      key: "Permissions-Policy",
+      value:
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()"
+    },
+    {
+      key: "Cross-Origin-Opener-Policy",
+      value: "same-origin"
+    },
+    {
+      key: "Cross-Origin-Resource-Policy",
+      value: "same-origin"
+    }
+  ];
+
+  if (isProduction) {
+    entries.push({
+      key: "Strict-Transport-Security",
+      value: "max-age=31536000; includeSubDomains; preload"
+    });
+  }
+
+  return entries;
+}
+
 export function getSecurityHeaders(isProduction: boolean) {
   const headers = new Headers();
 
-  headers.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction));
-  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  headers.set("Cross-Origin-Resource-Policy", "same-origin");
-
-  if (isProduction) {
-    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload");
+  for (const { key, value } of getSecurityHeaderEntries(isProduction)) {
+    headers.set(key, value);
   }
 
   return headers;

@@ -22,7 +22,18 @@ const WorkspaceVisualEditor = dynamic(
   { ssr: false }
 );
 
-const PUBLIC_PATHS = new Set(["/", "/login", "/register", "/pricing", "/termos", "/privacidade", "/admin-login"]);
+const PUBLIC_PATHS = new Set([
+  "/",
+  "/login",
+  "/register",
+  "/pricing",
+  "/contato",
+  "/termos",
+  "/termos-de-uso",
+  "/privacidade",
+  "/politica-de-privacidade",
+  "/admin-login"
+]);
 const WORKSPACE_THEME_STORAGE_KEY = "licitacheck:workspace-theme";
 const WORKSPACE_SIDEBAR_STORAGE_KEY = "licitacheck:workspace-sidebar-collapsed";
 

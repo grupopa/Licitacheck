@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import {
@@ -39,12 +40,25 @@ import {
   DEFAULT_SITE_SETTINGS,
   resolvePublicPricingFootnote
 } from "@/server/settings/default-site-settings";
+import { SITE_URL } from "@/lib/site-metadata";
 
 // Revalidate every 2 minutes. Individual data fetchers use unstable_cache with their
 // own TTLs (plans: 10min, settings: 10min, managed HTML: 2min, featured opportunity: 5min).
 // Removing force-dynamic enables Next.js Full Route Cache, dramatically reducing TTFB
 // for the most visited page on the site.
 export const revalidate = 120;
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "LicitaCheck"
+  },
+  alternates: {
+    canonical: SITE_URL
+  },
+  openGraph: {
+    url: SITE_URL
+  }
+};
 
 const getLandingPlans = unstable_cache(
   async () => {
