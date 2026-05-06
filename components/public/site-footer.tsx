@@ -40,10 +40,13 @@ export function SiteFooter() {
           <Link href="/register" className="transition-colors hover:text-[#93C5FD]">
             Criar conta
           </Link>
-          <Link href="/termos" className="transition-colors hover:text-[#93C5FD]">
+          <Link href={"/termos-de-uso" as Route} className="transition-colors hover:text-[#93C5FD]">
             Termos de uso
           </Link>
-          <Link href="/privacidade" className="transition-colors hover:text-[#93C5FD]">
+          <Link
+            href={"/politica-de-privacidade" as Route}
+            className="transition-colors hover:text-[#93C5FD]"
+          >
             Política de privacidade
           </Link>
           <Link href={"/contato" as Route} className="transition-colors hover:text-[#93C5FD]">
@@ -53,7 +56,7 @@ export function SiteFooter() {
             href={`mailto:${publicContactEmail}`}
             className="transition-colors hover:text-[#93C5FD]"
           >
-            Contato comercial
+            Contato: {publicContactEmail}
           </a>
           <a
             href={publicWhatsappUrl}

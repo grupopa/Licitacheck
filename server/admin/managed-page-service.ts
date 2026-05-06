@@ -18,13 +18,13 @@ export const MANAGED_PAGE_DEFINITIONS = [
   {
     key: "terms",
     title: "Termos de uso",
-    path: "/termos",
+    path: "/termos-de-uso",
     description: "Texto jurídico de termos."
   },
   {
     key: "privacy",
     title: "Política de privacidade",
-    path: "/privacidade",
+    path: "/politica-de-privacidade",
     description: "Texto jurídico LGPD."
   }
 ] as const;

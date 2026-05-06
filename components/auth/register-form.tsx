@@ -119,7 +119,7 @@ export function RegisterForm() {
               />
               <span>
                 Li e aceito os{" "}
-                <a href="/termos" target="_blank" rel="noreferrer" className="font-semibold text-primary">
+                <a href="/termos-de-uso" target="_blank" rel="noreferrer" className="font-semibold text-primary">
                   Termos de Uso
                 </a>
                 .
@@ -138,7 +138,7 @@ export function RegisterForm() {
               <span>
                 Li e aceito a{" "}
                 <a
-                  href="/privacidade"
+                  href="/politica-de-privacidade"
                   target="_blank"
                   rel="noreferrer"
                   className="font-semibold text-primary"

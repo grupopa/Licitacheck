@@ -17,8 +17,11 @@ const PUBLIC_SITE_PATHS = new Set([
   "/verify-email",
   "/reset-password",
   "/pricing",
+  "/contato",
   "/termos",
-  "/privacidade"
+  "/termos-de-uso",
+  "/privacidade",
+  "/politica-de-privacidade"
 ]);
 
 function applySecurityHeaders(response: NextResponse) {

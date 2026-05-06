@@ -3,7 +3,9 @@ import { Inter } from "next/font/google";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
+import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
 import { APP_NAME } from "@/lib/constants";
+import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -13,9 +15,35 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: `${APP_NAME} | Inteligência em Licitações`,
-  description:
-    "Encontre editais, valide documentos de habilitação, analise itens e monitore licitações para atuar com mais segurança em compras públicas."
+  metadataBase: new URL(SITE_URL),
+  applicationName: APP_NAME,
+  title: {
+    default: APP_NAME,
+    template: `%s | ${APP_NAME}`
+  },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    title: APP_NAME,
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
+    siteName: APP_NAME,
+    locale: "pt_BR",
+    type: "website",
+    images: [
+      {
+        url: SITE_OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        alt: "LicitaCheck - Inteligência em licitações"
+      }
+    ]
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_NAME,
+    description: SITE_DESCRIPTION,
+    images: [SITE_OG_IMAGE_PATH]
+  }
 };
 
 export const viewport: Viewport = {
@@ -34,6 +62,7 @@ export default function RootLayout({
     <html lang="pt-BR">
       <body className={inter.variable}>
         <AppShell>{children}</AppShell>
+        <CookieConsentBanner />
       </body>
     </html>
   );
