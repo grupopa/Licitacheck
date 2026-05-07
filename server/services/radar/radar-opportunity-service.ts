@@ -83,6 +83,7 @@ const maxExtractedArchiveBytes = 18 * 1024 * 1024;
 const maxExtractedFileBytes = 8 * 1024 * 1024;
 const remoteDownloadTimeoutMs = 12_000;
 const archiveExtractionTimeoutMs = 25_000;
+const radarAnalysisProcessingFreshWindowMs = 30 * 60 * 1000;
 const radarPageFetchSize = 50;
 const radarRetryPageSize = 20;
 const radarPagesPerScopeOpenDefault = 3;
@@ -3650,13 +3651,22 @@ export async function resolveRadarAnalysisStatesForControls(input: {
       }
 
       if (analysisSourceReferencesIncludePncpControl(analysis.sourceReferences, control, pncpUrl)) {
+        const status = resolveRadarAnalysisPipelineStatus({
+          opportunityPipelineStage: analysis.opportunityPipelineStage,
+          opportunityAssessment: analysis.opportunityAssessment,
+          extractedRequirements: analysis.hasExtractedRequirements ? [{}] : [],
+          editalParsedDocuments: analysis.hasParsedDocuments ? [{}] : [],
+          activeDocumentJobCount: analysis.activeDocumentJobCount,
+          updatedAt: analysis.updatedAt
+        });
+
+        if (!isAnalyzedRadarPipelineStatus(status)) {
+          continue;
+        }
+
         states[control] = {
           analysisId: analysis.id,
-          status: resolveRadarAnalysisPipelineStatus({
-            opportunityAssessment: analysis.opportunityAssessment,
-            extractedRequirements: analysis.hasExtractedRequirements ? [{}] : [],
-            editalParsedDocuments: analysis.hasParsedDocuments ? [{}] : []
-          })
+          status
         };
       }
     }
@@ -3668,19 +3678,25 @@ export async function resolveRadarAnalysisStatesForControls(input: {
 type RadarAnalysisStateCandidate = {
   id: string;
   sourceReferences: Prisma.JsonValue;
+  opportunityPipelineStage: string | null;
+  updatedAt: Date;
   opportunityAssessment: {
     strategyActions: Prisma.JsonValue | null;
   } | null;
   hasExtractedRequirements: boolean;
   hasParsedDocuments: boolean;
+  activeDocumentJobCount: number;
 };
 
 type RadarAnalysisStateCandidateRow = {
   id: string;
   sourceReferences: Prisma.JsonValue;
+  opportunityPipelineStage: string | null;
+  updatedAt: Date;
   strategyActions: Prisma.JsonValue | null;
   hasExtractedRequirements: boolean;
   hasParsedDocuments: boolean;
+  activeDocumentJobCount: bigint | number;
 };
 
 function escapeSqlLikePattern(value: string) {
@@ -3709,6 +3725,8 @@ async function findRadarAnalysisStateCandidates(input: {
     SELECT
       a."id",
       a."sourceReferences",
+      a."opportunityPipelineStage"::text AS "opportunityPipelineStage",
+      a."updatedAt",
       oa."strategyActions",
       EXISTS (
         SELECT 1
@@ -3721,11 +3739,18 @@ async function findRadarAnalysisStateCandidates(input: {
         FROM "EditalParsedDocument" epd
         WHERE epd."analysisId" = a."id"
         LIMIT 1
-      ) AS "hasParsedDocuments"
+      ) AS "hasParsedDocuments",
+      (
+        SELECT COUNT(*)
+        FROM "DocumentIngestionJob" dij
+        WHERE dij."analysisId" = a."id"
+          AND dij."status" IN ('QUEUED', 'PROCESSING', 'RETRY')
+      ) AS "activeDocumentJobCount"
     FROM "Analysis" a
     LEFT JOIN "OpportunityAssessment" oa ON oa."analysisId" = a."id"
     WHERE a."userId" = ${input.userId}
       AND a."kind"::text = 'OPPORTUNITY_SCOUT'
+      AND (a."opportunityPipelineStage" IS NULL OR a."opportunityPipelineStage"::text <> 'DESCARTADA')
       AND a."sourceReferences" IS NOT NULL
       AND (${Prisma.join(referencePredicates, " OR ")})
     ORDER BY a."createdAt" DESC
@@ -3735,9 +3760,12 @@ async function findRadarAnalysisStateCandidates(input: {
   return rows.map((row) => ({
     id: row.id,
     sourceReferences: row.sourceReferences,
+    opportunityPipelineStage: row.opportunityPipelineStage,
+    updatedAt: row.updatedAt,
     opportunityAssessment: row.strategyActions == null ? null : { strategyActions: row.strategyActions },
     hasExtractedRequirements: row.hasExtractedRequirements,
-    hasParsedDocuments: row.hasParsedDocuments
+    hasParsedDocuments: row.hasParsedDocuments,
+    activeDocumentJobCount: Number(row.activeDocumentJobCount)
   }));
 }
 
@@ -3769,7 +3797,7 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
   });
 
   if (existing) {
-    const status = resolveRadarAnalysisPipelineStatus(existing);
+    const status = resolveFreshRadarAnalysisPipelineStatus(existing);
 
     if (status === "PROCESSING") {
       return {
@@ -3827,6 +3855,9 @@ async function findExistingRadarAnalysis(input: {
     where: {
       userId: input.userId,
       kind: "OPPORTUNITY_SCOUT",
+      opportunityPipelineStage: {
+        not: "DESCARTADA"
+      },
       sourceReferences: {
         not: Prisma.JsonNull
       }
@@ -3871,10 +3902,17 @@ async function findExistingRadarAnalysis(input: {
 }
 
 function resolveRadarAnalysisPipelineStatus(input: {
+  opportunityPipelineStage?: string | null;
   opportunityAssessment: unknown | null;
   extractedRequirements: unknown[];
   editalParsedDocuments: unknown[];
-}): Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED"> {
+  activeDocumentJobCount?: number;
+  updatedAt?: Date | string | null;
+}): RadarAnalysisPipelineStatus {
+  if (input.opportunityPipelineStage === "DESCARTADA") {
+    return "NOT_ANALYZED";
+  }
+
   if (
     input.extractedRequirements.length > 0 ||
     input.editalParsedDocuments.length > 0
@@ -3884,6 +3922,42 @@ function resolveRadarAnalysisPipelineStatus(input: {
 
   if (input.opportunityAssessment && !isPreliminaryOpportunityAssessment(input.opportunityAssessment)) {
     return "ANALYZED";
+  }
+
+  if ((input.activeDocumentJobCount ?? 0) > 0) {
+    return "PROCESSING";
+  }
+
+  const updatedAt = input.updatedAt ? new Date(input.updatedAt).getTime() : NaN;
+  if (
+    Number.isFinite(updatedAt) &&
+    Date.now() - updatedAt <= radarAnalysisProcessingFreshWindowMs
+  ) {
+    return "PROCESSING";
+  }
+
+  return "NOT_ANALYZED";
+}
+
+function isAnalyzedRadarPipelineStatus(
+  status: RadarAnalysisPipelineStatus
+): status is Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED"> {
+  return status !== "NOT_ANALYZED";
+}
+
+function resolveFreshRadarAnalysisPipelineStatus(input: {
+  opportunityPipelineStage?: string | null;
+  opportunityAssessment: unknown | null;
+  extractedRequirements: unknown[];
+  editalParsedDocuments: unknown[];
+}): Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED"> {
+  const status = resolveRadarAnalysisPipelineStatus({
+    ...input,
+    updatedAt: new Date()
+  });
+
+  if (isAnalyzedRadarPipelineStatus(status)) {
+    return status;
   }
 
   return "PROCESSING";
