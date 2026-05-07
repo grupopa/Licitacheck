@@ -542,7 +542,12 @@ export function formatLocation(city: string | null, uf: string | null) {
 
 export function formatCurrency(value: number | null) {
   if (value == null || !Number.isFinite(value)) return "Valor não informado";
-  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  return value.toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
 }
 
 export function formatInteger(value: number | null) {
