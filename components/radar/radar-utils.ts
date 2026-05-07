@@ -1,6 +1,7 @@
 // Funções puras do radar — sem JSX, sem hooks
 
 import type {
+  AnalysisPipelineStatus,
   FilterMode,
   ImportExperienceStage,
   OpportunityConfidence,
@@ -306,6 +307,333 @@ export function computeOpportunityRiskSignal(item: RadarOpportunity): {
   if (diffInDays <= 2) return { level: "ALTO", reason: "Janela critica (ate 2 dias)" };
   if (diffInDays <= 7) return { level: "MEDIO", reason: "Janela curta (ate 7 dias)" };
   return { level: "BAIXO", reason: "Janela operacional saudavel" };
+}
+
+export type RadarCommercialDecisionLabel = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
+
+export type RadarOpportunityCardPresentation = {
+  opportunityTypeLabel: string;
+  sourceLabel: string;
+  shortObject: string;
+  estimatedValue: number | null;
+  locationLabel: string;
+  deadlineLabel: string;
+  decisionLabel: RadarCommercialDecisionLabel;
+  decisionReason: string;
+  adherenceScore: number | null;
+  riskLevel: "baixo" | "medio" | "alto";
+  commercialTags: string[];
+  hiddenCommercialTags: string[];
+  shortWarning: string;
+  primaryActionLabel: string;
+  secondaryActionLabel: string;
+  decisionTooltip: string;
+  riskTooltip: string;
+  sourceTooltip: string;
+  missingValidationTooltip: string;
+};
+
+const commercialTagRules: Array<{ label: string; pattern: RegExp }> = [
+  { label: "SaaS", pattern: /\bsaas\b|software as a service|nuvem|cloud/i },
+  { label: "Software", pattern: /software|sistema|plataforma|aplicativo|licen[cç]a|microsoft|zoom|smartsheet|adobe|autodesk|oracle|sap/i },
+  { label: "Licença", pattern: /licen[cç]a|assinatura|subscri[cç][aã]o/i },
+  { label: "Hardware", pattern: /notebook|computador|desktop|servidor|monitor|impressora|tablet|switch|roteador|scanner|equipamento/i },
+  { label: "Serviços técnicos", pattern: /servi[cç]o t[eé]cnico|assist[eê]ncia t[eé]cnica|manuten[cç][aã]o|implanta[cç][aã]o|integra[cç][aã]o|consultoria/i },
+  { label: "Suporte mensal", pattern: /suporte|help desk|atendimento|mensal|continuad[ao]/i },
+  { label: "Instalação", pattern: /instala[cç][aã]o|implanta[cç][aã]o|configura[cç][aã]o/i },
+  { label: "Exige atestado", pattern: /atestado|capacidade t[eé]cnica|qualifica[cç][aã]o t[eé]cnica|comprova[cç][aã]o t[eé]cnica/i },
+  { label: "Marca específica", pattern: /marca|modelo|fabricante|exclusiv[ao]|original|genu[ií]n[ao]|smartsheet|zoom|microsoft|autodesk|adobe/i },
+  { label: "SRP", pattern: /\bsrp\b|sistema de registro de pre[cç]os|registro de pre[cç]os/i }
+];
+
+function normalizeTextForMatch(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function stripProcurementPreamble(value: string) {
+  return value
+    .replace(/^\s*(contrata[cç][aã]o|registro de pre[cç]os|aquisi[cç][aã]o|presta[cç][aã]o)\s+(de\s+)?(empresa\s+especializada\s+)?(para\s+)?/i, "")
+    .replace(/^\s*(eventual\s+e\s+futura\s+|futura\s+e\s+eventual\s+|eventual\s+)?/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function truncateAtWord(value: string, maxLength: number) {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxLength) return trimmed;
+  const slice = trimmed.slice(0, maxLength - 1);
+  const lastSpace = slice.lastIndexOf(" ");
+  return `${slice.slice(0, lastSpace > 48 ? lastSpace : maxLength - 1).trimEnd()}...`;
+}
+
+function toTitleCase(value: string) {
+  return value
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function resolveOpportunityTypeLabel(item: RadarOpportunity) {
+  const raw = `${item.publicBiddingModality ?? ""} ${item.modality ?? ""} ${item.publicBiddingLabel ?? ""} ${item.publicBiddingType ?? ""}`;
+  const normalized = normalizeTextForMatch(raw);
+
+  if (/pregao/.test(normalized)) return "Pregão Eletrônico";
+  if (/dispensa/.test(normalized)) return "Dispensa Eletrônica";
+  if (/concorrencia/.test(normalized)) return "Concorrência";
+  if (/credenciamento/.test(normalized)) return "Credenciamento";
+  if (/registro de precos|srp/.test(normalized)) return "Registro de Preços";
+
+  const fallback = (item.publicBiddingModality ?? item.modality ?? "").trim();
+  return fallback ? toTitleCase(fallback) : "Tipo não identificado";
+}
+
+function resolveSourceLabel(item: RadarOpportunity) {
+  const rawPortal = (item.portalSourceName ?? item.externalPortalName ?? "").trim();
+  const normalizedPortal = normalizeTextForMatch(rawPortal);
+
+  if (/comprasgov|comprasnet/.test(normalizedPortal)) return "ComprasGov";
+  if (/\bbll\b|bolsa de licitacoes/.test(normalizedPortal)) return "BLL";
+  if (/\bbnc\b|bolsa nacional/.test(normalizedPortal)) return "BNC";
+  if (/compras ?mg|minas gerais/.test(normalizedPortal)) return "ComprasMG";
+  if (/licitanet/.test(normalizedPortal)) return "Licitanet";
+  if (rawPortal) return truncateAtWord(rawPortal, 18);
+
+  const sourceLabels: Record<OpportunitySource, string> = {
+    PNCP: "PNCP",
+    DOU: "DOU",
+    DOE_SP: "DOE SP",
+    DOE_MG: "ComprasMG",
+    LICITANET: "Licitanet",
+    PORTAL: "Outro portal"
+  };
+
+  return sourceLabels[item.source] ?? "Portal não identificado";
+}
+
+function buildShortObject(item: RadarOpportunity) {
+  const source = (item.objectSummary || item.pncpVisibleTitle || item.caseName || "").trim();
+  if (!source) return "Objeto não informado";
+
+  const cleaned = stripProcurementPreamble(source);
+  const normalized = normalizeTextForMatch(cleaned);
+  const period = cleaned.match(/(?:por|pelo per[ií]odo de)\s+(\d{1,2})\s+mes(?:es)?/i)?.[1];
+  const licenseSubject = cleaned.match(/licen[cç]as?\s+(?:de\s+uso\s+)?(?:da\s+plataforma\s+|do\s+software\s+)?([A-Za-z0-9+_.-]{2,}(?:\s+[A-Za-z0-9+_.-]{2,}){0,2})/i);
+
+  if (licenseSubject) {
+    const base = `Licenças ${licenseSubject[1].trim()}`;
+    const suffix = normalized.includes("saas") ? " — SaaS" : " — software";
+    return period ? `${base}${suffix} por ${period} meses` : `${base}${suffix}`;
+  }
+
+  return truncateAtWord(cleaned, 118);
+}
+
+function getAdherenceScore(item: RadarOpportunity) {
+  const candidates = [item.profileFitScore, item.aiRelevanceScore, item.decisionConfidence != null ? item.decisionConfidence * 100 : null];
+  const score = candidates.find((value): value is number => typeof value === "number" && Number.isFinite(value));
+  if (score == null) return null;
+  const normalized = score > 0 && score <= 1 ? score * 100 : score;
+  return Math.max(0, Math.min(100, Math.round(normalized)));
+}
+
+function buildDeadlinePresentation(item: RadarOpportunity) {
+  const dateValue = item.closingAt ?? item.openingAt ?? null;
+  if (!dateValue) return { label: "Prazo não identificado", isClosed: false, isShort: false };
+
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return { label: "Prazo não identificado", isClosed: false, isShort: false };
+
+  const diffMs = date.getTime() - Date.now();
+  const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+
+  if (diffMs < 0) {
+    return {
+      label: "Prazo encerrado — validar reabertura",
+      isClosed: true,
+      isShort: false
+    };
+  }
+
+  if (diffDays <= 0) return { label: "Fecha hoje", isClosed: false, isShort: true };
+  if (diffDays === 1) return { label: "Fecha amanhã", isClosed: false, isShort: true };
+  if (diffDays <= 7) return { label: `Fecha em ${diffDays} dias`, isClosed: false, isShort: true };
+
+  return { label: `Fecha em ${diffDays} dias`, isClosed: false, isShort: false };
+}
+
+function resolveCommercialRisk(riskLevel: OpportunityRiskLevel) {
+  if (riskLevel === "BAIXO") return "baixo";
+  if (riskLevel === "MEDIO") return "medio";
+  return "alto";
+}
+
+function resolveDecision(input: {
+  item: RadarOpportunity;
+  adherenceScore: number | null;
+  riskLevel: OpportunityRiskLevel;
+  deadlineClosed: boolean;
+}) {
+  const { item, adherenceScore, riskLevel, deadlineClosed } = input;
+  const lowFit = adherenceScore != null && adherenceScore < 45;
+
+  if (deadlineClosed && lowFit) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
+  if (item.decisionAction === "MONITORAR" && lowFit) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
+  if (riskLevel === "ALTO") return "ANALISAR" satisfies RadarCommercialDecisionLabel;
+  if (item.decisionAction === "PRIORIZAR") return "PARTICIPAR" satisfies RadarCommercialDecisionLabel;
+  if (adherenceScore != null && adherenceScore >= 82) return "PARTICIPAR" satisfies RadarCommercialDecisionLabel;
+  if (adherenceScore != null && adherenceScore < 35) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
+  return "ANALISAR" satisfies RadarCommercialDecisionLabel;
+}
+
+function buildDecisionReason(input: {
+  decisionLabel: RadarCommercialDecisionLabel;
+  adherenceScore: number | null;
+  riskLevel: "baixo" | "medio" | "alto";
+  deadlineShort: boolean;
+  deadlineClosed: boolean;
+}) {
+  const adherence = input.adherenceScore == null ? "Aderência pendente" : `${input.adherenceScore}% aderente`;
+  const riskLabel = input.riskLevel === "medio" ? "médio" : input.riskLevel;
+  const risk = `Risco ${riskLabel}`;
+
+  if (input.decisionLabel === "DESCARTAR") {
+    if (input.deadlineClosed) return `${adherence} • Prazo encerrado`;
+    return `${adherence} • ${risk}`;
+  }
+
+  if (input.deadlineShort) return `${adherence} • ${risk} • Prazo curto`;
+  return `${adherence} • ${risk}`;
+}
+
+function buildCommercialTags(input: {
+  item: RadarOpportunity;
+  riskLevel: "baixo" | "medio" | "alto";
+  deadlineShort: boolean;
+  deadlineClosed: boolean;
+}) {
+  const { item } = input;
+  const text = `${item.objectSummary} ${item.caseName} ${item.modality ?? ""} ${item.publicBiddingLabel ?? ""}`;
+  const tags = new Set<string>();
+
+  for (const rule of commercialTagRules) {
+    if (rule.pattern.test(text)) {
+      tags.add(rule.label);
+    }
+  }
+
+  if (input.deadlineClosed) tags.add("Prazo encerrado");
+  else if (input.deadlineShort) tags.add("Prazo curto");
+
+  if (input.riskLevel === "baixo") tags.add("Baixo risco");
+  if (input.riskLevel === "medio") tags.add("Risco médio");
+  if (input.riskLevel === "alto") tags.add("Risco alto");
+
+  if (typeof item.estimatedValue === "number" && Number.isFinite(item.estimatedValue)) {
+    if (item.estimatedValue < 50_000) tags.add("Ticket baixo");
+    else if (item.estimatedValue < 500_000) tags.add("Ticket médio");
+    else tags.add("Ticket alto");
+  }
+
+  if (tags.size === 0) {
+    tags.add("Validar aderência");
+  }
+
+  const ordered = Array.from(tags);
+  return {
+    visible: ordered.slice(0, 5),
+    hidden: ordered.slice(5)
+  };
+}
+
+function buildShortWarning(input: {
+  item: RadarOpportunity;
+  decisionLabel: RadarCommercialDecisionLabel;
+  riskReason: string;
+  deadlineShort: boolean;
+  deadlineClosed: boolean;
+}) {
+  const text = `${input.item.objectSummary} ${input.item.caseName}`;
+
+  if (input.deadlineClosed) return "Prazo encerrado: verificar reabertura.";
+  if (input.deadlineShort) return "Prazo curto: priorizar análise hoje.";
+  if (/atestado|capacidade t[eé]cnica|qualifica[cç][aã]o t[eé]cnica/i.test(text)) return "Exige atestado técnico compatível.";
+  if (/marca|fabricante|modelo|exclusiv[ao]|original|genu[ií]n[ao]/i.test(text)) return "Validar marca aceita e suporte exigido.";
+  if (/suporte|manuten[cç][aã]o|continuad[ao]/i.test(text)) return "Objeto aderente, mas exige operação contínua.";
+  if (input.item.estimatedValue != null && input.item.estimatedValue > 0 && input.item.estimatedValue < 30_000) {
+    return "Ticket baixo: validar esforço operacional.";
+  }
+  if (input.decisionLabel === "PARTICIPAR") return "Boa candidata para análise comercial.";
+  return input.riskReason || "Validar requisitos antes de avançar.";
+}
+
+export function buildRadarOpportunityCardPresentation(item: RadarOpportunity): RadarOpportunityCardPresentation {
+  const riskSignal = computeOpportunityRiskSignal(item);
+  const deadline = buildDeadlinePresentation(item);
+  const adherenceScore = getAdherenceScore(item);
+  const riskLevel = resolveCommercialRisk(riskSignal.level);
+  const decisionLabel = resolveDecision({
+    item,
+    adherenceScore,
+    riskLevel: riskSignal.level,
+    deadlineClosed: deadline.isClosed
+  });
+  const tags = buildCommercialTags({
+    item,
+    riskLevel,
+    deadlineShort: deadline.isShort,
+    deadlineClosed: deadline.isClosed
+  });
+  const decisionReason = buildDecisionReason({
+    decisionLabel,
+    adherenceScore,
+    riskLevel,
+    deadlineShort: deadline.isShort,
+    deadlineClosed: deadline.isClosed
+  });
+  const shortWarning = buildShortWarning({
+    item,
+    decisionLabel,
+    riskReason: riskSignal.reason,
+    deadlineShort: deadline.isShort,
+    deadlineClosed: deadline.isClosed
+  });
+
+  return {
+    opportunityTypeLabel: resolveOpportunityTypeLabel(item),
+    sourceLabel: resolveSourceLabel(item),
+    shortObject: buildShortObject(item),
+    estimatedValue: item.estimatedValue,
+    locationLabel: formatLocation(item.city, item.uf).replace("Sem local", "Local não informado"),
+    deadlineLabel: deadline.label,
+    decisionLabel,
+    decisionReason,
+    adherenceScore,
+    riskLevel,
+    commercialTags: tags.visible,
+    hiddenCommercialTags: tags.hidden,
+    shortWarning,
+    primaryActionLabel: pipelinePrimaryActionLabel(item.analysisStatus),
+    secondaryActionLabel: "Ver detalhes",
+    decisionTooltip: [
+      adherenceScore == null ? "Aderência ainda pendente." : `Aderência calculada em ${adherenceScore}% pelo perfil e sinais disponíveis.`,
+      `Risco ${riskLevel}: ${riskSignal.reason}.`,
+      item.decisionReasons?.[0] ?? item.profileFitReasons?.[0] ?? item.aiRelevanceJustification ?? "Validação completa disponível na análise do edital."
+    ].join(" "),
+    riskTooltip: riskSignal.reason,
+    sourceTooltip: item.portalSourceName ?? item.externalPortalName ?? formatOpportunitySource(item.source),
+    missingValidationTooltip: "Validar requisitos técnicos, habilitação, marca aceita, anexos e prazo diretamente no edital."
+  };
+}
+
+function pipelinePrimaryActionLabel(status: AnalysisPipelineStatus | undefined) {
+  if (status === "ANALYZED") return "Ver análise";
+  if (status === "PROCESSING") return "Em análise...";
+  return "Analisar edital";
 }
 
 export function resolveOpportunityCardStatus(
