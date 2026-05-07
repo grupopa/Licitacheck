@@ -401,6 +401,8 @@ enum OpportunityAgendaStatus {
   WAITING_SESSION
   DONE
   DISMISSED
+  POSTPONED
+  SUSPENDED
 }
 
 enum MonitoringWorkerType {

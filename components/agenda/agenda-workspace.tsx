@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, Check, ExternalLink, Loader2, Plus } from "lucide-react";
+import { CalendarDays, Check, ExternalLink, Loader2, Plus, X, Clock, PauseCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
@@ -14,7 +14,9 @@ type AgendaStatus =
   | "PROPOSAL"
   | "WAITING_SESSION"
   | "DONE"
-  | "DISMISSED";
+  | "DISMISSED"
+  | "POSTPONED"
+  | "SUSPENDED";
 
 type AgendaItem = {
   id: string;
@@ -120,6 +122,7 @@ export function AgendaWorkspace() {
     }
     return map;
   }, [items]);
+
   const boardColumns = useMemo(() => {
     if (agendaView === "today") {
       return [
@@ -138,6 +141,7 @@ export function AgendaWorkspace() {
       };
     });
   }, [agendaView, agendaWindow.start]);
+
   const timelineGroups = useMemo(() => {
     return Array.from(grouped.entries()).map(([key, groupItems]) => ({
       key,
@@ -145,6 +149,7 @@ export function AgendaWorkspace() {
       items: groupItems
     }));
   }, [grouped]);
+
   const isBoardView = agendaView === "today" || agendaView === "week";
 
   async function setStatus(item: AgendaItem, status: AgendaStatus) {
@@ -154,10 +159,30 @@ export function AgendaWorkspace() {
     await fetch("/api/agenda", {
       method: "PATCH",
       credentials: "include",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, status })
+    });
+  }
+
+  async function postponeItem(item: AgendaItem, newDate: Date) {
+    const eventDate = newDate.toISOString();
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+    await fetch("/api/agenda", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id, status: "POSTPONED", eventDate })
+    });
+    await loadAgenda();
+  }
+
+  async function removeItem(item: AgendaItem) {
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+    await fetch("/api/agenda", {
+      method: "DELETE",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: item.id })
     });
   }
 
@@ -201,30 +226,36 @@ export function AgendaWorkspace() {
       {isBoardView ? (
         <section className={`grid gap-3 ${agendaView === "today" ? "xl:grid-cols-1" : "xl:grid-cols-5"}`}>
           {boardColumns.map((column) => {
-          const dayItems = grouped.get(column.key) ?? [];
-          return (
-            <div key={column.key} className="min-h-[260px] rounded-2xl border border-border bg-card p-3">
-              <div className="flex items-center gap-2 border-b border-border pb-3">
-                <CalendarDays className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">{column.label}</h2>
-                <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                  {dayItems.length}
-                </span>
+            const dayItems = grouped.get(column.key) ?? [];
+            return (
+              <div key={column.key} className="min-h-[260px] rounded-2xl border border-border bg-card p-3">
+                <div className="flex items-center gap-2 border-b border-border pb-3">
+                  <CalendarDays className="h-4 w-4 text-primary" />
+                  <h2 className="text-sm font-semibold text-foreground">{column.label}</h2>
+                  <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    {dayItems.length}
+                  </span>
+                </div>
+                <div className="mt-3 space-y-2">
+                  {dayItems.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
+                      Sem itens.
+                    </p>
+                  ) : (
+                    dayItems.map((item) => (
+                      <AgendaItemCard
+                        key={item.id}
+                        item={item}
+                        onSetStatus={setStatus}
+                        onPostpone={postponeItem}
+                        onRemove={removeItem}
+                      />
+                    ))
+                  )}
+                </div>
               </div>
-              <div className="mt-3 space-y-2">
-                {dayItems.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-                    Sem itens.
-                  </p>
-                ) : (
-                  dayItems.map((item) => (
-                    <AgendaItemCard key={item.id} item={item} onSetStatus={setStatus} />
-                  ))
-                )}
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
         </section>
       ) : (
         <section className="space-y-3">
@@ -244,7 +275,13 @@ export function AgendaWorkspace() {
                 </div>
                 <div className="mt-3 grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
                   {group.items.map((item) => (
-                    <AgendaItemCard key={item.id} item={item} onSetStatus={setStatus} />
+                    <AgendaItemCard
+                      key={item.id}
+                      item={item}
+                      onSetStatus={setStatus}
+                      onPostpone={postponeItem}
+                      onRemove={removeItem}
+                    />
                   ))}
                 </div>
               </div>
@@ -258,24 +295,57 @@ export function AgendaWorkspace() {
 
 function AgendaItemCard({
   item,
-  onSetStatus
+  onSetStatus,
+  onPostpone,
+  onRemove
 }: {
   item: AgendaItem;
   onSetStatus: (item: AgendaItem, status: AgendaStatus) => Promise<void>;
+  onPostpone: (item: AgendaItem, newDate: Date) => Promise<void>;
+  onRemove: (item: AgendaItem) => Promise<void>;
 }) {
+  const dateInputRef = useRef<HTMLInputElement>(null);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+
+  function handlePostponeClick() {
+    setShowDatePicker(true);
+    // Abre o date picker nativo após o render
+    setTimeout(() => dateInputRef.current?.showPicker?.(), 50);
+  }
+
+  function handleDateChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const value = e.target.value;
+    if (!value) return;
+    // value é "YYYY-MM-DD" — converter para Date no fuso de SP (03:00 UTC = meia-noite SP)
+    const newDate = new Date(`${value}T03:00:00.000Z`);
+    setShowDatePicker(false);
+    void onPostpone(item, newDate);
+  }
+
   return (
-    <article className="rounded-xl border border-border bg-background p-3">
-      <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.title}</p>
+    <article className="relative rounded-xl border border-border bg-background p-3">
+      {/* Botão X — remover da agenda */}
+      <button
+        type="button"
+        aria-label="Remover da agenda"
+        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+        onClick={() => void onRemove(item)}
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+
+      <p className="line-clamp-2 pr-6 text-sm font-semibold text-foreground">{item.title}</p>
       <p className="mt-1 text-xs text-muted-foreground">
         {formatTime(item.eventDate)} · {item.location ?? "Local nao informado"}
       </p>
       <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{item.agency ?? "Orgao nao informado"}</p>
       <div className="mt-2 flex items-center justify-between gap-2">
         <p className="text-xs font-medium text-primary">{formatCurrency(item.estimatedValue)}</p>
-        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(item.status)}`}>
           {formatStatus(item.status)}
         </span>
       </div>
+
       <div className="mt-3 flex flex-wrap gap-2">
         <Button asChild size="sm" variant="outline">
           <a href={item.radarUrl ?? `/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}>
@@ -288,6 +358,44 @@ function AgendaItemCard({
         <Button type="button" size="sm" variant="outline" onClick={() => void onSetStatus(item, "PROPOSAL")}>
           Proposta
         </Button>
+
+        {/* Adiado — abre date picker */}
+        <div className="relative">
+          <Button
+            type="button"
+            size="sm"
+            variant={item.status === "POSTPONED" ? "default" : "outline"}
+            className="gap-1"
+            onClick={handlePostponeClick}
+          >
+            <Clock className="h-3.5 w-3.5" />
+            Adiado
+          </Button>
+          {/* Input date nativo oculto, acionado via showPicker() */}
+          <input
+            ref={dateInputRef}
+            type="date"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            min={new Date().toISOString().slice(0, 10)}
+            onChange={handleDateChange}
+            onBlur={() => setShowDatePicker(false)}
+            tabIndex={-1}
+            aria-hidden="true"
+          />
+        </div>
+
+        {/* Suspenso */}
+        <Button
+          type="button"
+          size="sm"
+          variant={item.status === "SUSPENDED" ? "default" : "outline"}
+          className="gap-1"
+          onClick={() => void onSetStatus(item, item.status === "SUSPENDED" ? "PLANNED" : "SUSPENDED")}
+        >
+          <PauseCircle className="h-3.5 w-3.5" />
+          Suspenso
+        </Button>
+
         <Button type="button" size="sm" variant="outline" onClick={() => void onSetStatus(item, "DISMISSED")}>
           Descartar
         </Button>
@@ -313,6 +421,18 @@ function AgendaItemCard({
   );
 }
 
+function statusBadgeClass(status: AgendaStatus) {
+  switch (status) {
+    case "DONE": return "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400";
+    case "POSTPONED": return "bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400";
+    case "SUSPENDED": return "bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-400";
+    case "DISMISSED": return "bg-muted text-muted-foreground";
+    case "PROPOSAL": return "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
+    case "ANALYZING": return "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400";
+    default: return "bg-muted text-muted-foreground";
+  }
+}
+
 function formatStatus(status: AgendaStatus) {
   const labels: Record<AgendaStatus, string> = {
     PLANNED: "Novo",
@@ -321,7 +441,9 @@ function formatStatus(status: AgendaStatus) {
     PROPOSAL: "Proposta",
     WAITING_SESSION: "Sessao",
     DONE: "Feito",
-    DISMISSED: "Descartado"
+    DISMISSED: "Descartado",
+    POSTPONED: "Adiado",
+    SUSPENDED: "Suspenso"
   };
   return labels[status];
 }
@@ -431,6 +553,7 @@ function formatCurrency(value: number | null) {
   }
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
-    currency: "BRL"
+    currency: "BRL",
+    maximumFractionDigits: 0
   }).format(value);
 }

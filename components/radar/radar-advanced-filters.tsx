@@ -1,0 +1,87 @@
+"use client";
+
+import type { RadarQuickPreset, RadarSortOption } from "./radar-types";
+import { FilterSelect } from "./radar-opportunities-panel";
+
+type RadarAdvancedFiltersProps = {
+  sortBy: RadarSortOption;
+  quickPreset: RadarQuickPreset;
+  onSortByChange: (value: RadarSortOption) => void;
+  onQuickPresetChange: (value: RadarQuickPreset) => void;
+};
+
+export function RadarAdvancedFilters({
+  sortBy,
+  quickPreset,
+  onSortByChange,
+  onQuickPresetChange,
+}: RadarAdvancedFiltersProps) {
+  return (
+    <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2 md:grid-cols-4">
+      <FilterSelect
+        label="Distância"
+        value={sortBy === "nearest" ? "nearest" : ""}
+        onChange={(value) => value && onSortByChange("nearest")}
+        options={[
+          { value: "", label: "Qualquer" },
+          { value: "nearest", label: "Mais próximas" },
+        ]}
+      />
+      <FilterSelect
+        label="Prazo"
+        value={
+          quickPreset === "critical"
+            ? "critical"
+            : quickPreset === "open"
+              ? "open"
+              : ""
+        }
+        onChange={(value) =>
+          onQuickPresetChange((value || "all") as RadarQuickPreset)
+        }
+        options={[
+          { value: "", label: "Todos" },
+          { value: "open", label: "Em aberto" },
+          { value: "critical", label: "Até 48h" },
+        ]}
+      />
+      <FilterSelect
+        label="Risco"
+        value={
+          quickPreset === "risk_ai"
+            ? "risk_ai"
+            : quickPreset === "critical"
+              ? "critical"
+              : ""
+        }
+        onChange={(value) =>
+          onQuickPresetChange((value || "all") as RadarQuickPreset)
+        }
+        options={[
+          { value: "", label: "Todos" },
+          { value: "risk_ai", label: "Risco alto" },
+          { value: "critical", label: "Prazo ate 48h" },
+        ]}
+      />
+      <FilterSelect
+        label="Aderência"
+        value={
+          quickPreset === "prioritize_ai"
+            ? "prioritize_ai"
+            : quickPreset === "analyze_ai"
+              ? "analyze_ai"
+              : ""
+        }
+        onChange={(value) =>
+          onQuickPresetChange((value || "all") as RadarQuickPreset)
+        }
+        options={[
+          { value: "", label: "Todas" },
+          { value: "prioritize_ai", label: "Boa oportunidade" },
+          { value: "analyze_ai", label: "Vale analisar" },
+          { value: "risk_ai", label: "Risco alto" },
+        ]}
+      />
+    </div>
+  );
+}

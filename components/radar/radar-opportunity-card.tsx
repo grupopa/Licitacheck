@@ -5,7 +5,6 @@ import type { Route } from "next";
 import Link from "next/link";
 import {
   AlertTriangle,
-  CalendarPlus,
   CheckCircle2,
   Clock3,
   Loader2,
@@ -157,9 +156,7 @@ function OpportunityCardMenu({
   processUrl,
   isFavorite,
   isRejected,
-  isAddingToAgenda,
   onOpenDetail,
-  onAddToAgenda,
   onToggleFavorite,
   onToggleRejected,
 }: {
@@ -168,9 +165,7 @@ function OpportunityCardMenu({
   processUrl: string | null;
   isFavorite: boolean;
   isRejected: boolean;
-  isAddingToAgenda: boolean;
   onOpenDetail: () => void;
-  onAddToAgenda: () => void;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
 }) {
@@ -186,15 +181,6 @@ function OpportunityCardMenu({
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
         <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink>
         {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
-        <button
-          type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
-          onClick={(e) => { e.preventDefault(); onAddToAgenda(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
-          disabled={isAddingToAgenda}
-        >
-          {isAddingToAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarPlus className="h-3.5 w-3.5" />}
-          Agenda
-        </button>
         <button
           type="button"
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
@@ -224,11 +210,9 @@ export type OpportunityCardProps = {
   pipelineState: AnalysisPipelineState;
   isFavorite: boolean;
   isRejected: boolean;
-  isAddingToAgenda: boolean;
   isStartingAnalysis: boolean;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
-  onAddToAgenda: () => void;
   onStartAnalysis: () => void;
   onReanalyze: () => void;
 };
@@ -238,11 +222,9 @@ export function OpportunityCard({
   pipelineState,
   isFavorite,
   isRejected,
-  isAddingToAgenda,
   isStartingAnalysis,
   onToggleFavorite,
   onToggleRejected,
-  onAddToAgenda,
   onStartAnalysis,
   onReanalyze,
 }: OpportunityCardProps) {
@@ -345,10 +327,8 @@ export function OpportunityCard({
             isFavorite={isFavorite}
             isRejected={isRejected}
             onOpenDetail={handleOpenDetail}
-            onAddToAgenda={onAddToAgenda}
             onToggleFavorite={onToggleFavorite}
             onToggleRejected={onToggleRejected}
-            isAddingToAgenda={isAddingToAgenda}
           />
         </div>
       </div>
@@ -421,16 +401,6 @@ export function OpportunityCard({
           onReanalyze={onReanalyze}
           className="border-white/15 text-slate-100 hover:bg-white/10"
         />
-        <Button
-          type="button"
-          variant="outline"
-          className="h-10 w-full gap-2 rounded-2xl border-white/15 text-slate-100 hover:bg-white/10"
-          disabled={isAddingToAgenda}
-          onClick={onAddToAgenda}
-        >
-          {isAddingToAgenda ? <Loader2 className="h-4 w-4 animate-spin" /> : <CalendarPlus className="h-4 w-4" />}
-          Agenda
-        </Button>
       </div>
     </article>
   );

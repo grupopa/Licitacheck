@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { NextResponse } from "next/server";
@@ -123,6 +123,9 @@ async function ensureWritableDirectory(relativeOrAbsolutePath: string) {
   try {
     const targetPath = path.resolve(process.cwd(), relativeOrAbsolutePath);
     await mkdir(targetPath, { recursive: true });
+    const probePath = path.join(targetPath, `.health-write-probe-${process.pid}`);
+    await writeFile(probePath, "ok", "utf8");
+    await rm(probePath, { force: true });
     return true;
   } catch {
     return false;
