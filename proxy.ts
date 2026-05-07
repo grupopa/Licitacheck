@@ -147,6 +147,21 @@ function isAllowedAdminPortalPath(pathname: string) {
   return false;
 }
 
+const CRON_PROTECTED_API_PATHS = new Set([
+  "/api/agenda/reminders",
+  "/api/opportunities/bidding/automation",
+  "/api/opportunities/cleanup",
+  "/api/radar/daily",
+  "/api/radar/digest",
+  "/api/radar/document-validity-alerts",
+  "/api/radar/opportunity-email",
+  "/api/radar/sync"
+]);
+
+function isCronProtectedApiPath(pathname: string) {
+  return CRON_PROTECTED_API_PATHS.has(pathname);
+}
+
 function shouldBypassDomainRouting(pathname: string) {
   if (pathname.startsWith("/api/") || pathname === "/api") {
     return true;
@@ -250,9 +265,14 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  const isTrustedServerWebhook = pathname === "/api/billing/stripe/webhook" || pathname === "/api/billing/asaas/webhook" || pathname === "/api/auth/validate-desktop" || pathname === "/api/tools/break-captcha";
+  const isTrustedServerRequest =
+    pathname === "/api/billing/stripe/webhook" ||
+    pathname === "/api/billing/asaas/webhook" ||
+    pathname === "/api/auth/validate-desktop" ||
+    pathname === "/api/tools/break-captcha" ||
+    isCronProtectedApiPath(pathname);
 
-  if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerWebhook) {
+  if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerRequest) {
     const isTrusted = hasTrustedRequestOrigin({
       requestOrigin: request.headers.get("origin"),
       requestReferer: request.headers.get("referer"),
