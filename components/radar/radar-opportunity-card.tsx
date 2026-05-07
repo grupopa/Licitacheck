@@ -62,7 +62,7 @@ export function SignalBadge({
 }) {
   const toneClass =
     tone === "success"
-      ? "border-emerald-300/70 bg-emerald-50 text-emerald-700"
+      ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
       : tone === "warning"
         ? "border-amber-300/70 bg-amber-50 text-amber-700"
         : tone === "danger"
@@ -300,7 +300,7 @@ export function OpportunityCard({
   return (
     <article
       key={item.numeroControlePncp}
-      className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-emerald-300/30 hover:bg-[#0E1C31]"
+      className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
       style={opportunityCardRenderStyle}
     >
       <div className="flex items-start justify-between gap-3">
@@ -335,14 +335,14 @@ export function OpportunityCard({
 
       <Link
         href={detailHref}
-        className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-emerald-200"
+        className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-[#BFDBFE]"
         onClick={handleOpenDetail}
       >
         {formatRadarCardObject(item)}
       </Link>
 
       <div className="mt-4">
-        <p className="text-2xl font-bold text-emerald-300">{formatCurrency(item.estimatedValue)}</p>
+        <p className="text-2xl font-bold text-[#93C5FD]">{formatCurrency(item.estimatedValue)}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
           <MapPin className="h-4 w-4 text-slate-500" />
           <span>{formatLocation(item.city, item.uf)}</span>
@@ -383,7 +383,7 @@ export function OpportunityCard({
       <p className="mt-4 line-clamp-1 text-sm text-slate-300">{decisionReason}</p>
 
       <div className="mt-5 grid gap-2">
-        <Button asChild className="h-10 w-full rounded-2xl bg-emerald-400 text-slate-950 hover:bg-emerald-300">
+        <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
           <Link
             href={
               pipelineState.status === "ANALYZED" && pipelineState.analysisId
