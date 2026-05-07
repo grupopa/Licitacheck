@@ -196,6 +196,10 @@ const serverEnvSchema = z.object({
   OPENAI_DOCUMENT_READER_RENDER_SCALE: z.coerce.number().min(1).max(3).default(1.4),
   OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1024 * 256).max(1024 * 1024 * 64).default(20 * 1024 * 1024),
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
+  // AI Lab — serviço externo de análise de edital e recurso
+  AI_LAB_BASE_URL: z.string().trim().url().default("https://licitacoes-ai-lab-production.up.railway.app"),
+  AI_LAB_ADMIN_KEY: z.string().trim().optional(),
+  AI_LAB_ENABLED: parseBooleanEnv(false),
   CHAT_AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
   CHAT_AI_RETRY_BACKOFF_MS: z.coerce.number().int().min(150).max(5000).default(600),
   AI_ORCHESTRATION_CACHE_MAX_ENTRIES: z.coerce.number().int().min(10).max(5000).default(400),

@@ -117,6 +117,27 @@ export default async function ReportPage({ params }: Params) {
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
 
+  // Lê análise de recurso do AI Lab (salva em contentSnapshot.appealAnalysis)
+  const appealAnalysis = latestReport?.contentSnapshot
+    ? (latestReport.contentSnapshot as Record<string, unknown>)?.appealAnalysis as {
+        decision: string;
+        confidence: number;
+        resumo: string;
+        minutaRecurso: string;
+        prazoRecurso: string | null;
+        irregularidades: Array<{
+          eixo: string;
+          tipo: string;
+          descricao: string;
+          gravidade: string;
+          fundamentoLegal: string;
+          evidencia: string;
+          acaoRecomendada: string;
+        }>;
+        generatedAt: string;
+      } | null
+    : null;
+
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
       <section className="workspace-intro print:hidden">
@@ -345,6 +366,111 @@ export default async function ReportPage({ params }: Params) {
                 {fullReport}
               </div>
             </details>
+          </div>
+        )}
+
+        {/* Análise de Recurso Administrativo (AI Lab) */}
+        {appealAnalysis && (
+          <div className="mt-6 space-y-4 border-t border-border pt-6">
+            <div className="flex items-center gap-2">
+              <ListChecks className="h-5 w-5 text-[#2563EB]" />
+              <h2 className="text-lg font-semibold text-[#0B0F1A]">Análise de Recurso Administrativo</h2>
+            </div>
+
+            {/* Decisão */}
+            <div
+              className={`rounded-2xl border p-4 ${
+                appealAnalysis.decision === "RECORRER"
+                  ? "border-[#BBF7D0] bg-[#F0FDF4]"
+                  : appealAnalysis.decision === "NAO_RECORRER"
+                    ? "border-[#FECACA] bg-[#FEF2F2]"
+                    : "border-[#FDE68A] bg-[#FFFBEB]"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                {appealAnalysis.decision === "RECORRER" ? (
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 text-[#166534]" />
+                ) : (
+                  <AlertTriangle className="mt-0.5 h-5 w-5 text-[#991B1B]" />
+                )}
+                <div>
+                  <p className="font-semibold text-[#0B0F1A]">
+                    {appealAnalysis.decision === "RECORRER"
+                      ? "Recurso recomendado"
+                      : appealAnalysis.decision === "NAO_RECORRER"
+                        ? "Recurso não recomendado"
+                        : "Análise insuficiente"}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-[#334155]">{appealAnalysis.resumo}</p>
+                  {appealAnalysis.prazoRecurso && (
+                    <p className="mt-2 text-xs font-semibold text-[#475467]">
+                      Prazo: {appealAnalysis.prazoRecurso}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Irregularidades */}
+            {appealAnalysis.irregularidades.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-[#0B0F1A]">
+                  Irregularidades encontradas ({appealAnalysis.irregularidades.length})
+                </p>
+                <div className="space-y-2">
+                  {appealAnalysis.irregularidades.map((irr, i) => (
+                    <div
+                      key={i}
+                      className={`rounded-xl border p-4 ${
+                        irr.gravidade === "ELIMINATÓRIA"
+                          ? "border-[#FECACA] bg-[#FEF2F2]"
+                          : irr.gravidade === "RELEVANTE"
+                            ? "border-[#FDE68A] bg-[#FFFBEB]"
+                            : "border-[#E5E7EB] bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-semibold text-[#0B0F1A]">{irr.tipo}</p>
+                        <span
+                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                            irr.gravidade === "ELIMINATÓRIA"
+                              ? "bg-[#FEE2E2] text-[#991B1B]"
+                              : irr.gravidade === "RELEVANTE"
+                                ? "bg-[#FEF3C7] text-[#92400E]"
+                                : "bg-[#F3F4F6] text-[#374151]"
+                          }`}
+                        >
+                          {irr.gravidade}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm leading-6 text-[#475467]">{irr.descricao}</p>
+                      {irr.fundamentoLegal && (
+                        <p className="mt-2 text-xs text-[#6B7280]">
+                          <span className="font-semibold">Base legal:</span> {irr.fundamentoLegal}
+                        </p>
+                      )}
+                      {irr.acaoRecomendada && (
+                        <p className="mt-1 text-xs text-[#6B7280]">
+                          <span className="font-semibold">Ação:</span> {irr.acaoRecomendada}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Minuta de Recurso */}
+            {appealAnalysis.minutaRecurso && (
+              <details className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-4">
+                <summary className="cursor-pointer list-none text-sm font-semibold text-[#1D4ED8] flex items-center gap-2">
+                  <FileText className="h-4 w-4" /> Ver minuta de recurso
+                </summary>
+                <div className="mt-3 whitespace-pre-wrap border-t border-[#BFDBFE] pt-3 text-sm leading-7 text-[#0B0F1A]">
+                  {appealAnalysis.minutaRecurso}
+                </div>
+              </details>
+            )}
           </div>
         )}
       </section>
