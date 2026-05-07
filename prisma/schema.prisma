@@ -480,6 +480,7 @@ model User {
   closedDataSubjectRequests DataSubjectRequest[]        @relation("DataSubjectRequestClosedBy")
   createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
+  aiLabApiKey               String?                     // API key do AI Lab (gerada no cadastro, usada internamente)
 }
 
 model TenderDecisionFeedback {

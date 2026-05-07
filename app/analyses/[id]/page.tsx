@@ -14,6 +14,7 @@ import {
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
 import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
+import { GenerateAppealButton } from "@/components/analyses/generate-appeal-button";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -25,6 +26,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
+import { serverEnv } from "@/server/config/env";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
@@ -75,6 +77,15 @@ export default async function AnalysisDetailPage({ params }: Params) {
   ).length;
 
   const redFlagsCount = company?.redFlags.length ?? 0;
+
+  const hasEdital = analysis.uploadedDocuments.some(
+    (d: { bucket: string }) => d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA"
+  );
+  const hasConcorrenteDocuments = analysis.uploadedDocuments.some(
+    (d: { bucket: string; extractionStatus: string }) =>
+      (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && d.extractionStatus === "EXTRACTED"
+  );
+  const aiLabEnabled = serverEnv.AI_LAB_ENABLED;
 
   const decisionSummary = buildDecisionSummary({
     risk: analysis.overallRisk,
@@ -291,6 +302,19 @@ export default async function AnalysisDetailPage({ params }: Params) {
               </Button>
             </div>
           </SectionCard>
+
+          {aiLabEnabled && (
+            <SectionCard
+              title="Análise de recurso"
+              subtitle="Identifica irregularidades e gera minuta de recurso administrativo."
+            >
+              <GenerateAppealButton
+                analysisId={analysis.id}
+                hasDocuments={hasConcorrenteDocuments}
+                hasEdital={hasEdital}
+              />
+            </SectionCard>
+          )}
 
           <SectionCard
             title="Leitura rápida"
