@@ -10,12 +10,9 @@ import {
   Compass,
   FileCheck2,
   FileSearch,
-  FileText,
   Gavel,
-  Home,
   LayoutDashboard,
   Lightbulb,
-  Map,
   Settings,
   ShieldCheck,
   TriangleAlert,
@@ -29,7 +26,6 @@ import {
   canAccessWorkspaceModule
 } from "@/lib/tool-suite-access";
 import { cn } from "@/lib/utils";
-import { LicitacheckMark } from "@/components/public/brand-logo";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
 type NavItem = {
@@ -61,8 +57,6 @@ export const AppSidebar = memo(function AppSidebar({
   const pathname = usePathname();
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const desktopCollapsed = collapsed && !hoverExpanded;
-  const canAccessMap = canAccessWorkspaceModule(planKey, "MAP");
-  const canAccessReports = canAccessWorkspaceModule(planKey, "REPORTS");
   const canAccessCompetitor = canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS");
   const canAccessBidAutomation = canAccessToolSuiteFeature(planKey, "BID_AUTOMATION");
   const canAccessChatMonitoring = canAccessToolSuiteFeature(planKey, "CHAT_MONITORING");
@@ -73,12 +67,6 @@ export const AppSidebar = memo(function AppSidebar({
 
   const primaryItems = useMemo<NavItem[]>(() => {
     const items = ([
-      {
-        href: "/home",
-        label: "Início",
-        icon: Home,
-        match: (value: string) => value === "/home"
-      },
       {
         href: "/dashboard",
         label: "Dashboard",
@@ -100,14 +88,7 @@ export const AppSidebar = memo(function AppSidebar({
         icon: Compass,
         match: (value: string) => value === "/radar" || value.startsWith("/radar/")
       },
-      canAccessMap
-        ? {
-            href: "/mapa",
-            label: copy.mapLabel,
-            icon: Map,
-            match: (value: string) => value === "/mapa" || value.startsWith("/mapa/")
-          }
-        : null,
+
       canAccessCompetitor
         ? {
             href: "/analyses",
@@ -136,13 +117,7 @@ export const AppSidebar = memo(function AppSidebar({
               value.startsWith("/opportunities/bidding/")
           }
         : null,
-      canAccessReports
-        ? {
-            href: "/reports",
-            label: copy.reportsLabel,
-            icon: FileText
-          }
-        : null,
+
       {
         href: "/ferramentas",
         label: copy.toolsLabel,
@@ -167,16 +142,12 @@ export const AppSidebar = memo(function AppSidebar({
     canAccessBidAutomation,
     canAccessChatMonitoring,
     canAccessCompetitor,
-    canAccessMap,
     canAccessQualificationCenter,
-    canAccessReports,
     copy.biddingLabel,
     copy.competitorLabel,
-    copy.mapLabel,
     copy.monitoringLabel,
     copy.qualificationLabel,
     copy.radarLabel,
-    copy.reportsLabel,
     copy.toolsLabel
   ]);
 
