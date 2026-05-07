@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import {
   Building2,
   Bell,
@@ -24,8 +25,6 @@ import {
   UserCircle,
 } from "lucide-react";
 
-import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
-import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -58,7 +57,6 @@ import {
   defaultPreferences,
   defaultRadarState,
   FAVORITES_STORAGE_KEY,
-  importExperienceSteps,
   PREFERENCES_STORAGE_KEY,
   RADAR_DEFAULT_DAYS_BACK,
   RADAR_SEARCH_PAGE_SIZE,
@@ -108,7 +106,17 @@ import {
   summarizeRadarAiFeedback,
   getReferenceTimestamp,
 } from "./radar-utils";
-import { AnalysisActionButton, OpportunityCard, SignalBadge } from "./radar-opportunity-card";
+
+// Lazy-load components pesados
+const OpportunityCard = dynamic(
+  () => import("./radar-opportunity-card").then((mod) => ({ default: mod.OpportunityCard })),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
+);
+
+const RadarAdvancedFilters = dynamic(
+  () => import("./radar-advanced-filters").then((mod) => ({ default: mod.RadarAdvancedFilters })),
+  { ssr: false }
+);
 
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
@@ -148,7 +156,7 @@ export function RadarOpportunitiesPanel() {
   const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
   const [importError, setImportError] = useState<string | null>(null);
   const [importingControls, setImportingControls] = useState<Record<string, true>>({});
-  const [addingAgendaControls, setAddingAgendaControls] = useState<Record<string, true>>({});
+
   const [analysisPipelineState, setAnalysisPipelineState] = useState<
     Record<string, AnalysisPipelineState>
   >({});
@@ -1198,52 +1206,6 @@ export function RadarOpportunitiesPanel() {
     })();
   }
 
-  async function handleAddToAgenda(item: RadarOpportunity) {
-    const control = item.numeroControlePncp;
-    if (addingAgendaControls[control]) {
-      return;
-    }
-
-    setAddingAgendaControls((current) => ({
-      ...current,
-      [control]: true
-    }));
-
-    try {
-      const response = await fetch("/api/agenda", {
-        method: "POST",
-        credentials: "include",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          opportunityId: control,
-          createdFrom: "radar"
-        })
-      });
-      const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-
-      if (!response.ok) {
-        showToast(payload?.error ?? "Falha ao adicionar na agenda.");
-        return;
-      }
-
-      showToast("Oportunidade adicionada na agenda.");
-    } catch {
-      showToast("Falha de comunicacao com a agenda.");
-    } finally {
-      setAddingAgendaControls((current) => {
-        if (!current[control]) {
-          return current;
-        }
-
-        const next = { ...current };
-        delete next[control];
-        return next;
-      });
-    }
-  }
-
   const resultScopeTabs: Array<{
     key: RadarResultScope;
     label: string;
@@ -1552,48 +1514,12 @@ export function RadarOpportunitiesPanel() {
             </Button>
           </div>
           {showAdvancedControls ? (
-            <div className="mt-4 grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-2 md:grid-cols-4">
-              <FilterSelect
-                label="Distância"
-                value={sortBy === "nearest" ? "nearest" : ""}
-                onChange={(value) => value && setSortBy("nearest")}
-                options={[
-                  { value: "", label: "Qualquer" },
-                  { value: "nearest", label: "Mais próximas" }
-                ]}
-              />
-              <FilterSelect
-                label="Prazo"
-                value={quickPreset === "critical" ? "critical" : quickPreset === "open" ? "open" : ""}
-                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
-                options={[
-                  { value: "", label: "Todos" },
-                  { value: "open", label: "Em aberto" },
-                  { value: "critical", label: "Até 48h" }
-                ]}
-              />
-              <FilterSelect
-                label="Risco"
-                value={quickPreset === "risk_ai" ? "risk_ai" : quickPreset === "critical" ? "critical" : ""}
-                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
-                options={[
-                  { value: "", label: "Todos" },
-                  { value: "risk_ai", label: "Risco alto" },
-                  { value: "critical", label: "Prazo ate 48h" }
-                ]}
-              />
-              <FilterSelect
-                label="Aderência"
-                value={quickPreset === "prioritize_ai" ? "prioritize_ai" : quickPreset === "analyze_ai" ? "analyze_ai" : ""}
-                onChange={(value) => setQuickPreset((value || "all") as RadarQuickPreset)}
-                options={[
-                  { value: "", label: "Todas" },
-                  { value: "prioritize_ai", label: "Boa oportunidade" },
-                  { value: "analyze_ai", label: "Vale analisar" },
-                  { value: "risk_ai", label: "Risco alto" }
-                ]}
-              />
-            </div>
+            <RadarAdvancedFilters
+              sortBy={sortBy}
+              quickPreset={quickPreset}
+              onSortByChange={setSortBy}
+              onQuickPresetChange={setQuickPreset}
+            />
           ) : null}
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
@@ -1713,11 +1639,9 @@ export function RadarOpportunitiesPanel() {
                         pipelineState={pipelineState}
                         isFavorite={isFavorite(item.numeroControlePncp)}
                         isRejected={isRejected(item.numeroControlePncp)}
-                        isAddingToAgenda={Boolean(addingAgendaControls[item.numeroControlePncp])}
                         isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
                         onToggleFavorite={() => toggleFavorite(item)}
                         onToggleRejected={() => toggleRejected(item)}
-                        onAddToAgenda={() => void handleAddToAgenda(item)}
                         onStartAnalysis={() => handleImport(item)}
                         onReanalyze={() => handleImport(item, { reanalyze: true })}
                       />

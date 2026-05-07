@@ -134,6 +134,7 @@ export async function updateOpportunityAgendaItem(input: {
   id: string;
   status?: OpportunityAgendaStatus;
   notes?: string | null;
+  eventDate?: Date;
 }) {
   const existing = await prisma.opportunityAgendaItem.findFirst({
     where: {
@@ -160,11 +161,50 @@ export async function updateOpportunityAgendaItem(input: {
     },
     data: {
       status: input.status,
-      notes: input.notes === undefined ? undefined : input.notes
+      notes: input.notes === undefined ? undefined : input.notes,
+      eventDate: input.eventDate
     }
   });
 
   return serializeAgendaItem(item);
+}
+
+export async function removeOpportunityAgendaItem(input: {
+  userId: string;
+  id: string;
+}) {
+  const existing = await prisma.opportunityAgendaItem.findFirst({
+    where: {
+      id: input.id,
+      userId: input.userId
+    },
+    select: { id: true }
+  });
+
+  if (!existing) {
+    throw new AppError({
+      message: "Item de agenda nao encontrado.",
+      code: "AGENDA_ITEM_NOT_FOUND",
+      statusCode: 404,
+      exposeMessage: true
+    });
+  }
+
+  await prisma.opportunityAgendaItem.delete({
+    where: { id: existing.id }
+  });
+}
+
+export async function removeAgendaItemByOpportunityId(input: {
+  userId: string;
+  opportunityId: string;
+}) {
+  await prisma.opportunityAgendaItem.deleteMany({
+    where: {
+      userId: input.userId,
+      opportunityId: input.opportunityId
+    }
+  });
 }
 
 function resolveAgendaWindow(start?: Date, end?: Date) {

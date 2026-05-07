@@ -44,8 +44,11 @@ COPY --from=builder /app/server ./server
 COPY --from=builder /app/lib ./lib
 COPY --from=builder /app/types ./types
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
-# Pre-create /data so the node user can write to it at runtime.
-RUN mkdir -p /data && chown -R node:node /app /data
-USER node
+# Pre-create /data. Railway mounts the persistent volume at runtime, after this
+# layer is built, so ownership set here cannot be relied on for mounted paths.
+# SECURITY NOTE: Container runs as root because Railway volume mounts happen
+# after image build, making USER node + chown ineffective for /data. If Railway
+# adds support for runtime user mapping, restore USER node here.
+RUN mkdir -p /data
 EXPOSE 3000
 CMD ["node", "scripts/railway-start.mjs"]

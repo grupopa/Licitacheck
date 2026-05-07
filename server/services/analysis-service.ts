@@ -1893,6 +1893,20 @@ export async function deleteOpportunityAnalysis(input: {
     }
   });
 
+  // Remove o item da agenda vinculado a esta licitação, se existir.
+  // A Analysis não tem FK direta com OpportunityAgendaItem, então fazemos
+  // a remoção explícita pelo pncpControlNumber.
+  if (analysis.pncpControlNumber) {
+    await prisma.opportunityAgendaItem.deleteMany({
+      where: {
+        userId: input.userId,
+        opportunityId: analysis.pncpControlNumber
+      }
+    }).catch(() => {
+      // Não bloqueia a exclusão da análise se a remoção da agenda falhar
+    });
+  }
+
   // Remove files in parallel instead of sequentially to avoid blocking the
   // response for the duration of N storage round-trips.
   await Promise.all(

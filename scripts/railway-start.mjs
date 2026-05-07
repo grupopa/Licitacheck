@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const isWindows = process.platform === "win32";
@@ -490,7 +490,15 @@ async function ensureRuntimeDirectories() {
   for (const directory of targets) {
     const absolutePath = path.resolve(process.cwd(), directory);
     await mkdir(absolutePath, { recursive: true });
-    console.log(`[railway-start] Ensured runtime directory: ${absolutePath}`);
+    const probePath = path.join(absolutePath, `.write-probe-${process.pid}`);
+    try {
+      await writeFile(probePath, "ok");
+      await rm(probePath, { force: true });
+      console.log(`[railway-start] Ensured runtime directory: ${absolutePath}`);
+    } catch (err) {
+      console.error(`[railway-start] Directory not writable: ${absolutePath}`, err);
+      process.exit(1);
+    }
   }
 }
 

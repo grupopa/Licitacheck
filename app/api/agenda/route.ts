@@ -6,7 +6,8 @@ import { handleApiRouteError } from "@/server/http/api-response";
 import {
   addOpportunityToAgenda,
   listOpportunityAgenda,
-  updateOpportunityAgendaItem
+  updateOpportunityAgendaItem,
+  removeOpportunityAgendaItem
 } from "@/server/services/agenda/opportunity-agenda-service";
 
 const addSchema = z.object({
@@ -17,9 +18,14 @@ const addSchema = z.object({
 const patchSchema = z.object({
   id: z.string().trim().min(1),
   status: z
-    .enum(["PLANNED", "IN_PROGRESS", "ANALYZING", "PROPOSAL", "WAITING_SESSION", "DONE", "DISMISSED"])
+    .enum(["PLANNED", "IN_PROGRESS", "ANALYZING", "PROPOSAL", "WAITING_SESSION", "DONE", "DISMISSED", "POSTPONED", "SUSPENDED"])
     .optional(),
-  notes: z.string().trim().max(1000).nullable().optional()
+  notes: z.string().trim().max(1000).nullable().optional(),
+  eventDate: z.string().datetime().optional()
+});
+
+const deleteSchema = z.object({
+  id: z.string().trim().min(1)
 });
 
 function parseDate(value: string | null) {
@@ -82,8 +88,10 @@ export async function PATCH(request: Request) {
     const item = await updateOpportunityAgendaItem({
       userId: user.id,
       id: body.id,
-      status: body.status,
-      notes: body.notes
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      status: body.status as any,
+      notes: body.notes,
+      eventDate: body.eventDate ? new Date(body.eventDate) : undefined
     });
 
     return NextResponse.json({ ok: true, item });
@@ -92,6 +100,25 @@ export async function PATCH(request: Request) {
       error,
       route: "PATCH /api/agenda",
       fallbackMessage: "Falha ao atualizar item da agenda."
+    });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const user = await requireCurrentUserForApi(request);
+    const body = deleteSchema.parse(await request.json());
+    await removeOpportunityAgendaItem({
+      userId: user.id,
+      id: body.id
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return handleApiRouteError({
+      error,
+      route: "DELETE /api/agenda",
+      fallbackMessage: "Falha ao remover item da agenda."
     });
   }
 }
