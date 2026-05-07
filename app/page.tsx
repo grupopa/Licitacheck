@@ -4,18 +4,11 @@ import { unstable_cache } from "next/cache";
 import {
   AlertTriangle,
   ArrowRight,
-  BadgeCheck,
-  CalendarClock,
   CheckCircle2,
   ChevronRight,
-  ClipboardCheck,
   FileSearch,
-  FileWarning,
-  KanbanSquare,
-  Search,
   ShieldAlert,
   Target,
-  TimerReset
 } from "lucide-react";
 
 import { ManagedHtmlContent } from "@/components/public/managed-html-content";
@@ -24,7 +17,6 @@ import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
 import { Button } from "@/components/ui/button";
 import {
-  publicCompanyCnpj,
   publicCompanyName,
   publicWhatsappDisplay,
   publicWhatsappUrl
@@ -42,10 +34,6 @@ import {
 } from "@/server/settings/default-site-settings";
 import { SITE_URL } from "@/lib/site-metadata";
 
-// Revalidate every 2 minutes. Individual data fetchers use unstable_cache with their
-// own TTLs (plans: 10min, settings: 10min, managed HTML: 2min, featured opportunity: 5min).
-// Removing force-dynamic enables Next.js Full Route Cache, dramatically reducing TTFB
-// for the most visited page on the site.
 export const revalidate = 120;
 
 export const metadata: Metadata = {
@@ -63,18 +51,13 @@ export const metadata: Metadata = {
 const getLandingPlans = unstable_cache(
   async () => {
     const plans = await prisma.plan.findMany({
-      where: {
-        isActive: true
-      },
-      orderBy: {
-        displayOrder: "asc"
-      }
+      where: { isActive: true },
+      orderBy: { displayOrder: "asc" }
     }).catch(() => []);
 
     if (plans.length > 0) {
       return plans.map((plan) => {
         const catalogPlan = PLAN_CATALOG.find((item) => item.key === plan.key);
-
         return catalogPlan ? { ...plan, ...catalogPlan } : plan;
       });
     }
@@ -95,12 +78,8 @@ const getLandingPlans = unstable_cache(
 const getLandingSiteSettings = unstable_cache(
   async () => {
     const pricingFootnote = await prisma.siteSetting.findUnique({
-      where: {
-        key: "pricingFootnote"
-      },
-      select: {
-        value: true
-      }
+      where: { key: "pricingFootnote" },
+      select: { value: true }
     }).catch(() => null);
 
     return {
@@ -117,79 +96,26 @@ const getLandingManagedPageHtml = unstable_cache(
   { revalidate: 120 }
 );
 
+// 3 pain points mais fortes — os outros eram variações do mesmo tema
 const painPoints = [
   {
     icon: FileSearch,
     title: "Editais longos e confusos",
-    description: "Horas de leitura antes de saber se o processo combina com sua operação."
+    description: "Horas de leitura antes de saber se o processo combina com sua operação.",
+    solution: "A análise extrai prazos, exigências e riscos em minutos."
   },
   {
     icon: ShieldAlert,
     title: "Exigências escondidas de habilitação",
-    description: "Detalhes técnicos, certidões e atestados que podem derrubar a participação."
-  },
-  {
-    icon: CalendarClock,
-    title: "Prazos que passam despercebidos",
-    description: "Datas de proposta, disputa e documentação espalhadas em vários lugares."
+    description: "Certidões, atestados e comprovações que podem derrubar a participação.",
+    solution: "O sistema mapeia cada documento necessário e alerta sobre vencimentos."
   },
   {
     icon: Target,
     title: "Disputas sem margem",
-    description: "Processos que tomam tempo do time, mas não justificam o esforço comercial."
-  },
-  {
-    icon: FileWarning,
-    title: "Documentos vencidos",
-    description: "Risco de descobrir tarde demais que uma certidão ou comprovação precisa revisão."
-  },
-  {
-    icon: TimerReset,
-    title: "Tempo perdido com edital fora do perfil",
-    description: "A equipe avança em oportunidades que deveriam ter sido descartadas no começo."
+    description: "Processos que tomam tempo do time mas não justificam o esforço comercial.",
+    solution: "Decisão clara: participar, analisar com cuidado ou descartar."
   }
-];
-
-const solutionModules = [
-  {
-    icon: Search,
-    title: "Radar de oportunidades",
-    description: "Localize editais por perfil, região e prioridade comercial."
-  },
-  {
-    icon: FileSearch,
-    title: "Análise do edital",
-    description: "Transforme leitura dispersa em pontos objetivos para decisão."
-  },
-  {
-    icon: ClipboardCheck,
-    title: "Exigências de habilitação",
-    description: "Veja documentos, certidões e comprovações que pedem atenção."
-  },
-  {
-    icon: AlertTriangle,
-    title: "Riscos e pontos críticos",
-    description: "Identifique condições que podem afetar margem, prazo ou capacidade de entrega."
-  },
-  {
-    icon: BadgeCheck,
-    title: "Decisão comercial",
-    description: "Classifique como participar, analisar com cuidado ou não participar."
-  },
-  {
-    icon: KanbanSquare,
-    title: "Pipeline de acompanhamento",
-    description: "Organize oportunidades por etapa, prioridade e próxima ação."
-  }
-];
-
-const audienceCards = [
-  "Revendas de informática",
-  "Empresas de comunicação visual",
-  "Prestadores de serviço",
-  "Distribuidores e fornecedores",
-  "Escritórios e equipes de licitação",
-  "Empresas começando no mercado público"
 ];
 
 const steps = [
@@ -208,15 +134,6 @@ const steps = [
     title: "Decida e acompanhe",
     description: "Registre a decisão comercial, organize próximas ações e mantenha o processo no pipeline."
   }
-];
-
-const practicalChanges = [
-  "Menos tempo lendo edital manualmente",
-  "Menos risco de perder detalhe importante",
-  "Mais organização dos prazos",
-  "Decisão mais rápida sobre participar ou não",
-  "Histórico centralizado das oportunidades",
-  "Análise padronizada para sua equipe"
 ];
 
 const faqs = [
@@ -277,12 +194,13 @@ export default async function LandingPage() {
       <SiteHeader />
 
       <main>
+        {/* ── 1. HERO ── */}
         <section className="relative overflow-hidden bg-[#07111F] px-4 pb-16 pt-14 text-white sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
           <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F59E0B] to-transparent" />
-          <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2 md:items-center lg:grid-cols-[1fr_0.92fr] lg:items-center">
+          <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2 md:items-center lg:grid-cols-[1fr_0.92fr]">
             <div>
               <p className="inline-flex items-center rounded-full border border-[#D97706]/35 bg-[#451A03]/45 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE68A]">
-                Licitações públicas sem improviso
+                Para revendas, prestadores e equipes de licitação
               </p>
               <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
                 Pare de perder tempo com licitações que não valem a pena
@@ -308,8 +226,8 @@ export default async function LandingPage() {
                 </Button>
               </div>
 
-              <p className="mt-4 max-w-xl text-sm leading-6 text-[#AEBBCC]">
-                Sem compromisso. Ideal para empresas que já participam ou querem começar a vender para o governo.
+              <p className="mt-4 text-sm leading-6 text-[#AEBBCC]">
+                Sem compromisso. Teste grátis por 7 dias.
               </p>
             </div>
 
@@ -317,40 +235,26 @@ export default async function LandingPage() {
           </div>
         </section>
 
+        {/* ── 2. PROBLEMA → SOLUÇÃO (3 cards) ── */}
         <section className="px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
               eyebrow="O custo do edital errado"
-              title="Participar de licitação sem análise rápida custa caro"
+              title="Participar sem análise rápida custa caro"
               description="A decisão ruim quase nunca aparece no início. Ela aparece quando o time já gastou horas, perdeu prazo ou descobriu uma exigência que inviabiliza a disputa."
             />
 
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
               {painPoints.map((item) => (
-                <InfoCard key={item.title} {...item} />
+                <PainSolutionCard key={item.title} {...item} />
               ))}
             </div>
           </div>
         </section>
 
-        <section id="produto" className="border-y border-[#E7DED0] bg-white px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <SectionHeading
-              eyebrow="Produto"
-              title="Do radar à decisão em um fluxo único"
-              description="O LicitaCheck conecta busca, leitura do edital, habilitação, riscos e acompanhamento para sua equipe decidir sem espalhar informações em planilhas, mensagens e pastas soltas."
-            />
-
-            <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {solutionModules.map((module) => (
-                <InfoCard key={module.title} {...module} variant="solution" />
-              ))}
-            </div>
-          </div>
-        </section>
-
+        {/* ── 3. PAINEL DEMONSTRATIVO ── */}
         <section className="bg-[#15110B] px-4 py-16 text-white sm:px-6 lg:px-8">
-          <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-center lg:grid-cols-[0.72fr_1fr] lg:items-center">
+          <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-center lg:grid-cols-[0.72fr_1fr]">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FCD34D]">
                 Painel demonstrativo
@@ -359,7 +263,7 @@ export default async function LandingPage() {
                 Veja em minutos se uma licitação merece sua atenção
               </h2>
               <p className="mt-4 text-base leading-8 text-[#E8DCC8]">
-                A análise aparece como uma decisão operacional: valor, risco, habilitação, prazo e próxima ação. Os dados abaixo são apenas um exemplo de análise.
+                A análise aparece como uma decisão operacional: valor, risco, habilitação, prazo e próxima ação.
               </p>
             </div>
 
@@ -367,25 +271,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-6xl">
-            <SectionHeading
-              eyebrow="Para quem é"
-              title="Feito para empresas que querem vender mais para o governo com menos improviso"
-              description="Use para organizar a rotina comercial de quem busca, analisa e acompanha editais públicos."
-            />
-
-            <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {audienceCards.map((audience) => (
-                <div key={audience} className="flex items-center gap-3 rounded-[10px] border border-[#E7DED0] bg-white px-4 py-4 shadow-sm">
-                  <CheckCircle2 className="h-5 w-5 shrink-0 text-[#047857]" />
-                  <span className="font-medium text-[#1F2937]">{audience}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
+        {/* ── 4. COMO FUNCIONA ── */}
         <section id="fluxo" className="border-y border-[#E7DED0] bg-[#FFFDF8] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
@@ -394,7 +280,7 @@ export default async function LandingPage() {
               description="O fluxo foi pensado para reduzir leitura manual, organizar riscos e transformar cada edital em uma decisão clara."
             />
 
-            <div className="mt-10 grid gap-5 sm:grid-cols-3 lg:grid-cols-3">
+            <div className="mt-10 grid gap-5 sm:grid-cols-3">
               {steps.map((step) => (
                 <StepCard key={step.number} {...step} />
               ))}
@@ -402,31 +288,13 @@ export default async function LandingPage() {
           </div>
         </section>
 
-        <section className="px-4 py-16 sm:px-6 lg:px-8">
-          <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-start lg:grid-cols-[0.82fr_1fr] lg:items-start">
-            <SectionHeading
-              eyebrow="Na prática"
-              title="O que muda na prática"
-              description="A equipe passa a trabalhar com uma triagem mais objetiva, decisões registradas e menos dependência de memória, urgência ou leitura apressada."
-            />
-
-            <div className="grid gap-3">
-              {practicalChanges.map((change) => (
-                <div key={change} className="flex items-center gap-3 rounded-[10px] border border-[#E7DED0] bg-white px-4 py-4 shadow-sm">
-                  <BadgeCheck className="h-5 w-5 shrink-0 text-[#B45309]" />
-                  <span className="font-medium text-[#1F2937]">{change}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
+        {/* ── 5. PREÇOS ── */}
         <section id="precos" className="border-y border-[#D8E0D4] bg-[#ECF5EA] px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
               eyebrow="Planos"
-              title="Escolha o plano ideal para o volume de editais que sua empresa analisa por mês"
-              description="Comece no teste inicial, valide o fluxo com editais reais da sua operação e evolua conforme sua demanda."
+              title="Escolha o plano para o volume de editais que sua empresa analisa por mês"
+              description="Comece no teste inicial, valide o fluxo com editais reais e evolua conforme sua demanda."
             />
 
             <div className="mt-10">
@@ -453,6 +321,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
+        {/* ── 6. FAQ ── */}
         <section id="faq" className="px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
@@ -475,6 +344,7 @@ export default async function LandingPage() {
           </div>
         </section>
 
+        {/* ── 7. CTA FINAL ── */}
         <section className="px-4 pb-20 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-5xl rounded-[14px] border border-[#F59E0B]/35 bg-[#07111F] px-6 py-12 text-center text-white shadow-[0_28px_70px_-42px_rgba(17,24,39,0.9)] sm:px-10">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
@@ -483,31 +353,25 @@ export default async function LandingPage() {
             <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#D6DEE8]">
               Coloque o LicitaCheck no seu fluxo de licitações e pare de decidir no escuro.
             </p>
-            <div className="mt-8">
-              <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Button asChild size="lg" className="h-12 gap-2 bg-[#F59E0B] px-8 text-[#111827] hover:bg-[#FBBF24]">
-                  <Link href={primaryCtaHref}>
-                    {primaryCtaLabel}
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-                <Button
-                  asChild
-                  size="lg"
-                  variant="outline"
-                  className="h-12 border-white/25 bg-white/5 px-8 text-white hover:bg-white/10 hover:text-white"
-                >
-                  <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
-                    Falar no WhatsApp
-                  </a>
-                </Button>
-              </div>
-              <div className="mt-8 rounded-[10px] border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-[#D6DEE8]">
-                <p className="font-semibold text-white">{publicCompanyName}</p>
-                <p>CNPJ {publicCompanyCnpj}</p>
-                <p>Atendimento comercial, dúvidas e suporte: {publicWhatsappDisplay}</p>
-              </div>
+            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <Button asChild size="lg" className="h-12 gap-2 bg-[#F59E0B] px-8 text-[#111827] hover:bg-[#FBBF24]">
+                <Link href={primaryCtaHref}>
+                  {primaryCtaLabel}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-12 border-white/25 bg-white/5 px-8 text-white hover:bg-white/10 hover:text-white"
+              >
+                <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
+                  Falar no WhatsApp {publicWhatsappDisplay}
+                </a>
+              </Button>
             </div>
+            <p className="mt-6 text-sm text-[#64748B]">{publicCompanyName}</p>
           </div>
         </section>
       </main>
@@ -516,6 +380,8 @@ export default async function LandingPage() {
     </div>
   );
 }
+
+// ── Componentes ──
 
 function SectionHeading({
   eyebrow,
@@ -539,30 +405,28 @@ function SectionHeading({
   );
 }
 
-function InfoCard({
+function PainSolutionCard({
   icon: Icon,
   title,
   description,
-  variant = "pain"
+  solution
 }: {
   icon: typeof FileSearch;
   title: string;
   description: string;
-  variant?: "pain" | "solution";
+  solution: string;
 }) {
-  const isSolution = variant === "solution";
-
   return (
     <article className="rounded-[10px] border border-[#E7DED0] bg-white p-5 shadow-sm">
-      <div
-        className={`flex h-10 w-10 items-center justify-center rounded-[8px] ${
-          isSolution ? "bg-[#ECFDF5] text-[#047857]" : "bg-[#FFF7ED] text-[#B45309]"
-        }`}
-      >
+      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#FFF7ED] text-[#B45309]">
         <Icon className="h-5 w-5" />
       </div>
-      <h3 className="mt-4 text-lg font-semibold text-[#111827]">{title}</h3>
-      <p className="mt-2 text-sm leading-7 text-[#4B5563]">{description}</p>
+      <h3 className="mt-4 text-base font-semibold text-[#111827]">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-[#6B7280]">{description}</p>
+      <div className="mt-4 flex items-start gap-2 rounded-[8px] bg-[#ECFDF5] px-3 py-2.5">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
+        <p className="text-sm font-medium text-[#065F46]">{solution}</p>
+      </div>
     </article>
   );
 }
@@ -680,7 +544,7 @@ function AnalysisExample() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B45309]">
               Exemplo de análise
             </p>
-            <h3 className="mt-2 text-xl font-semibold">Pregão Eletrônico - Equipamentos de TI</h3>
+            <h3 className="mt-2 text-xl font-semibold">Pregão Eletrônico — Equipamentos de TI</h3>
           </div>
           <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-semibold text-[#166534]">
             ANÁLISE PRONTA
