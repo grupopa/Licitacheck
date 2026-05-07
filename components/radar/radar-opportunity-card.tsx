@@ -4,16 +4,11 @@ import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock3,
   Loader2,
-  MapPin,
   MoreHorizontal,
   Sparkles,
   Star,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,105 +18,14 @@ import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 
 import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";
 import {
-  computeOpportunityRiskSignal,
-  defaultOpportunityInsight,
+  buildRadarOpportunityCardPresentation,
   formatCurrency,
-  formatDistanceKm,
-  formatEditalAvailability,
-  formatInteger,
-  formatItemQuality,
-  formatLocation,
-  formatOpportunityConfidence,
-  formatOpportunityDeadlineLabel,
-  formatOpportunitySource,
-  formatPortalEnrichmentStatus,
-  formatProcessingStage,
-  formatRadarCardObject,
-  formatRadarEditalReference,
-  resolveConfidenceTone,
-  resolveOpportunityCardStatus,
-  resolvePortalStatusTone,
-  resolveProcessingStageTone,
 } from "./radar-utils";
 
 const opportunityCardRenderStyle = {
   contentVisibility: "auto",
   containIntrinsicSize: "280px",
 } as CSSProperties;
-
-// ── SignalBadge ──
-
-export function SignalBadge({
-  label,
-  tone,
-  icon: Icon,
-}: {
-  label: string;
-  tone: "neutral" | "success" | "warning" | "danger";
-  icon?: LucideIcon;
-}) {
-  const toneClass =
-    tone === "success"
-      ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]"
-      : tone === "warning"
-        ? "border-amber-300/70 bg-amber-50 text-amber-700"
-        : tone === "danger"
-          ? "border-rose-300/70 bg-rose-50 text-rose-700"
-          : "border-border/70 bg-white text-slate-700 dark:bg-[#111C31] dark:text-slate-200";
-
-  return (
-    <span
-      className={cn(
-        "inline-flex max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-xs",
-        toneClass
-      )}
-    >
-      {Icon ? <Icon className="h-3 w-3 shrink-0" /> : null}
-      <span className="truncate">{label}</span>
-    </span>
-  );
-}
-
-// ── AnalysisActionButton ──
-
-export function AnalysisActionButton({
-  state,
-  isLoading,
-  onStart,
-  onReanalyze,
-  className,
-}: {
-  state: AnalysisPipelineState;
-  isLoading: boolean;
-  onStart: () => void;
-  onReanalyze: () => void;
-  className?: string;
-}) {
-  if (isLoading || state.status === "PROCESSING") {
-    return (
-      <Button type="button" variant="outline" size="sm" disabled className={cn("h-9 w-full gap-2", className)}>
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-        Em análise...
-      </Button>
-    );
-  }
-
-  if (state.status === "ANALYZED") {
-    return (
-      <Button type="button" variant="outline" size="sm" className={cn("h-9 w-full gap-2", className)} onClick={onReanalyze}>
-        <Sparkles className="h-3.5 w-3.5" />
-        Reanalisar
-      </Button>
-    );
-  }
-
-  return (
-    <Button type="button" variant="outline" size="sm" className={cn("h-9 w-full gap-2", className)} onClick={onStart}>
-      <Sparkles className="h-3.5 w-3.5" />
-      Analisar edital
-    </Button>
-  );
-}
 
 // ── OpportunityCardMenu ──
 
@@ -161,7 +65,7 @@ function OpportunityCardMenu({
   onToggleRejected,
 }: {
   detailHref: Route;
-  pncpUrl: string;
+  pncpUrl: string | null;
   processUrl: string | null;
   isFavorite: boolean;
   isRejected: boolean;
@@ -179,7 +83,7 @@ function OpportunityCardMenu({
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-white p-1.5 shadow-lg dark:bg-[#111C31]">
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
-        <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink>
+        {pncpUrl ? <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink> : null}
         {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
         <button
           type="button"
@@ -226,22 +130,21 @@ export function OpportunityCard({
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
-  onReanalyze,
 }: OpportunityCardProps) {
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
   const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
-  const riskSignal = computeOpportunityRiskSignal(item);
-  const statusSignal = resolveOpportunityCardStatus(item, riskSignal.level);
-  const decisionReason =
-    item.decisionReasons?.[0]?.trim() ||
-    item.historySignalReasons?.[0]?.trim() ||
-    item.aiRelevanceJustification?.trim() ||
-    item.profileFitReasons?.[0]?.trim() ||
-    defaultOpportunityInsight(item, statusSignal.label);
-  const editalReference = formatRadarEditalReference(item);
-
-  if (!safePncpUrl) return null;
+  const card = buildRadarOpportunityCardPresentation(item);
+  const primaryHref =
+    pipelineState.status === "ANALYZED" && pipelineState.analysisId
+      ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
+      : null;
+  const decisionTone =
+    card.decisionLabel === "PARTICIPAR"
+      ? "border-blue-400/35 bg-blue-500/12 text-blue-100"
+      : card.decisionLabel === "DESCARTAR"
+        ? "border-rose-300/35 bg-rose-500/12 text-rose-100"
+        : "border-amber-300/35 bg-amber-400/12 text-amber-100";
 
   function handleOpenDetail() {
     writeRadarDetailSnapshot({
@@ -300,13 +203,18 @@ export function OpportunityCard({
   return (
     <article
       key={item.numeroControlePncp}
-      className="group rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+      className="group flex min-h-[430px] flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
       style={opportunityCardRenderStyle}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="line-clamp-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">
-          {(item.modality ?? "Modalidade não informada").toUpperCase()} • {editalReference}
-        </p>
+        <div className="flex min-w-0 flex-wrap gap-1.5" title={card.sourceTooltip}>
+          <span className="rounded-full border border-blue-300/20 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-100">
+            {card.opportunityTypeLabel}
+          </span>
+          <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">
+            {card.sourceLabel}
+          </span>
+        </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -335,72 +243,63 @@ export function OpportunityCard({
 
       <Link
         href={detailHref}
-        className="mt-4 block line-clamp-2 text-lg font-semibold leading-6 text-white transition hover:text-[#BFDBFE]"
+        className="mt-4 block line-clamp-3 min-h-[72px] text-lg font-semibold leading-6 text-white transition hover:text-[#BFDBFE]"
         onClick={handleOpenDetail}
+        title={item.objectSummary || item.caseName}
       >
-        {formatRadarCardObject(item)}
+        {card.shortObject}
       </Link>
 
       <div className="mt-4">
-        <p className="text-2xl font-bold text-[#93C5FD]">{formatCurrency(item.estimatedValue)}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-300">
-          <MapPin className="h-4 w-4 text-slate-500" />
-          <span>{formatLocation(item.city, item.uf)}</span>
-          {typeof item.distanceFromReferenceKm === "number" ? (
-            <span className="text-slate-500">• {formatDistanceKm(item.distanceFromReferenceKm)}</span>
-          ) : null}
-        </div>
+        <p className="text-2xl font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
+        <p className="mt-1 line-clamp-1 text-sm text-slate-300">
+          {card.locationLabel} <span className="text-slate-500">•</span> {card.deadlineLabel}
+        </p>
       </div>
 
-      {item.normalizedItemCount > 0 ? (
-        <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-slate-300">
-          <p>{formatInteger(item.normalizedItemCount)} itens identificados</p>
-          <p className="mt-1">Valor estimado dos itens: {formatCurrency(item.normalizedItemsEstimatedTotalValue)}</p>
-          <p className="mt-1">Dados dos itens: {formatItemQuality(item.normalizedItemsQuality)}</p>
-        </div>
-      ) : null}
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <SignalBadge label={statusSignal.label} tone={statusSignal.tone} />
-        <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-          <Clock3 className="h-3.5 w-3.5" />
-          {formatOpportunityDeadlineLabel(item)}
-        </span>
+      <div className={cn("mt-4 rounded-2xl border px-3 py-3", decisionTone)} title={card.decisionTooltip}>
+        <p className="text-[11px] font-black uppercase tracking-[0.18em]">{card.decisionLabel}</p>
+        <p className="mt-1 line-clamp-1 text-sm font-medium">{card.decisionReason}</p>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <SignalBadge label={formatOpportunitySource(item.source ?? "PNCP")} tone="neutral" />
-        <SignalBadge label={formatOpportunityConfidence(item.confidence ?? "HIGH")} tone={resolveConfidenceTone(item.confidence ?? "HIGH")} />
-        <SignalBadge label={formatEditalAvailability(item.editalAvailable !== false)} tone={item.editalAvailable !== false ? "success" : "warning"} />
-        {item.duplicateCandidate ? <SignalBadge label="Possível duplicidade" tone="warning" /> : null}
-        <SignalBadge label={formatPortalEnrichmentStatus(item.portalStatus)} tone={resolvePortalStatusTone(item.portalStatus)} />
-        <SignalBadge
-          label={formatProcessingStage(item.processingStage, item.portalStatus, item.analysisStatus)}
-          tone={resolveProcessingStageTone(item.processingStage, item.portalStatus, item.analysisStatus)}
-        />
+      <div className="mt-3 flex flex-wrap gap-1.5" title={card.hiddenCommercialTags.length > 0 ? card.hiddenCommercialTags.join(", ") : card.riskTooltip}>
+        {card.commercialTags.map((tag) => (
+          <span key={tag} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-slate-200">
+            {tag}
+          </span>
+        ))}
+        {card.hiddenCommercialTags.length > 0 ? (
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-400">
+            +{card.hiddenCommercialTags.length} detalhes
+          </span>
+        ) : null}
       </div>
 
-      <p className="mt-4 line-clamp-1 text-sm text-slate-300">{decisionReason}</p>
+      <p className="mt-4 line-clamp-1 text-sm text-slate-300" title={card.missingValidationTooltip}>
+        {card.shortWarning}
+      </p>
 
-      <div className="mt-5 grid gap-2">
-        <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
-          <Link
-            href={
-              pipelineState.status === "ANALYZED" && pipelineState.analysisId
-                ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
-                : detailHref
-            }
-          >
-            {pipelineState.status === "ANALYZED" && pipelineState.analysisId ? "Relatório completo" : "Ver detalhes"}
+      <div className="mt-auto grid gap-2 pt-5">
+        {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
+          <Button type="button" disabled className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white opacity-80">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Em análise...
+          </Button>
+        ) : primaryHref ? (
+          <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+            <Link href={primaryHref}>{card.primaryActionLabel}</Link>
+          </Button>
+        ) : (
+          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]" onClick={onStartAnalysis}>
+            <Sparkles className="h-3.5 w-3.5" />
+            {card.primaryActionLabel}
+          </Button>
+        )}
+        <Button asChild variant="outline" className="h-10 w-full rounded-2xl border-white/15 bg-white/[0.03] text-slate-100 hover:bg-white/10">
+          <Link href={detailHref} onClick={handleOpenDetail}>
+            {card.secondaryActionLabel}
           </Link>
         </Button>
-        <AnalysisActionButton
-          state={pipelineState}
-          isLoading={isStartingAnalysis}
-          onStart={onStartAnalysis}
-          onReanalyze={onReanalyze}
-          className="border-white/15 text-slate-100 hover:bg-white/10"
-        />
       </div>
     </article>
   );
