@@ -59,3 +59,8 @@ cli_spy_log.txt
 
 # local captures
 *.mp4
+
+# misc local files
+CLAUDE.md
+LicitaCheck_Architecture_Audit.Rmd
+*.traineddata
