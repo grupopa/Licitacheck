@@ -8,8 +8,6 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
   Building2,
-  Bell,
-  type LucideIcon,
   Filter,
   LayoutGrid,
   ListOrdered,
@@ -18,11 +16,7 @@ import {
   Rows3,
   Search,
   SlidersHorizontal,
-  CheckCircle2,
-  AlertTriangle,
-  ShieldAlert,
   Star,
-  UserCircle,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -121,7 +115,6 @@ const RadarAdvancedFilters = dynamic(
 export function RadarOpportunitiesPanel() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [isSavingPreferences, startSavingPreferences] = useTransition();
   const [isApplyingMagicPreferences, startApplyingMagicPreferences] = useTransition();
   const [states, setStates] = useState<BrazilState[]>([]);
   const [citySuggestions, setCitySuggestions] = useState<string[]>([]);
@@ -967,45 +960,6 @@ export function RadarOpportunitiesPanel() {
     fetchRadarData(1, { filterMode: "preferencias" });
   }
 
-  function savePreferences() {
-    startSavingPreferences(async () => {
-      try {
-        const result = await fetch("/api/radar/preferences", {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            keywords: preferences.keywords,
-            ufs: preferences.ufs,
-            modalities: preferences.modalities,
-            city: preferences.city,
-            daysBack: Number(preferences.daysBack)
-          })
-        });
-
-        const payload = (await result.json().catch(() => null)) as
-          | { error?: string; preferences?: Partial<RadarPreferences> }
-          | null;
-
-        if (!result.ok) {
-          setError(payload?.error ?? "Falha ao salvar preferencias.");
-          return;
-        }
-
-        const normalized = normalizeRadarPreferences(payload?.preferences ?? preferences);
-        setPreferences(normalized);
-        persistPreferencesLocally(normalized);
-        setNotice("Preferencias salvas para este usuario.");
-      } catch {
-        const normalized = normalizeRadarPreferences(preferences);
-        setPreferences(normalized);
-        persistPreferencesLocally(normalized);
-        setNotice("Preferencias salvas neste navegador. Sincronizacao com servidor indisponivel.");
-      }
-    });
-  }
-
   function applyMagicPreferences(
     autoSearch: boolean,
     options?: {
@@ -1297,7 +1251,7 @@ export function RadarOpportunitiesPanel() {
   const potentialCount = statusCounts.good + statusCounts.analyze;
   const dashboardTabs = [
     {
-      label: "Todos na página",
+      label: "Todos",
       count: visibleItems.length,
       countLabel: String(visibleItems.length),
       active: resultScope === "all" && quickPreset === "all",
@@ -1307,7 +1261,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Boas na página",
+      label: "Bons",
       count: statusCounts.good,
       countLabel: String(statusCounts.good),
       active: resultScope === "all" && quickPreset === "prioritize_ai",
@@ -1317,7 +1271,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Vale analisar na página",
+      label: "Analisar",
       count: statusCounts.analyze,
       countLabel: String(statusCounts.analyze),
       active: resultScope === "all" && quickPreset === "analyze_ai",
@@ -1327,7 +1281,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Risco alto na página",
+      label: "Risco",
       count: statusCounts.risk,
       countLabel: String(statusCounts.risk),
       active: resultScope === "all" && quickPreset === "risk_ai",
@@ -1360,11 +1314,11 @@ export function RadarOpportunitiesPanel() {
       <div className="min-h-screen rounded-none bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-400 text-lg font-black text-slate-950">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-white">
               L
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-emerald-300">
+              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#93C5FD]">
                 Licitacheck
               </p>
               <h1 className="text-xl font-semibold tracking-tight text-white sm:text-3xl">
@@ -1379,7 +1333,7 @@ export function RadarOpportunitiesPanel() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
                 aria-label="Buscar oportunidades"
-                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 pr-12 text-white placeholder:text-slate-400 focus:border-emerald-300/50"
+                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 pr-12 text-white placeholder:text-slate-400 focus:border-[#3B82F6]/60"
                 placeholder="Buscar por objeto, órgão ou palavra-chave"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -1393,7 +1347,7 @@ export function RadarOpportunitiesPanel() {
               <button
                 type="button"
                 aria-label="Aplicar busca por palavra-chave"
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl bg-emerald-400 text-slate-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl bg-[#2563EB] text-white transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={isPending}
                 onClick={submitRadarSearch}
               >
@@ -1411,56 +1365,12 @@ export function RadarOpportunitiesPanel() {
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
-              <Button asChild className="h-11 rounded-2xl bg-emerald-400 px-5 text-slate-950 hover:bg-emerald-300">
+              <Button asChild className="h-11 rounded-2xl bg-[#2563EB] px-5 text-white hover:bg-[#1D4ED8]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
-              {/* Bell and account links hidden on mobile — already in app header/sidebar */}
-              <Link
-                href={"/notifications" as Route}
-                aria-label="Abrir notificações"
-                className="hidden h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14 sm:flex"
-              >
-                <Bell className="h-4 w-4" />
-              </Link>
-              <Link
-                href={"/account" as Route}
-                aria-label="Abrir minha conta"
-                className="hidden h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/8 text-slate-200 transition hover:bg-white/14 sm:flex"
-              >
-                <UserCircle className="h-5 w-5" />
-              </Link>
             </div>
           </div>
         </header>
-
-        <div className="mt-5 rounded-3xl border border-emerald-300/20 bg-emerald-300/10 px-5 py-4">
-          <p className="text-lg font-semibold text-white">
-            Nesta página você tem <span className="text-emerald-300">{potentialCount}</span> oportunidades com potencial real
-          </p>
-          <p className="mt-1 text-sm text-slate-300">
-            Esse resumo considera os itens exibidos agora. O total geral da busca aparece separado logo abaixo.
-          </p>
-        </div>
-
-        <section className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-          {isPending ? (
-            <>
-              <DashboardMetricSkeleton />
-              <DashboardMetricSkeleton />
-              <DashboardMetricSkeleton />
-              <DashboardMetricSkeleton />
-              <DashboardMetricSkeleton />
-            </>
-          ) : (
-            <>
-              <DashboardMetric label="Exibidas nesta página" value={String(renderedCount)} icon={Search} />
-              <DashboardMetric label="Total encontrado" value={String(visibleTotal)} icon={Search} />
-              <DashboardMetric label="Boas nesta página" value={String(statusCounts.good)} tone="success" icon={CheckCircle2} />
-              <DashboardMetric label="Vale analisar nesta página" value={String(statusCounts.analyze)} tone="warning" icon={AlertTriangle} />
-              <DashboardMetric label="Risco alto nesta página" value={String(statusCounts.risk)} tone="danger" icon={ShieldAlert} />
-            </>
-          )}
-        </section>
 
         <section className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06] p-4">
           <div className="flex flex-wrap items-end gap-3">
@@ -1526,15 +1436,6 @@ export function RadarOpportunitiesPanel() {
               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
               Buscar
             </Button>
-            <Button type="button" size="sm" variant={sortBy === "highest_value" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("highest_value")}>
-              Ordenar por valor
-            </Button>
-            <Button type="button" size="sm" variant={sortBy === "opening_soon" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("opening_soon")}>
-              Ordenar por prazo
-            </Button>
-            <Button type="button" size="sm" variant={sortBy === "decision_confidence" ? "default" : "outline"} className="rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={() => setSortBy("decision_confidence")}>
-              Ordenar por prioridade
-            </Button>
             <Button
               type="button"
               size="sm"
@@ -1544,9 +1445,6 @@ export function RadarOpportunitiesPanel() {
             >
               Limpar filtros
             </Button>
-            <Button type="button" size="sm" variant="ghost" className="rounded-2xl text-emerald-200 hover:bg-emerald-400/10 hover:text-emerald-100" onClick={savePreferences}>
-              Salvar filtro
-            </Button>
           </div>
         </section>
 
@@ -1554,9 +1452,14 @@ export function RadarOpportunitiesPanel() {
           <div className="min-w-0">
             <div
               id="radar-results-start"
-              className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between"
+              className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 lg:flex-row lg:items-center lg:justify-between"
             >
-              <div className="flex gap-2 overflow-x-auto">
+              <div className="min-w-0">
+                <p className="px-1 text-sm font-semibold text-white">
+                  {renderedCount} de {visibleTotal} oportunidades
+                  {potentialCount > 0 ? <span className="font-normal text-slate-400"> · {potentialCount} com potencial</span> : null}
+                </p>
+                <div className="mt-2 flex gap-2 overflow-x-auto">
                 {dashboardTabs.map((tab) => (
                   <button
                     key={tab.label}
@@ -1564,12 +1467,13 @@ export function RadarOpportunitiesPanel() {
                     onClick={tab.onClick}
                     className={cn(
                       "whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium transition",
-                      tab.active ? "bg-emerald-300 text-slate-950 shadow-[0_10px_30px_-18px_rgba(110,231,183,0.9)]" : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      tab.active ? "bg-[#2563EB] text-white shadow-[0_10px_30px_-18px_rgba(37,99,235,0.9)]" : "text-slate-300 hover:bg-white/10 hover:text-white"
                     )}
                   >
-                    {tab.label} <span className={cn("ml-1", tab.active ? "text-slate-700" : "text-slate-500")}>({tab.countLabel})</span>
+                    {tab.label} <span className={cn("ml-1", tab.active ? "text-blue-100" : "text-slate-500")}>({tab.countLabel})</span>
                   </button>
                 ))}
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {canPaginateResults ? (
@@ -1617,12 +1521,6 @@ export function RadarOpportunitiesPanel() {
               </div>
             ) : (
               <>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3">
-                  <p className="text-sm text-slate-300">
-                    Exibindo <span className="font-semibold text-white">{renderedCount}</span> de{" "}
-                    <span className="font-semibold text-white">{visibleTotal}</span> oportunidades encontradas.
-                  </p>
-                </div>
                 <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
                   {renderItems.map((item) => {
                     const pipelineState =
@@ -1691,47 +1589,6 @@ export const opportunityCardRenderStyle: CSSProperties = {
   containIntrinsicSize: "280px",
 };
 
-export function DashboardMetric({
-  label,
-  value,
-  tone = "neutral",
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  tone?: "neutral" | "success" | "warning" | "danger";
-  icon: LucideIcon;
-}) {
-  const toneClass =
-    tone === "success"
-      ? { card: "border-emerald-300/20 bg-emerald-300/10", value: "text-emerald-300", icon: "bg-emerald-300/15 text-emerald-200" }
-      : tone === "warning"
-        ? { card: "border-amber-300/20 bg-amber-300/10", value: "text-amber-300", icon: "bg-amber-300/15 text-amber-200" }
-        : tone === "danger"
-          ? { card: "border-rose-300/20 bg-rose-300/10", value: "text-rose-300", icon: "bg-rose-300/15 text-rose-200" }
-          : { card: "border-white/10 bg-white/[0.06]", value: "text-white", icon: "bg-white/10 text-slate-200" };
-
-  return (
-    <div className={cn("rounded-3xl border p-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]", toneClass.card)}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className={cn("text-4xl font-bold tracking-tight", toneClass.value)}>{value}</p>
-          <p className="mt-1 text-sm text-slate-300">{label}</p>
-        </div>
-        <div className={cn("flex h-10 w-10 items-center justify-center rounded-2xl", toneClass.icon)}>
-          <Icon className="h-5 w-5" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function DashboardMetricSkeleton() {
-  return (
-    <div className="h-[104px] animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
-  );
-}
-
 export function FilterSelect({
   label,
   value,
@@ -1747,7 +1604,7 @@ export function FilterSelect({
     <label className="min-w-36 flex-1 text-xs font-medium text-slate-400">
       {label}
       <select
-        className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none transition focus:border-emerald-300/50 dark:[color-scheme:dark]"
+        className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
@@ -1819,7 +1676,7 @@ export function RadarPaginationControls({
               className={cn(
                 "h-8 min-w-8 rounded-xl px-2 text-xs",
                 currentPage === pageNumber
-                  ? "bg-emerald-300 text-slate-950 hover:bg-emerald-200"
+                  ? "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
                   : "text-slate-300 hover:bg-white/10 hover:text-white"
               )}
               disabled={isPending}
