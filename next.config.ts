@@ -83,6 +83,7 @@ const nextConfig: NextConfig = {
     // reducing client bundle size significantly.
     optimizePackageImports: [
       "lucide-react",
+      "date-fns",
       "@radix-ui/react-dialog",
       "@radix-ui/react-label",
       "@radix-ui/react-progress",

@@ -51,8 +51,8 @@ function parseBooleanQuery(value: string | null) {
 
 const RADAR_DEFAULT_DAYS_BACK = 7;
 const RADAR_OPTIONAL_LIST_STEP_TIMEOUT_MS = 800;
-const radarOpportunitiesRouteCacheTtlMs = 1000 * 60 * 2;
-const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 5;
+const radarOpportunitiesRouteCacheTtlMs = 1000 * 60 * 5;
+const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 15;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
