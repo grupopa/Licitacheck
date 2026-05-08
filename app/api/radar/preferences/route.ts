@@ -47,6 +47,9 @@ export async function GET(request: Request) {
           primaryCnaeDescription: true,
           secondaryCnaeDescriptions: true,
           keywordHints: true,
+          areasOfExpertise: true,
+          averageTicketValueCents: true,
+          avoidedKeywords: true,
           lastCnpjSyncAt: true
         }
       })
@@ -71,6 +74,9 @@ export async function GET(request: Request) {
               primaryCnaeDescription: businessProfile.primaryCnaeDescription,
               secondaryCnaeDescriptions: businessProfile.secondaryCnaeDescriptions,
               keywordHints: businessProfile.keywordHints,
+              areasOfExpertise: businessProfile.areasOfExpertise,
+              averageTicketValueCents: businessProfile.averageTicketValueCents,
+              avoidedKeywords: businessProfile.avoidedKeywords,
               lastCnpjSyncAt: businessProfile.lastCnpjSyncAt
                 ? businessProfile.lastCnpjSyncAt.toISOString()
                 : null

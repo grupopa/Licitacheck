@@ -14,6 +14,8 @@
 
 import { logger } from "@/server/logging/logger";
 import { serverEnv } from "@/server/config/env";
+import type { AiReportInsight } from "@/lib/report-snapshot";
+import { executiveStatusToFinalDecision } from "@/lib/final-decision";
 
 const aiLabLogger = logger.child({ scope: "ai-lab-client" });
 
@@ -308,4 +310,80 @@ export async function checkAiLabHealth(apiKey: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Adapter: AiLabEditalAnalysis → AiReportInsight
+// ---------------------------------------------------------------------------
+
+/**
+ * Converte a resposta do AI Lab para o formato AiReportInsight usado
+ * internamente pelo pipeline de relatório do LicitaCheck.
+ */
+export function adaptAiLabToReportInsight(
+  result: AiLabEditalAnalysis,
+  analysisId: string
+): AiReportInsight {
+  const decisionMap: Record<AiLabEditalAnalysis["decision"], "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR"> = {
+    PARTICIPAR: "PRIORIZAR",
+    PARTICIPAR_COM_ATENCAO: "ENTRAR_COM_CAUTELA",
+    NAO_PARTICIPAR: "NAO_PRIORIZAR",
+    PEDIR_ESCLARECIMENTO: "ENTRAR_COM_CAUTELA",
+    IMPUGNAR: "NAO_PRIORIZAR",
+    ANALISE_INSUFICIENTE: "NAO_PRIORIZAR",
+  };
+
+  const riskMap: Record<AiLabEditalAnalysis["nivelRisco"], "BAIXO" | "MEDIO" | "ALTO"> = {
+    BAIXO: "BAIXO",
+    MODERADO: "MEDIO",
+    ALTO: "ALTO",
+    "CRÍTICO": "ALTO",
+  };
+
+  const executiveStatus = decisionMap[result.decision];
+  const finalDecision = executiveStatusToFinalDecision(executiveStatus);
+
+  return {
+    provider: "openai",
+    model: "ai-lab",
+    generatedAt: new Date().toISOString(),
+    executiveSummary: result.conclusaoExecutiva,
+    fullReport: result.parecerFinal,
+    finalConclusion: result.recomendacaoFinal,
+    technicalAnalysis: result.escopoReal,
+    commercialViability: result.analiseComercial,
+    riskOutlook: result.riscoCentral,
+    strategy: result.faixaRecomendadaProposta,
+    difficultyLevel: riskMap[result.nivelRisco],
+    criticalFindings: result.condicaoCritica ? [result.condicaoCritica] : [],
+    manualReviewFocus: [],
+    appealSupportPoints: [],
+    nextSteps: [],
+    cautionNote: result.warning ?? "",
+    finalDecision: {
+      decision: finalDecision,
+      summary: result.conclusaoExecutiva,
+      favorPoints: result.atratividade ? [result.atratividade] : [],
+      attentionPoints: result.condicaoCritica ? [result.condicaoCritica] : [],
+      basicInfo: {
+        objeto: null,
+        orgao: null,
+        dataSessao: null,
+        valorEstimado: null,
+      },
+      sourceVersion: "v2",
+    },
+    extractedSignals: {
+      objectSummary: result.atratividade,
+      technicalComplexity: result.nivelRisco === "BAIXO" ? "low" : result.nivelRisco === "MODERADO" ? "medium" : "high",
+      criticalRequirements: result.condicaoCritica ? [result.condicaoCritica] : [],
+      deadlines: [],
+      qualificationRisks: [],
+      operationalRisks: [],
+      legalRisks: [],
+      targetingSignals: [],
+      estimatedMargin: "medium",
+      estimatedCompetition: "medium",
+    },
+  };
 }

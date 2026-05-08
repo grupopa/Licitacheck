@@ -1,7 +1,6 @@
 // Funções puras do radar — sem JSX, sem hooks
 
 import type {
-  AnalysisPipelineStatus,
   FilterMode,
   ImportExperienceStage,
   OpportunityConfidence,
@@ -26,6 +25,15 @@ import {
   RADAR_SEARCH_PAGE_SIZE,
   importExperienceSteps,
 } from "./radar-types";
+import type {
+  OpportunityQuickScore,
+  OpportunityRecommendationLabel,
+  OpportunityScoreUserProfile
+} from "@/src/lib/opportunities/scoring";
+import {
+  buildOpportunityCardScorePresentation,
+  buildOpportunityQuickScore
+} from "@/src/lib/opportunities/scoring";
 
 // ── Validação / normalização ──
 
@@ -309,19 +317,40 @@ export function computeOpportunityRiskSignal(item: RadarOpportunity): {
   return { level: "BAIXO", reason: "Janela operacional saudavel" };
 }
 
-export type RadarCommercialDecisionLabel = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
-
 export type RadarOpportunityCardPresentation = {
   opportunityTypeLabel: string;
   sourceLabel: string;
+  metadataBadges: string[];
+  agencyLabel: string;
+  controlLabel: string;
+  lastSyncLabel: string;
   shortObject: string;
+  displayTitle: string;
+  displaySubtitle?: string;
+  normalizedObjectCategory: NormalizedOpportunityObjectCategory | null;
+  isWeakObjectTitle: boolean;
   estimatedValue: number | null;
   locationLabel: string;
   deadlineLabel: string;
-  decisionLabel: RadarCommercialDecisionLabel;
+  deadlineExactLabel: string;
+  deadlineTypeLabel: string;
+  decisionLabel: OpportunityRecommendationLabel;
   decisionReason: string;
-  adherenceScore: number | null;
+  adherenceScore: number;
+  licitaScore: number;
+  licitaScoreLabel: string;
+  confidenceLabel: string;
+  confidenceReason: string;
+  scoreBreakdownTooltip: string;
+  scoreBreakdownItems: Array<{ label: string; value: number; status: "confirmed" | "partial" | "pending" }>;
+  totalScore: number;
+  scoreConfidence: OpportunityQuickScore["confidence"];
+  quickScore: OpportunityQuickScore;
   riskLevel: "baixo" | "medio" | "alto";
+  riskFlags: OpportunityQuickScore["redFlags"];
+  missingInfo: string[];
+  editalStatusLabel: string;
+  editalAnalysisNotice: string;
   commercialTags: string[];
   hiddenCommercialTags: string[];
   shortWarning: string;
@@ -334,17 +363,495 @@ export type RadarOpportunityCardPresentation = {
 };
 
 const commercialTagRules: Array<{ label: string; pattern: RegExp }> = [
-  { label: "SaaS", pattern: /\bsaas\b|software as a service|nuvem|cloud/i },
-  { label: "Software", pattern: /software|sistema|plataforma|aplicativo|licen[cç]a|microsoft|zoom|smartsheet|adobe|autodesk|oracle|sap/i },
-  { label: "Licença", pattern: /licen[cç]a|assinatura|subscri[cç][aã]o/i },
-  { label: "Hardware", pattern: /notebook|computador|desktop|servidor|monitor|impressora|tablet|switch|roteador|scanner|equipamento/i },
-  { label: "Serviços técnicos", pattern: /servi[cç]o t[eé]cnico|assist[eê]ncia t[eé]cnica|manuten[cç][aã]o|implanta[cç][aã]o|integra[cç][aã]o|consultoria/i },
-  { label: "Suporte mensal", pattern: /suporte|help desk|atendimento|mensal|continuad[ao]/i },
-  { label: "Instalação", pattern: /instala[cç][aã]o|implanta[cç][aã]o|configura[cç][aã]o/i },
   { label: "Exige atestado", pattern: /atestado|capacidade t[eé]cnica|qualifica[cç][aã]o t[eé]cnica|comprova[cç][aã]o t[eé]cnica/i },
   { label: "Marca específica", pattern: /marca|modelo|fabricante|exclusiv[ao]|original|genu[ií]n[ao]|smartsheet|zoom|microsoft|autodesk|adobe/i },
-  { label: "SRP", pattern: /\bsrp\b|sistema de registro de pre[cç]os|registro de pre[cç]os/i }
+  { label: "Certificação específica", pattern: /certifica[cç][aã]o|inmetro|anatel|\biso\b|\babnt\b/i },
+  { label: "Entrega curta", pattern: /entrega imediata|prazo de entrega curto|24 horas|48 horas/i },
+  { label: "ME/EPP", pattern: /\bme\/epp\b|microempresa|empresa de pequeno porte|cota reservada|exclusiv[ao]/i },
+  { label: "SRP / Ata", pattern: /\bsrp\b|ata de registro|sistema de registro de pre[cç]os|registro de pre[cç]os/i }
 ];
+
+export type NormalizedOpportunityObjectCategory =
+  | "material_consumo"
+  | "material_higiene"
+  | "material_expediente"
+  | "material_escolar"
+  | "pneus_automotivo"
+  | "material_eletrico"
+  | "software_licenciamento"
+  | "infraestrutura_ti"
+  | "materiais_diversos";
+
+export type OpportunityObjectDisplayInput = {
+  shortObjectEnriched?: string | null;
+  rawObject?: string | null;
+  fullObject?: string | null;
+  itemDescription?: string | null;
+  lotDescription?: string | null;
+  portalSummary?: string | null;
+  category?: string | null;
+  itemName?: string | null;
+};
+
+export type OpportunityObjectDisplay = {
+  displayTitle: string;
+  displaySubtitle?: string;
+  normalizedObjectCategory: NormalizedOpportunityObjectCategory | null;
+  isWeakObjectTitle: boolean;
+  originalObject: string | null;
+};
+
+type ObjectCandidateSource =
+  | "shortObjectEnriched"
+  | "itemDescription"
+  | "lotDescription"
+  | "portalSummary"
+  | "fullObject"
+  | "rawObject";
+
+const weakObjectTerms = new Set([
+  "a",
+  "aa",
+  "item",
+  "itens",
+  "diversos",
+  "diversas",
+  "outros",
+  "geral",
+  "material",
+  "materiais",
+  "objeto",
+  "produto",
+  "produtos",
+  "servico",
+  "servicos"
+]);
+
+const genericObjectTerms = new Set(["diversos", "diversas", "outros", "geral"]);
+
+export function normalizeOpportunityObject(input: OpportunityObjectDisplayInput): OpportunityObjectDisplay {
+  const rawOriginal = pickFirstObjectText([
+    input.rawObject,
+    input.itemDescription,
+    input.itemName,
+    input.lotDescription,
+    input.portalSummary,
+    input.fullObject,
+    input.shortObjectEnriched
+  ]);
+  const rawWasWeak = rawOriginal ? isWeakPortalObjectTitle(rawOriginal) : false;
+  const candidates: Array<{ source: ObjectCandidateSource; value?: string | null }> = [
+    { source: "shortObjectEnriched", value: input.shortObjectEnriched },
+    { source: "itemDescription", value: input.itemDescription },
+    { source: "itemDescription", value: input.itemName },
+    { source: "lotDescription", value: input.lotDescription },
+    { source: "portalSummary", value: input.portalSummary },
+    { source: "fullObject", value: input.fullObject },
+    { source: "rawObject", value: input.rawObject }
+  ];
+  const seen = new Set<string>();
+
+  for (const candidate of candidates) {
+    const cleaned = normalizeObjectDisplayText(candidate.value);
+    if (!cleaned) continue;
+
+    const key = normalizeTextForMatch(cleaned);
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const resolved = buildCandidateObjectDisplay({
+      value: cleaned,
+      source: candidate.source,
+      categoryHint: input.category
+    });
+
+    if (resolved) {
+      return {
+        ...resolved,
+        isWeakObjectTitle: rawWasWeak || resolved.isWeakObjectTitle,
+        originalObject: resolved.originalObject ?? rawOriginal
+      };
+    }
+  }
+
+  return {
+    displayTitle: "Objeto não identificado",
+    displaySubtitle: rawOriginal ? `Termo original: "${truncateAtWord(rawOriginal, 80)}"` : undefined,
+    normalizedObjectCategory: null,
+    isWeakObjectTitle: Boolean(rawOriginal),
+    originalObject: rawOriginal
+  };
+}
+
+function buildCandidateObjectDisplay(input: {
+  value: string;
+  source: ObjectCandidateSource;
+  categoryHint?: string | null;
+}): OpportunityObjectDisplay | null {
+  const cleaned = normalizeObjectDisplayText(input.value);
+  if (!cleaned) return null;
+
+  const licenseTitle = buildLicenseObjectTitle(cleaned);
+  if (licenseTitle) {
+    return {
+      displayTitle: licenseTitle,
+      normalizedObjectCategory: "software_licenciamento",
+      isWeakObjectTitle: isWeakPortalObjectTitle(cleaned),
+      originalObject: cleaned
+    };
+  }
+
+  const semantic = buildSemanticObjectDisplay(cleaned, input.categoryHint);
+  if (semantic) {
+    return {
+      ...semantic,
+      isWeakObjectTitle: isWeakPortalObjectTitle(cleaned),
+      originalObject: cleaned
+    };
+  }
+
+  if (isInvalidPrimaryObjectTitle(cleaned)) {
+    return null;
+  }
+
+  const stripped = stripProcurementPreamble(cleaned);
+  const title = normalizeReadableObjectTitle(stripped || cleaned);
+  if (isInvalidPrimaryObjectTitle(title)) {
+    return null;
+  }
+
+  return {
+    displayTitle: truncateAtWord(title, 118),
+    normalizedObjectCategory: classifyObjectCategory(title, input.categoryHint),
+    isWeakObjectTitle: false,
+    originalObject: cleaned
+  };
+}
+
+function buildSemanticObjectDisplay(
+  value: string,
+  categoryHint?: string | null
+): Omit<OpportunityObjectDisplay, "isWeakObjectTitle" | "originalObject"> | null {
+  const normalized = normalizeObjectRuleText(value);
+  if (!normalized) return null;
+
+  if (genericObjectTerms.has(normalized)) {
+    return {
+      displayTitle: "Aquisição de materiais diversos",
+      displaySubtitle: "Objeto genérico informado no portal",
+      normalizedObjectCategory: "materiais_diversos"
+    };
+  }
+
+  const category = classifyObjectCategory(value, categoryHint);
+  if (!category) return null;
+
+  const conciseSource = isConciseObjectCandidate(value);
+  if (!conciseSource && category !== "software_licenciamento" && category !== "infraestrutura_ti") {
+    return null;
+  }
+
+  const productName = formatCommercialItemName(value);
+  const subtitle = "Item identificado no portal";
+
+  if (category === "material_consumo") {
+    return {
+      displayTitle: `Material de consumo — ${productName || "item identificado"}`,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "material_higiene") {
+    return {
+      displayTitle: `Material de higiene — ${productName || "item identificado"}`,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "material_expediente") {
+    return {
+      displayTitle: `Material de expediente — ${productName || "item identificado"}`,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "material_escolar") {
+    return {
+      displayTitle: `Material escolar — ${productName || "item identificado"}`,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "pneus_automotivo") {
+    const title = /caminhonete|suv/i.test(normalized)
+      ? "Pneu para caminhonete/SUV"
+      : "Pneus e itens automotivos";
+    return {
+      displayTitle: title,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "material_eletrico") {
+    return {
+      displayTitle: `Material elétrico — ${productName || "item identificado"}`,
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "software_licenciamento") {
+    return {
+      displayTitle: productName ? `Software/licenciamento — ${productName}` : "Software e licenciamento",
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  if (category === "infraestrutura_ti") {
+    return {
+      displayTitle: productName ? `Infraestrutura de TI — ${productName}` : "Infraestrutura de TI",
+      displaySubtitle: subtitle,
+      normalizedObjectCategory: category
+    };
+  }
+
+  return null;
+}
+
+function classifyObjectCategory(
+  value: string,
+  categoryHint?: string | null
+): NormalizedOpportunityObjectCategory | null {
+  const normalized = normalizeObjectRuleText(`${categoryHint ?? ""} ${value}`);
+
+  if (/\b(alcool|alcool gel|papel higienico|sabonete|higiene|limpeza|desinfetante|detergente)\b/.test(normalized)) {
+    if (/\balcool\b/.test(normalized)) return "material_consumo";
+    return "material_higiene";
+  }
+
+  if (/\bgiz de cera\b|\bgiz\b|\bcaderno\b|\bborracha\b|\bmaterial escolar\b/.test(normalized)) {
+    return "material_escolar";
+  }
+
+  if (/\bcaneta\b|\blapis\b|\bpapel\b|\benvelope\b|\bpasta\b|\btoner\b|\bmaterial de expediente\b/.test(normalized)) {
+    return "material_expediente";
+  }
+
+  if (/\bpneu\b|\bpneus\b|\bcaminhonete\b|\bsuv\b|\bautomotivo\b|\bveiculo\b/.test(normalized)) {
+    return "pneus_automotivo";
+  }
+
+  if (/\bfita alta fusao\b|\bfita isolante\b|\bdisjuntor\b|\bcabo eletrico\b|\bmaterial eletrico\b|\blampada\b/.test(normalized)) {
+    return "material_eletrico";
+  }
+
+  if (/\blicenca\b|\blicencas\b|\bsoftware\b|\bsistema\b|\bplataforma\b|\bsaas\b|\bassinat?ura\b/.test(normalized)) {
+    return "software_licenciamento";
+  }
+
+  if (/\bbackup\b|\bstorage\b|\bservidor\b|\bdatacenter\b|\bswitch\b|\broteador\b|\binfraestrutura de ti\b/.test(normalized)) {
+    return "infraestrutura_ti";
+  }
+
+  if (/\bdiversos\b|\bdiversas\b/.test(normalized)) {
+    return "materiais_diversos";
+  }
+
+  return null;
+}
+
+function buildLicenseObjectTitle(value: string) {
+  const cleaned = stripProcurementPreamble(value);
+  const normalized = normalizeTextForMatch(cleaned);
+  if (!/\blicen[cç]as?\b|\bsoftware\b|\bplataforma\b|\bsaas\b/.test(normalized)) {
+    return null;
+  }
+
+  const period = cleaned.match(/(?:por|pelo per[ií]odo de)\s+(\d{1,2})\s+mes(?:es)?/i)?.[1];
+  const licenseSubject = cleaned.match(
+    /licen[cç]as?\s+(?:de\s+uso\s+)?(?:da\s+plataforma\s+|do\s+software\s+)?([A-Za-z0-9+_.-]{2,}(?:\s+[A-Za-z0-9+_.-]{2,}){0,2})/i
+  );
+
+  if (licenseSubject) {
+    const subject = normalizeSoftwareSubject(licenseSubject[1]);
+    const suffix = normalized.includes("saas") ? " — SaaS" : " — software";
+    return period ? `Licenças ${subject}${suffix} por ${period} meses` : `Licenças ${subject}${suffix}`;
+  }
+
+  if (isConciseObjectCandidate(cleaned)) {
+    const subject = formatCommercialItemName(cleaned);
+    return subject ? `Software/licenciamento — ${subject}` : "Software e licenciamento";
+  }
+
+  return null;
+}
+
+function normalizeSoftwareSubject(value: string) {
+  return value
+    .replace(/[,.].*$/g, "")
+    .replace(/\b(em|por|para|pelo|pela)$/i, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .map((part) => {
+      if (/^(saas|ti|erp|crm)$/i.test(part)) return part.toUpperCase();
+      if (part === part.toUpperCase() && part.length <= 5) return part;
+      return part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join(" ");
+}
+
+function isConciseObjectCandidate(value: string) {
+  const stripped = stripProcurementPreamble(value);
+  const normalized = normalizeObjectRuleText(stripped);
+  if (!normalized) return false;
+  if (stripped.length > 80) return false;
+  return !/\b(contratacao|contratacoes|registro de preco|registro de precos|prestacao|fornecimento continuado)\b/.test(normalized);
+}
+
+function isInvalidPrimaryObjectTitle(value: string) {
+  const normalized = normalizeObjectRuleText(value);
+  if (!normalized) return true;
+  if (weakObjectTerms.has(normalized)) return true;
+  if (/^\d+$/.test(normalized)) return true;
+  if (/^(?:[a-z]\s*){1,3}$/.test(normalized.replace(/\s+/g, ""))) return true;
+
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (value.trim().length < 12 && words.length <= 1) return true;
+  if (words.length === 1 && genericObjectTerms.has(words[0] ?? "")) return true;
+  if (isTruncatedObjectTitle(value) && words.length <= 2) return true;
+
+  return false;
+}
+
+function isWeakPortalObjectTitle(value: string) {
+  const normalized = normalizeObjectRuleText(value);
+  if (!normalized) return true;
+  if (weakObjectTerms.has(normalized)) return true;
+  if (/^\d+$/.test(normalized)) return true;
+
+  const words = normalized.split(/\s+/).filter(Boolean);
+  if (value.trim().length < 12 && words.length <= 1) return true;
+  if (/^(?:[a-z]\s*){1,3}$/.test(normalized.replace(/\s+/g, ""))) return true;
+  if (isTruncatedObjectTitle(value) && words.length <= 2) return true;
+
+  return false;
+}
+
+function isTruncatedObjectTitle(value: string) {
+  return /(?:\.\.\.|…|[,;:/-])\s*$/.test(value.trim());
+}
+
+function normalizeObjectDisplayText(value: string | null | undefined) {
+  if (!value) return "";
+  return value
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/\s+/g, " ")
+    .replace(/^[`"'“”‘’]+|[`"'“”‘’]+$/g, "")
+    .replace(/^(?=[A-Za-z0-9./\-\s]{3,80}\d)[A-Za-z0-9./\-\s]{3,80}\s[-–—:|]\s*/i, "")
+    .replace(/^objeto\s*[:\-–—]\s*/i, "")
+    .trim();
+}
+
+function normalizeObjectRuleText(value: string) {
+  return normalizeTextForMatch(value)
+    .replace(/[^a-z0-9/]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeReadableObjectTitle(value: string) {
+  const normalized = value.replace(/\s+/g, " ").trim();
+  if (!normalized) return normalized;
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+}
+
+function pickFirstObjectText(values: Array<string | null | undefined>) {
+  return values
+    .map((value) => normalizeObjectDisplayText(value))
+    .find((value) => value.length > 0) ?? null;
+}
+
+function formatCommercialItemName(value: string) {
+  const normalized = stripProcurementPreamble(value)
+    .toLowerCase()
+    .replace(/\s*[-–—]\s*(smcc|srp|registro de pre[cç]os?|item\s*\d+)\s*$/i, "")
+    .replace(/\bcor\s+(azul|preta|vermelha|verde|amarela)\b/gi, "$1")
+    .replace(/\bcom\s+v[aá]rias\s+cores\b/gi, "")
+    .replace(/\bradial\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return restoreCommonPortugueseAccents(normalized)
+    .replace(/\bsuv\b/gi, "SUV")
+    .replace(/\bti\b/gi, "TI")
+    .replace(/\bsaas\b/gi, "SaaS")
+    .trim();
+}
+
+function restoreCommonPortugueseAccents(value: string) {
+  return value
+    .replace(/\balcool\b/g, "álcool")
+    .replace(/\batoxico\b/g, "atóxico")
+    .replace(/\bfusao\b/g, "fusão")
+    .replace(/\beletrico\b/g, "elétrico")
+    .replace(/\bhigienico\b/g, "higiênico")
+    .replace(/\blapis\b/g, "lápis")
+    .replace(/\blicencas\b/g, "licenças")
+    .replace(/\blicenca\b/g, "licença")
+    .replace(/\baquisicao\b/g, "aquisição")
+    .replace(/\bservicos\b/g, "serviços")
+    .replace(/\bservico\b/g, "serviço");
+}
+
+function extractPortalObjectDisplayInput(portalRawMetadata: unknown): Partial<OpportunityObjectDisplayInput> {
+  const metadata = asObjectRecord(portalRawMetadata);
+  if (!metadata) return {};
+
+  const itemList = Array.isArray(metadata.itemList) ? metadata.itemList : [];
+  const firstItem = itemList
+    .map(asObjectRecord)
+    .find((item): item is Record<string, unknown> => Boolean(item));
+  const searchItem = asObjectRecord(metadata.searchItem);
+  const detail = asObjectRecord(metadata.detail);
+
+  return {
+    itemDescription:
+      readObjectString(firstItem, ["description", "originalDescription", "descricao", "itemDescription", "objeto", "resumo"]) ??
+      readObjectString(metadata, ["itemDescription", "itemDescricao", "descricaoItem"]),
+    itemName: readObjectString(firstItem, ["itemName", "nome", "name"]),
+    lotDescription: readObjectString(firstItem, ["lotDescription", "loteDescription", "descricaoLote"]),
+    portalSummary:
+      readObjectString(metadata, ["objectSummary", "resumo", "portalSummary"]) ??
+      readObjectString(detail, ["resumo", "objetoCompra"]) ??
+      readObjectString(searchItem, ["resumo", "objetoCompra"]),
+    category: readObjectString(metadata, ["category", "categoria"])
+  };
+}
+
+function asObjectRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+function readObjectString(record: Record<string, unknown> | null | undefined, keys: string[]) {
+  if (!record) return null;
+
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  }
+
+  return null;
+}
 
 function normalizeTextForMatch(value: string) {
   return value
@@ -415,22 +922,19 @@ function resolveSourceLabel(item: RadarOpportunity) {
   return sourceLabels[item.source] ?? "Portal não identificado";
 }
 
-function buildShortObject(item: RadarOpportunity) {
-  const source = (item.objectSummary || item.pncpVisibleTitle || item.caseName || "").trim();
-  if (!source) return "Objeto não informado";
+function buildOpportunityObjectDisplay(item: RadarOpportunity) {
+  const portalFields = extractPortalObjectDisplayInput(item.portalRawMetadata);
 
-  const cleaned = stripProcurementPreamble(source);
-  const normalized = normalizeTextForMatch(cleaned);
-  const period = cleaned.match(/(?:por|pelo per[ií]odo de)\s+(\d{1,2})\s+mes(?:es)?/i)?.[1];
-  const licenseSubject = cleaned.match(/licen[cç]as?\s+(?:de\s+uso\s+)?(?:da\s+plataforma\s+|do\s+software\s+)?([A-Za-z0-9+_.-]{2,}(?:\s+[A-Za-z0-9+_.-]{2,}){0,2})/i);
-
-  if (licenseSubject) {
-    const base = `Licenças ${licenseSubject[1].trim()}`;
-    const suffix = normalized.includes("saas") ? " — SaaS" : " — software";
-    return period ? `${base}${suffix} por ${period} meses` : `${base}${suffix}`;
-  }
-
-  return truncateAtWord(cleaned, 118);
+  return normalizeOpportunityObject({
+    shortObjectEnriched: buildLicenseObjectTitle(item.objectSummary),
+    rawObject: item.objectSummary,
+    fullObject: item.sourceRawText ?? item.objectSummary,
+    itemDescription: portalFields.itemDescription,
+    lotDescription: portalFields.lotDescription,
+    portalSummary: portalFields.portalSummary ?? item.pncpVisibleTitle ?? item.caseName,
+    category: portalFields.category ?? item.modality,
+    itemName: portalFields.itemName
+  });
 }
 
 function getAdherenceScore(item: RadarOpportunity) {
@@ -443,27 +947,53 @@ function getAdherenceScore(item: RadarOpportunity) {
 
 function buildDeadlinePresentation(item: RadarOpportunity) {
   const dateValue = item.closingAt ?? item.openingAt ?? null;
-  if (!dateValue) return { label: "Prazo não identificado", isClosed: false, isShort: false };
+  const deadlineType = item.closingAt ? "Prazo para proposta" : item.openingAt ? "Prazo de disputa" : "Prazo";
+  if (!dateValue) {
+    return {
+      label: "Prazo não identificado",
+      exactLabel: "Não informado",
+      typeLabel: deadlineType,
+      isClosed: false,
+      isShort: false
+    };
+  }
 
   const date = new Date(dateValue);
-  if (Number.isNaN(date.getTime())) return { label: "Prazo não identificado", isClosed: false, isShort: false };
+  if (Number.isNaN(date.getTime())) {
+    return {
+      label: "Prazo não identificado",
+      exactLabel: "Não informado",
+      typeLabel: deadlineType,
+      isClosed: false,
+      isShort: false
+    };
+  }
 
   const diffMs = date.getTime() - Date.now();
   const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const exactLabel = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date);
 
   if (diffMs < 0) {
     return {
       label: "Prazo encerrado — validar reabertura",
+      exactLabel,
+      typeLabel: deadlineType,
       isClosed: true,
       isShort: false
     };
   }
 
-  if (diffDays <= 0) return { label: "Fecha hoje", isClosed: false, isShort: true };
-  if (diffDays === 1) return { label: "Fecha amanhã", isClosed: false, isShort: true };
-  if (diffDays <= 7) return { label: `Fecha em ${diffDays} dias`, isClosed: false, isShort: true };
+  if (diffDays <= 0) return { label: "Hoje", exactLabel, typeLabel: deadlineType, isClosed: false, isShort: true };
+  if (diffDays === 1) return { label: "Amanhã", exactLabel, typeLabel: deadlineType, isClosed: false, isShort: true };
+  if (diffDays <= 7) return { label: `Em ${diffDays} dias`, exactLabel, typeLabel: deadlineType, isClosed: false, isShort: true };
 
-  return { label: `Fecha em ${diffDays} dias`, isClosed: false, isShort: false };
+  return { label: `Em ${diffDays} dias`, exactLabel, typeLabel: deadlineType, isClosed: false, isShort: false };
 }
 
 function resolveCommercialRisk(riskLevel: OpportunityRiskLevel) {
@@ -472,45 +1002,7 @@ function resolveCommercialRisk(riskLevel: OpportunityRiskLevel) {
   return "alto";
 }
 
-function resolveDecision(input: {
-  item: RadarOpportunity;
-  adherenceScore: number | null;
-  riskLevel: OpportunityRiskLevel;
-  deadlineClosed: boolean;
-}) {
-  const { item, adherenceScore, riskLevel, deadlineClosed } = input;
-  const lowFit = adherenceScore != null && adherenceScore < 45;
-
-  if (deadlineClosed && lowFit) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
-  if (item.decisionAction === "MONITORAR" && lowFit) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
-  if (riskLevel === "ALTO") return "ANALISAR" satisfies RadarCommercialDecisionLabel;
-  if (item.decisionAction === "PRIORIZAR") return "PARTICIPAR" satisfies RadarCommercialDecisionLabel;
-  if (adherenceScore != null && adherenceScore >= 82) return "PARTICIPAR" satisfies RadarCommercialDecisionLabel;
-  if (adherenceScore != null && adherenceScore < 35) return "DESCARTAR" satisfies RadarCommercialDecisionLabel;
-  return "ANALISAR" satisfies RadarCommercialDecisionLabel;
-}
-
-function buildDecisionReason(input: {
-  decisionLabel: RadarCommercialDecisionLabel;
-  adherenceScore: number | null;
-  riskLevel: "baixo" | "medio" | "alto";
-  deadlineShort: boolean;
-  deadlineClosed: boolean;
-}) {
-  const adherence = input.adherenceScore == null ? "Aderência pendente" : `${input.adherenceScore}% aderente`;
-  const riskLabel = input.riskLevel === "medio" ? "médio" : input.riskLevel;
-  const risk = `Risco ${riskLabel}`;
-
-  if (input.decisionLabel === "DESCARTAR") {
-    if (input.deadlineClosed) return `${adherence} • Prazo encerrado`;
-    return `${adherence} • ${risk}`;
-  }
-
-  if (input.deadlineShort) return `${adherence} • ${risk} • Prazo curto`;
-  return `${adherence} • ${risk}`;
-}
-
-function buildCommercialTags(input: {
+function buildLegacyCommercialTags(input: {
   item: RadarOpportunity;
   riskLevel: "baixo" | "medio" | "alto";
   deadlineShort: boolean;
@@ -527,150 +1019,278 @@ function buildCommercialTags(input: {
   }
 
   if (input.deadlineClosed) tags.add("Prazo encerrado");
-  else if (input.deadlineShort) tags.add("Prazo curto");
-
-  if (input.riskLevel === "baixo") tags.add("Baixo risco");
-  if (input.riskLevel === "medio") tags.add("Risco médio");
-  if (input.riskLevel === "alto") tags.add("Risco alto");
-
-  if (typeof item.estimatedValue === "number" && Number.isFinite(item.estimatedValue)) {
-    if (item.estimatedValue < 50_000) tags.add("Ticket baixo");
-    else if (item.estimatedValue < 500_000) tags.add("Ticket médio");
-    else tags.add("Ticket alto");
-  }
-
-  if (tags.size === 0) {
-    tags.add("Validar aderência");
-  }
+  else if (input.deadlineShort) tags.add("Prazo crítico");
 
   const ordered = Array.from(tags);
   return {
-    visible: ordered.slice(0, 5),
-    hidden: ordered.slice(5)
+    visible: ordered.slice(0, 3),
+    hidden: ordered.slice(3)
   };
 }
 
-function buildShortWarning(input: {
-  item: RadarOpportunity;
-  decisionLabel: RadarCommercialDecisionLabel;
-  riskReason: string;
-  deadlineShort: boolean;
-  deadlineClosed: boolean;
-}) {
-  const text = `${input.item.objectSummary} ${input.item.caseName}`;
-
-  if (input.deadlineClosed) return "Prazo encerrado: verificar reabertura.";
-  if (input.deadlineShort) return "Prazo curto: priorizar análise hoje.";
-  if (/atestado|capacidade t[eé]cnica|qualifica[cç][aã]o t[eé]cnica/i.test(text)) return "Exige atestado técnico compatível.";
-  if (/marca|fabricante|modelo|exclusiv[ao]|original|genu[ií]n[ao]/i.test(text)) return "Validar marca aceita e suporte exigido.";
-  if (/suporte|manuten[cç][aã]o|continuad[ao]/i.test(text)) return "Objeto aderente, mas exige operação contínua.";
-  if (input.item.estimatedValue != null && input.item.estimatedValue > 0 && input.item.estimatedValue < 30_000) {
-    return "Ticket baixo: validar esforço operacional.";
-  }
-  if (input.decisionLabel === "PARTICIPAR") return "Boa candidata para análise comercial.";
-  return input.riskReason || "Validar requisitos antes de avançar.";
+function buildRadarOpportunityQuickScore(
+  item: RadarOpportunity,
+  objectDisplay: OpportunityObjectDisplay,
+  userProfile?: OpportunityScoreUserProfile | null
+) {
+  return buildOpportunityQuickScore(
+    {
+      id: item.numeroControlePncp,
+      rawObject: item.objectSummary,
+      fullObject: item.sourceRawText ?? item.objectSummary,
+      displayTitle: objectDisplay.displayTitle,
+      displaySubtitle: objectDisplay.displaySubtitle,
+      objectText: [
+        objectDisplay.displayTitle,
+        objectDisplay.displaySubtitle,
+        item.objectSummary,
+        item.caseName,
+        item.sourceRawText,
+        item.modality,
+        item.publicBiddingLabel
+      ].filter(Boolean).join(" "),
+      category: item.modality,
+      normalizedObjectCategory: objectDisplay.normalizedObjectCategory,
+      isWeakObjectTitle: objectDisplay.isWeakObjectTitle,
+      estimatedValue: item.estimatedValue,
+      openingAt: item.openingAt,
+      closingAt: item.closingAt,
+      modality: item.modality,
+      status: item.status,
+      editalAvailable: item.editalAvailable,
+      source: item.source,
+      sourceConfidence: item.confidence,
+      portalStatus: item.portalStatus,
+      normalizedItemCount: item.normalizedItemCount,
+      normalizedItemsQuality: item.normalizedItemsQuality,
+      precomputedAdherenceScore: getAdherenceScore(item),
+      precomputedAdherenceReasons: item.profileFitReasons ?? item.decisionReasons ?? [],
+      aiRelevanceScore: item.aiRelevanceScore,
+      aiRelevanceJustification: item.aiRelevanceJustification,
+      analysisStatus: item.analysisStatus
+    },
+    userProfile
+  );
 }
 
-export function buildRadarOpportunityCardPresentation(item: RadarOpportunity): RadarOpportunityCardPresentation {
-  const riskSignal = computeOpportunityRiskSignal(item);
-  const deadline = buildDeadlinePresentation(item);
-  const adherenceScore = getAdherenceScore(item);
-  const riskLevel = resolveCommercialRisk(riskSignal.level);
-  const decisionLabel = resolveDecision({
-    item,
-    adherenceScore,
-    riskLevel: riskSignal.level,
-    deadlineClosed: deadline.isClosed
-  });
-  const tags = buildCommercialTags({
-    item,
-    riskLevel,
-    deadlineShort: deadline.isShort,
-    deadlineClosed: deadline.isClosed
-  });
-  const decisionReason = buildDecisionReason({
-    decisionLabel,
-    adherenceScore,
-    riskLevel,
-    deadlineShort: deadline.isShort,
-    deadlineClosed: deadline.isClosed
-  });
-  const shortWarning = buildShortWarning({
-    item,
-    decisionLabel,
-    riskReason: riskSignal.reason,
-    deadlineShort: deadline.isShort,
-    deadlineClosed: deadline.isClosed
-  });
+function mergeCardTags(primary: string[], legacy: { visible: string[]; hidden: string[] }) {
+  const ordered = [...primary, ...legacy.visible, ...legacy.hidden];
+  const unique: string[] = [];
+  const seen = new Set<string>();
+
+  for (const tag of ordered) {
+    const key = normalizeTextForMatch(tag);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(tag);
+  }
 
   return {
-    opportunityTypeLabel: resolveOpportunityTypeLabel(item),
-    sourceLabel: resolveSourceLabel(item),
-    shortObject: buildShortObject(item),
+    visible: unique.slice(0, 5),
+    hidden: unique.slice(5)
+  };
+}
+
+function hasSrpSignal(item: RadarOpportunity) {
+  return /\bsrp\b|ata de registro|sistema de registro de pre[cç]os|registro de pre[cç]os/i.test(
+    `${item.objectSummary} ${item.caseName} ${item.modality ?? ""} ${item.publicBiddingLabel ?? ""}`
+  );
+}
+
+function buildControlLabel(item: RadarOpportunity) {
+  const value =
+    item.publicBiddingLabel ??
+    item.procurementNumber ??
+    item.pncpControlNumber ??
+    item.numeroControlePncp;
+
+  return value ? truncateAtWord(value, 32) : "Controle não informado";
+}
+
+function buildLastSyncLabel(item: RadarOpportunity) {
+  const value = item.lastProcessedAt ?? item.portalEnrichedAt ?? item.publishedAt;
+  if (!value) return "Atualização não informada";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Atualização não informada";
+
+  return `Atualizado em ${new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(date)}`;
+}
+
+function buildEditalStatusLabel(item: RadarOpportunity) {
+  if (item.analysisStatus === "ANALYZED") return "Edital analisado";
+  if (item.analysisStatus === "PROCESSING") return "Edital em análise";
+  if (item.editalAvailable === false) return "Edital não localizado";
+  return "Edital ainda não analisado";
+}
+
+function buildEditalAnalysisNotice(item: RadarOpportunity) {
+  if (item.analysisStatus === "ANALYZED") return "Riscos extraídos da análise completa.";
+  if (item.analysisStatus === "PROCESSING") return "Leitura do edital em andamento.";
+  if (item.editalAvailable === false) return "Riscos pendentes: edital não localizado.";
+  return "Riscos pendentes de leitura. Clique para analisar o edital.";
+}
+
+function buildMetadataBadges(item: RadarOpportunity, sourceLabel: string, opportunityTypeLabel: string) {
+  const badges = [sourceLabel, opportunityTypeLabel];
+  if (hasSrpSignal(item)) badges.push("SRP / Ata");
+  badges.push(buildControlLabel(item));
+  return badges.filter(Boolean).slice(0, 4);
+}
+
+function buildScoreBreakdownItems(score: OpportunityQuickScore) {
+  return [
+    {
+      label: "Aderência",
+      value: score.scoreBreakdown.commercialFitScore,
+      status: score.scoreBreakdownStatus.commercialFit
+    },
+    {
+      label: "Habilitação",
+      value: score.scoreBreakdown.qualificationRiskScore,
+      status: score.scoreBreakdownStatus.qualificationRisk
+    },
+    {
+      label: "Prazo",
+      value: score.scoreBreakdown.deadlineFeasibilityScore,
+      status: score.scoreBreakdownStatus.deadlineFeasibility
+    },
+    {
+      label: "Órgão/Concorrência",
+      value: score.scoreBreakdown.competitionAgencyScore,
+      status: score.scoreBreakdownStatus.competitionAgency
+    },
+    {
+      label: "Estratégia",
+      value: score.scoreBreakdown.strategicRelevanceScore,
+      status: score.scoreBreakdownStatus.strategicRelevance
+    }
+  ];
+}
+
+function buildScoreBreakdownTooltip(score: OpportunityQuickScore) {
+  return buildScoreBreakdownItems(score)
+    .map((item) => `${item.label}: ${item.status === "pending" ? "pendente" : item.value}`)
+    .join(" • ");
+}
+
+export function buildRadarOpportunityCardPresentation(
+  item: RadarOpportunity,
+  userProfile?: OpportunityScoreUserProfile | null
+): RadarOpportunityCardPresentation {
+  const riskSignal = computeOpportunityRiskSignal(item);
+  const deadline = buildDeadlinePresentation(item);
+  const riskLevel = resolveCommercialRisk(riskSignal.level);
+  const objectDisplay = buildOpportunityObjectDisplay(item);
+  const quickScore = buildRadarOpportunityQuickScore(item, objectDisplay, userProfile);
+  const scoreCard = buildOpportunityCardScorePresentation(quickScore);
+  const legacyTags = buildLegacyCommercialTags({
+    item,
+    riskLevel,
+    deadlineShort: deadline.isShort,
+    deadlineClosed: deadline.isClosed
+  });
+  const tags = mergeCardTags(quickScore.cardTags, legacyTags);
+  const opportunityTypeLabel = resolveOpportunityTypeLabel(item);
+  const sourceLabel = resolveSourceLabel(item);
+
+  return {
+    opportunityTypeLabel,
+    sourceLabel,
+    metadataBadges: buildMetadataBadges(item, sourceLabel, opportunityTypeLabel),
+    agencyLabel: item.agency || "Órgão não informado",
+    controlLabel: buildControlLabel(item),
+    lastSyncLabel: buildLastSyncLabel(item),
+    shortObject: objectDisplay.displayTitle,
+    displayTitle: objectDisplay.displayTitle,
+    displaySubtitle: objectDisplay.displaySubtitle,
+    normalizedObjectCategory: objectDisplay.normalizedObjectCategory,
+    isWeakObjectTitle: objectDisplay.isWeakObjectTitle,
     estimatedValue: item.estimatedValue,
     locationLabel: formatLocation(item.city, item.uf).replace("Sem local", "Local não informado"),
     deadlineLabel: deadline.label,
-    decisionLabel,
-    decisionReason,
-    adherenceScore,
+    deadlineExactLabel: deadline.exactLabel,
+    deadlineTypeLabel: deadline.typeLabel,
+    decisionLabel: quickScore.recommendationLabel,
+    decisionReason: quickScore.recommendationReason,
+    adherenceScore: quickScore.adherenceScore,
+    licitaScore: quickScore.licitaScore,
+    licitaScoreLabel: scoreCard.scoreLabel,
+    confidenceLabel: scoreCard.confidenceLabel,
+    confidenceReason: quickScore.confidenceReason,
+    scoreBreakdownTooltip: buildScoreBreakdownTooltip(quickScore),
+    scoreBreakdownItems: buildScoreBreakdownItems(quickScore),
+    totalScore: quickScore.totalScore,
+    scoreConfidence: quickScore.confidence,
+    quickScore,
     riskLevel,
+    riskFlags: quickScore.redFlags.slice(0, 3),
+    missingInfo: quickScore.missingInfo,
+    editalStatusLabel: buildEditalStatusLabel(item),
+    editalAnalysisNotice: buildEditalAnalysisNotice(item),
     commercialTags: tags.visible,
     hiddenCommercialTags: tags.hidden,
-    shortWarning,
-    primaryActionLabel: pipelinePrimaryActionLabel(item.analysisStatus),
+    shortWarning: quickScore.shortWarning,
+    primaryActionLabel: quickScore.nextBestAction,
     secondaryActionLabel: "Ver detalhes",
-    decisionTooltip: [
-      adherenceScore == null ? "Aderência ainda pendente." : `Aderência calculada em ${adherenceScore}% pelo perfil e sinais disponíveis.`,
-      `Risco ${riskLevel}: ${riskSignal.reason}.`,
-      item.decisionReasons?.[0] ?? item.profileFitReasons?.[0] ?? item.aiRelevanceJustification ?? "Validação completa disponível na análise do edital."
-    ].join(" "),
+    decisionTooltip: scoreCard.recommendationTooltip,
     riskTooltip: riskSignal.reason,
     sourceTooltip: item.portalSourceName ?? item.externalPortalName ?? formatOpportunitySource(item.source),
     missingValidationTooltip: "Validar requisitos técnicos, habilitação, marca aceita, anexos e prazo diretamente no edital."
   };
 }
 
-function pipelinePrimaryActionLabel(status: AnalysisPipelineStatus | undefined) {
-  if (status === "ANALYZED") return "Ver análise";
-  if (status === "PROCESSING") return "Em análise...";
-  return "Analisar edital";
-}
-
 export function resolveOpportunityCardStatus(
   item: RadarOpportunity,
-  riskLevel: OpportunityRiskLevel
+  userProfile?: OpportunityScoreUserProfile | null
 ): {
-  label: "Boa oportunidade" | "Vale analisar" | "Risco alto";
-  tone: "success" | "warning" | "danger";
+  label: OpportunityRecommendationLabel;
+  tone: "success" | "warning" | "neutral" | "monitor";
+  totalScore: number;
+  confidence: OpportunityQuickScore["confidence"];
 } {
-  if (riskLevel === "ALTO") return { label: "Risco alto", tone: "danger" };
+  const card = buildRadarOpportunityCardPresentation(item, userProfile);
+  const tone =
+    card.quickScore.recommendationLevel === "high_priority"
+      ? "success"
+      : card.quickScore.recommendationLevel === "out_of_profile"
+        ? "neutral"
+        : card.quickScore.recommendationLevel === "monitor"
+          ? "monitor"
+          : "warning";
 
-  const fitScore =
-    typeof item.profileFitScore === "number" && Number.isFinite(item.profileFitScore)
-      ? item.profileFitScore
-      : null;
-  const decisionConfidence =
-    typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)
-      ? item.decisionConfidence
-      : null;
-
-  if (
-    item.decisionAction === "PRIORIZAR" ||
-    (fitScore != null && fitScore >= 65) ||
-    (decisionConfidence != null && decisionConfidence >= 0.75 && item.decisionAction !== "MONITORAR")
-  ) {
-    return { label: "Boa oportunidade", tone: "success" };
-  }
-
-  return { label: "Vale analisar", tone: "warning" };
+  return {
+    label: card.decisionLabel,
+    tone,
+    totalScore: card.totalScore,
+    confidence: card.scoreConfidence
+  };
 }
 
-export function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPreset) {
+export function matchQuickPreset(
+  item: RadarOpportunity,
+  preset: RadarQuickPreset,
+  userProfile?: OpportunityScoreUserProfile | null
+) {
   if (preset === "all") return true;
-  if (preset === "prioritize_ai") return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Boa oportunidade";
-  if (preset === "analyze_ai") return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Vale analisar";
-  if (preset === "risk_ai") return resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level).label === "Risco alto";
-  if (preset === "high_confidence_ai") return typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence) && item.decisionConfidence >= 0.75;
+  if (preset === "prioritize_ai") return resolveOpportunityCardStatus(item, userProfile).label === "Alta prioridade";
+  if (preset === "analyze_ai") return resolveOpportunityCardStatus(item, userProfile).label === "Avaliar restrições";
+  if (preset === "risk_ai") return resolveOpportunityCardStatus(item, userProfile).label === "Fora do perfil";
+  if (preset === "monitor_ai") return resolveOpportunityCardStatus(item, userProfile).label === "Monitorar";
+  if (preset === "high_confidence_ai") {
+    const status = resolveOpportunityCardStatus(item, userProfile);
+    return (
+      status.confidence === "high" ||
+      (typeof item.decisionConfidence === "number" &&
+        Number.isFinite(item.decisionConfidence) &&
+        item.decisionConfidence >= 0.75)
+    );
+  }
   if (preset === "high_value") return typeof item.estimatedValue === "number" && item.estimatedValue >= 500_000;
   if (preset === "without_value") return item.estimatedValue == null || item.estimatedValue <= 0;
 
@@ -685,12 +1305,14 @@ export function matchQuickPreset(item: RadarOpportunity, preset: RadarQuickPrese
 
 export function defaultOpportunityInsight(
   item: RadarOpportunity,
-  status: "Boa oportunidade" | "Vale analisar" | "Risco alto"
+  status: OpportunityRecommendationLabel
 ) {
-  if (status === "Risco alto") return "Prazo ou condição merece atenção antes de avançar";
+  if (status === "Fora do perfil") return "Baixa aderência ao perfil configurado; decisão final continua com você";
+  if (status === "Monitorar") return "Acompanhar atualização dos dados antes de decidir";
+  if (status === "Alta prioridade") return "Boa candidata para revisão rápida";
   if (/registro de pre[cç]o/i.test(`${item.objectSummary} ${item.caseName}`)) return "Registro de preço pode aumentar concorrência";
   if (/crea|respons[aá]vel t[eé]cnico|qualifica[cç][aã]o t[eé]cnica/i.test(`${item.objectSummary} ${item.caseName}`)) return "Exigência técnica merece revisão";
-  return "Objeto pode estar alinhado com sua atuação";
+  return "Avaliar restrições antes de decidir";
 }
 
 // ── Formatação ──
@@ -741,7 +1363,7 @@ export function summarizeRadarAiFeedback(ai: RadarSearchResponse["ai"]) {
     if (typeof ai.orchestration.averageConfidence === "number") {
       signals.push(`Confianca media das recomendacoes: ${Math.round(Math.max(0, Math.min(1, ai.orchestration.averageConfidence)) * 100)}%.`);
     }
-    signals.push(`Acoes sugeridas: priorizar ${ai.orchestration.actionDistribution.PRIORIZAR}, analisar ${ai.orchestration.actionDistribution.ANALISAR}, monitorar ${ai.orchestration.actionDistribution.MONITORAR}.`);
+    signals.push(`Distribuicao inicial: alta prioridade ${ai.orchestration.actionDistribution.PRIORIZAR}, avaliar restricoes ${ai.orchestration.actionDistribution.ANALISAR}, monitorar ${ai.orchestration.actionDistribution.MONITORAR}.`);
     if (ai.orchestration.decisionModel) signals.push(`Modelo de decisao: ${ai.orchestration.decisionModel}.`);
     if (ai.orchestration.historyEnabled) {
       const sample = typeof ai.orchestration.historySampleSize === "number" ? ai.orchestration.historySampleSize : null;

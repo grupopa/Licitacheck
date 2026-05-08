@@ -45,6 +45,11 @@ import {
   writeAiResponseCache
 } from "@/server/services/ai/ai-response-cache";
 import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
+import {
+  analyzeEditalWithAiLab,
+  adaptAiLabToReportInsight,
+  getOrProvisionAiLabKey,
+} from "@/server/services/ai/ai-lab-client";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
 import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certidoes/certidoes-engine";
@@ -3863,39 +3868,105 @@ export async function refreshReport(
       });
 
       const result = await runWithAiInFlightDedup(reportCacheKey, async () => {
-        const generated = await generateAiReportInsight({
-          analysis: detail,
-          snapshot,
-          mode: aiMode,
-          throwOnFailure: Boolean(input?.requireAiInsight),
-          businessProfile: businessProfileContext
+        // Busca ou provisiona a API key do AI Lab para este usuário
+        const userRecord = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { aiLabApiKey: true, name: true, email: true }
         });
 
-        if (!generated) {
-          recordAiOrchestrationEvent({
-            scope: "report",
-            event: "failure"
-          });
+        const aiLabKey = await getOrProvisionAiLabKey({
+          userId,
+          userName: userRecord?.name ?? "",
+          userEmail: userRecord?.email ?? "",
+          plan: (await ensureUserSubscription(userId)).plan.key,
+          currentKey: userRecord?.aiLabApiKey ?? null
+        });
+
+        if (!aiLabKey) {
+          analysisLogger.warn("AI Lab key não disponível para geração de relatório.", { analysisId });
+          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+          if (input?.requireAiInsight) {
+            throw new AppError({
+              message: "Serviço de análise indisponível. Tente novamente em instantes.",
+              code: "AI_REPORT_UNAVAILABLE",
+              statusCode: 503,
+              exposeMessage: true
+            });
+          }
           return null;
         }
 
-        const generatedWithHash = {
-          ...generated,
+        // Busca o documento principal do edital no storage
+        const editalDoc = detail.uploadedDocuments.find(
+          (d) => d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA"
+        );
+
+        if (!editalDoc?.storagePath) {
+          analysisLogger.warn("Documento de edital não encontrado para análise AI Lab.", { analysisId });
+          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+          if (input?.requireAiInsight) {
+            throw new AppError({
+              message: "Documento do edital não encontrado. Faça upload do edital antes de gerar o relatório.",
+              code: "AI_REPORT_SOURCE_REQUIRED",
+              statusCode: 422,
+              exposeMessage: true
+            });
+          }
+          return null;
+        }
+
+        let editalBuffer: Buffer;
+        try {
+          editalBuffer = await fileStorage.read(editalDoc.storagePath);
+        } catch (err) {
+          analysisLogger.error("Falha ao ler edital do storage para AI Lab.", { analysisId, err });
+          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+          if (input?.requireAiInsight) {
+            throw new AppError({
+              message: "Falha ao acessar o documento do edital. Tente novamente.",
+              code: "AI_REPORT_UNAVAILABLE",
+              statusCode: 503,
+              exposeMessage: true
+            });
+          }
+          return null;
+        }
+
+        const aiLabResult = await analyzeEditalWithAiLab({
+          apiKey: aiLabKey,
+          editalBuffer,
+          editalFilename: editalDoc.originalName,
+          analysisId
+        });
+
+        if (!aiLabResult) {
+          analysisLogger.warn("AI Lab não retornou resultado para análise de edital.", { analysisId });
+          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+          if (input?.requireAiInsight) {
+            throw new AppError({
+              message: "O serviço de análise está temporariamente indisponível. Tente novamente em instantes.",
+              code: "AI_REPORT_UNAVAILABLE",
+              statusCode: 503,
+              exposeMessage: true
+            });
+          }
+          return null;
+        }
+
+        const generated: AiReportInsight = {
+          ...adaptAiLabToReportInsight(aiLabResult, analysisId),
           inputHash: aiInputHash
-        } satisfies AiReportInsight;
+        };
 
         writeAiResponseCache({
           key: reportCacheKey,
-          value: generatedWithHash,
+          value: generated,
           ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
           maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
         });
-        recordAiOrchestrationEvent({
-          scope: "report",
-          event: "generated"
-        });
+        recordAiOrchestrationEvent({ scope: "report", event: "generated" });
 
-        return generatedWithHash;
+        return generated;
       });
 
       if (result.reusedInFlight) {

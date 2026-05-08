@@ -4,6 +4,8 @@ import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  FileText,
   Loader2,
   MoreHorizontal,
   Sparkles,
@@ -15,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
+import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
 
 import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";
 import {
@@ -92,7 +95,7 @@ function OpportunityCardMenu({
           disabled={isRejected}
         >
           <Star className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-500 text-amber-600")} />
-          {isFavorite ? "Remover favorito" : "Favoritar"}
+          {isFavorite ? "Remover interesse" : "Marcar como interessante"}
         </button>
         <button
           type="button"
@@ -100,7 +103,7 @@ function OpportunityCardMenu({
           onClick={(e) => { e.preventDefault(); onToggleRejected(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
         >
           <X className="h-3.5 w-3.5" />
-          {isRejected ? "Remover rejeição" : "Descartar"}
+          {isRejected ? "Remover marcação" : "Fora do meu perfil"}
         </button>
       </div>
     </details>
@@ -115,6 +118,7 @@ export type OpportunityCardProps = {
   isFavorite: boolean;
   isRejected: boolean;
   isStartingAnalysis: boolean;
+  userProfile?: OpportunityScoreUserProfile | null;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
@@ -127,6 +131,7 @@ export function OpportunityCard({
   isFavorite,
   isRejected,
   isStartingAnalysis,
+  userProfile,
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
@@ -134,17 +139,26 @@ export function OpportunityCard({
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
   const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
-  const card = buildRadarOpportunityCardPresentation(item);
+  const card = buildRadarOpportunityCardPresentation(item, userProfile);
   const primaryHref =
     pipelineState.status === "ANALYZED" && pipelineState.analysisId
       ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
       : null;
   const decisionTone =
-    card.decisionLabel === "PARTICIPAR"
-      ? "border-blue-400/35 bg-blue-500/12 text-blue-100"
-      : card.decisionLabel === "DESCARTAR"
-        ? "border-rose-300/35 bg-rose-500/12 text-rose-100"
-        : "border-amber-300/35 bg-amber-400/12 text-amber-100";
+    card.decisionLabel === "Alta prioridade"
+      ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-50"
+      : card.decisionLabel === "Fora do perfil"
+        ? "border-slate-400/20 bg-slate-500/10 text-slate-100"
+        : card.decisionLabel === "Monitorar"
+          ? "border-sky-300/25 bg-sky-400/10 text-sky-50"
+          : "border-amber-300/35 bg-amber-400/12 text-amber-100";
+  const confidenceTone =
+    card.scoreConfidence === "high"
+      ? "text-emerald-200"
+      : card.scoreConfidence === "low"
+        ? "text-amber-200"
+        : "text-sky-200";
+  const primaryCardAction = card.primaryActionLabel === "Monitorar" ? onToggleFavorite : onStartAnalysis;
 
   function handleOpenDetail() {
     writeRadarDetailSnapshot({
@@ -203,22 +217,21 @@ export function OpportunityCard({
   return (
     <article
       key={item.numeroControlePncp}
-      className="group flex min-h-[430px] flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+      className="group flex min-h-[470px] flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
       style={opportunityCardRenderStyle}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap gap-1.5" title={card.sourceTooltip}>
-          <span className="rounded-full border border-blue-300/20 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-blue-100">
-            {card.opportunityTypeLabel}
-          </span>
-          <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-300">
-            {card.sourceLabel}
-          </span>
+        <div className="flex min-w-0 flex-wrap gap-1.5" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
+          {card.metadataBadges.map((badge) => (
+            <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
+              {badge}
+            </span>
+          ))}
         </div>
         <div className="flex items-center gap-1">
           <button
             type="button"
-            aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+            aria-label={isFavorite ? "Remover interesse" : "Marcar como interessante"}
             disabled={isRejected}
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
@@ -241,43 +254,101 @@ export function OpportunityCard({
         </div>
       </div>
 
+      <p className="mt-4 line-clamp-1 text-sm font-semibold text-slate-300" title={card.agencyLabel}>
+        {card.agencyLabel}
+      </p>
       <Link
         href={detailHref}
-        className="mt-4 block line-clamp-3 min-h-[72px] text-lg font-semibold leading-6 text-white transition hover:text-[#BFDBFE]"
+        className="mt-1 block min-h-[60px] text-white transition hover:text-[#BFDBFE]"
         onClick={handleOpenDetail}
-        title={item.objectSummary || item.caseName}
+        title={item.objectSummary || item.caseName || card.displayTitle}
       >
-        {card.shortObject}
+        <span className="block line-clamp-2 text-lg font-semibold leading-6">
+          {card.displayTitle}
+        </span>
+        {card.displaySubtitle ? (
+          <span className="mt-1 block line-clamp-1 text-xs font-medium leading-4 text-slate-400">
+            {card.displaySubtitle}
+          </span>
+        ) : null}
       </Link>
 
-      <div className="mt-4">
-        <p className="text-2xl font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
-        <p className="mt-1 line-clamp-1 text-sm text-slate-300">
-          {card.locationLabel} <span className="text-slate-500">•</span> {card.deadlineLabel}
-        </p>
+      <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Valor estimado</p>
+          <p className="mt-1 text-xl font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
+          <p className="mt-1 line-clamp-1 text-xs text-slate-400">{card.locationLabel}</p>
+        </div>
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{card.deadlineTypeLabel}</p>
+          <p className="mt-1 text-sm font-semibold text-white">{card.deadlineExactLabel}</p>
+          <p className="mt-1 text-xs font-medium text-amber-200">{card.deadlineLabel}</p>
+        </div>
       </div>
 
       <div className={cn("mt-4 rounded-2xl border px-3 py-3", decisionTone)} title={card.decisionTooltip}>
-        <p className="text-[11px] font-black uppercase tracking-[0.18em]">{card.decisionLabel}</p>
-        <p className="mt-1 line-clamp-1 text-sm font-medium">{card.decisionReason}</p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[12px] font-black tracking-[0.08em]">{card.decisionLabel}</p>
+            <p className="mt-1 line-clamp-2 text-sm font-medium">{card.decisionReason}</p>
+          </div>
+          <div className="shrink-0 text-right" title={card.scoreBreakdownTooltip}>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] opacity-75">LicitaScore</p>
+            <p className="text-2xl font-black leading-none">{card.licitaScore}</p>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <span className={cn("font-semibold", confidenceTone)} title={card.confidenceReason}>
+            {card.confidenceLabel}
+          </span>
+          <span className="text-white/30">•</span>
+          <span title={card.editalAnalysisNotice}>{card.editalStatusLabel}</span>
+        </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5" title={card.hiddenCommercialTags.length > 0 ? card.hiddenCommercialTags.join(", ") : card.riskTooltip}>
-        {card.commercialTags.map((tag) => (
-          <span key={tag} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-slate-200">
-            {tag}
-          </span>
+      <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+          <AlertTriangle className="h-3.5 w-3.5" />
+          Pontos de atenção
+        </div>
+        {card.riskFlags.length > 0 ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {card.riskFlags.map((flag) => (
+              <span
+                key={`${flag.type}-${flag.label}`}
+                title={`${flag.sourceLabel ?? "Fonte não localizada"}${flag.sourceReference ? ` — ${flag.sourceReference}` : ""}`}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium",
+                  flag.severity === "high"
+                    ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
+                    : flag.severity === "medium"
+                      ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
+                      : "border-slate-300/15 bg-white/[0.05] text-slate-200"
+                )}
+              >
+                {flag.label}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm text-slate-300">Sem restrição crítica detectada nos metadados.</p>
+        )}
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400" title={card.editalAnalysisNotice}>
+          <FileText className="h-3.5 w-3.5" />
+          {card.editalAnalysisNotice}
+        </p>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2" title={card.scoreBreakdownTooltip}>
+        {card.scoreBreakdownItems.slice(0, 3).map((item) => (
+          <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-2">
+            <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{item.label}</p>
+            <p className="mt-1 text-sm font-bold text-slate-100">
+              {item.status === "pending" ? "Pendente" : item.value}
+            </p>
+          </div>
         ))}
-        {card.hiddenCommercialTags.length > 0 ? (
-          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-400">
-            +{card.hiddenCommercialTags.length} detalhes
-          </span>
-        ) : null}
       </div>
-
-      <p className="mt-4 line-clamp-1 text-sm text-slate-300" title={card.missingValidationTooltip}>
-        {card.shortWarning}
-      </p>
 
       <div className="mt-auto grid gap-2 pt-5">
         {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
@@ -290,8 +361,8 @@ export function OpportunityCard({
             <Link href={primaryHref}>{card.primaryActionLabel}</Link>
           </Button>
         ) : (
-          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]" onClick={onStartAnalysis}>
-            <Sparkles className="h-3.5 w-3.5" />
+          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]" onClick={primaryCardAction}>
+            {card.primaryActionLabel === "Monitorar" ? <Star className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
             {card.primaryActionLabel}
           </Button>
         )}

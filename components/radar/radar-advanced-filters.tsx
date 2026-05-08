@@ -46,10 +46,12 @@ export function RadarAdvancedFilters({
         ]}
       />
       <FilterSelect
-        label="Risco"
+        label="Prioridade"
         value={
           quickPreset === "risk_ai"
             ? "risk_ai"
+            : quickPreset === "monitor_ai"
+              ? "monitor_ai"
             : quickPreset === "critical"
               ? "critical"
               : ""
@@ -59,17 +61,20 @@ export function RadarAdvancedFilters({
         }
         options={[
           { value: "", label: "Todos" },
-          { value: "risk_ai", label: "Risco alto" },
+          { value: "risk_ai", label: "Fora do perfil" },
+          { value: "monitor_ai", label: "Monitorar" },
           { value: "critical", label: "Prazo ate 48h" },
         ]}
       />
       <FilterSelect
-        label="Aderência"
+        label="Recomendação"
         value={
           quickPreset === "prioritize_ai"
             ? "prioritize_ai"
             : quickPreset === "analyze_ai"
               ? "analyze_ai"
+              : quickPreset === "monitor_ai"
+                ? "monitor_ai"
               : ""
         }
         onChange={(value) =>
@@ -77,9 +82,10 @@ export function RadarAdvancedFilters({
         }
         options={[
           { value: "", label: "Todas" },
-          { value: "prioritize_ai", label: "Boa oportunidade" },
-          { value: "analyze_ai", label: "Vale analisar" },
-          { value: "risk_ai", label: "Risco alto" },
+          { value: "prioritize_ai", label: "Alta prioridade" },
+          { value: "analyze_ai", label: "Avaliar restrições" },
+          { value: "risk_ai", label: "Fora do perfil" },
+          { value: "monitor_ai", label: "Monitorar" },
         ]}
       />
     </div>
