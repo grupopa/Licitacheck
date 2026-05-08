@@ -22,7 +22,7 @@ const reportGenerationSteps = [
   "Identificando pontos importantes",
   "Preparando a análise"
 ] as const;
-const reportGenerationTimeoutMs = 45_000;
+const reportGenerationTimeoutMs = 310_000;
 
 function toFriendlyAiError(rawMessage?: string | null) {
   if (!rawMessage?.trim()) {

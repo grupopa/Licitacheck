@@ -77,12 +77,12 @@ export async function POST(request: Request, { params }: Params) {
         caseName: true,
         competitorCnpj: true,
         uploadedDocuments: {
-          where: { extractionStatus: "EXTRACTED" },
           select: {
             id: true,
             originalName: true,
             storagePath: true,
             bucket: true,
+            extractionStatus: true,
           },
           orderBy: { uploadedAt: "desc" },
         },
@@ -109,15 +109,17 @@ export async function POST(request: Request, { params }: Params) {
 
     // Busca documentos do edital (bucket EDITAL ou TERMO_REFERENCIA)
     const editalDoc = analysis.uploadedDocuments.find(
-      (d: { bucket: string }) => d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA"
+      (d: { bucket: string; storagePath: string | null }) =>
+        (d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA") && Boolean(d.storagePath)
     );
 
     // Busca documentos do concorrente (bucket QUALIFICACAO ou PROPOSTA_CATALOGO)
     const concorrenteDocs = analysis.uploadedDocuments.filter(
-      (d: { bucket: string }) => d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO"
+      (d: { bucket: string; storagePath: string | null }) =>
+        (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && Boolean(d.storagePath)
     );
 
-    if (!editalDoc) {
+    if (!editalDoc?.storagePath) {
       throw new AppError({
         message: "Nenhum edital encontrado. Faça upload do edital no bucket 'Edital' antes de gerar o recurso.",
         code: "AI_REPORT_SOURCE_REQUIRED",
@@ -159,7 +161,7 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     // Lê os buffers dos arquivos do storage
-    const editalBuffer = await fileStorage.read(editalDoc.storagePath!);
+    const editalBuffer = await fileStorage.read(editalDoc.storagePath);
 
     // Combina todos os documentos do concorrente em um único ZIP em memória
     // Se houver apenas um arquivo, usa ele diretamente
@@ -172,7 +174,6 @@ export async function POST(request: Request, { params }: Params) {
       concorrenteFilename = concorrenteDocs[0].originalName;
     } else {
       // Múltiplos arquivos — cria ZIP em memória
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const AdmZip = require("adm-zip") as new () => {
         addFile(name: string, data: Buffer): void;
         toBuffer(): Buffer;

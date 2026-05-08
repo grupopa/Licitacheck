@@ -79,11 +79,12 @@ export default async function AnalysisDetailPage({ params }: Params) {
   const redFlagsCount = company?.redFlags.length ?? 0;
 
   const hasEdital = analysis.uploadedDocuments.some(
-    (d: { bucket: string }) => d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA"
+    (d: { bucket: string; storagePath?: string | null }) =>
+      (d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA") && Boolean(d.storagePath)
   );
   const hasConcorrenteDocuments = analysis.uploadedDocuments.some(
-    (d: { bucket: string; extractionStatus: string }) =>
-      (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && d.extractionStatus === "EXTRACTED"
+    (d: { bucket: string; storagePath?: string | null }) =>
+      (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && Boolean(d.storagePath)
   );
   const aiLabEnabled = serverEnv.AI_LAB_ENABLED;
 

@@ -273,7 +273,7 @@ export const radarModalityOptions = [
 
 export const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
   { value: "relevance", label: "Relevancia da busca" },
-  { value: "decision_confidence", label: "Maior confianca de decisao (IA)" },
+  { value: "decision_confidence", label: "Maior confiança da recomendação" },
   { value: "profile_fit", label: "Maior compatibilidade com meu perfil" },
   { value: "recent", label: "Mais recente primeiro" },
   { value: "oldest", label: "Mais antiga primeiro" },

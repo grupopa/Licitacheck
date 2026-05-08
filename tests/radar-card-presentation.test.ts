@@ -121,7 +121,7 @@ describe("radar opportunity card presentation", () => {
     expect(presentation.scoreBreakdownTooltip).toContain("Aderência");
     expect(presentation.shortObject).toContain("Licenças SmartSheet");
     expect(presentation.displayTitle).toBe(presentation.shortObject);
-    expect(presentation.commercialTags).toEqual(expect.arrayContaining(["Análise pendente"]));
+    expect(presentation.commercialTags).toEqual(expect.arrayContaining(["Edital pendente"]));
     expect(presentation.commercialTags).not.toEqual(expect.arrayContaining(["SaaS", "Software", "Licença"]));
     expect([...presentation.commercialTags, ...presentation.hiddenCommercialTags]).not.toEqual(
       expect.arrayContaining(internalLabels)

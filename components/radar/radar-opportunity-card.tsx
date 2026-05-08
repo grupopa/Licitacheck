@@ -221,12 +221,17 @@ export function OpportunityCard({
       style={opportunityCardRenderStyle}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap gap-1.5" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
-          {card.metadataBadges.map((badge) => (
-            <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
-              {badge}
-            </span>
-          ))}
+        <div className="min-w-0" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
+          <div className="flex flex-wrap gap-1.5">
+            {card.metadataBadges.map((badge) => (
+              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
+                {badge}
+              </span>
+            ))}
+          </div>
+          {card.lastSyncLabel !== "Atualização não informada" ? (
+            <p className="mt-1 text-[11px] font-medium text-slate-500">{card.lastSyncLabel}</p>
+          ) : null}
         </div>
         <div className="flex items-center gap-1">
           <button

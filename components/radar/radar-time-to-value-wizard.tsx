@@ -510,7 +510,7 @@ export function RadarTimeToValueWizard({
                 className="w-full accent-[#2563EB]"
               />
               <p className="text-xs text-[#64748B]">
-                Usado para priorizar licitacoes proximas no preview inicial.
+                Usado para ordenar licitacoes proximas no preview inicial.
               </p>
             </div>
 

@@ -3839,7 +3839,7 @@ export async function refreshReport(
 
   let aiInsight: AiReportInsight | null = null;
 
-  if (serverEnv.AI_ANALYSIS_ENABLED) {
+  if (serverEnv.AI_ANALYSIS_ENABLED || serverEnv.AI_LAB_ENABLED) {
     if (cachedAiInsight?.inputHash === aiInputHash) {
       aiInsight = cachedAiInsight;
       recordAiOrchestrationEvent({
@@ -3868,6 +3868,36 @@ export async function refreshReport(
       });
 
       const result = await runWithAiInFlightDedup(reportCacheKey, async () => {
+        if (!serverEnv.AI_LAB_ENABLED) {
+          const providerInsight = await generateAiReportInsight({
+            analysis: detail,
+            snapshot,
+            businessProfile: businessProfileContext,
+            mode: aiMode,
+            throwOnFailure: input?.requireAiInsight
+          });
+
+          if (!providerInsight) {
+            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+            return null;
+          }
+
+          const generated: AiReportInsight = {
+            ...providerInsight,
+            inputHash: aiInputHash
+          };
+
+          writeAiResponseCache({
+            key: reportCacheKey,
+            value: generated,
+            ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
+            maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+          });
+          recordAiOrchestrationEvent({ scope: "report", event: "generated" });
+
+          return generated;
+        }
+
         // Busca ou provisiona a API key do AI Lab para este usuário
         const userRecord = await prisma.user.findUnique({
           where: { id: userId },

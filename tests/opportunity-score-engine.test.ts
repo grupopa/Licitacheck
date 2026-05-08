@@ -106,7 +106,7 @@ describe("opportunity quick score engine", () => {
 
     expect(["Alta prioridade", "Avaliar restrições"]).toContain(result.recommendationLabel);
     expect(result.totalScore).toBeGreaterThanOrEqual(45);
-    expect(result.cardTags).toEqual(expect.arrayContaining(["Análise pendente"]));
+    expect(result.cardTags).toEqual(expect.arrayContaining(["Edital pendente"]));
     expect(result.scoreBreakdown).toHaveProperty("commercialFitScore");
   });
 
@@ -176,6 +176,75 @@ describe("opportunity quick score engine", () => {
 
     expect(result.isHardBlock).toBe(false);
     expect(result.attentionSignals).toEqual(expect.arrayContaining(["Validar marca/modelo aceitos"]));
-    expect(result.redFlags.map((flag) => flag.label)).toEqual(expect.arrayContaining(["Marca/modelo específico"]));
+    expect(result.redFlags.map((flag) => flag.label)).not.toEqual(expect.arrayContaining(["Marca/modelo específico"]));
+    expect(result.redFlags.map((flag) => flag.label)).toEqual(expect.arrayContaining(["Edital não analisado"]));
+  });
+
+  it("QA A: keeps PNCP-only metadata below high confidence and avoids unconfirmed edital claims", () => {
+    const result = score("licença de software para backup", tiProfile, {
+      analysisStatus: "NOT_ANALYZED",
+      editalAvailable: true
+    });
+
+    expect(result.confidenceLevel).toBe("medium");
+    expect(["Avaliar restrições", "Monitorar"]).toContain(result.recommendationLabel);
+    expect(result.cardTags).toEqual(expect.arrayContaining(["Edital pendente"]));
+    expect(result.missingInfo).toEqual(expect.arrayContaining(["ME/EPP não confirmado"]));
+    expect(result.redFlags.map((flag) => flag.label)).toEqual(["Edital não analisado"]);
+  });
+
+  it("QA B: gives high priority only when an analyzed edital has strong fit and no severe risks", () => {
+    const result = score("licença de software para backup", tiProfile, {
+      analysisStatus: "ANALYZED",
+      completedAnalysisSignals: {
+        readinessScore: 90,
+        riskScore: 15
+      }
+    });
+
+    expect(result.recommendationLabel).toBe("Alta prioridade");
+    expect(result.licitaScore).toBeGreaterThanOrEqual(75);
+    expect(result.confidenceLevel).toBe("high");
+    expect(result.redFlags).toHaveLength(0);
+  });
+
+  it("QA C: keeps analyzed restrictive requirements as review restrictions with sourced red flags", () => {
+    const result = score(
+      "licença de software com atestado de capacidade tecnica e certificacao ISO",
+      tiProfile,
+      { analysisStatus: "ANALYZED" }
+    );
+
+    expect(result.recommendationLabel).toBe("Avaliar restrições");
+    expect(result.redFlags.map((flag) => flag.label)).toEqual(
+      expect.arrayContaining(["Exige atestado técnico", "Certificação específica"])
+    );
+    expect(result.redFlags.every((flag) => flag.source === "analysis")).toBe(true);
+  });
+
+  it("QA D: uses profile mismatch language for low object match", () => {
+    const result = score("sabonete", tiProfile, {
+      analysisStatus: "ANALYZED",
+      estimatedValue: 5_000
+    });
+
+    expect(result.recommendationLabel).toBe("Fora do perfil");
+    expect(result.commercialFitScore).toBeLessThan(45);
+    expect(result.recommendationReason).not.toMatch(/descartar|não participar/i);
+  });
+
+  it("QA E: monitors suspended or incomplete opportunities", () => {
+    const result = score("licença de software", tiProfile, {
+      status: "Suspensa",
+      estimatedValue: null,
+      closingAt: null
+    });
+
+    expect(result.recommendationLabel).toBe("Monitorar");
+    expect(result.hardBlockReason).toBe("Suspensa");
+    expect(result.redFlags[0]).toMatchObject({
+      label: "Suspensa",
+      source: "pncp"
+    });
   });
 });

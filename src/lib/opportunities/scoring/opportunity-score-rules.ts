@@ -386,6 +386,15 @@ export function resolveScoreConfidence(input: {
   missingFields: string[];
 }) {
   const category = normalizeScoreText(input.opportunity.normalizedObjectCategory);
+  const editalAnalyzed = input.opportunity.analysisStatus === "ANALYZED";
+  const hasCompletedAnalysisSignals = Boolean(
+    input.opportunity.completedAnalysisSignals &&
+      (
+        typeof input.opportunity.completedAnalysisSignals.riskScore === "number" ||
+        typeof input.opportunity.completedAnalysisSignals.readinessScore === "number" ||
+        Boolean(input.opportunity.completedAnalysisSignals.executiveStatus)
+      )
+  );
 
   if (input.opportunity.isWeakObjectTitle && category === "materiais_diversos") {
     return "low" satisfies OpportunityScoreConfidence;
@@ -404,7 +413,10 @@ export function resolveScoreConfidence(input: {
   if (input.hasProfile || input.opportunity.precomputedAdherenceScore != null) points += 1;
   if (input.missingFields.length >= 3) points -= 1;
 
-  if (points >= 6) return "high" satisfies OpportunityScoreConfidence;
+  if (points >= 6 && editalAnalyzed && hasCompletedAnalysisSignals && input.opportunity.editalAvailable !== false) {
+    return "high" satisfies OpportunityScoreConfidence;
+  }
+
   if (points >= 3) return "medium" satisfies OpportunityScoreConfidence;
   return "low" satisfies OpportunityScoreConfidence;
 }
