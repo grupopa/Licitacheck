@@ -4064,6 +4064,27 @@ async function processRadarImportDocumentsInBackground(input: {
         importedFiles,
         error
       });
+      try {
+        const report = await refreshReport(input.userId, input.analysisId, {
+          aiMode: "AI_ONLY",
+          requireAiInsight: false
+        });
+
+        if (report) {
+          radarLogger.info("Radar import report refreshed after local rerun failure.", {
+            analysisId: input.analysisId,
+            numeroControlePncp: input.numeroControlePncp,
+            importedFiles
+          });
+        }
+      } catch (reportError) {
+        radarLogger.warn("Radar import report refresh failed after local rerun failure.", {
+          analysisId: input.analysisId,
+          numeroControlePncp: input.numeroControlePncp,
+          importedFiles,
+          error: reportError
+        });
+      }
       return;
     }
 

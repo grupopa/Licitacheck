@@ -23,6 +23,15 @@ const AI_LAB_BASE_URL = serverEnv.AI_LAB_BASE_URL ?? "https://licitacoes-ai-lab-
 const AI_LAB_ADMIN_KEY = serverEnv.AI_LAB_ADMIN_KEY ?? "";
 const AI_LAB_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos — análise de edital pode ser lenta
 
+export type AiLabDocumentUpload = {
+  buffer: Buffer;
+  filename: string;
+  mimeType?: string | null;
+  documentId?: string | null;
+  bucket?: string | null;
+  category?: string | null;
+};
+
 // ---------------------------------------------------------------------------
 // Tipos de resposta do AI Lab
 // ---------------------------------------------------------------------------
@@ -168,22 +177,131 @@ export async function getOrProvisionAiLabKey(input: {
 // Análise de edital
 // ---------------------------------------------------------------------------
 
+type PreparedAiLabUpload = {
+  buffer: Buffer;
+  filename: string;
+  mimeType: string;
+  originalDocumentCount: number;
+  manifest: Array<{
+    documentId: string | null;
+    filename: string;
+    mimeType: string | null;
+    bucket: string | null;
+    category: string | null;
+    sizeBytes: number;
+  }>;
+};
+
+function sanitizeZipEntryName(filename: string, index: number) {
+  const normalized = filename
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return normalized || `documento-${index + 1}`;
+}
+
+function prepareAiLabDocumentUpload(input: {
+  analysisId: string;
+  documents: AiLabDocumentUpload[];
+}): PreparedAiLabUpload | null {
+  const documents = input.documents.filter((document) => document.buffer.length > 0);
+
+  if (documents.length === 0) {
+    return null;
+  }
+
+  const manifest = documents.map((document) => ({
+    documentId: document.documentId ?? null,
+    filename: document.filename,
+    mimeType: document.mimeType ?? null,
+    bucket: document.bucket ?? null,
+    category: document.category ?? null,
+    sizeBytes: document.buffer.length,
+  }));
+
+  if (documents.length === 1) {
+    const [document] = documents;
+    return {
+      buffer: document.buffer,
+      filename: document.filename,
+      mimeType: document.mimeType || "application/octet-stream",
+      originalDocumentCount: 1,
+      manifest,
+    };
+  }
+
+  const AdmZip = require("adm-zip") as new () => {
+    addFile(name: string, data: Buffer): void;
+    toBuffer(): Buffer;
+  };
+  const zip = new AdmZip();
+
+  documents.forEach((document, index) => {
+    zip.addFile(`${String(index + 1).padStart(2, "0")}-${sanitizeZipEntryName(document.filename, index)}`, document.buffer);
+  });
+  zip.addFile(
+    "manifesto-licitacheck.json",
+    Buffer.from(JSON.stringify({ analysisId: input.analysisId, documents: manifest }, null, 2), "utf8")
+  );
+
+  return {
+    buffer: zip.toBuffer(),
+    filename: `documentos-licitacao-${input.analysisId}.zip`,
+    mimeType: "application/zip",
+    originalDocumentCount: documents.length,
+    manifest,
+  };
+}
+
 /**
- * Envia um edital (PDF/DOCX) para análise no AI Lab.
+ * Envia documentos da licitação para análise no AI Lab.
+ *
+ * Quando há mais de um documento oficial, o LicitaCheck envia um ZIP único no
+ * campo `edital`. Assim mantemos compatibilidade com o endpoint atual e
+ * deixamos o AI Lab decidir qual arquivo é edital, termo, anexo ou complemento.
  */
 export async function analyzeEditalWithAiLab(input: {
   apiKey: string;
-  editalBuffer: Buffer;
-  editalFilename: string;
+  editalBuffer?: Buffer;
+  editalFilename?: string;
+  editalMimeType?: string | null;
+  documents?: AiLabDocumentUpload[];
   analysisId: string;
 }): Promise<AiLabEditalAnalysis | null> {
   try {
+    const documents =
+      input.documents && input.documents.length > 0
+        ? input.documents
+        : input.editalBuffer && input.editalFilename
+          ? [
+              {
+                buffer: input.editalBuffer,
+                filename: input.editalFilename,
+                mimeType: input.editalMimeType ?? "application/octet-stream",
+              },
+            ]
+          : [];
+    const preparedUpload = prepareAiLabDocumentUpload({
+      analysisId: input.analysisId,
+      documents,
+    });
+
+    if (!preparedUpload) {
+      aiLabLogger.error("Nenhum documento válido informado para análise de edital no AI Lab.", {
+        analysisId: input.analysisId,
+      });
+      return null;
+    }
+
     const formData = new FormData();
     formData.append(
       "edital",
-      new Blob([new Uint8Array(input.editalBuffer)], { type: "application/octet-stream" }),
-      input.editalFilename
+      new Blob([new Uint8Array(preparedUpload.buffer)], { type: preparedUpload.mimeType }),
+      preparedUpload.filename
     );
+    formData.append("documentManifest", JSON.stringify(preparedUpload.manifest));
+    formData.append("documentCount", String(preparedUpload.originalDocumentCount));
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), AI_LAB_TIMEOUT_MS);
@@ -215,6 +333,8 @@ export async function analyzeEditalWithAiLab(input: {
       analysisId: input.analysisId,
       decision: data.decision,
       confidence: data.confidence,
+      documentCount: preparedUpload.originalDocumentCount,
+      uploadedFilename: preparedUpload.filename,
     });
     return data;
   } catch (err) {
@@ -232,8 +352,10 @@ export async function analyzeEditalWithAiLab(input: {
  */
 export async function analyzeRecursoWithAiLab(input: {
   apiKey: string;
-  editalBuffer: Buffer;
-  editalFilename: string;
+  editalBuffer?: Buffer;
+  editalFilename?: string;
+  editalMimeType?: string | null;
+  editalDocuments?: AiLabDocumentUpload[];
   concorrenteZipBuffer: Buffer;
   concorrenteZipFilename: string;
   analysisId: string;
@@ -244,12 +366,38 @@ export async function analyzeRecursoWithAiLab(input: {
   };
 }): Promise<AiLabRecursoAnalysis | null> {
   try {
+    const editalDocuments =
+      input.editalDocuments && input.editalDocuments.length > 0
+        ? input.editalDocuments
+        : input.editalBuffer && input.editalFilename
+          ? [
+              {
+                buffer: input.editalBuffer,
+                filename: input.editalFilename,
+                mimeType: input.editalMimeType ?? "application/octet-stream",
+              },
+            ]
+          : [];
+    const preparedEditalUpload = prepareAiLabDocumentUpload({
+      analysisId: input.analysisId,
+      documents: editalDocuments,
+    });
+
+    if (!preparedEditalUpload) {
+      aiLabLogger.error("Nenhum documento de edital válido informado para análise de recurso no AI Lab.", {
+        analysisId: input.analysisId,
+      });
+      return null;
+    }
+
     const formData = new FormData();
     formData.append(
       "edital",
-      new Blob([new Uint8Array(input.editalBuffer)], { type: "application/octet-stream" }),
-      input.editalFilename
+      new Blob([new Uint8Array(preparedEditalUpload.buffer)], { type: preparedEditalUpload.mimeType }),
+      preparedEditalUpload.filename
     );
+    formData.append("documentManifest", JSON.stringify(preparedEditalUpload.manifest));
+    formData.append("documentCount", String(preparedEditalUpload.originalDocumentCount));
     formData.append(
       "concorrente",
       new Blob([new Uint8Array(input.concorrenteZipBuffer)], { type: "application/octet-stream" }),
@@ -289,6 +437,7 @@ export async function analyzeRecursoWithAiLab(input: {
       analysisId: input.analysisId,
       decision: data.decision,
       irregularidades: data.irregularidades?.length,
+      editalDocumentCount: preparedEditalUpload.originalDocumentCount,
     });
     return data;
   } catch (err) {

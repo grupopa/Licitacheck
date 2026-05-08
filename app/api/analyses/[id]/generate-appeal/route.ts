@@ -22,6 +22,7 @@ import { serverEnv } from "@/server/config/env";
 import {
   analyzeRecursoWithAiLab,
   getOrProvisionAiLabKey,
+  type AiLabDocumentUpload,
   type AiLabIrregularidade,
 } from "@/server/services/ai/ai-lab-client";
 import { fileStorage } from "@/server/services/storage/file-storage";
@@ -81,8 +82,11 @@ export async function POST(request: Request, { params }: Params) {
             id: true,
             originalName: true,
             storagePath: true,
+            mimeType: true,
             bucket: true,
+            category: true,
             extractionStatus: true,
+            uploadedAt: true,
           },
           orderBy: { uploadedAt: "desc" },
         },
@@ -107,10 +111,20 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
-    // Busca documentos do edital (bucket EDITAL ou TERMO_REFERENCIA)
-    const editalDoc = analysis.uploadedDocuments.find(
-      (d: { bucket: string; storagePath: string | null }) =>
-        (d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA") && Boolean(d.storagePath)
+    const storedDocuments = analysis.uploadedDocuments.filter((document) => Boolean(document.storagePath));
+
+    // Busca documentos do edital (bucket/categoria EDITAL ou TERMO_REFERENCIA).
+    // Se a classificação local falhar, envia o pacote disponível para o AI Lab
+    // decidir qual arquivo é o edital.
+    const editalDocsByRole = storedDocuments.filter(
+      (document) =>
+        document.bucket === "EDITAL" ||
+        document.bucket === "TERMO_REFERENCIA" ||
+        document.category === "EDITAL" ||
+        document.category === "TERMO_REFERENCIA"
+    );
+    const editalSourceDocs = (editalDocsByRole.length > 0 ? editalDocsByRole : storedDocuments).sort(
+      (left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime()
     );
 
     // Busca documentos do concorrente (bucket QUALIFICACAO ou PROPOSTA_CATALOGO)
@@ -119,9 +133,9 @@ export async function POST(request: Request, { params }: Params) {
         (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && Boolean(d.storagePath)
     );
 
-    if (!editalDoc?.storagePath) {
+    if (editalSourceDocs.length === 0) {
       throw new AppError({
-        message: "Nenhum edital encontrado. Faça upload do edital no bucket 'Edital' antes de gerar o recurso.",
+        message: "Nenhum documento oficial encontrado. Faça upload ou reimporte os arquivos da licitação.",
         code: "AI_REPORT_SOURCE_REQUIRED",
         statusCode: 422,
         exposeMessage: true,
@@ -161,7 +175,19 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     // Lê os buffers dos arquivos do storage
-    const editalBuffer = await fileStorage.read(editalDoc.storagePath);
+    const editalDocuments: AiLabDocumentUpload[] = [];
+    for (const doc of editalSourceDocs) {
+      if (!doc.storagePath) continue;
+
+      editalDocuments.push({
+        buffer: await fileStorage.read(doc.storagePath),
+        filename: doc.originalName,
+        mimeType: doc.mimeType,
+        documentId: doc.id,
+        bucket: doc.bucket,
+        category: doc.category,
+      });
+    }
 
     // Combina todos os documentos do concorrente em um único ZIP em memória
     // Se houver apenas um arquivo, usa ele diretamente
@@ -196,8 +222,7 @@ export async function POST(request: Request, { params }: Params) {
     // Chama o AI Lab
     const resultado = await analyzeRecursoWithAiLab({
       apiKey: aiLabKey,
-      editalBuffer,
-      editalFilename: editalDoc.originalName,
+      editalDocuments,
       concorrenteZipBuffer: concorrenteBuffer,
       concorrenteZipFilename: concorrenteFilename,
       analysisId: id,
