@@ -32,11 +32,10 @@ export function UserAccountMenu({
   const initials = useMemo(() => getInitials(userName), [userName]);
 
   useEffect(() => {
-    function closeOnOutside(event: MouseEvent | TouchEvent) {
-      if (!containerRef.current) {
-        return;
-      }
+    if (!open) return;
 
+    function closeOnOutside(event: MouseEvent | TouchEvent) {
+      if (!containerRef.current) return;
       const target = event.target;
       if (target instanceof Node && !containerRef.current.contains(target)) {
         setOpen(false);
@@ -44,9 +43,7 @@ export function UserAccountMenu({
     }
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
+      if (event.key === "Escape") setOpen(false);
     }
 
     window.addEventListener("mousedown", closeOnOutside);
@@ -58,16 +55,12 @@ export function UserAccountMenu({
       window.removeEventListener("touchstart", closeOnOutside);
       window.removeEventListener("keydown", closeOnEscape);
     };
-  }, []);
+  }, [open]);
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", {
-      method: "POST"
-    });
-
+    await fetch("/api/auth/logout", { method: "POST" });
     setOpen(false);
     router.push("/login");
-    router.refresh();
   }
 
   return (

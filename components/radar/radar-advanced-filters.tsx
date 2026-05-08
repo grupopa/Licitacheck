@@ -21,7 +21,7 @@ export function RadarAdvancedFilters({
       <FilterSelect
         label="Distância"
         value={sortBy === "nearest" ? "nearest" : ""}
-        onChange={(value) => value && onSortByChange("nearest")}
+        onChange={(value) => onSortByChange(value === "nearest" ? "nearest" : "relevance")}
         options={[
           { value: "", label: "Qualquer" },
           { value: "nearest", label: "Mais próximas" },
@@ -63,7 +63,7 @@ export function RadarAdvancedFilters({
           { value: "", label: "Todos" },
           { value: "risk_ai", label: "Fora do perfil" },
           { value: "monitor_ai", label: "Monitorar" },
-          { value: "critical", label: "Prazo ate 48h" },
+          { value: "critical", label: "Prazo até 48h" },
         ]}
       />
       <FilterSelect

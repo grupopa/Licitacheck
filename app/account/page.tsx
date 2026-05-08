@@ -137,7 +137,11 @@ export default async function AccountPage() {
                     <p className="panel-label">Plano atual</p>
                     <h3 className="mt-2 text-lg font-semibold text-foreground">{subscription.plan.name}</h3>
                   </div>
-                  <Badge variant="success">
+                  <Badge variant={
+                    subscription.status === "PAST_DUE" ? "warning" :
+                    subscription.status === "CANCELED" ? "destructive" :
+                    "success"
+                  }>
                     {SUBSCRIPTION_STATUS_LABELS[subscription.status]}
                   </Badge>
                 </div>
@@ -203,7 +207,7 @@ export default async function AccountPage() {
                 </header>
                 <div className="content-card-body">
                   <Button asChild size="sm">
-                    <Link href="/pricing">Ver upgrade</Link>
+                    <Link href="/pricing">Ver planos</Link>
                   </Button>
                 </div>
               </section>
@@ -242,7 +246,7 @@ export default async function AccountPage() {
                   />
                   <InfoBlock
                     icon={Mail}
-                    label="Digest de licitacoes"
+                    label="Digest de licitações"
                     value={
                       businessProfile?.opportunityDigestEnabled
                         ? `Ativo (${businessProfile.opportunityDigestEmail ?? user.email})`

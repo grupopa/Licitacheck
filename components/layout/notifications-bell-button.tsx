@@ -17,11 +17,12 @@ const minimumUnreadFetchIntervalMs = 60_000;
 
 export function NotificationsBellButton({ theme = "light" }: { theme?: "light" | "dark" }) {
   const [unreadCount, setUnreadCount] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [initialLoaded, setInitialLoaded] = useState(false);
   const isDark = theme === "dark";
 
-  const loadUnreadCount = useCallback(async () => {
-    setLoading(true);
+  const loadUnreadCount = useCallback(async (isBackground = false) => {
+    if (!isBackground) setLoading(true);
 
     try {
       const response = await fetch("/api/notifications/unread", {
@@ -41,7 +42,10 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
     } catch {
       setUnreadCount(0);
     } finally {
-      setLoading(false);
+      if (!isBackground) {
+        setLoading(false);
+        setInitialLoaded(true);
+      }
     }
   }, []);
 
@@ -57,11 +61,11 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
       }
 
       lastFetchAt = Date.now();
-      void loadUnreadCount();
+      void loadUnreadCount(true); // background poll — não mostra spinner
     };
 
     lastFetchAt = Date.now();
-    void loadUnreadCount();
+    void loadUnreadCount(false); // carga inicial — mostra spinner
     const intervalId = window.setInterval(() => {
       loadWhenVisible();
     }, unreadPollIntervalMs);
@@ -95,8 +99,8 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
       )}
     >
       <Link href={"/notifications" as Route} className="gap-2">
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
-        Notificacoes
+        {loading && !initialLoaded ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
+        Notificações
         {unreadCount > 0 ? (
           <span className="absolute -right-1 -top-1 inline-flex min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
             {unreadCount > 99 ? "99+" : unreadCount}

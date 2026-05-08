@@ -37,6 +37,7 @@ type NavItem = {
 
 export const AppSidebar = memo(function AppSidebar({
   isAdmin,
+  userName,
   planName,
   planKey,
   theme,
@@ -46,6 +47,7 @@ export const AppSidebar = memo(function AppSidebar({
   onCloseMobile
 }: {
   isAdmin: boolean;
+  userName: string;
   planName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
   theme: "light" | "dark";
@@ -276,10 +278,13 @@ export const AppSidebar = memo(function AppSidebar({
           )}
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-semibold text-white">
-              U
+              {userName ? userName.trim().charAt(0).toUpperCase() : "?"}
             </div>
             <div className="min-w-0">
               <p className="truncate text-sm font-medium text-white">
+                {userName || planName}
+              </p>
+              <p className="truncate text-xs text-white/50">
                 {planName}
               </p>
             </div>

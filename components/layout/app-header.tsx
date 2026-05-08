@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
 import { UserAccountMenu } from "@/components/layout/user-account-menu";
@@ -102,6 +102,22 @@ export function AppHeader({
           <div className="hidden items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F6F9FC] px-3 py-1.5 text-sm text-[#64748B] sm:flex dark:border-border dark:bg-muted">
             <span className="capitalize">{today}</span>
           </div>
+
+          {/* Theme toggle */}
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="hidden shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] sm:inline-flex dark:hover:bg-muted dark:hover:text-foreground"
+            onClick={onToggleTheme}
+            title={theme === "dark" ? "Mudar para tema claro" : "Mudar para tema escuro"}
+          >
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
+            )}
+          </Button>
 
           {/* Notifications */}
           <NotificationsBellButton theme={theme} />

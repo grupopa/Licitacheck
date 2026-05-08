@@ -25,12 +25,12 @@ const config: Record<
     icon: Clock
   },
   PENDING_REVIEW: {
-    label: "Revisao pendente",
+    label: "Revisão pendente",
     className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
     icon: AlertTriangle
   },
   COMPLETED: {
-    label: "Concluida",
+    label: "Concluída",
     className: "bg-[#ECFDF3] text-[#166534] border-[#A7F3D0]",
     icon: CheckCircle2
   },
@@ -45,12 +45,12 @@ const config: Record<
     icon: ShieldAlert
   },
   NON_COMPLIANT: {
-    label: "Nao conforme",
+    label: "Não conforme",
     className: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
     icon: Ban
   },
   MANUAL_REVIEW: {
-    label: "Revisao manual",
+    label: "Revisão manual",
     className: "bg-[#F5F7FA] text-[#475467] border-[#E5E7EB]",
     icon: AlertTriangle
   },
