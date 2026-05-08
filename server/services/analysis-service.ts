@@ -49,6 +49,7 @@ import {
   analyzeEditalWithAiLab,
   adaptAiLabToReportInsight,
   getOrProvisionAiLabKey,
+  type AiLabDocumentUpload,
 } from "@/server/services/ai/ai-lab-client";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
@@ -2113,7 +2114,7 @@ function parseFrozenDate(value: string | null) {
 
 function resolveOriginalEditalDocument(input: {
   analysisId: string;
-  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles">;
+  analysis: Pick<RerunAnalysisRecord, "kind" | "uploadedDocuments" | "editalFiles">;
   primaryAttachment?: PncpPersistedAttachment | null;
 }): OriginalEditalDocument | null {
   const attachmentStoragePath = input.primaryAttachment?.storageKey?.trim() || null;
@@ -2203,7 +2204,138 @@ function resolveOriginalEditalDocument(input: {
     }
   }
 
+  if (input.analysis.kind !== "OPPORTUNITY_SCOUT") {
+    return null;
+  }
+
+  const fallbackSelection = selectBestDocumentForDeepAnalysis(
+    input.analysis.uploadedDocuments
+      .filter((document) => Boolean(document.storagePath) && !document.unreadable)
+      .map((document) => ({
+        item: {
+          document,
+          source: "uploadedDocuments.fallback" as const
+        },
+        fileName: document.originalName,
+        text: document.extractedText,
+        sections: null,
+        quality: null
+      }))
+  );
+
+  if (fallbackSelection.primary) {
+    return buildOriginalEditalDocument(
+      fallbackSelection.primary.item.document,
+      fallbackSelection.primary.item.document.storagePath,
+      fallbackSelection.primary.item.source,
+      fallbackSelection.primary.classification
+    );
+  }
+
+  const latestStoredDocument = input.analysis.uploadedDocuments
+    .filter((document) => Boolean(document.storagePath) && !document.unreadable)
+    .sort((left, right) => right.uploadedAt.getTime() - left.uploadedAt.getTime())[0];
+
+  if (latestStoredDocument) {
+    return buildOriginalEditalDocument(
+      latestStoredDocument,
+      latestStoredDocument.storagePath,
+      "uploadedDocuments.fallback"
+    );
+  }
+
   return null;
+}
+
+type AiLabStoredDocument = AnalysisDetail["uploadedDocuments"][number];
+
+function isLikelyEditalSideDocument(document: AiLabStoredDocument) {
+  return (
+    document.bucket === "EDITAL" ||
+    document.bucket === "TERMO_REFERENCIA" ||
+    document.category === "EDITAL" ||
+    document.category === "TERMO_REFERENCIA"
+  );
+}
+
+function scoreAiLabDocumentOrder(document: AiLabStoredDocument) {
+  const fileName = normalizeSearchText(document.originalName);
+  let score = 0;
+
+  if (document.bucket === "EDITAL" || document.category === "EDITAL") score += 100;
+  if (document.bucket === "TERMO_REFERENCIA" || document.category === "TERMO_REFERENCIA") score += 90;
+  if (fileName.includes("edital")) score += 80;
+  if (fileName.includes("termo de referencia") || fileName.includes("termo referencia")) score += 70;
+  if (fileName.includes("tr ") || fileName.endsWith(" tr")) score += 40;
+  if (fileName.includes("anexo")) score += 20;
+  if (fileName.includes("aviso")) score += 10;
+
+  return score;
+}
+
+function sortAiLabDocumentsForUpload(documents: AiLabStoredDocument[]) {
+  return documents
+    .slice()
+    .sort((left, right) => {
+      const priorityDelta = scoreAiLabDocumentOrder(right) - scoreAiLabDocumentOrder(left);
+
+      if (priorityDelta !== 0) {
+        return priorityDelta;
+      }
+
+      return left.uploadedAt.getTime() - right.uploadedAt.getTime();
+    });
+}
+
+function selectAiLabReportDocuments(detail: AnalysisDetail) {
+  const storedDocuments = detail.uploadedDocuments.filter((document) => Boolean(document.storagePath));
+
+  if (detail.kind === "OPPORTUNITY_SCOUT") {
+    return sortAiLabDocumentsForUpload(storedDocuments);
+  }
+
+  return sortAiLabDocumentsForUpload(storedDocuments.filter(isLikelyEditalSideDocument));
+}
+
+async function readAiLabDocumentUploads(input: {
+  analysisId: string;
+  documents: AiLabStoredDocument[];
+}) {
+  const uploadResults = await mapWithConcurrency<AiLabStoredDocument, AiLabDocumentUpload | null>(
+    input.documents,
+    3,
+    async (document) => {
+      if (!document.storagePath) {
+        return null;
+      }
+
+      try {
+        const buffer = await fileStorage.read(document.storagePath);
+
+        const upload: AiLabDocumentUpload = {
+          buffer,
+          filename: document.originalName,
+          mimeType: document.mimeType,
+          documentId: document.id,
+          bucket: document.bucket,
+          category: document.category,
+        };
+
+        return upload;
+      } catch (err) {
+        analysisLogger.warn("Falha ao ler documento oficial para envio ao AI Lab.", {
+          analysisId: input.analysisId,
+          documentId: document.id,
+          originalName: document.originalName,
+          storagePath: document.storagePath,
+          err,
+        });
+        return null;
+      }
+    }
+  );
+
+  return uploadResults.filter((upload): upload is AiLabDocumentUpload => Boolean(upload));
 }
 
 function buildOriginalEditalDocument(
@@ -2470,7 +2602,7 @@ async function downloadAndPersistOriginalEditalDocument(input: {
 async function ensureFrozenParsedDocument(input: {
   analysisId: string;
   userId: string;
-  analysis: Pick<RerunAnalysisRecord, "uploadedDocuments" | "editalFiles" | "sourceReferences">;
+  analysis: Pick<RerunAnalysisRecord, "kind" | "uploadedDocuments" | "editalFiles" | "sourceReferences">;
   mode: ReprocessMode;
 }) {
   const {
@@ -3829,7 +3961,8 @@ export async function refreshReport(
     analysisId,
     mode: aiMode,
     snapshot,
-    businessProfile: businessProfileContext
+    businessProfile: businessProfileContext,
+    aiLabDocumentUploadMode: serverEnv.AI_LAB_ENABLED ? "document-bundle-v1" : "internal-report-v1"
   });
   const reportCacheKey = `report:${analysisId}:${aiMode}:${aiInputHash}`;
   const cachedAiInsight = existingReport?.contentSnapshot
@@ -3926,17 +4059,17 @@ export async function refreshReport(
           return null;
         }
 
-        // Busca o documento principal do edital no storage
-        const editalDoc = detail.uploadedDocuments.find(
-          (d) => d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA"
-        );
+        // Em imports do PNCP, alguns portais nomeiam edital/TR como "Anexo".
+        // Enviamos todos os documentos oficiais armazenados para o AI Lab e ele
+        // classifica o pacote do lado dele.
+        const aiLabSourceDocuments = selectAiLabReportDocuments(detail);
 
-        if (!editalDoc?.storagePath) {
-          analysisLogger.warn("Documento de edital não encontrado para análise AI Lab.", { analysisId });
+        if (aiLabSourceDocuments.length === 0) {
+          analysisLogger.warn("Nenhum documento oficial encontrado para análise AI Lab.", { analysisId });
           recordAiOrchestrationEvent({ scope: "report", event: "failure" });
           if (input?.requireAiInsight) {
             throw new AppError({
-              message: "Documento do edital não encontrado. Faça upload do edital antes de gerar o relatório.",
+              message: "Nenhum documento oficial foi encontrado. Faça upload ou reimporte os arquivos da licitação.",
               code: "AI_REPORT_SOURCE_REQUIRED",
               statusCode: 422,
               exposeMessage: true
@@ -3945,15 +4078,20 @@ export async function refreshReport(
           return null;
         }
 
-        let editalBuffer: Buffer;
-        try {
-          editalBuffer = await fileStorage.read(editalDoc.storagePath);
-        } catch (err) {
-          analysisLogger.error("Falha ao ler edital do storage para AI Lab.", { analysisId, err });
+        const aiLabDocuments = await readAiLabDocumentUploads({
+          analysisId,
+          documents: aiLabSourceDocuments,
+        });
+
+        if (aiLabDocuments.length === 0) {
+          analysisLogger.error("Falha ao ler documentos oficiais do storage para AI Lab.", {
+            analysisId,
+            requestedDocumentCount: aiLabSourceDocuments.length,
+          });
           recordAiOrchestrationEvent({ scope: "report", event: "failure" });
           if (input?.requireAiInsight) {
             throw new AppError({
-              message: "Falha ao acessar o documento do edital. Tente novamente.",
+              message: "Falha ao acessar os documentos oficiais. Tente novamente.",
               code: "AI_REPORT_UNAVAILABLE",
               statusCode: 503,
               exposeMessage: true
@@ -3962,10 +4100,16 @@ export async function refreshReport(
           return null;
         }
 
+        analysisLogger.info("Enviando pacote de documentos oficiais para o AI Lab.", {
+          analysisId,
+          documentCount: aiLabDocuments.length,
+          documentNames: aiLabDocuments.map((document) => document.filename).slice(0, 12),
+          bundled: aiLabDocuments.length > 1,
+        });
+
         const aiLabResult = await analyzeEditalWithAiLab({
           apiKey: aiLabKey,
-          editalBuffer,
-          editalFilename: editalDoc.originalName,
+          documents: aiLabDocuments,
           analysisId
         });
 
