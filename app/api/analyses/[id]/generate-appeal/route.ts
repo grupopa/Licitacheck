@@ -23,7 +23,6 @@ import {
   analyzeRecursoWithAiLab,
   getOrProvisionAiLabKey,
   type AiLabDocumentUpload,
-  type AiLabIrregularidade,
 } from "@/server/services/ai/ai-lab-client";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
@@ -38,6 +37,26 @@ import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security
 type Params = {
   params: Promise<{ id: string }>;
 };
+
+function isZipFile(filename: string) {
+  return filename.trim().toLowerCase().endsWith(".zip");
+}
+
+function buildAppealDecisionLabel(decision: string) {
+  if (decision === "RECURSO_VIAVEL") return "Recurso viável";
+  if (decision === "RECURSO_IMPROVAVEL") return "Recurso improvável";
+  return "Consultar advogado";
+}
+
+function mapAppealExecutiveStatus(decision: string) {
+  return decision === "RECURSO_VIAVEL" ? "PRIORIZAR" : "ENTRAR_COM_CAUTELA";
+}
+
+function mapAppealIrregularitySeverity(decision: string) {
+  if (decision === "RECURSO_VIAVEL") return "HIGH";
+  if (decision === "CONSULTAR_ADVOGADO") return "MEDIUM";
+  return "LOW";
+}
 
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
@@ -113,9 +132,8 @@ export async function POST(request: Request, { params }: Params) {
 
     const storedDocuments = analysis.uploadedDocuments.filter((document) => Boolean(document.storagePath));
 
-    // Busca documentos do edital (bucket/categoria EDITAL ou TERMO_REFERENCIA).
-    // Se a classificação local falhar, envia o pacote disponível para o AI Lab
-    // decidir qual arquivo é o edital.
+    // Busca documentos oficiais da licitação. Para recurso administrativo, o
+    // AI Lab precisa receber edital/TR separado dos documentos do concorrente.
     const editalDocsByRole = storedDocuments.filter(
       (document) =>
         document.bucket === "EDITAL" ||
@@ -123,7 +141,7 @@ export async function POST(request: Request, { params }: Params) {
         document.category === "EDITAL" ||
         document.category === "TERMO_REFERENCIA"
     );
-    const editalSourceDocs = (editalDocsByRole.length > 0 ? editalDocsByRole : storedDocuments).sort(
+    const editalSourceDocs = editalDocsByRole.sort(
       (left, right) => left.uploadedAt.getTime() - right.uploadedAt.getTime()
     );
 
@@ -189,13 +207,13 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
-    // Combina todos os documentos do concorrente em um único ZIP em memória
-    // Se houver apenas um arquivo, usa ele diretamente
-    // Se houver múltiplos, cria um ZIP com todos
+    // O AI Lab exige que os documentos do concorrente cheguem como ZIP.
+    // Se o usuário enviou um ZIP único, preservamos; se enviou PDFs/DOCXs
+    // separados, compactamos tudo antes de chamar o serviço.
     let concorrenteBuffer: Buffer;
     let concorrenteFilename: string;
 
-    if (concorrenteDocs.length === 1) {
+    if (concorrenteDocs.length === 1 && isZipFile(concorrenteDocs[0].originalName)) {
       concorrenteBuffer = await fileStorage.read(concorrenteDocs[0].storagePath!);
       concorrenteFilename = concorrenteDocs[0].originalName;
     } else {
@@ -243,15 +261,28 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
+    const irregularidades = Array.isArray(resultado.irregularidades)
+      ? resultado.irregularidades.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+    const fundamentosJuridicos = Array.isArray(resultado.fundamentosJuridicos)
+      ? resultado.fundamentosJuridicos.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+    const recomendacoes = Array.isArray(resultado.recomendacoes)
+      ? resultado.recomendacoes.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [];
+
     // Salva resultado no OpportunityAssessment
-    const impugnationPoints = resultado.irregularidades.map((irr: AiLabIrregularidade) => ({
-      title: `[${irr.gravidade}] ${irr.tipo}`,
-      description: irr.descricao,
-      severity: irr.gravidade === "ELIMINATÓRIA" ? "HIGH" : irr.gravidade === "RELEVANTE" ? "MEDIUM" : "LOW",
-      suggestedAction: irr.acaoRecomendada,
-      legalBasis: irr.fundamentoLegal,
-      evidence: irr.evidencia,
-      eixo: irr.eixo,
+    const impugnationPoints = irregularidades.map((irregularidade) => ({
+      title: "Irregularidade identificada",
+      description: irregularidade,
+      severity: mapAppealIrregularitySeverity(resultado.decision),
+      suggestedAction:
+        resultado.decision === "RECURSO_VIAVEL"
+          ? "Validar evidências e revisar minuta antes do protocolo."
+          : "Revisar com especialista antes de qualquer medida.",
+      legalBasis: fundamentosJuridicos[0] ?? null,
+      evidence: irregularidade,
+      eixo: "AI_LAB_RECURSO",
     }));
 
     const existingAssessment = await prisma.opportunityAssessment.findUnique({
@@ -265,13 +296,14 @@ export async function POST(request: Request, { params }: Params) {
         data: {
           impugnationPoints: impugnationPoints as never,
           strategyActions: [resultado.minutaRecurso ? "MINUTA_GERADA" : "SEM_MINUTA"] as never,
+          executiveStatus: mapAppealExecutiveStatus(resultado.decision),
         },
       });
     } else {
       await prisma.opportunityAssessment.create({
         data: {
           analysisId: id,
-          executiveStatus: resultado.decision === "RECORRER" ? "PRIORIZAR" : "ENTRAR_COM_CAUTELA",
+          executiveStatus: mapAppealExecutiveStatus(resultado.decision),
           impugnationPoints: impugnationPoints as never,
           strategyActions: [resultado.minutaRecurso ? "MINUTA_GERADA" : "SEM_MINUTA"] as never,
         },
@@ -291,7 +323,13 @@ export async function POST(request: Request, { params }: Params) {
       resumo: resultado.resumo,
       minutaRecurso: resultado.minutaRecurso,
       prazoRecurso: resultado.prazoRecurso,
-      irregularidades: resultado.irregularidades,
+      irregularidades,
+      fundamentosJuridicos,
+      recomendacoes,
+      checklistHabilitacao: Array.isArray(resultado.checklistHabilitacao) ? resultado.checklistHabilitacao : [],
+      validadeCertidoes: Array.isArray(resultado.validadeCertidoes) ? resultado.validadeCertidoes : [],
+      conformidadeProposta: Array.isArray(resultado.conformidadeProposta) ? resultado.conformidadeProposta : [],
+      dadosEdital: resultado.dadosEdital,
       generatedAt: new Date().toISOString(),
     };
 
@@ -320,7 +358,7 @@ export async function POST(request: Request, { params }: Params) {
       userId: user.id,
       type: "REPORT_READY",
       title: "Análise de recurso gerada",
-      message: `Análise de recurso para ${analysis.caseName} concluída. ${resultado.irregularidades.length} irregularidade(s) encontrada(s).`,
+      message: `${buildAppealDecisionLabel(resultado.decision)} para ${analysis.caseName}. ${irregularidades.length} irregularidade(s) encontrada(s).`,
       linkUrl: `/analyses/${id}`,
     });
 
@@ -335,7 +373,7 @@ export async function POST(request: Request, { params }: Params) {
       status: "success",
       analysisId: id,
       details: {
-        irregularidades: resultado.irregularidades.length,
+        irregularidades: irregularidades.length,
         decision: resultado.decision,
       },
     });
@@ -343,7 +381,8 @@ export async function POST(request: Request, { params }: Params) {
     return NextResponse.json({
       ok: true,
       decision: resultado.decision,
-      irregularidades: resultado.irregularidades.length,
+      decisionLabel: buildAppealDecisionLabel(resultado.decision),
+      irregularidades: irregularidades.length,
       hasMinuta: Boolean(resultado.minutaRecurso),
     });
   } catch (error) {

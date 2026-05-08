@@ -75,12 +75,51 @@ export interface AiLabIrregularidade {
 }
 
 export interface AiLabRecursoAnalysis {
-  decision: "RECORRER" | "NAO_RECORRER" | "ANALISE_INSUFICIENTE";
+  id?: string;
+  decision: "RECURSO_VIAVEL" | "RECURSO_IMPROVAVEL" | "CONSULTAR_ADVOGADO";
   confidence: number;
   resumo: string;
-  irregularidades: AiLabIrregularidade[];
-  minutaRecurso: string;
-  prazoRecurso: string | null;
+  irregularidades: string[];
+  fundamentosJuridicos: string[];
+  recomendacoes: string[];
+  checklistHabilitacao: Array<{
+    documentoExigido: string;
+    baseLegal?: string;
+    status: "PRESENTE" | "AUSENTE" | "INVALIDO" | "VENCIDO" | "SEM_DATA" | "ILEGIVEL";
+    arquivoEncontrado?: string;
+    observacao?: string;
+  }>;
+  validadeCertidoes: Array<{
+    nome: string;
+    arquivo?: string;
+    dataEmissao?: string;
+    dataValidade?: string;
+    status: "PRESENTE" | "AUSENTE" | "INVALIDO" | "VENCIDO" | "SEM_DATA" | "ILEGIVEL";
+    diasRestantes?: number;
+    observacao?: string;
+    avisoNomeDesatualizado?: string;
+  }>;
+  conformidadeProposta: Array<{
+    item: string;
+    especificacaoEdital: string;
+    especificacaoProposta: string;
+    status: "CONFORME" | "DIVERGENTE" | "NAO_VERIFICAVEL";
+    trechoEdital?: string;
+    trechoProposta?: string;
+    divergencia?: string;
+  }>;
+  minutaRecurso?: string;
+  prazoRecurso?: string | null;
+  dadosEdital?: {
+    numeroPregao?: string;
+    orgaoLicitante?: string;
+    objeto?: string;
+    cidadeEstado?: string;
+    dataSessao?: string;
+    modalidade?: string;
+    nomeConcorrente?: string;
+    cnpjConcorrente?: string;
+  };
   warning?: string;
 }
 
@@ -308,7 +347,7 @@ export async function analyzeEditalWithAiLab(input: {
 
     let response: Response;
     try {
-      response = await fetch(`${AI_LAB_BASE_URL}/api/analyze`, {
+      response = await fetch(`${AI_LAB_BASE_URL}/api/analyze-edital`, {
         method: "POST",
         headers: { "X-API-Key": input.apiKey },
         signal: controller.signal,

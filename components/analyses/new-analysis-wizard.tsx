@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, FileText, FileUp, X } from "lucide-react";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
@@ -36,6 +36,11 @@ const steps = [
     description: "Informe a empresa que será auditada."
   },
   {
+    id: "documentos",
+    title: "Documentos",
+    description: "Envie o edital e os documentos de habilitação do concorrente."
+  },
+  {
     id: "observacoes",
     title: "Observações",
     description: "Registre o contexto inicial e confirme os dados."
@@ -48,7 +53,10 @@ export function NewAnalysisWizard() {
   const [isPending, startTransition] = useTransition();
   const [isAdvancingStep, setIsAdvancingStep] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [createdAnalysisId, setCreatedAnalysisId] = useState<string | null>(null);
   const [finalReviewConfirmed, setFinalReviewConfirmed] = useState(false);
+  const [editalFiles, setEditalFiles] = useState<File[]>([]);
+  const [competitorFiles, setCompetitorFiles] = useState<File[]>([]);
   const stepAdvanceLock = useRef(false);
   const stepAdvanceTimer = useRef<number | null>(null);
 
@@ -96,16 +104,24 @@ export function NewAnalysisWizard() {
     const fields =
       currentStepIndex === 0
         ? ["caseName", "agency", "editalNumber", "sessionDate"]
-        : ["competitorCnpj"];
+        : currentStepIndex === 1
+          ? ["competitorCnpj"]
+          : [];
 
     try {
-      const isValid = await form.trigger(fields as Array<keyof FormValues>);
+      const hasRequiredDocuments =
+        currentStepIndex !== 2 || (editalFiles.length > 0 && competitorFiles.length > 0);
+      const isValid = fields.length > 0
+        ? await form.trigger(fields as Array<keyof FormValues>)
+        : hasRequiredDocuments;
 
       if (isValid) {
         setStepIndex((current) => {
           if (current !== currentStepIndex) return current;
           return Math.min(current + 1, steps.length - 1);
         });
+      } else if (currentStepIndex === 2) {
+        setSubmissionError("Envie pelo menos um documento do edital e um documento de habilitação do concorrente.");
       }
     } finally {
       releaseStepAdvanceLock();
@@ -125,8 +141,14 @@ export function NewAnalysisWizard() {
       setSubmissionError("Confirme a revisao final para concluir a criacao da analise.");
       return;
     }
+    if (editalFiles.length === 0 || competitorFiles.length === 0) {
+      setSubmissionError("A análise de concorrente precisa do edital e dos documentos de habilitação do concorrente.");
+      setStepIndex(2);
+      return;
+    }
 
     setSubmissionError(null);
+    setCreatedAnalysisId(null);
 
     startTransition(async () => {
       try {
@@ -147,10 +169,31 @@ export function NewAnalysisWizard() {
         }
 
         const payload = (await response.json()) as { analysisId: string };
-        router.push(`/analyses/${payload.analysisId}`);
+        await uploadAnalysisFiles(payload.analysisId, "EDITAL", editalFiles);
+        await uploadAnalysisFiles(payload.analysisId, "QUALIFICACAO", competitorFiles);
+
+        const appealResponse = await fetch(`/api/analyses/${payload.analysisId}/generate-appeal`, {
+          method: "POST"
+        });
+
+        if (!appealResponse.ok) {
+          const errorPayload = (await appealResponse.json().catch(() => null)) as
+            | { error?: string }
+            | null;
+          setCreatedAnalysisId(payload.analysisId);
+          setSubmissionError(
+            `Caso criado e documentos enviados, mas o AI Lab ainda não concluiu a análise de recurso. ${
+              errorPayload?.error ?? "Abra o caso para tentar novamente."
+            }`
+          );
+          router.refresh();
+          return;
+        }
+
+        router.push(`/analyses/${payload.analysisId}/report`);
         router.refresh();
       } catch {
-        setSubmissionError("Falha de comunicação ao criar a análise.");
+        setSubmissionError("Falha de comunicação ao criar a análise ou enviar os documentos.");
       }
     });
   });
@@ -182,7 +225,7 @@ export function NewAnalysisWizard() {
         </div>
         <div className="mt-6 space-y-3">
           <Progress value={((stepIndex + 1) / steps.length) * 100} />
-          <div className="grid gap-2 md:grid-cols-3">
+          <div className="grid gap-2 md:grid-cols-4">
             {steps.map((step, index) => (
               <div
                 key={step.id}
@@ -284,6 +327,31 @@ export function NewAnalysisWizard() {
           ) : null}
 
           {stepIndex === 2 ? (
+            <div className="grid gap-5 lg:grid-cols-2">
+              <FileUploadBox
+                title="Edital de referência"
+                description="PDF, DOCX, TXT ou ZIP com edital, termo de referência e anexos oficiais."
+                files={editalFiles}
+                accept=".pdf,.doc,.docx,.txt,.html,.zip"
+                onAddFiles={(files) => setEditalFiles((current) => [...current, ...files])}
+                onRemoveFile={(index) =>
+                  setEditalFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                }
+              />
+              <FileUploadBox
+                title="Documentos do concorrente"
+                description="Habilitação, certidões, proposta, catálogo e demais evidências do competidor."
+                files={competitorFiles}
+                accept=".pdf,.doc,.docx,.txt,.zip"
+                onAddFiles={(files) => setCompetitorFiles((current) => [...current, ...files])}
+                onRemoveFile={(index) =>
+                  setCompetitorFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))
+                }
+              />
+            </div>
+          ) : null}
+
+          {stepIndex === 3 ? (
             <div className="grid gap-5 md:grid-cols-[1.2fr_0.8fr]">
               <Field label="Observações iniciais" error={form.formState.errors.notes?.message}>
                 <Textarea
@@ -323,6 +391,14 @@ export function NewAnalysisWizard() {
                     value={watchedValues.sessionDate || "Não informado"}
                   />
                   <SummaryItem label="CNPJ" value={watchedValues.competitorCnpj || "Não informado"} />
+                  <SummaryItem
+                    label="Edital/anexos"
+                    value={`${editalFiles.length} arquivo(s)`}
+                  />
+                  <SummaryItem
+                    label="Docs concorrente"
+                    value={`${competitorFiles.length} arquivo(s)`}
+                  />
                 </dl>
               </div>
             </div>
@@ -331,6 +407,11 @@ export function NewAnalysisWizard() {
           {submissionError ? (
             <div className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]">
               {submissionError}
+              {createdAnalysisId ? (
+                <Button asChild variant="outline" className="mt-3 border-[#FECACA] bg-white">
+                  <a href={`/analyses/${createdAnalysisId}`}>Abrir caso criado</a>
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
@@ -363,7 +444,7 @@ export function NewAnalysisWizard() {
                 disabled={isPending || isAdvancingStep || !finalReviewConfirmed}
                 className="gap-2"
               >
-                {isPending ? "Criando análise..." : "Criar análise"}
+                {isPending ? "Enviando ao AI Lab..." : "Criar e analisar recurso"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             )}
@@ -371,6 +452,124 @@ export function NewAnalysisWizard() {
         </form>
       </CardContent>
     </Card>
+  );
+}
+
+async function uploadAnalysisFiles(
+  analysisId: string,
+  bucket: "EDITAL" | "QUALIFICACAO",
+  files: File[]
+) {
+  const formData = new FormData();
+  formData.set("bucket", bucket);
+  files.forEach((file) => formData.append("files", file));
+
+  const response = await fetch(`/api/analyses/${analysisId}/upload`, {
+    method: "POST",
+    body: formData
+  });
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(payload?.error ?? "Falha no upload dos documentos.");
+  }
+}
+
+function FileUploadBox({
+  title,
+  description,
+  files,
+  accept,
+  onAddFiles,
+  onRemoveFile
+}: {
+  title: string;
+  description: string;
+  files: File[];
+  accept: string;
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (index: number) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const addFiles = (fileList: FileList | null) => {
+    const nextFiles = Array.from(fileList ?? []);
+    if (nextFiles.length > 0) {
+      onAddFiles(nextFiles);
+    }
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+  };
+
+  return (
+    <div
+      className={`rounded-2xl border-2 border-dashed p-5 transition ${
+        isDragging ? "border-[#60A5FA] bg-blue-400/10" : "border-[#24324F] bg-[#111C31]"
+      }`}
+      onDragOver={(event) => {
+        event.preventDefault();
+        setIsDragging(true);
+      }}
+      onDragLeave={() => setIsDragging(false)}
+      onDrop={(event) => {
+        event.preventDefault();
+        setIsDragging(false);
+        addFiles(event.dataTransfer.files);
+      }}
+    >
+      <div className="flex items-start gap-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2563EB]/30 bg-[#2563EB]/10">
+          <FileUp className="h-5 w-5 text-[#93C5FD]" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
+            Upload obrigatório
+          </p>
+          <h3 className="mt-2 text-lg font-semibold text-[#F8FAFC]">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button type="button" onClick={() => inputRef.current?.click()} className="gap-2">
+              <FileText className="h-4 w-4" />
+              Selecionar arquivos
+            </Button>
+            <p className="self-center text-xs text-[#94A3B8]">ou arraste para esta área</p>
+          </div>
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept={accept}
+            className="hidden"
+            onChange={(event) => addFiles(event.target.files)}
+          />
+          {files.length ? (
+            <div className="mt-4 space-y-2">
+              {files.map((file, index) => (
+                <div
+                  key={`${file.name}-${file.size}-${index}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-[#24324F] bg-[#0F172A] px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[#E2E8F0]">{file.name}</p>
+                    <p className="text-xs text-[#94A3B8]">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveFile(index)}
+                    className="rounded-lg border border-[#24324F] p-2 text-[#94A3B8] transition hover:text-white"
+                    aria-label={`Remover ${file.name}`}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
   );
 }
 

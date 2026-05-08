@@ -17,6 +17,62 @@ type Params = {
   }>;
 };
 
+type AppealDecision = "RECURSO_VIAVEL" | "RECURSO_IMPROVAVEL" | "CONSULTAR_ADVOGADO" | string;
+
+type AppealAnalysisSnapshot = {
+  decision: AppealDecision;
+  confidence: number;
+  resumo: string;
+  minutaRecurso?: string | null;
+  prazoRecurso?: string | null;
+  irregularidades: string[];
+  fundamentosJuridicos?: string[];
+  recomendacoes?: string[];
+  checklistHabilitacao?: Array<{
+    documentoExigido: string;
+    status: string;
+    arquivoEncontrado?: string | null;
+    observacao?: string | null;
+  }>;
+  validadeCertidoes?: Array<{
+    nome: string;
+    arquivo?: string | null;
+    dataValidade?: string | null;
+    status: string;
+    diasRestantes?: number | null;
+    observacao?: string | null;
+  }>;
+  conformidadeProposta?: Array<{
+    item: string;
+    especificacaoEdital: string;
+    especificacaoProposta: string;
+    status: string;
+    divergencia?: string | null;
+  }>;
+  generatedAt: string;
+};
+
+function getAppealDecisionLabel(decision: AppealDecision) {
+  if (decision === "RECURSO_VIAVEL") return "Recurso viável";
+  if (decision === "RECURSO_IMPROVAVEL") return "Recurso improvável";
+  if (decision === "CONSULTAR_ADVOGADO") return "Consultar advogado";
+  if (decision === "RECORRER") return "Recurso viável";
+  if (decision === "NAO_RECORRER") return "Recurso improvável";
+  return "Análise concluída";
+}
+
+function getAppealDecisionTone(decision: AppealDecision) {
+  if (decision === "RECURSO_VIAVEL" || decision === "RECORRER") {
+    return "border-[#BBF7D0] bg-[#F0FDF4]";
+  }
+
+  if (decision === "RECURSO_IMPROVAVEL" || decision === "NAO_RECORRER") {
+    return "border-[#E5E7EB] bg-white";
+  }
+
+  return "border-[#FDE68A] bg-[#FFFBEB]";
+}
+
 function renderList(items: string[] | undefined) {
   if (!items || items.length === 0) {
     return <p className="text-sm text-muted-foreground">Sem itens nesta secao.</p>;
@@ -119,23 +175,7 @@ export default async function ReportPage({ params }: Params) {
 
   // Lê análise de recurso do AI Lab (salva em contentSnapshot.appealAnalysis)
   const appealAnalysis = latestReport?.contentSnapshot
-    ? (latestReport.contentSnapshot as Record<string, unknown>)?.appealAnalysis as {
-        decision: string;
-        confidence: number;
-        resumo: string;
-        minutaRecurso: string;
-        prazoRecurso: string | null;
-        irregularidades: Array<{
-          eixo: string;
-          tipo: string;
-          descricao: string;
-          gravidade: string;
-          fundamentoLegal: string;
-          evidencia: string;
-          acaoRecomendada: string;
-        }>;
-        generatedAt: string;
-      } | null
+    ? ((latestReport.contentSnapshot as Record<string, unknown>)?.appealAnalysis as AppealAnalysisSnapshot | null)
     : null;
 
   return (
@@ -379,29 +419,20 @@ export default async function ReportPage({ params }: Params) {
 
             {/* Decisão */}
             <div
-              className={`rounded-2xl border p-4 ${
-                appealAnalysis.decision === "RECORRER"
-                  ? "border-[#BBF7D0] bg-[#F0FDF4]"
-                  : appealAnalysis.decision === "NAO_RECORRER"
-                    ? "border-[#FECACA] bg-[#FEF2F2]"
-                    : "border-[#FDE68A] bg-[#FFFBEB]"
-              }`}
+              className={`rounded-2xl border p-4 ${getAppealDecisionTone(appealAnalysis.decision)}`}
             >
               <div className="flex items-start gap-3">
-                {appealAnalysis.decision === "RECORRER" ? (
+                {appealAnalysis.decision === "RECURSO_VIAVEL" || appealAnalysis.decision === "RECORRER" ? (
                   <CheckCircle2 className="mt-0.5 h-5 w-5 text-[#166534]" />
                 ) : (
-                  <AlertTriangle className="mt-0.5 h-5 w-5 text-[#991B1B]" />
+                  <AlertTriangle className="mt-0.5 h-5 w-5 text-[#92400E]" />
                 )}
                 <div>
-                  <p className="font-semibold text-[#0B0F1A]">
-                    {appealAnalysis.decision === "RECORRER"
-                      ? "Recurso recomendado"
-                      : appealAnalysis.decision === "NAO_RECORRER"
-                        ? "Recurso não recomendado"
-                        : "Análise insuficiente"}
-                  </p>
+                  <p className="font-semibold text-[#0B0F1A]">{getAppealDecisionLabel(appealAnalysis.decision)}</p>
                   <p className="mt-1 text-sm leading-6 text-[#334155]">{appealAnalysis.resumo}</p>
+                  <p className="mt-2 text-xs font-semibold text-[#475467]">
+                    Confiança: {Math.round(appealAnalysis.confidence * 100)}%
+                  </p>
                   {appealAnalysis.prazoRecurso && (
                     <p className="mt-2 text-xs font-semibold text-[#475467]">
                       Prazo: {appealAnalysis.prazoRecurso}
@@ -421,44 +452,59 @@ export default async function ReportPage({ params }: Params) {
                   {appealAnalysis.irregularidades.map((irr, i) => (
                     <div
                       key={i}
-                      className={`rounded-xl border p-4 ${
-                        irr.gravidade === "ELIMINATÓRIA"
-                          ? "border-[#FECACA] bg-[#FEF2F2]"
-                          : irr.gravidade === "RELEVANTE"
-                            ? "border-[#FDE68A] bg-[#FFFBEB]"
-                            : "border-[#E5E7EB] bg-white"
-                      }`}
+                      className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-4"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm font-semibold text-[#0B0F1A]">{irr.tipo}</p>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                            irr.gravidade === "ELIMINATÓRIA"
-                              ? "bg-[#FEE2E2] text-[#991B1B]"
-                              : irr.gravidade === "RELEVANTE"
-                                ? "bg-[#FEF3C7] text-[#92400E]"
-                                : "bg-[#F3F4F6] text-[#374151]"
-                          }`}
-                        >
-                          {irr.gravidade}
+                        <p className="text-sm font-semibold text-[#0B0F1A]">Ponto de recurso #{i + 1}</p>
+                        <span className="shrink-0 rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-semibold text-[#92400E]">
+                          AI Lab
                         </span>
                       </div>
-                      <p className="mt-1 text-sm leading-6 text-[#475467]">{irr.descricao}</p>
-                      {irr.fundamentoLegal && (
-                        <p className="mt-2 text-xs text-[#6B7280]">
-                          <span className="font-semibold">Base legal:</span> {irr.fundamentoLegal}
-                        </p>
-                      )}
-                      {irr.acaoRecomendada && (
-                        <p className="mt-1 text-xs text-[#6B7280]">
-                          <span className="font-semibold">Ação:</span> {irr.acaoRecomendada}
-                        </p>
-                      )}
+                      <p className="mt-1 text-sm leading-6 text-[#475467]">{irr}</p>
                     </div>
                   ))}
                 </div>
               </div>
             )}
+
+            {appealAnalysis.checklistHabilitacao?.length ? (
+              <div className="rounded-2xl border border-border bg-white p-4">
+                <p className="text-sm font-semibold text-[#0B0F1A]">Checklist de habilitação</p>
+                <div className="mt-3 space-y-2">
+                  {appealAnalysis.checklistHabilitacao.slice(0, 8).map((item, index) => (
+                    <p key={`${item.documentoExigido}-${index}`} className="text-sm leading-6 text-[#475467]">
+                      <span className="font-semibold text-[#0B0F1A]">{item.documentoExigido}:</span>{" "}
+                      {item.status}
+                      {item.arquivoEncontrado ? ` — ${item.arquivoEncontrado}` : ""}
+                      {item.observacao ? ` — ${item.observacao}` : ""}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {appealAnalysis.validadeCertidoes?.length ? (
+              <div className="rounded-2xl border border-border bg-white p-4">
+                <p className="text-sm font-semibold text-[#0B0F1A]">Validade das certidões</p>
+                <div className="mt-3 space-y-2">
+                  {appealAnalysis.validadeCertidoes.slice(0, 8).map((item, index) => (
+                    <p key={`${item.nome}-${index}`} className="text-sm leading-6 text-[#475467]">
+                      <span className="font-semibold text-[#0B0F1A]">{item.nome}:</span>{" "}
+                      {item.status}
+                      {item.dataValidade ? ` — validade ${item.dataValidade}` : ""}
+                      {typeof item.diasRestantes === "number" ? ` — ${item.diasRestantes} dia(s)` : ""}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {appealAnalysis.fundamentosJuridicos?.length ? (
+              <div className="rounded-2xl border border-border bg-white p-4">
+                <p className="text-sm font-semibold text-[#0B0F1A]">Fundamentos jurídicos</p>
+                <div className="mt-3">{renderList(appealAnalysis.fundamentosJuridicos)}</div>
+              </div>
+            ) : null}
 
             {/* Minuta de Recurso */}
             {appealAnalysis.minutaRecurso && (
