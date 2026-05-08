@@ -147,12 +147,16 @@ export type RadarPreferences = {
 
 export type RadarBusinessProfile = {
   cnpj: string;
+  additionalCnpjs?: string[];
   companyName: string | null;
   tradeName: string | null;
   primaryCnaeCode: string | null;
   primaryCnaeDescription: string | null;
   secondaryCnaeDescriptions: string[];
   keywordHints: string[];
+  areasOfExpertise?: string[];
+  averageTicketValueCents?: number | null;
+  avoidedKeywords?: string[];
   locationCity?: string | null;
   locationUf?: string | null;
   warning?: string | null;
@@ -207,6 +211,7 @@ export type RadarQuickPreset =
   | "prioritize_ai"
   | "analyze_ai"
   | "risk_ai"
+  | "monitor_ai"
   | "high_confidence_ai";
 
 export type RadarSearchSnapshot = {

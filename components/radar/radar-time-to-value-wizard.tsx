@@ -120,18 +120,18 @@ function formatDistanceKm(value: number | null | undefined) {
 
 function decisionLabel(action: OpportunityPreviewItem["decisionAction"]) {
   if (action === "PRIORIZAR") {
-    return "Priorizar";
+    return "Alta prioridade";
   }
 
   if (action === "ANALISAR") {
-    return "Analisar";
+    return "Avaliar restrições";
   }
 
   if (action === "MONITORAR") {
     return "Monitorar";
   }
 
-  return "Sem acao";
+  return "Sem recomendação";
 }
 
 function decisionTone(action: OpportunityPreviewItem["decisionAction"]) {

@@ -27,6 +27,15 @@ import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
+import type {
+  OpportunityScoreFeedbackAction,
+  OpportunityScoreUserProfile
+} from "@/src/lib/opportunities/scoring";
+import {
+  OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY,
+  buildOpportunityScoreUserProfile,
+  createOpportunityScoreFeedbackEvent
+} from "@/src/lib/opportunities/scoring";
 
 import type {
   AnalysisPipelineState,
@@ -62,10 +71,9 @@ import {
   VIEW_MODE_STORAGE_KEY,
 } from "./radar-types";
 import {
-  computeOpportunityRiskSignal,
+  buildRadarOpportunityCardPresentation,
   createRadarSearchCacheKey,
   dedupeRadarOpportunities,
-  defaultOpportunityInsight,
   formatCurrency,
   formatDistanceKm,
   formatEditalAvailability,
@@ -100,6 +108,23 @@ import {
   summarizeRadarAiFeedback,
   getReferenceTimestamp,
 } from "./radar-utils";
+
+function splitPreferenceTerms(values: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+  const output: string[] = [];
+
+  for (const value of values) {
+    for (const part of String(value ?? "").split(/[,\n;|]+/)) {
+      const cleaned = part.trim();
+      const key = cleaned.toLowerCase();
+      if (cleaned.length < 3 || seen.has(key)) continue;
+      seen.add(key);
+      output.push(cleaned);
+    }
+  }
+
+  return output;
+}
 
 // Lazy-load components pesados
 const OpportunityCard = dynamic(
@@ -200,9 +225,40 @@ export function RadarOpportunitiesPanel() {
   );
   const visibleItems =
     resultScope === "saved" ? savedItems : resultScope === "rejected" ? rejectedItems : allItems;
+  const quickScoreProfile = useMemo<OpportunityScoreUserProfile>(() => {
+    const profileSegments = splitPreferenceTerms([
+      businessProfile?.primaryCnaeDescription,
+      ...(businessProfile?.secondaryCnaeDescriptions ?? []),
+      ...(businessProfile?.areasOfExpertise ?? [])
+    ]);
+    const positiveKeywords = splitPreferenceTerms([
+      preferences.keywords,
+      ...(businessProfile?.keywordHints ?? []),
+      ...(businessProfile?.areasOfExpertise ?? [])
+    ]);
+    const preferredTicketMin =
+      typeof businessProfile?.averageTicketValueCents === "number" &&
+      Number.isFinite(businessProfile.averageTicketValueCents)
+        ? Math.round(businessProfile.averageTicketValueCents / 100)
+        : null;
+
+    return buildOpportunityScoreUserProfile({
+      businessSegments: profileSegments,
+      positiveKeywords,
+      negativeKeywords: businessProfile?.avoidedKeywords ?? [],
+      preferredTicketMin,
+      preferredStates: preferences.ufs,
+      excludedCategories: [],
+      preferredCategories: businessProfile?.areasOfExpertise ?? [],
+      riskTolerance: "medium",
+      canHandleInstallation: true,
+      canHandleSupport: true,
+      canHandleRecurringContracts: true
+    });
+  }, [businessProfile, preferences]);
   const quickFilteredItems = useMemo(
-    () => visibleItems.filter((item) => matchQuickPreset(item, quickPreset)),
-    [quickPreset, visibleItems]
+    () => visibleItems.filter((item) => matchQuickPreset(item, quickPreset, quickScoreProfile)),
+    [quickPreset, quickScoreProfile, visibleItems]
   );
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
@@ -250,13 +306,14 @@ export function RadarOpportunitiesPanel() {
       critical: visibleItems.filter((item) => matchQuickPreset(item, "critical")).length,
       high_value: visibleItems.filter((item) => matchQuickPreset(item, "high_value")).length,
       without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length,
-      prioritize_ai: visibleItems.filter((item) => matchQuickPreset(item, "prioritize_ai")).length,
-      analyze_ai: visibleItems.filter((item) => matchQuickPreset(item, "analyze_ai")).length,
-      risk_ai: visibleItems.filter((item) => matchQuickPreset(item, "risk_ai")).length,
-      high_confidence_ai: visibleItems.filter((item) => matchQuickPreset(item, "high_confidence_ai"))
+      prioritize_ai: visibleItems.filter((item) => matchQuickPreset(item, "prioritize_ai", quickScoreProfile)).length,
+      analyze_ai: visibleItems.filter((item) => matchQuickPreset(item, "analyze_ai", quickScoreProfile)).length,
+      risk_ai: visibleItems.filter((item) => matchQuickPreset(item, "risk_ai", quickScoreProfile)).length,
+      monitor_ai: visibleItems.filter((item) => matchQuickPreset(item, "monitor_ai", quickScoreProfile)).length,
+      high_confidence_ai: visibleItems.filter((item) => matchQuickPreset(item, "high_confidence_ai", quickScoreProfile))
         .length
     }),
-    [visibleItems]
+    [quickScoreProfile, visibleItems]
   );
   const canPaginateResults =
     resultScope === "all" &&
@@ -856,20 +913,48 @@ export function RadarOpportunitiesPanel() {
     }
   }
 
+  function recordScoreFeedback(
+    item: RadarOpportunity,
+    action: OpportunityScoreFeedbackAction,
+    reason?: string | null
+  ) {
+    try {
+      const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
+      const event = createOpportunityScoreFeedbackEvent({
+        opportunityId: item.numeroControlePncp,
+        action,
+        score: card.quickScore,
+        reason
+      });
+      const raw = window.localStorage.getItem(OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY);
+      const current = raw ? JSON.parse(raw) : [];
+      const next = Array.isArray(current) ? [...current, event].slice(-250) : [event];
+      window.localStorage.setItem(OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // feedback is advisory and must never block card actions
+    }
+  }
+
   function toggleFavorite(item: RadarOpportunity) {
     if (rejected[item.numeroControlePncp]) {
       return;
     }
 
     const next = { ...favorites };
+    const wasFavorite = Boolean(next[item.numeroControlePncp]);
 
-    if (next[item.numeroControlePncp]) {
+    if (wasFavorite) {
       delete next[item.numeroControlePncp];
     } else {
       next[item.numeroControlePncp] = item;
     }
 
     updateFavorites(next);
+    recordScoreFeedback(
+      item,
+      wasFavorite ? "REMOVED_INTERESTING" : "SAVED_AS_INTERESTING",
+      wasFavorite ? "Removido dos itens interessantes" : "Marcado como interessante"
+    );
   }
 
   function isFavorite(control: string) {
@@ -878,20 +963,24 @@ export function RadarOpportunitiesPanel() {
 
   function toggleRejected(item: RadarOpportunity) {
     const next = { ...rejected };
+    const wasRejected = Boolean(next[item.numeroControlePncp]);
 
-    if (next[item.numeroControlePncp]) {
+    if (wasRejected) {
       delete next[item.numeroControlePncp];
       updateRejected(next);
+      recordScoreFeedback(item, "REMOVED_OUT_OF_PROFILE", "Removida a marcação fora do perfil");
       return;
     }
 
     next[item.numeroControlePncp] = item;
     updateRejected(next);
+    recordScoreFeedback(item, "MARKED_OUT_OF_PROFILE", "Usuário marcou como fora do perfil");
 
     if (favorites[item.numeroControlePncp]) {
       const nextFavorites = { ...favorites };
       delete nextFavorites[item.numeroControlePncp];
       updateFavorites(nextFavorites);
+      recordScoreFeedback(item, "REMOVED_INTERESTING", "Saiu dos interessantes ao marcar fora do perfil");
     }
   }
 
@@ -1074,6 +1163,11 @@ export function RadarOpportunitiesPanel() {
       return;
     }
 
+    recordScoreFeedback(
+      item,
+      "ANALYZE_CLICKED",
+      options?.reanalyze ? "Reanálise solicitada pelo card" : "Análise completa solicitada pelo card"
+    );
     setImportError(null);
     setImportExperience({
       control,
@@ -1179,12 +1273,13 @@ export function RadarOpportunitiesPanel() {
     { key: "all", label: "Tudo", count: quickPresetCounts.all },
     { key: "open", label: "Em prazo", count: quickPresetCounts.open },
     { key: "critical", label: "Ate 48h", count: quickPresetCounts.critical },
-    { key: "prioritize_ai", label: "Priorizar IA", count: quickPresetCounts.prioritize_ai },
-    { key: "analyze_ai", label: "Analisar IA", count: quickPresetCounts.analyze_ai },
-    { key: "risk_ai", label: "Risco IA", count: quickPresetCounts.risk_ai },
+    { key: "prioritize_ai", label: "Alta prioridade", count: quickPresetCounts.prioritize_ai },
+    { key: "analyze_ai", label: "Avaliar restrições", count: quickPresetCounts.analyze_ai },
+    { key: "risk_ai", label: "Fora do perfil", count: quickPresetCounts.risk_ai },
+    { key: "monitor_ai", label: "Monitorar", count: quickPresetCounts.monitor_ai },
     {
       key: "high_confidence_ai",
-      label: "Alta confianca IA",
+      label: "Alta confianca",
       count: quickPresetCounts.high_confidence_ai
     },
     { key: "high_value", label: "Alto valor", count: quickPresetCounts.high_value },
@@ -1209,7 +1304,8 @@ export function RadarOpportunitiesPanel() {
           tab.key === "critical" ||
           tab.key === "prioritize_ai" ||
           tab.key === "analyze_ai" ||
-          tab.key === "risk_ai"
+          tab.key === "risk_ai" ||
+          tab.key === "monitor_ai"
       );
   const visibleSortOptions = showAdvancedControls
     ? radarSortOptions
@@ -1231,23 +1327,26 @@ export function RadarOpportunitiesPanel() {
     const counts = {
       good: 0,
       analyze: 0,
-      risk: 0
+      risk: 0,
+      monitor: 0
     };
 
     for (const item of visibleItems) {
-      const status = resolveOpportunityCardStatus(item, computeOpportunityRiskSignal(item).level);
+      const status = resolveOpportunityCardStatus(item, quickScoreProfile);
 
-      if (status.label === "Boa oportunidade") {
+      if (status.label === "Alta prioridade") {
         counts.good += 1;
-      } else if (status.label === "Risco alto") {
+      } else if (status.label === "Fora do perfil") {
         counts.risk += 1;
+      } else if (status.label === "Monitorar") {
+        counts.monitor += 1;
       } else {
         counts.analyze += 1;
       }
     }
 
     return counts;
-  }, [visibleItems]);
+  }, [quickScoreProfile, visibleItems]);
   const potentialCount = statusCounts.good + statusCounts.analyze;
   const dashboardTabs = [
     {
@@ -1261,7 +1360,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Bons",
+      label: "Alta prioridade",
       count: statusCounts.good,
       countLabel: String(statusCounts.good),
       active: resultScope === "all" && quickPreset === "prioritize_ai",
@@ -1271,7 +1370,7 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Analisar",
+      label: "Restrições",
       count: statusCounts.analyze,
       countLabel: String(statusCounts.analyze),
       active: resultScope === "all" && quickPreset === "analyze_ai",
@@ -1281,13 +1380,23 @@ export function RadarOpportunitiesPanel() {
       }
     },
     {
-      label: "Risco",
+      label: "Fora perfil",
       count: statusCounts.risk,
       countLabel: String(statusCounts.risk),
       active: resultScope === "all" && quickPreset === "risk_ai",
       onClick: () => {
         setResultScope("all");
         setQuickPreset("risk_ai");
+      }
+    },
+    {
+      label: "Monitorar",
+      count: statusCounts.monitor,
+      countLabel: String(statusCounts.monitor),
+      active: resultScope === "all" && quickPreset === "monitor_ai",
+      onClick: () => {
+        setResultScope("all");
+        setQuickPreset("monitor_ai");
       }
     },
     {
@@ -1538,6 +1647,7 @@ export function RadarOpportunitiesPanel() {
                         isFavorite={isFavorite(item.numeroControlePncp)}
                         isRejected={isRejected(item.numeroControlePncp)}
                         isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
+                        userProfile={quickScoreProfile}
                         onToggleFavorite={() => toggleFavorite(item)}
                         onToggleRejected={() => toggleRejected(item)}
                         onStartAnalysis={() => handleImport(item)}
