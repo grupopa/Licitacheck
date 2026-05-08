@@ -364,6 +364,9 @@ const parsed = serverEnvSchema.safeParse({
   OPENAI_DOCUMENT_READER_RENDER_SCALE: projectPreferredEnv("OPENAI_DOCUMENT_READER_RENDER_SCALE"),
   OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: projectPreferredEnv("OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES"),
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: projectPreferredEnv("OPENAI_DOCUMENT_READER_MIN_CHARACTERS"),
+  AI_LAB_BASE_URL: projectPreferredEnv("AI_LAB_BASE_URL"),
+  AI_LAB_ADMIN_KEY: projectPreferredEnv("AI_LAB_ADMIN_KEY"),
+  AI_LAB_ENABLED: projectPreferredEnv("AI_LAB_ENABLED"),
   CHAT_AI_MAX_RETRIES: projectPreferredEnv("CHAT_AI_MAX_RETRIES"),
   CHAT_AI_RETRY_BACKOFF_MS: projectPreferredEnv("CHAT_AI_RETRY_BACKOFF_MS"),
   AI_ORCHESTRATION_CACHE_MAX_ENTRIES: projectPreferredEnv("AI_ORCHESTRATION_CACHE_MAX_ENTRIES"),
@@ -644,6 +647,20 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     if (env.AI_PROVIDER === "ollama" && isProduction && isLocalhostLikeUrl(env.OLLAMA_BASE_URL)) {
       issues.push(
         "OLLAMA_BASE_URL points to localhost in production. Use a reachable Ollama endpoint or disable AI."
+      );
+    }
+  }
+
+  if (env.AI_LAB_ENABLED) {
+    if (isBlank(env.AI_LAB_ADMIN_KEY)) {
+      issues.push(
+        "AI_LAB_ADMIN_KEY is required when AI_LAB_ENABLED=true to provision per-user AI Lab API keys."
+      );
+    }
+
+    if (isProduction && isLocalhostLikeUrl(env.AI_LAB_BASE_URL)) {
+      issues.push(
+        "AI_LAB_BASE_URL points to localhost in production. Use the public AI Lab service URL."
       );
     }
   }

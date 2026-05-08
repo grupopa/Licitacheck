@@ -299,11 +299,7 @@ function buildConfidenceReason(input: {
   missingInfo: string[];
 }) {
   if (input.confidence === "high") {
-    if (input.opportunity.analysisStatus === "ANALYZED") {
-      return "Metadados do PNCP e análise do edital estão disponíveis para esta leitura.";
-    }
-
-    return "Metadados principais do PNCP estão completos; exigências do edital ainda devem ser confirmadas.";
+    return "Metadados do PNCP e análise do edital estão disponíveis para esta leitura.";
   }
 
   if (input.confidence === "medium") {
@@ -378,7 +374,7 @@ function buildRedFlags(input: {
     add({ type: "srp", label: "SRP / Ata", severity: "medium", source: "pncp", sourceLabel: "Metadados PNCP" });
   }
 
-  if (/microempresa|empresa de pequeno porte|\bme\/epp\b|exclusiv[ao]|cota reservada/.test(text)) {
+  if (editalAnalyzed && /microempresa|empresa de pequeno porte|\bme\/epp\b|exclusiv[ao]|cota reservada/.test(text)) {
     add({ type: "me_epp", label: "ME/EPP ou cota reservada", severity: "medium", source: analysisSource, sourceLabel: sourceLabelForFlagSource(analysisSource) });
   }
 
@@ -420,8 +416,10 @@ function buildRedFlags(input: {
     }]
   ];
 
-  for (const [pattern, flag] of riskRules) {
-    if (pattern.test(text)) add(flag);
+  if (editalAnalyzed) {
+    for (const [pattern, flag] of riskRules) {
+      if (pattern.test(text)) add(flag);
+    }
   }
 
   if (input.opportunity.editalAvailable === false) {
@@ -436,7 +434,7 @@ function buildRedFlags(input: {
 
   return flags
     .sort((left, right) => severityRank(right.severity) - severityRank(left.severity))
-    .slice(0, 6);
+    .slice(0, 3);
 }
 
 function sourceLabelForFlagSource(source: OpportunityRedFlag["source"]) {
@@ -466,12 +464,15 @@ function buildCardTags(opportunity: OpportunityScoreInput) {
   const tags = new Set<string>();
 
   if (/registro de preco|registro de precos|\bsrp\b|ata de registro/.test(text)) tags.add("SRP / Ata");
-  if (/microempresa|empresa de pequeno porte|\bme\/epp\b|exclusiv[ao]|cota reservada/.test(text)) tags.add("ME/EPP");
-  if (/atestado|capacidade tecnica|qualificacao tecnica|comprovacao tecnica/.test(text)) tags.add("Exige atestado");
-  if (/certificacao|inmetro|anatel|iso|abnt/.test(text)) tags.add("Certificação específica");
-  if (/entrega imediata|prazo de entrega curto|24 horas|48 horas/.test(text)) tags.add("Entrega curta");
-  if (opportunity.analysisStatus === "ANALYZED") tags.add("Edital analisado");
-  else tags.add("Análise pendente");
+  if (opportunity.analysisStatus === "ANALYZED") {
+    if (/microempresa|empresa de pequeno porte|\bme\/epp\b|exclusiv[ao]|cota reservada/.test(text)) tags.add("ME/EPP");
+    if (/atestado|capacidade tecnica|qualificacao tecnica|comprovacao tecnica/.test(text)) tags.add("Exige atestado");
+    if (/certificacao|inmetro|anatel|iso|abnt/.test(text)) tags.add("Certificação específica");
+    if (/entrega imediata|prazo de entrega curto|24 horas|48 horas/.test(text)) tags.add("Entrega curta");
+    tags.add("Edital analisado");
+  } else {
+    tags.add("Edital pendente");
+  }
   if (opportunity.isWeakObjectTitle) tags.add("Dados incompletos");
 
   return Array.from(tags).slice(0, 4);

@@ -362,15 +362,6 @@ export type RadarOpportunityCardPresentation = {
   missingValidationTooltip: string;
 };
 
-const commercialTagRules: Array<{ label: string; pattern: RegExp }> = [
-  { label: "Exige atestado", pattern: /atestado|capacidade t[eé]cnica|qualifica[cç][aã]o t[eé]cnica|comprova[cç][aã]o t[eé]cnica/i },
-  { label: "Marca específica", pattern: /marca|modelo|fabricante|exclusiv[ao]|original|genu[ií]n[ao]|smartsheet|zoom|microsoft|autodesk|adobe/i },
-  { label: "Certificação específica", pattern: /certifica[cç][aã]o|inmetro|anatel|\biso\b|\babnt\b/i },
-  { label: "Entrega curta", pattern: /entrega imediata|prazo de entrega curto|24 horas|48 horas/i },
-  { label: "ME/EPP", pattern: /\bme\/epp\b|microempresa|empresa de pequeno porte|cota reservada|exclusiv[ao]/i },
-  { label: "SRP / Ata", pattern: /\bsrp\b|ata de registro|sistema de registro de pre[cç]os|registro de pre[cç]os/i }
-];
-
 export type NormalizedOpportunityObjectCategory =
   | "material_consumo"
   | "material_higiene"
@@ -1002,32 +993,6 @@ function resolveCommercialRisk(riskLevel: OpportunityRiskLevel) {
   return "alto";
 }
 
-function buildLegacyCommercialTags(input: {
-  item: RadarOpportunity;
-  riskLevel: "baixo" | "medio" | "alto";
-  deadlineShort: boolean;
-  deadlineClosed: boolean;
-}) {
-  const { item } = input;
-  const text = `${item.objectSummary} ${item.caseName} ${item.modality ?? ""} ${item.publicBiddingLabel ?? ""}`;
-  const tags = new Set<string>();
-
-  for (const rule of commercialTagRules) {
-    if (rule.pattern.test(text)) {
-      tags.add(rule.label);
-    }
-  }
-
-  if (input.deadlineClosed) tags.add("Prazo encerrado");
-  else if (input.deadlineShort) tags.add("Prazo crítico");
-
-  const ordered = Array.from(tags);
-  return {
-    visible: ordered.slice(0, 3),
-    hidden: ordered.slice(3)
-  };
-}
-
 function buildRadarOpportunityQuickScore(
   item: RadarOpportunity,
   objectDisplay: OpportunityObjectDisplay,
@@ -1073,8 +1038,12 @@ function buildRadarOpportunityQuickScore(
   );
 }
 
-function mergeCardTags(primary: string[], legacy: { visible: string[]; hidden: string[] }) {
-  const ordered = [...primary, ...legacy.visible, ...legacy.hidden];
+function buildCardTagsForDisplay(primary: string[], deadline: { isClosed: boolean; isShort: boolean }) {
+  const ordered = [
+    ...primary,
+    deadline.isClosed ? "Prazo encerrado" : null,
+    !deadline.isClosed && deadline.isShort ? "Prazo crítico" : null
+  ].filter((tag): tag is string => Boolean(tag));
   const unique: string[] = [];
   const seen = new Set<string>();
 
@@ -1086,8 +1055,8 @@ function mergeCardTags(primary: string[], legacy: { visible: string[]; hidden: s
   }
 
   return {
-    visible: unique.slice(0, 5),
-    hidden: unique.slice(5)
+    visible: unique.slice(0, 4),
+    hidden: unique.slice(4)
   };
 }
 
@@ -1189,13 +1158,7 @@ export function buildRadarOpportunityCardPresentation(
   const objectDisplay = buildOpportunityObjectDisplay(item);
   const quickScore = buildRadarOpportunityQuickScore(item, objectDisplay, userProfile);
   const scoreCard = buildOpportunityCardScorePresentation(quickScore);
-  const legacyTags = buildLegacyCommercialTags({
-    item,
-    riskLevel,
-    deadlineShort: deadline.isShort,
-    deadlineClosed: deadline.isClosed
-  });
-  const tags = mergeCardTags(quickScore.cardTags, legacyTags);
+  const tags = buildCardTagsForDisplay(quickScore.cardTags, deadline);
   const opportunityTypeLabel = resolveOpportunityTypeLabel(item);
   const sourceLabel = resolveSourceLabel(item);
 
