@@ -79,8 +79,12 @@ export default async function AnalysisDetailPage({ params }: Params) {
   const redFlagsCount = company?.redFlags.length ?? 0;
 
   const hasEdital = analysis.uploadedDocuments.some(
-    (d: { bucket: string; storagePath?: string | null }) =>
-      (d.bucket === "EDITAL" || d.bucket === "TERMO_REFERENCIA") && Boolean(d.storagePath)
+    (d: { bucket: string; category?: string; storagePath?: string | null }) =>
+      (d.bucket === "EDITAL" ||
+        d.bucket === "TERMO_REFERENCIA" ||
+        d.category === "EDITAL" ||
+        d.category === "TERMO_REFERENCIA") &&
+      Boolean(d.storagePath)
   );
   const hasConcorrenteDocuments = analysis.uploadedDocuments.some(
     (d: { bucket: string; storagePath?: string | null }) =>

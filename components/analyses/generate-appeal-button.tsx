@@ -27,6 +27,7 @@ export function GenerateAppealButton({
   const [result, setResult] = useState<{
     ok: boolean;
     decision?: string;
+    decisionLabel?: string;
     irregularidades?: number;
     hasMinuta?: boolean;
     error?: string;
@@ -54,6 +55,7 @@ export function GenerateAppealButton({
       setResult({
         ok: true,
         decision: data.decision,
+        decisionLabel: data.decisionLabel,
         irregularidades: data.irregularidades,
         hasMinuta: data.hasMinuta,
       });
@@ -107,11 +109,12 @@ export function GenerateAppealButton({
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p className="font-semibold">
-                  {result.decision === "RECORRER"
-                    ? "Recurso recomendado"
-                    : result.decision === "NAO_RECORRER"
-                      ? "Recurso não recomendado"
-                      : "Análise concluída"}
+                  {result.decisionLabel ??
+                    (result.decision === "RECURSO_VIAVEL"
+                      ? "Recurso viável"
+                      : result.decision === "RECURSO_IMPROVAVEL"
+                        ? "Recurso improvável"
+                        : "Consultar advogado")}
                 </p>
                 <p className="mt-0.5">
                   {result.irregularidades ?? 0} irregularidade(s) encontrada(s).
