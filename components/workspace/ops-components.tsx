@@ -177,9 +177,7 @@ export function ScoreBadge({
   if (normalizedScore == null) {
     return (
       <div className="subtle-card px-3 py-2">
-        <p className="panel-label">
-          {label}
-        </p>
+        <p className="panel-label">{label}</p>
         <p className="mt-2 text-sm font-semibold text-muted-foreground">
           Aguardando leitura
         </p>
@@ -197,12 +195,18 @@ export function ScoreBadge({
 
   return (
     <div className="subtle-card bg-card px-3 py-2">
-      <p className="panel-label">
-        {label}
-      </p>
-      <p className={cn("mt-2 text-sm font-semibold", toneClasses[tone])}>
-        {semanticLabel ?? "Leitura atualizada"}
-      </p>
+      <p className="panel-label">{label}</p>
+      <div className="mt-2 flex items-baseline gap-2">
+        <span className={cn("text-xl font-bold tabular-nums", toneClasses[tone])}>
+          {normalizedScore}
+        </span>
+        <span className="text-xs text-muted-foreground">/100</span>
+      </div>
+      {semanticLabel ? (
+        <p className={cn("mt-1 text-xs font-medium", toneClasses[tone])}>
+          {semanticLabel}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import {
   Banknote,
   Bell,
   Building2,
+  CalendarPlus,
   CircleAlert,
   Download,
   FilePlus2,
@@ -639,13 +640,23 @@ function OpportunityDecisionCard({
       <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 text-white">
         {buildBoardCardTitle(item)}
       </h3>
-      <p className="mt-2 line-clamp-1 text-xs text-slate-400">{item.agency}</p>
+      {item.procurementObject ? (
+        <p className="mt-1 line-clamp-2 text-xs leading-4 text-slate-400" title={item.procurementObject}>
+          {item.procurementObject}
+        </p>
+      ) : null}
+      <p className="mt-1 line-clamp-1 text-xs text-slate-500">{item.agency}</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
           <p className="text-slate-500">Valor estimado</p>
-          <p className="mt-1 font-semibold text-white">
-            {value ? formatCurrencyBRL(value) : "Em análise"}
+          <p className={cn("mt-1 font-semibold", value ? "text-white" : "text-slate-500")}>
+            {value ? formatCurrencyBRL(value) : item.isProcessing ? (
+              <span className="inline-flex items-center gap-1">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Em análise
+              </span>
+            ) : "Não informado"}
           </p>
         </div>
         <div>
@@ -668,7 +679,7 @@ function OpportunityDecisionCard({
                 : "bg-blue-500/15 text-blue-200"
           )}
         >
-          {urgency.tone === "danger" ? "Prazo crítico" : decision.verdict.replace("_", " ")}
+          {urgency.tone === "danger" ? "Prazo crítico" : decision.verdict.replaceAll("_", " ")}
         </span>
       </div>
 
@@ -860,6 +871,37 @@ function IntelligencePanel({
   onMove: (analysisId: string, targetStage: OpportunityPipelineStage) => void;
 }) {
   const [activeTab, setActiveTab] = useState<"resumo" | "inteligencia" | "concorrentes" | "documentos">("resumo");
+  const [agendaLoading, setAgendaLoading] = useState(false);
+  const [agendaAdded, setAgendaAdded] = useState(false);
+  const [agendaError, setAgendaError] = useState<string | null>(null);
+
+  // Reset agenda state when selected item changes
+  useEffect(() => {
+    setAgendaAdded(false);
+    setAgendaError(null);
+  }, [selectedItem?.id]);
+
+  const handleAddToAgenda = async () => {
+    if (!selectedItem || agendaLoading || agendaAdded) return;
+    setAgendaLoading(true);
+    setAgendaError(null);
+    try {
+      const response = await fetch("/api/agenda", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ opportunityId: selectedItem.id, createdFrom: "dashboard" })
+      });
+      if (!response.ok) {
+        const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Falha ao adicionar na agenda.");
+      }
+      setAgendaAdded(true);
+    } catch (err) {
+      setAgendaError(err instanceof Error ? err.message : "Falha ao adicionar na agenda.");
+    } finally {
+      setAgendaLoading(false);
+    }
+  };
 
   if (!selectedItem) {
     return (
@@ -1106,6 +1148,27 @@ function IntelligencePanel({
                 Criar proposta
               </Button>
             </div>
+            <Button
+              type="button"
+              disabled={agendaLoading || agendaAdded}
+              onClick={handleAddToAgenda}
+              className={cn(
+                "h-10 w-full gap-2 rounded-xl text-sm font-semibold transition-colors",
+                agendaAdded
+                  ? "border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
+                  : "border border-violet-400/30 bg-violet-500/10 text-violet-200 hover:bg-violet-500/20"
+              )}
+            >
+              {agendaLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <CalendarPlus className="h-4 w-4" />
+              )}
+              {agendaAdded ? "Adicionado à agenda" : "Adicionar à agenda"}
+            </Button>
+            {agendaError ? (
+              <p className="text-xs text-rose-300">{agendaError}</p>
+            ) : null}
             <Button
               type="button"
               variant="outline"

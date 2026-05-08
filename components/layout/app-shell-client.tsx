@@ -218,10 +218,11 @@ export function AppShellClient({
     !isMobileViewport && (sidebarCollapsed || isCompactDesktopViewport);
 
   return (
-    <div className={isDark ? "min-h-screen bg-background text-foreground" : "min-h-screen bg-background text-foreground"}>
+    <div className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
         <AppSidebar
           isAdmin={user.isAdmin}
+          userName={user.name}
           planName={user.planName}
           planKey={user.planKey}
           theme={theme}

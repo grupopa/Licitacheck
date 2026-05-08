@@ -46,9 +46,9 @@ export default async function ReportsPage() {
     return (
       <WorkspacePage>
         <WorkspaceHeader
-          eyebrow="Relatorios"
-          title="Relatorios executivos"
-          description="Leituras consolidadas para compartilhamento e tomada de decisao."
+          eyebrow="Relatórios"
+          title="Relatórios executivos"
+          description="Leituras consolidadas para compartilhamento e tomada de decisão."
           actions={
             <Button asChild>
               <Link href="/pricing">Fazer upgrade</Link>
@@ -57,8 +57,8 @@ export default async function ReportsPage() {
         />
 
         <SectionCard
-          title="Modulo bloqueado no plano atual"
-          subtitle={`Disponivel a partir do plano ${reportsRequirement.requiredPlanLabel}.`}
+          title="Módulo bloqueado no plano atual"
+          subtitle={`Disponível a partir do plano ${reportsRequirement.requiredPlanLabel}.`}
         >
           <div className="subtle-card border-dashed px-5 py-5">
             <div className="flex items-start gap-3">
@@ -67,10 +67,10 @@ export default async function ReportsPage() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-foreground">
-                  Relatorios executivos indisponiveis no plano atual
+                  Relatórios executivos indisponíveis no plano atual
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Faca upgrade para liberar historico consolidado de relatorios e acesso de impressao
+                  Faça upgrade para liberar histórico consolidado de relatórios e acesso de impressão
                   operacional.
                 </p>
                 <Button asChild size="sm" className="mt-3">
@@ -91,34 +91,34 @@ export default async function ReportsPage() {
   return (
     <WorkspacePage>
       <WorkspaceHeader
-        eyebrow="Relatorios"
-        title="Relatorios executivos"
-        description="Biblioteca enxuta para abrir relatorios consolidados sem excesso de contexto repetido."
+        eyebrow="Relatórios"
+        title="Relatórios executivos"
+        description="Biblioteca enxuta para abrir relatórios consolidados sem excesso de contexto repetido."
         actions={
           <Button asChild>
             <Link href="/opportunities/new" className="gap-2">
               <Plus className="h-4 w-4" />
-              Nova licitacao
+              Nova licitação
             </Link>
           </Button>
         }
       />
 
       <div className="grid gap-4 md:grid-cols-3">
-        <MetricCard label="Total de relatorios" value={String(totalReports)} hint="Base consolidada" />
+        <MetricCard label="Total de relatórios" value={String(totalReports)} hint="Base consolidada" />
         <MetricCard
           label="Risco alto"
           value={String(highRiskReports)}
-          hint="Demandam revisao prioritaria"
+          hint="Demandam revisão prioritária"
           tone={highRiskReports > 0 ? "danger" : "neutral"}
         />
         <MetricCard
-          label="Licitacoes"
+          label="Licitações"
           value={String(opportunityReports)}
           hint={
             canAccessCompetitor
-              ? "Relatorios ligados a decisao de participacao"
-              : "Relatorios ligados a licitacoes"
+              ? "Relatórios ligados a decisão de participação"
+              : "Relatórios ligados a licitações"
           }
           tone="info"
         />
@@ -126,13 +126,13 @@ export default async function ReportsPage() {
 
       <SectionCard
         title="Resultados consolidados"
-        subtitle="Lista executiva de relatorios para consulta e exportacao."
+        subtitle="Lista executiva de relatórios para consulta e exportação."
       >
         {reports.length === 0 ? (
           <EmptyState
             icon={FileText}
-            title="Nenhum relatorio encontrado"
-            description="Assim que uma analise for concluida, o relatorio aparecera aqui."
+            title="Nenhum relatório encontrado"
+            description="Assim que uma análise for concluída, o relatório aparecerá aqui."
           />
         ) : (
           <div className="space-y-3">
@@ -175,14 +175,11 @@ function ReportCard({ report }: { report: ReportItem }) {
             Gerado em {report.generatedAt ? formatDateTime(report.generatedAt) : "Pendente"}
           </p>
           <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
-            Abrir relatorio
+            Abrir relatório
             <ArrowRight className="h-4 w-4" />
           </span>
           {report.analysis.overallRisk === "HIGH" ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#FECACA] bg-[#FEF2F2] px-2.5 py-1 text-xs font-semibold text-[#991B1B]">
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Revisar riscos
-            </span>
+            <StatusBadge status="HIGH" />
           ) : null}
         </div>
       </div>

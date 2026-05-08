@@ -436,7 +436,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
-            {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} /> : null}
+            {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} onMessage={setMessage} /> : null}
             {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} onMessage={setMessage} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
@@ -489,7 +489,7 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
   );
 }
 
-function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, onSave }: { profile: Profile; saving: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onSave: () => void }) {
+function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, onSave, onMessage }: { profile: Profile; saving: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onSave: () => void; onMessage: (message: string | null) => void }) {
   const setField = (field: keyof Profile, value: string) => onChange({ ...profile, [field]: value });
   return (
     <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
@@ -506,6 +506,12 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(event) => {
         const file = event.target.files?.[0];
         if (!file) return;
+        const maxSizeBytes = 2 * 1024 * 1024; // 2 MB
+        if (file.size > maxSizeBytes) {
+          onMessage("A imagem do logo deve ter no máximo 2 MB.");
+          event.target.value = "";
+          return;
+        }
         const reader = new FileReader();
         reader.onload = () => onLogoUpload(String(reader.result ?? ""));
         reader.readAsDataURL(file);
@@ -564,10 +570,6 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
               Usar itens do PNCP
             </Button>
           ) : null}
-          <Button type="button" onClick={() => onMessage("Não foi possível identificar uma tabela de itens nos anexos. Os itens do PNCP ou preenchidos manualmente foram mantidos.")} className="rounded-xl border border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
-            <Upload className="mr-2 h-4 w-4" />
-            Tentar importar itens dos anexos
-          </Button>
           <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
             <Plus className="mr-2 h-4 w-4" />
             Adicionar item

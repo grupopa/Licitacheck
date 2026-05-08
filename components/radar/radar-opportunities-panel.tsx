@@ -22,6 +22,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
@@ -178,7 +179,7 @@ export function RadarOpportunitiesPanel() {
   const [analysisPipelineState, setAnalysisPipelineState] = useState<
     Record<string, AnalysisPipelineState>
   >({});
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
   const [importExperience, setImportExperience] = useState<{
     control: string;
     title: string;
@@ -616,7 +617,7 @@ export function RadarOpportunitiesPanel() {
       uf: uf.trim().toUpperCase(),
       city: city.trim(),
       modality: modality.trim(),
-      daysBack: daysBack.trim() || String(RADAR_DEFAULT_DAYS_BACK),
+      daysBack: String(preferences.daysBack || RADAR_DEFAULT_DAYS_BACK),
       codigoModoDisputa: codigoModoDisputa.trim(),
       cnpj: cnpj.trim(),
       codigoUnidadeAdministrativa: codigoUnidadeAdministrativa.trim(),
@@ -800,7 +801,7 @@ export function RadarOpportunitiesPanel() {
 
         if (!result.ok) {
           const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-          setError(payload?.error ?? "Falha ao carregar licitacoes do Radar.");
+          setError(payload?.error ?? "Falha ao carregar licitações do Radar.");
           setAiSearchSummary(null);
           setAiSearchSignals([]);
           return;
@@ -819,11 +820,11 @@ export function RadarOpportunitiesPanel() {
           const aiFeedback = summarizeRadarAiFeedback(cachedResponse.response.ai);
           setAiSearchSummary(aiFeedback.summary);
           setAiSearchSignals(aiFeedback.signals);
-          setNotice("Mostrando resultado salvo localmente enquanto a base oficial nao responde.");
+          setNotice("Mostrando resultado salvo localmente enquanto a base oficial não responde.");
           return;
         }
 
-        setError("Falha de comunicacao ao buscar licitacoes na base oficial.");
+        setError("Falha de comunicação ao buscar licitações na base oficial.");
         setAiSearchSummary(null);
         setAiSearchSignals([]);
       }
@@ -1039,7 +1040,7 @@ export function RadarOpportunitiesPanel() {
 
   function applyPreferencesSearch() {
     if (!preferencesLoaded) {
-      setNotice("Carregando preferencias salvas...");
+      setNotice("Carregando preferências salvas...");
       return;
     }
 
@@ -1068,7 +1069,7 @@ export function RadarOpportunitiesPanel() {
     };
 
     if (!trimmedCnpj) {
-      setMagicError("Informe um CNPJ para gerar preferencias por CNAE.");
+      setMagicError("Informe um CNPJ para gerar preferências por CNAE.");
       return;
     }
 
@@ -1102,7 +1103,7 @@ export function RadarOpportunitiesPanel() {
 
         const payload = (await result.json().catch(() => null)) as RadarMagicResponse | null;
         if (!result.ok) {
-          setMagicError(payload?.error ?? "Falha ao gerar preferencias por CNPJ.");
+          setMagicError(payload?.error ?? "Falha ao gerar preferências por CNPJ.");
           return;
         }
 
@@ -1145,16 +1146,13 @@ export function RadarOpportunitiesPanel() {
         setBootstrapSearchCompleted(true);
         options?.onSuccess?.();
       } catch {
-        setMagicError("Falha de comunicacao ao aplicar preferencias por CNPJ.");
+        setMagicError("Falha de comunicação ao aplicar preferências por CNPJ.");
       }
     });
   }
 
   function showToast(message: string) {
-    setToastMessage(message);
-    window.setTimeout(() => {
-      setToastMessage((current) => (current === message ? null : current));
-    }, 2600);
+    toast.success(message);
   }
 
   function handleImport(item: RadarOpportunity, options?: { reanalyze?: boolean }) {
@@ -1231,7 +1229,7 @@ export function RadarOpportunitiesPanel() {
         }, 900);
         router.refresh();
       } catch {
-        const message = "Falha de comunicacao ao enviar edital para analise.";
+        const message = "Falha de comunicação ao enviar edital para análise.";
         setImportError(message);
         showToast(message);
         setImportExperience((current) =>
@@ -1289,7 +1287,7 @@ export function RadarOpportunitiesPanel() {
     "Validando CNPJ",
     "Buscando dados da empresa",
     "Lendo CNAEs e gerando palavras-chave",
-    "Salvando preferencias automaticamente"
+    "Salvando preferências automaticamente"
   ];
   const visibleResultScopeTabs = showAdvancedControls
     ? resultScopeTabs
@@ -1651,7 +1649,6 @@ export function RadarOpportunitiesPanel() {
                         onToggleFavorite={() => toggleFavorite(item)}
                         onToggleRejected={() => toggleRejected(item)}
                         onStartAnalysis={() => handleImport(item)}
-                        onReanalyze={() => handleImport(item, { reanalyze: true })}
                       />
                     );
                   })}
@@ -1691,7 +1688,7 @@ export const filterMenu: Array<{
   { key: "modalidade", label: "Por Modalidade", icon: Building2 },
   { key: "top50", label: "Top 50", icon: ListOrdered },
   { key: "favoritos", label: "Favoritos", icon: Star },
-  { key: "preferencias", label: "Minhas preferencias", icon: SlidersHorizontal }
+  { key: "preferencias", label: "Minhas preferências", icon: SlidersHorizontal }
 ];
 
 export const opportunityCardRenderStyle: CSSProperties = {

@@ -37,9 +37,9 @@ const toolCards: ToolCard[] = [
     id: "habilitacao",
     featureKey: "QUALIFICATION_CENTER",
     icon: FileCheck2,
-    title: "Centro de Certidoes e Habilitacao",
+    title: "Centro de Certidões e Habilitação",
     description:
-      "Controle validade documental, organize certidoes e deixe a habilitacao pronta para o edital.",
+      "Controle validade documental, organize certidões e deixe a habilitação pronta para o edital.",
     href: "/ferramentas/habilitacao",
     category: "essential"
   },
@@ -47,9 +47,9 @@ const toolCards: ToolCard[] = [
     id: "homologados",
     featureKey: "HOMOLOGATED_SEARCH",
     icon: Search,
-    title: "Busca de Precos Praticados e Atas",
+    title: "Busca de Preços Praticados e Atas",
     description:
-      "Consulte base oficial para defender preco, entender mercado e comparar fornecedores.",
+      "Consulte base oficial para defender preço, entender mercado e comparar fornecedores.",
     href: "/ferramentas/homologados",
     category: "essential"
   },
@@ -57,9 +57,9 @@ const toolCards: ToolCard[] = [
     id: "precificacao",
     featureKey: "PRICING_AUTOMATION",
     icon: Calculator,
-    title: "Precificacao Automatica",
+    title: "Precificação Automática",
     description:
-      "Monte preco sugerido com custo, margem, impostos e leitura comercial mais segura.",
+      "Monte preço sugerido com custo, margem, impostos e leitura comercial mais segura.",
     href: "/ferramentas/precificacao",
     category: "essential"
   },
@@ -69,7 +69,7 @@ const toolCards: ToolCard[] = [
     icon: ClipboardList,
     title: "Editor de Propostas",
     description:
-      "Edite campos, itens, condicoes comerciais e texto final da proposta por licitacao.",
+      "Edite campos, itens, condições comerciais e texto final da proposta por licitação.",
     href: "/ferramentas/propostas",
     category: "essential"
   },
@@ -77,9 +77,9 @@ const toolCards: ToolCard[] = [
     id: "lances",
     featureKey: "BID_AUTOMATION",
     icon: Bot,
-    title: "Maquina de Lance",
+    title: "Máquina de Lance",
     description:
-      "Configure guardrails, simule estrategia e acompanhe a execucao do robo de lances.",
+      "Configure guardrails, simule estratégia e acompanhe a execução do robô de lances.",
     href: "/opportunities/bidding",
     category: "execution"
   },
@@ -89,7 +89,7 @@ const toolCards: ToolCard[] = [
     icon: Waves,
     title: "Monitoramento do Chat do Pregoeiro",
     description:
-      "Acompanhe eventos relevantes da sessao e sinais operacionais em tempo real.",
+      "Acompanhe eventos relevantes da sessão e sinais operacionais em tempo real.",
     href: "/monitoring",
     category: "execution"
   }
@@ -106,7 +106,7 @@ export default async function FerramentasPage() {
     <WorkspacePage>
       <SectionCard
         title="Ferramentas essenciais"
-        subtitle="Tudo o que ajuda a decidir, montar proposta e proteger habilitacao."
+        subtitle="Tudo o que ajuda a decidir, montar proposta e proteger habilitação."
       >
         <div className="grid gap-3 xl:grid-cols-2">
           {essentialCards.map((tool) => (
@@ -116,8 +116,8 @@ export default async function FerramentasPage() {
       </SectionCard>
 
       <SectionCard
-        title="Execucao em disputa"
-        subtitle="Modulos para a fase operacional da sessao, com foco em tempo real."
+        title="Execução em disputa"
+        subtitle="Módulos para a fase operacional da sessão, com foco em tempo real."
       >
         <div className="grid gap-3 xl:grid-cols-2">
           {executionCards.map((tool) => (
@@ -168,7 +168,7 @@ function ToolIndexCard({
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-            {isLocked ? "Ver planos" : "Abrir modulo"}
+            {isLocked ? "Ver planos" : "Abrir módulo"}
           </p>
         </div>
       </div>

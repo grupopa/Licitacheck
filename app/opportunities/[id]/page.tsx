@@ -82,9 +82,15 @@ export default async function OpportunityDetailPage({ params }: Params) {
           procurementObject: opportunity?.procurementObject,
           agency: analysis.agency
         })}
-        description={`${analysis.agency} | Licitação: ${analysis.publicBiddingLabel ?? analysis.editalNumber} | Sessão ${displaySessionDate}`}
+        description={[
+          analysis.agency,
+          analysis.publicBiddingLabel ?? analysis.editalNumber
+            ? `Licitação: ${analysis.publicBiddingLabel ?? analysis.editalNumber}`
+            : null,
+          displaySessionDate ? `Sessão ${displaySessionDate}` : null
+        ].filter(Boolean).join(" | ")}
         actions={
-          <Button asChild variant="outline" className="border-[#E5E7EB]">
+          <Button asChild variant="outline" className="border-border">
             <Link href="/opportunities" className="gap-2">
               <ArrowLeft className="h-4 w-4" />
               Voltar

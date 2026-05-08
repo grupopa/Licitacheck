@@ -256,40 +256,40 @@ export const SEARCH_STATE_STORAGE_KEY = "licitacheck-radar-search-state";
 export const SEARCH_RESPONSE_STORAGE_KEY = "licitacheck-radar-search-response";
 
 export const radarModalityOptions = [
-  "Pregao Eletronico",
-  "Pregao Presencial",
-  "Concorrencia",
+  "Pregão Eletrônico",
+  "Pregão Presencial",
+  "Concorrência",
   "Dispensa",
   "Inexigibilidade",
   "Credenciamento",
-  "Manifestacao de Interesse",
-  "Pre-qualificacao",
-  "Leilao Eletronico",
-  "Leilao Presencial",
-  "Leilao",
+  "Manifestação de Interesse",
+  "Pré-qualificação",
+  "Leilão Eletrônico",
+  "Leilão Presencial",
+  "Leilão",
   "Concurso",
-  "Dialogo Competitivo"
+  "Diálogo Competitivo"
 ];
 
 export const radarSortOptions: Array<{ value: RadarSortOption; label: string }> = [
-  { value: "relevance", label: "Relevancia da busca" },
+  { value: "relevance", label: "Relevância da busca" },
   { value: "decision_confidence", label: "Maior confiança da recomendação" },
   { value: "profile_fit", label: "Maior compatibilidade com meu perfil" },
   { value: "recent", label: "Mais recente primeiro" },
   { value: "oldest", label: "Mais antiga primeiro" },
-  { value: "nearest", label: "Mais proximas da minha base" },
-  { value: "opening_soon", label: "Abertura mais proxima" },
+  { value: "nearest", label: "Mais próximas da minha base" },
+  { value: "opening_soon", label: "Abertura mais próxima" },
   { value: "opening_late", label: "Abertura mais distante" },
   { value: "highest_value", label: "Maior valor" },
   { value: "lowest_value", label: "Menor valor" },
-  { value: "agency_az", label: "Orgao (A-Z)" }
+  { value: "agency_az", label: "Órgão (A-Z)" }
 ];
 
 export const importExperienceSteps: Array<{
   stage: Exclude<ImportExperienceStage, "error" | "success">;
   label: string;
 }> = [
-  { stage: "importing", label: "Enviando edital para a fila de analise" }
+  { stage: "importing", label: "Enviando edital para a fila de análise" }
 ];
 
 export const defaultRadarState: RadarSearchResponse = {

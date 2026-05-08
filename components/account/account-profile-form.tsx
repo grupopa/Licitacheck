@@ -65,6 +65,7 @@ export function AccountProfileForm({
     message: string;
   } | null>(null);
   const [isSendingDigestNow, setIsSendingDigestNow] = useState(false);
+  const [isSendingDailyDigestNow, setIsSendingDailyDigestNow] = useState(false);
   const [digestRetryAfterSeconds, setDigestRetryAfterSeconds] = useState(0);
 
   const form = useForm<FormValues>({
@@ -135,7 +136,7 @@ export function AccountProfileForm({
         if (!response.ok) {
           setSubmissionState({
             tone: "error",
-            message: payload?.error ?? "Nao foi possivel atualizar seus dados."
+            message: payload?.error ?? "Não foi possível atualizar seus dados."
           });
           return;
         }
@@ -154,7 +155,9 @@ export function AccountProfileForm({
         form.reset(nextValues);
 
         if (payload?.requiresEmailVerification && payload.redirectTo) {
-          window.location.href = payload.redirectTo;
+          // Validar que é um path relativo antes de navegar
+          const safePath = payload.redirectTo.startsWith("/") ? payload.redirectTo : "/dashboard";
+          window.location.href = safePath;
           return;
         }
 
@@ -167,7 +170,7 @@ export function AccountProfileForm({
       } catch {
         setSubmissionState({
           tone: "error",
-          message: "Falha de comunicacao ao salvar a conta."
+        message: "Falha de comunicação ao salvar a conta."
         });
       }
     });
@@ -175,7 +178,11 @@ export function AccountProfileForm({
 
   async function sendDigestNow(mode: "daily" | "weekly" = "weekly") {
     setDigestDispatchState(null);
-    setIsSendingDigestNow(true);
+    if (mode === "daily") {
+      setIsSendingDailyDigestNow(true);
+    } else {
+      setIsSendingDigestNow(true);
+    }
 
     try {
       const response = await fetch(`/api/account/digest?mode=${mode}`, {
@@ -251,8 +258,8 @@ export function AccountProfileForm({
         setDigestDispatchState({
           tone: "success",
           message:
-            itemCount != null
-              ? `Digest enviado com ${itemCount} licitacao(oes).`
+              itemCount != null
+              ? `Digest enviado com ${itemCount} licitação(ões).`
               : "Digest enviado com sucesso."
         });
       }
@@ -265,7 +272,11 @@ export function AccountProfileForm({
         message: "Falha de comunicação ao enviar digest agora."
       });
     } finally {
-      setIsSendingDigestNow(false);
+      if (mode === "daily") {
+        setIsSendingDailyDigestNow(false);
+      } else {
+        setIsSendingDigestNow(false);
+      }
     }
   }
 
@@ -274,15 +285,15 @@ export function AccountProfileForm({
       <section className="space-y-4">
         <div>
           <p className="panel-label">Acesso</p>
-          <h3 className="mt-2 text-xl font-semibold">Identificacao do usuario</h3>
+          <h3 className="mt-2 text-xl font-semibold">Identificação do usuário</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Mantenha os dados do responsavel atualizados para login, contato operacional e
-            comunicacao com sua equipe.
+            Mantenha os dados do responsável atualizados para login, contato operacional e
+            comunicação com sua equipe.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Nome" error={form.formState.errors.name?.message}>
-            <Input placeholder="Responsavel pela conta" {...form.register("name")} />
+            <Input placeholder="Responsável pela conta" {...form.register("name")} />
           </Field>
           <Field label="E-mail de acesso" error={form.formState.errors.email?.message}>
             <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
@@ -323,15 +334,15 @@ export function AccountProfileForm({
             label="Documento de faturamento"
             error={form.formState.errors.billingDocument?.message}
           >
-            <Input placeholder="CNPJ ou CPF para cobranca" {...form.register("billingDocument")} />
+            <Input placeholder="CNPJ ou CPF para cobrança" {...form.register("billingDocument")} />
           </Field>
           <Field
-            label="Observacoes de faturamento"
+            label="Observações de faturamento"
             error={form.formState.errors.billingAddress?.message}
             className="md:col-span-2"
           >
             <Textarea
-              placeholder="Endereco, centro de custo ou contato financeiro."
+              placeholder="Endereço, centro de custo ou contato financeiro."
               {...form.register("billingAddress")}
             />
           </Field>
@@ -343,7 +354,7 @@ export function AccountProfileForm({
           <p className="panel-label">Radar inteligente</p>
           <h3 className="mt-2 text-xl font-semibold">CNPJ e digest semanal</h3>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Informe o CNPJ para sincronizar CNAE e gerar recomendacoes semanais por e-mail.
+            Informe o CNPJ para sincronizar CNAE e gerar recomendações semanais por e-mail.
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
@@ -361,8 +372,8 @@ export function AccountProfileForm({
                 <Textarea
                   placeholder={
                     canEditAdditionalCnpjs
-                      ? "Opcional. Um CNPJ por linha ou separado por virgula."
-                      : "Disponivel quando houver CNPJ principal e limite no plano."
+                      ? "Opcional. Um CNPJ por linha ou separado por vírgula."
+                      : "Disponível quando houver CNPJ principal e limite no plano."
                   }
                   rows={3}
                   disabled={!canEditAdditionalCnpjs}
@@ -377,7 +388,7 @@ export function AccountProfileForm({
                     const tokens = splitCnpjListTokens(nextValue);
                     if (tokens.length > maxAdditionalCnpjs) {
                       setCnpjLimitFeedback(
-                        `Seu plano permite ate ${maxAdditionalCnpjs} CNPJ adicional.`
+                        `Seu plano permite até ${maxAdditionalCnpjs} CNPJ adicional.`
                       );
                       field.onChange(tokens.slice(0, maxAdditionalCnpjs).join("\n"));
                       return;
@@ -411,8 +422,8 @@ export function AccountProfileForm({
           </Field>
         </div>
         <p className="text-sm leading-6 text-muted-foreground">
-          Plano atual: {planName}. Este plano permite ate {planLinkedCnpjLimit} CNPJ(s) por conta.
-          Para mais de 2 CNPJs, solicite validacao com o time comercial.
+          Plano atual: {planName}. Este plano permite até {planLinkedCnpjLimit} CNPJ(s) por conta.
+          Para mais de 2 CNPJs, solicite validação com o time comercial.
         </p>
         <div className="subtle-card px-4 py-3">
           <label className="flex cursor-pointer items-start gap-3">
@@ -422,7 +433,7 @@ export function AccountProfileForm({
               {...form.register("opportunityDigestEnabled")}
             />
             <span className="text-sm leading-6 text-foreground">
-              Ativar lembretes diarios e agenda semanal de licitacoes alinhadas ao perfil do CNPJ.
+              Ativar lembretes diários e agenda semanal de licitações alinhadas ao perfil do CNPJ.
             </span>
           </label>
         </div>
@@ -447,13 +458,11 @@ export function AccountProfileForm({
           <Button
             type="button"
             variant="outline"
-            disabled={isPending || isSendingDigestNow || !digestEnabled || digestDispatchBlocked}
-            onClick={() => {
-              void sendDigestNow("weekly");
-            }}
+            disabled={isPending || isSendingDigestNow || isSendingDailyDigestNow || !digestEnabled || digestDispatchBlocked}
+            onClick={() => { void sendDigestNow("weekly"); }}
           >
             {isSendingDigestNow
-              ? "Enviando digest..."
+              ? "Enviando semanal..."
               : digestDispatchBlocked
                 ? `Aguarde ${digestRetryAfterSeconds}s`
                 : "Enviar digest semanal agora"}
@@ -461,13 +470,11 @@ export function AccountProfileForm({
           <Button
             type="button"
             variant="outline"
-            disabled={isPending || isSendingDigestNow || !dailyDigestEnabled || digestDispatchBlocked}
-            onClick={() => {
-              void sendDigestNow("daily");
-            }}
+            disabled={isPending || isSendingDigestNow || isSendingDailyDigestNow || !dailyDigestEnabled || digestDispatchBlocked}
+            onClick={() => { void sendDigestNow("daily"); }}
           >
-            {isSendingDigestNow
-              ? "Enviando digest..."
+            {isSendingDailyDigestNow
+              ? "Enviando diário..."
               : digestDispatchBlocked
                 ? `Aguarde ${digestRetryAfterSeconds}s`
                 : "Enviar digest diário agora"}

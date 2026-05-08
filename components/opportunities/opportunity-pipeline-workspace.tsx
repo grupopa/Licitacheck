@@ -93,7 +93,13 @@ function compareExecutiveItems(left: OpportunityPipelineBoardItem, right: Opport
     return riskDelta;
   }
 
-  const dateDelta = new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
+  const leftTime = new Date(left.sessionDate).getTime();
+  const rightTime = new Date(right.sessionDate).getTime();
+  // Guard NaN — datas inválidas vão para o final
+  if (Number.isNaN(leftTime) && Number.isNaN(rightTime)) return 0;
+  if (Number.isNaN(leftTime)) return 1;
+  if (Number.isNaN(rightTime)) return -1;
+  const dateDelta = leftTime - rightTime;
   if (dateDelta !== 0) {
     return dateDelta;
   }

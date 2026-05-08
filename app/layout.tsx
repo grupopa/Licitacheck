@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
+import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
 
@@ -63,6 +64,7 @@ export default function RootLayout({
       <body className={inter.variable}>
         <AppShell>{children}</AppShell>
         <CookieConsentBanner />
+        <Toaster richColors position="bottom-right" />
       </body>
     </html>
   );

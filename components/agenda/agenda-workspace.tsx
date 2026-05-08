@@ -3,9 +3,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Route } from "next";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, Check, ExternalLink, Loader2, Plus, X, Clock, PauseCircle } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  FileSearch,
+  Loader2,
+  PauseCircle,
+  Plus,
+  Clock,
+  X
+} from "lucide-react";
+
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 type AgendaStatus =
   | "PLANNED"
@@ -34,7 +49,8 @@ type AgendaItem = {
 
 type AgendaView = "today" | "week" | "two_weeks" | "month" | "all";
 
-const weekDays = ["Segunda", "Terca", "Quarta", "Quinta", "Sexta"];
+const weekDays = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+
 const agendaViews: Array<{ key: AgendaView; label: string }> = [
   { key: "today", label: "Hoje" },
   { key: "week", label: "Semana" },
@@ -47,7 +63,9 @@ export function AgendaWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [items, setItems] = useState<AgendaItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [agendaView, setAgendaView] = useState<AgendaView>("week");
+  const [weekOffset, setWeekOffset] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const addControl = searchParams.get("add")?.trim();
@@ -56,9 +74,13 @@ export function AgendaWorkspace() {
     () => addManyParam.split(",").map((item) => item.trim()).filter(Boolean),
     [addManyParam]
   );
-  const agendaWindow = useMemo(() => buildAgendaWindow(agendaView), [agendaView]);
+  const agendaWindow = useMemo(
+    () => buildAgendaWindow(agendaView, weekOffset),
+    [agendaView, weekOffset]
+  );
 
   const loadAgenda = useCallback(async () => {
+    setLoading(true);
     const params = new URLSearchParams({
       start: agendaWindow.start.toISOString(),
       end: agendaWindow.end.toISOString()
@@ -70,20 +92,18 @@ export function AgendaWorkspace() {
     const payload = (await response.json().catch(() => null)) as { items?: AgendaItem[]; error?: string } | null;
     if (!response.ok) {
       setMessage(payload?.error ?? "Falha ao carregar agenda.");
-      return;
+    } else {
+      setItems(payload?.items ?? []);
     }
-    setItems(payload?.items ?? []);
+    setLoading(false);
   }, [agendaWindow.end, agendaWindow.start]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadAgenda();
   }, [loadAgenda]);
 
   useEffect(() => {
-    if (!addControl && addManyControls.length === 0) {
-      return;
-    }
+    if (!addControl && addManyControls.length === 0) return;
 
     startTransition(async () => {
       const controls = addControl ? [addControl] : addManyControls;
@@ -93,9 +113,7 @@ export function AgendaWorkspace() {
         const response = await fetch("/api/agenda", {
           method: "POST",
           credentials: "include",
-          headers: {
-            "Content-Type": "application/json"
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             opportunityId,
             createdFrom: addControl ? "link" : "weekly-email"
@@ -114,6 +132,11 @@ export function AgendaWorkspace() {
     });
   }, [addControl, addManyControls, loadAgenda, router]);
 
+  // Reset week offset when switching views
+  useEffect(() => {
+    setWeekOffset(0);
+  }, [agendaView]);
+
   const grouped = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
     for (const item of items) {
@@ -125,20 +148,11 @@ export function AgendaWorkspace() {
 
   const boardColumns = useMemo(() => {
     if (agendaView === "today") {
-      return [
-        {
-          key: getDateKey(agendaWindow.start.toISOString()),
-          label: "Hoje"
-        }
-      ];
+      return [{ key: getDateKey(agendaWindow.start.toISOString()), label: "Hoje" }];
     }
-
     return weekDays.map((label, index) => {
       const date = addDays(agendaWindow.start, index);
-      return {
-        key: getDateKey(date.toISOString()),
-        label
-      };
+      return { key: getDateKey(date.toISOString()), label };
     });
   }, [agendaView, agendaWindow.start]);
 
@@ -152,86 +166,201 @@ export function AgendaWorkspace() {
 
   const isBoardView = agendaView === "today" || agendaView === "week";
 
+  // Contadores para o resumo
+  const todayKey = getDateKey(new Date().toISOString());
+  const todayCount = grouped.get(todayKey)?.length ?? 0;
+  const pendingProposal = items.filter((i) => i.status === "PROPOSAL" || i.status === "ANALYZING").length;
+  const doneCount = items.filter((i) => i.status === "DONE").length;
+
   async function setStatus(item: AgendaItem, status: AgendaStatus) {
     setItems((current) =>
       current.map((entry) => (entry.id === item.id ? { ...entry, status } : entry))
     );
-    await fetch("/api/agenda", {
+    const res = await fetch("/api/agenda", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, status })
     });
+    if (res.ok) {
+      const label = formatStatus(status);
+      if (status === "DONE") toast.success(`Concluído: ${item.title.slice(0, 48)}`);
+      else if (status === "DISMISSED") toast.info("Oportunidade descartada da agenda.");
+      else if (status === "SUSPENDED") toast.warning("Oportunidade suspensa.");
+      else toast.success(`Status atualizado para "${label}".`);
+    } else {
+      toast.error("Falha ao atualizar status. Tente novamente.");
+      setItems((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, status: item.status } : entry))
+      );
+    }
   }
 
   async function postponeItem(item: AgendaItem, newDate: Date) {
     const eventDate = newDate.toISOString();
     setItems((current) => current.filter((entry) => entry.id !== item.id));
-    await fetch("/api/agenda", {
+    const res = await fetch("/api/agenda", {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id, status: "POSTPONED", eventDate })
     });
+    if (res.ok) {
+      const dateLabel = new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo",
+        day: "2-digit",
+        month: "2-digit"
+      }).format(newDate);
+      toast.success(`Adiado para ${dateLabel}.`);
+    } else {
+      toast.error("Falha ao adiar. Tente novamente.");
+    }
     await loadAgenda();
   }
 
   async function removeItem(item: AgendaItem) {
     setItems((current) => current.filter((entry) => entry.id !== item.id));
-    await fetch("/api/agenda", {
+    const res = await fetch("/api/agenda", {
       method: "DELETE",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: item.id })
     });
+    if (res.ok) {
+      toast.success("Removido da agenda.");
+    } else {
+      toast.error("Falha ao remover. Tente novamente.");
+      await loadAgenda();
+    }
   }
+
+  const canNavigate = agendaView === "week" || agendaView === "today";
 
   return (
     <main className="space-y-5">
+      {/* Cabeçalho */}
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="panel-label">Agenda operacional</p>
-            <h1 className="mt-2 text-2xl font-semibold text-foreground">{formatAgendaTitle(agendaView)}</h1>
+            <h1 className="mt-2 text-2xl font-semibold text-foreground">
+              {formatAgendaTitle(agendaView, agendaWindow)}
+            </h1>
           </div>
-          <Button type="button" variant="outline" className="gap-2" onClick={() => router.push("/radar")}>
-            <Plus className="h-4 w-4" />
-            Buscar no Radar
-          </Button>
+          <div className="flex items-center gap-2">
+            {canNavigate && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Período anterior"
+                  onClick={() => setWeekOffset((o) => o - 1)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:text-foreground"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                {weekOffset !== 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setWeekOffset(0)}
+                    className="rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:text-foreground"
+                  >
+                    Hoje
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Próximo período"
+                  onClick={() => setWeekOffset((o) => o + 1)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-background text-muted-foreground transition hover:text-foreground"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </>
+            )}
+            <Button type="button" variant="outline" className="gap-2" onClick={() => router.push("/radar")}>
+              <Plus className="h-4 w-4" />
+              Buscar no Radar
+            </Button>
+          </div>
         </div>
+
         {message ? (
           <div className="mt-4 rounded-xl border border-border bg-muted px-3 py-2 text-sm text-foreground">
             {isPending ? <Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> : null}
             {message}
           </div>
         ) : null}
+
+        {/* Filtros de view */}
         <div className="mt-4 flex flex-wrap gap-2">
           {agendaViews.map((view) => (
             <button
               key={view.key}
               type="button"
-              className={`rounded-full border px-3 py-1.5 text-sm font-medium transition ${
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-sm font-medium transition",
                 agendaView === view.key
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-muted-foreground hover:text-foreground"
-              }`}
+              )}
               onClick={() => setAgendaView(view.key)}
             >
               {view.label}
             </button>
           ))}
         </div>
+
+        {/* Resumo de contadores */}
+        {!loading && items.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-3 border-t border-border pt-4">
+            <SummaryPill label="Total no período" value={items.length} />
+            {todayCount > 0 && <SummaryPill label="Hoje" value={todayCount} tone="warning" />}
+            {pendingProposal > 0 && <SummaryPill label="Em proposta / análise" value={pendingProposal} tone="info" />}
+            {doneCount > 0 && <SummaryPill label="Concluídas" value={doneCount} tone="success" />}
+          </div>
+        )}
       </section>
 
-      {isBoardView ? (
-        <section className={`grid gap-3 ${agendaView === "today" ? "xl:grid-cols-1" : "xl:grid-cols-5"}`}>
-          {boardColumns.map((column) => {
-            const dayItems = grouped.get(column.key) ?? [];
-            return (
-              <div key={column.key} className="min-h-[260px] rounded-2xl border border-border bg-card p-3">
+      {/* Loading skeleton */}
+      {loading ? (
+        <AgendaSkeleton isBoardView={isBoardView} columns={boardColumns.length} />
+      ) : isBoardView ? (
+        (() => {
+          // Ocultar sábado/domingo quando ambos estiverem vazios na view semanal
+          const visibleColumns = agendaView === "week"
+            ? boardColumns.filter((col, idx) => {
+                if (idx < 5) return true; // seg–sex sempre visíveis
+                return (grouped.get(col.key) ?? []).length > 0;
+              })
+            : boardColumns;
+          const colCount = visibleColumns.length;
+          const gridClass =
+            agendaView === "today"
+              ? "xl:grid-cols-1"
+              : colCount <= 5
+                ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
+                : colCount === 6
+                  ? "grid-cols-2 md:grid-cols-3 lg:grid-cols-6"
+                  : "grid-cols-2 md:grid-cols-4 xl:grid-cols-7";
+
+          return (
+            <section className={cn("grid gap-3", gridClass)}>
+              {visibleColumns.map((column) => {
+                const dayItems = grouped.get(column.key) ?? [];
+                const isToday = column.key === todayKey;
+                return (
+                  <div
+                    key={column.key}
+                    className={cn(
+                      "min-h-[260px] rounded-2xl border bg-card p-3",
+                      isToday ? "border-primary/40 bg-primary/[0.03]" : "border-border"
+                    )}
+                  >
                 <div className="flex items-center gap-2 border-b border-border pb-3">
-                  <CalendarDays className="h-4 w-4 text-primary" />
-                  <h2 className="text-sm font-semibold text-foreground">{column.label}</h2>
+                  <CalendarDays className={cn("h-4 w-4", isToday ? "text-primary" : "text-muted-foreground")} />
+                  <h2 className={cn("text-sm font-semibold", isToday ? "text-primary" : "text-foreground")}>
+                    {column.label}
+                  </h2>
                   <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {dayItems.length}
                   </span>
@@ -239,7 +368,7 @@ export function AgendaWorkspace() {
                 <div className="mt-3 space-y-2">
                   {dayItems.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-                      Sem itens.
+                      Nenhuma licitação
                     </p>
                   ) : (
                     dayItems.map((item) => (
@@ -257,12 +386,12 @@ export function AgendaWorkspace() {
             );
           })}
         </section>
+          );
+        })()
       ) : (
         <section className="space-y-3">
           {timelineGroups.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
-              Sem itens.
-            </div>
+            <EmptyAgenda onGoToRadar={() => router.push("/radar")} />
           ) : (
             timelineGroups.map((group) => (
               <div key={group.key} className="rounded-2xl border border-border bg-card p-3">
@@ -293,6 +422,121 @@ export function AgendaWorkspace() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// SummaryPill
+// ---------------------------------------------------------------------------
+
+function SummaryPill({
+  label,
+  value,
+  tone = "neutral"
+}: {
+  label: string;
+  value: number;
+  tone?: "neutral" | "warning" | "info" | "success";
+}) {
+  const cls =
+    tone === "warning"
+      ? "border-amber-400/20 bg-amber-400/[0.08] text-amber-300"
+      : tone === "info"
+        ? "border-blue-400/20 bg-blue-400/[0.08] text-blue-300"
+        : tone === "success"
+          ? "border-emerald-400/20 bg-emerald-400/[0.08] text-emerald-300"
+          : "border-border bg-muted text-muted-foreground";
+
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium", cls)}>
+      <span className="text-sm font-bold">{value}</span>
+      {label}
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// EmptyAgenda
+// ---------------------------------------------------------------------------
+
+function EmptyAgenda({ onGoToRadar }: { onGoToRadar: () => void }) {
+  return (
+    <div className="flex flex-col items-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-14 text-center">
+      <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-muted text-muted-foreground">
+        <FileSearch className="h-6 w-6" />
+      </span>
+      <div>
+        <p className="text-sm font-semibold text-foreground">Nenhuma licitação agendada neste período</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Adicione oportunidades pelo Radar ou pelo painel de decisão do Dashboard.
+        </p>
+      </div>
+      <Button type="button" variant="outline" className="gap-2" onClick={onGoToRadar}>
+        <Plus className="h-4 w-4" />
+        Buscar no Radar
+      </Button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// AgendaSkeleton
+// ---------------------------------------------------------------------------
+
+function AgendaSkeleton({ isBoardView, columns }: { isBoardView: boolean; columns: number }) {
+  if (isBoardView) {
+    return (
+      <section
+        className={cn(
+          "grid gap-3",
+          columns === 1 ? "xl:grid-cols-1" : "grid-cols-2 md:grid-cols-4 xl:grid-cols-7"
+        )}
+      >
+        {Array.from({ length: columns }).map((_, i) => (
+          <div key={i} className="min-h-[260px] rounded-2xl border border-border bg-card p-3">
+            <div className="flex items-center gap-2 border-b border-border pb-3">
+              <div className="h-4 w-4 animate-pulse rounded bg-muted" />
+              <div className="h-3 w-16 animate-pulse rounded bg-muted" />
+            </div>
+            <div className="mt-3 space-y-2">
+              {Array.from({ length: 2 }).map((__, j) => (
+                <div key={j} className="rounded-xl border border-border bg-background p-3 space-y-2">
+                  <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                  <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-3">
+      {Array.from({ length: 3 }).map((_, i) => (
+        <div key={i} className="rounded-2xl border border-border bg-card p-3">
+          <div className="flex items-center gap-2 border-b border-border pb-3">
+            <div className="h-4 w-4 animate-pulse rounded bg-muted" />
+            <div className="h-3 w-32 animate-pulse rounded bg-muted" />
+          </div>
+          <div className="mt-3 grid gap-2 lg:grid-cols-2 xl:grid-cols-3">
+            {Array.from({ length: 3 }).map((__, j) => (
+              <div key={j} className="rounded-xl border border-border bg-background p-3 space-y-2">
+                <div className="h-3 w-3/4 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-muted" />
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// AgendaItemCard
+// ---------------------------------------------------------------------------
+
 function AgendaItemCard({
   item,
   onSetStatus,
@@ -305,120 +549,222 @@ function AgendaItemCard({
   onRemove: (item: AgendaItem) => Promise<void>;
 }) {
   const dateInputRef = useRef<HTMLInputElement>(null);
-  const [showDatePicker, setShowDatePicker] = useState(false);
+  const urgency = resolveCardUrgency(item.eventDate);
 
   function handlePostponeClick() {
-    setShowDatePicker(true);
-    // Abre o date picker nativo após o render
     setTimeout(() => dateInputRef.current?.showPicker?.(), 50);
   }
 
   function handleDateChange(e: React.ChangeEvent<HTMLInputElement>) {
     const value = e.target.value;
     if (!value) return;
-    // value é "YYYY-MM-DD" — converter para Date no fuso de SP (03:00 UTC = meia-noite SP)
     const newDate = new Date(`${value}T03:00:00.000Z`);
-    setShowDatePicker(false);
     void onPostpone(item, newDate);
   }
 
+  const isDone = item.status === "DONE";
+  const isSuspended = item.status === "SUSPENDED";
+  const isPostponed = item.status === "POSTPONED";
+  const isDismissed = item.status === "DISMISSED";
+  const isInactive = isDone || isSuspended || isDismissed;
+
   return (
-    <article className="relative rounded-xl border border-border bg-background p-3">
-      {/* Botão X — remover da agenda */}
+    <article
+      className={cn(
+        "animate-slide-up relative overflow-hidden rounded-xl border bg-background pl-3.5 pr-3 pt-3 pb-3 transition-opacity",
+        isInactive ? "opacity-55" : "opacity-100",
+        // borda direita normal
+        isDone
+          ? "border-emerald-400/25"
+          : isSuspended
+            ? "border-rose-400/25"
+            : "border-border"
+      )}
+    >
+      {/* Borda esquerda de urgência */}
+      <span
+        className={cn(
+          "absolute left-0 top-0 h-full w-1 rounded-l-xl",
+          isDone
+            ? "bg-emerald-500/40"
+            : isSuspended || isDismissed
+              ? "bg-rose-500/30"
+              : urgency === "critical"
+                ? "bg-rose-500"
+                : urgency === "soon"
+                  ? "bg-amber-400"
+                  : "bg-emerald-500/50"
+        )}
+      />
+
+      {/* Remover */}
       <button
         type="button"
         aria-label="Remover da agenda"
-        className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
+        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"
         onClick={() => void onRemove(item)}
       >
         <X className="h-3.5 w-3.5" />
       </button>
 
-      <p className="line-clamp-2 pr-6 text-sm font-semibold text-foreground">{item.title}</p>
+      {/* Badge de urgência (só quando ativo e próximo) */}
+      {!isInactive && urgency === "critical" && (
+        <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-400">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-400" />
+          Hoje
+        </span>
+      )}
+      {!isInactive && urgency === "soon" && (
+        <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold text-amber-400">
+          Esta semana
+        </span>
+      )}
+
+      {/* Título */}
+      <p className="line-clamp-2 pr-6 text-sm font-semibold leading-5 text-foreground">{item.title}</p>
+
+      {/* Meta */}
       <p className="mt-1 text-xs text-muted-foreground">
-        {formatTime(item.eventDate)} · {item.location ?? "Local nao informado"}
+        {formatTime(item.eventDate)}
+        {item.location ? ` · ${item.location}` : ""}
       </p>
-      <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{item.agency ?? "Orgao nao informado"}</p>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-medium text-primary">{formatCurrency(item.estimatedValue)}</p>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusBadgeClass(item.status)}`}>
+      {item.agency ? (
+        <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.agency}</p>
+      ) : null}
+
+      {/* Valor em destaque + badge de status */}
+      <div className="mt-2.5 flex items-center justify-between gap-2">
+        <p className={cn(
+          "text-sm font-bold",
+          item.estimatedValue ? "text-foreground" : "text-muted-foreground"
+        )}>
+          {formatCurrency(item.estimatedValue)}
+        </p>
+        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", statusBadgeClass(item.status))}>
           {formatStatus(item.status)}
         </span>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button asChild size="sm" variant="outline">
+      {/* Ações primárias */}
+      <div className="mt-3 flex gap-2">
+        <Button asChild size="sm" variant="outline" className="flex-1 h-9">
           <a href={item.radarUrl ?? `/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}>
-            Abrir
+            Ver análise
           </a>
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => void onSetStatus(item, "ANALYZING")}>
-          Analisar
+        <Button
+          type="button"
+          size="sm"
+          className={cn(
+            "flex-1 h-9 gap-1",
+            isDone
+              ? "bg-emerald-600 text-white hover:bg-emerald-500"
+              : "bg-primary text-primary-foreground hover:bg-primary/90"
+          )}
+          onClick={() => void onSetStatus(item, isDone ? "PLANNED" : "DONE")}
+        >
+          <Check className="h-3.5 w-3.5" />
+          {isDone ? "Reabrir" : "Concluir"}
         </Button>
-        <Button type="button" size="sm" variant="outline" onClick={() => void onSetStatus(item, "PROPOSAL")}>
-          Proposta
-        </Button>
-
-        {/* Adiado — abre date picker */}
-        <div className="relative">
-          <Button
-            type="button"
-            size="sm"
-            variant={item.status === "POSTPONED" ? "default" : "outline"}
-            className="gap-1"
-            onClick={handlePostponeClick}
-          >
-            <Clock className="h-3.5 w-3.5" />
-            Adiado
+        {item.officialUrl ? (
+          <Button asChild size="sm" variant="outline" className="h-9 px-2.5">
+            <a href={item.officialUrl} target="_blank" rel="noreferrer" aria-label="Abrir portal oficial">
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
           </Button>
-          {/* Input date nativo oculto, acionado via showPicker() */}
+        ) : null}
+      </div>
+
+      {/* Ações secundárias */}
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <SecondaryAction
+          label="Analisar"
+          active={item.status === "ANALYZING"}
+          onClick={() => void onSetStatus(item, item.status === "ANALYZING" ? "PLANNED" : "ANALYZING")}
+        />
+        <SecondaryAction
+          label="Proposta"
+          active={item.status === "PROPOSAL"}
+          onClick={() => void onSetStatus(item, item.status === "PROPOSAL" ? "PLANNED" : "PROPOSAL")}
+        />
+        <div className="relative">
+          <SecondaryAction
+            label="Adiar"
+            active={isPostponed}
+            icon={<Clock className="h-3 w-3" />}
+            onClick={handlePostponeClick}
+          />
           <input
             ref={dateInputRef}
             type="date"
             className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
             min={new Date().toISOString().slice(0, 10)}
             onChange={handleDateChange}
-            onBlur={() => setShowDatePicker(false)}
             tabIndex={-1}
             aria-hidden="true"
           />
         </div>
-
-        {/* Suspenso */}
-        <Button
-          type="button"
-          size="sm"
-          variant={item.status === "SUSPENDED" ? "default" : "outline"}
-          className="gap-1"
-          onClick={() => void onSetStatus(item, item.status === "SUSPENDED" ? "PLANNED" : "SUSPENDED")}
-        >
-          <PauseCircle className="h-3.5 w-3.5" />
-          Suspenso
-        </Button>
-
-        <Button type="button" size="sm" variant="outline" onClick={() => void onSetStatus(item, "DISMISSED")}>
-          Descartar
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant={item.status === "DONE" ? "default" : "outline"}
-          className="gap-1"
-          onClick={() => void onSetStatus(item, item.status === "DONE" ? "PLANNED" : "DONE")}
-        >
-          <Check className="h-3.5 w-3.5" />
-          {item.status === "DONE" ? "Feito" : "Concluir"}
-        </Button>
-        {item.officialUrl ? (
-          <Button asChild size="sm" variant="outline">
-            <a href={item.officialUrl} target="_blank" rel="noreferrer" aria-label="Abrir portal">
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-          </Button>
-        ) : null}
+        <SecondaryAction
+          label="Suspender"
+          active={isSuspended}
+          icon={<PauseCircle className="h-3 w-3" />}
+          onClick={() => void onSetStatus(item, isSuspended ? "PLANNED" : "SUSPENDED")}
+        />
+        <SecondaryAction
+          label="Descartar"
+          active={isDismissed}
+          danger
+          onClick={() => void onSetStatus(item, isDismissed ? "PLANNED" : "DISMISSED")}
+        />
       </div>
     </article>
   );
+}
+
+function SecondaryAction({
+  label,
+  active = false,
+  danger = false,
+  icon,
+  onClick
+}: {
+  label: string;
+  active?: boolean;
+  danger?: boolean;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition",
+        active && danger
+          ? "border-rose-400/40 bg-rose-500/15 text-rose-300"
+          : active
+            ? "border-primary/40 bg-primary/10 text-primary"
+            : danger
+              ? "border-border bg-background text-muted-foreground hover:border-rose-400/30 hover:text-rose-300"
+              : "border-border bg-background text-muted-foreground hover:text-foreground"
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Utilitários
+// ---------------------------------------------------------------------------
+
+function resolveCardUrgency(eventDate: string): "critical" | "soon" | "ok" {
+  const diff = new Date(eventDate).getTime() - Date.now();
+  const hours = diff / (1000 * 60 * 60);
+  if (hours <= 24) return "critical";
+  if (hours <= 7 * 24) return "soon";
+  return "ok";
 }
 
 function statusBadgeClass(status: AgendaStatus) {
@@ -429,6 +775,7 @@ function statusBadgeClass(status: AgendaStatus) {
     case "DISMISSED": return "bg-muted text-muted-foreground";
     case "PROPOSAL": return "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
     case "ANALYZING": return "bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-400";
+    case "WAITING_SESSION": return "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400";
     default: return "bg-muted text-muted-foreground";
   }
 }
@@ -437,10 +784,10 @@ function formatStatus(status: AgendaStatus) {
   const labels: Record<AgendaStatus, string> = {
     PLANNED: "Novo",
     IN_PROGRESS: "Em andamento",
-    ANALYZING: "Em analise",
+    ANALYZING: "Em análise",
     PROPOSAL: "Proposta",
-    WAITING_SESSION: "Sessao",
-    DONE: "Feito",
+    WAITING_SESSION: "Sessão",
+    DONE: "Concluído",
     DISMISSED: "Descartado",
     POSTPONED: "Adiado",
     SUSPENDED: "Suspenso"
@@ -456,42 +803,29 @@ function getWeekday(value: string) {
   return ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(label) + 1;
 }
 
-function buildAgendaWindow(view: AgendaView) {
+function buildAgendaWindow(view: AgendaView, weekOffset = 0) {
   const today = getSaoPauloDayStart(new Date());
+
   if (view === "today") {
-    return {
-      start: today,
-      end: addDays(today, 1)
-    };
+    const base = addDays(today, weekOffset);
+    return { start: base, end: addDays(base, 1) };
   }
 
   if (view === "week") {
     const weekday = getWeekday(today.toISOString()) || 1;
-    const monday = addDays(today, -(weekday - 1));
-    return {
-      start: monday,
-      end: addDays(monday, 7)
-    };
+    const monday = addDays(today, -(weekday - 1) + weekOffset * 7);
+    return { start: monday, end: addDays(monday, 7) };
   }
 
   if (view === "two_weeks") {
-    return {
-      start: today,
-      end: addDays(today, 14)
-    };
+    return { start: today, end: addDays(today, 14) };
   }
 
   if (view === "month") {
-    return {
-      start: today,
-      end: addDays(today, 31)
-    };
+    return { start: today, end: addDays(today, 31) };
   }
 
-  return {
-    start: today,
-    end: addDays(today, 365)
-  };
+  return { start: today, end: addDays(today, 365) };
 }
 
 function getSaoPauloDayStart(date: Date) {
@@ -519,10 +853,33 @@ function addDays(date: Date, days: number) {
   return copy;
 }
 
-function formatAgendaTitle(view: AgendaView) {
+function formatAgendaTitle(view: AgendaView, window: { start: Date; end: Date }) {
+  if (view === "today") {
+    return new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      weekday: "long",
+      day: "2-digit",
+      month: "long"
+    }).format(window.start);
+  }
+
+  if (view === "week") {
+    const startLabel = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "short"
+    }).format(window.start);
+    const endLabel = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit",
+      month: "short"
+    }).format(addDays(window.end, -1));
+    return `${startLabel} – ${endLabel}`;
+  }
+
   const labels: Record<AgendaView, string> = {
-    today: "Licitações de hoje",
-    week: "Licitações da semana",
+    today: "Hoje",
+    week: "Esta semana",
     two_weeks: "Próximas 2 semanas",
     month: "Próximos 30 dias",
     all: "Agenda futura"
@@ -549,7 +906,7 @@ function formatTime(value: string) {
 
 function formatCurrency(value: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    return "Valor nao informado";
+    return "Valor não informado";
   }
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",

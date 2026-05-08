@@ -1,6 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
-import { ArrowRight, Lock, Search, ShieldAlert } from "lucide-react";
+import { ArrowRight, Lock, Search, ShieldAlert, ShieldCheck } from "lucide-react";
 
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -91,7 +91,7 @@ export default async function AnalysesPage() {
         actions={
           <Button asChild>
             <Link href={canAccessCompetitor ? "/analyses/new" : "/opportunities/new"} className="gap-2">
-              {canAccessCompetitor ? "Novo concorrente" : "Nova licitacao"}
+              {canAccessCompetitor ? "Novo concorrente" : "Nova licitação"}
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>
@@ -136,16 +136,16 @@ export default async function AnalysesPage() {
               <Link
                 key={analysis.id}
                 href={`/analyses/${analysis.id}` as Route}
-                className="interactive-card block"
+                className="interactive-card group block"
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-2">
                     <h3 className="text-base font-semibold text-foreground">{analysis.caseName}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {analysis.agency} | Edital/Pregão: {analysis.editalNumber}
+                      {analysis.agency}{analysis.editalNumber ? ` | Edital/Pregão: ${analysis.editalNumber}` : ""}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      {analysis.companyCheck?.companyName ?? "Empresa não consolidada"} |{" "}
+                      {analysis.companyCheck?.companyName ?? "Empresa não identificada"} |{" "}
                       {formatCompanyIdentifier(analysis.competitorCnpj)}
                     </p>
                     <p className="text-xs text-muted-foreground">
@@ -156,9 +156,20 @@ export default async function AnalysesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={analysis.status} />
                     <StatusBadge status={analysis.overallRisk} />
-                    <span className="inline-flex items-center gap-1 rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2.5 py-1 text-xs font-semibold text-[#92400E]">
-                      <ShieldAlert className="h-3.5 w-3.5" />
-                      {analysis.generatedReports.length > 0 ? "Com relatório" : "Sem relatório"}
+                    {analysis.generatedReports.length > 0 ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-700/40 dark:bg-emerald-900/20 dark:text-emerald-400">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        Com relatório
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-semibold text-muted-foreground">
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Sem relatório
+                      </span>
+                    )}
+                    <span className="ml-auto hidden items-center gap-1 text-xs font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 lg:flex">
+                      Abrir análise
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
                 </div>

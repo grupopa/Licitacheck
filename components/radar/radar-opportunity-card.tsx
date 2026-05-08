@@ -3,8 +3,10 @@
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
+import { useCallback } from "react";
 import {
   AlertTriangle,
+  ExternalLink,
   FileText,
   Loader2,
   MoreHorizontal,
@@ -44,7 +46,15 @@ function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => vo
   );
 }
 
-function MenuExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+function MenuExternalLink({ href, children }: { href: string | null; children: React.ReactNode }) {
+  if (!href) {
+    return (
+      <span className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 opacity-50">
+        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        {children}
+      </span>
+    );
+  }
   return (
     <a
       href={href}
@@ -86,8 +96,8 @@ function OpportunityCardMenu({
       </summary>
       <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-xl border border-border/70 bg-white p-1.5 shadow-lg dark:bg-[#111C31]">
         <MenuLink href={detailHref} onClick={onOpenDetail}>Detalhes</MenuLink>
-        {pncpUrl ? <MenuExternalLink href={pncpUrl}>Portal</MenuExternalLink> : null}
-        {processUrl ? <MenuExternalLink href={processUrl}>Processo</MenuExternalLink> : null}
+        <MenuExternalLink href={pncpUrl}>Portal PNCP</MenuExternalLink>
+        <MenuExternalLink href={processUrl}>Processo</MenuExternalLink>
         <button
           type="button"
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
@@ -122,7 +132,6 @@ export type OpportunityCardProps = {
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
-  onReanalyze: () => void;
 };
 
 export function OpportunityCard({
@@ -160,63 +169,12 @@ export function OpportunityCard({
         : "text-sky-200";
   const primaryCardAction = card.primaryActionLabel === "Monitorar" ? onToggleFavorite : onStartAnalysis;
 
-  function handleOpenDetail() {
-    writeRadarDetailSnapshot({
-      numeroControlePncp: item.numeroControlePncp,
-      source: item.source,
-      confidence: item.confidence,
-      procurementNumber: item.procurementNumber,
-      publicBiddingLabel: item.publicBiddingLabel,
-      publicBiddingNumber: item.publicBiddingNumber,
-      publicBiddingYear: item.publicBiddingYear,
-      publicBiddingModality: item.publicBiddingModality,
-      publicBiddingType: item.publicBiddingType,
-      publicBiddingIdentitySource: item.publicBiddingIdentitySource,
-      publicBiddingIdentityConfidence: item.publicBiddingIdentityConfidence,
-      pncpControlNumber: item.pncpControlNumber,
-      pncpVisibleTitle: item.pncpVisibleTitle,
-      caseName: item.caseName,
-      agency: item.agency,
-      uf: item.uf,
-      city: item.city,
-      modality: item.modality,
-      objectSummary: item.objectSummary,
-      estimatedValue: item.estimatedValue,
-      publishedAt: item.publishedAt,
-      openingAt: item.openingAt,
-      closingAt: item.closingAt,
-      status: item.status,
-      pncpUrl: item.pncpUrl,
-      sourceUrl: item.sourceUrl,
-      sourceRawText: item.sourceRawText,
-      externalProcessNumber: item.externalProcessNumber,
-      externalPortalName: item.externalPortalName,
-      editalAvailable: item.editalAvailable,
-      possibleDuplicateOf: item.possibleDuplicateOf,
-      duplicateCandidate: item.duplicateCandidate,
-      duplicateReason: item.duplicateReason,
-      duplicateScore: item.duplicateScore,
-      portalStatus: item.portalStatus,
-      portalSourceName: item.portalSourceName,
-      portalSourceUrl: item.portalSourceUrl,
-      portalRawMetadata: item.portalRawMetadata,
-      portalEnrichedAt: item.portalEnrichedAt,
-      enrichmentCandidate: item.enrichmentCandidate,
-      enrichmentError: item.enrichmentError,
-      normalizedItemCount: item.normalizedItemCount,
-      normalizedItemsEstimatedTotalValue: item.normalizedItemsEstimatedTotalValue,
-      normalizedItemsQuality: item.normalizedItemsQuality,
-      processingStage: item.processingStage,
-      lastProcessedAt: item.lastProcessedAt,
-      processUrl: item.processUrl,
-      analysisStatus: item.analysisStatus ?? "NOT_ANALYZED",
-      analysisId: item.analysisId ?? null,
-    });
-  }
+  const handleOpenDetail = useCallback(() => {
+    writeRadarDetailSnapshot(item);
+  }, [item]);
 
   return (
     <article
-      key={item.numeroControlePncp}
       className="group flex min-h-[470px] flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
       style={opportunityCardRenderStyle}
     >
@@ -313,7 +271,7 @@ export function OpportunityCard({
 
       <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
-          <AlertTriangle className="h-3.5 w-3.5" />
+          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
           Pontos de atenção
         </div>
         {card.riskFlags.length > 0 ? (
@@ -339,7 +297,7 @@ export function OpportunityCard({
           <p className="mt-2 text-sm text-slate-300">Sem restrição crítica detectada nos metadados.</p>
         )}
         <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400" title={card.editalAnalysisNotice}>
-          <FileText className="h-3.5 w-3.5" />
+          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
           {card.editalAnalysisNotice}
         </p>
       </div>
