@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { Route } from "next";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
@@ -52,6 +52,7 @@ export function LoginForm({
     message: string;
     code?: string;
   } | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(loginSchema),
@@ -188,14 +189,31 @@ export function LoginForm({
           </Field>
 
           <Field label="Senha" error={form.formState.errors.password?.message}>
-            <Input
-              type="password"
-              placeholder="Sua senha"
-              autoComplete="current-password"
-              disabled={isPending}
-              className="rounded-lg"
-              {...form.register("password")}
-            />
+            <div className="relative">
+              <Input
+                type={showPassword ? "text" : "password"}
+                placeholder="Sua senha"
+                autoComplete="current-password"
+                disabled={isPending}
+                className="rounded-lg pr-11"
+                {...form.register("password")}
+              />
+              <button
+                type="button"
+                className="absolute right-3 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 disabled:pointer-events-none disabled:opacity-50"
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                aria-pressed={showPassword}
+                title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                disabled={isPending}
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <Eye className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </Field>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
