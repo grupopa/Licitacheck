@@ -70,6 +70,8 @@ const optionalPasswordEnv = z.preprocess(
   emptyStringAsUndefined,
   z.string().trim().min(8).optional()
 );
+const optionalTextEnv = z.preprocess(emptyStringAsUndefined, z.string().trim().optional());
+const optionalMultilineEnv = z.preprocess(emptyStringAsUndefined, z.string().optional());
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -121,6 +123,19 @@ const serverEnvSchema = z.object({
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
   AUTH_COOKIE_DOMAIN: z.string().trim().optional(),
+  AUTH_SECRET: optionalTextEnv,
+  NEXTAUTH_SECRET: optionalTextEnv,
+  NEXTAUTH_URL: optionalUrlEnv,
+  GOOGLE_CLIENT_ID: optionalTextEnv,
+  GOOGLE_CLIENT_SECRET: optionalTextEnv,
+  MICROSOFT_CLIENT_ID: optionalTextEnv,
+  MICROSOFT_CLIENT_SECRET: optionalTextEnv,
+  MICROSOFT_TENANT_ID: optionalTextEnv.default("common"),
+  APPLE_CLIENT_ID: optionalTextEnv,
+  APPLE_CLIENT_SECRET: optionalTextEnv,
+  APPLE_TEAM_ID: optionalTextEnv,
+  APPLE_KEY_ID: optionalTextEnv,
+  APPLE_PRIVATE_KEY: optionalMultilineEnv,
   AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED: parseBooleanEnv(true),
   AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().min(1).max(168).default(24),
@@ -317,6 +332,19 @@ const parsed = serverEnvSchema.safeParse({
   PROCUREMENT_HTTP_TIMEOUT_MS: process.env.PROCUREMENT_HTTP_TIMEOUT_MS,
   AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS,
   AUTH_COOKIE_DOMAIN: process.env.AUTH_COOKIE_DOMAIN,
+  AUTH_SECRET: process.env.AUTH_SECRET,
+  NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
+  NEXTAUTH_URL: process.env.NEXTAUTH_URL,
+  GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+  GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+  MICROSOFT_CLIENT_ID: process.env.MICROSOFT_CLIENT_ID,
+  MICROSOFT_CLIENT_SECRET: process.env.MICROSOFT_CLIENT_SECRET,
+  MICROSOFT_TENANT_ID: process.env.MICROSOFT_TENANT_ID,
+  APPLE_CLIENT_ID: process.env.APPLE_CLIENT_ID,
+  APPLE_CLIENT_SECRET: process.env.APPLE_CLIENT_SECRET,
+  APPLE_TEAM_ID: process.env.APPLE_TEAM_ID,
+  APPLE_KEY_ID: process.env.APPLE_KEY_ID,
+  APPLE_PRIVATE_KEY: process.env.APPLE_PRIVATE_KEY,
   AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED: process.env.AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED,
   AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS: process.env.AUTH_NEW_SESSION_ALERT_LOOKBACK_DAYS,
   EMAIL_VERIFICATION_TTL_HOURS: process.env.EMAIL_VERIFICATION_TTL_HOURS,
@@ -572,6 +600,40 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     }
   }
 
+  if (hasAnyConfigured(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET)) {
+    if (isBlank(env.GOOGLE_CLIENT_ID) || isBlank(env.GOOGLE_CLIENT_SECRET)) {
+      issues.push("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be configured together for Google OAuth.");
+    }
+  }
+
+  if (hasAnyConfigured(env.MICROSOFT_CLIENT_ID, env.MICROSOFT_CLIENT_SECRET)) {
+    if (isBlank(env.MICROSOFT_CLIENT_ID) || isBlank(env.MICROSOFT_CLIENT_SECRET)) {
+      issues.push(
+        "MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET must be configured together for Microsoft OAuth."
+      );
+    }
+  }
+
+  if (
+    hasAnyConfigured(
+      env.APPLE_CLIENT_ID,
+      env.APPLE_TEAM_ID,
+      env.APPLE_KEY_ID,
+      env.APPLE_PRIVATE_KEY
+    )
+  ) {
+    if (
+      isBlank(env.APPLE_CLIENT_ID) ||
+      isBlank(env.APPLE_TEAM_ID) ||
+      isBlank(env.APPLE_KEY_ID) ||
+      isBlank(env.APPLE_PRIVATE_KEY)
+    ) {
+      issues.push(
+        "APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY must be configured together for Apple OAuth."
+      );
+    }
+  }
+
   if (env.STRIPE_CHECKOUT_ENABLED) {
     if (isBlank(env.STRIPE_SECRET_KEY)) {
       issues.push("STRIPE_SECRET_KEY is required when STRIPE_CHECKOUT_ENABLED=true.");
@@ -739,6 +801,10 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
 
 function isBlank(value: string | undefined | null) {
   return !value || value.trim().length === 0;
+}
+
+function hasAnyConfigured(...values: Array<string | undefined | null>) {
+  return values.some((value) => !isBlank(value));
 }
 
 function isLocalhostLikeUrl(value: string) {

@@ -243,14 +243,15 @@ export const registerSchema = z
     businessCnpj: z
       .string()
       .trim()
-      .min(14, "Informe um CNPJ válido.")
       .max(18, "Informe um CNPJ válido.")
-      .refine((value) => isValidCnpj(value), "Informe um CNPJ válido."),
+      .default("")
+      .refine((value) => value.length === 0 || isValidCnpj(value), "Informe um CNPJ válido."),
     email: z.string().trim().email("Informe um e-mail válido."),
     password: z
       .string()
       .min(8, PASSWORD_POLICY_HINT)
       .max(120, "Use até 120 caracteres na senha."),
+    confirmPassword: z.string().min(1, "Confirme sua senha.").max(120),
     acceptTerms: z.boolean().default(false),
     acceptPrivacyPolicy: z.boolean().default(false),
     marketingEmailConsent: z.boolean().default(false),
@@ -267,6 +268,14 @@ export const registerSchema = z
         code: z.ZodIssueCode.custom,
         path: ["password"],
         message: issue
+      });
+    }
+
+    if (data.password !== data.confirmPassword) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["confirmPassword"],
+        message: "As senhas informadas não conferem."
       });
     }
 

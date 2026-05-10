@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { Route } from "next";
 import { redirect } from "next/navigation";
 
+import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { ResetPasswordForm } from "@/components/auth/reset-password-form";
-import { SiteHeader } from "@/components/public/site-header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getCurrentUser } from "@/server/auth/session";
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
+import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,8 @@ export default async function ResetPasswordPage({
   const currentUser = await getCurrentUser().catch(() => null);
 
   if (currentUser) {
-    redirect("/dashboard");
+    const redirectPath = await resolveAuthenticatedAppEntryPath(currentUser.id);
+    redirect(buildAppAuthUrl(redirectPath) as Route);
   }
 
   const params = await searchParams;
@@ -26,40 +27,30 @@ export default async function ResetPasswordPage({
   const token = typeof tokenParam === "string" ? tokenParam.trim() : "";
 
   return (
-    <div className="min-h-screen">
-      <SiteHeader />
-      <main className="mx-auto grid min-h-[calc(100vh-100px)] max-w-[1240px] gap-8 px-4 pb-12 pt-8 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
-        <div className="space-y-5 self-center">
-          <p className="panel-label">Nova senha</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-            Defina uma nova senha para entrar no painel
-          </h1>
-          <p className="max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Use uma senha forte para proteger sua conta. Depois da redefinicao, todas as sessoes
-            anteriores serao encerradas.
-          </p>
+    <AuthPageShell
+      title="Defina uma nova senha para entrar no painel"
+      subtitle="Use uma senha forte para proteger sua conta e encerrar sessões anteriores."
+    >
+      {token ? (
+        <ResetPasswordForm token={token} />
+      ) : (
+        <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+          <div className="space-y-2 text-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+              Link inválido
+            </p>
+            <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+              Não foi possível validar o token
+            </h2>
+            <p className="text-sm leading-6 text-slate-600">
+              Solicite um novo link de recuperação para redefinir sua senha com segurança.
+            </p>
+          </div>
+          <Button asChild className="mt-6 h-11 w-full rounded-lg">
+            <Link href={"/forgot-password" as Route}>Solicitar novo link</Link>
+          </Button>
         </div>
-        <div className="flex items-center justify-center">
-          {token ? (
-            <ResetPasswordForm token={token} />
-          ) : (
-            <Card className="surface-strong w-full max-w-[520px]">
-              <CardHeader>
-                <p className="panel-label">Link invalido</p>
-                <CardTitle className="mt-2 text-3xl">Nao foi possivel validar o token</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-sm leading-6 text-muted-foreground">
-                  Solicite um novo link de recuperacao para redefinir sua senha com seguranca.
-                </p>
-                <Button asChild className="w-full">
-                  <Link href={"/forgot-password" as Route}>Solicitar novo link</Link>
-                </Button>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </main>
-    </div>
+      )}
+    </AuthPageShell>
   );
 }

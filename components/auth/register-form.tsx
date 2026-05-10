@@ -1,23 +1,31 @@
 "use client";
 
 import Link from "next/link";
+import type { Route } from "next";
+import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
+import { PasswordStrengthIndicator } from "@/components/auth/password-strength-indicator";
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { PasswordStrengthIndicator } from "@/components/auth/password-strength-indicator";
 import { registerSchema } from "@/lib/validators";
 
 type FormValues = z.input<typeof registerSchema>;
 
+const oauthErrorMessages: Record<string, string> = {
+  config: "Este método de cadastro ainda não foi configurado para o LicitaCheck.",
+  start: "Não foi possível iniciar o cadastro com este provedor. Tente novamente.",
+  callback: "Não foi possível concluir o cadastro com este provedor."
+};
+
 export function RegisterForm() {
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
@@ -29,6 +37,7 @@ export function RegisterForm() {
       businessCnpj: "",
       email: "",
       password: "",
+      confirmPassword: "",
       acceptTerms: false,
       acceptPrivacyPolicy: false,
       marketingEmailConsent: false,
@@ -39,6 +48,8 @@ export function RegisterForm() {
   const watchedPassword = useWatch({ control: form.control, name: "password" });
   const watchedEmail = useWatch({ control: form.control, name: "email" });
   const watchedName = useWatch({ control: form.control, name: "name" });
+  const oauthError = searchParams.get("oauthError");
+  const queryError = oauthError ? oauthErrorMessages[oauthError] ?? oauthErrorMessages.callback : null;
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmissionError(null);
@@ -58,51 +69,98 @@ export function RegisterForm() {
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "Não foi possível criar a conta.");
+          setSubmissionError(payload?.error ?? "Não foi possível criar sua conta agora.");
           return;
         }
 
-        const redirectTo = payload?.redirectTo;
-
-        if (redirectTo) {
-          window.location.assign(redirectTo);
-          return;
-        }
-
-        router.push("/verify-email/pending");
-        router.refresh();
+        window.location.assign(payload?.redirectTo || "/verify-email/pending");
       } catch {
-        setSubmissionError("Falha de comunicação ao criar a conta.");
+        setSubmissionError("Não foi possível criar sua conta agora. Verifique sua conexão.");
       }
     });
   });
 
   return (
-    <Card className="surface-strong w-full max-w-[520px]">
-      <CardHeader>
-        <p className="panel-label">Cadastro</p>
-        <CardTitle className="mt-2 text-3xl">Criar conta</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-5" onSubmit={onSubmit}>
-          <Field label="Nome do responsável" error={form.formState.errors.name?.message}>
-            <Input placeholder="Seu nome" {...form.register("name")} />
+    <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+      <div className="space-y-2 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+          LicitaCheck
+        </p>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+          Criar sua conta no LicitaCheck
+        </h2>
+        <p className="text-sm leading-6 text-slate-600">
+          Comece a organizar oportunidades, análises e documentos de licitação com mais controle.
+        </p>
+      </div>
+
+      <div className="mt-6 space-y-5">
+        <SocialAuthButtons mode="register" />
+
+        <p className="text-center text-xs leading-5 text-slate-500">
+          Ao continuar com uma conta social, você concorda com os{" "}
+          <Link href={"/termos-de-uso" as Route} className="font-semibold text-primary">
+            Termos de Uso
+          </Link>{" "}
+          e a{" "}
+          <Link href={"/politica-de-privacidade" as Route} className="font-semibold text-primary">
+            Política de Privacidade
+          </Link>
+          .
+        </p>
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+            <span className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center">
+            <span className="bg-white px-3 text-xs font-medium text-slate-500">
+              ou cadastre-se com e-mail
+            </span>
+          </div>
+        </div>
+
+        <form className="space-y-4" onSubmit={onSubmit}>
+          <Field label="Nome completo" error={form.formState.errors.name?.message}>
+            <Input
+              placeholder="Seu nome"
+              autoComplete="name"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("name")}
+            />
           </Field>
-          <Field label="Nome da empresa" error={form.formState.errors.companyName?.message}>
-            <Input placeholder="Empresa LTDA" {...form.register("companyName")} />
+
+          <Field label="Empresa" error={form.formState.errors.companyName?.message}>
+            <Input
+              placeholder="Empresa LTDA"
+              autoComplete="organization"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("companyName")}
+            />
           </Field>
-          <Field label="CNPJ" error={form.formState.errors.businessCnpj?.message}>
-            <Input placeholder="00.000.000/0000-00" {...form.register("businessCnpj")} />
-            <p className="text-xs text-muted-foreground">
-              No teste grátis, cada conta começa com 1 CNPJ. Depois você pode ampliar no plano
-              Empresa.
-            </p>
+
+          <Field label="E-mail profissional" error={form.formState.errors.email?.message}>
+            <Input
+              type="email"
+              placeholder="voce@empresa.com.br"
+              autoComplete="email"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("email")}
+            />
           </Field>
-          <Field label="E-mail" error={form.formState.errors.email?.message}>
-            <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
-          </Field>
+
           <Field label="Senha" error={form.formState.errors.password?.message}>
-            <Input type="password" placeholder="Crie uma senha forte" {...form.register("password")} />
+            <Input
+              type="password"
+              placeholder="Crie uma senha forte"
+              autoComplete="new-password"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("password")}
+            />
             <PasswordStrengthIndicator
               password={watchedPassword}
               email={watchedEmail}
@@ -110,84 +168,108 @@ export function RegisterForm() {
             />
           </Field>
 
-          <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
-            <label className="flex items-start gap-3 text-sm text-foreground">
+          <Field
+            label="Confirmar senha"
+            error={form.formState.errors.confirmPassword?.message}
+          >
+            <Input
+              type="password"
+              placeholder="Repita sua senha"
+              autoComplete="new-password"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("confirmPassword")}
+            />
+          </Field>
+
+          <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                disabled={isPending}
                 {...form.register("acceptTerms")}
               />
               <span>
                 Li e aceito os{" "}
-                <a href="/termos-de-uso" target="_blank" rel="noreferrer" className="font-semibold text-primary">
+                <Link href="/termos-de-uso" target="_blank" className="font-semibold text-primary">
                   Termos de Uso
-                </a>
+                </Link>
                 .
               </span>
             </label>
             {form.formState.errors.acceptTerms?.message ? (
-              <p className="text-sm text-destructive">{form.formState.errors.acceptTerms.message}</p>
+              <p className="text-sm text-red-700">{form.formState.errors.acceptTerms.message}</p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm text-foreground">
+            <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
               <input
                 type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-border"
+                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                disabled={isPending}
                 {...form.register("acceptPrivacyPolicy")}
               />
               <span>
                 Li e aceito a{" "}
-                <a
+                <Link
                   href="/politica-de-privacidade"
                   target="_blank"
-                  rel="noreferrer"
                   className="font-semibold text-primary"
                 >
                   Política de Privacidade
-                </a>
+                </Link>
                 .
               </span>
             </label>
             {form.formState.errors.acceptPrivacyPolicy?.message ? (
-              <p className="text-sm text-destructive">
+              <p className="text-sm text-red-700">
                 {form.formState.errors.acceptPrivacyPolicy.message}
               </p>
             ) : null}
-
-            <label className="flex items-start gap-3 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border border-border"
-                {...form.register("radarPersonalizationConsent")}
-              />
-              <span>
-                Permito personalização do Radar com base em dados empresariais (opcional).
-              </span>
-            </label>
           </div>
 
-          {submissionError ? (
-            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              {submissionError}
+          {queryError ? <AlertMessage message={queryError} /> : null}
+
+          {submissionError ? <AlertMessage message={submissionError} /> : null}
+
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm leading-6 text-emerald-800">
+            <div className="flex gap-2">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+              <p>Após o cadastro por e-mail, enviaremos um link de ativação para sua caixa de entrada.</p>
             </div>
-          ) : null}
+          </div>
 
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Criando conta..." : "Criar conta"}
+          <Button type="submit" className="h-11 w-full rounded-lg" disabled={isPending}>
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Criando conta...
+              </>
+            ) : (
+              "Criar conta com e-mail"
+            )}
           </Button>
-          <p className="text-xs text-muted-foreground">
-            Teste grátis por 7 dias. Ao final, escolha Essencial, Profissional ou Empresa.
-          </p>
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-center text-sm text-slate-600">
             Já possui acesso?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Entrar
             </Link>
           </p>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
+  );
+}
+
+function AlertMessage({ message }: { message: string }) {
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+      <div className="flex gap-2">
+        <AlertCircle className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+        <p>{message}</p>
+      </div>
+    </div>
   );
 }
 
@@ -202,9 +284,9 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label className="text-sm font-medium text-slate-800">{label}</Label>
       {children}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </div>
   );
 }
