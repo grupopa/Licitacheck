@@ -315,7 +315,7 @@ export function OpportunityPipelineBoard({
         throw new Error(payload?.error ?? "Falha ao atualizar a decisão estratégica.");
       }
 
-      if (options.refresh ?? true) {
+      if ((options.refresh ?? true) && targetStage !== "DESCARTADA") {
         router.refresh();
       }
       return true;

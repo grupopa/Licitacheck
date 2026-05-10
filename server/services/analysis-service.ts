@@ -932,7 +932,17 @@ export async function listOpportunityAnalyses(userId: string) {
   return prisma.analysis.findMany({
     where: {
       userId,
-      kind: "OPPORTUNITY_SCOUT"
+      kind: "OPPORTUNITY_SCOUT",
+      OR: [
+        {
+          opportunityPipelineStage: null
+        },
+        {
+          opportunityPipelineStage: {
+            not: "DESCARTADA"
+          }
+        }
+      ]
     },
     orderBy: {
       createdAt: "desc"
