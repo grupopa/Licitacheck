@@ -4,6 +4,10 @@ import { notFound, redirect } from "next/navigation";
 
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
+import {
+  AiLabNarrativeReport,
+  hasAiLabNarrativeReport
+} from "@/components/report/ai-lab-narrative-report";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { Button } from "@/components/ui/button";
 import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
@@ -735,7 +739,8 @@ export default async function OpportunityReportPage({ params }: Params) {
   );
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
-  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
+  const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
+  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiNarrative;
   const officialLinks = readOfficialLinks(analysis.sourceReferences);
 
   return (
@@ -824,9 +829,15 @@ export default async function OpportunityReportPage({ params }: Params) {
               ) : null}
             </div>
 
-            <BidIntelligenceCard intelligence={bidIntelligence} />
+            {aiInsight && hasAiNarrative ? (
+              <AiLabNarrativeReport aiInsight={aiInsight} fullReport={fullReport} />
+            ) : null}
 
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className={hasAiNarrative ? "hidden" : ""}>
+              <BidIntelligenceCard intelligence={bidIntelligence} />
+            </div>
+
+            <div className={`grid gap-3 md:grid-cols-3 ${hasAiNarrative ? "hidden" : ""}`}>
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label">Decisão</p>
                 <span
@@ -850,7 +861,7 @@ export default async function OpportunityReportPage({ params }: Params) {
             </div>
 
             {structuredAnalysis ? (
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className={`grid gap-3 lg:grid-cols-2 ${hasAiNarrative ? "hidden" : ""}`}>
                 <div className="rounded-2xl border border-border bg-white p-4">
                   <p className="panel-label">1. Resumo do edital</p>
                   <div className="mt-2 grid gap-2 text-sm text-[#0B0F1A]">
@@ -907,7 +918,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               </div>
             ) : null}
 
-            <div className="grid gap-3 lg:grid-cols-2">
+            <div className={`grid gap-3 lg:grid-cols-2 ${hasAiNarrative ? "hidden" : ""}`}>
               <div className="rounded-2xl border border-border bg-white p-4">
                 <p className="panel-label flex items-center gap-2">
                   <ListChecks className="h-4 w-4" />
@@ -929,7 +940,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-border bg-white p-4">
+            <div className={`rounded-2xl border border-border bg-white p-4 ${hasAiNarrative ? "hidden" : ""}`}>
               <p className="panel-label flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Conclusão final</p>
               <p className="mt-2 text-sm leading-7 text-[#0B0F1A]">
                 {aiInsight?.finalConclusion ??
@@ -939,7 +950,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               </p>
             </div>
 
-            <details className="rounded-2xl border border-border bg-white p-4">
+            <details className={`rounded-2xl border border-border bg-white p-4 print:hidden ${hasAiNarrative ? "hidden" : ""}`}>
               <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B0F1A] flex items-center gap-2">
                 <ListChecks className="h-4 w-4" /> Detalhes avançados
               </summary>
@@ -1049,6 +1060,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               </div>
             </details>
 
+            {!hasAiNarrative ? (
             <details className="rounded-2xl border border-border bg-white p-4">
               <summary className="cursor-pointer list-none text-sm font-semibold text-[#0B0F1A] flex items-center gap-2">
                 <FileText className="h-4 w-4" /> Ver relatório completo
@@ -1057,6 +1069,7 @@ export default async function OpportunityReportPage({ params }: Params) {
                 {fullReport}
               </div>
             </details>
+            ) : null}
           </div>
         )}
       </section>

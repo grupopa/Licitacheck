@@ -3752,11 +3752,18 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
   });
 
   const sourceDocuments = analysis.uploadedDocuments.filter(
-    (document) => document.bucket === "EDITAL" || document.bucket === "TERMO_REFERENCIA"
+    (document) =>
+      document.bucket === "EDITAL" ||
+      document.bucket === "TERMO_REFERENCIA" ||
+      document.category === "EDITAL" ||
+      document.category === "TERMO_REFERENCIA" ||
+      (serverEnv.AI_LAB_ENABLED && analysis.kind === "OPPORTUNITY_SCOUT" && Boolean(document.storagePath))
   );
   const hasReadableSource = sourceDocuments.some((document) =>
     hasMeaningfulExtractedText(document.extractedText ?? "")
   );
+  const hasStoredAiLabSource =
+    serverEnv.AI_LAB_ENABLED && sourceDocuments.some((document) => Boolean(document.storagePath));
   const hasStructuredOpportunityContext = Boolean(
     analysis.opportunityAssessment &&
       ((analysis.opportunityAssessment.procurementObject ?? "").trim().length > 0 ||
@@ -3770,7 +3777,7 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
         (analysis.opportunityAssessment.competitionSummary ?? "").trim().length > 0)
   );
 
-  if (!hasReadableSource && !hasStructuredOpportunityContext) {
+  if (!hasReadableSource && !hasStructuredOpportunityContext && !hasStoredAiLabSource) {
     throw new AppError({
       message:
         "Nao ha base suficiente para IA. Envie edital/termo com texto legivel ou importe licitacao com dados estruturados do PNCP (itens/valores).",
@@ -3962,7 +3969,8 @@ export async function refreshReport(
     mode: aiMode,
     snapshot,
     businessProfile: businessProfileContext,
-    aiLabDocumentUploadMode: serverEnv.AI_LAB_ENABLED ? "document-bundle-v1" : "internal-report-v1"
+    aiLabDocumentUploadMode: serverEnv.AI_LAB_ENABLED ? "document-bundle-v1" : "internal-report-v1",
+    reportAdapterVersion: serverEnv.AI_LAB_ENABLED ? "ai-lab-consultive-report-v2" : "internal-report-v1"
   });
   const reportCacheKey = `report:${analysisId}:${aiMode}:${aiInputHash}`;
   const cachedAiInsight = existingReport?.contentSnapshot
@@ -4211,6 +4219,19 @@ function enforceCanonicalReportDecision(
 
   if (!aiInsight || !canonicalFinalDecision) {
     return aiInsight;
+  }
+
+  if (aiInsight.model === "ai-lab") {
+    return {
+      ...aiInsight,
+      finalDecision: aiInsight.finalDecision ?? canonicalFinalDecision,
+      structuredAnalysis: aiInsight.structuredAnalysis
+        ? {
+            ...aiInsight.structuredAnalysis,
+            decisao: aiInsight.structuredAnalysis.decisao ?? canonicalFinalDecision
+          }
+        : aiInsight.structuredAnalysis
+    } satisfies AiReportInsight;
   }
 
   return {

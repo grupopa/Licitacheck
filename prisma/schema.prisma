@@ -436,6 +436,7 @@ model User {
   createdAt                 DateTime                    @default(now())
   updatedAt                 DateTime                    @updatedAt
   analyses                  Analysis[]
+  oauthAccounts             OAuthAccount[]
   sessions                  UserSession[]
   subscriptions             UserSubscription[]
   checkoutSessions          BillingCheckoutSession[]
@@ -481,6 +482,21 @@ model User {
   createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
   aiLabApiKey               String?                     // API key do AI Lab (gerada no cadastro, usada internamente)
+}
+
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  email             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@index([provider, email])
 }
 
 model TenderDecisionFeedback {

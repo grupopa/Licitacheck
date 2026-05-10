@@ -17,7 +17,11 @@ const authLogger = logger.child({
   scope: "auth-session"
 });
 
-export const AUTH_COOKIE_NAME = "licitacheck_session";
+const PRODUCTION_AUTH_COOKIE_NAME = "licitacheck_session";
+const DEVELOPMENT_AUTH_COOKIE_NAME = "licitacheck_session_dev";
+
+export const AUTH_COOKIE_NAME =
+  serverEnv.NODE_ENV === "production" ? PRODUCTION_AUTH_COOKIE_NAME : DEVELOPMENT_AUTH_COOKIE_NAME;
 const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 const ACCOUNT_SESSION_LIST_LIMIT_DEFAULT = 12;
 const ACCOUNT_SESSION_LIST_LIMIT_MAX = 30;
@@ -41,7 +45,10 @@ export type AccountSessionItem = {
 };
 
 function hashSessionToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
+  const scopedToken =
+    serverEnv.NODE_ENV === "production" ? token : `${serverEnv.NODE_ENV}:local-dev:${token}`;
+
+  return createHash("sha256").update(scopedToken).digest("hex");
 }
 
 function buildExpiryDate() {
@@ -486,6 +493,10 @@ export async function createUserSession(input: {
 export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
   const cookieStore = await cookies();
 
+  if (AUTH_COOKIE_NAME !== PRODUCTION_AUTH_COOKIE_NAME) {
+    cookieStore.delete(PRODUCTION_AUTH_COOKIE_NAME);
+  }
+
   cookieStore.set(AUTH_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "strict",
@@ -500,6 +511,10 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
 export async function clearCurrentSessionCookie() {
   const cookieStore = await cookies();
   cookieStore.delete(AUTH_COOKIE_NAME);
+
+  if (AUTH_COOKIE_NAME !== PRODUCTION_AUTH_COOKIE_NAME) {
+    cookieStore.delete(PRODUCTION_AUTH_COOKIE_NAME);
+  }
 }
 
 export async function getCurrentUser() {

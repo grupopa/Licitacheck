@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Route } from "next";
 
+import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { RegisterForm } from "@/components/auth/register-form";
-import { SiteHeader } from "@/components/public/site-header";
 import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
@@ -17,24 +17,12 @@ export default async function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen">
-      <SiteHeader />
-      <main className="mx-auto grid min-h-[calc(100vh-100px)] max-w-[1240px] gap-8 px-4 pb-12 pt-8 sm:px-6 lg:grid-cols-[0.95fr_1.05fr] lg:px-8">
-        <div className="space-y-5 self-center">
-          <p className="panel-label">SaaS</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
-            Crie sua conta com ativação por e-mail
-          </h1>
-          <p className="max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-            Depois do cadastro, você entra no teste gratis de 7 dias com 1 CNPJ vinculado. Ao
-            final, escolhe o plano ideal para continuar com a operação.
-          </p>
-        </div>
-        <div className="flex items-center justify-center">
-          <RegisterForm />
-        </div>
-      </main>
-    </div>
+    <AuthPageShell
+      title="Criar sua conta no LicitaCheck"
+      subtitle="Comece a organizar oportunidades, análises e documentos de licitação com mais controle."
+    >
+      <RegisterForm />
+    </AuthPageShell>
   );
 }
 

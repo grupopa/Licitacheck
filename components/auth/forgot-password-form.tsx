@@ -7,7 +7,6 @@ import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { forgotPasswordSchema } from "@/lib/validators";
@@ -70,45 +69,59 @@ export function ForgotPasswordForm({
   });
 
   return (
-    <Card className="surface-strong w-full max-w-[520px]">
-      <CardHeader>
-        <p className="panel-label">Recuperacao</p>
-        <CardTitle className="mt-2 text-3xl">Esqueci minha senha</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+      <div className="space-y-2 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+          Recuperação
+        </p>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+          Esqueci minha senha
+        </h2>
+        <p className="text-sm leading-6 text-slate-600">
+          Se o e-mail estiver cadastrado, enviaremos as instruções.
+        </p>
+      </div>
+      <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label>E-mail</Label>
-            <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
+            <Label className="text-sm font-medium text-slate-800">E-mail</Label>
+            <Input
+              type="email"
+              placeholder="voce@empresa.com.br"
+              autoComplete="email"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("email")}
+            />
             {form.formState.errors.email?.message ? (
-              <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
+              <p className="text-sm text-red-700">{form.formState.errors.email.message}</p>
             ) : null}
           </div>
 
           {submissionState.error ? (
-            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
               {submissionState.error}
             </div>
           ) : null}
 
           {submissionState.message ? (
-            <div className="rounded-2xl border border-success/20 bg-success/5 px-4 py-3 text-sm text-emerald-700">
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
               {submissionState.message}
             </div>
           ) : null}
 
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? "Enviando..." : "Enviar link de recuperacao"}
+          <Button type="submit" className="h-11 w-full rounded-lg" disabled={isPending}>
+            {isPending ? "Enviando..." : "Enviar link de recuperação"}
           </Button>
 
-          <p className="text-sm text-muted-foreground">
+          <p className="text-center text-sm text-slate-600">
             Lembrou a senha?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Voltar para login
             </Link>
           </p>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

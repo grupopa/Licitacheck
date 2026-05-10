@@ -218,7 +218,7 @@ export async function requestPasswordReset(email: string) {
     return;
   }
 
-  if (!user?.passwordHash) {
+  if (!user) {
     passwordResetLogger.info("Ignored password reset request for unknown user.", {
       email: normalizedEmail
     });

@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import type { Route } from "next";
+import { useSearchParams, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
+import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { loginSchema } from "@/lib/validators";
@@ -24,6 +25,12 @@ type LoginFormProps = {
   showRegisterLinks?: boolean;
 };
 
+const oauthErrorMessages: Record<string, string> = {
+  config: "Este método de entrada ainda não foi configurado para o LicitaCheck.",
+  start: "Não foi possível iniciar o login com este provedor. Tente novamente.",
+  callback: "Não foi possível concluir o login com este provedor."
+};
+
 export function LoginForm({
   submitLabel = "Entrar",
   loadingLabel = "Entrando...",
@@ -32,8 +39,12 @@ export function LoginForm({
   showRegisterLinks = true
 }: LoginFormProps = {}) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
-  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [submissionError, setSubmissionError] = useState<{
+    message: string;
+    code?: string;
+  } | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(loginSchema),
@@ -42,6 +53,46 @@ export function LoginForm({
       password: ""
     }
   });
+
+  const oauthError = searchParams.get("oauthError");
+  const registered = searchParams.get("registered") === "1";
+  const queryError = oauthError ? oauthErrorMessages[oauthError] ?? oauthErrorMessages.callback : null;
+  const watchedEmail = useWatch({
+    control: form.control,
+    name: "email"
+  });
+
+  function navigateToRedirect(redirectTo: string | undefined | null) {
+    const trimmedRedirect = redirectTo?.trim();
+
+    if (!trimmedRedirect) {
+      router.push(fallbackRedirectTo);
+      router.refresh();
+      return;
+    }
+
+    try {
+      const parsed = new URL(trimmedRedirect, window.location.origin);
+
+      if (parsed.origin === window.location.origin) {
+        router.push(`${parsed.pathname}${parsed.search}${parsed.hash}` as Route);
+        router.refresh();
+        return;
+      }
+
+      if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+        window.location.assign(parsed.toString());
+        return;
+      }
+    } catch {
+      router.push(fallbackRedirectTo);
+      router.refresh();
+      return;
+    }
+
+    router.push(fallbackRedirectTo);
+    router.refresh();
+  }
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmissionError(null);
@@ -57,89 +108,158 @@ export function LoginForm({
         });
 
         const payload = (await response.json().catch(() => null)) as
-          | { error?: string; redirectTo?: string }
+          | { error?: string; code?: string; redirectTo?: string }
           | null;
 
         if (!response.ok) {
-          setSubmissionError(payload?.error ?? "Não foi possível entrar.");
+          setSubmissionError({
+            message: payload?.error ?? "Não foi possível entrar agora. Tente novamente.",
+            code: payload?.code
+          });
           return;
         }
 
-        const redirectTo = payload?.redirectTo?.trim();
-
-        if (redirectTo) {
-          if (/^https?:\/\//i.test(redirectTo)) {
-            window.location.assign(redirectTo);
-            return;
-          }
-
-          router.push(redirectTo as Route);
-          router.refresh();
-          return;
-        }
-
-        router.push(fallbackRedirectTo);
-        router.refresh();
+        navigateToRedirect(payload?.redirectTo);
       } catch {
-        setSubmissionError("Falha de comunicação ao entrar.");
+        setSubmissionError({
+          message: "Não foi possível entrar agora. Verifique sua conexão e tente novamente."
+        });
       }
     });
   });
 
+  const emailForActivation = encodeURIComponent(watchedEmail || "");
+  const activationHref = emailForActivation
+    ? (`/verify-email/pending?email=${emailForActivation}` as Route)
+    : ("/verify-email/pending" as Route);
+  const isEmailNotVerified = submissionError?.code === "EMAIL_NOT_VERIFIED";
+
   return (
-    <Card className="surface-strong w-full max-w-[520px]">
-      <CardHeader>
-        <p className="panel-label">Acesso</p>
-        <CardTitle className="mt-2 text-3xl">Entrar na plataforma</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-5" onSubmit={onSubmit}>
+    <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
+      <div className="space-y-2 text-center">
+        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+          LicitaCheck
+        </p>
+        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+          Entrar no LicitaCheck
+        </h2>
+        <p className="text-sm leading-6 text-slate-600">
+          Acesse sua central de oportunidades, análises e propostas em poucos segundos.
+        </p>
+      </div>
+
+      <div className="mt-6 space-y-5">
+        <SocialAuthButtons mode="login" />
+
+        <div className="relative">
+          <div className="absolute inset-0 flex items-center" aria-hidden="true">
+            <span className="w-full border-t border-slate-200" />
+          </div>
+          <div className="relative flex justify-center">
+            <span className="bg-white px-3 text-xs font-medium text-slate-500">
+              ou continue com e-mail
+            </span>
+          </div>
+        </div>
+
+        <form className="space-y-4" onSubmit={onSubmit}>
           <Field label="E-mail" error={form.formState.errors.email?.message}>
-            <Input type="email" placeholder="voce@empresa.com.br" {...form.register("email")} />
-          </Field>
-          <Field label="Senha" error={form.formState.errors.password?.message}>
-            <Input type="password" placeholder="Sua senha" {...form.register("password")} />
+            <Input
+              type="email"
+              placeholder="voce@empresa.com.br"
+              autoComplete="email"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("email")}
+            />
           </Field>
 
-          {submissionError ? (
-            <div className="rounded-2xl border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-              {submissionError}
+          <Field label="Senha" error={form.formState.errors.password?.message}>
+            <Input
+              type="password"
+              placeholder="Sua senha"
+              autoComplete="current-password"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("password")}
+            />
+          </Field>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
+              Esqueci minha senha
+            </Link>
+            <Link href={activationHref} className="font-semibold text-primary">
+              Reenviar ativação
+            </Link>
+          </div>
+
+          {queryError ? <AlertMessage message={queryError} /> : null}
+
+          {registered ? (
+            <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              Conta criada. Você já pode entrar com seu e-mail e senha.
             </div>
           ) : null}
 
-          <p className="text-sm text-muted-foreground">
-            O acesso só é liberado após a ativação da conta pelo e-mail cadastrado.
-          </p>
+          {submissionError ? (
+            <AlertMessage
+              message={
+                isEmailNotVerified
+                  ? "Sua conta ainda precisa ser ativada. Verifique seu e-mail ou solicite um novo link."
+                  : submissionError.message
+              }
+            >
+              {isEmailNotVerified ? (
+                <Link href={activationHref} className="mt-2 inline-flex font-semibold text-primary">
+                  Solicitar novo link de ativação
+                </Link>
+              ) : null}
+            </AlertMessage>
+          ) : null}
 
-          <Button type="submit" className="w-full" disabled={isPending}>
-            {isPending ? loadingLabel : submitLabel}
+          <Button type="submit" className="h-11 w-full rounded-lg" disabled={isPending}>
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                {loadingLabel}
+              </>
+            ) : (
+              submitLabel
+            )}
           </Button>
 
           {showRegisterLinks ? (
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <p>
-                Ainda não tem conta?{" "}
-                <Link href="/register" className="font-semibold text-primary">
-                  Criar conta
-                </Link>
-              </p>
-              <p>
-                Esqueceu sua senha?{" "}
-                <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
-                  Recuperar acesso
-                </Link>
-              </p>
-              <p>
-                Precisa de um novo link?{" "}
-                <Link href="/verify-email/pending" className="font-semibold text-primary">
-                  Reenviar ativação
-                </Link>
-              </p>
-            </div>
+            <p className="text-center text-sm text-slate-600">
+              Ainda não tem conta?{" "}
+              <Link href="/register" className="font-semibold text-primary">
+                Criar conta
+              </Link>
+            </p>
           ) : null}
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
+  );
+}
+
+function AlertMessage({
+  message,
+  children
+}: {
+  message: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+      <div className="flex gap-2">
+        <AlertCircle className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
+        <div>
+          <p>{message}</p>
+          {children}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -154,10 +274,9 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label>{label}</Label>
+      <Label className="text-sm font-medium text-slate-800">{label}</Label>
       {children}
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </div>
   );
 }
-

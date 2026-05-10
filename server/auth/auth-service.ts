@@ -225,7 +225,7 @@ async function ensureVerificationChannelOrAutoVerify(input: {
 export async function registerUser(input: {
   name: string;
   companyName: string;
-  businessCnpj: string;
+  businessCnpj?: string;
   email: string;
   password: string;
   acceptTerms?: boolean;
@@ -294,11 +294,13 @@ export async function registerUser(input: {
       }
     });
 
-    await upsertRegistrationBusinessProfile({
-      userId: user.id,
-      companyName: input.companyName,
-      businessCnpj: input.businessCnpj
-    });
+    if (input.businessCnpj?.trim()) {
+      await upsertRegistrationBusinessProfile({
+        userId: user.id,
+        companyName: input.companyName,
+        businessCnpj: input.businessCnpj
+      });
+    }
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
     await ensureRegistrationConsents({
@@ -357,11 +359,13 @@ export async function registerUser(input: {
       }
     });
 
-    await upsertRegistrationBusinessProfile({
-      userId: user.id,
-      companyName: input.companyName,
-      businessCnpj: input.businessCnpj
-    });
+    if (input.businessCnpj?.trim()) {
+      await upsertRegistrationBusinessProfile({
+        userId: user.id,
+        companyName: input.companyName,
+        businessCnpj: input.businessCnpj
+      });
+    }
 
     await ensureUserSubscription(user.id, input.role === "ADMIN" ? "ENTERPRISE" : "FREE_TRIAL");
     await ensureRegistrationConsents({

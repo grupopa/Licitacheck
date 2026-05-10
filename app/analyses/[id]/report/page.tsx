@@ -2,6 +2,10 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
+import {
+  AiLabNarrativeReport,
+  hasAiLabNarrativeReport
+} from "@/components/report/ai-lab-narrative-report";
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { Button } from "@/components/ui/button";
@@ -171,7 +175,8 @@ export default async function ReportPage({ params }: Params) {
   const structuredAnalysis = aiInsight?.structuredAnalysis;
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
-  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary);
+  const hasAiLabNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
+  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiLabNarrative;
 
   // Lê análise de recurso do AI Lab (salva em contentSnapshot.appealAnalysis)
   const appealAnalysis = latestReport?.contentSnapshot
@@ -213,6 +218,12 @@ export default async function ReportPage({ params }: Params) {
           </div>
         ) : (
           <div className="space-y-4">
+            {aiInsight && hasAiLabNarrative ? (
+              <AiLabNarrativeReport aiInsight={aiInsight} fullReport={fullReport} />
+            ) : null}
+
+            {!hasAiLabNarrative ? (
+              <>
             <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5">
               <p className="panel-label">Decisão executiva</p>
               <h2 className="mt-1 text-xl font-semibold text-[#0B0F1A]">
@@ -406,6 +417,8 @@ export default async function ReportPage({ params }: Params) {
                 {fullReport}
               </div>
             </details>
+              </>
+            ) : null}
           </div>
         )}
 
