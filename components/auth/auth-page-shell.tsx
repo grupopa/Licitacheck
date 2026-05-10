@@ -40,7 +40,7 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
           <section className="hidden max-w-2xl space-y-8 lg:block">
             <div className="space-y-4">
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">
-                Plataforma B2B
+                Plataforma B2G
               </p>
               <h1 className="max-w-xl text-4xl font-semibold tracking-tight text-slate-950">
                 {title}
