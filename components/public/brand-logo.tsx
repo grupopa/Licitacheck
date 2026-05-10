@@ -3,6 +3,7 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 const LICITACHECK_MARK_SRC = "/brand/licitacheck-mark.png";
+const LICITACHECK_BLUE = "#052B67";
 
 type LicitacheckLogoProps = {
   className?: string;
@@ -56,10 +57,18 @@ export function LicitacheckLogo({
           wordmarkClassName
         )}
       >
-        <span className={tone === "light" ? "text-white" : "text-[#0A2540]"}>
+        <span
+          style={tone === "light" ? undefined : { color: LICITACHECK_BLUE }}
+          className={tone === "light" ? "text-white" : undefined}
+        >
           Licita
         </span>
-        <span className="text-[#2563EB]">Check</span>
+        <span
+          style={tone === "light" ? undefined : { color: LICITACHECK_BLUE }}
+          className={tone === "light" ? "text-[#FDB515]" : undefined}
+        >
+          Check
+        </span>
       </span>
     </span>
   );
