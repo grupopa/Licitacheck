@@ -1,4 +1,8 @@
+import Image from "next/image";
+
 import { cn } from "@/lib/utils";
+
+const LICITACHECK_MARK_SRC = "/brand/licitacheck-mark.png";
 
 type LicitacheckLogoProps = {
   className?: string;
@@ -15,25 +19,21 @@ export function LicitacheckMark({ className }: LicitacheckMarkProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center justify-center rounded-xl bg-[#2563EB]",
+        "inline-flex items-center justify-center",
         "h-10 w-10 shrink-0",
         className
       )}
       aria-label="LicitaCheck"
       role="img"
     >
-      <svg
-        viewBox="0 0 24 24"
-        className="h-5 w-5 text-white"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <polyline points="20 6 9 17 4 12" />
-      </svg>
+      <Image
+        src={LICITACHECK_MARK_SRC}
+        alt=""
+        width={1024}
+        height={1024}
+        className="h-full w-full object-contain"
+        sizes="80px"
+      />
     </span>
   );
 }

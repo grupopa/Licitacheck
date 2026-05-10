@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ShieldCheck, Sparkles, Workflow } from "lucide-react";
 
+import { LicitacheckLogo } from "@/components/public/brand-logo";
+
 type AuthPageShellProps = {
   children: React.ReactNode;
   title: string;
@@ -30,10 +32,10 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
     <main className="min-h-screen bg-[linear-gradient(135deg,#f8fafc_0%,#eef6ff_48%,#f7fbef_100%)] px-4 py-6 text-slate-950 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-48px)] w-full max-w-6xl flex-col">
         <Link href="/" className="inline-flex w-fit items-center gap-3 text-slate-950">
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground shadow-sm">
-            LC
-          </span>
-          <span className="text-lg font-semibold tracking-tight">LicitaCheck</span>
+          <LicitacheckLogo
+            markClassName="h-11 w-11"
+            wordmarkClassName="text-lg"
+          />
         </Link>
 
         <div className="grid flex-1 items-center gap-8 py-10 lg:grid-cols-[minmax(0,0.95fr)_minmax(420px,480px)] lg:py-14">
