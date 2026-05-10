@@ -10,7 +10,10 @@ import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
 import { PasswordStrengthIndicator } from "@/components/auth/password-strength-indicator";
-import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
+import {
+  SocialAuthButtons,
+  type SocialOAuthProvider
+} from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,13 +21,17 @@ import { registerSchema } from "@/lib/validators";
 
 type FormValues = z.input<typeof registerSchema>;
 
+type RegisterFormProps = {
+  enabledOAuthProviders?: SocialOAuthProvider[];
+};
+
 const oauthErrorMessages: Record<string, string> = {
   config: "Este método de cadastro ainda não foi configurado para o LicitaCheck.",
   start: "Não foi possível iniciar o cadastro com este provedor. Tente novamente.",
   callback: "Não foi possível concluir o cadastro com este provedor."
 };
 
-export function RegisterForm() {
+export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps = {}) {
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -50,6 +57,7 @@ export function RegisterForm() {
   const watchedName = useWatch({ control: form.control, name: "name" });
   const oauthError = searchParams.get("oauthError");
   const queryError = oauthError ? oauthErrorMessages[oauthError] ?? oauthErrorMessages.callback : null;
+  const hasSocialAuth = enabledOAuthProviders.length > 0;
 
   const onSubmit = form.handleSubmit((values) => {
     setSubmissionError(null);
@@ -95,30 +103,37 @@ export function RegisterForm() {
       </div>
 
       <div className="mt-6 space-y-5">
-        <SocialAuthButtons mode="register" />
+        {hasSocialAuth ? (
+          <>
+            <SocialAuthButtons mode="register" enabledProviders={enabledOAuthProviders} />
 
-        <p className="text-center text-xs leading-5 text-slate-500">
-          Ao continuar com uma conta social, você concorda com os{" "}
-          <Link href={"/termos-de-uso" as Route} className="font-semibold text-primary">
-            Termos de Uso
-          </Link>{" "}
-          e a{" "}
-          <Link href={"/politica-de-privacidade" as Route} className="font-semibold text-primary">
-            Política de Privacidade
-          </Link>
-          .
-        </p>
+            <p className="text-center text-xs leading-5 text-slate-500">
+              Ao continuar com uma conta social, você concorda com os{" "}
+              <Link href={"/termos-de-uso" as Route} className="font-semibold text-primary">
+                Termos de Uso
+              </Link>{" "}
+              e a{" "}
+              <Link
+                href={"/politica-de-privacidade" as Route}
+                className="font-semibold text-primary"
+              >
+                Política de Privacidade
+              </Link>
+              .
+            </p>
 
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
-            <span className="w-full border-t border-slate-200" />
-          </div>
-          <div className="relative flex justify-center">
-            <span className="bg-white px-3 text-xs font-medium text-slate-500">
-              ou cadastre-se com e-mail
-            </span>
-          </div>
-        </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <span className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-white px-3 text-xs font-medium text-slate-500">
+                  ou cadastre-se com e-mail
+                </span>
+              </div>
+            </div>
+          </>
+        ) : null}
 
         <form className="space-y-4" onSubmit={onSubmit}>
           <Field label="Nome completo" error={form.formState.errors.name?.message}>

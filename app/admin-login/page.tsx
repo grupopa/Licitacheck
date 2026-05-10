@@ -72,6 +72,7 @@ export default async function AdminLoginPage() {
             submitLabel="Entrar no Admin"
             loadingLabel="Validando acesso..."
             showRegisterLinks={false}
+            showSocialAuth={false}
           />
         </div>
       </main>
