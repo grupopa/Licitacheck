@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { ensureUserSubscription } from "@/server/billing/plan-service";
 import { buildPublicSiteUrl } from "@/server/auth/auth-url";
+import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -576,7 +577,7 @@ export async function isInitialOnboardingRequired(userId: string) {
 export async function resolveAuthenticatedAppEntryPath(userId: string) {
   return (await isInitialOnboardingRequired(userId))
     ? ONBOARDING_REDIRECT_PATH
-    : "/home";
+    : DEFAULT_DASHBOARD_PATH;
 }
 
 export async function requireCurrentAdmin() {
