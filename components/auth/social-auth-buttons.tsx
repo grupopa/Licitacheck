@@ -1,21 +1,23 @@
 "use client";
 
+import type { ComponentType } from "react";
 import { useState } from "react";
 import { Apple, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 
+export type SocialOAuthProvider = "google" | "microsoft" | "apple";
+
 type SocialAuthButtonsProps = {
   mode: "login" | "register";
+  enabledProviders: SocialOAuthProvider[];
 };
 
-type Provider = "google" | "microsoft" | "apple";
-
 const providers: Array<{
-  id: Provider;
+  id: SocialOAuthProvider;
   loginLabel: string;
   registerLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: ComponentType<{ className?: string }>;
 }> = [
   {
     id: "google",
@@ -37,10 +39,13 @@ const providers: Array<{
   }
 ];
 
-export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
-  const [loadingProvider, setLoadingProvider] = useState<Provider | null>(null);
+export function SocialAuthButtons({ mode, enabledProviders }: SocialAuthButtonsProps) {
+  const [loadingProvider, setLoadingProvider] = useState<SocialOAuthProvider | null>(null);
+  const visibleProviders = providers.filter((provider) =>
+    enabledProviders.includes(provider.id)
+  );
 
-  function startOAuth(provider: Provider) {
+  function startOAuth(provider: SocialOAuthProvider) {
     if (loadingProvider) {
       return;
     }
@@ -49,9 +54,13 @@ export function SocialAuthButtons({ mode }: SocialAuthButtonsProps) {
     window.location.assign(`/api/auth/oauth/${provider}?intent=${mode}`);
   }
 
+  if (visibleProviders.length === 0) {
+    return null;
+  }
+
   return (
     <div className="grid gap-3">
-      {providers.map((provider) => {
+      {visibleProviders.map((provider) => {
         const Icon = provider.icon;
         const isLoading = loadingProvider === provider.id;
         const label = mode === "register" ? provider.registerLabel : provider.loginLabel;

@@ -9,7 +9,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import type { z } from "zod";
 
-import { SocialAuthButtons } from "@/components/auth/social-auth-buttons";
+import {
+  SocialAuthButtons,
+  type SocialOAuthProvider
+} from "@/components/auth/social-auth-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +26,8 @@ type LoginFormProps = {
   endpoint?: string;
   fallbackRedirectTo?: Route;
   showRegisterLinks?: boolean;
+  showSocialAuth?: boolean;
+  enabledOAuthProviders?: SocialOAuthProvider[];
 };
 
 const oauthErrorMessages: Record<string, string> = {
@@ -36,7 +41,9 @@ export function LoginForm({
   loadingLabel = "Entrando...",
   endpoint = "/api/auth/login",
   fallbackRedirectTo = "/dashboard",
-  showRegisterLinks = true
+  showRegisterLinks = true,
+  showSocialAuth = true,
+  enabledOAuthProviders = []
 }: LoginFormProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -133,6 +140,8 @@ export function LoginForm({
     ? (`/verify-email/pending?email=${emailForActivation}` as Route)
     : ("/verify-email/pending" as Route);
   const isEmailNotVerified = submissionError?.code === "EMAIL_NOT_VERIFIED";
+  const visibleOAuthProviders = showSocialAuth ? enabledOAuthProviders : [];
+  const hasSocialAuth = visibleOAuthProviders.length > 0;
 
   return (
     <div className="w-full rounded-lg border border-slate-200/80 bg-white/95 p-6 shadow-[0_24px_80px_-48px_rgba(15,23,42,0.55)] backdrop-blur sm:p-8">
@@ -149,18 +158,22 @@ export function LoginForm({
       </div>
 
       <div className="mt-6 space-y-5">
-        <SocialAuthButtons mode="login" />
+        {hasSocialAuth ? (
+          <>
+            <SocialAuthButtons mode="login" enabledProviders={visibleOAuthProviders} />
 
-        <div className="relative">
-          <div className="absolute inset-0 flex items-center" aria-hidden="true">
-            <span className="w-full border-t border-slate-200" />
-          </div>
-          <div className="relative flex justify-center">
-            <span className="bg-white px-3 text-xs font-medium text-slate-500">
-              ou continue com e-mail
-            </span>
-          </div>
-        </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                <span className="w-full border-t border-slate-200" />
+              </div>
+              <div className="relative flex justify-center">
+                <span className="bg-white px-3 text-xs font-medium text-slate-500">
+                  ou continue com e-mail
+                </span>
+              </div>
+            </div>
+          </>
+        ) : null}
 
         <form className="space-y-4" onSubmit={onSubmit}>
           <Field label="E-mail" error={form.formState.errors.email?.message}>

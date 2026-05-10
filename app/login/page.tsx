@@ -4,6 +4,7 @@ import type { Route } from "next";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { LoginForm } from "@/components/auth/login-form";
 import { buildAppAuthUrl } from "@/server/auth/auth-url";
+import { getEnabledOAuthProviders } from "@/server/auth/oauth-availability";
 import { getCurrentUser, resolveAuthenticatedAppEntryPath } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,7 @@ export default async function LoginPage() {
       title="Entrar no LicitaCheck"
       subtitle="Acesse sua conta para acompanhar oportunidades, análises e propostas."
     >
-      <LoginForm />
+      <LoginForm enabledOAuthProviders={getEnabledOAuthProviders()} />
     </AuthPageShell>
   );
 }
