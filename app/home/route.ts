@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 
+import { buildAppAuthUrl } from "@/server/auth/auth-url";
 import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 
-function redirectToDashboard(request: Request) {
-  return NextResponse.redirect(new URL(DEFAULT_DASHBOARD_PATH, request.url));
+function redirectToDashboard() {
+  return NextResponse.redirect(buildAppAuthUrl(DEFAULT_DASHBOARD_PATH));
 }
 
-export function GET(request: Request) {
-  return redirectToDashboard(request);
+export function GET() {
+  return redirectToDashboard();
 }
 
-export function HEAD(request: Request) {
-  return redirectToDashboard(request);
+export function HEAD() {
+  return redirectToDashboard();
 }
