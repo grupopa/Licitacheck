@@ -25,6 +25,7 @@ import {
   canAccessToolSuiteFeature,
   canAccessWorkspaceModule
 } from "@/lib/tool-suite-access";
+import { LicitacheckLogo, LicitacheckMark } from "@/components/public/brand-logo";
 import { cn } from "@/lib/utils";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
@@ -200,16 +201,14 @@ export const AppSidebar = memo(function AppSidebar({
           title={desktopCollapsed ? APP_NAME : undefined}
           onClick={onCloseMobile}
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#2563EB]">
-            <svg viewBox="0 0 24 24" className="h-5 w-5 text-white" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
-          </div>
-          {!desktopCollapsed && (
-            <span className="text-base font-semibold leading-none tracking-tight">
-              <span className="text-white">Licita</span>
-              <span className="text-[#2563EB]">Check</span>
-            </span>
+          {desktopCollapsed ? (
+            <LicitacheckMark className="h-10 w-10" />
+          ) : (
+            <LicitacheckLogo
+              tone="light"
+              markClassName="h-10 w-10"
+              wordmarkClassName="text-base"
+            />
           )}
         </Link>
 
