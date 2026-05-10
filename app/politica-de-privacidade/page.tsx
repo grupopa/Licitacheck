@@ -56,7 +56,7 @@ export default async function PrivacyPolicyPage() {
     >
       <LegalSection title="1. Quem é o LicitaCheck">
         <p>
-          O LicitaCheck é uma plataforma SaaS B2B voltada à busca, análise, organização e
+          O LicitaCheck é uma plataforma SaaS B2G voltada à busca, análise, organização e
           acompanhamento de oportunidades de licitação. A plataforma auxilia empresas na triagem
           de editais, exigências de habilitação, riscos operacionais, relatórios e propostas.
         </p>
