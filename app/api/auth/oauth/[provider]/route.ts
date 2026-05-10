@@ -12,7 +12,6 @@ import {
   parseOAuthIntent,
   parseOAuthProvider
 } from "@/server/auth/oauth-service";
-import { serverEnv } from "@/server/config/env";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import {
@@ -30,17 +29,6 @@ const oauthRouteLogger = logger.child({
   scope: "oauth-start-route"
 });
 
-function resolveCanonicalAuthStartUrl(request: Request) {
-  const currentUrl = new URL(request.url);
-  const canonicalUrl = new URL(serverEnv.appAuthBaseUrl);
-
-  if (currentUrl.origin === canonicalUrl.origin) {
-    return null;
-  }
-
-  return new URL(`${currentUrl.pathname}${currentUrl.search}`, canonicalUrl);
-}
-
 function applyOAuthCookie(
   response: NextResponse,
   name: string,
@@ -50,7 +38,7 @@ function applyOAuthCookie(
   response.cookies.set(name, value, {
     httpOnly: true,
     sameSite: "lax",
-    secure: serverEnv.NODE_ENV === "production",
+    secure: process.env.NODE_ENV === "production",
     maxAge: maxAgeSeconds,
     path: OAUTH_COOKIE_PATH
   });
@@ -70,11 +58,6 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const { provider: providerParam } = await params;
     const provider = parseOAuthProvider(providerParam);
-    const canonicalStartUrl = resolveCanonicalAuthStartUrl(request);
-
-    if (canonicalStartUrl) {
-      return NextResponse.redirect(canonicalStartUrl);
-    }
 
     const metadata = await getRequestMetadata();
     await assertRegistrationAttemptAllowed({
