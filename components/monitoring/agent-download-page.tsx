@@ -1,16 +1,22 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   Apple,
+  CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
+  HelpCircle,
   Laptop,
   Monitor,
   RefreshCw,
   Shield,
   Smartphone,
   Trash2,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -50,11 +56,7 @@ interface Device {
   revokedAt: string | null;
 }
 
-interface Props {
-  userName: string;
-}
-
-export function AgentDownloadPage({ userName }: Props) {
+export function AgentDownloadPage() {
   const [token, setToken] = useState<string | null>(null);
   const [expiresAt, setExpiresAt] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -150,25 +152,87 @@ export function AgentDownloadPage({ userName }: Props) {
       })
     : null;
 
+  // Determine if any device is "online" (seen in last 2 minutes)
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const onlineDevice = activeDevices.find((d) => {
+    if (!d.lastSeenAt) return false;
+    const diff = now - new Date(d.lastSeenAt).getTime();
+    return diff < 120_000;
+  });
+
   return (
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Monitoramento"
-        title="Baixar Monitor"
-        description="Baixe o aplicativo LicitaCheck Monitor e vincule este dispositivo usando um token de pareamento."
+        title="Baixar LicitaCheck Monitor"
+        description="Instale o aplicativo local para capturar mensagens dos portais e enviar atualizacoes automaticamente para o LicitaCheck."
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Downloads section */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Download className="h-5 w-5 text-primary" />
+            Downloads
+            <Badge variant="outline" className="ml-2 text-[10px]">
+              v{MONITOR_VERSION}
+            </Badge>
+          </CardTitle>
+          <CardDescription>
+            O monitor e um aplicativo local que fica instalado no computador. Ele coleta mensagens dos portais que exigem acesso local e envia as atualizacoes para o LicitaCheck.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <DownloadCard
+              icon={<Apple className="h-8 w-8" />}
+              title="Mac Apple Silicon"
+              subtitle="M1, M2, M3, M4"
+              href={DOWNLOADS.macArm64}
+              buttonLabel="Baixar para Mac Apple Silicon"
+            />
+            <DownloadCard
+              icon={<Apple className="h-8 w-8" />}
+              title="Mac Intel"
+              subtitle="x86_64"
+              href={DOWNLOADS.macX64}
+              buttonLabel="Baixar para Mac Intel"
+            />
+            <DownloadCard
+              icon={<Laptop className="h-8 w-8" />}
+              title="Windows x64"
+              subtitle="Windows 10+"
+              href={DOWNLOADS.winX64}
+              buttonLabel="Baixar para Windows"
+            />
+          </div>
+
+          <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3">
+            <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <p className="text-xs text-muted-foreground">
+              Nao sabe qual baixar? Em Macs com chip M1, M2, M3 ou M4, escolha <strong className="text-foreground">Apple Silicon</strong>. Em computadores Windows, escolha <strong className="text-foreground">Windows x64</strong>.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Token + Instructions */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {/* Token generation card */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Shield className="h-5 w-5 text-primary" />
-              Token de pareamento
+              Token de ativacao
             </CardTitle>
             <CardDescription>
-              Gere um token temporario para vincular o monitor local a sua conta.
-              O token expira em 30 minutos e so pode ser usado uma vez.
+              Gere um token temporario para vincular o monitor local a sua conta. O token expira em 30 minutos e so pode ser usado uma vez.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -184,16 +248,16 @@ export function AgentDownloadPage({ userName }: Props) {
                     Gerando...
                   </>
                 ) : (
-                  "Gerar token"
+                  "Gerar token de ativacao"
                 )}
               </Button>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-lg border border-border bg-muted/50 p-4">
+                <div className="rounded-lg border border-primary/20 bg-primary/[0.03] p-4">
                   <p className="mb-1 text-xs font-medium text-muted-foreground">
                     Seu token (copie e cole no monitor):
                   </p>
-                  <code className="block break-all text-sm font-mono text-foreground">
+                  <code className="block break-all text-base font-mono font-semibold text-foreground">
                     {token}
                   </code>
                 </div>
@@ -205,8 +269,17 @@ export function AgentDownloadPage({ userName }: Props) {
                     onClick={handleCopy}
                     className="flex-1"
                   >
-                    <Copy className="mr-2 h-3.5 w-3.5" />
-                    {copied ? "Copiado!" : "Copiar token"}
+                    {copied ? (
+                      <>
+                        <CheckCircle2 className="mr-2 h-3.5 w-3.5 text-green-600" />
+                        Copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="mr-2 h-3.5 w-3.5" />
+                        Copiar token
+                      </>
+                    )}
                   </Button>
                   <Button
                     variant="outline"
@@ -249,8 +322,8 @@ export function AgentDownloadPage({ userName }: Props) {
                   1
                 </span>
                 <span>
-                  Baixe o <strong className="text-foreground">LicitaCheck Monitor</strong> para
-                  seu sistema operacional (Windows ou macOS).
+                  Baixe e instale o <strong className="text-foreground">LicitaCheck Monitor</strong> para
+                  seu sistema operacional.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -258,7 +331,7 @@ export function AgentDownloadPage({ userName }: Props) {
                   2
                 </span>
                 <span>
-                  Clique em <strong className="text-foreground">&ldquo;Gerar token&rdquo;</strong> acima
+                  Clique em <strong className="text-foreground">&ldquo;Gerar token de ativacao&rdquo;</strong> ao lado
                   para criar um codigo temporario.
                 </span>
               </li>
@@ -267,7 +340,7 @@ export function AgentDownloadPage({ userName }: Props) {
                   3
                 </span>
                 <span>
-                  Abra o monitor e cole o token na tela de ativacao.
+                  Abra o monitor no computador e cole o token na tela de ativacao.
                   Clique em <strong className="text-foreground">&ldquo;Ativar&rdquo;</strong>.
                 </span>
               </li>
@@ -276,7 +349,7 @@ export function AgentDownloadPage({ userName }: Props) {
                   4
                 </span>
                 <span>
-                  Pronto! O monitor esta vinculado a sua conta.
+                  Pronto! O monitor comecara a enviar atualizacoes automaticamente.
                   Nenhuma senha e solicitada no monitor.
                 </span>
               </li>
@@ -285,55 +358,47 @@ export function AgentDownloadPage({ userName }: Props) {
         </Card>
       </div>
 
-      {/* Download links */}
-      <Card className="mt-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Download className="h-5 w-5 text-primary" />
-            Downloads
-            <Badge variant="outline" className="ml-2 text-[10px]">
-              v{MONITOR_VERSION}
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Escolha a versao compativel com seu sistema operacional.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <a
-              href={DOWNLOADS.macArm64}
-              className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
-            >
-              <Apple className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">Mac Apple Silicon</p>
-                <p className="text-xs text-muted-foreground">M1, M2, M3, M4</p>
+      {/* Status do app local */}
+      {activeDevices.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              {onlineDevice ? (
+                <Wifi className="h-5 w-5 text-green-600" />
+              ) : (
+                <WifiOff className="h-5 w-5 text-muted-foreground" />
+              )}
+              Status do monitor local
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className={`h-2.5 w-2.5 rounded-full ${onlineDevice ? "bg-green-500 animate-pulse" : "bg-muted-foreground/40"}`} />
+                <span className="text-sm font-medium text-foreground">
+                  {onlineDevice ? "Online" : "Offline"}
+                </span>
               </div>
-            </a>
-            <a
-              href={DOWNLOADS.macX64}
-              className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
-            >
-              <Apple className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">Mac Intel</p>
-                <p className="text-xs text-muted-foreground">x86_64</p>
-              </div>
-            </a>
-            <a
-              href={DOWNLOADS.winX64}
-              className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
-            >
-              <Laptop className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-sm font-medium text-foreground">Windows x64</p>
-                <p className="text-xs text-muted-foreground">Windows 10+</p>
-              </div>
-            </a>
-          </div>
-        </CardContent>
-      </Card>
+              {onlineDevice && (
+                <span className="text-xs text-muted-foreground">
+                  Ultima comunicacao: {new Date(onlineDevice.lastSeenAt!).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                </span>
+              )}
+              {!onlineDevice && activeDevices[0]?.lastSeenAt && (
+                <span className="text-xs text-muted-foreground">
+                  Ultima comunicacao: {new Date(activeDevices[0].lastSeenAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}
+                </span>
+              )}
+              <Button variant="outline" size="sm" asChild className="ml-auto">
+                <Link href="/monitoring/messages">
+                  <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                  Ver mensagens recebidas
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Connected devices */}
       <Card className="mt-6">
@@ -371,10 +436,10 @@ export function AgentDownloadPage({ userName }: Props) {
             <div className="rounded-lg border border-dashed border-border px-6 py-8 text-center">
               <Monitor className="mx-auto h-8 w-8 text-muted-foreground/50" />
               <p className="mt-2 text-sm text-muted-foreground">
-                Nenhum dispositivo vinculado ainda.
+                Nenhum dispositivo conectado ainda.
               </p>
               <p className="text-xs text-muted-foreground/70">
-                Gere um token e ative o monitor para comecar.
+                Gere um token acima e ative o monitor para comecar.
               </p>
             </div>
           ) : (
@@ -385,6 +450,7 @@ export function AgentDownloadPage({ userName }: Props) {
                   device={device}
                   onRevoke={handleRevoke}
                   revoking={revoking === device.id}
+                  now={now}
                 />
               ))}
               {revokedDevices.length > 0 && (
@@ -398,6 +464,7 @@ export function AgentDownloadPage({ userName }: Props) {
                       device={device}
                       onRevoke={handleRevoke}
                       revoking={false}
+                      now={now}
                     />
                   ))}
                 </>
@@ -410,14 +477,52 @@ export function AgentDownloadPage({ userName }: Props) {
   );
 }
 
+// ─── Download Card ────────────────────────────────────────────────────────────
+
+function DownloadCard({
+  icon,
+  title,
+  subtitle,
+  href,
+  buttonLabel,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  href: string;
+  buttonLabel: string;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-5 text-center transition-colors hover:border-primary/30 hover:bg-primary/[0.02]">
+      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted/60 text-muted-foreground">
+        {icon}
+      </div>
+      <div>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-xs text-muted-foreground">{subtitle}</p>
+      </div>
+      <Button asChild size="sm" variant="outline" className="mt-auto w-full">
+        <a href={href}>
+          <Download className="mr-2 h-3.5 w-3.5" />
+          {buttonLabel}
+        </a>
+      </Button>
+    </div>
+  );
+}
+
+// ─── Device Row ───────────────────────────────────────────────────────────────
+
 function DeviceRow({
   device,
   onRevoke,
   revoking,
+  now,
 }: {
   device: Device;
   onRevoke: (id: string) => void;
   revoking: boolean;
+  now: number;
 }) {
   const lastSeen = device.lastSeenAt
     ? new Date(device.lastSeenAt).toLocaleString("pt-BR", {
@@ -430,17 +535,31 @@ function DeviceRow({
     dateStyle: "short",
   });
 
+  const isOnline = device.lastSeenAt
+    ? now - new Date(device.lastSeenAt).getTime() < 120_000
+    : false;
+
   return (
     <div className="flex items-center gap-4 rounded-lg border border-border px-4 py-3">
-      <Monitor className="h-5 w-5 shrink-0 text-muted-foreground" />
+      <div className="relative">
+        <Monitor className="h-5 w-5 shrink-0 text-muted-foreground" />
+        {device.status === "ACTIVE" && (
+          <span className={`absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border border-white ${isOnline ? "bg-green-500" : "bg-muted-foreground/40"}`} />
+        )}
+      </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium text-foreground">
             {device.deviceName}
           </p>
-          <Badge variant={device.status === "ACTIVE" ? "success" : "destructive"}>
+          <Badge variant={device.status === "ACTIVE" ? "success" : "destructive"} className="text-[10px]">
             {device.status === "ACTIVE" ? "Ativo" : "Revogado"}
           </Badge>
+          {device.status === "ACTIVE" && isOnline && (
+            <Badge variant="outline" className="text-[10px] text-green-600 border-green-200">
+              Online
+            </Badge>
+          )}
         </div>
         <p className="text-xs text-muted-foreground">
           {device.os} &middot; v{device.appVersion} &middot; Vinculado em {createdAt} &middot; Visto: {lastSeen}
