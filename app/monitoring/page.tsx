@@ -28,6 +28,11 @@ const MonitoringV2Dashboard = dynamicImport(
   }
 );
 
+const MonitoredLinksPanel = dynamicImport(
+  () => import("@/components/monitoring/monitored-links-panel").then((mod) => mod.MonitoredLinksPanel),
+  { loading: () => <div className="h-24 animate-pulse rounded-2xl border border-border bg-card" /> }
+);
+
 export default async function MonitoringPage() {
   const user = await requireCurrentUser();
   const monitoringRequirement = getToolSuiteFeatureRequirement(
@@ -76,5 +81,12 @@ export default async function MonitoringPage() {
     );
   }
 
-  return <MonitoringV2Dashboard />;
+  return (
+    <div className="space-y-6">
+      <MonitoringV2Dashboard />
+      <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
+        <MonitoredLinksPanel />
+      </div>
+    </div>
+  );
 }
