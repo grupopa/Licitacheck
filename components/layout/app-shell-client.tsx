@@ -51,22 +51,25 @@ type PageHeaderMeta = {
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/home") return { title: "Início" };
-  if (pathname === "/dashboard") return {};
+  if (pathname === "/dashboard") return { title: "Início" };
   if (pathname === "/radar") {
-    return {};
+    return { title: "Radar de Oportunidades" };
   }
   if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
   if (pathname === "/mapa") return { title: "Mapa de licitações" };
   if (pathname === "/monitoring") return { title: "Monitoramento" };
-  if (pathname === "/analyses") return { title: "Análises" };
+  if (pathname === "/analyses") return { title: "Inteligência" };
   if (pathname === "/analyses/new") return { title: "Concorrentes" };
   if (pathname.startsWith("/analyses/")) return { title: "Análise de concorrente" };
   if (pathname === "/opportunities/new") return { title: "Analisar edital" };
   if (pathname === "/opportunities/bidding" || pathname.startsWith("/opportunities/bidding/")) {
     return { title: "Lances automáticos" };
   }
-  if (pathname === "/opportunities") return {};
+  if (pathname === "/opportunities") return { title: "Minhas Licitações" };
   if (pathname.startsWith("/opportunities/")) return { title: "Análise da licitação" };
+  if (pathname === "/ferramentas/propostas" || pathname.startsWith("/ferramentas/propostas/")) {
+    return { title: "Propostas" };
+  }
   if (pathname === "/ferramentas/habilitacao" || pathname.startsWith("/ferramentas/habilitacao/")) {
     return { title: "Habilitação" };
   }

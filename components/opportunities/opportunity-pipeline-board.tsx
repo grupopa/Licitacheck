@@ -57,6 +57,8 @@ export type OpportunityPipelineBoardItem = {
   status: "OPEN" | "PENDING_REVIEW" | "COMPLETED";
   overallRisk: "LOW" | "MEDIUM" | "HIGH";
   opportunityPipelineStage: string | null;
+  hasPendingProposal?: boolean;
+  hasActiveBidAutomation?: boolean;
   opportunityAssessment: {
     commercialScore: number | null;
     estimatedTotalValueCents: number | null;
@@ -69,7 +71,13 @@ type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportun
   stage: OpportunityPipelineStage;
 };
 
-type DecisionStageId = "ANALISE" | "DECISAO" | "PARTICIPANDO" | "GANHAS";
+type DecisionStageId =
+  | "EM_ANALISE"
+  | "VAMOS_PARTICIPAR"
+  | "PROPOSTA_PENDENTE"
+  | "PARTICIPANDO"
+  | "MONITORAMENTO"
+  | "FINALIZADAS";
 
 type IntelligencePayload = {
   ok: true;
@@ -85,44 +93,62 @@ const DECISION_STAGES: Array<{
   surface: string;
 }> = [
   {
-    id: "ANALISE",
-    title: "Análise",
-    subtitle: "Estudo detalhado",
+    id: "EM_ANALISE",
+    title: "Em análise",
+    subtitle: "Editais em leitura",
     stageNumber: "1.",
     accent: "from-amber-400/22 via-amber-400/8 to-transparent",
     surface: "border-amber-400/20 bg-amber-400/[0.06]"
   },
   {
-    id: "DECISAO",
-    title: "Decisão",
-    subtitle: "Decisão estratégica",
+    id: "VAMOS_PARTICIPAR",
+    title: "Vamos participar",
+    subtitle: "Decisão positiva",
     stageNumber: "2.",
     accent: "from-emerald-400/22 via-emerald-400/8 to-transparent",
     surface: "border-emerald-400/20 bg-emerald-400/[0.06]"
   },
   {
+    id: "PROPOSTA_PENDENTE",
+    title: "Proposta pendente",
+    subtitle: "Preparar envio",
+    stageNumber: "3.",
+    accent: "from-blue-400/22 via-blue-400/8 to-transparent",
+    surface: "border-blue-400/20 bg-blue-400/[0.06]"
+  },
+  {
     id: "PARTICIPANDO",
     title: "Participando",
     subtitle: "Disputa ativa",
-    stageNumber: "3.",
+    stageNumber: "4.",
     accent: "from-violet-400/22 via-violet-400/8 to-transparent",
     surface: "border-violet-400/20 bg-violet-400/[0.06]"
   },
   {
-    id: "GANHAS",
-    title: "Ganhas",
-    subtitle: "Contratos assinados",
-    stageNumber: "4.",
+    id: "MONITORAMENTO",
+    title: "Monitoramento",
+    subtitle: "Acompanhamento",
+    stageNumber: "5.",
+    accent: "from-cyan-400/22 via-cyan-400/8 to-transparent",
+    surface: "border-cyan-400/20 bg-cyan-400/[0.06]"
+  },
+  {
+    id: "FINALIZADAS",
+    title: "Finalizadas",
+    subtitle: "Resultado registrado",
+    stageNumber: "6.",
     accent: "from-teal-400/22 via-teal-400/8 to-transparent",
     surface: "border-teal-400/20 bg-teal-400/[0.06]"
   }
 ];
 
 const DECISION_STAGE_TARGETS: Record<DecisionStageId, OpportunityPipelineStage> = {
-  ANALISE: "EM_ANALISE",
-  DECISAO: "APROVADA",
+  EM_ANALISE: "EM_ANALISE",
+  VAMOS_PARTICIPAR: "APROVADA",
+  PROPOSTA_PENDENTE: "APROVADA",
   PARTICIPANDO: "ACOMPANHAMENTO",
-  GANHAS: "GANHA"
+  MONITORAMENTO: "ACOMPANHAMENTO",
+  FINALIZADAS: "GANHA"
 };
 
 const MANUAL_STAGE_OPTIONS = DECISION_STAGES.map((stage) => ({
@@ -240,7 +266,7 @@ export function OpportunityPipelineBoard({
         if (!response.ok || !payload || !("analysis" in payload)) {
           throw new Error(
             (payload && "error" in payload ? payload.error : null) ??
-              "Falha ao carregar a inteligência da oportunidade."
+              "Falha ao carregar a inteligência da licitação."
           );
         }
 
@@ -259,7 +285,7 @@ export function OpportunityPipelineBoard({
         setDetail(null);
         setPreviewUrl(null);
         setDetailError(
-          error instanceof Error ? error.message : "Falha ao carregar a inteligência da oportunidade."
+          error instanceof Error ? error.message : "Falha ao carregar a inteligência da licitação."
         );
       })
       .finally(() => {
@@ -364,10 +390,10 @@ export function OpportunityPipelineBoard({
           <header className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(320px,565px)] md:items-end lg:grid-cols-[minmax(0,1fr)_minmax(360px,565px)] lg:items-end">
             <div className="min-w-0">
               <h1 className="text-2xl font-semibold tracking-tight text-white">
-                Kanban de Oportunidades
+                Minhas Licitações
               </h1>
               <p className="mt-1 text-sm text-slate-400">
-                Visão geral das suas licitações e pipeline de decisões
+                Organize as licitações que você está analisando, participando ou monitorando.
               </p>
             </div>
 
@@ -377,7 +403,7 @@ export function OpportunityPipelineBoard({
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Buscar oportunidades..."
+                  placeholder="Buscar licitações..."
                   className="h-10 w-full rounded-xl border border-white/10 bg-[#0B1220] pl-9 pr-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60"
                 />
               </label>
@@ -400,11 +426,11 @@ export function OpportunityPipelineBoard({
               label="Valor total em jogo"
               value={formatCurrencyBRL(commandMetrics.totalValueCents)}
               tone="success"
-              hint="Soma das oportunidades ativas"
+              hint="Soma das licitações ativas"
             />
             <CommandMetric
               icon={Target}
-              label="Oportunidades"
+              label="Licitações"
               value={String(rankedItems.length)}
               tone="info"
               hint="Em monitoramento"
@@ -478,7 +504,7 @@ export function OpportunityPipelineBoard({
                     <div className="flex-1 space-y-2 overflow-y-auto p-2">
                       {stageItems.length === 0 ? (
                         <div className="flex h-full min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 text-center text-sm leading-6 text-slate-500">
-                          Nenhuma oportunidade nesta etapa.
+                          Nenhuma licitação nesta etapa.
                         </div>
                       ) : (
                         stageItems.map((item) => (
@@ -509,7 +535,7 @@ export function OpportunityPipelineBoard({
                       href={"/opportunities/new" as Route}
                       className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
                     >
-                      + Adicionar oportunidade
+                      + Adicionar licitação
                     </Link>
                   </section>
                 );
@@ -889,7 +915,7 @@ function IntelligencePanel({
       const response = await fetch("/api/agenda", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: selectedItem.id, createdFrom: "dashboard" })
+        body: JSON.stringify({ opportunityId: selectedItem.id, createdFrom: "minhas-licitacoes" })
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -906,7 +932,7 @@ function IntelligencePanel({
   if (!selectedItem) {
     return (
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 text-sm text-slate-400">
-        Selecione uma oportunidade para abrir o painel de inteligência.
+        Selecione uma licitação para abrir o painel de inteligência.
       </div>
     );
   }
@@ -924,7 +950,7 @@ function IntelligencePanel({
     <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-[0_24px_70px_-45px_rgba(0,0,0,0.95)]">
       <div className="border-b border-white/10 px-4 py-4">
         <div className="flex items-start justify-between gap-3">
-          <p className="text-xs font-semibold text-slate-300">Detalhes da oportunidade</p>
+          <p className="text-xs font-semibold text-slate-300">Detalhes da licitação</p>
           <div className="flex items-center gap-2">
             <span
               className={cn(
@@ -975,7 +1001,7 @@ function IntelligencePanel({
           <PanelState
             icon={Loader2}
             title="Atualizando inteligência"
-            description="Estruturando edital, riscos e anexos desta oportunidade."
+            description="Estruturando edital, riscos e anexos desta licitação."
             spin
           />
         ) : error ? (
@@ -1067,7 +1093,7 @@ function IntelligencePanel({
                 ))}
 
                 {attachments.length === 0 ? (
-                  <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta oportunidade." />
+                  <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta licitação." />
                 ) : (
                   <>
                     <div className="flex flex-wrap gap-2">
@@ -1104,7 +1130,7 @@ function IntelligencePanel({
 
             <div className="rounded-2xl border border-white/10 bg-[#111827]/75 p-4">
               <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-                Mover oportunidade
+                Mover licitação
               </label>
               <select
                 value={resolveDecisionStage(selectedItem)}
@@ -1176,7 +1202,7 @@ function IntelligencePanel({
               onClick={() => onIgnore(selectedItem.id)}
               className="h-10 w-full rounded-xl border-white/10 bg-white/[0.03] text-sm font-semibold text-slate-300 hover:bg-white/[0.08]"
             >
-              Ignorar oportunidade
+              Ignorar licitação
             </Button>
           </div>
         )}
@@ -1499,29 +1525,29 @@ function computeWinProbability(item: OpportunityPipelineCardState) {
 
 function resolveDecisionStage(item: OpportunityPipelineCardState): DecisionStageId {
   if (item.stage === "GANHA" || item.status === "COMPLETED") {
-    return "GANHAS";
+    return "FINALIZADAS";
   }
 
   if (item.stage === "ACOMPANHAMENTO") {
-    return "PARTICIPANDO";
+    return item.hasActiveBidAutomation ? "PARTICIPANDO" : "MONITORAMENTO";
   }
 
   if (
     item.stage === "APROVADA" ||
     item.opportunityAssessment?.executiveStatus === "PRIORIZAR"
   ) {
-    return "DECISAO";
+    return item.hasPendingProposal ? "PROPOSTA_PENDENTE" : "VAMOS_PARTICIPAR";
   }
 
   if (item.stage === "EM_ANALISE" || item.isProcessing || item.overallRisk === "HIGH") {
-    return "ANALISE";
+    return "EM_ANALISE";
   }
 
   if (item.stage === "DESCARTADA") {
-    return "ANALISE";
+    return "EM_ANALISE";
   }
 
-  return "ANALISE";
+  return "EM_ANALISE";
 }
 
 function resolveDecisionSnapshot(item: OpportunityPipelineCardState) {
@@ -1559,7 +1585,7 @@ function resolveDecisionSnapshot(item: OpportunityPipelineCardState) {
 function resolveFinancialLabel(valueCents: number | null, winProbability: number) {
   if (valueCents && valueCents >= 50000000 && winProbability >= 70) {
     return {
-      label: "Alta oportunidade",
+      label: "Alta aderência",
       className: "bg-[#052E1B] text-[#6EE7B7]"
     };
   }
@@ -1703,7 +1729,7 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
   const recommendedCount = items.filter((item) => computeWinProbability(item) >= 70).length;
   const pendingDecisions = items.filter((item) => {
     const stage = resolveDecisionStage(item);
-    return stage === "ANALISE" || stage === "DECISAO";
+    return stage === "EM_ANALISE" || stage === "VAMOS_PARTICIPAR";
   }).length;
   const criticalAlerts = items.filter((item) => {
     const urgency = resolveUrgency(item.sessionDate);
@@ -1727,10 +1753,12 @@ function buildCommandMetrics(items: OpportunityPipelineCardState[]) {
 }
 
 const PERFORMANCE_COLORS: Record<DecisionStageId, string> = {
-  ANALISE: "#F59E0B",
-  DECISAO: "#34D399",
+  EM_ANALISE: "#F59E0B",
+  VAMOS_PARTICIPAR: "#34D399",
+  PROPOSTA_PENDENTE: "#60A5FA",
   PARTICIPANDO: "#8B5CF6",
-  GANHAS: "#2DD4BF"
+  MONITORAMENTO: "#22D3EE",
+  FINALIZADAS: "#2DD4BF"
 };
 
 function buildPerformanceRows(items: OpportunityPipelineCardState[]): PerformanceRow[] {
@@ -1806,13 +1834,13 @@ function buildPipelineAlerts(items: OpportunityPipelineCardState[]): PipelineAle
   addAlert(
     items.find((item) => item.overallRisk === "HIGH"),
     "Risco elevado",
-    "Existe oportunidade pedindo revisão antes da decisão.",
+    "Existe licitação pedindo revisão antes da decisão.",
     "danger"
   );
 
   addAlert(
     items.find((item) => computeWinProbability(item) >= 70),
-    "Boa oportunidade",
+    "Boa licitação",
     "Há licitação com alta aderência para priorizar.",
     "success"
   );
@@ -1821,7 +1849,7 @@ function buildPipelineAlerts(items: OpportunityPipelineCardState[]): PipelineAle
     addAlert(
       items[0],
       "Nova licitação",
-      `${items.length} oportunidades no pipeline de decisão.`,
+      `${items.length} licitações em gestão.`,
       "info"
     );
   }
@@ -1829,9 +1857,9 @@ function buildPipelineAlerts(items: OpportunityPipelineCardState[]): PipelineAle
   if (alerts.length === 0) {
     return [
       {
-        id: "empty-pipeline",
-        title: "Pipeline pronto",
-        detail: "Adicione licitações pelo radar para começar a decidir.",
+        id: "empty-my-biddings",
+        title: "Área pronta",
+        detail: "Adicione licitações pelo Radar para começar a decidir.",
         tone: "info"
       }
     ];

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 type DebugResult = Record<string, any>;
 
 const tabs = [
-  "Pipeline",
+  "Fluxo técnico",
   "Page text",
   "Fields",
   "AI analysis",
@@ -132,7 +132,7 @@ export function ManualEditalDebugConsole() {
         return;
       }
       setResult(payload.result);
-      setActiveTab("Pipeline");
+      setActiveTab("Fluxo técnico");
     } catch {
       setError("Falha de comunicação com o servidor.");
     } finally {
@@ -329,7 +329,7 @@ export function ManualEditalDebugConsole() {
             ))}
           </nav>
 
-          {activeTab === "Pipeline" ? (
+          {activeTab === "Fluxo técnico" ? (
             <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {Object.entries(result.pipelineStages ?? {}).map(([name, stage]: [string, any]) => (
                 <div key={name} className="rounded-lg border border-border bg-card p-3">

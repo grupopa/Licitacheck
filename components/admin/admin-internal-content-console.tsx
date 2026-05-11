@@ -274,13 +274,13 @@ export function AdminInternalContentConsole({
                   value={content.sidebar.accountLabel}
                   onChange={(value) => updateSidebar("accountLabel", value)}
                 />
-                <Field label="Dashboard" value={content.sidebar.dashboardLabel} onChange={(value) => updateSidebar("dashboardLabel", value)} />
+                <Field label="Início" value={content.sidebar.dashboardLabel} onChange={(value) => updateSidebar("dashboardLabel", value)} />
                 <Field label="Radar/Licitações" value={content.sidebar.radarLabel} onChange={(value) => updateSidebar("radarLabel", value)} />
                 <Field label="Mapa" value={content.sidebar.mapLabel} onChange={(value) => updateSidebar("mapLabel", value)} />
                 <Field label="Monitoramento" value={content.sidebar.monitoringLabel} onChange={(value) => updateSidebar("monitoringLabel", value)} />
                 <Field label="Concorrente" value={content.sidebar.competitorLabel} onChange={(value) => updateSidebar("competitorLabel", value)} />
                 <Field label="Habilitação" value={content.sidebar.qualificationLabel} onChange={(value) => updateSidebar("qualificationLabel", value)} />
-                <Field label="Pipeline" value={content.sidebar.pipelineLabel} onChange={(value) => updateSidebar("pipelineLabel", value)} />
+                <Field label="Minhas Licitações" value={content.sidebar.pipelineLabel} onChange={(value) => updateSidebar("pipelineLabel", value)} />
                 <Field label="Lances" value={content.sidebar.biddingLabel} onChange={(value) => updateSidebar("biddingLabel", value)} />
                 <Field label="Relatórios" value={content.sidebar.reportsLabel} onChange={(value) => updateSidebar("reportsLabel", value)} />
                 <Field label="Ferramentas" value={content.sidebar.toolsLabel} onChange={(value) => updateSidebar("toolsLabel", value)} />

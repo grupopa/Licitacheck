@@ -248,14 +248,14 @@ function buildEmailPayload(input: {
       "Documentos priorizados:",
       issueLines || "- Nenhum item listado.",
       "",
-      `Abra o dashboard para regularizar: ${dashboardUrl}`
+      `Abra o Início para regularizar: ${dashboardUrl}`
     ].join("\n"),
     html: [
       `<p>Olá, <strong>${safeName}</strong>.</p>`,
       `<p>${safeSummary}</p>`,
       "<p>Documentos priorizados:</p>",
       `<ul>${issueHtml || "<li>Nenhum item listado.</li>"}</ul>`,
-      `<p><a href=\"${escapeHtml(dashboardUrl)}\" style=\"display:inline-block;padding:10px 16px;border-radius:999px;background:#2563EB;color:#ffffff;text-decoration:none;font-weight:600;\">Abrir dashboard</a></p>`
+      `<p><a href=\"${escapeHtml(dashboardUrl)}\" style=\"display:inline-block;padding:10px 16px;border-radius:999px;background:#2563EB;color:#ffffff;text-decoration:none;font-weight:600;\">Abrir Início</a></p>`
     ].join("")
   };
 }

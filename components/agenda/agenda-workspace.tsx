@@ -8,6 +8,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  BellPlus,
   ExternalLink,
   FileSearch,
   Loader2,
@@ -99,7 +100,11 @@ export function AgendaWorkspace() {
   }, [agendaWindow.end, agendaWindow.start]);
 
   useEffect(() => {
-    void loadAgenda();
+    const timeoutId = window.setTimeout(() => {
+      void loadAgenda();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [loadAgenda]);
 
   useEffect(() => {
@@ -131,11 +136,6 @@ export function AgendaWorkspace() {
       router.replace("/agenda" as Route);
     });
   }, [addControl, addManyControls, loadAgenda, router]);
-
-  // Reset week offset when switching views
-  useEffect(() => {
-    setWeekOffset(0);
-  }, [agendaView]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, AgendaItem[]>();
@@ -242,7 +242,7 @@ export function AgendaWorkspace() {
       <section className="rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="panel-label">Agenda operacional</p>
+            <p className="panel-label">Agenda de prazos e ações</p>
             <h1 className="mt-2 text-2xl font-semibold text-foreground">
               {formatAgendaTitle(agendaView, agendaWindow)}
             </h1>
@@ -303,7 +303,10 @@ export function AgendaWorkspace() {
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-muted-foreground hover:text-foreground"
               )}
-              onClick={() => setAgendaView(view.key)}
+              onClick={() => {
+                setAgendaView(view.key);
+                setWeekOffset(0);
+              }}
             >
               {view.label}
             </button>
@@ -368,7 +371,7 @@ export function AgendaWorkspace() {
                 <div className="mt-3 space-y-2">
                   {dayItems.length === 0 ? (
                     <p className="rounded-xl border border-dashed border-border px-3 py-6 text-center text-xs text-muted-foreground">
-                      Nenhuma licitação
+                      Nenhum prazo ou tarefa
                     </p>
                   ) : (
                     dayItems.map((item) => (
@@ -463,9 +466,9 @@ function EmptyAgenda({ onGoToRadar }: { onGoToRadar: () => void }) {
         <FileSearch className="h-6 w-6" />
       </span>
       <div>
-        <p className="text-sm font-semibold text-foreground">Nenhuma licitação agendada neste período</p>
+        <p className="text-sm font-semibold text-foreground">Nenhum prazo ou tarefa neste período</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Adicione oportunidades pelo Radar ou pelo painel de decisão do Dashboard.
+          Adicione sessões, propostas, documentos e acompanhamentos a partir do Radar ou de Minhas Licitações.
         </p>
       </div>
       <Button type="button" variant="outline" className="gap-2" onClick={onGoToRadar}>
@@ -567,6 +570,7 @@ function AgendaItemCard({
   const isPostponed = item.status === "POSTPONED";
   const isDismissed = item.status === "DISMISSED";
   const isInactive = isDone || isSuspended || isDismissed;
+  const eventType = resolveAgendaEventType(item);
 
   return (
     <article
@@ -620,6 +624,10 @@ function AgendaItemCard({
         </span>
       )}
 
+      <span className="mb-1.5 inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+        {eventType}
+      </span>
+
       {/* Título */}
       <p className="line-clamp-2 pr-6 text-sm font-semibold leading-5 text-foreground">{item.title}</p>
 
@@ -649,7 +657,7 @@ function AgendaItemCard({
       <div className="mt-3 flex gap-2">
         <Button asChild size="sm" variant="outline" className="flex-1 h-9">
           <a href={item.radarUrl ?? `/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}>
-            Ver análise
+            Abrir licitação
           </a>
         </Button>
         <Button
@@ -677,6 +685,7 @@ function AgendaItemCard({
 
       {/* Ações secundárias */}
       <div className="mt-2 flex flex-wrap gap-1.5">
+        <SecondaryLink label="Mover em Minhas Licitações" href="/opportunities" />
         <SecondaryAction
           label="Analisar"
           active={item.status === "ANALYZING"}
@@ -686,6 +695,11 @@ function AgendaItemCard({
           label="Proposta"
           active={item.status === "PROPOSAL"}
           onClick={() => void onSetStatus(item, item.status === "PROPOSAL" ? "PLANNED" : "PROPOSAL")}
+        />
+        <SecondaryAction
+          label="Lembrete"
+          icon={<BellPlus className="h-3 w-3" />}
+          onClick={() => toast.info("Os lembretes automáticos da Agenda já consideram este item.")}
         />
         <div className="relative">
           <SecondaryAction
@@ -755,9 +769,58 @@ function SecondaryAction({
   );
 }
 
+function SecondaryLink({ label, href }: { label: string; href: string }) {
+  return (
+    <a
+      href={href}
+      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
+    >
+      {label}
+    </a>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Utilitários
 // ---------------------------------------------------------------------------
+
+function resolveAgendaEventType(item: AgendaItem) {
+  const haystack = `${item.title} ${item.modality ?? ""}`.toLowerCase();
+
+  if (item.status === "PROPOSAL" || haystack.includes("proposta")) {
+    return "Prazo final de proposta";
+  }
+
+  if (item.status === "WAITING_SESSION" || haystack.includes("sess")) {
+    return "Sessão pública";
+  }
+
+  if (haystack.includes("impugna")) {
+    return "Prazo de impugnação";
+  }
+
+  if (haystack.includes("esclare")) {
+    return "Prazo de esclarecimento";
+  }
+
+  if (haystack.includes("recurso")) {
+    return "Prazo de recurso";
+  }
+
+  if (haystack.includes("document")) {
+    return "Prazo de envio de documentos";
+  }
+
+  if (haystack.includes("contrato")) {
+    return "Prazo de assinatura de contrato";
+  }
+
+  if (haystack.includes("entrega") || haystack.includes("execu")) {
+    return "Prazo de entrega/execução";
+  }
+
+  return "Prazo operacional";
+}
 
 function resolveCardUrgency(eventDate: string): "critical" | "soon" | "ok" {
   const diff = new Date(eventDate).getTime() - Date.now();

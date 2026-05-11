@@ -22,7 +22,7 @@ export default async function ManualEditalDebugPage() {
           Inspeção Manual de Edital
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Pipeline real com comparação entre extraído, estruturado, decidido, persistido e renderizado.
+          Fluxo técnico real com comparação entre extraído, estruturado, decidido, persistido e renderizado.
         </p>
       </div>
       <ManualEditalDebugConsole />

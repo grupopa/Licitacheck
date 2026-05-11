@@ -80,7 +80,7 @@ export default async function PrivacyPolicyPage() {
         <LegalList
           items={[
             "Criar, autenticar e proteger contas de usuários.",
-            "Prestar os serviços contratados, incluindo análise de editais, relatórios, radar de oportunidades e organização do pipeline.",
+            "Prestar os serviços contratados, incluindo análise de editais, relatórios, radar de oportunidades e organização de Minhas Licitações.",
             "Processar documentos enviados, extrair informações e apresentar resultados operacionais ao usuário.",
             "Enviar comunicações necessárias sobre conta, segurança, suporte, cobrança, alertas e uso da plataforma.",
             "Cumprir obrigações legais, regulatórias, contratuais e de auditoria.",

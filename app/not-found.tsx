@@ -11,10 +11,10 @@ export default function NotFound() {
       </p>
       <h1 className="text-3xl font-semibold">Não encontramos esta página.</h1>
       <p className="text-sm text-muted-foreground">
-        Verifique o endereço acessado ou volte para a dashboard.
+        Verifique o endereço acessado ou volte para o Início.
       </p>
       <Button asChild>
-        <Link href={DEFAULT_DASHBOARD_PATH}>Voltar para a dashboard</Link>
+        <Link href={DEFAULT_DASHBOARD_PATH}>Voltar para o Início</Link>
       </Button>
     </div>
   );
