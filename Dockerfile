@@ -42,6 +42,7 @@ COPY --from=builder /app/next.config.ts ./next.config.ts
 # Source directories required by tsx scripts called from railway-start.mjs at runtime.
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/lib ./lib
+COPY --from=builder /app/src ./src
 COPY --from=builder /app/types ./types
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 # Pre-create /data. Railway mounts the persistent volume at runtime, after this
