@@ -53,12 +53,49 @@ export async function GET(request: Request) {
       hasCredentials: Boolean(conn.sessionEncrypted),
     }));
 
+    // Fetch active monitoring items (BLL/BNC links) for the agent
+    const monitoredItems = await prisma.monitoringItem.findMany({
+      where: {
+        userId: agent.userId,
+        status: "ACTIVE",
+        portal: { in: ["bll", "bnc"] },
+      },
+      select: {
+        id: true,
+        portal: true,
+        sourceUrl: true,
+        title: true,
+        normalizedExternalId: true,
+        normalizedProcessId: true,
+        updatedAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+
+    // Build monitored links for the agent
+    const monitoredLinks = monitoredItems.map((item) => ({
+      id: item.id,
+      portal: item.portal,
+      url: item.sourceUrl,
+      label: item.title || item.normalizedProcessId || item.sourceUrl,
+      companyCnpj: null,
+      status: "active" as const,
+      updatedAt: item.updatedAt.toISOString(),
+    }));
+
+    // Determine allowed companies limit based on subscription
+    // For now, default to 1 for beta
+    const allowedCompaniesLimit = 1;
+
     return NextResponse.json(
       {
         clientId: user.id,
         clientName: user.companyName || user.name,
         enabled: true,
+        allowedCompaniesLimit,
         portals,
+        monitoredLinks,
         settings: {
           heartbeatIntervalMs: 60000,
           messagesBatchSize: 50,
