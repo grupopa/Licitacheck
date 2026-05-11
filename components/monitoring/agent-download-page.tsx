@@ -30,7 +30,7 @@ import {
 // ─── Download URLs ────────────────────────────────────────────────────────────
 // Update these when a new release is published on GitHub Releases.
 const MONITOR_VERSION = "1.0.0-beta.2";
-const DOWNLOAD_BASE = "https://github.com/LicitaCheck/licitacheck-monitor/releases/download";
+const DOWNLOAD_BASE = "https://github.com/grupopa/licitacheck-monitor/releases/download";
 const DOWNLOADS = {
   macArm64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-arm64.dmg`,
   macX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-x64.dmg`,
