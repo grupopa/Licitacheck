@@ -27,6 +27,16 @@ import {
   WorkspacePage,
 } from "@/components/workspace/ops-components";
 
+// ─── Download URLs ────────────────────────────────────────────────────────────
+// Update these when a new release is published on GitHub Releases.
+const MONITOR_VERSION = "1.0.0-beta.2";
+const DOWNLOAD_BASE = "https://github.com/LicitaCheck/licitacheck-monitor/releases/download";
+const DOWNLOADS = {
+  macArm64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-arm64.dmg`,
+  macX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-x64.dmg`,
+  winX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-win-x64.exe`,
+};
+
 interface Device {
   id: string;
   deviceName: string;
@@ -288,7 +298,7 @@ export function AgentDownloadPage({ userName }: Props) {
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-3">
             <a
-              href="/downloads/LicitaCheck-Monitor-mac-arm64.dmg"
+              href={DOWNLOADS.macArm64}
               className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
             >
               <Apple className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -298,7 +308,7 @@ export function AgentDownloadPage({ userName }: Props) {
               </div>
             </a>
             <a
-              href="/downloads/LicitaCheck-Monitor-mac-x64.dmg"
+              href={DOWNLOADS.macX64}
               className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
             >
               <Apple className="h-5 w-5 shrink-0 text-muted-foreground" />
@@ -308,7 +318,7 @@ export function AgentDownloadPage({ userName }: Props) {
               </div>
             </a>
             <a
-              href="/downloads/LicitaCheck-Monitor-win-x64.exe"
+              href={DOWNLOADS.winX64}
               className="flex items-center gap-3 rounded-lg border border-border px-4 py-3 transition-colors hover:bg-muted/50"
             >
               <Laptop className="h-5 w-5 shrink-0 text-muted-foreground" />
