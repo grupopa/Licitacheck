@@ -265,14 +265,20 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  // Endpoints called by the native LicitaCheck Monitor app (no Origin header).
+  // These validate via pairingToken or Bearer deviceToken, not session/cookies.
+  const nativeAgentEndpoints = new Set([
+    "/api/agent/register",
+    "/api/agent/heartbeat",
+    "/api/agent/messages",
+  ]);
+
   const isTrustedServerRequest =
     pathname === "/api/billing/stripe/webhook" ||
     pathname === "/api/billing/asaas/webhook" ||
     pathname === "/api/auth/validate-desktop" ||
     pathname === "/api/tools/break-captcha" ||
-    pathname.startsWith("/api/agent/register") ||
-    pathname.startsWith("/api/agent/heartbeat") ||
-    pathname.startsWith("/api/agent/messages") ||
+    nativeAgentEndpoints.has(pathname) ||
     isCronProtectedApiPath(pathname);
 
   if (pathname.startsWith("/api/") && isMutationMethod(request.method) && !isTrustedServerRequest) {
