@@ -21,6 +21,10 @@ const WorkspaceVisualEditor = dynamic(
   () => import("@/components/layout/workspace-visual-editor").then((mod) => mod.WorkspaceVisualEditor),
   { ssr: false }
 );
+const GlobalAiLabHost = dynamic(
+  () => import("@/components/ai-lab/global-ai-lab-host").then((mod) => mod.GlobalAiLabHost),
+  { ssr: false }
+);
 
 const PUBLIC_PATHS = new Set([
   "/",
@@ -260,6 +264,7 @@ export function AppShellClient({
             {children}
           </main>
           <NotificationPopupHost />
+          <GlobalAiLabHost />
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
         </div>
       </div>
