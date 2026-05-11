@@ -74,6 +74,12 @@ jobs:
             exit 1
           fi
 
+          FAILED=$(jq -r '(.result // []) | map(.failed // 0) | add // 0' /tmp/response.json)
+          if [[ "$FAILED" -gt 0 ]]; then
+            echo "A API processou a rotina, mas $FAILED e-mail(s) falharam no provedor."
+            exit 1
+          fi
+
           echo "Boletim diario enviado com sucesso."
 
       - name: Notificar resultado
