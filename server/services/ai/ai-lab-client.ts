@@ -22,6 +22,7 @@ const aiLabLogger = logger.child({ scope: "ai-lab-client" });
 const AI_LAB_BASE_URL = serverEnv.AI_LAB_BASE_URL ?? "https://licitacoes-ai-lab-production.up.railway.app";
 const AI_LAB_ADMIN_KEY = serverEnv.AI_LAB_ADMIN_KEY ?? "";
 const AI_LAB_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos — análise de edital pode ser lenta
+const AI_LAB_CHAT_TIMEOUT_MS = serverEnv.AI_LAB_CHAT_TIMEOUT_MS ?? 30_000;
 
 export type AiLabDocumentUpload = {
   buffer: Buffer;
@@ -567,6 +568,92 @@ export async function checkAiLabHealth(apiKey: string): Promise<boolean> {
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Chat — proxy para o endpoint /api/chat do AI LAB externo
+// ---------------------------------------------------------------------------
+
+export interface AiLabChatPayload {
+  message: string;
+  quickActionId?: string | null;
+  analysisMode: "quick" | "deep";
+  context: {
+    sourceApp: string;
+    currentRoute: string;
+    currentPageType: string;
+    opportunity?: {
+      id?: string;
+      pncpId?: string;
+      object?: string;
+    } | null;
+  };
+  userId: string;
+}
+
+export interface AiLabChatRawResponse {
+  answer: string;
+  confidence?: "low" | "medium" | "high";
+  limitations?: string[];
+  sources?: string[];
+  provider?: string;
+  analysisId?: string;
+  warning?: string;
+}
+
+/**
+ * Envia uma mensagem de chat para o AI LAB externo no Railway.
+ * Usa AI_LAB_ADMIN_KEY como autenticação server-to-server.
+ * Retorna null se o serviço estiver indisponível ou não configurado.
+ */
+export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabChatRawResponse | null> {
+  if (!AI_LAB_ADMIN_KEY) {
+    aiLabLogger.warn("AI_LAB_ADMIN_KEY não configurado — chat externo não disponível.", {
+      userId: payload.userId,
+    });
+    return null;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeoutHandle = setTimeout(() => controller.abort(), AI_LAB_CHAT_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await fetch(`${AI_LAB_BASE_URL}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${AI_LAB_ADMIN_KEY}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+    } finally {
+      clearTimeout(timeoutHandle);
+    }
+
+    if (!response.ok) {
+      const body = await response.text();
+      aiLabLogger.error("AI Lab retornou erro no chat.", {
+        userId: payload.userId,
+        status: response.status,
+        body,
+      });
+      return null;
+    }
+
+    const data = (await response.json()) as AiLabChatRawResponse;
+    aiLabLogger.info("AI Lab chat respondido.", {
+      userId: payload.userId,
+      confidence: data.confidence,
+      provider: data.provider,
+    });
+    return data;
+  } catch (err) {
+    aiLabLogger.error("Erro ao chamar AI Lab para chat.", { userId: payload.userId, err });
+    return null;
   }
 }
 
