@@ -50,6 +50,13 @@ rsystem/
 Licitacheck_Robot/appsettings.json
 Licitacheck_Monitor/appsettings.json
 **/appsettings.local.json
+
+# C# build outputs
+Licitacheck_Robot/bin/
+Licitacheck_Robot/obj/
+Licitacheck_Monitor/bin/
+Licitacheck_Monitor/obj/
+
 *.db
 *.db-shm
 *.db-wal

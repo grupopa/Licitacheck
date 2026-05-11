@@ -6,20 +6,31 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
+  Bot,
   CalendarClock,
+  ClipboardList,
+  Download,
   DollarSign,
+  Eye,
   ExternalLink,
+  FileArchive,
   FileText,
   Gavel,
   Loader2,
   MapPin,
+  MessageSquareText,
+  PlusCircle,
+  Send,
   ShieldCheck,
-  Sparkles
+  Sparkles,
+  Target
 } from "lucide-react";
 
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
@@ -136,6 +147,19 @@ type DetailImportStage =
 
 type AnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
 
+type AiLabAnswer = {
+  answer: string;
+  confidence: "low" | "medium" | "high";
+  limitations: string[];
+  sources: string[];
+};
+
+type AdvisoryEntry = {
+  title: string;
+  detail: string;
+  level: "baixo" | "médio" | "alto" | "atenção";
+};
+
 const detailImportSteps: Array<{
   stage: Exclude<DetailImportStage, "error" | "success">;
   label: string;
@@ -143,15 +167,32 @@ const detailImportSteps: Array<{
   { stage: "importing", label: "Enviando edital para a fila de análise" }
 ];
 
+const aiLabSuggestions = [
+  "Posso participar?",
+  "Quais documentos preciso?",
+  "Existem exigências restritivas?",
+  "Quais são os principais riscos?",
+  "O valor parece bom?",
+  "Qual o prazo de execução?",
+  "Gere um resumo executivo",
+  "Gere uma proposta"
+] as const;
+
 export function RadarOpportunityDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, startImportTransition] = useTransition();
   const [isEnrichingPortal, startPortalEnrichmentTransition] = useTransition();
+  const [isAskingAi, startAiTransition] = useTransition();
+  const [isAddingAgenda, startAgendaTransition] = useTransition();
+  const [isMonitoring, startMonitoringTransition] = useTransition();
   const [item, setItem] = useState<RadarOpportunity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiAnswer, setAiAnswer] = useState<AiLabAnswer | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
   const [importExperience, setImportExperience] = useState<{
     title: string;
     stage: DetailImportStage;
@@ -339,6 +380,137 @@ export function RadarOpportunityDetailPage() {
     window.setTimeout(() => {
       setToastMessage((current) => (current === message ? null : current));
     }, 2600);
+  }
+
+  function askAiLab(questionOverride?: string) {
+    if (!item || isAskingAi) {
+      return;
+    }
+
+    const question = (questionOverride ?? aiQuestion).trim();
+
+    if (!question) {
+      setAiError("Digite uma pergunta para o AI Lab.");
+      return;
+    }
+
+    setAiQuestion(question);
+    setAiError(null);
+    startAiTransition(async () => {
+      try {
+        const contextId = analysisState.analysisId ?? item.numeroControlePncp;
+        const response = await fetch(`/api/opportunities/${encodeURIComponent(contextId)}/ai-lab`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            question,
+            opportunityId: item.numeroControlePncp,
+            analysisId: analysisState.analysisId
+          })
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | (AiLabAnswer & { error?: string })
+          | null;
+
+        if (!response.ok || !payload) {
+          setAiError(payload?.error ?? "Não foi possível consultar o AI Lab agora.");
+          return;
+        }
+
+        setAiAnswer({
+          answer: payload.answer,
+          confidence: payload.confidence,
+          limitations: payload.limitations ?? [],
+          sources: payload.sources ?? []
+        });
+      } catch {
+        setAiError("Falha de comunicação ao consultar o AI Lab.");
+      }
+    });
+  }
+
+  function handleAddToAgenda() {
+    if (!item || isAddingAgenda) {
+      return;
+    }
+
+    startAgendaTransition(async () => {
+      try {
+        const response = await fetch("/api/agenda", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            opportunityId: item.numeroControlePncp,
+            createdFrom: "radar-detail"
+          })
+        });
+
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+          showToast(payload?.error ?? "Não foi possível adicionar esta licitação à Agenda.");
+          return;
+        }
+
+        showToast("Licitação adicionada à Agenda.");
+      } catch {
+        showToast("Falha de comunicação ao adicionar à Agenda.");
+      }
+    });
+  }
+
+  function handleMonitor() {
+    if (!item || isMonitoring) {
+      return;
+    }
+
+    const sourceUrl = safePortalUrl ?? safeProcessUrl ?? safePncpUrl;
+
+    if (!sourceUrl) {
+      showToast("Nenhum portal oficial disponível para monitoramento.");
+      return;
+    }
+
+    startMonitoringTransition(async () => {
+      try {
+        const response = await fetch("/api/monitoring-v2/items", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            sourceUrl,
+            priority: resolveMonitoringPriority(item),
+            title: formatRadarEditalTitle(item),
+            description: item.objectSummary,
+            matchKeywords: extractKeywords(item).slice(0, 8)
+          })
+        });
+
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+          showToast(payload?.error ?? "Não foi possível iniciar o monitoramento.");
+          return;
+        }
+
+        showToast("Monitoramento iniciado para esta licitação.");
+      } catch {
+        showToast("Falha de comunicação ao iniciar monitoramento.");
+      }
+    });
+  }
+
+  function handleProposalAction() {
+    if (analysisState.analysisId) {
+      router.push(`/opportunities/${analysisState.analysisId}/proposal`);
+      return;
+    }
+
+    showToast("Envie o edital para análise; a proposta será liberada após criar a licitação.");
+    handleImport();
   }
 
   function handleImport(options?: { reanalyze?: boolean }) {
@@ -539,317 +711,57 @@ export function RadarOpportunityDetailPage() {
 
           {item ? (
             <>
-              <section className="grid gap-4 lg:grid-cols-[1fr_360px]">
-                <InfoPanel
-                  icon={FileText}
-                  title="Objeto"
-                  description={item.objectSummary || "Objeto não informado no retorno público."}
-                />
-                <div className="grid gap-3">
-                  <MiniMeta icon={Gavel} label="Órgão" value={item.agency} />
-                  <MiniMeta icon={FileText} label="Licitação" value={formatRadarEditalTitle(item)} />
-                  <MiniMeta icon={FileText} label="ID PNCP" value={item.pncpControlNumber ?? item.numeroControlePncp} />
-                  <MiniMeta icon={MapPin} label="Local" value={formatLocation(item.city, item.uf)} />
-                  <MiniMeta icon={DollarSign} label="Valor estimado" value={formatCurrency(item.estimatedValue)} highlight />
-                </div>
-              </section>
+              <ActionBar
+                item={item}
+                safePncpUrl={safePncpUrl}
+                safeProcessUrl={safeProcessUrl}
+                safePortalUrl={safePortalUrl}
+                analysisState={analysisState}
+                isImporting={isImporting}
+                isEnrichingPortal={isEnrichingPortal}
+                isAddingAgenda={isAddingAgenda}
+                isMonitoring={isMonitoring}
+                onAnalyze={() =>
+                  handleImport({
+                    reanalyze: analysisState.status === "ANALYZED"
+                  })
+                }
+                onAddAgenda={handleAddToAgenda}
+                onMonitor={handleMonitor}
+                onEnrichPortal={handlePortalEnrichment}
+                onProposal={handleProposalAction}
+              />
 
-              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <MiniMeta icon={CalendarClock} label="Abertura" value={formatCompactDate(item.openingAt)} />
-                <MiniMeta icon={CalendarClock} label="Encerramento" value={formatCompactDate(item.closingAt)} />
-                <MiniMeta icon={CalendarClock} label="Publicação" value={formatCompactDate(item.publishedAt)} />
-                <MiniMeta icon={ShieldCheck} label="Situação" value={item.status ?? "Não informado"} />
-              </section>
+              <RecommendationBanner item={item} analysisState={analysisState} />
 
-              <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <MiniMeta icon={FileText} label="Itens" value={formatInteger(item.summary.itemsCount)} />
-                <MiniMeta
-                  icon={DollarSign}
-                  label="Total dos itens"
-                  value={formatCurrency(item.summary.totalEstimatedItemsValue)}
-                  highlight
-                />
-                <MiniMeta
-                  icon={ShieldCheck}
-                  label="Com resultado"
-                  value={formatInteger(item.summary.itemsWithPublishedResult)}
-                />
-                <MiniMeta
-                  icon={DollarSign}
-                  label="Média unitária"
-                  value={formatCurrency(item.summary.averageReferenceUnitValue)}
+              <section className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
+                <ObjectSummaryCard item={item} analysisState={analysisState} />
+                <AiLabCard
+                  question={aiQuestion}
+                  answer={aiAnswer}
+                  error={aiError}
+                  loading={isAskingAi}
+                  onQuestionChange={setAiQuestion}
+                  onAsk={askAiLab}
                 />
               </section>
 
-              {item.portalItemSummary.itemsCount > 0 ? (
-                <section className="grid gap-3 sm:grid-cols-3">
-                  <MiniMeta
-                    icon={FileText}
-                    label="Itens do portal"
-                    value={`${formatInteger(item.portalItemSummary.itemsCount)} itens identificados`}
-                  />
-                  <MiniMeta
-                    icon={DollarSign}
-                    label="Valor estimado dos itens"
-                    value={formatCurrency(item.portalItemSummary.totalEstimatedItemsValue)}
-                    highlight
-                  />
-                  <MiniMeta
-                    icon={ShieldCheck}
-                    label="Dados dos itens"
-                    value={formatItemQuality(item.portalItemSummary.itemDataQuality)}
-                  />
-                </section>
-              ) : null}
+              <PrimaryInformation item={item} analysisState={analysisState} />
 
-              {item.warnings.length > 0 ? (
-                <div className="space-y-2 rounded-2xl border border-amber-400/30 bg-amber-400/10 px-4 py-3">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-amber-100">
-                    <AlertTriangle className="h-4 w-4" />
-                    Riscos
-                  </div>
-                  {item.warnings.map((warning) => (
-                    <p key={warning} className="text-sm text-amber-100/85">
-                      {warning}
-                    </p>
-                  ))}
-                </div>
-              ) : null}
-
-              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] px-4 py-3">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-                  Controle PNCP
-                </p>
-                <p className="mt-1 break-all text-base text-[#E2E8F0]">{item.numeroControlePncp}</p>
-              </div>
-
-              <section className="space-y-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-[#F8FAFC]">Valores</h3>
-                  <p className="text-sm text-[#94A3B8]">{item.items.length} item(ns)</p>
-                </div>
-                {item.items.length > 0 ? (
-                  <div className="overflow-x-auto rounded-2xl border border-[#24324F]">
-                    <table className="min-w-[980px] text-left text-sm">
-                      <thead className="bg-[#0B1220] text-xs uppercase tracking-[0.08em] text-[#94A3B8]">
-                        <tr>
-                          <th className="px-2 py-2">Item</th>
-                          <th className="px-2 py-2">Descrição</th>
-                          <th className="px-2 py-2">Qtd</th>
-                          <th className="px-2 py-2">Unidade</th>
-                          <th className="px-2 py-2">Valor unit.</th>
-                          <th className="px-2 py-2">Valor total</th>
-                          <th className="px-2 py-2">Referência</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {item.items.map((entry, index) => (
-                          <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-[#24324F] align-top">
-                            <td className="px-2 py-2 font-medium text-[#E2E8F0]">
-                              {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              <p className="line-clamp-2 max-w-[440px]">
-                                {stripHtmlToText(entry.description) || "-"}
-                              </p>
-                              {entry.additionalInfo ? (
-                                <p className="mt-1 line-clamp-2 text-xs text-[#94A3B8]">
-                                  {stripHtmlToText(entry.additionalInfo)}
-                                </p>
-                              ) : null}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              {formatDecimal(entry.quantity)}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">{entry.unit ?? "-"}</td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              {formatCurrency(entry.estimatedUnitValue)}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              {formatCurrency(entry.estimatedTotalValue)}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              {formatReference(entry.reference)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#94A3B8]">
-                    Nenhum item estruturado foi retornado pelo PNCP para este processo.
-                  </div>
-                )}
-              </section>
-
-              {item.portalItems.length > 0 ? (
-                <details className="rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
-                  <summary className="cursor-pointer text-base font-semibold text-[#F8FAFC]">
-                    Itens encontrados no portal
-                  </summary>
-                  <div className="mt-3 overflow-x-auto rounded-2xl border border-[#24324F]">
-                    <table className="min-w-[1080px] text-left text-sm">
-                      <thead className="bg-[#0B1220] text-xs uppercase tracking-[0.08em] text-[#94A3B8]">
-                        <tr>
-                          <th className="px-2 py-2">Item</th>
-                          <th className="px-2 py-2">Descrição</th>
-                          <th className="px-2 py-2">Quantidade</th>
-                          <th className="px-2 py-2">Unidade</th>
-                          <th className="px-2 py-2">Valor unitário estimado</th>
-                          <th className="px-2 py-2">Valor total estimado</th>
-                          <th className="px-2 py-2">Alertas</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {item.portalItems.slice(0, 50).map((entry, index) => (
-                          <tr key={`${entry.itemNumber ?? "portal"}-${index}`} className="border-t border-[#24324F] align-top">
-                            <td className="px-2 py-2 font-medium text-[#E2E8F0]">
-                              {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              <p className="line-clamp-3 max-w-[460px]">
-                                {stripHtmlToText(entry.description) || "-"}
-                              </p>
-                            </td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">{formatDecimal(entry.quantity)}</td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">{entry.unit ?? "-"}</td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">{formatCurrency(entry.estimatedUnitValue)}</td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">{formatCurrency(entry.estimatedTotalValue)}</td>
-                            <td className="px-2 py-2 text-[#CBD5E1]">
-                              <div className="flex max-w-[240px] flex-wrap gap-1">
-                                {formatItemAlerts(entry).map((alert) => (
-                                  <span key={alert} className="rounded-full border border-amber-300/25 bg-amber-300/10 px-2 py-0.5 text-xs text-amber-100">
-                                    {alert}
-                                  </span>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {item.portalItems.length > 50 ? (
-                    <p className="mt-2 text-xs text-[#94A3B8]">Mostrando os primeiros 50 itens do portal.</p>
-                  ) : null}
-                </details>
-              ) : null}
-
-              <section className="space-y-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold text-[#F8FAFC]">Habilitação e arquivos</h3>
-                  <p className="text-sm text-[#94A3B8]">{item.documents.length} arquivo(s)</p>
-                </div>
-                {item.documents.length > 0 ? (
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {item.documents.map((document) => (
-                      <div
-                        key={document.url}
-                        className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#CBD5E1]"
-                      >
-                        <p className="font-medium line-clamp-1">{document.title}</p>
-                        <p className="mt-0.5 text-xs text-[#94A3B8]">
-                          {document.type ?? "Documento"}
-                        </p>
-                        <div className="mt-2 flex flex-wrap gap-2">
-                          <a
-                            href={document.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="rounded-md border border-[#24324F] bg-[#111C31] px-2 py-1 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
-                          >
-                            Abrir
-                          </a>
-                          <a
-                            href={document.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            download
-                            className="rounded-md border border-[#24324F] bg-[#111C31] px-2 py-1 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
-                          >
-                            Baixar
-                          </a>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-2 text-sm text-[#94A3B8]">
-                    Nenhum link publico de arquivo foi retornado pelo PNCP para este edital.
-                  </div>
-                )}
-              </section>
-
-              <div className="flex flex-wrap gap-2">
-                {safePncpUrl ? (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                      Portal oficial
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                ) : null}
-
-                {safeProcessUrl ? (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                      Processo
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                ) : null}
-
-                {safePortalUrl ? (
-                  <Button asChild variant="outline" size="sm">
-                    <a href={safePortalUrl} target="_blank" rel="noreferrer" className="gap-1.5">
-                      Abrir no portal
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                ) : null}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={isEnrichingPortal || !item}
-                  onClick={handlePortalEnrichment}
-                >
-                  {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                  Tentar enriquecer agora
-                </Button>
-
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={analysisState.status === "ANALYZED" ? "outline" : "default"}
-                  className="ml-auto gap-1.5"
-                  disabled={isImporting || analysisState.status === "PROCESSING"}
-                  onClick={() =>
-                    handleImport({
-                      reanalyze: analysisState.status === "ANALYZED"
-                    })
-                  }
-                >
-                  {isImporting || analysisState.status === "PROCESSING" ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-3.5 w-3.5" />
-                  )}
-                  {isImporting || analysisState.status === "PROCESSING"
-                    ? "Em análise..."
-                    : analysisState.status === "ANALYZED"
-                      ? "Reanalisar"
-                      : "Analisar edital"}
-                </Button>
-                {analysisState.status === "ANALYZED" && analysisState.analysisId ? (
-                  <Button asChild type="button" size="sm" className="gap-1.5">
-                    <a href={`/opportunities/${analysisState.analysisId}/report`}>Relatório completo</a>
-                  </Button>
-                ) : null}
-              </div>
+              <DetailTabs
+                item={item}
+                analysisState={analysisState}
+                safePncpUrl={safePncpUrl}
+                safeProcessUrl={safeProcessUrl}
+                safePortalUrl={safePortalUrl}
+                isImporting={isImporting}
+                onAnalyze={() =>
+                  handleImport({
+                    reanalyze: analysisState.status === "ANALYZED"
+                  })
+                }
+                onProposal={handleProposalAction}
+              />
             </>
           ) : null}
         </CardContent>
@@ -890,25 +802,935 @@ export function RadarOpportunityDetailPage() {
   );
 }
 
-function InfoPanel({
-  icon: Icon,
-  title,
-  description
+function ActionBar({
+  item,
+  safePncpUrl,
+  safeProcessUrl,
+  safePortalUrl,
+  analysisState,
+  isImporting,
+  isEnrichingPortal,
+  isAddingAgenda,
+  isMonitoring,
+  onAnalyze,
+  onAddAgenda,
+  onMonitor,
+  onEnrichPortal,
+  onProposal
 }: {
-  icon: typeof FileText;
-  title: string;
-  description: string;
+  item: RadarOpportunity;
+  safePncpUrl: string | null;
+  safeProcessUrl: string | null;
+  safePortalUrl: string | null;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  isImporting: boolean;
+  isEnrichingPortal: boolean;
+  isAddingAgenda: boolean;
+  isMonitoring: boolean;
+  onAnalyze: () => void;
+  onAddAgenda: () => void;
+  onMonitor: () => void;
+  onEnrichPortal: () => void;
+  onProposal: () => void;
 }) {
   return (
-    <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
-      <div className="flex items-center gap-2 text-[#93C5FD]">
-        <Icon className="h-4 w-4" />
-        <h3 className="text-base font-semibold text-[#F8FAFC]">{title}</h3>
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#24324F] bg-[#0B1220] p-3">
+      <Button
+        type="button"
+        size="sm"
+        className="gap-1.5 bg-blue-600 text-white hover:bg-blue-500"
+        disabled={isImporting || analysisState.status === "PROCESSING"}
+        onClick={onAnalyze}
+      >
+        {isImporting || analysisState.status === "PROCESSING" ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Sparkles className="h-3.5 w-3.5" />
+        )}
+        {isImporting || analysisState.status === "PROCESSING"
+          ? "Analisando edital..."
+          : analysisState.status === "ANALYZED"
+            ? "Reanalisar edital"
+            : "Analisar edital"}
+      </Button>
+
+      {analysisState.analysisId ? (
+        <Button asChild type="button" size="sm" variant="outline" className="gap-1.5">
+          <a href={`/opportunities/${analysisState.analysisId}`}>
+            <PlusCircle className="h-3.5 w-3.5" />
+            Abrir em Minhas Licitações
+          </a>
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="gap-1.5"
+          disabled={isImporting}
+          onClick={onAnalyze}
+        >
+          <PlusCircle className="h-3.5 w-3.5" />
+          Adicionar às Minhas Licitações
+        </Button>
+      )}
+
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="gap-1.5"
+        disabled={isAddingAgenda}
+        onClick={onAddAgenda}
+      >
+        {isAddingAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
+        Adicionar à Agenda
+      </Button>
+
+      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onProposal}>
+        <ClipboardList className="h-3.5 w-3.5" />
+        Gerar proposta
+      </Button>
+
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="gap-1.5"
+        disabled={isMonitoring}
+        onClick={onMonitor}
+      >
+        {isMonitoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
+        Monitorar
+      </Button>
+
+      {safePncpUrl ? (
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <a href={safePncpUrl} target="_blank" rel="noreferrer">
+            Abrir portal oficial
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      ) : null}
+
+      {safeProcessUrl ? (
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <a href={safeProcessUrl} target="_blank" rel="noreferrer">
+            Processo
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      ) : null}
+
+      {safePortalUrl ? (
+        <Button asChild variant="outline" size="sm" className="gap-1.5">
+          <a href={safePortalUrl} target="_blank" rel="noreferrer">
+            Abrir no portal
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      ) : null}
+
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="gap-1.5"
+        disabled={isEnrichingPortal || !item}
+        onClick={onEnrichPortal}
+      >
+        {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+        Enriquecer portal
+      </Button>
+    </div>
+  );
+}
+
+function RecommendationBanner({
+  item,
+  analysisState
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+}) {
+  const recommendation = resolvePreliminaryRecommendation(item, analysisState);
+
+  return (
+    <section className={`rounded-2xl border p-4 ${recommendation.surface}`}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B6C4D8]">
+            Recomendação preliminar
+          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${recommendation.badge}`}>
+              {recommendation.status}
+            </span>
+            <span className="text-sm text-[#CBD5E1]">{recommendation.justification}</span>
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[520px] lg:grid-cols-4">
+          <CompactSignal label="Valor estimado" value={formatCurrency(item.estimatedValue)} />
+          <CompactSignal label="Prazo" value={formatDeadlineSignal(item.closingAt)} />
+          <CompactSignal label="Risco" value={recommendation.risk} />
+          <CompactSignal label="Aderência" value={recommendation.fit} />
+        </div>
       </div>
-      <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-[#CBD5E1]">
-        {description}
-      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+          {formatAnalysisBadge(analysisState.status, item)}
+        </SourceMetaBadge>
+        <SourceMetaBadge tone={item.editalAvailable !== false ? "success" : "warning"}>
+          {item.editalAvailable !== false ? "Edital disponível" : "Edital pendente"}
+        </SourceMetaBadge>
+        <SourceMetaBadge tone={resolvePortalStatusTone(item.portalStatus)}>
+          {formatPortalEnrichmentStatus(item.portalStatus)}
+        </SourceMetaBadge>
+      </div>
     </section>
+  );
+}
+
+function ObjectSummaryCard({
+  item,
+  analysisState
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+}) {
+  const summary = buildSmartObjectSummary(item, analysisState);
+  const keywords = extractKeywords(item);
+  const attentionPoints = buildAttentionPoints(item, analysisState);
+
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+            Objeto e resumo
+          </p>
+          <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
+            Objeto e resumo inteligente
+          </h3>
+        </div>
+        <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+          {analysisState.status === "ANALYZED" ? "Edital analisado" : "Análise pendente"}
+        </SourceMetaBadge>
+      </div>
+
+      <div className="mt-4 rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+          Objeto original
+        </p>
+        <p className="mt-2 max-h-[156px] overflow-y-auto pr-2 text-sm leading-7 text-[#DCE7F5]">
+          {item.objectSummary || "Objeto não informado no retorno público."}
+        </p>
+      </div>
+
+      <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_220px]">
+        <div className="rounded-2xl border border-blue-400/20 bg-blue-400/[0.06] p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200">
+            Resumo inteligente
+          </p>
+          <p className="mt-2 text-sm leading-7 text-blue-50">{summary.text}</p>
+          {summary.limited ? (
+            <p className="mt-3 rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs leading-5 text-amber-100">
+              Resumo inteligente será aprimorado após a análise do edital.
+            </p>
+          ) : null}
+        </div>
+
+        <div className="grid gap-3">
+          <ObjectAttribute label="Categoria" value={summary.category} />
+          <ObjectAttribute label="Tipo" value={summary.contractType} />
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+          Palavras-chave principais
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {keywords.map((keyword) => (
+            <span key={keyword} className="rounded-full border border-[#2B3A55] bg-[#0B1220] px-3 py-1 text-xs text-[#CBD5E1]">
+              {keyword}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+          Pontos de atenção
+        </p>
+        <ul className="mt-2 grid gap-2 md:grid-cols-2">
+          {attentionPoints.map((point) => (
+            <li key={point} className="flex gap-2 rounded-xl border border-[#2B3A55] bg-[#0B1220] px-3 py-2 text-sm leading-6 text-[#CBD5E1]">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+              <span>{point}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
+function AiLabCard({
+  question,
+  answer,
+  error,
+  loading,
+  onQuestionChange,
+  onAsk
+}: {
+  question: string;
+  answer: AiLabAnswer | null;
+  error: string | null;
+  loading: boolean;
+  onQuestionChange: (value: string) => void;
+  onAsk: (questionOverride?: string) => void;
+}) {
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
+      <div className="flex items-start gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-blue-400/25 bg-blue-400/10 text-blue-200">
+          <Bot className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+            AI Lab da Licitação
+          </p>
+          <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
+            Pergunte sobre esta oportunidade
+          </h3>
+          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
+            Pergunte qualquer coisa sobre esta oportunidade, edital, riscos, documentos ou proposta.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {aiLabSuggestions.map((suggestion) => (
+          <button
+            key={suggestion}
+            type="button"
+            className="rounded-full border border-[#2B3A55] bg-[#0B1220] px-3 py-1.5 text-xs font-medium text-[#CBD5E1] transition hover:border-blue-300/40 hover:text-blue-100"
+            disabled={loading}
+            onClick={() => onAsk(suggestion)}
+          >
+            {suggestion}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-4 space-y-3">
+        <Textarea
+          value={question}
+          onChange={(event) => onQuestionChange(event.target.value)}
+          placeholder="Ex: Posso participar dessa licitação?"
+          className="min-h-[104px] border-[#2B3A55] bg-[#0B1220]"
+        />
+        <Button
+          type="button"
+          className="w-full gap-2 bg-blue-600 text-white hover:bg-blue-500"
+          disabled={loading}
+          onClick={() => onAsk()}
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          {loading ? "Consultando AI Lab..." : "Perguntar"}
+        </Button>
+      </div>
+
+      <div className="mt-4 min-h-[180px] rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
+        {loading ? (
+          <PanelMessage
+            icon={<Loader2 className="h-5 w-5 animate-spin text-blue-200" />}
+            title="AI Lab analisando"
+            text="Organizando PNCP, itens, prazos e análise disponível para responder com contexto."
+          />
+        ) : error ? (
+          <PanelMessage
+            icon={<AlertTriangle className="h-5 w-5 text-amber-200" />}
+            title="Não foi possível responder agora"
+            text={error}
+          />
+        ) : answer ? (
+          <div className="space-y-3">
+            <SimpleMarkdown text={answer.answer} />
+            <div className="flex flex-wrap gap-2">
+              <SourceMetaBadge tone={answer.confidence === "high" ? "success" : answer.confidence === "medium" ? "warning" : "neutral"}>
+                Confiança {formatConfidence(answer.confidence)}
+              </SourceMetaBadge>
+              {answer.sources.map((source) => (
+                <SourceMetaBadge key={source}>{source}</SourceMetaBadge>
+              ))}
+            </div>
+            {answer.limitations.length > 0 ? (
+              <div className="rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs leading-5 text-amber-100">
+                {answer.limitations.join(" ")}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <PanelMessage
+            icon={<MessageSquareText className="h-5 w-5 text-blue-200" />}
+            title="Faça sua primeira pergunta"
+            text="O AI Lab pode comparar dados do PNCP, análise do edital, riscos, documentos e proposta quando essas fontes estiverem disponíveis."
+          />
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PrimaryInformation({
+  item,
+  analysisState
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+            Informações principais
+          </p>
+          <h3 className="text-lg font-semibold text-[#F8FAFC]">
+            Dados operacionais da licitação
+          </h3>
+        </div>
+        <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+          {formatAnalysisBadge(analysisState.status, item)}
+        </SourceMetaBadge>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <MiniMeta icon={CalendarClock} label="Abertura" value={formatCompactDate(item.openingAt)} />
+        <MiniMeta icon={CalendarClock} label="Encerramento" value={formatCompactDate(item.closingAt)} />
+        <MiniMeta icon={CalendarClock} label="Publicação" value={formatCompactDate(item.publishedAt)} />
+        <MiniMeta icon={ShieldCheck} label="Situação" value={item.status ?? "Não informado"} />
+        <MiniMeta icon={FileText} label="Itens" value={formatInteger(item.summary.itemsCount)} />
+        <MiniMeta icon={DollarSign} label="Total dos itens" value={formatCurrency(item.summary.totalEstimatedItemsValue)} highlight />
+        <MiniMeta icon={ShieldCheck} label="Com resultado" value={formatInteger(item.summary.itemsWithPublishedResult)} />
+        <MiniMeta icon={DollarSign} label="Média unitária" value={formatCurrency(item.summary.averageReferenceUnitValue)} />
+        <MiniMeta icon={Gavel} label="Órgão" value={item.agency} />
+        <MiniMeta icon={MapPin} label="Local" value={formatLocation(item.city, item.uf)} />
+        <MiniMeta icon={FileText} label="ID PNCP" value={item.pncpControlNumber ?? item.numeroControlePncp} />
+        <MiniMeta icon={DollarSign} label="Valor estimado" value={formatCurrency(item.estimatedValue)} highlight />
+      </div>
+    </section>
+  );
+}
+
+function DetailTabs({
+  item,
+  analysisState,
+  safePncpUrl,
+  safeProcessUrl,
+  safePortalUrl,
+  isImporting,
+  onAnalyze,
+  onProposal
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  safePncpUrl: string | null;
+  safeProcessUrl: string | null;
+  safePortalUrl: string | null;
+  isImporting: boolean;
+  onAnalyze: () => void;
+  onProposal: () => void;
+}) {
+  const displayItems = selectDisplayItems(item);
+  const risks = buildRiskItems(item, analysisState);
+  const habilitationItems = buildHabilitationItems(item, analysisState);
+
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-4">
+      <Tabs defaultValue="overview" className="space-y-4">
+        <TabsList className="h-auto flex-wrap justify-start gap-1 border-[#24324F] bg-[#0B1220] p-1">
+          <TabsTrigger value="overview">Visão geral</TabsTrigger>
+          <TabsTrigger value="items">Itens e valores</TabsTrigger>
+          <TabsTrigger value="qualification">Habilitação</TabsTrigger>
+          <TabsTrigger value="risks">Riscos</TabsTrigger>
+          <TabsTrigger value="files">Arquivos</TabsTrigger>
+          <TabsTrigger value="proposal">Proposta</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="space-y-3">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <OverviewField label="Órgão" value={item.agency} />
+            <OverviewField label="Local" value={formatLocation(item.city, item.uf)} />
+            <OverviewField label="Modalidade" value={item.modality ?? item.publicBiddingModality ?? "Não informada"} />
+            <OverviewField label="Situação" value={item.status ?? "Não informada"} />
+            <OverviewField label="Abertura" value={formatCompactDate(item.openingAt)} />
+            <OverviewField label="Encerramento" value={formatCompactDate(item.closingAt)} />
+            <OverviewField label="Valor estimado" value={formatCurrency(item.estimatedValue)} />
+            <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
+            <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
+          </div>
+          <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+              Objeto
+            </p>
+            <p className="mt-2 text-sm leading-7 text-[#CBD5E1]">
+              {item.objectSummary || "Objeto não informado no retorno público."}
+            </p>
+          </div>
+          {item.warnings.length > 0 ? (
+            <div className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-4">
+              <p className="text-sm font-semibold text-amber-100">Observações relevantes</p>
+              <ul className="mt-2 space-y-2 text-sm leading-6 text-amber-100/85">
+                {item.warnings.map((warning) => (
+                  <li key={warning}>• {warning}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </TabsContent>
+
+        <TabsContent value="items" className="space-y-3">
+          <SectionHeader
+            title="Itens e valores"
+            description={`${displayItems.length} item(ns) estruturados a partir do PNCP ou portal.`}
+          />
+          <ItemsTable items={displayItems} />
+        </TabsContent>
+
+        <TabsContent value="qualification" className="space-y-3">
+          <SectionHeader
+            title="Exigências de habilitação"
+            description="Leitura consultiva das exigências que precisam ser validadas antes da proposta."
+          />
+          {analysisState.status !== "ANALYZED" ? (
+            <EmptyAnalysisPrompt
+              title="Analise o edital para extrair as exigências de habilitação."
+              actionLabel={isImporting ? "Analisando edital..." : "Analisar edital"}
+              loading={isImporting}
+              onAction={onAnalyze}
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {habilitationItems.map((entry) => (
+                <RiskOrRequirementCard key={entry.title} {...entry} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="risks" className="space-y-3">
+          <SectionHeader
+            title="Riscos identificados"
+            description="Pontos para validar antes de reservar equipe, preço ou documentação."
+          />
+          {analysisState.status !== "ANALYZED" && risks.length === 0 ? (
+            <EmptyAnalysisPrompt
+              title="Os riscos serão identificados após a análise do edital."
+              actionLabel={isImporting ? "Analisando edital..." : "Analisar edital"}
+              loading={isImporting}
+              onAction={onAnalyze}
+            />
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {risks.map((risk) => (
+                <RiskOrRequirementCard key={risk.title} {...risk} />
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="files" className="space-y-3">
+          <SectionHeader
+            title="Arquivos"
+            description="Editais, anexos e páginas oficiais usados para análise da licitação."
+          />
+          <FilesPanel
+            item={item}
+            safePncpUrl={safePncpUrl}
+            safeProcessUrl={safeProcessUrl}
+            safePortalUrl={safePortalUrl}
+            analysisState={analysisState}
+            isImporting={isImporting}
+            onAnalyze={onAnalyze}
+          />
+        </TabsContent>
+
+        <TabsContent value="proposal" className="space-y-3">
+          <SectionHeader
+            title="Proposta"
+            description="Base de dados que será usada para gerar a proposta a partir do PNCP e do banco."
+          />
+          <ProposalPanel
+            item={item}
+            items={displayItems}
+            analysisState={analysisState}
+            onProposal={onProposal}
+          />
+        </TabsContent>
+      </Tabs>
+    </section>
+  );
+}
+
+function ItemsTable({ items }: { items: RadarOpportunityItem[] }) {
+  if (items.length === 0) {
+    return (
+      <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-6 text-center text-sm text-[#94A3B8]">
+        Nenhum item estruturado foi retornado pelo PNCP para este processo.
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-2xl border border-[#24324F]">
+      <table className="min-w-[980px] text-left text-sm">
+        <thead className="bg-[#0B1220] text-xs uppercase tracking-[0.08em] text-[#94A3B8]">
+          <tr>
+            <th className="px-3 py-3">Item</th>
+            <th className="px-3 py-3">Descrição</th>
+            <th className="px-3 py-3">Qtd</th>
+            <th className="px-3 py-3">Unidade</th>
+            <th className="px-3 py-3">Valor unit.</th>
+            <th className="px-3 py-3">Valor total</th>
+            <th className="px-3 py-3">Referência</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((entry, index) => (
+            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-[#24324F] align-top">
+              <td className="px-3 py-3 font-medium text-[#E2E8F0]">
+                {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
+              </td>
+              <td className="px-3 py-3 text-[#CBD5E1]">
+                <p className="line-clamp-2 max-w-[440px]">
+                  {stripHtmlToText(entry.description) || "-"}
+                </p>
+                {entry.additionalInfo ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-[#94A3B8]">
+                    {stripHtmlToText(entry.additionalInfo)}
+                  </p>
+                ) : null}
+              </td>
+              <td className="px-3 py-3 text-[#CBD5E1]">{formatDecimal(entry.quantity)}</td>
+              <td className="px-3 py-3 text-[#CBD5E1]">{entry.unit ?? "-"}</td>
+              <td className="px-3 py-3 text-[#CBD5E1]">{formatCurrency(entry.estimatedUnitValue)}</td>
+              <td className="px-3 py-3 text-[#CBD5E1]">{formatCurrency(entry.estimatedTotalValue)}</td>
+              <td className="px-3 py-3 text-[#CBD5E1]">{formatReference(entry.reference)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function FilesPanel({
+  item,
+  safePncpUrl,
+  safeProcessUrl,
+  safePortalUrl,
+  analysisState,
+  isImporting,
+  onAnalyze
+}: {
+  item: RadarOpportunity;
+  safePncpUrl: string | null;
+  safeProcessUrl: string | null;
+  safePortalUrl: string | null;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  isImporting: boolean;
+  onAnalyze: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {safePncpUrl ? (
+          <Button asChild variant="outline" size="sm">
+            <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+              Portal oficial
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+        ) : null}
+        {safeProcessUrl ? (
+          <Button asChild variant="outline" size="sm">
+            <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+              Processo
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+        ) : null}
+        {safePortalUrl ? (
+          <Button asChild variant="outline" size="sm">
+            <a href={safePortalUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+              Abrir no portal
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </Button>
+        ) : null}
+        <Button type="button" size="sm" className="gap-1.5" disabled={isImporting} onClick={onAnalyze}>
+          {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+          Processar edital
+        </Button>
+      </div>
+
+      {item.documents.length > 0 ? (
+        <div className="grid gap-3 md:grid-cols-2">
+          {item.documents.map((document) => (
+            <div key={document.url} className="rounded-xl border border-[#24324F] bg-[#0B1220] p-4">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2B3A55] bg-[#111C31] text-blue-200">
+                  <FileArchive className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="line-clamp-1 text-sm font-semibold text-[#E2E8F0]">{document.title}</p>
+                  <p className="mt-0.5 text-xs text-[#94A3B8]">{document.type ?? "Documento oficial"} • PNCP</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <SourceMetaBadge tone="success">Download disponível</SourceMetaBadge>
+                    <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+                      {analysisState.status === "ANALYZED" ? "Leitura pela IA concluída" : "Leitura pela IA pendente"}
+                    </SourceMetaBadge>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={document.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2B3A55] bg-[#111C31] px-2.5 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Abrir
+                </a>
+                <a
+                  href={document.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  download
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2B3A55] bg-[#111C31] px-2.5 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Baixar
+                </a>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#2B3A55] bg-[#111C31] px-2.5 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
+                  disabled={isImporting}
+                  onClick={onAnalyze}
+                >
+                  {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                  Processar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-6 text-center text-sm text-[#94A3B8]">
+          Nenhum link público de arquivo foi retornado pelo PNCP para este edital.
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProposalPanel({
+  item,
+  items,
+  analysisState,
+  onProposal
+}: {
+  item: RadarOpportunity;
+  items: RadarOpportunityItem[];
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  onProposal: () => void;
+}) {
+  return (
+    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+      <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] p-4">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+          Dados que serão usados
+        </p>
+        <div className="mt-3 grid gap-2 text-sm text-[#CBD5E1] md:grid-cols-2">
+          <p><span className="font-semibold text-[#F8FAFC]">Licitação:</span> {formatRadarEditalTitle(item)}</p>
+          <p><span className="font-semibold text-[#F8FAFC]">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
+          <p><span className="font-semibold text-[#F8FAFC]">Órgão:</span> {item.agency}</p>
+          <p><span className="font-semibold text-[#F8FAFC]">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
+          <p className="md:col-span-2"><span className="font-semibold text-[#F8FAFC]">Objeto:</span> {item.objectSummary || "Objeto não informado."}</p>
+          <p><span className="font-semibold text-[#F8FAFC]">Itens:</span> {formatInteger(items.length)}</p>
+          <p><span className="font-semibold text-[#F8FAFC]">Base:</span> PNCP e dados salvos no LicitaCheck</p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-blue-400/20 bg-blue-400/[0.06] p-4">
+        <p className="text-sm font-semibold text-blue-100">Geração de proposta</p>
+        <p className="mt-2 text-sm leading-6 text-blue-100/80">
+          A proposta usa preferencialmente número, órgão, modalidade, objeto, itens e valores do PNCP.
+        </p>
+        {analysisState.analysisId ? (
+          <div className="mt-4 grid gap-2">
+            <Button type="button" className="gap-2" onClick={onProposal}>
+              <ClipboardList className="h-4 w-4" />
+              Gerar proposta
+            </Button>
+            <Button type="button" variant="outline" className="gap-2" onClick={onProposal}>
+              Pré-visualizar proposta
+            </Button>
+            <Button type="button" variant="outline" className="gap-2" onClick={onProposal}>
+              Exportar PDF
+            </Button>
+          </div>
+        ) : (
+          <EmptyAnalysisPrompt
+            title="Envie esta licitação para análise antes de gerar a proposta."
+            actionLabel="Analisar edital"
+            loading={false}
+            onAction={onProposal}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function CompactSignal({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+        {label}
+      </p>
+      <p className="mt-1 line-clamp-1 text-sm font-semibold text-[#F8FAFC]">{value}</p>
+    </div>
+  );
+}
+
+function ObjectAttribute({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+        {label}
+      </p>
+      <p className="mt-2 text-sm font-semibold leading-6 text-[#F8FAFC]">{value}</p>
+    </div>
+  );
+}
+
+function PanelMessage({
+  icon,
+  title,
+  text
+}: {
+  icon: ReactNode;
+  title: string;
+  text: string;
+}) {
+  return (
+    <div className="flex min-h-[148px] flex-col items-center justify-center gap-2 text-center">
+      {icon}
+      <p className="text-sm font-semibold text-[#E2E8F0]">{title}</p>
+      <p className="max-w-md text-sm leading-6 text-[#94A3B8]">{text}</p>
+    </div>
+  );
+}
+
+function SimpleMarkdown({ text }: { text: string }) {
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
+  return (
+    <div className="space-y-2 text-sm leading-6 text-[#CBD5E1]">
+      {lines.map((line, index) => {
+        if (line.startsWith("### ")) {
+          return (
+            <p key={`${line}-${index}`} className="pt-1 text-sm font-semibold text-[#F8FAFC]">
+              {line.replace(/^###\s+/, "")}
+            </p>
+          );
+        }
+
+        if (line.startsWith("- ") || line.startsWith("* ")) {
+          return (
+            <p key={`${line}-${index}`} className="pl-3 text-[#CBD5E1]">
+              <span className="mr-2 text-blue-200">•</span>
+              {line.replace(/^[-*]\s+/, "")}
+            </p>
+          );
+        }
+
+        return <p key={`${line}-${index}`}>{line}</p>;
+      })}
+    </div>
+  );
+}
+
+function OverviewField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+        {label}
+      </p>
+      <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-[#E2E8F0]">{value}</p>
+    </div>
+  );
+}
+
+function SectionHeader({ title, description }: { title: string; description: string }) {
+  return (
+    <div>
+      <p className="text-base font-semibold text-[#F8FAFC]">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-[#94A3B8]">{description}</p>
+    </div>
+  );
+}
+
+function EmptyAnalysisPrompt({
+  title,
+  actionLabel,
+  loading,
+  onAction
+}: {
+  title: string;
+  actionLabel: string;
+  loading: boolean;
+  onAction: () => void;
+}) {
+  return (
+    <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] p-5 text-center">
+      <Sparkles className="mx-auto h-5 w-5 text-blue-200" />
+      <p className="mt-2 text-sm font-semibold text-[#E2E8F0]">{title}</p>
+      <Button
+        type="button"
+        size="sm"
+        className="mt-4 gap-2 bg-blue-600 text-white hover:bg-blue-500"
+        disabled={loading}
+        onClick={onAction}
+      >
+        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        {actionLabel}
+      </Button>
+    </div>
+  );
+}
+
+function RiskOrRequirementCard({ title, detail, level }: AdvisoryEntry) {
+  const tone =
+    level === "alto"
+      ? "border-rose-300/25 bg-rose-300/10 text-rose-100"
+      : level === "médio" || level === "atenção"
+        ? "border-amber-300/25 bg-amber-300/10 text-amber-100"
+        : "border-emerald-300/25 bg-emerald-300/10 text-emerald-100";
+
+  return (
+    <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-semibold text-[#F8FAFC]">{title}</p>
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${tone}`}>
+          {level}
+        </span>
+      </div>
+      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">{detail}</p>
+    </div>
   );
 }
 
@@ -959,6 +1781,466 @@ function SourceMetaBadge({
       {children}
     </span>
   );
+}
+
+function resolvePreliminaryRecommendation(
+  item: RadarOpportunity,
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
+) {
+  const daysUntilClose = getDaysUntil(item.closingAt);
+  const hasOperationalWarning =
+    item.warnings.length > 0 ||
+    item.portalStatus === "FAILED" ||
+    item.duplicateCandidate ||
+    item.normalizedItemsQuality === "LOW";
+  const hasDeadlineRisk = daysUntilClose !== null && daysUntilClose <= 2;
+
+  if (hasDeadlineRisk) {
+    return {
+      status: "Risco elevado",
+      justification: "Prazo muito próximo. Valide edital, documentos e proposta antes de avançar.",
+      risk: "Alto",
+      fit: inferFitLabel(item),
+      badge: "border-rose-300/30 bg-rose-300/10 text-rose-100",
+      surface: "border-rose-300/20 bg-rose-300/[0.07]"
+    };
+  }
+
+  if (analysisState.status !== "ANALYZED" || item.editalAvailable === false) {
+    return {
+      status: "Exige validação",
+      justification: "A decisão ainda depende da leitura do edital e das exigências oficiais.",
+      risk: hasOperationalWarning ? "Médio" : "A validar",
+      fit: inferFitLabel(item),
+      badge: "border-amber-300/30 bg-amber-300/10 text-amber-100",
+      surface: "border-amber-300/20 bg-amber-300/[0.07]"
+    };
+  }
+
+  if (hasOperationalWarning) {
+    return {
+      status: "Analisar com atenção",
+      justification: "Há pontos operacionais que precisam entrar no balanço antes da proposta.",
+      risk: "Médio",
+      fit: inferFitLabel(item),
+      badge: "border-amber-300/30 bg-amber-300/10 text-amber-100",
+      surface: "border-amber-300/20 bg-amber-300/[0.07]"
+    };
+  }
+
+  return {
+    status: "Boa oportunidade",
+    justification: "Dados principais organizados e sem alerta crítico evidente nesta leitura inicial.",
+    risk: "Baixo",
+    fit: inferFitLabel(item),
+    badge: "border-emerald-300/30 bg-emerald-300/10 text-emerald-100",
+    surface: "border-emerald-300/20 bg-emerald-300/[0.07]"
+  };
+}
+
+function formatDeadlineSignal(value: string | null) {
+  const days = getDaysUntil(value);
+
+  if (days === null) {
+    return "Sem prazo";
+  }
+
+  if (days < 0) {
+    return "Prazo encerrado";
+  }
+
+  if (days === 0) {
+    return "Encerra hoje";
+  }
+
+  if (days === 1) {
+    return "1 dia";
+  }
+
+  return `${days} dias`;
+}
+
+function formatAnalysisBadge(
+  status: AnalysisPipelineStatus,
+  item: RadarOpportunity
+) {
+  if (status === "ANALYZED") {
+    return "Edital analisado";
+  }
+
+  if (status === "PROCESSING") {
+    return "Análise em andamento";
+  }
+
+  if (item.editalAvailable === false) {
+    return "Edital pendente";
+  }
+
+  return "Dados PNCP";
+}
+
+function buildSmartObjectSummary(
+  item: RadarOpportunity,
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
+) {
+  const objectText = stripHtmlToText(item.objectSummary || item.caseName || "").trim();
+  const normalizedText = normalizeComparableText(objectText);
+  const category = detectObjectCategory(normalizedText);
+  const contractType = detectContractType(normalizedText);
+  const limited = analysisState.status !== "ANALYZED";
+
+  return {
+    text:
+      objectText.length > 0
+        ? summarizeObjectText(objectText)
+        : "Resumo inteligente será aprimorado após a análise do edital.",
+    category,
+    contractType,
+    limited
+  };
+}
+
+function extractKeywords(item: RadarOpportunity) {
+  const text = stripHtmlToText(
+    [item.objectSummary, item.caseName, item.modality, item.publicBiddingType]
+      .filter(Boolean)
+      .join(" ")
+  );
+  const normalizedText = normalizeComparableText(text);
+  const dictionary: Array<{ label: string; tokens: string[] }> = [
+    { label: "SaaS", tokens: ["saas", "software como servico"] },
+    { label: "Software", tokens: ["software", "sistema", "plataforma"] },
+    { label: "Gestão pública", tokens: ["gestao publica", "municipal", "prefeitura"] },
+    { label: "Implantação", tokens: ["implantacao", "parametrizacao", "migracao"] },
+    { label: "Suporte técnico", tokens: ["suporte tecnico", "manutencao", "treinamento"] },
+    { label: "Serviço continuado", tokens: ["servico continuado", "licenciamento"] },
+    { label: "Obras", tokens: ["obra", "engenharia", "reforma"] },
+    { label: "Saúde", tokens: ["saude", "hospital", "medicamento"] },
+    { label: "Alimentação", tokens: ["alimentacao", "merenda", "generos alimenticios"] },
+    { label: "Equipamentos", tokens: ["equipamento", "maquina", "mobiliario"] }
+  ];
+  const detected = dictionary
+    .filter((entry) => entry.tokens.some((token) => normalizedText.includes(token)))
+    .map((entry) => entry.label);
+  const fallbackWords = normalizeComparableText(text)
+    .split(/[^a-z0-9]+/i)
+    .filter((word) => word.length > 4)
+    .filter((word) => !["contratacao", "aquisicao", "servicos", "publica", "municipio"].includes(word))
+    .slice(0, 8)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1));
+
+  return [...new Set([...detected, ...fallbackWords])].slice(0, 8);
+}
+
+function buildAttentionPoints(
+  item: RadarOpportunity,
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
+) {
+  const text = normalizeComparableText(item.objectSummary);
+  const points = [
+    item.editalAvailable === false ? "Confirmar disponibilidade do edital e anexos oficiais." : null,
+    analysisState.status !== "ANALYZED" ? "Validar exigências de qualificação técnica no edital." : null,
+    item.normalizedItemsQuality === "LOW" ? "Itens retornaram com qualidade baixa e podem exigir conferência manual." : null,
+    item.duplicateCandidate ? "Pode existir duplicidade com outro registro público." : null,
+    item.portalStatus === "FAILED" ? "O portal de origem não respondeu corretamente nesta consulta." : null,
+    text.includes("implantacao") || text.includes("migracao") || text.includes("conversao")
+      ? "Pode exigir implantação, migração ou conversão de dados."
+      : null,
+    text.includes("atestado") || text.includes("capacidade tecnica")
+      ? "Pode exigir comprovação técnica ou atestado de capacidade."
+      : null,
+    getDaysUntil(item.closingAt) !== null && (getDaysUntil(item.closingAt) ?? 99) <= 3
+      ? "Prazo próximo para decisão, documentos e proposta."
+      : null,
+    ...item.items.flatMap(formatItemAlerts).slice(0, 3),
+    ...item.warnings.slice(0, 2)
+  ].filter((point): point is string => Boolean(point));
+
+  const defaults = [
+    "Validar documentação exigida antes de reservar equipe.",
+    "Conferir valores e quantidades na tabela de itens.",
+    "Confirmar prazos de proposta, esclarecimento e sessão pública."
+  ];
+
+  return [...new Set([...points, ...defaults])].slice(0, 6);
+}
+
+function formatConfidence(confidence: AiLabAnswer["confidence"]) {
+  if (confidence === "high") return "alta";
+  if (confidence === "medium") return "média";
+  return "baixa";
+}
+
+function selectDisplayItems(item: RadarOpportunity) {
+  return item.items.length > 0 ? item.items : item.portalItems;
+}
+
+function buildRiskItems(
+  item: RadarOpportunity,
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
+): AdvisoryEntry[] {
+  const risks: AdvisoryEntry[] = [];
+  const daysUntilClose = getDaysUntil(item.closingAt);
+  const text = normalizeComparableText(item.objectSummary);
+
+  if (daysUntilClose !== null && daysUntilClose <= 2) {
+    risks.push({
+      title: "Prazo crítico",
+      detail: "O encerramento está muito próximo. Priorize decisão, documentos e proposta.",
+      level: "alto"
+    });
+  }
+
+  if (item.editalAvailable === false) {
+    risks.push({
+      title: "Edital pendente",
+      detail: "A oportunidade precisa do edital ou anexos oficiais para validar exigências e riscos.",
+      level: "médio"
+    });
+  }
+
+  if (item.portalStatus === "FAILED" || item.portalStatus === "DISABLED") {
+    risks.push({
+      title: "Portal exige validação manual",
+      detail: "Os dados enriquecidos do portal não foram confirmados automaticamente nesta consulta.",
+      level: "médio"
+    });
+  }
+
+  if (item.duplicateCandidate) {
+    risks.push({
+      title: "Possível duplicidade",
+      detail: item.duplicateReason ?? "Existe sinal de registro semelhante. Confira antes de criar ações duplicadas.",
+      level: "atenção"
+    });
+  }
+
+  if (text.includes("visita tecnica")) {
+    risks.push({
+      title: "Visita técnica",
+      detail: "Verifique se há visita técnica obrigatória e prazo para agendamento.",
+      level: "alto"
+    });
+  }
+
+  if (text.includes("garantia")) {
+    risks.push({
+      title: "Garantia",
+      detail: "Pode haver exigência de garantia contratual ou garantia de proposta.",
+      level: "médio"
+    });
+  }
+
+  if (text.includes("implantacao") || text.includes("migracao") || text.includes("conversao")) {
+    risks.push({
+      title: "Implantação complexa",
+      detail: "O objeto indica implantação, parametrização ou migração de dados. Avalie esforço e cronograma.",
+      level: "médio"
+    });
+  }
+
+  item.warnings.slice(0, 3).forEach((warning) => {
+    risks.push({
+      title: "Alerta operacional",
+      detail: warning,
+      level: "atenção"
+    });
+  });
+
+  item.items.flatMap(formatItemAlerts).slice(0, 4).forEach((alert) => {
+    risks.push({
+      title: alert,
+      detail: "Alerta detectado nos itens. Confirme no edital antes de precificar.",
+      level: alert.includes("amostra") || alert.includes("marca") ? "alto" : "médio"
+    });
+  });
+
+  if (risks.length === 0 && analysisState.status === "ANALYZED") {
+    risks.push({
+      title: "Sem risco crítico evidente",
+      detail: "A leitura atual não encontrou alerta crítico, mas a decisão deve considerar o edital completo.",
+      level: "baixo"
+    });
+  }
+
+  return dedupeAdvisoryEntries(risks).slice(0, 9);
+}
+
+function buildHabilitationItems(
+  item: RadarOpportunity,
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
+): AdvisoryEntry[] {
+  if (analysisState.status !== "ANALYZED") {
+    return [];
+  }
+
+  const text = normalizeComparableText(item.objectSummary);
+
+  return [
+    {
+      title: "Habilitação jurídica",
+      detail: "Confirmar contrato social, poderes de representação e documentos societários exigidos no edital.",
+      level: "atenção"
+    },
+    {
+      title: "Regularidade fiscal e trabalhista",
+      detail: "Validar certidões federais, estaduais, municipais, FGTS e trabalhista antes da proposta.",
+      level: "atenção"
+    },
+    {
+      title: "Qualificação técnica",
+      detail:
+        text.includes("software") || text.includes("implantacao") || text.includes("sistema")
+          ? "Atenção a atestados de capacidade técnica, implantação, suporte e experiência em sistemas similares."
+          : "Conferir atestados, comprovações e exigências específicas da atividade contratada.",
+      level: "médio"
+    },
+    {
+      title: "Qualificação econômico-financeira",
+      detail: "Conferir balanço, índices, patrimônio líquido mínimo ou garantia quando previstos no edital.",
+      level: "baixo"
+    },
+    {
+      title: "Declarações",
+      detail: "Preparar declarações obrigatórias, enquadramento e impedimentos antes do envio da proposta.",
+      level: "baixo"
+    }
+  ];
+}
+
+function resolveMonitoringPriority(item: RadarOpportunity): "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" {
+  const daysUntilClose = getDaysUntil(item.closingAt);
+
+  if (daysUntilClose !== null && daysUntilClose <= 1) {
+    return "CRITICAL";
+  }
+
+  if (daysUntilClose !== null && daysUntilClose <= 3) {
+    return "HIGH";
+  }
+
+  if (item.warnings.length > 0 || item.duplicateCandidate) {
+    return "MEDIUM";
+  }
+
+  return "LOW";
+}
+
+function getDaysUntil(value: string | null) {
+  if (!value) {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  const diffMs = date.getTime() - Date.now();
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+}
+
+function inferFitLabel(item: RadarOpportunity) {
+  if (item.normalizedItemsQuality === "HIGH" && item.editalAvailable !== false) {
+    return "Alta";
+  }
+
+  if (item.confidence === "LOW" || item.normalizedItemsQuality === "LOW") {
+    return "Baixa";
+  }
+
+  return "Média";
+}
+
+function normalizeComparableText(value: string | null | undefined) {
+  return stripHtmlToText(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function summarizeObjectText(value: string) {
+  const clean = stripHtmlToText(value).replace(/\s+/g, " ").trim();
+
+  if (clean.length <= 360) {
+    return clean;
+  }
+
+  return `${clean.slice(0, 357).trim()}...`;
+}
+
+function detectObjectCategory(normalizedText: string) {
+  if (includesAny(normalizedText, ["saas", "software", "sistema", "plataforma", "licenciamento"])) {
+    return "SaaS / Gestão Pública / Software";
+  }
+
+  if (includesAny(normalizedText, ["obra", "engenharia", "reforma", "construcao"])) {
+    return "Obras e Engenharia";
+  }
+
+  if (includesAny(normalizedText, ["medicamento", "hospital", "saude", "odontologico"])) {
+    return "Saúde";
+  }
+
+  if (includesAny(normalizedText, ["merenda", "alimentacao", "generos alimenticios"])) {
+    return "Alimentação";
+  }
+
+  if (includesAny(normalizedText, ["limpeza", "vigilancia", "terceirizacao", "mao de obra"])) {
+    return "Serviços terceirizados";
+  }
+
+  if (includesAny(normalizedText, ["equipamento", "maquina", "mobiliario", "veiculo"])) {
+    return "Bens e equipamentos";
+  }
+
+  return "Contratação pública";
+}
+
+function detectContractType(normalizedText: string) {
+  if (includesAny(normalizedText, ["licenciamento", "saas", "software", "suporte", "manutencao"])) {
+    return "Serviço continuado com licenciamento de uso";
+  }
+
+  if (includesAny(normalizedText, ["registro de precos", "srp"])) {
+    return "Registro de preços";
+  }
+
+  if (includesAny(normalizedText, ["fornecimento", "aquisicao"])) {
+    return "Fornecimento de bens";
+  }
+
+  if (includesAny(normalizedText, ["obra", "engenharia", "reforma"])) {
+    return "Obra ou serviço de engenharia";
+  }
+
+  if (includesAny(normalizedText, ["prestacao de servicos", "servicos continuados"])) {
+    return "Prestação de serviços";
+  }
+
+  return "Contratação pública conforme edital";
+}
+
+function includesAny(value: string, tokens: string[]) {
+  return tokens.some((token) => value.includes(token));
+}
+
+function dedupeAdvisoryEntries(entries: AdvisoryEntry[]) {
+  const seen = new Set<string>();
+
+  return entries.filter((entry) => {
+    const key = `${entry.title}:${entry.detail}`.toLowerCase();
+
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
 }
 
 function formatOpportunitySource(source: OpportunitySource) {
