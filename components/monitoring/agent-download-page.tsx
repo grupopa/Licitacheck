@@ -28,9 +28,10 @@ import {
 } from "@/components/workspace/ops-components";
 
 // ─── Download URLs ────────────────────────────────────────────────────────────
-// Update these when a new release is published on GitHub Releases.
+// Update MONITOR_VERSION when a new release is published.
+// Files are hosted on Cloudflare R2 CDN (repo GitHub is private).
 const MONITOR_VERSION = "1.0.0-beta.2";
-const DOWNLOAD_BASE = "https://github.com/grupopa/licitacheck-monitor/releases/download";
+const DOWNLOAD_BASE = "https://downloads.licitacheck.com.br/monitor";
 const DOWNLOADS = {
   macArm64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-arm64.dmg`,
   macX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-x64.dmg`,
@@ -290,6 +291,9 @@ export function AgentDownloadPage({ userName }: Props) {
           <CardTitle className="flex items-center gap-2">
             <Download className="h-5 w-5 text-primary" />
             Downloads
+            <Badge variant="outline" className="ml-2 text-[10px]">
+              v{MONITOR_VERSION}
+            </Badge>
           </CardTitle>
           <CardDescription>
             Escolha a versao compativel com seu sistema operacional.
