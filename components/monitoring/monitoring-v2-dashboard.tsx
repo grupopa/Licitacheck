@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell, Loader2, Plus, RefreshCw, TestTube2, Volume2, VolumeX, X } from "lucide-react";
 
@@ -1036,6 +1037,18 @@ export function MonitoringV2Dashboard() {
                   </button>
                 );
               })}
+              <Link
+                href="/monitoring/messages"
+                className="rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm font-medium text-[#475467] transition-colors hover:bg-[#F8FAFC]"
+              >
+                Mensagens
+              </Link>
+              <Link
+                href="/monitoring/download"
+                className="rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm font-medium text-[#475467] transition-colors hover:bg-[#F8FAFC]"
+              >
+                Baixar Monitor
+              </Link>
             </div>
           </section>
 
@@ -1997,6 +2010,18 @@ export function MonitoringV2Dashboard() {
                 </button>
               );
             })}
+            <Link
+              href="/monitoring/messages"
+              className="rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm font-medium text-[#475467] transition-colors hover:bg-[#F8FAFC]"
+            >
+              Mensagens
+            </Link>
+            <Link
+              href="/monitoring/download"
+              className="rounded-full border border-[#E5E7EB] px-3 py-1.5 text-sm font-medium text-[#475467] transition-colors hover:bg-[#F8FAFC]"
+            >
+              Baixar Monitor
+            </Link>
           </div>
         </section>
 
