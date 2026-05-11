@@ -47,6 +47,8 @@ const steps = [
   }
 ];
 
+const allowedDocumentAccept = ".pdf,.docx,.txt";
+
 export function NewAnalysisWizard() {
   const router = useRouter();
   const [stepIndex, setStepIndex] = useState(0);
@@ -151,6 +153,8 @@ export function NewAnalysisWizard() {
     setCreatedAnalysisId(null);
 
     startTransition(async () => {
+      let analysisId: string | null = null;
+
       try {
         const response = await fetch("/api/analyses", {
           method: "POST",
@@ -169,10 +173,12 @@ export function NewAnalysisWizard() {
         }
 
         const payload = (await response.json()) as { analysisId: string };
-        await uploadAnalysisFiles(payload.analysisId, "EDITAL", editalFiles);
-        await uploadAnalysisFiles(payload.analysisId, "QUALIFICACAO", competitorFiles);
+        analysisId = payload.analysisId;
+        await uploadAnalysisFiles(analysisId, "EDITAL", editalFiles);
+        await uploadAnalysisFiles(analysisId, "QUALIFICACAO", competitorFiles);
+        await generateAiReport(analysisId);
 
-        const appealResponse = await fetch(`/api/analyses/${payload.analysisId}/generate-appeal`, {
+        const appealResponse = await fetch(`/api/analyses/${analysisId}/generate-appeal`, {
           method: "POST"
         });
 
@@ -180,7 +186,7 @@ export function NewAnalysisWizard() {
           const errorPayload = (await appealResponse.json().catch(() => null)) as
             | { error?: string }
             | null;
-          setCreatedAnalysisId(payload.analysisId);
+          setCreatedAnalysisId(analysisId);
           setSubmissionError(
             `Caso criado e documentos enviados, mas o AI Lab ainda não concluiu a análise de recurso. ${
               errorPayload?.error ?? "Abra o caso para tentar novamente."
@@ -190,10 +196,20 @@ export function NewAnalysisWizard() {
           return;
         }
 
-        router.push(`/analyses/${payload.analysisId}/report`);
+        setCreatedAnalysisId(null);
+        router.push(`/analyses/${analysisId}/report`);
         router.refresh();
-      } catch {
-        setSubmissionError("Falha de comunicação ao criar a análise ou enviar os documentos.");
+      } catch (error) {
+        if (analysisId) {
+          setCreatedAnalysisId(analysisId);
+          setSubmissionError(
+            `Caso criado, mas a análise automática ainda não concluiu. ${getSubmissionErrorMessage(error)}`
+          );
+          router.refresh();
+          return;
+        }
+
+        setSubmissionError(getSubmissionErrorMessage(error));
       }
     });
   });
@@ -330,9 +346,9 @@ export function NewAnalysisWizard() {
             <div className="grid gap-5 lg:grid-cols-2">
               <FileUploadBox
                 title="Edital de referência"
-                description="PDF, DOCX, TXT ou ZIP com edital, termo de referência e anexos oficiais."
+                description="PDF, DOCX ou TXT com edital, termo de referência e anexos oficiais."
                 files={editalFiles}
-                accept=".pdf,.doc,.docx,.txt,.html,.zip"
+                accept={allowedDocumentAccept}
                 onAddFiles={(files) => setEditalFiles((current) => [...current, ...files])}
                 onRemoveFile={(index) =>
                   setEditalFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))
@@ -342,7 +358,7 @@ export function NewAnalysisWizard() {
                 title="Documentos do concorrente"
                 description="Habilitação, certidões, proposta, catálogo e demais evidências do competidor."
                 files={competitorFiles}
-                accept=".pdf,.doc,.docx,.txt,.zip"
+                accept={allowedDocumentAccept}
                 onAddFiles={(files) => setCompetitorFiles((current) => [...current, ...files])}
                 onRemoveFile={(index) =>
                   setCompetitorFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))
@@ -471,8 +487,33 @@ async function uploadAnalysisFiles(
 
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error ?? "Falha no upload dos documentos.");
+    const message = payload?.error ?? "Falha no upload dos documentos.";
+    throw new Error(`${getBucketLabel(bucket)}: ${message}`);
   }
+}
+
+async function generateAiReport(analysisId: string) {
+  const response = await fetch(`/api/analyses/${analysisId}/generate-ai-report`, {
+    method: "POST"
+  });
+
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+    const message = payload?.error ?? "Falha ao gerar a análise IA do edital.";
+    throw new Error(`Análise do edital: ${message}`);
+  }
+}
+
+function getBucketLabel(bucket: "EDITAL" | "QUALIFICACAO") {
+  return bucket === "EDITAL" ? "Edital/anexos" : "Documentos do concorrente";
+}
+
+function getSubmissionErrorMessage(error: unknown) {
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+
+  return "Falha de comunicação ao criar a análise ou enviar os documentos.";
 }
 
 function FileUploadBox({

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { GenerateAppealButton } from "@/components/analyses/generate-appeal-button";
@@ -298,6 +299,15 @@ export default async function AnalysisDetailPage({ params }: Params) {
               <p className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4 text-sm leading-6 text-[#475467]">
                 {decisionSummary.nextAction}
               </p>
+
+              {aiLabEnabled ? (
+                <GenerateAiReportButton
+                  analysisId={analysis.id}
+                  idleLabel="Atualizar análise IA do edital"
+                  pendingLabel="Analisando edital..."
+                  className="w-full"
+                />
+              ) : null}
 
               <Button asChild variant="outline" className="w-full border-[#E5E7EB]">
                 <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
