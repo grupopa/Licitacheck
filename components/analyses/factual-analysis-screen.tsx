@@ -17,6 +17,7 @@ import {
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
+import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import type { AnalysisDetailView } from "@/types/view-models";
@@ -612,6 +613,26 @@ export function FactualAnalysisScreen({
   documentUnavailableMessage?: string | null;
   documentPreparationState?: string | null;
 }) {
+  const opp = analysis.opportunityAssessment;
+  useRegisterAiLabContext({
+    pageType: "opportunity_details",
+    opportunity: {
+      id: analysis.id,
+      pncpId: analysis.pncpControlNumber ?? undefined,
+      object: opp?.procurementObject ?? analysis.caseName ?? undefined,
+      cleanObject: opp?.procurementObject
+        ? normalizeOpportunityObject(opp.procurementObject).clean
+        : undefined,
+      modality: analysis.publicBiddingModality ?? undefined,
+      agency: analysis.agency,
+      estimatedValue: opp?.estimatedTotalValueCents
+        ? formatCurrencyBRL(opp.estimatedTotalValueCents / 100)
+        : undefined,
+      sessionDate: analysis.sessionDate || undefined,
+      itemCount: opp?.items?.length ?? undefined,
+    },
+  });
+
   if (documentUnavailableMessage) {
     const isPreparingFromAttachments =
       documentPreparationState === "ATTACHMENTS_FOUND_PREPARING";

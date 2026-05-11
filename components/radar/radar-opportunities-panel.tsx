@@ -28,6 +28,7 @@ import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
+import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import type {
   OpportunityScoreFeedbackAction,
   OpportunityScoreUserProfile
@@ -300,6 +301,30 @@ export function RadarOpportunitiesPanel() {
   ]);
   const renderedCount = renderItems.length;
   const hasImportInFlight = Object.keys(importingControls).length > 0;
+
+  useRegisterAiLabContext(
+    useMemo(
+      () => ({
+        pageType: "radar" as const,
+        radarSummary: {
+          totalVisible: renderedCount,
+          activeQuery: query || undefined,
+          topItems: renderItems.slice(0, 6).map((item) => ({
+            object: item.objectSummary,
+            agency: item.agency,
+            uf: item.uf ?? undefined,
+            estimatedValue: item.estimatedValue != null
+              ? formatCurrency(item.estimatedValue)
+              : undefined,
+            disputeDate: item.closingAt ?? item.openingAt ?? undefined,
+            modality: item.modality ?? undefined,
+          })),
+        },
+      }),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [renderedCount, query, renderItems]
+    )
+  );
   const quickPresetCounts = useMemo(
     () => ({
       all: visibleItems.length,

@@ -13,13 +13,17 @@ export interface AiLabOpportunityContext {
   id?: string;
   pncpId?: string;
   object?: string;
+  cleanObject?: string;
   modality?: string;
+  portal?: string;
   agency?: string;
   municipality?: string;
   state?: string;
   estimatedValue?: string;
   proposalDeadline?: string;
   disputeDate?: string;
+  sessionDate?: string;
+  itemCount?: number;
 }
 
 export interface AiLabPageContext {
