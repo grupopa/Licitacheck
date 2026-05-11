@@ -49,17 +49,87 @@ export interface AiLabDecision {
   nivelRisco: "BAIXO" | "MODERADO" | "ALTO" | "CRÍTICO";
 }
 
+export interface AiLabEditalMetadata {
+  orgao?: string;
+  unidadeDemandante?: string;
+  modalidade?: string;
+  objeto?: string;
+  criterioJulgamento?: string;
+  localDisputa?: string;
+  vigencia?: string;
+  valorEstimado?: string;
+  dataAbertura?: string;
+  dataLimitePropostas?: string;
+  dataImpugnacao?: string;
+  numeroProcesso?: string;
+}
+
+export interface AiLabRequisitoParecer {
+  requisito?: string;
+  obrigatoriedade?: "Obrigatório" | "Não obrigatório" | "Risco relevante" | string;
+  parecer?: string;
+}
+
+export interface AiLabDocumentoHabilitacao {
+  documento?: string;
+  exigencia?: string;
+  observacao?: string;
+}
+
+export interface AiLabItemMatrizRisco {
+  risco?: string;
+  grau?: "Alto" | "Médio" | "Baixo" | string;
+  impacto?: string;
+  mitigacao?: string;
+}
+
+export interface AiLabCenarioComercial {
+  cenario?: string;
+  avaliacao?: string;
+  recomendacao?: string;
+}
+
+export interface AiLabInconsistenciaEdital {
+  tipo?: string;
+  descricao?: string;
+  impacto?: string;
+  acao?: string;
+}
+
 export interface AiLabEditalAnalysis extends AiLabDecision {
   conclusaoExecutiva: string;
   condicaoCritica: string;
   atratividade: string;
+  metadata?: AiLabEditalMetadata;
+  enquadramentoLegal?: string;
   escopoReal: string;
+  itensEscopo?: string[];
+  viabilidadeTecnica?: string;
+  requisitosTecnicos?: AiLabRequisitoParecer[];
+  tabelaHabilitacao?: AiLabDocumentoHabilitacao[];
   riscoCentral: string;
   descricaoRiscoCentral: string;
   analiseComercial: string;
+  cenariosComerciais?: AiLabCenarioComercial[];
   faixaRecomendadaProposta: string;
+  inconsistencias?: AiLabInconsistenciaEdital[];
+  orientacoesPrazos?: string[];
+  obrigacoesExecucao?: string[];
+  lgpdSeguranca?: string[];
+  matrizRiscos?: AiLabItemMatrizRisco[];
+  estrategiaParticipacao?: string[];
+  minutaProposta?: string;
   parecerFinal: string;
-  recomendacaoFinal: string;
+  recomendacaoFinal?: string;
+  summary?: string;
+  executiveSummary?: string;
+  requiredDocuments?: string[];
+  operationalRisks?: string[];
+  legalRisks?: string[];
+  restrictiveClauses?: string[];
+  commercialRisks?: string[];
+  recommendedActions?: string[];
+  legalGrounding?: string[];
   warning?: string;
   ocrApplied?: boolean;
 }
@@ -530,48 +600,349 @@ export function adaptAiLabToReportInsight(
 
   const executiveStatus = decisionMap[result.decision];
   const finalDecision = executiveStatusToFinalDecision(executiveStatus);
+  const fullReport = buildAiLabFullReport(result);
+  const criticalFindings = compactAiLabTexts([
+    result.condicaoCritica,
+    result.riscoCentral,
+    result.descricaoRiscoCentral,
+    ...formatRiskItems(result.matrizRiscos),
+    ...(result.legalRisks ?? []),
+    ...(result.operationalRisks ?? []),
+    ...(result.commercialRisks ?? [])
+  ]);
+  const habilitationFocus = compactAiLabTexts([
+    ...formatHabilitationItems(result.tabelaHabilitacao),
+    ...(result.requiredDocuments ?? []),
+  ]);
+  const deadlineFocus = compactAiLabTexts([
+    result.metadata?.dataAbertura ? `Abertura: ${result.metadata.dataAbertura}` : null,
+    result.metadata?.dataLimitePropostas ? `Limite de propostas: ${result.metadata.dataLimitePropostas}` : null,
+    result.metadata?.dataImpugnacao ? `Prazo de impugnação: ${result.metadata.dataImpugnacao}` : null,
+    ...(result.orientacoesPrazos ?? []),
+  ]);
+  const formalIssues = formatInconsistencyItems(result.inconsistencias);
+  const favorPoints = compactAiLabTexts([
+    result.atratividade,
+    result.viabilidadeTecnica,
+    result.analiseComercial,
+    ...formatCommercialScenarioItems(result.cenariosComerciais)
+  ]);
+  const appealSupportPoints = compactAiLabTexts([
+    result.enquadramentoLegal,
+    ...(result.legalGrounding ?? []),
+    ...(result.restrictiveClauses ?? []),
+    ...formalIssues
+  ]);
+  const nextSteps = compactAiLabTexts([
+    ...(result.estrategiaParticipacao ?? []),
+    ...(result.recommendedActions ?? []),
+    result.faixaRecomendadaProposta,
+    result.recomendacaoFinal,
+    result.parecerFinal
+  ]);
+  const executiveSummary =
+    result.conclusaoExecutiva?.trim() ||
+    result.executiveSummary?.trim() ||
+    result.summary?.trim() ||
+    result.parecerFinal?.trim() ||
+    "Análise consultiva do AI Lab concluída para apoiar a decisão sobre participação.";
+  const finalConclusion = result.recomendacaoFinal?.trim() || result.parecerFinal?.trim() || executiveSummary;
+  const riskOutlook = compactAiLabTexts([result.riscoCentral, result.descricaoRiscoCentral]).join(" ");
+  const strategy = compactAiLabTexts([
+    result.faixaRecomendadaProposta,
+    ...(result.estrategiaParticipacao ?? [])
+  ]).join("\n");
+  const cautionNote =
+    result.warning?.trim() ||
+    "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
 
   return {
     provider: "openai",
     model: "ai-lab",
     generatedAt: new Date().toISOString(),
-    executiveSummary: result.conclusaoExecutiva,
-    fullReport: result.parecerFinal,
-    finalConclusion: result.recomendacaoFinal,
-    technicalAnalysis: result.escopoReal,
-    commercialViability: result.analiseComercial,
-    riskOutlook: result.riscoCentral,
-    strategy: result.faixaRecomendadaProposta,
+    executiveSummary,
+    fullReport,
+    finalConclusion,
+    technicalAnalysis: compactAiLabTexts([
+      result.escopoReal,
+      ...(result.itensEscopo ?? []),
+      result.viabilidadeTecnica,
+      ...formatTechnicalRequirementItems(result.requisitosTecnicos)
+    ]).join("\n"),
+    commercialViability: compactAiLabTexts([
+      result.analiseComercial,
+      ...formatCommercialScenarioItems(result.cenariosComerciais),
+      result.faixaRecomendadaProposta
+    ]).join("\n"),
+    riskOutlook: riskOutlook || undefined,
+    strategy: strategy || undefined,
     difficultyLevel: riskMap[result.nivelRisco],
-    criticalFindings: result.condicaoCritica ? [result.condicaoCritica] : [],
-    manualReviewFocus: [],
-    appealSupportPoints: [],
-    nextSteps: [],
-    cautionNote: result.warning ?? "",
+    evidenceHighlights: favorPoints,
+    criticalFindings,
+    criticalAlerts: criticalFindings,
+    pointsOfAttention: compactAiLabTexts([
+      result.condicaoCritica,
+      result.descricaoRiscoCentral,
+      ...habilitationFocus,
+      ...deadlineFocus,
+      ...formalIssues
+    ]),
+    manualReviewFocus: compactAiLabTexts([
+      ...criticalFindings,
+      ...habilitationFocus,
+      ...deadlineFocus,
+      ...formalIssues
+    ]),
+    appealSupportPoints,
+    nextSteps,
+    cautionNote,
     finalDecision: {
       decision: finalDecision,
-      summary: result.conclusaoExecutiva,
-      favorPoints: result.atratividade ? [result.atratividade] : [],
-      attentionPoints: result.condicaoCritica ? [result.condicaoCritica] : [],
+      summary: executiveSummary,
+      favorPoints,
+      attentionPoints: criticalFindings,
       basicInfo: {
-        objeto: null,
-        orgao: null,
-        dataSessao: null,
-        valorEstimado: null,
+        objeto: cleanAiLabText(result.metadata?.objeto) ?? null,
+        orgao: cleanAiLabText(result.metadata?.orgao) ?? null,
+        dataSessao: cleanAiLabText(result.metadata?.dataAbertura) ?? null,
+        valorEstimado: cleanAiLabText(result.metadata?.valorEstimado) ?? null,
       },
       sourceVersion: "v2",
     },
     extractedSignals: {
-      objectSummary: result.atratividade,
+      objectSummary:
+        cleanAiLabText(result.metadata?.objeto) ??
+        cleanAiLabText(result.escopoReal) ??
+        cleanAiLabText(result.atratividade) ??
+        "Objeto não identificado pelo AI Lab.",
       technicalComplexity: result.nivelRisco === "BAIXO" ? "low" : result.nivelRisco === "MODERADO" ? "medium" : "high",
-      criticalRequirements: result.condicaoCritica ? [result.condicaoCritica] : [],
-      deadlines: [],
-      qualificationRisks: [],
-      operationalRisks: [],
-      legalRisks: [],
-      targetingSignals: [],
+      criticalRequirements: compactAiLabTexts([
+        ...criticalFindings,
+        ...formatTechnicalRequirementItems(result.requisitosTecnicos),
+        ...habilitationFocus
+      ]),
+      deadlines: deadlineFocus,
+      qualificationRisks: habilitationFocus,
+      operationalRisks: compactAiLabTexts([
+        ...(result.operationalRisks ?? []),
+        ...(result.obrigacoesExecucao ?? [])
+      ]),
+      legalRisks: compactAiLabTexts([
+        ...(result.legalRisks ?? []),
+        ...appealSupportPoints,
+        ...criticalFindings
+      ]),
+      targetingSignals: compactAiLabTexts(result.restrictiveClauses ?? []),
       estimatedMargin: "medium",
       estimatedCompetition: "medium",
     },
   };
+}
+
+function cleanAiLabText(item: string | null | undefined) {
+  const cleaned = item
+    ?.replace(/[ \t]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  if (!cleaned || cleaned.toLowerCase() === "não informado") {
+    return null;
+  }
+
+  return cleaned;
+}
+
+function compactAiLabTexts(items: Array<string | null | undefined>) {
+  const seen = new Set<string>();
+
+  return items
+    .map((item) => cleanAiLabText(item))
+    .filter((item): item is string => Boolean(item))
+    .filter((item) => {
+      const key = item.toLowerCase();
+
+      if (seen.has(key)) {
+        return false;
+      }
+
+      seen.add(key);
+      return true;
+    });
+}
+
+function joinAiLabParagraphs(items: Array<string | null | undefined>) {
+  return compactAiLabTexts(items).join("\n");
+}
+
+function formatMetadata(metadata?: AiLabEditalMetadata) {
+  if (!metadata) {
+    return "";
+  }
+
+  const rows: Array<[string, string | undefined]> = [
+    ["Órgão", metadata.orgao],
+    ["Unidade demandante", metadata.unidadeDemandante],
+    ["Modalidade", metadata.modalidade],
+    ["Objeto", metadata.objeto],
+    ["Critério de julgamento", metadata.criterioJulgamento],
+    ["Local da disputa", metadata.localDisputa],
+    ["Vigência", metadata.vigencia],
+    ["Valor estimado", metadata.valorEstimado],
+    ["Abertura", metadata.dataAbertura],
+    ["Limite de propostas", metadata.dataLimitePropostas],
+    ["Impugnação", metadata.dataImpugnacao],
+    ["Processo", metadata.numeroProcesso],
+  ];
+
+  return rows
+    .map(([label, value]) => {
+      const cleaned = cleanAiLabText(value);
+
+      return cleaned ? `${label}: ${cleaned}` : null;
+    })
+    .filter((item): item is string => Boolean(item))
+    .join("\n");
+}
+
+function formatAiLabList(items?: string[]) {
+  return compactAiLabTexts(items ?? []).map((item) => `- ${item}`).join("\n");
+}
+
+function formatTechnicalRequirementItems(items?: AiLabRequisitoParecer[]) {
+  return (items ?? [])
+    .map((item) =>
+      joinAiLabParagraphs([
+        item.requisito,
+        item.obrigatoriedade ? `Obrigatoriedade: ${item.obrigatoriedade}` : null,
+        item.parecer
+      ])
+    )
+    .filter(Boolean);
+}
+
+function formatHabilitationItems(items?: AiLabDocumentoHabilitacao[]) {
+  return (items ?? [])
+    .map((item) =>
+      joinAiLabParagraphs([
+        item.documento,
+        item.exigencia ? `Exigência: ${item.exigencia}` : null,
+        item.observacao
+      ])
+    )
+    .filter(Boolean);
+}
+
+function formatRiskItems(items?: AiLabItemMatrizRisco[]) {
+  return (items ?? [])
+    .map((item) =>
+      joinAiLabParagraphs([
+        item.risco,
+        item.grau ? `Grau: ${item.grau}` : null,
+        item.impacto ? `Impacto: ${item.impacto}` : null,
+        item.mitigacao ? `Mitigação: ${item.mitigacao}` : null
+      ])
+    )
+    .filter(Boolean);
+}
+
+function formatCommercialScenarioItems(items?: AiLabCenarioComercial[]) {
+  return (items ?? [])
+    .map((item) =>
+      joinAiLabParagraphs([
+        item.cenario,
+        item.avaliacao ? `Avaliação: ${item.avaliacao}` : null,
+        item.recomendacao ? `Recomendação: ${item.recomendacao}` : null
+      ])
+    )
+    .filter(Boolean);
+}
+
+function formatInconsistencyItems(items?: AiLabInconsistenciaEdital[]) {
+  return (items ?? [])
+    .map((item) =>
+      joinAiLabParagraphs([
+        item.tipo,
+        item.descricao,
+        item.impacto ? `Impacto: ${item.impacto}` : null,
+        item.acao ? `Ação recomendada: ${item.acao}` : null
+      ])
+    )
+    .filter(Boolean);
+}
+
+function buildAiLabFullReport(result: AiLabEditalAnalysis) {
+  const sections = [
+    ["1. Parecer executivo", result.conclusaoExecutiva],
+    ["2. Dados principais do edital", formatMetadata(result.metadata)],
+    ["3. Enquadramento legal", joinAiLabParagraphs([result.enquadramentoLegal, ...(result.legalGrounding ?? [])])],
+    ["4. Escopo real e entregas", joinAiLabParagraphs([result.escopoReal, formatAiLabList(result.itensEscopo)])],
+    [
+      "5. Viabilidade técnica e requisitos",
+      joinAiLabParagraphs([
+        result.viabilidadeTecnica,
+        formatAiLabList(formatTechnicalRequirementItems(result.requisitosTecnicos))
+      ])
+    ],
+    [
+      "6. Habilitação e documentos",
+      joinAiLabParagraphs([
+        formatAiLabList(formatHabilitationItems(result.tabelaHabilitacao)),
+        formatAiLabList(result.requiredDocuments)
+      ])
+    ],
+    [
+      "7. Risco central e matriz de riscos",
+      joinAiLabParagraphs([
+        result.riscoCentral,
+        result.descricaoRiscoCentral,
+        formatAiLabList(formatRiskItems(result.matrizRiscos)),
+        formatAiLabList(result.operationalRisks),
+        formatAiLabList(result.legalRisks),
+        formatAiLabList(result.commercialRisks)
+      ])
+    ],
+    [
+      "8. Valor estimado e atratividade comercial",
+      joinAiLabParagraphs([
+        result.analiseComercial,
+        result.atratividade,
+        formatAiLabList(formatCommercialScenarioItems(result.cenariosComerciais)),
+        result.faixaRecomendadaProposta
+      ])
+    ],
+    [
+      "9. Prazos, inconsistências e pontos formais",
+      joinAiLabParagraphs([
+        formatAiLabList(result.orientacoesPrazos),
+        formatAiLabList(formatInconsistencyItems(result.inconsistencias)),
+        formatAiLabList(result.restrictiveClauses)
+      ])
+    ],
+    [
+      "10. Obrigações de execução, LGPD e segurança",
+      joinAiLabParagraphs([
+        formatAiLabList(result.obrigacoesExecucao),
+        formatAiLabList(result.lgpdSeguranca)
+      ])
+    ],
+    [
+      "11. Estratégia recomendada",
+      joinAiLabParagraphs([
+        formatAiLabList(result.estrategiaParticipacao),
+        formatAiLabList(result.recommendedActions),
+        result.faixaRecomendadaProposta
+      ])
+    ],
+    ["12. Minuta-base de proposta", result.minutaProposta],
+    ["13. Parecer final", joinAiLabParagraphs([result.parecerFinal, result.recomendacaoFinal])]
+  ] as const;
+
+  return sections
+    .map(([title, text]) => {
+      const content = text?.trim();
+
+      return content ? `${title}\n${content}` : null;
+    })
+    .filter((item): item is string => Boolean(item))
+    .join("\n\n");
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, BarChart3, CheckCircle2, ClipboardCheck, Download, ExternalLink, FileText, ListChecks, Target } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { ReportPrintToolbar } from "@/components/report/report-print-toolbar";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import {
@@ -709,7 +710,9 @@ export default async function OpportunityReportPage({ params }: Params) {
         sessionDate: analysis.sessionDate.toISOString()
       })
     : null;
+  const aiLabFinalDecision = aiInsight?.model === "ai-lab" ? aiInsight.finalDecision : null;
   const finalDecision =
+    aiLabFinalDecision ??
     assessmentFinalDecision ??
     reportSnapshot?.opportunity?.finalDecision ??
     aiInsight?.finalDecision;
@@ -787,6 +790,14 @@ export default async function OpportunityReportPage({ params }: Params) {
                 Voltar
               </Link>
             </Button>
+            <GenerateAiReportButton
+              analysisId={analysis.id}
+              idleLabel={hasAiNarrative ? "Atualizar AI Lab" : "Gerar com AI Lab"}
+              pendingLabel="Analisando edital..."
+              variant="outline"
+              className="border-border"
+              errorClassName="max-w-[220px]"
+            />
             <ReportPrintToolbar />
           </div>
         </div>

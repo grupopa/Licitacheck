@@ -1,9 +1,22 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, Download, ExternalLink, FileText, Info, ShieldAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  CircleDollarSign,
+  Download,
+  ExternalLink,
+  FileText,
+  GaugeCircle,
+  Info,
+  ShieldAlert
+} from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import type { AnalysisDetailView } from "@/types/view-models";
 
@@ -483,6 +496,50 @@ function compactBlockers(analysis: AnalysisDetailView) {
   ]).slice(0, 3);
 }
 
+function compactStrategyActions(analysis: AnalysisDetailView) {
+  return unique(
+    (analysis.opportunityAssessment?.strategyActions ?? []).filter(
+      (item) =>
+        !isInternalAnalysisMarker(item) &&
+        !/pncp/i.test(item) &&
+        !/valida[cç][aã]o documental pendente/i.test(item)
+    )
+  );
+}
+
+function limitText(value: string, maxLength = 230) {
+  const cleaned = value.replace(/\s+/g, " ").trim();
+
+  if (cleaned.length <= maxLength) {
+    return cleaned;
+  }
+
+  return `${cleaned.slice(0, maxLength).replace(/\s+\S*$/, "")}...`;
+}
+
+function displayItems(items: string[], maxItems: number, maxLength = 230) {
+  return items.slice(0, maxItems).map((item) => limitText(item, maxLength));
+}
+
+function riskLabel(value: string | undefined) {
+  if (value === "BAIXO" || value === "LOW") return "Baixo";
+  if (value === "ALTO" || value === "HIGH") return "Alto";
+  if (value === "MEDIO" || value === "MEDIUM") return "Moderado";
+  return "Moderado";
+}
+
+function decisionActionCopy(decision: DecisionLabel) {
+  if (decision === "PARTICIPAR") {
+    return "Avançar para cotação e conferência documental.";
+  }
+
+  if (decision === "DESCARTAR") {
+    return "Só avançar se um ponto crítico for resolvido.";
+  }
+
+  return "Conferir pontos críticos antes de comprometer equipe.";
+}
+
 function formatAnalysisStatusLabel({
   hasFailedEnrichment,
   hasParsedDocument
@@ -603,7 +660,9 @@ export function FactualAnalysisScreen({
   const fields = parsedFields(analysis);
   const audit = parsedAudit(analysis);
   const opportunity = analysis.opportunityAssessment;
-  const finalDecision = opportunity?.finalDecision;
+  const latestReport = analysis.generatedReports[0] ?? null;
+  const aiInsight = latestReport?.aiInsight ?? null;
+  const finalDecision = aiInsight?.finalDecision ?? opportunity?.finalDecision;
   const decision = finalDecision?.decision ?? "ANALISAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;
@@ -624,6 +683,7 @@ export function FactualAnalysisScreen({
   const reasons = compactReasons(analysis);
   const alerts = compactAlerts(analysis, fields);
   const blockers = compactBlockers(analysis);
+  const strategyActions = compactStrategyActions(analysis);
   const pncp = pncpMetadata(analysis);
   const accessLinks = sourceAccessLinks(analysis);
   const estimatedValue =
@@ -655,69 +715,244 @@ export function FactualAnalysisScreen({
     pncpProposalDeadline: pncp.proposalDeadline,
     analysisSessionDate: analysis.sessionDate
   });
+  const primaryReasons = displayItems(
+    unique([
+      ...(aiInsight?.finalDecision?.favorPoints ?? []),
+      ...(aiInsight?.evidenceHighlights ?? []),
+      ...reasons
+    ]),
+    3
+  );
+  const primaryAlerts = displayItems(
+    unique([
+      aiInsight?.riskOutlook,
+      ...(aiInsight?.finalDecision?.attentionPoints ?? []),
+      ...(aiInsight?.criticalFindings ?? []),
+      ...displayAlerts
+    ]),
+    4
+  );
+  const primaryNextSteps = displayItems(
+    unique([
+      ...(aiInsight?.nextSteps ?? []),
+      ...strategyActions,
+      decisionActionCopy(decision)
+    ]),
+    4
+  );
+  const priorityBlockers = displayItems(
+    unique([
+      ...(aiInsight?.manualReviewFocus ?? []),
+      ...blockers
+    ]),
+    3
+  );
+  const decisionSummaryText =
+    aiInsight?.executiveSummary ??
+    finalDecision?.summary ??
+    decisionDisplay.summary;
+  const riskSummary =
+    aiInsight?.riskOutlook ??
+    priorityBlockers[0] ??
+    (displayAlerts[0] ? limitText(displayAlerts[0], 180) : "Sem risco impeditivo claro nesta leitura.");
+  const reportHref = `/opportunities/${analysis.id}/report`;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 px-2 py-4 sm:px-0">
-      <section className={`rounded-3xl border px-6 py-10 text-center shadow-[0_30px_100px_-60px_rgba(15,23,42,0.9)] sm:px-10 ${tone.wrap}`}>
-        <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full ${tone.pill}`}>
-          <Icon className="h-6 w-6" />
-        </div>
-        <p className={`mt-5 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>{decisionDisplay.label}</p>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-300 sm:text-lg">
-          {decisionDisplay.summary}
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <a
-            href={`/opportunities/${analysis.id}/report`}
-            className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
-          >
-            <FileText className="h-4 w-4" />
-            Relatório completo
-          </a>
-        </div>
-      </section>
-
-      {opportunity ? (
-        <section className="rounded-2xl border border-sky-400/30 bg-sky-400/10 p-5 shadow-sm">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
+      <section className={`overflow-hidden rounded-3xl border p-5 shadow-[0_30px_100px_-60px_rgba(15,23,42,0.95)] sm:p-7 ${tone.wrap}`}>
+        <div className="grid gap-6 lg:grid-cols-[1fr_290px] lg:items-stretch">
+          <div className="flex min-h-[260px] flex-col justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-200">
-                {validationStatusLabel}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${tone.pill}`}>
+                  <Icon className="h-5 w-5" />
+                </span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-200">
+                  {aiInsight ? "Parecer AI Lab" : validationStatusLabel}
+                </span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
+                  {validationSource}
+                </span>
+              </div>
+
+              <p className={`mt-6 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>
+                {decisionDisplay.label}
               </p>
-              <h2 className="mt-2 text-xl font-bold text-slate-50">
-                {validationCopy.title}
-              </h2>
-              <p className="mt-2 text-sm leading-6 text-sky-100/85">
+              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-200 sm:text-lg">
+                {limitText(decisionSummaryText, 560)}
+              </p>
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
                 {validationCopy.description}
               </p>
             </div>
-            <div className="rounded-xl border border-sky-300/30 bg-[#0F172A]/80 px-4 py-3 text-sm text-sky-100">
-              Status: <span className="font-semibold">{validationSource}</span>
+
+            <div className="mt-6 flex flex-wrap gap-2">
+              <GenerateAiReportButton
+                analysisId={analysis.id}
+                idleLabel={aiInsight ? "Atualizar AI Lab" : "Gerar com AI Lab"}
+                pendingLabel="Analisando edital..."
+                variant="outline"
+                className="h-11 border-white/10 text-slate-100 hover:bg-white/10"
+                errorClassName="max-w-[260px] text-amber-200"
+              />
+              <a
+                href={reportHref}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+              >
+                <FileText className="h-4 w-4" />
+                Ver relatório completo
+                <ArrowRight className="h-4 w-4" />
+              </a>
+              {accessLinks.primaryDocument ? (
+                <a
+                  href={accessLinks.primaryDocument.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                  title={accessLinks.primaryDocument.fileName}
+                >
+                  <Download className="h-4 w-4" />
+                  Baixar edital
+                </a>
+              ) : null}
+              {accessLinks.pncpUrl ? (
+                <a
+                  href={accessLinks.pncpUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  Página oficial
+                </a>
+              ) : null}
             </div>
           </div>
+
+          <div className="grid gap-3">
+            <ExecutiveMetric
+              icon={<GaugeCircle className="h-5 w-5" />}
+              label="Risco"
+              value={riskLabel(aiInsight?.difficultyLevel ?? analysis.overallRisk)}
+              detail={limitText(riskSummary, 150)}
+            />
+            <ExecutiveMetric
+              icon={<CircleDollarSign className="h-5 w-5" />}
+              label="Valor estimado"
+              value={estimatedValue}
+              detail="Use como referência inicial; valide margem antes de cotar."
+            />
+            <ExecutiveMetric
+              icon={<CalendarClock className="h-5 w-5" />}
+              label="Sessão"
+              value={sessionDisplay.value}
+              detail={sessionDisplay.note ?? "Data operacional para organizar proposta e documentos."}
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-3">
+        <DecisionInsightPanel
+          icon={<CheckCircle2 className="h-5 w-5 text-emerald-300" />}
+          title="O que joga a favor"
+          empty="Ainda não apareceu um motivo claro para priorizar."
+          items={primaryReasons}
+        />
+        <DecisionInsightPanel
+          icon={<Info className="h-5 w-5 text-amber-300" />}
+          title="O que olhar com calma"
+          empty="Nenhum ponto importante apareceu nesta rodada."
+          items={primaryAlerts}
+        />
+        <DecisionInsightPanel
+          icon={<FileText className="h-5 w-5 text-sky-300" />}
+          title="Próximos passos"
+          empty="Nenhum próximo passo definido nesta etapa."
+          items={primaryNextSteps}
+          ordered
+        />
+      </section>
+
+      {priorityBlockers.length > 0 ? (
+        <section className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-5 shadow-sm">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white">
+                <ShieldAlert className="h-5 w-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-rose-100">Ponto que pode travar a participação</h2>
+                <p className="mt-1 text-sm text-rose-200/80">
+                  Esses itens merecem conferência antes de comprometer proposta, preço ou equipe.
+                </p>
+              </div>
+            </div>
+            <a
+              href={reportHref}
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-rose-300/30 px-4 text-sm font-semibold text-rose-100 transition hover:bg-rose-300/10"
+            >
+              Ver detalhes
+              <ArrowRight className="h-4 w-4" />
+            </a>
+          </div>
+          <ul className="mt-4 grid gap-3 lg:grid-cols-3">
+            {priorityBlockers.map((item) => (
+              <li key={item} className="rounded-xl border border-rose-400/25 bg-[#111C31] p-4 text-sm leading-6 text-rose-100">
+                {item}
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
 
-      <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
-              Documentos oficiais da licitação
-            </p>
-            <h2 className="mt-2 text-lg font-bold text-slate-50">
-              Documentos oficiais da licitação
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-slate-400">
-              Acesse o edital, anexos e a página oficial da oportunidade.
-            </p>
+      <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+                Dados essenciais
+              </p>
+              <h2 className="mt-2 text-lg font-bold text-slate-50">O necessário para decidir agora</h2>
+            </div>
+            {latestReport?.generatedAt ? (
+              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
+                Atualizado em {formatOfficialSessionDateTime(latestReport.generatedAt)}
+              </span>
+            ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <BasicInfo
+              className="sm:col-span-2"
+              label="Objeto"
+              value={pncpFirstFieldValue(
+                fields.main_object,
+                pncp.object,
+                finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
+              )}
+            />
+            <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
+            <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />
+            <BasicInfo label="Critério" value={pncpFirstFieldValue(fields.judgment_criteria, pncp.judgmentCriteria)} />
+            <BasicInfo label="Plataforma" value={pncpFirstFieldValue(fields.platform, pncp.platform)} />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Fontes oficiais
+          </p>
+          <h2 className="mt-2 text-lg font-bold text-slate-50">Documentos e página da licitação</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            {validationCopy.title} {validationCopy.description}
+          </p>
+          <div className="mt-4 flex flex-col gap-2">
             {accessLinks.primaryDocument ? (
               <a
                 href={accessLinks.primaryDocument.url}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
                 title={accessLinks.primaryDocument.fileName}
               >
                 <Download className="h-4 w-4" />
@@ -729,131 +964,30 @@ export function FactualAnalysisScreen({
                 href={accessLinks.processUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
               >
                 <ExternalLink className="h-4 w-4" />
                 Processo
               </a>
             ) : null}
-            {accessLinks.pncpUrl ? (
-              <a
-                href={accessLinks.pncpUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Página oficial
-              </a>
+            {accessLinks.additionalDocuments.length > 0 ? (
+              <div className="flex flex-wrap gap-2 pt-2">
+                {accessLinks.additionalDocuments.map((document, index) => (
+                  <a
+                    key={document.url}
+                    href={document.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111C31] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+                    title={document.fileName}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Anexo {index + 1}
+                  </a>
+                ))}
+              </div>
             ) : null}
           </div>
-        </div>
-        {accessLinks.additionalDocuments.length > 0 ? (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {accessLinks.additionalDocuments.map((document, index) => (
-              <a
-                key={document.url}
-                href={document.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111C31] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
-                title={document.fileName}
-              >
-                <Download className="h-3.5 w-3.5" />
-                Anexo {index + 1}
-              </a>
-            ))}
-          </div>
-        ) : null}
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-[1fr_0.9fr]">
-        <DecisionSection
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-600" />}
-          title="O que joga a favor"
-          empty="Ainda não apareceu um motivo claro para priorizar."
-          items={reasons}
-        />
-
-        <DecisionSection
-          icon={<Info className="h-5 w-5 text-amber-600" />}
-          title="O que você precisa olhar com calma"
-          empty="Nenhum ponto importante apareceu nesta rodada."
-          items={displayAlerts}
-        />
-      </section>
-
-      {blockers.length > 0 ? (
-        <section className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-rose-600 text-white">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-rose-100">O que pode te impedir de entrar</h2>
-              <p className="text-sm text-rose-200/80">Leia esses pontos antes de avançar.</p>
-            </div>
-          </div>
-          <ul className="mt-5 space-y-3">
-            {blockers.map((item) => (
-              <li key={item} className="rounded-xl border border-rose-400/30 bg-[#111C31] p-4 text-sm font-medium text-rose-100">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">Dados imediatos do processo</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <BasicInfo
-            className="sm:col-span-3"
-            label="Objeto"
-            value={pncpFirstFieldValue(
-              fields.main_object,
-              pncp.object,
-              finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
-            )}
-            note={trustExplanation("main_object", fields.main_object, audit.main_object, pncp.object)}
-          />
-          <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
-          <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />
-          <BasicInfo label="Situação" value={pncp.status ?? "Não encontrado"} />
-          <BasicInfo
-            label="Início propostas"
-            value={pncpFirstFieldValue(fields.proposal_start, pncp.proposalStart)}
-            note={trustExplanation("proposal_start", fields.proposal_start, audit.proposal_start, pncp.proposalStart)}
-          />
-          <BasicInfo
-            label="Fim propostas"
-            value={pncpFirstFieldValue(fields.proposal_deadline, pncp.proposalDeadline)}
-            note={trustExplanation("proposal_deadline", fields.proposal_deadline, audit.proposal_deadline, pncp.proposalDeadline)}
-          />
-          <BasicInfo
-            label="Sessão"
-            value={sessionDisplay.value}
-            note={
-              sessionDisplay.note ??
-              trustExplanation("session_datetime", fields.session_datetime, audit.session_datetime, pncp.session)
-            }
-          />
-          <BasicInfo
-            label="Valor estimado"
-            value={estimatedValue}
-            note={trustExplanation(
-              "estimated_total_value",
-              fields.estimated_total_value,
-              audit.estimated_total_value,
-              pncp.estimatedValue
-            )}
-          />
-          <BasicInfo label="Critério" value={pncpFirstFieldValue(fields.judgment_criteria, pncp.judgmentCriteria)} />
-          <BasicInfo label="Modo disputa" value={pncpFirstFieldValue(fields.dispute_mode, pncp.disputeMode)} />
-          <BasicInfo label="Plataforma" value={pncpFirstFieldValue(fields.platform, pncp.platform)} />
-          <BasicInfo label="Registro de preço" value={pncp.priceRegistry ?? "Não encontrado"} />
-          <BasicInfo label="Exclusivo ME/EPP" value={fieldValue(fields.exclusive_me_epp, "Não encontrado")} />
-          <BasicInfo label="Itens/lotes" value={pncpFirstFieldValue(fields.divided_items, pncp.itemsOrLots)} />
         </div>
       </section>
 
@@ -862,6 +996,76 @@ export function FactualAnalysisScreen({
         <ReextractDocumentButton analysisId={analysis.id} size="sm" variant="outline" />
       </div>
     </main>
+  );
+}
+
+function ExecutiveMetric({
+  icon,
+  label,
+  value,
+  detail
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  detail: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#0F172A]/80 p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-slate-100">
+          {icon}
+        </div>
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
+          <p className="mt-1 truncate text-base font-bold text-slate-50">{value}</p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-slate-400">{detail}</p>
+    </div>
+  );
+}
+
+function DecisionInsightPanel({
+  icon,
+  title,
+  items,
+  empty,
+  ordered = false
+}: {
+  icon: React.ReactNode;
+  title: string;
+  items: string[];
+  empty: string;
+  ordered?: boolean;
+}) {
+  const ListTag = ordered ? "ol" : "ul";
+
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+      <div className="flex items-center gap-3">
+        {icon}
+        <h2 className="text-lg font-bold text-slate-50">{title}</h2>
+      </div>
+      {items.length === 0 ? (
+        <p className="mt-4 text-sm leading-6 text-slate-400">{empty}</p>
+      ) : (
+        <ListTag className="mt-4 space-y-3">
+          {items.map((item, index) => (
+            <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-slate-300">
+              {ordered ? (
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-xs font-semibold text-slate-200">
+                  {index + 1}
+                </span>
+              ) : (
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
+              )}
+              <span>{item}</span>
+            </li>
+          ))}
+        </ListTag>
+      )}
+    </section>
   );
 }
 

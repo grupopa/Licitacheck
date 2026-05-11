@@ -3,6 +3,9 @@ import { z } from "zod";
 
 import { finalDecisionV2Schema } from "@/lib/final-decision";
 
+const DEFAULT_AI_CAUTION_NOTE =
+  "Leitura assistiva gerada por IA. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
+
 export const editalStructuredAnalysisSchema = z.object({
   resumo: z.object({
     orgao: z.string().nullable(),
@@ -60,7 +63,10 @@ export const aiReportInsightSchema = z.object({
     )
     .max(15)
     .optional(),
-  cautionNote: z.string().min(1),
+  cautionNote: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() ? value : DEFAULT_AI_CAUTION_NOTE),
+    z.string().min(1)
+  ),
   generalInfo: z
     .object({
       objeto: z.string().min(1),

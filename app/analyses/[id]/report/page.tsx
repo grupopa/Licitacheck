@@ -2,6 +2,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
+import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import {
   AiLabNarrativeReport,
   hasAiLabNarrativeReport
@@ -203,6 +204,14 @@ export default async function ReportPage({ params }: Params) {
                 Voltar
               </Link>
             </Button>
+            <GenerateAiReportButton
+              analysisId={analysis.id}
+              idleLabel={hasAiLabNarrative ? "Atualizar AI Lab" : "Gerar com AI Lab"}
+              pendingLabel="Analisando edital..."
+              variant="outline"
+              className="border-border"
+              errorClassName="max-w-[220px]"
+            />
             <ReportPrintToolbar />
           </div>
         </div>
