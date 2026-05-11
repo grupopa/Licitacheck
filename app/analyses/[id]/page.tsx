@@ -27,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
+import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { serverEnv } from "@/server/config/env";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
@@ -92,6 +93,12 @@ export default async function AnalysisDetailPage({ params }: Params) {
       (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && Boolean(d.storagePath)
   );
   const aiLabEnabled = serverEnv.AI_LAB_ENABLED;
+  const displayTitle = sanitizeOpportunityDisplayName({
+    caseName: analysis.caseName,
+    editalNumber: analysis.editalNumber,
+    procurementObject: analysis.opportunityAssessment?.procurementObject,
+    agency: analysis.agency
+  });
 
   const decisionSummary = buildDecisionSummary({
     risk: analysis.overallRisk,
@@ -105,7 +112,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Avaliar concorrente"
-        title={analysis.caseName}
+        title={displayTitle}
         description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>

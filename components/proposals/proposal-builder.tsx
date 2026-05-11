@@ -28,6 +28,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { formatCurrencyBRL } from "@/lib/format";
+import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { cn } from "@/lib/utils";
 
@@ -304,7 +305,9 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   );
   const isReady = Object.values(validation).every((group) => group.length === 0);
   const downloadHref = proposalId ? (`/api/proposals/download/${proposalId}` as Route) : null;
-  const opportunityObject = initialData.opportunity.opportunityAssessment?.procurementObject ?? initialData.opportunity.caseName;
+  const opportunityObject = normalizeOpportunityObject(
+    initialData.opportunity.opportunityAssessment?.procurementObject ?? initialData.opportunity.caseName
+  ).clean;
 
   const saveProfile = async () => {
     setSaving("profile");

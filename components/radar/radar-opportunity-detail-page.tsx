@@ -34,6 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
+import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 
 type RadarOpportunity = {
   numeroControlePncp: string;
@@ -54,7 +55,12 @@ type RadarOpportunity = {
   uf: string | null;
   city: string | null;
   modality: string | null;
+  objectRaw?: string | null;
+  objectClean?: string | null;
   objectSummary: string;
+  objectCategory?: string | null;
+  objectSubtype?: string | null;
+  objectRemovedPrefix?: string | null;
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;
@@ -318,7 +324,12 @@ export function RadarOpportunityDetailPage() {
             uf: detail.uf,
             city: detail.city,
             modality: detail.modality,
+            objectRaw: detail.objectRaw,
+            objectClean: detail.objectClean,
             objectSummary: detail.objectSummary,
+            objectCategory: detail.objectCategory,
+            objectSubtype: detail.objectSubtype,
+            objectRemovedPrefix: detail.objectRemovedPrefix,
             estimatedValue: detail.estimatedValue,
             publishedAt: detail.publishedAt,
             openingAt: detail.openingAt,
@@ -484,8 +495,8 @@ export function RadarOpportunityDetailPage() {
           body: JSON.stringify({
             sourceUrl,
             priority: resolveMonitoringPriority(item),
-            title: formatRadarEditalTitle(item),
-            description: item.objectSummary,
+            title: formatRadarObjectTitle(item),
+            description: getOpportunityObjectDisplay(item).clean,
             matchKeywords: extractKeywords(item).slice(0, 8)
           })
         });
@@ -662,7 +673,7 @@ export function RadarOpportunityDetailPage() {
         <CardHeader className="border-b border-[#24324F] pb-5">
           <p className="panel-label">Detalhe da licitação</p>
           <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">
-            {item ? formatRadarEditalTitle(item) : "Detalhe da licitação"}
+            {item ? formatRadarObjectTitle(item) : "Detalhe da licitação"}
           </CardTitle>
           {item ? (
             <p className="mt-2 text-base text-[#94A3B8]">{item.modality ?? "Modalidade não informada"}</p>
@@ -999,6 +1010,7 @@ function ObjectSummaryCard({
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
 }) {
   const summary = buildSmartObjectSummary(item, analysisState);
+  const officialObject = getOpportunityObjectDisplay(item);
   const keywords = extractKeywords(item);
   const attentionPoints = buildAttentionPoints(item, analysisState);
 
@@ -1019,12 +1031,28 @@ function ObjectSummaryCard({
       </div>
 
       <div className="mt-4 rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-          Objeto original
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+            Objeto oficial
+          </p>
+          <button
+            type="button"
+            className="rounded-full border border-[#2B3A55] px-3 py-1 text-xs font-semibold text-[#CBD5E1] transition hover:border-blue-300/40 hover:text-blue-100"
+            onClick={() => {
+              void navigator.clipboard?.writeText(officialObject.clean || officialObject.raw);
+            }}
+          >
+            Copiar objeto oficial
+          </button>
+        </div>
         <p className="mt-2 max-h-[156px] overflow-y-auto pr-2 text-sm leading-7 text-[#DCE7F5]">
-          {item.objectSummary || "Objeto não informado no retorno público."}
+          {officialObject.clean || "Objeto não informado no retorno público."}
         </p>
+        {officialObject.removedPrefix ? (
+          <p className="mt-2 text-xs text-[#94A3B8]">
+            Prefixo removido da exibição: {officialObject.removedPrefix}
+          </p>
+        ) : null}
       </div>
 
       <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_220px]">
@@ -1276,7 +1304,7 @@ function DetailTabs({
               Objeto
             </p>
             <p className="mt-2 text-sm leading-7 text-[#CBD5E1]">
-              {item.objectSummary || "Objeto não informado no retorno público."}
+              {getOpportunityObjectDisplay(item).clean || "Objeto não informado no retorno público."}
             </p>
           </div>
           {item.warnings.length > 0 ? (
@@ -1559,7 +1587,7 @@ function ProposalPanel({
           <p><span className="font-semibold text-[#F8FAFC]">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
           <p><span className="font-semibold text-[#F8FAFC]">Órgão:</span> {item.agency}</p>
           <p><span className="font-semibold text-[#F8FAFC]">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
-          <p className="md:col-span-2"><span className="font-semibold text-[#F8FAFC]">Objeto:</span> {item.objectSummary || "Objeto não informado."}</p>
+          <p className="md:col-span-2"><span className="font-semibold text-[#F8FAFC]">Objeto:</span> {getOpportunityObjectDisplay(item).clean || "Objeto não informado."}</p>
           <p><span className="font-semibold text-[#F8FAFC]">Itens:</span> {formatInteger(items.length)}</p>
           <p><span className="font-semibold text-[#F8FAFC]">Base:</span> PNCP e dados salvos no LicitaCheck</p>
         </div>
@@ -1883,15 +1911,18 @@ function buildSmartObjectSummary(
   item: RadarOpportunity,
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
 ) {
-  const objectText = stripHtmlToText(item.objectSummary || item.caseName || "").trim();
+  const normalizedObject = getOpportunityObjectDisplay(item);
+  const objectText = normalizedObject.clean || normalizedObject.summary || stripHtmlToText(item.objectSummary || item.caseName || "").trim();
   const normalizedText = normalizeComparableText(objectText);
-  const category = detectObjectCategory(normalizedText);
-  const contractType = detectContractType(normalizedText);
+  const category = normalizedObject.category ?? detectObjectCategory(normalizedText);
+  const contractType = normalizedObject.subtype ?? detectContractType(normalizedText);
   const limited = analysisState.status !== "ANALYZED";
 
   return {
     text:
-      objectText.length > 0
+      normalizedObject.summary.length > 0
+        ? normalizedObject.summary
+        : objectText.length > 0
         ? summarizeObjectText(objectText)
         : "Resumo inteligente será aprimorado após a análise do edital.",
     category,
@@ -1901,8 +1932,9 @@ function buildSmartObjectSummary(
 }
 
 function extractKeywords(item: RadarOpportunity) {
+  const normalizedObject = getOpportunityObjectDisplay(item);
   const text = stripHtmlToText(
-    [item.objectSummary, item.caseName, item.modality, item.publicBiddingType]
+    [normalizedObject.summary, normalizedObject.clean, item.objectSummary, item.caseName, item.modality, item.publicBiddingType]
       .filter(Boolean)
       .join(" ")
   );
@@ -1936,7 +1968,7 @@ function buildAttentionPoints(
   item: RadarOpportunity,
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null }
 ) {
-  const text = normalizeComparableText(item.objectSummary);
+  const text = normalizeComparableText(getOpportunityObjectDisplay(item).clean || item.objectSummary);
   const points = [
     item.editalAvailable === false ? "Confirmar disponibilidade do edital e anexos oficiais." : null,
     analysisState.status !== "ANALYZED" ? "Validar exigências de qualificação técnica no edital." : null,
@@ -1981,7 +2013,7 @@ function buildRiskItems(
 ): AdvisoryEntry[] {
   const risks: AdvisoryEntry[] = [];
   const daysUntilClose = getDaysUntil(item.closingAt);
-  const text = normalizeComparableText(item.objectSummary);
+  const text = normalizeComparableText(getOpportunityObjectDisplay(item).clean || item.objectSummary);
 
   if (daysUntilClose !== null && daysUntilClose <= 2) {
     risks.push({
@@ -2074,7 +2106,7 @@ function buildHabilitationItems(
     return [];
   }
 
-  const text = normalizeComparableText(item.objectSummary);
+  const text = normalizeComparableText(getOpportunityObjectDisplay(item).clean || item.objectSummary);
 
   return [
     {
@@ -2422,6 +2454,50 @@ function formatLocation(city: string | null, uf: string | null) {
   }
 
   return "Sem local";
+}
+
+function getOpportunityObjectDisplay(item: RadarOpportunity) {
+  if (item.objectClean || item.objectSummary || item.objectRaw || item.sourceRawText) {
+    const normalized = normalizeOpportunityObject(
+      item.objectRaw ?? item.sourceRawText ?? item.objectClean ?? item.objectSummary,
+      {
+        modality: item.modality,
+        publicBiddingLabel: item.publicBiddingLabel
+      }
+    );
+    const normalizedSummary = normalizeOpportunityObject(item.objectSummary, {
+      modality: item.modality,
+      publicBiddingLabel: item.publicBiddingLabel
+    }).summary;
+
+    return {
+      raw: item.objectRaw ?? normalized.raw,
+      clean: item.objectClean ?? normalized.clean,
+      summary: normalizedSummary || normalized.summary,
+      category: item.objectCategory ?? normalized.category,
+      subtype: item.objectSubtype ?? normalized.subtype,
+      removedPrefix: item.objectRemovedPrefix ?? normalized.removedPrefix
+    };
+  }
+
+  const normalized = normalizeOpportunityObject(item.caseName, {
+    modality: item.modality,
+    publicBiddingLabel: item.publicBiddingLabel
+  });
+
+  return {
+    raw: normalized.raw,
+    clean: normalized.clean,
+    summary: normalized.summary,
+    category: normalized.category,
+    subtype: normalized.subtype,
+    removedPrefix: normalized.removedPrefix
+  };
+}
+
+function formatRadarObjectTitle(item: RadarOpportunity) {
+  const object = getOpportunityObjectDisplay(item);
+  return object.summary || object.clean || formatRadarEditalTitle(item);
 }
 
 function formatRadarEditalTitle(item: {

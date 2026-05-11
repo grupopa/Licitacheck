@@ -218,7 +218,7 @@ function buildPncpOnlyAiLabAnswer(input: {
 }): AiLabPayload {
   const opportunity = input.opportunity;
   const normalizedQuestion = normalizeComparableText(input.question);
-  const object = stripHtmlToText(opportunity.objectSummary || opportunity.caseName || "");
+  const object = stripHtmlToText(opportunity.objectClean || opportunity.objectSummary || opportunity.caseName || "");
   const itemsCount = opportunity.items.length || opportunity.portalItems.length;
   const docsCount = opportunity.documents.length;
   const deadline = formatDateTimeLabel(opportunity.closingAt);

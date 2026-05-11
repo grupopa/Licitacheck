@@ -1,6 +1,7 @@
 import { OpportunityPipelineWorkspace } from "@/components/opportunities/opportunity-pipeline-workspace";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { WorkspacePage } from "@/components/workspace/ops-components";
+import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import {
   formatPublicBiddingDisplay,
@@ -24,7 +25,12 @@ export default async function OpportunitiesPage() {
 
     return {
     id: analysis.id,
-    caseName: analysis.caseName,
+    caseName: sanitizeOpportunityDisplayName({
+      caseName: analysis.caseName,
+      editalNumber: formatPublicBiddingDisplay(publicIdentity),
+      procurementObject: analysis.opportunityAssessment?.procurementObject,
+      agency: analysis.agency
+    }),
     editalNumber: formatPublicBiddingDisplay(publicIdentity),
     agency: analysis.agency,
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,

@@ -13,6 +13,7 @@ import {
 } from "@/components/workspace/ops-components";
 import { Button } from "@/components/ui/button";
 import { formatCompanyIdentifier, formatOfficialSessionDateTime } from "@/lib/format";
+import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { getWorkspaceModuleRequirement } from "@/lib/tool-suite-access";
 import { requireCurrentUser } from "@/server/auth/session";
 import { listCompetitorAnalyses } from "@/server/services/analysis-service";
@@ -140,7 +141,13 @@ export default async function AnalysesPage() {
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div className="min-w-0 space-y-2">
-                    <h3 className="text-base font-semibold text-foreground">{analysis.caseName}</h3>
+                    <h3 className="text-base font-semibold text-foreground">
+                      {sanitizeOpportunityDisplayName({
+                        caseName: analysis.caseName,
+                        editalNumber: analysis.editalNumber,
+                        agency: analysis.agency
+                      })}
+                    </h3>
                     <p className="text-sm text-muted-foreground">
                       {analysis.agency}{analysis.editalNumber ? ` | Edital/Pregão: ${analysis.editalNumber}` : ""}
                     </p>

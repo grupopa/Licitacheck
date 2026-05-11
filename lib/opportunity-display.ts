@@ -4,6 +4,8 @@
  * so page components stay presentation-only.
  */
 
+import { normalizeOpportunityObject } from "@/lib/opportunity-object";
+
 // ─── Executive status ───────────────────────────────────────────────────────
 
 export type ExecutiveStatusValue =
@@ -141,14 +143,16 @@ export function sanitizeOpportunityDisplayName(input: {
 }): string {
   const maxLength = input.maxLength ?? 72;
   const normalizedCaseName = (input.caseName ?? "").replace(/\s+/g, " ").trim();
+  const normalizedCaseObject = normalizeOpportunityObject(normalizedCaseName);
+  const caseNameWithoutCode = normalizedCaseObject.clean || normalizedCaseName;
   const normalizedObject =
     (input.procurementObject ?? "").trim().length > 0
-      ? summarizeOpportunityObject(input.procurementObject, maxLength)
+      ? normalizeOpportunityObject(input.procurementObject).summary
       : "";
   const normalizedAgency = (input.agency ?? "").replace(/\s+/g, " ").trim();
   const normalizedEdital = (input.editalNumber ?? "").replace(/\s+/g, " ").trim();
 
-  const cleanedCaseName = normalizedCaseName
+  const cleanedCaseName = caseNameWithoutCode
     .replace(
       /^(?:oportunidade(?:\s+\d+)?|participa[cç][aã]o|leitura(?:\s+automatizada)?|leitura automatica de oportunidade|analise(?:\s+de)?\s+oportunidade)\s*(?:-|:|\|)?\s*/i,
       ""
@@ -210,9 +214,14 @@ export function summarizeOpportunityObject(
   value: string | null | undefined,
   maxLength = 280
 ): string {
-  const normalized = (value ?? "").replace(/\s+/g, " ").trim();
+  const normalizedObject = normalizeOpportunityObject(value);
+  const normalized = normalizedObject.clean || (value ?? "").replace(/\s+/g, " ").trim();
   if (!normalized) {
     return "Objeto não localizado com clareza no edital consolidado.";
+  }
+
+  if (normalizedObject.summary && normalizedObject.summary.length <= maxLength) {
+    return normalizedObject.summary;
   }
 
   const sentenceCandidates = normalized
