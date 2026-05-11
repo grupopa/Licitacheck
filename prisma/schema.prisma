@@ -482,6 +482,9 @@ model User {
   createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
   aiLabApiKey               String?                     // API key do AI Lab (gerada no cadastro, usada internamente)
+  agentPairingTokens        AgentPairingToken[]
+  agentDevices              AgentDevice[]
+  monitoredMessages         MonitoredMessage[]
 }
 
 model OAuthAccount {
@@ -2100,4 +2103,88 @@ model MonitoringRunLog {
   @@index([userId, createdAt])
   @@index([portal, createdAt])
   @@index([monitoringItemId, createdAt])
+}
+
+// ─── Agent Monitor Pairing ────────────────────────────────────────────────────
+
+model AgentPairingToken {
+  id              String    @id @default(cuid())
+  userId          String
+  tokenHash       String    @unique
+  expiresAt       DateTime
+  usedAt          DateTime?
+  status          AgentPairingTokenStatus @default(PENDING)
+  createdAt       DateTime  @default(now())
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+
+enum AgentPairingTokenStatus {
+  PENDING
+  USED
+  EXPIRED
+  REVOKED
+}
+
+model AgentDevice {
+  id              String    @id @default(cuid())
+  userId          String
+  deviceName      String
+  machineId       String
+  os              String
+  appVersion      String
+  deviceTokenHash String    @unique
+  status          AgentDeviceStatus @default(ACTIVE)
+  lastSeenAt      DateTime?
+  currentPhase    String?
+  portalsStatus   Json?
+  lastCycleSummary Json?
+  createdAt       DateTime  @default(now())
+  revokedAt       DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monitoredMessages MonitoredMessage[]
+
+  @@index([userId, status])
+  @@index([machineId])
+}
+
+enum AgentDeviceStatus {
+  ACTIVE
+  REVOKED
+}
+
+// ─── Agent Monitored Messages ─────────────────────────────────────────────────
+
+model MonitoredMessage {
+  id                  String    @id @default(cuid())
+  userId              String
+  deviceId            String
+  portal              String
+  jobId               String?
+  cnpj                String
+  compraId            String
+  sourceUrl           String?
+  fingerprint         String
+  sender              String
+  text                String
+  rawDate             String?
+  parsedDate          DateTime?
+  isHighPriority      Boolean   @default(false)
+  highPriorityReason  String?
+  matchedClientCnpj   String?
+  matchedClientName   String?
+  readAt              DateTime?
+  collectedAt         DateTime?
+  createdAt           DateTime  @default(now())
+  rawJson             Json?
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device              AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, portal, fingerprint])
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@index([compraId])
+  @@index([deviceId])
 }
