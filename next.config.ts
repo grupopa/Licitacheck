@@ -5,6 +5,28 @@ import { getSecurityHeaderEntries } from "./lib/security/http-security";
 const ignoreBuildTypeErrors =
   (process.env.NEXT_BUILD_IGNORE_TYPE_ERRORS ?? "true").toLowerCase() !== "false";
 const isProduction = process.env.NODE_ENV === "production";
+const defaultMaxUploadFileSizeBytes = 25 * 1024 * 1024;
+const defaultMaxUploadFilesPerRequest = 5;
+const configuredMaxUploadFileSizeBytes = Number(
+  process.env.MAX_UPLOAD_FILE_SIZE_BYTES ?? defaultMaxUploadFileSizeBytes
+);
+const configuredMaxUploadFilesPerRequest = Number(
+  process.env.MAX_UPLOAD_FILES_PER_REQUEST ?? defaultMaxUploadFilesPerRequest
+);
+const uploadProxyClientMaxBodySize = Math.ceil(
+  (Number.isFinite(configuredMaxUploadFileSizeBytes)
+    ? configuredMaxUploadFileSizeBytes
+    : defaultMaxUploadFileSizeBytes) *
+    (Number.isFinite(configuredMaxUploadFilesPerRequest)
+      ? configuredMaxUploadFilesPerRequest
+      : defaultMaxUploadFilesPerRequest) *
+    1.1
+);
+const configuredBuildWorkers = Number(process.env.NEXT_BUILD_WORKERS ?? 4);
+const buildWorkerCount =
+  Number.isFinite(configuredBuildWorkers) && configuredBuildWorkers > 0
+    ? Math.floor(configuredBuildWorkers)
+    : 4;
 
 const nextConfig: NextConfig = {
   typedRoutes: true,
@@ -79,6 +101,8 @@ const nextConfig: NextConfig = {
     "mammoth"
   ],
   experimental: {
+    cpus: buildWorkerCount,
+    proxyClientMaxBodySize: uploadProxyClientMaxBodySize,
     // Enables per-import tree-shaking for icon and UI component libraries,
     // reducing client bundle size significantly.
     optimizePackageImports: [
