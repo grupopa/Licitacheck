@@ -463,7 +463,7 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
       <div>
         <Link href="/opportunities" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
           <ArrowLeft className="h-4 w-4" />
-          Voltar ao Kanban
+          Voltar para Minhas Licitações
         </Link>
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">

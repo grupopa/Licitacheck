@@ -33,8 +33,8 @@ export function OpportunityPipelineWorkspace({
       {!hasBoardContent ? (
         <EmptyState
           icon={Search}
-          title="Nenhuma oportunidade ativa no radar decisório"
-          description="Assim que novas licitações entrarem na sua inteligência comercial, elas aparecem aqui com priorização automática."
+          title="Nenhuma licitação ativa em Minhas Licitações"
+          description="Quando uma licitação for selecionada no Radar ou enviada para análise, ela entra aqui para decisão, proposta e monitoramento."
         />
       ) : (
         <OpportunityPipelineBoard initialItems={filteredItems} />

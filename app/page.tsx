@@ -132,7 +132,7 @@ const steps = [
   {
     number: "03",
     title: "Decida e acompanhe",
-    description: "Registre a decisão comercial, organize próximas ações e mantenha o processo no pipeline."
+    description: "Registre a decisão comercial, organize próximas ações e mantenha o processo em Minhas Licitações."
   }
 ];
 

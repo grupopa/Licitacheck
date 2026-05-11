@@ -952,12 +952,35 @@ export async function listOpportunityAnalyses(userId: string) {
       id: true,
       caseName: true,
       editalNumber: true,
+      pncpControlNumber: true,
+      pncpEstimatedValue: true,
+      pncpProposalStartAt: true,
+      pncpProposalEndAt: true,
+      pncpBuyerName: true,
+      pncpLocation: true,
       agency: true,
       sessionDate: true,
       sourceReferences: true,
       status: true,
       overallRisk: true,
+      createdAt: true,
+      updatedAt: true,
       opportunityPipelineStage: true,
+      bidProfile: {
+        select: {
+          isEnabled: true
+        }
+      },
+      proposals: {
+        where: {
+          userId,
+          status: "DRAFT"
+        },
+        select: {
+          id: true
+        },
+        take: 1
+      },
       opportunityAssessment: {
         select: {
           procurementObject: true,
@@ -1852,7 +1875,7 @@ export async function updateOpportunityPipelineStage(input: {
 
   if (analysis.kind !== "OPPORTUNITY_SCOUT") {
     throw new AppError({
-      message: "Apenas licitacoes permitem mudanca de etapa no pipeline.",
+      message: "Apenas licitacoes permitem mudanca de etapa em Minhas Licitações.",
       code: "OPPORTUNITY_PIPELINE_STAGE_INVALID_KIND",
       statusCode: 400
     });

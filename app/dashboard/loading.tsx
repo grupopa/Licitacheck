@@ -2,36 +2,33 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardLoading() {
   return (
-    <div className="p-6 lg:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
-        {/* Header skeleton */}
-        <div>
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="mt-2 h-5 w-96" />
+    <div className="p-4 sm:p-6 lg:p-8">
+      <div className="mx-auto max-w-[1500px] space-y-6">
+        <div className="rounded-2xl border border-border/80 bg-card p-6">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="mt-4 h-9 w-full max-w-2xl" />
+          <Skeleton className="mt-3 h-5 w-full max-w-xl" />
         </div>
 
-        {/* KPI Cards skeleton */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
-          <Skeleton className="h-32 rounded-xl" />
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <Skeleton key={index} className="h-40 rounded-2xl" />
+          ))}
         </div>
 
-        {/* Recent analyses skeleton */}
-        <div className="rounded-xl border border-[#E5E7EB] bg-white">
-          <div className="border-b border-[#E5E7EB] px-6 py-4">
-            <Skeleton className="h-6 w-48" />
-            <Skeleton className="mt-2 h-4 w-64" />
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
+          <div className="space-y-3">
+            <Skeleton className="h-6 w-52" />
+            <Skeleton className="h-32 rounded-2xl" />
+            <Skeleton className="h-32 rounded-2xl" />
+            <Skeleton className="h-32 rounded-2xl" />
           </div>
-          <div className="p-6 space-y-3">
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
-            <Skeleton className="h-24 rounded-lg" />
+          <div className="space-y-3">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-40 rounded-2xl" />
+            <Skeleton className="h-40 rounded-2xl" />
           </div>
         </div>
-
-        {/* Quick actions skeleton */}
-        <Skeleton className="h-32 rounded-xl" />
       </div>
     </div>
   );

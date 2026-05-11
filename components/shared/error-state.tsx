@@ -36,7 +36,7 @@ export function ErrorState({
           Tentar novamente
         </Button>
         <Button type="button" variant="outline" asChild>
-          <Link href="/">Voltar para a dashboard</Link>
+          <Link href="/dashboard">Voltar para o Início</Link>
         </Button>
       </div>
     </div>

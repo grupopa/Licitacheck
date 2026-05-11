@@ -151,7 +151,7 @@ export default async function OnboardingPage() {
         "Consolide checklist, riscos e recomendação final em um relatório executivo reutilizável.",
       done: reportsCount > 0,
       href: "/dashboard",
-      cta: "Abrir dashboard"
+      cta: "Abrir Início"
     },
     canAccessMonitoring
       ? {

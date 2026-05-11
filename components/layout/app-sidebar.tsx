@@ -7,6 +7,7 @@ import { memo, useMemo, useState } from "react";
 import {
   Activity,
   CalendarDays,
+  ClipboardList,
   Compass,
   FileCheck2,
   FileSearch,
@@ -15,16 +16,13 @@ import {
   Lightbulb,
   Settings,
   ShieldCheck,
+  Target,
   TriangleAlert,
   WalletCards,
   X
 } from "lucide-react";
 
 import { APP_NAME } from "@/lib/constants";
-import {
-  canAccessToolSuiteFeature,
-  canAccessWorkspaceModule
-} from "@/lib/tool-suite-access";
 import { LicitacheckLogo, LicitacheckMark } from "@/components/public/brand-logo";
 import { cn } from "@/lib/utils";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
@@ -60,22 +58,26 @@ export const AppSidebar = memo(function AppSidebar({
   const pathname = usePathname();
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const desktopCollapsed = collapsed && !hoverExpanded;
-  const canAccessCompetitor = canAccessWorkspaceModule(planKey, "COMPETITOR_ANALYSIS");
-  const canAccessBidAutomation = canAccessToolSuiteFeature(planKey, "BID_AUTOMATION");
-  const canAccessChatMonitoring = canAccessToolSuiteFeature(planKey, "CHAT_MONITORING");
-  const canAccessQualificationCenter = canAccessToolSuiteFeature(
-    planKey,
-    "QUALIFICATION_CENTER"
-  );
 
   const primaryItems = useMemo<NavItem[]>(() => {
     const items = ([
       {
         href: "/dashboard",
-        label: "Dashboard",
+        label: "Início",
         icon: LayoutDashboard,
+        match: (value: string) => value === "/dashboard" || value === "/home"
+      },
+      {
+        href: "/radar",
+        label: "Radar de Oportunidades",
+        icon: Compass,
+        match: (value: string) => value === "/radar" || value.startsWith("/radar/")
+      },
+      {
+        href: "/opportunities",
+        label: "Minhas Licitações",
+        icon: Target,
         match: (value: string) =>
-          value === "/dashboard" ||
           value === "/opportunities" ||
           (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
       },
@@ -86,84 +88,67 @@ export const AppSidebar = memo(function AppSidebar({
         match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
       },
       {
-        href: "/radar",
-        label: copy.radarLabel,
-        icon: Compass,
-        match: (value: string) => value === "/radar" || value.startsWith("/radar/")
-      },
-
-      canAccessCompetitor
-        ? {
-            href: "/analyses",
-            label: copy.competitorLabel,
-            icon: FileSearch,
-            match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
-          }
-        : null,
-      canAccessQualificationCenter
-        ? {
-            href: "/ferramentas/habilitacao",
-            label: copy.qualificationLabel,
-            icon: FileCheck2,
-            match: (value: string) =>
-              value === "/ferramentas/habilitacao" ||
-              value.startsWith("/ferramentas/habilitacao/")
-          }
-        : null,
-      canAccessBidAutomation
-        ? {
-            href: "/opportunities/bidding",
-            label: copy.biddingLabel,
-            icon: Gavel,
-            match: (value: string) =>
-              value === "/opportunities/bidding" ||
-              value.startsWith("/opportunities/bidding/")
-          }
-        : null,
-
-      {
-        href: "/ferramentas",
-        label: copy.toolsLabel,
-        icon: Lightbulb,
+        href: "/ferramentas/propostas",
+        label: "Propostas",
+        icon: ClipboardList,
         match: (value: string) =>
-          value === "/ferramentas" || value.startsWith("/ferramentas/")
-      }
-    ] as Array<NavItem | null>).filter((item): item is NavItem => item != null);
-
-    if (canAccessChatMonitoring) {
-      items.splice(3, 0, {
+          value === "/ferramentas/propostas" ||
+          value.startsWith("/ferramentas/propostas/")
+      },
+      {
+        href: "/ferramentas/habilitacao",
+        label: "Habilitação",
+        icon: FileCheck2,
+        match: (value: string) =>
+          value === "/ferramentas/habilitacao" ||
+          value.startsWith("/ferramentas/habilitacao/")
+      },
+      {
         href: "/monitoring",
-        label: copy.monitoringLabel,
+        label: "Monitoramento",
         icon: Activity,
         match: (value: string) =>
           value === "/monitoring" || value.startsWith("/monitoring/")
-      });
-    }
+      },
+      {
+        href: "/opportunities/bidding",
+        label: "Lances",
+        icon: Gavel,
+        match: (value: string) =>
+          value === "/opportunities/bidding" ||
+          value.startsWith("/opportunities/bidding/")
+      },
+      {
+        href: "/analyses",
+        label: "Inteligência",
+        icon: FileSearch,
+        match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
+      },
+      {
+        href: "/ferramentas",
+        label: "Ferramentas",
+        icon: Lightbulb,
+        match: (value: string) =>
+          value === "/ferramentas" ||
+          (value.startsWith("/ferramentas/") &&
+            !value.startsWith("/ferramentas/propostas") &&
+            !value.startsWith("/ferramentas/habilitacao"))
+      },
+    ] as Array<NavItem | null>).filter((item): item is NavItem => item != null);
 
     return items;
-  }, [
-    canAccessBidAutomation,
-    canAccessChatMonitoring,
-    canAccessCompetitor,
-    canAccessQualificationCenter,
-    copy.biddingLabel,
-    copy.competitorLabel,
-    copy.monitoringLabel,
-    copy.qualificationLabel,
-    copy.radarLabel,
-    copy.toolsLabel
-  ]);
+  }, []);
 
   const secondaryItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
       {
         href: "/account",
-        label: copy.settingsLabel,
+        label: "Configurações",
         icon: Settings
       },
       {
         href: "/pricing",
-        label: copy.plansLabel,
+        label: "Planos",
         icon: WalletCards
       }
     ];
@@ -184,7 +169,7 @@ export const AppSidebar = memo(function AppSidebar({
     }
 
     return items;
-  }, [copy.adminLabel, copy.plansLabel, copy.privacyLabel, copy.settingsLabel, isAdmin]);
+  }, [copy.adminLabel, copy.privacyLabel, isAdmin]);
 
   const sidebarContent = (
     <>

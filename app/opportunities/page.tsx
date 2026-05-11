@@ -33,6 +33,8 @@ export default async function OpportunitiesPage() {
     status: analysis.status,
     overallRisk: analysis.overallRisk,
     opportunityPipelineStage: analysis.opportunityPipelineStage,
+    hasPendingProposal: analysis.proposals.length > 0,
+    hasActiveBidAutomation: Boolean(analysis.bidProfile?.isEnabled),
     opportunityAssessment: {
       commercialScore: analysis.opportunityAssessment?.commercialScore ?? null,
       estimatedTotalValueCents:

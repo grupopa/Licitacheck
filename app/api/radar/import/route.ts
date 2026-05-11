@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       title: "Importacao do Radar",
       message:
         result.asyncProcessing
-          ? "Licitacao criada no pipeline. Documentos e leitura automatica seguem em segundo plano."
+          ? "Licitacao adicionada às Minhas Licitações. Documentos e leitura automatica seguem em segundo plano."
           : result.warnings.length > 0
           ? `Importacao concluida com ${result.importedFiles} arquivo(s) e ${result.warnings.length} alerta(s).`
           : `Importacao concluida com ${result.importedFiles} arquivo(s) processado(s).`,

@@ -45,6 +45,8 @@ export function LicitacheckLogo({
   markClassName,
   wordmarkClassName
 }: LicitacheckLogoProps) {
+  const wordmarkColor = tone === "light" ? "#FFFFFF" : LICITACHECK_BLUE;
+
   return (
     <span
       className={cn("inline-flex items-center gap-3", className)}
@@ -53,22 +55,12 @@ export function LicitacheckLogo({
       <LicitacheckMark className={cn("h-10 w-10", markClassName)} />
       <span
         className={cn(
-          "text-[1.5rem] font-semibold leading-none tracking-tight",
+          "text-[1.5rem] font-semibold leading-none tracking-normal",
           wordmarkClassName
         )}
+        style={{ color: wordmarkColor }}
       >
-        <span
-          style={tone === "light" ? undefined : { color: LICITACHECK_BLUE }}
-          className={tone === "light" ? "text-white" : undefined}
-        >
-          Licita
-        </span>
-        <span
-          style={tone === "light" ? undefined : { color: LICITACHECK_BLUE }}
-          className={tone === "light" ? "text-[#FDB515]" : undefined}
-        >
-          Check
-        </span>
+        LicitaCheck
       </span>
     </span>
   );
