@@ -41,7 +41,12 @@ export type RadarOpportunity = {
     };
   } | null;
   modality: string | null;
+  objectRaw?: string | null;
+  objectClean?: string | null;
   objectSummary: string;
+  objectCategory?: string | null;
+  objectSubtype?: string | null;
+  objectRemovedPrefix?: string | null;
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;

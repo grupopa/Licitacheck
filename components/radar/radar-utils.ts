@@ -34,6 +34,7 @@ import {
   buildOpportunityCardScorePresentation,
   buildOpportunityQuickScore
 } from "@/src/lib/opportunities/scoring";
+import { normalizeOpportunityObject as normalizeOpportunityObjectData } from "@/lib/opportunity-object";
 
 // ── Validação / normalização ──
 
@@ -741,13 +742,16 @@ function isTruncatedObjectTitle(value: string) {
 
 function normalizeObjectDisplayText(value: string | null | undefined) {
   if (!value) return "";
-  return value
+  const normalized = value
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/\s+/g, " ")
     .replace(/^[`"'“”‘’]+|[`"'“”‘’]+$/g, "")
-    .replace(/^(?=[A-Za-z0-9./\-\s]{3,80}\d)[A-Za-z0-9./\-\s]{3,80}\s[-–—:|]\s*/i, "")
+    .replace(/^objeto\s*[:\-–—]\s*/i, "")
+    .trim();
+
+  return normalizeOpportunityObjectData(normalized).clean
     .replace(/^objeto\s*[:\-–—]\s*/i, "")
     .trim();
 }
@@ -915,15 +919,17 @@ function resolveSourceLabel(item: RadarOpportunity) {
 
 function buildOpportunityObjectDisplay(item: RadarOpportunity) {
   const portalFields = extractPortalObjectDisplayInput(item.portalRawMetadata);
+  const objectRaw = item.objectRaw ?? item.sourceRawText ?? item.objectSummary;
+  const objectClean = item.objectClean ?? normalizeOpportunityObjectData(objectRaw).clean;
 
   return normalizeOpportunityObject({
-    shortObjectEnriched: buildLicenseObjectTitle(item.objectSummary),
-    rawObject: item.objectSummary,
-    fullObject: item.sourceRawText ?? item.objectSummary,
+    shortObjectEnriched: item.objectSummary || buildLicenseObjectTitle(objectClean),
+    rawObject: objectClean,
+    fullObject: objectRaw,
     itemDescription: portalFields.itemDescription,
     lotDescription: portalFields.lotDescription,
     portalSummary: portalFields.portalSummary ?? item.pncpVisibleTitle ?? item.caseName,
-    category: portalFields.category ?? item.modality,
+    category: portalFields.category ?? item.objectCategory ?? item.modality,
     itemName: portalFields.itemName
   });
 }
@@ -1001,14 +1007,16 @@ function buildRadarOpportunityQuickScore(
   return buildOpportunityQuickScore(
     {
       id: item.numeroControlePncp,
-      rawObject: item.objectSummary,
-      fullObject: item.sourceRawText ?? item.objectSummary,
+      rawObject: item.objectClean ?? item.objectSummary,
+      fullObject: item.objectRaw ?? item.sourceRawText ?? item.objectClean ?? item.objectSummary,
       displayTitle: objectDisplay.displayTitle,
       displaySubtitle: objectDisplay.displaySubtitle,
       objectText: [
         objectDisplay.displayTitle,
         objectDisplay.displaySubtitle,
         item.objectSummary,
+        item.objectClean,
+        item.objectRaw,
         item.caseName,
         item.sourceRawText,
         item.modality,
@@ -1476,9 +1484,9 @@ export function formatItemQuality(quality: OpportunityItemDataQuality | null | u
 }
 
 export function formatRadarCardObject(item: { objectSummary: string; caseName: string }) {
-  const source = (item.objectSummary || item.caseName || "Objeto nao informado no retorno publico.").trim();
-  if (source.length <= 150) return source;
-  return `${source.slice(0, 149).trimEnd()}...`;
+  const normalized = normalizeOpportunityObjectData(item.objectSummary || item.caseName);
+  const source = (normalized.summary || normalized.clean || "Objeto nao informado no retorno publico.").trim();
+  return truncateAtWord(source, 150);
 }
 
 export function formatRadarEditalReference(item: {

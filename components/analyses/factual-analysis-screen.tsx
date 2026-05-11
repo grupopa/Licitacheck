@@ -18,6 +18,7 @@ import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analy
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
+import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import type { AnalysisDetailView } from "@/types/view-models";
 
 type ParsedFieldView = {
@@ -925,11 +926,13 @@ export function FactualAnalysisScreen({
             <BasicInfo
               className="sm:col-span-2"
               label="Objeto"
-              value={pncpFirstFieldValue(
-                fields.main_object,
-                pncp.object,
-                finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
-              )}
+              value={normalizeOpportunityObject(
+                pncpFirstFieldValue(
+                  fields.main_object,
+                  pncp.object,
+                  finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
+                )
+              ).clean}
             />
             <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
             <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />

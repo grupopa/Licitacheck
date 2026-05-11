@@ -26,6 +26,7 @@ import {
 import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
+import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import {
   resolvePublicBiddingIdentity,
   type PublicBiddingIdentity
@@ -405,7 +406,12 @@ export type RadarOpportunity = {
   profileFitTier?: "HIGH" | "MEDIUM" | "LOW" | null;
   profileFitReasons?: string[] | null;
   modality: string | null;
+  objectRaw: string | null;
+  objectClean: string;
   objectSummary: string;
+  objectCategory: string | null;
+  objectSubtype: string | null;
+  objectRemovedPrefix: string | null;
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;
@@ -1753,6 +1759,11 @@ function mapIndexedOpportunityToRadarCard(item: {
   linkSistemaOrigem: string | null;
   linkProcessoEletronico: string | null;
 }) {
+  const normalizedObject = normalizeOpportunityObject(item.objetoCompra ?? item.sourceRawText ?? "", {
+    modality: item.modalidadeNome,
+    publicBiddingLabel: item.publicBiddingLabel
+  });
+
   return {
     numeroControlePncp: item.numeroControlePncp,
     source: item.source,
@@ -1770,13 +1781,19 @@ function mapIndexedOpportunityToRadarCard(item: {
     caseName: buildOpportunityCaseName({
       numeroControlePNCP: item.numeroControlePncp,
       numeroCompra: item.procurementNumber ?? undefined,
-      objetoCompra: item.objetoCompra ?? undefined
+      objetoCompra: item.objetoCompra ?? undefined,
+      modalidadeNome: item.modalidadeNome ?? undefined
     }),
     agency: item.agency ?? "Orgao nao informado",
     uf: item.uf,
     city: item.city,
     modality: item.modalidadeNome,
-    objectSummary: (item.objetoCompra ?? "").slice(0, 420),
+    objectRaw: normalizedObject.raw || null,
+    objectClean: normalizedObject.clean,
+    objectSummary: normalizedObject.summary.slice(0, 420),
+    objectCategory: normalizedObject.category ?? null,
+    objectSubtype: normalizedObject.subtype ?? null,
+    objectRemovedPrefix: normalizedObject.removedPrefix ?? null,
     estimatedValue: item.valorTotalEstimado,
     publishedAt: item.dataPublicacaoPncp?.toISOString() ?? null,
     openingAt: item.dataAberturaProposta?.toISOString() ?? null,
@@ -1784,7 +1801,7 @@ function mapIndexedOpportunityToRadarCard(item: {
     status: sanitizePublicStatus(item.situacaoCompraNome ?? undefined),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePncp),
     sourceUrl: item.sourceUrl ?? buildPncpOpportunityUrl(item.numeroControlePncp),
-    sourceRawText: item.sourceRawText,
+    sourceRawText: item.sourceRawText ?? (normalizedObject.raw || null),
     externalProcessNumber: item.externalProcessNumber ?? item.processo,
     externalPortalName: item.externalPortalName ?? "PNCP",
     editalAvailable: item.editalAvailable,
@@ -3086,6 +3103,10 @@ function buildPreliminaryOpportunityDecision(input: {
   items: PncpPurchaseItem[];
   sessionDate: string;
 }) {
+  const normalizedObject = normalizeOpportunityObject(input.detail.objetoCompra ?? "", {
+    modality: input.detail.modalidadeNome,
+    publicBiddingLabel: input.detail.numeroCompra ?? null
+  });
   const itemSnapshots = input.items
     .map((item) => mapPurchaseItemToRadarDetailItem(item, new Map()))
     .filter((item): item is RadarOpportunityDetailItem => item !== null)
@@ -3163,7 +3184,8 @@ function buildPreliminaryOpportunityDecision(input: {
   return {
     executiveStatus,
     commercialScore,
-    procurementObject: normalizeTextOrNull(input.detail.objetoCompra) ?? buildOpportunityCaseName(input.detail),
+    procurementObject:
+      normalizedObject.clean || (normalizeTextOrNull(input.detail.objetoCompra) ?? buildOpportunityCaseName(input.detail)),
     procurementContext: [
       "Pré-análise pronta com base nos dados do PNCP.",
       `Modalidade: ${input.detail.modalidadeNome ?? "Não informada"}.`,
@@ -4394,7 +4416,10 @@ function mapPurchaseDetailToRadarOpportunity(
     Number.isFinite(Number(options?.objectSummaryLimit)) && Number(options?.objectSummaryLimit) > 0
       ? Math.trunc(Number(options?.objectSummaryLimit))
       : 420;
-  const normalizedObjectSummary = normalizeTextOrNull(detail.objetoCompra) ?? "";
+  const normalizedObject = normalizeOpportunityObject(detail.objetoCompra ?? "", {
+    modality: detail.modalidadeNome,
+    publicBiddingLabel: detail.numeroCompra ?? null
+  });
   const publicIdentity = resolvePublicIdentityFromPurchaseDetail(detail);
 
   return {
@@ -4411,17 +4436,18 @@ function mapPurchaseDetailToRadarOpportunity(
     publicBiddingIdentityConfidence: publicIdentity.confidence,
     pncpControlNumber: publicIdentity.pncpControlNumber ?? controlNumber,
     pncpVisibleTitle: null,
-    caseName: buildOpportunityCaseName({
-      numeroControlePNCP: controlNumber,
-      numeroCompra: detail.numeroCompra,
-      objetoCompra: detail.objetoCompra
-    }),
+    caseName: buildOpportunityCaseName(detail),
     agency:
       detail.orgaoEntidade?.razaoSocial ?? detail.unidadeOrgao?.nomeUnidade ?? "Orgao nao informado",
     uf: detail.unidadeOrgao?.ufSigla ?? null,
     city: detail.unidadeOrgao?.municipioNome ?? null,
     modality: detail.modalidadeNome ?? null,
-    objectSummary: normalizedObjectSummary.slice(0, summaryLimit),
+    objectRaw: normalizedObject.raw || null,
+    objectClean: normalizedObject.clean,
+    objectSummary: normalizedObject.summary.slice(0, summaryLimit),
+    objectCategory: normalizedObject.category ?? null,
+    objectSubtype: normalizedObject.subtype ?? null,
+    objectRemovedPrefix: normalizedObject.removedPrefix ?? null,
     estimatedValue: typeof detail.valorTotalEstimado === "number" ? detail.valorTotalEstimado : null,
     publishedAt: detail.dataPublicacaoPncp ?? null,
     openingAt: detail.dataAberturaProposta ?? null,
@@ -4429,7 +4455,7 @@ function mapPurchaseDetailToRadarOpportunity(
     status: sanitizePublicStatus(detail.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(controlNumber),
     sourceUrl: buildPncpOpportunityUrl(controlNumber),
-    sourceRawText: normalizedObjectSummary || null,
+    sourceRawText: normalizedObject.raw || null,
     externalProcessNumber: normalizeTextOrNull(detail.processo ?? detail.numeroCompra),
     externalPortalName: "PNCP",
     editalAvailable: true,
@@ -5184,6 +5210,10 @@ export async function getRadarOpportunityByControl(
 
 function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
   const publicIdentity = resolvePublicIdentityFromPncpItem(item);
+  const normalizedObject = normalizeOpportunityObject(item.objetoCompra ?? "", {
+    modality: item.modalidadeNome,
+    publicBiddingLabel: publicIdentity.publicBiddingLabel
+  });
 
   return {
     numeroControlePncp: item.numeroControlePNCP,
@@ -5205,7 +5235,12 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     uf: item.unidadeOrgao?.ufSigla ?? null,
     city: item.unidadeOrgao?.municipioNome ?? null,
     modality: item.modalidadeNome ?? null,
-    objectSummary: (item.objetoCompra ?? "").slice(0, 420),
+    objectRaw: normalizedObject.raw || null,
+    objectClean: normalizedObject.clean,
+    objectSummary: normalizedObject.summary.slice(0, 420),
+    objectCategory: normalizedObject.category ?? null,
+    objectSubtype: normalizedObject.subtype ?? null,
+    objectRemovedPrefix: normalizedObject.removedPrefix ?? null,
     estimatedValue: typeof item.valorTotalEstimado === "number" ? item.valorTotalEstimado : null,
     publishedAt: item.dataPublicacaoPncp ?? null,
     openingAt: item.dataAberturaProposta ?? null,
@@ -5213,7 +5248,7 @@ function mapSearchItemToRadarCard(item: PncpSearchItem): RadarOpportunity {
     status: sanitizePublicStatus(item.situacaoCompraNome),
     pncpUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
     sourceUrl: buildPncpOpportunityUrl(item.numeroControlePNCP),
-    sourceRawText: item.objetoCompra ?? null,
+    sourceRawText: normalizedObject.raw || null,
     externalProcessNumber: item.processo ?? item.numeroCompra ?? null,
     externalPortalName: "PNCP",
     editalAvailable: true,
@@ -5375,15 +5410,22 @@ function buildOpportunityCaseName(item: {
   numeroControlePNCP: string;
   objetoCompra?: unknown;
   numeroCompra?: string;
+  modalidadeNome?: string;
 }) {
   const base = item.numeroCompra?.trim() ? item.numeroCompra.trim() : item.numeroControlePNCP.trim();
-  const objectSnippet = normalizeTextOrNull(item.objetoCompra) ?? "";
+  const objectSnippet =
+    typeof item.objetoCompra === "string" || typeof item.objetoCompra === "number" || typeof item.objetoCompra === "boolean"
+      ? normalizeOpportunityObject(String(item.objetoCompra), {
+          modality: item.modalidadeNome ?? null,
+          publicBiddingLabel: item.numeroCompra ?? null
+        }).summary
+      : "";
 
   if (!objectSnippet) {
     return base;
   }
 
-  return `${base} - ${objectSnippet}`;
+  return objectSnippet;
 }
 
 async function fetchPncpVisibleTitle(pageUrl: string) {

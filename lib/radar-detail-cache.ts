@@ -17,7 +17,12 @@ export type RadarDetailSnapshot = {
   uf: string | null;
   city: string | null;
   modality: string | null;
+  objectRaw?: string | null;
+  objectClean?: string | null;
   objectSummary: string;
+  objectCategory?: string | null;
+  objectSubtype?: string | null;
+  objectRemovedPrefix?: string | null;
   estimatedValue: number | null;
   publishedAt: string | null;
   openingAt: string | null;
@@ -111,7 +116,12 @@ export function readRadarDetailSnapshot(numeroControlePncp: string) {
       uf: typeof parsed.uf === "string" ? parsed.uf : null,
       city: typeof parsed.city === "string" ? parsed.city : null,
       modality: typeof parsed.modality === "string" ? parsed.modality : null,
+      objectRaw: typeof parsed.objectRaw === "string" ? parsed.objectRaw : null,
+      objectClean: typeof parsed.objectClean === "string" ? parsed.objectClean : null,
       objectSummary: typeof parsed.objectSummary === "string" ? parsed.objectSummary : "",
+      objectCategory: typeof parsed.objectCategory === "string" ? parsed.objectCategory : null,
+      objectSubtype: typeof parsed.objectSubtype === "string" ? parsed.objectSubtype : null,
+      objectRemovedPrefix: typeof parsed.objectRemovedPrefix === "string" ? parsed.objectRemovedPrefix : null,
       estimatedValue: typeof parsed.estimatedValue === "number" ? parsed.estimatedValue : null,
       publishedAt: typeof parsed.publishedAt === "string" ? parsed.publishedAt : null,
       openingAt: typeof parsed.openingAt === "string" ? parsed.openingAt : null,
