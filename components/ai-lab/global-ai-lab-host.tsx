@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -22,19 +23,26 @@ import {
 
 import { cn } from "@/lib/utils";
 import { useAiLabPageContext } from "@/hooks/use-ai-lab-page-context";
+import { useAiLabRegisteredContext } from "@/contexts/ai-lab-context";
 import type {
   AiLabChatResponse,
+  AiLabOpportunityContext,
   AiLabPageType,
   AiLabQuickAction,
 } from "@/types/ai-lab-context";
+import type { AiLabRadarSummary } from "@/contexts/ai-lab-context";
 
 // ---------------------------------------------------------------------------
-// Quick actions per page type
+// Quick actions
 // ---------------------------------------------------------------------------
 
-function getQuickActions(pageType: AiLabPageType): AiLabQuickAction[] {
-  switch (pageType) {
-    case "opportunity_details":
+function getQuickActions(
+  pageType: AiLabPageType,
+  hasOpportunity: boolean,
+  radarSummary?: AiLabRadarSummary | null
+): AiLabQuickAction[] {
+  if (pageType === "opportunity_details" || pageType === "proposal") {
+    if (hasOpportunity) {
       return [
         {
           id: "summarize_object",
@@ -73,115 +81,185 @@ function getQuickActions(pageType: AiLabPageType): AiLabQuickAction[] {
           defaultMessage: "Gere um pedido de esclarecimento para os pontos ambíguos do edital.",
         },
       ];
-    case "radar":
-      return [
-        {
-          id: "explain_opportunity",
-          label: "Explicar esta oportunidade",
-          analysisMode: "quick",
-          defaultMessage: "Explique por que esta oportunidade apareceu no meu radar.",
-        },
-        {
-          id: "best_opportunities",
-          label: "Melhores oportunidades",
-          analysisMode: "quick",
-          defaultMessage: "Quais são as melhores oportunidades disponíveis agora no radar?",
-        },
-      ];
-    case "organization":
-      return [
-        {
-          id: "action_today",
-          label: "O que fazer hoje?",
-          analysisMode: "quick",
-          defaultMessage: "O que precisa de ação urgente hoje no meu pipeline de licitações?",
-        },
-        {
-          id: "delayed_bids",
-          label: "Licitações atrasadas",
-          analysisMode: "quick",
-          defaultMessage: "Quais licitações no meu pipeline estão com risco de atraso?",
-        },
-        {
-          id: "weekly_plan",
-          label: "Plano da semana",
-          analysisMode: "quick",
-          defaultMessage: "Monte um plano de trabalho para esta semana com base nas minhas licitações.",
-        },
-      ];
-    case "calendar":
-      return [
-        {
-          id: "urgent_deadlines",
-          label: "Prazos urgentes",
-          analysisMode: "quick",
-          defaultMessage: "Quais prazos vencem primeiro na minha agenda?",
-        },
-        {
-          id: "today_summary",
-          label: "Resumo de hoje",
-          analysisMode: "quick",
-          defaultMessage: "Resuma os compromissos de hoje relacionados às minhas licitações.",
-        },
-      ];
-    case "proposal":
-      return [
-        {
-          id: "review_proposal",
-          label: "Revisar proposta",
-          analysisMode: "deep",
-          defaultMessage: "Revise a proposta e indique pontos que precisam de atenção antes do envio.",
-        },
-        {
-          id: "check_missing_data",
-          label: "Dados faltantes",
-          analysisMode: "quick",
-          defaultMessage: "Verifique se há dados faltantes na proposta.",
-        },
-      ];
-    case "monitoring":
-      return [
-        {
-          id: "summarize_movements",
-          label: "Resumir movimentações",
-          analysisMode: "quick",
-          defaultMessage: "Resuma as movimentações recentes desta licitação monitorada.",
-        },
-        {
-          id: "deadline_risk",
-          label: "Risco de prazo",
-          analysisMode: "quick",
-          defaultMessage: "Há risco de prazo nas movimentações mais recentes?",
-        },
-      ];
-    case "dashboard":
-      return [
-        {
-          id: "daily_briefing",
-          label: "Briefing do dia",
-          analysisMode: "quick",
-          defaultMessage: "Me dê um briefing rápido sobre minhas licitações para hoje.",
-        },
-      ];
-    default:
-      return [
-        {
-          id: "what_can_i_do",
-          label: "O que posso fazer aqui?",
-          analysisMode: "quick",
-          defaultMessage: "O que posso fazer nesta tela do LicitaCheck?",
-        },
-        {
-          id: "next_step",
-          label: "Próximo passo",
-          analysisMode: "quick",
-          defaultMessage: "Me ajude a decidir o próximo passo nas minhas licitações.",
-        },
-      ];
+    }
+    return [
+      {
+        id: "what_can_i_do",
+        label: "O que posso fazer aqui?",
+        analysisMode: "quick",
+        defaultMessage: "O que posso fazer nesta tela do LicitaCheck?",
+      },
+    ];
   }
+
+  if (pageType === "radar") {
+    if (hasOpportunity) {
+      return [
+        {
+          id: "summarize_object",
+          label: "Resumir esta licitação",
+          analysisMode: "quick",
+          defaultMessage: "Resuma o objeto desta licitação do radar.",
+        },
+        {
+          id: "analyze_participation",
+          label: "Posso participar?",
+          analysisMode: "quick",
+          defaultMessage: "Analise se esta licitação do radar é uma boa oportunidade.",
+        },
+        {
+          id: "critical_deadlines",
+          label: "Prazo desta licitação",
+          analysisMode: "quick",
+          defaultMessage: "Qual o prazo desta licitação e o que precisa ser feito?",
+        },
+      ];
+    }
+
+    const topItemsText =
+      radarSummary && radarSummary.topItems.length > 0
+        ? "\n\nOportunidades visíveis:\n" +
+          radarSummary.topItems
+            .map(
+              (item, i) =>
+                `${i + 1}. ${item.object} — ${item.agency}${item.uf ? ` (${item.uf})` : ""}${item.estimatedValue ? ` — ${item.estimatedValue}` : ""}${item.disputeDate ? ` — Disputa: ${item.disputeDate}` : ""}`
+            )
+            .join("\n")
+        : "";
+
+    const totalLabel = radarSummary?.totalVisible
+      ? ` (${radarSummary.totalVisible} visíveis)`
+      : "";
+
+    return [
+      {
+        id: "best_opportunities",
+        label: `Melhores oportunidades${totalLabel}`,
+        analysisMode: "quick",
+        defaultMessage: `Quais são as melhores oportunidades no radar agora?${topItemsText}`,
+      },
+      {
+        id: "summarize_radar",
+        label: "Resumir lista do radar",
+        analysisMode: "quick",
+        defaultMessage: `Resuma as oportunidades visíveis no radar.${topItemsText}`,
+      },
+      {
+        id: "what_can_i_do",
+        label: "Como usar o radar?",
+        analysisMode: "quick",
+        defaultMessage: "Como funciona o radar de oportunidades e como posso usá-lo melhor?",
+      },
+    ];
+  }
+
+  if (pageType === "organization") {
+    return [
+      {
+        id: "action_today",
+        label: "O que fazer hoje?",
+        analysisMode: "quick",
+        defaultMessage: "O que precisa de ação urgente hoje no meu pipeline de licitações?",
+      },
+      {
+        id: "delayed_bids",
+        label: "Licitações atrasadas",
+        analysisMode: "quick",
+        defaultMessage: "Quais licitações no meu pipeline estão com risco de atraso?",
+      },
+      {
+        id: "weekly_plan",
+        label: "Plano da semana",
+        analysisMode: "quick",
+        defaultMessage: "Monte um plano de trabalho para esta semana com base nas minhas licitações.",
+      },
+    ];
+  }
+
+  if (pageType === "calendar") {
+    return [
+      {
+        id: "urgent_deadlines",
+        label: "Prazos urgentes",
+        analysisMode: "quick",
+        defaultMessage: "Quais prazos vencem primeiro na minha agenda?",
+      },
+      {
+        id: "today_summary",
+        label: "Resumo de hoje",
+        analysisMode: "quick",
+        defaultMessage: "Resuma os compromissos de hoje relacionados às minhas licitações.",
+      },
+    ];
+  }
+
+  if (pageType === "monitoring") {
+    return [
+      {
+        id: "summarize_movements",
+        label: "Resumir movimentações",
+        analysisMode: "quick",
+        defaultMessage: "Resuma as movimentações recentes desta licitação monitorada.",
+      },
+      {
+        id: "deadline_risk",
+        label: "Risco de prazo",
+        analysisMode: "quick",
+        defaultMessage: "Há risco de prazo nas movimentações mais recentes?",
+      },
+    ];
+  }
+
+  if (pageType === "dashboard") {
+    return [
+      {
+        id: "daily_briefing",
+        label: "Briefing do dia",
+        analysisMode: "quick",
+        defaultMessage: "Me dê um briefing rápido sobre minhas licitações para hoje.",
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "what_can_i_do",
+      label: "O que posso fazer aqui?",
+      analysisMode: "quick",
+      defaultMessage: "O que posso fazer nesta tela do LicitaCheck?",
+    },
+    {
+      id: "next_step",
+      label: "Próximo passo",
+      analysisMode: "quick",
+      defaultMessage: "Me ajude a decidir o próximo passo nas minhas licitações.",
+    },
+  ];
 }
 
-function getContextLabel(pageType: AiLabPageType): string {
+function getContextLabel(
+  pageType: AiLabPageType,
+  opportunity?: AiLabOpportunityContext | null,
+  radarSummary?: AiLabRadarSummary | null
+): string {
+  if (pageType === "opportunity_details" || pageType === "proposal") {
+    if (opportunity?.agency && opportunity?.object) {
+      const agency = opportunity.agency.length > 28
+        ? opportunity.agency.slice(0, 28) + "…"
+        : opportunity.agency;
+      return agency;
+    }
+    if (opportunity?.agency) return opportunity.agency;
+    return pageType === "proposal" ? "Proposta" : "Detalhe da Licitação";
+  }
+
+  if (pageType === "radar") {
+    if (radarSummary?.totalVisible) {
+      return `Radar — ${radarSummary.totalVisible} oportunidade${radarSummary.totalVisible !== 1 ? "s" : ""}`;
+    }
+    return "Radar de Oportunidades";
+  }
+
   const labels: Record<AiLabPageType, string> = {
     dashboard: "Início",
     radar: "Radar de Oportunidades",
@@ -197,7 +275,7 @@ function getContextLabel(pageType: AiLabPageType): string {
 }
 
 // ---------------------------------------------------------------------------
-// Simple markdown-like renderer
+// Markdown-like renderer
 // ---------------------------------------------------------------------------
 
 function renderAnswer(text: string) {
@@ -205,11 +283,8 @@ function renderAnswer(text: string) {
   const elements: React.ReactNode[] = [];
   let key = 0;
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-
+  for (const line of lines) {
     if (line === undefined) continue;
-
     if (line.startsWith("### ")) {
       elements.push(
         <p key={key++} className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wider text-white/50 first:mt-0">
@@ -231,9 +306,7 @@ function renderAnswer(text: string) {
       );
     } else if (line.trim()) {
       elements.push(
-        <p key={key++} className="text-sm text-white/80">
-          {line}
-        </p>
+        <p key={key++} className="text-sm text-white/80">{line}</p>
       );
     }
   }
@@ -259,9 +332,27 @@ type ConversationMessage = {
 
 export function GlobalAiLabHost() {
   const pathname = usePathname();
-  const context = useAiLabPageContext();
-  const quickActions = getQuickActions(context.currentPageType);
-  const contextLabel = getContextLabel(context.currentPageType);
+  const routeCtx = useAiLabPageContext();
+  const registered = useAiLabRegisteredContext();
+
+  // Merge: registered context takes precedence over route-based fallback
+  const pageType = registered.pageType ?? routeCtx.currentPageType;
+  const opportunity = registered.opportunity ?? routeCtx.opportunity ?? null;
+  const radarSummary = registered.radarSummary ?? null;
+
+  const hasOpportunity = Boolean(
+    opportunity && (opportunity.id || opportunity.object)
+  );
+
+  const quickActions = useMemo(
+    () => getQuickActions(pageType, hasOpportunity, radarSummary),
+    [pageType, hasOpportunity, radarSummary]
+  );
+
+  const contextLabel = useMemo(
+    () => getContextLabel(pageType, opportunity, radarSummary),
+    [pageType, opportunity, radarSummary]
+  );
 
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
@@ -271,8 +362,10 @@ export function GlobalAiLabHost() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Clear error and messages when navigating
   useEffect(() => {
     setError(null);
+    setMessages([]);
   }, [pathname]);
 
   useEffect(() => {
@@ -307,6 +400,25 @@ export function GlobalAiLabHost() {
       setIsLoading(true);
       setError(null);
 
+      const contextPayload = {
+        sourceApp: "licitacheck" as const,
+        currentRoute: pathname,
+        currentPageType: pageType,
+        opportunity: opportunity ?? null,
+      };
+
+      if (process.env.NODE_ENV === "development") {
+        console.debug("[AI LAB] context payload", {
+          currentPageType: contextPayload.currentPageType,
+          currentRoute: contextPayload.currentRoute,
+          hasOpportunity: Boolean(contextPayload.opportunity),
+          opportunityId: contextPayload.opportunity?.id,
+          hasObject: Boolean(contextPayload.opportunity?.object),
+          quickActionId,
+          analysisMode,
+        });
+      }
+
       try {
         const response = await fetch("/api/ai-lab/chat", {
           method: "POST",
@@ -315,12 +427,7 @@ export function GlobalAiLabHost() {
             message: trimmed,
             quickActionId: quickActionId ?? null,
             analysisMode,
-            context: {
-              sourceApp: context.sourceApp,
-              currentRoute: context.currentRoute,
-              currentPageType: context.currentPageType,
-              opportunity: context.opportunity ?? null,
-            },
+            context: contextPayload,
           }),
         });
 
@@ -334,16 +441,16 @@ export function GlobalAiLabHost() {
         }
 
         const data = (await response.json()) as AiLabChatResponse;
-
-        const assistantMsg: ConversationMessage = {
-          id: crypto.randomUUID(),
-          role: "assistant",
-          content: data.answer,
-          confidence: data.confidence,
-          limitations: data.limitations,
-        };
-
-        setMessages((prev) => [...prev, assistantMsg]);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: data.answer,
+            confidence: data.confidence,
+            limitations: data.limitations,
+          },
+        ]);
       } catch (err) {
         const msg =
           err instanceof Error
@@ -355,7 +462,7 @@ export function GlobalAiLabHost() {
         setIsLoading(false);
       }
     },
-    [context, isLoading]
+    [isLoading, opportunity, pageType, pathname]
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -364,10 +471,6 @@ export function GlobalAiLabHost() {
       void sendMessage(inputValue);
     }
   };
-
-  const hasContext =
-    context.currentPageType === "opportunity_details" ||
-    context.currentPageType === "proposal";
 
   return (
     <>
@@ -423,12 +526,20 @@ export function GlobalAiLabHost() {
           </button>
         </div>
 
+        {/* Opportunity pill */}
+        {hasOpportunity && opportunity?.object && (
+          <div className="shrink-0 border-b border-white/5 px-4 py-2">
+            <p className="line-clamp-2 text-xs text-white/50">{opportunity.object}</p>
+          </div>
+        )}
+
         {/* Messages area */}
         <div className="flex-1 overflow-y-auto px-4 py-4">
           {messages.length === 0 ? (
             <EmptyState
               contextLabel={contextLabel}
-              hasContext={hasContext}
+              hasOpportunity={hasOpportunity}
+              pageType={pageType}
               quickActions={quickActions}
               onQuickAction={(action) =>
                 void sendMessage(action.defaultMessage, action.id, action.analysisMode)
@@ -446,7 +557,7 @@ export function GlobalAiLabHost() {
           )}
         </div>
 
-        {/* Quick actions — shown below messages when conversation started */}
+        {/* Quick actions — compact strip after first message */}
         {messages.length > 0 && !isLoading && (
           <div className="shrink-0 border-t border-white/10 px-4 py-3">
             <div className="flex flex-wrap gap-2">
@@ -477,7 +588,11 @@ export function GlobalAiLabHost() {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Pergunte sobre esta licitação..."
+              placeholder={
+                hasOpportunity
+                  ? "Pergunte sobre esta licitação..."
+                  : "Pergunte sobre licitações..."
+              }
               rows={1}
               className="flex-1 resize-none bg-transparent text-sm text-white placeholder:text-white/30 focus:outline-none"
               style={{ maxHeight: 120 }}
@@ -502,7 +617,7 @@ export function GlobalAiLabHost() {
           </p>
         </div>
 
-        {/* Footer link to full workspace */}
+        {/* Footer */}
         <div className="shrink-0 border-t border-white/10 px-4 py-3">
           <Link
             href={"/analyses" as Route}
@@ -524,15 +639,19 @@ export function GlobalAiLabHost() {
 
 function EmptyState({
   contextLabel,
-  hasContext,
+  hasOpportunity,
+  pageType,
   quickActions,
   onQuickAction,
 }: {
   contextLabel: string;
-  hasContext: boolean;
+  hasOpportunity: boolean;
+  pageType: AiLabPageType;
   quickActions: AiLabQuickAction[];
   onQuickAction: (action: AiLabQuickAction) => void;
 }) {
+  const noContextPages = new Set<AiLabPageType>(["dashboard", "generic"]);
+
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-xl border border-white/5 bg-white/[0.03] px-4 py-4">
@@ -540,11 +659,17 @@ function EmptyState({
           Contexto atual
         </p>
         <p className="text-sm text-white/70">{contextLabel}</p>
-        {!hasContext && (
+        {!hasOpportunity && noContextPages.has(pageType) && (
           <p className="mt-2 text-xs text-white/30">
             Abra uma licitação para análise detalhada.
           </p>
         )}
+        {!hasOpportunity &&
+          (pageType === "opportunity_details" || pageType === "proposal") && (
+            <p className="mt-2 text-xs text-amber-400/70">
+              Aguardando carregamento da licitação...
+            </p>
+          )}
       </div>
 
       <div>

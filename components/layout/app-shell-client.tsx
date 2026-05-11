@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { AiLabContextProvider } from "@/contexts/ai-lab-context";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
@@ -225,6 +226,7 @@ export function AppShellClient({
     !isMobileViewport && (sidebarCollapsed || isCompactDesktopViewport);
 
   return (
+    <AiLabContextProvider>
     <div className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
         <AppSidebar
@@ -269,5 +271,6 @@ export function AppShellClient({
         </div>
       </div>
     </div>
+    </AiLabContextProvider>
   );
 }
