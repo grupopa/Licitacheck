@@ -102,17 +102,7 @@ export function NotificationPopupHost() {
     [dismissedIds, items]
   );
 
-  const markAsRead = useCallback(async (notificationId: string) => {
-    await fetch(`/api/notifications/${notificationId}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        read: true
-      })
-    }).catch(() => undefined);
-
+  const markAsRead = useCallback((notificationId: string) => {
     setItems((current) =>
       current.map((item) =>
         item.id === notificationId
@@ -123,16 +113,30 @@ export function NotificationPopupHost() {
           : item
       )
     );
-    window.dispatchEvent(new Event(notificationsUpdatedEvent));
+
+    void fetch(`/api/notifications/${notificationId}`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        read: true
+      })
+    })
+      .catch(() => undefined)
+      .then(() => {
+        window.dispatchEvent(new Event(notificationsUpdatedEvent));
+      });
   }, []);
 
-  const dismissPopup = useCallback((notificationId: string) => {
+  const dismissReadyPopupBatch = useCallback((notificationId: string) => {
     setDismissedIds((current) => {
-      const next = current.includes(notificationId) ? current : [...current, notificationId];
-      window.localStorage.setItem(dismissedPopupStorageKey, JSON.stringify(next.slice(-80)));
+      const popupIds = items.filter(isAnalysisReadyPopup).map((item) => item.id);
+      const next = Array.from(new Set([...current, notificationId, ...popupIds])).slice(-80);
+      window.localStorage.setItem(dismissedPopupStorageKey, JSON.stringify(next));
       return next;
     });
-  }, []);
+  }, [items]);
 
   useEffect(() => {
     const currentPath = normalizeNotificationPath(pathname);
@@ -179,14 +183,24 @@ export function NotificationPopupHost() {
       });
   }, [items, pathname]);
 
-  async function handleOpen(item: UserNotificationItem) {
+  useEffect(() => {
+    if (!activePopup?.linkUrl) {
+      return;
+    }
+
+    router.prefetch(activePopup.linkUrl as Route);
+  }, [activePopup?.linkUrl, router]);
+
+  function handleOpen(item: UserNotificationItem) {
     if (!item.linkUrl || isOpening) {
       return;
     }
 
     setIsOpening(true);
-    await markAsRead(item.id);
+    dismissReadyPopupBatch(item.id);
+    markAsRead(item.id);
     router.push(item.linkUrl as Route);
+    window.setTimeout(() => setIsOpening(false), 1000);
   }
 
   if (!activePopup) {
@@ -194,9 +208,9 @@ export function NotificationPopupHost() {
   }
 
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-slate-950/45 p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-white shadow-2xl">
-        <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-white">
+    <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-md print:hidden">
+      <div className="overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-white shadow-2xl">
+        <div className="bg-[#1D4ED8] px-5 py-4 text-white">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">
             Analise concluida
           </p>
@@ -215,7 +229,7 @@ export function NotificationPopupHost() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => dismissPopup(activePopup.id)}
+              onClick={() => dismissReadyPopupBatch(activePopup.id)}
             >
               Agora nao
             </Button>
