@@ -78,6 +78,12 @@ jobs:
             exit 1
           fi
 
+          FAILED=$(jq -r '.result.failed // 0' /tmp/response.json)
+          if [[ "$FAILED" -gt 0 ]]; then
+            echo "A API processou a rotina, mas $FAILED digest(s) falharam no provedor de e-mail."
+            exit 1
+          fi
+
           echo "Digest semanal enviado com sucesso."
 
       - name: Notificar resultado

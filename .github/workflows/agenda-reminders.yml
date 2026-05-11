@@ -73,3 +73,9 @@ jobs:
             echo "Falha ao enviar lembretes. Status: $HTTP_STATUS"
             exit 1
           fi
+
+          FAILED=$(jq -r '.result.failed // 0' /tmp/response.json)
+          if [[ "$FAILED" -gt 0 ]]; then
+            echo "A API processou a rotina, mas $FAILED lembrete(s) falharam no provedor de e-mail."
+            exit 1
+          fi
