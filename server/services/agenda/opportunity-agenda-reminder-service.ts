@@ -126,31 +126,65 @@ export async function dispatchAgendaReminders(input?: {
           text: email.text
         });
 
-        await prisma.opportunityAgendaReminderLog.createMany({
-          data: userItems.map((item) => ({
-            userId: item.userId,
-            agendaItemId: item.id,
-            reminderKey,
-            recipientEmail,
-            status: "SENT",
-            sentAt: new Date()
-          })),
-          skipDuplicates: true
-        });
+        const sentAt = new Date();
+        await prisma.$transaction(
+          userItems.map((item) =>
+            prisma.opportunityAgendaReminderLog.upsert({
+              where: {
+                userId_agendaItemId_reminderKey: {
+                  userId: item.userId,
+                  agendaItemId: item.id,
+                  reminderKey
+                }
+              },
+              create: {
+                userId: item.userId,
+                agendaItemId: item.id,
+                reminderKey,
+                recipientEmail,
+                status: "SENT",
+                sentAt
+              },
+              update: {
+                recipientEmail,
+                status: "SENT",
+                sentAt,
+                failureReason: null
+              }
+            })
+          )
+        );
         sent += userItems.length;
       } catch (error) {
         failed += userItems.length;
-        await prisma.opportunityAgendaReminderLog.createMany({
-          data: userItems.map((item) => ({
-            userId: item.userId,
-            agendaItemId: item.id,
-            reminderKey,
-            recipientEmail,
-            status: "FAILED",
-            failureReason: error instanceof Error ? error.message.slice(0, 500) : "Falha desconhecida"
-          })),
-          skipDuplicates: true
-        });
+        const failureReason = error instanceof Error ? error.message.slice(0, 500) : "Falha desconhecida";
+        await prisma.$transaction(
+          userItems.map((item) =>
+            prisma.opportunityAgendaReminderLog.upsert({
+              where: {
+                userId_agendaItemId_reminderKey: {
+                  userId: item.userId,
+                  agendaItemId: item.id,
+                  reminderKey
+                }
+              },
+              create: {
+                userId: item.userId,
+                agendaItemId: item.id,
+                reminderKey,
+                recipientEmail,
+                status: "FAILED",
+                failureReason
+              },
+              update: {
+                recipientEmail,
+                status: "FAILED",
+                sentAt: null,
+                failureReason
+              }
+            })
+          )
+        );
       }
     } else {
       sent += userItems.length;
