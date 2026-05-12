@@ -185,7 +185,7 @@ export function MonitoringCommandCenter() {
       <WorkspaceHeader
         eyebrow="Monitoramento"
         title="Central de Monitoramento"
-        description="Centralize as mensagens capturadas pelo LicitaCheck Monitor e acompanhe alertas importantes das suas licitacoes."
+        description="Centralize as mensagens capturadas pelo LicitaCheck Monitor e acompanhe alertas relevantes das suas licitações."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => loadOverview(true)} disabled={refreshing}>
@@ -224,19 +224,19 @@ export function MonitoringCommandCenter() {
           icon={isOnline ? <Wifi className="h-4 w-4 text-green-600" /> : <WifiOff className="h-4 w-4 text-muted-foreground" />}
           label="Monitor local"
           value={isOnline ? "Online" : "Offline"}
-          hint={monitor?.lastSeenAt ? `Ultima comunicacao: ${formatRelativeTime(monitor.lastSeenAt)}` : "Nenhum dispositivo conectado"}
+          hint={monitor?.lastSeenAt ? `Última comunicação: ${formatRelativeTime(monitor.lastSeenAt)}` : "Nenhum dispositivo conectado"}
           tone={isOnline ? "success" : "neutral"}
         />
         <MetricCard
           icon={<MessageSquare className="h-4 w-4 text-primary" />}
-          label="Atualizacoes recebidas"
+          label="Atualizações recebidas"
           value={String(metrics?.totalMessages ?? 0)}
-          hint="Total de mensagens coletadas"
+          hint="Total de mensagens coletadas pelo monitor"
           tone="neutral"
         />
         <MetricCard
           icon={<Mail className="h-4 w-4 text-amber-600" />}
-          label="Nao lidas"
+          label="Não lidas"
           value={String(metrics?.unreadMessages ?? 0)}
           hint="Mensagens aguardando leitura"
           tone={metrics?.unreadMessages ? "warning" : "neutral"}
@@ -265,7 +265,7 @@ export function MonitoringCommandCenter() {
                 Fontes monitoradas
               </CardTitle>
               <CardDescription>
-                Portais de licitacao conectados ao monitoramento.
+                Portais de licitação conectados ao monitoramento.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -363,10 +363,10 @@ function MonitorLocalCard({
             </div>
             <div>
               <h3 className="text-sm font-semibold text-foreground">
-                Monitor local nao configurado
+                Monitor local não configurado
               </h3>
               <p className="mt-1 text-sm text-muted-foreground">
-                Instale o LicitaCheck Monitor no seu computador para capturar mensagens do Compras.gov automaticamente.
+              Instale o LicitaCheck Monitor no seu computador para capturar mensagens do Compras.gov automaticamente.
               </p>
               <Button size="sm" className="mt-3" asChild>
                 <Link href="/monitoring/download">
@@ -410,8 +410,8 @@ function MonitorLocalCard({
               {isOnline
                 ? `Conectado — ${monitor.currentPhase || "monitorando"}`
                 : monitor.lastSeenAt
-                  ? `Ultima comunicacao: ${formatRelativeTime(monitor.lastSeenAt)}`
-                  : "Sem comunicacao recente"}
+                  ? `Última comunicação: ${formatRelativeTime(monitor.lastSeenAt)}`
+                  : "Sem comunicação recente"}
             </p>
           </div>
           <Button variant="outline" size="sm" asChild>
@@ -432,9 +432,9 @@ function SourceCard({ source }: { source: Source }) {
     connected: { label: "Conectado", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
     active: { label: "Ativo", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
     offline: { label: "Monitor offline", className: "bg-muted text-muted-foreground" },
-    not_configured: { label: "Nao configurado", className: "bg-muted text-muted-foreground" },
+    not_configured: { label: "Não configurado", className: "bg-muted text-muted-foreground" },
     empty: { label: "Sem links", className: "bg-muted text-muted-foreground" },
-    needs_user_action: { label: "Acao necessaria", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" },
+    needs_user_action: { label: "Ação necessária", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" },
     error: { label: "Erro", className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" },
   };
 
@@ -475,9 +475,9 @@ function formatRelativeTime(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const minutes = Math.floor(diff / 60_000);
   if (minutes < 1) return "agora";
-  if (minutes < 60) return `${minutes}min atras`;
+  if (minutes < 60) return `${minutes}min atrás`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h atras`;
+  if (hours < 24) return `${hours}h atrás`;
   const days = Math.floor(hours / 24);
-  return `${days}d atras`;
+  return `${days}d atrás`;
 }
