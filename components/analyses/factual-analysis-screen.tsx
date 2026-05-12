@@ -20,7 +20,7 @@ import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report
 import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
-import type { AnalysisDetailView } from "@/types/view-models";
+import type { AnalysisDetailView, DealBreakerFlagView, GoNoGoScoreView } from "@/types/view-models";
 
 type ParsedFieldView = {
   normalizedValue?: string | number | null;
@@ -604,6 +604,141 @@ function formatSourceBadgeLabel({
   return "Análise preliminar";
 }
 
+const DEAL_BREAKER_RISK_STYLE = {
+  IMPEDITIVO: {
+    badge: "bg-red-900/60 text-red-300 border border-red-700/50",
+    icon: "✕",
+    label: "IMPEDITIVO"
+  },
+  ATENCAO: {
+    badge: "bg-amber-900/50 text-amber-300 border border-amber-700/40",
+    icon: "⚠",
+    label: "ATENÇÃO"
+  }
+} as const;
+
+const REQUIREMENT_CATEGORY_LABELS: Record<string, string> = {
+  HABILITACAO_JURIDICA: "Jurídica",
+  REGULARIDADE_FISCAL_TRABALHISTA: "Fiscal/Trabalhista",
+  QUALIFICACAO_ECONOMICO_FINANCEIRA: "Econômica",
+  QUALIFICACAO_TECNICA: "Técnica",
+  DECLARACOES: "Declarações",
+  OUTROS: "Outros"
+};
+
+function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
+  const impeditivos = flags.filter((f) => f.risk === "IMPEDITIVO");
+  const atencoes = flags.filter((f) => f.risk === "ATENCAO");
+  const hasBlocker = impeditivos.length > 0;
+
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Pontos de atenção — Habilitação
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-slate-50">
+            {hasBlocker
+              ? `${impeditivos.length} exigência${impeditivos.length > 1 ? "s" : ""} potencialmente impeditiva${impeditivos.length > 1 ? "s" : ""}`
+              : `${atencoes.length} ponto${atencoes.length > 1 ? "s" : ""} de verificação`}
+          </h2>
+        </div>
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-bold ${hasBlocker ? "bg-red-900/60 text-red-300 border border-red-700/50" : "bg-amber-900/40 text-amber-300 border border-amber-700/30"}`}
+        >
+          {hasBlocker ? "RISCO ALTO" : "VERIFICAR"}
+        </span>
+      </div>
+
+      <div className="mt-4 flex flex-col gap-3">
+        {flags.map((flag) => {
+          const style = DEAL_BREAKER_RISK_STYLE[flag.risk];
+          const categoryLabel = REQUIREMENT_CATEGORY_LABELS[flag.category] ?? flag.category;
+
+          return (
+            <div
+              key={flag.requirementId}
+              className="rounded-xl border border-white/5 bg-white/[0.03] p-4"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${style.badge}`}>
+                  {style.icon} {style.label}
+                </span>
+                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+                  {categoryLabel}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-semibold text-slate-200">{flag.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">{flag.reason}</p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+const GO_NO_GO_DIMENSION_LABELS: Record<keyof Omit<GoNoGoScoreView, "total" | "tier">, string> = {
+  objetoAderencia: "Aderência do Objeto",
+  riscoHabilitacao: "Risco de Habilitação",
+  viabilidadePrazo: "Viabilidade de Prazo",
+  competitividade: "Competitividade",
+  saudeContrato: "Saúde Contratual"
+};
+
+const GO_NO_GO_TIER_STYLE = {
+  alto: { badge: "bg-emerald-400/15 text-emerald-300 border-emerald-400/30", bar: "bg-emerald-400" },
+  medio: { badge: "bg-amber-400/15 text-amber-300 border-amber-400/30", bar: "bg-amber-400" },
+  baixo: { badge: "bg-rose-400/15 text-rose-300 border-rose-400/30", bar: "bg-rose-400" }
+};
+
+function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
+  const tierStyle = GO_NO_GO_TIER_STYLE[score.tier];
+  const dimensions = (["objetoAderencia", "riscoHabilitacao", "viabilidadePrazo", "competitividade", "saudeContrato"] as const);
+
+  return (
+    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Score Go/No-Go
+          </p>
+          <h2 className="mt-2 text-lg font-bold text-slate-50">Avaliação multidimensional</h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-3xl font-bold text-slate-50">{score.total}<span className="text-base font-normal text-slate-400">/100</span></span>
+          <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${tierStyle.badge}`}>
+            {score.tier === "alto" ? "Favorável" : score.tier === "medio" ? "Moderado" : "Desfavorável"}
+          </span>
+        </div>
+      </div>
+      <div className="mt-5 flex flex-col gap-3">
+        {dimensions.map((key) => {
+          const dim = score[key];
+          const pct = (dim.score / 20) * 100;
+          const dimTier = dim.score >= 14 ? "alto" : dim.score >= 8 ? "medio" : "baixo";
+          return (
+            <div key={key}>
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-medium text-slate-200">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
+                <span className="text-slate-400">{dim.score}/20</span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1E2D45]">
+                <div
+                  className={`h-full rounded-full ${GO_NO_GO_TIER_STYLE[dimTier].bar}`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+              <p className="mt-1 text-xs text-slate-400">{dim.reason}</p>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function FactualAnalysisScreen({
   analysis,
   documentUnavailableMessage,
@@ -926,6 +1061,14 @@ export function FactualAnalysisScreen({
             ))}
           </ul>
         </section>
+      ) : null}
+
+      {opportunity?.goNoGoScore ? (
+        <GoNoGoScorePanel score={opportunity.goNoGoScore} />
+      ) : null}
+
+      {opportunity?.dealBreakerFlags && opportunity.dealBreakerFlags.length > 0 ? (
+        <DealBreakersPanel flags={opportunity.dealBreakerFlags} />
       ) : null}
 
       <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">

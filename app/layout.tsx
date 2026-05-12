@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
+import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
@@ -62,9 +63,11 @@ export default function RootLayout({
   return (
     <html lang="pt-BR">
       <body className={inter.variable}>
-        <AppShell>{children}</AppShell>
-        <CookieConsentBanner />
-        <Toaster richColors position="bottom-right" />
+        <PostHogProvider>
+          <AppShell>{children}</AppShell>
+          <CookieConsentBanner />
+          <Toaster richColors position="bottom-right" />
+        </PostHogProvider>
       </body>
     </html>
   );

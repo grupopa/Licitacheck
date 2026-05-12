@@ -72,6 +72,7 @@
     "nodemailer": "^8.0.3",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^5.4.296",
+    "posthog-js": "^1.373.1",
     "puppeteer-core": "^24.7.1",
     "puppeteer-extra": "^3.3.6",
     "puppeteer-extra-plugin-stealth": "^2.11.2",

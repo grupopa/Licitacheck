@@ -1,3 +1,4 @@
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 import { getAdminUsageSnapshot } from "@/server/admin/admin-control-query-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
 
@@ -18,29 +19,20 @@ export default async function AdminUsagePage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard label="Usuários totais" value={String(usage.usersTotal)} />
-        <MetricCard label="Ativos (7d)" value={String(usage.usersActive7d)} />
-        <MetricCard label="Novos (7d)" value={String(usage.usersNew7d)} />
-        <MetricCard label="Novos (30d)" value={String(usage.usersNew30d)} />
-        <MetricCard label="Logins (7d)" value={String(usage.logins7d)} />
+        <AdminMetricCard label="Usuários totais" value={String(usage.usersTotal)} />
+        <AdminMetricCard label="Ativos (7d)" value={String(usage.usersActive7d)} />
+        <AdminMetricCard label="Novos (7d)" value={String(usage.usersNew7d)} />
+        <AdminMetricCard label="Novos (30d)" value={String(usage.usersNew30d)} />
+        <AdminMetricCard label="Logins (7d)" value={String(usage.logins7d)} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard label="Análises totais" value={String(usage.analysesTotal)} />
-        <MetricCard label="Análises (30d)" value={String(usage.analyses30d)} />
-        <MetricCard label="Itens monitorados" value={String(usage.monitoringItems)} />
-        <MetricCard label="Robôs ativos" value={String(usage.botsEnabled)} />
-        <MetricCard label="Alertas (30d)" value={String(usage.alerts30d)} />
+        <AdminMetricCard label="Análises totais" value={String(usage.analysesTotal)} />
+        <AdminMetricCard label="Análises (30d)" value={String(usage.analyses30d)} />
+        <AdminMetricCard label="Itens monitorados" value={String(usage.monitoringItems)} />
+        <AdminMetricCard label="Robôs ativos" value={String(usage.botsEnabled)} />
+        <AdminMetricCard label="Alertas (30d)" value={String(usage.alerts30d)} />
       </div>
     </section>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-    </div>
   );
 }

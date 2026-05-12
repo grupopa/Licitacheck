@@ -1,4 +1,5 @@
 import { AdminMonitoringOperationsManager } from "@/components/admin/admin-monitoring-operations-manager";
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 import {
   getAdminMonitoringSnapshot,
   listAdminMonitoringItems
@@ -46,22 +47,13 @@ export default async function AdminMonitoringPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Conexões" value={String(monitoring.connections)} />
-        <MetricCard label="Itens monitorados" value={String(monitoring.items)} />
-        <MetricCard label="Eventos (7d)" value={String(monitoring.events7d)} />
-        <MetricCard label="Falhas envio (7d)" value={String(monitoring.failedDeliveries7d)} />
+        <AdminMetricCard label="Conexões" value={String(monitoring.connections)} />
+        <AdminMetricCard label="Itens monitorados" value={String(monitoring.items)} />
+        <AdminMetricCard label="Eventos (7d)" value={String(monitoring.events7d)} />
+        <AdminMetricCard label="Falhas envio (7d)" value={String(monitoring.failedDeliveries7d)} />
       </div>
 
       <AdminMonitoringOperationsManager initialItems={initialItems} />
     </section>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-    </div>
   );
 }

@@ -7,7 +7,6 @@ import {
   ArrowRight,
   Bot,
   Calendar,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -17,7 +16,6 @@ import {
   Kanban,
   LayoutGrid,
   ShieldAlert,
-  Sparkles,
   Target,
   Timer,
 } from "lucide-react";

@@ -1,6 +1,7 @@
 import { prisma } from "@/server/db";
 import { normalizeSearchText } from "@/lib/text";
 import { logger } from "@/server/logging/logger";
+import { generateChunkEmbeddings } from "@/server/services/embeddings/chunk-embedding-pipeline";
 
 const DEFAULT_CHUNK_SIZE = 1000;
 const DEFAULT_CHUNK_OVERLAP = 160;
@@ -148,6 +149,11 @@ export async function upsertDocumentChunks(input: {
       tokenCount: chunk.tokenCount
     }))
   });
+
+  void generateChunkEmbeddings({
+    analysisId: input.analysisId,
+    uploadedDocumentId: input.uploadedDocumentId
+  }).catch(() => undefined);
 
   chunkLogger.info("Indexed document chunks for chat retrieval.", {
     analysisId: input.analysisId,

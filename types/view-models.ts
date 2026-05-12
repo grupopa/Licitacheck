@@ -213,6 +213,29 @@ export type OpportunityFindingView = {
   legalBasis: string;
 };
 
+export type DealBreakerFlagView = {
+  requirementId: string;
+  title: string;
+  category: string;
+  risk: "IMPEDITIVO" | "ATENCAO";
+  reason: string;
+};
+
+export type GoNoGoDimensionView = {
+  score: number;
+  reason: string;
+};
+
+export type GoNoGoScoreView = {
+  total: number;
+  tier: "alto" | "medio" | "baixo";
+  objetoAderencia: GoNoGoDimensionView;
+  riscoHabilitacao: GoNoGoDimensionView;
+  viabilidadePrazo: GoNoGoDimensionView;
+  competitividade: GoNoGoDimensionView;
+  saudeContrato: GoNoGoDimensionView;
+};
+
 export type OpportunityAssessmentView = {
   procurementObject: string | null;
   procurementContext: string | null;
@@ -232,6 +255,8 @@ export type OpportunityAssessmentView = {
   strategyActions: string[];
   requiredDocumentHighlights: string[];
   technicalQualificationNote: string | null;
+  goNoGoScore: GoNoGoScoreView | null;
+  dealBreakerFlags: DealBreakerFlagView[];
 };
 
 export type AnalysisDetailView = {

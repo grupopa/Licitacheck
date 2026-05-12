@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 
 type IntegrationSnapshot = {
   billingProvider: "asaas" | "stripe";
@@ -321,37 +322,25 @@ export function AdminIntegrationsOperationsManager({
   return (
     <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard label="Billing provider" value={snapshot.billingProvider === "asaas" ? "Asaas" : "Stripe"} />
-        <MetricCard label="Asaas" value={snapshot.asaasConfigured ? "OK" : "Pendente"} />
-        <MetricCard label="Stripe" value={snapshot.stripeEnabled && snapshot.stripeKeyConfigured ? "OK" : "Opcional"} />
-        <MetricCard label="Monitoramento V2" value={snapshot.monitoringEnabled ? "Ativo" : "Inativo"} />
-        <MetricCard label="Falhas webhook" value={`${snapshot.failedWebhooks}/${snapshot.webhooks}`} />
+        <AdminMetricCard label="Billing provider" value={snapshot.billingProvider === "asaas" ? "Asaas" : "Stripe"} />
+        <AdminMetricCard label="Asaas" value={snapshot.asaasConfigured ? "OK" : "Pendente"} />
+        <AdminMetricCard label="Stripe" value={snapshot.stripeEnabled && snapshot.stripeKeyConfigured ? "OK" : "Opcional"} />
+        <AdminMetricCard label="Monitoramento V2" value={snapshot.monitoringEnabled ? "Ativo" : "Inativo"} />
+        <AdminMetricCard label="Falhas webhook" value={`${snapshot.failedWebhooks}/${snapshot.webhooks}`} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Groq" value={snapshot.groqConfigured ? "Configurado" : "Sem chave"} />
-        <MetricCard label="Gemini" value={snapshot.geminiConfigured ? "Configurado" : "Sem chave"} />
-        <MetricCard
-          label="OpenRouter/OpenAI"
-          value={snapshot.openaiConfigured ? "Configurado" : "Sem chave"}
-        />
-        <MetricCard label="Ollama" value={snapshot.ollamaConfigured ? "Configurado" : "Sem URL"} />
+        <AdminMetricCard label="Groq" value={snapshot.groqConfigured ? "Configurado" : "Sem chave"} />
+        <AdminMetricCard label="Gemini" value={snapshot.geminiConfigured ? "Configurado" : "Sem chave"} />
+        <AdminMetricCard label="OpenRouter/OpenAI" value={snapshot.openaiConfigured ? "Configurado" : "Sem chave"} />
+        <AdminMetricCard label="Ollama" value={snapshot.ollamaConfigured ? "Configurado" : "Sem URL"} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Indice ComprasGov" value={String(snapshot.radarIndexTotalRows)} />
-        <MetricCard
-          label="Captura 24h"
-          value={String(snapshot.radarIndexCaptured24h)}
-        />
-        <MetricCard
-          label="Cobertura normalizacao"
-          value={`${snapshot.radarIndexNormalizationCoveragePercent.toFixed(1)}%`}
-        />
-        <MetricCard
-          label="Rows normalizadas"
-          value={String(snapshot.radarIndexNormalizationCoverage)}
-        />
+        <AdminMetricCard label="Indice ComprasGov" value={String(snapshot.radarIndexTotalRows)} />
+        <AdminMetricCard label="Captura 24h" value={String(snapshot.radarIndexCaptured24h)} />
+        <AdminMetricCard label="Cobertura normalizacao" value={`${snapshot.radarIndexNormalizationCoveragePercent.toFixed(1)}%`} />
+        <AdminMetricCard label="Rows normalizadas" value={String(snapshot.radarIndexNormalizationCoverage)} />
       </div>
 
       <div className="admin-panel">
@@ -496,11 +485,3 @@ export function AdminIntegrationsOperationsManager({
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-    </div>
-  );
-}

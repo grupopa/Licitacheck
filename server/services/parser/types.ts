@@ -1,3 +1,5 @@
+import type { BusinessIntelligenceResult } from "@/server/services/business-intelligence/types";
+
 export type DocumentExtractionProviderName =
   | "pdf-parse-text"
   | "pdfjs"
@@ -145,7 +147,7 @@ export type ParsedDocument = {
   extractionJson?: unknown;
   markdownReport?: string;
   uiSummary?: unknown;
-  businessIntelligence?: unknown;
+  businessIntelligence?: BusinessIntelligenceResult;
   commercialUiSummary?: unknown;
   structure: TextDocumentStructure;
 };

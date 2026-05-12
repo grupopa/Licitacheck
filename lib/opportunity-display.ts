@@ -6,57 +6,13 @@
 
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 
-// ─── Executive status ───────────────────────────────────────────────────────
-
 export type ExecutiveStatusValue =
   | "PRIORIZAR"
   | "ENTRAR_COM_CAUTELA"
   | "NAO_PRIORIZAR"
   | null;
 
-export type DecisionTone = "success" | "warning" | "danger" | "neutral";
-
-type ExecutiveStatusDisplay = {
-  label: string;
-  description: string;
-  tone: DecisionTone;
-  colorClass: string;
-};
-
-export function resolveExecutiveStatus(
-  status: ExecutiveStatusValue
-): ExecutiveStatusDisplay {
-  if (status === "PRIORIZAR") {
-    return {
-      label: "Priorizar participação",
-      description: "Cenário favorável para seguir com estratégia comercial e habilitação.",
-      tone: "success",
-      colorClass: "border-[#A7F3D0] bg-[#D1FAE5] text-[#166534]"
-    };
-  }
-  if (status === "ENTRAR_COM_CAUTELA") {
-    return {
-      label: "Descartar",
-      description: "Registro legado convertido para decisão v2: reprocessar para nova leitura.",
-      tone: "danger",
-      colorClass: "border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]"
-    };
-  }
-  if (status === "NAO_PRIORIZAR") {
-    return {
-      label: "Não priorizar no momento",
-      description: "Risco atual elevado para mobilizar time e preço com segurança.",
-      tone: "danger",
-      colorClass: "border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]"
-    };
-  }
-  return {
-    label: "Aguardando consolidação",
-    description: "Ainda sem sinal executivo consolidado pela análise.",
-    tone: "neutral",
-    colorClass: "border-[#E5E7EB] bg-[#F5F7FA] text-[#475467]"
-  };
-}
+type DecisionTone = "success" | "warning" | "danger" | "neutral";
 
 // ─── Decision label (score + executiveStatus → semantic pt-BR label) ─────────
 
@@ -91,29 +47,6 @@ export function resolveDecisionLabel(
   if (score >= 60) return { label: "Boa licitacao", tone: "success" };
   if (score >= 45) return { label: "Não priorizar", tone: "danger" };
   return { label: "Não priorizar", tone: "danger" };
-}
-
-// ─── Competition level ───────────────────────────────────────────────────────
-
-export function resolveCompetitionLevelLabel(
-  level: "LOW" | "MEDIUM" | "HIGH" | "MANUAL_REVIEW" | null | undefined
-): string {
-  if (level === "LOW") return "Baixa";
-  if (level === "MEDIUM") return "Média";
-  if (level === "HIGH") return "Alta";
-  if (level === "MANUAL_REVIEW") return "Revisão manual";
-  return "Não informado";
-}
-
-// ─── Risk level normalizer ───────────────────────────────────────────────────
-
-export function normalizeRiskLevel(
-  value: "LOW" | "MEDIUM" | "HIGH" | string | null | undefined
-): "LOW" | "MEDIUM" | "HIGH" | "NEUTRAL" {
-  if (value === "LOW") return "LOW";
-  if (value === "HIGH") return "HIGH";
-  if (value === "MEDIUM") return "MEDIUM";
-  return "NEUTRAL";
 }
 
 // ─── Header title composer ───────────────────────────────────────────────────

@@ -6,6 +6,8 @@ import {
 import type { AnalysisDetail } from "@/types/domain";
 import type {
   AnalysisDetailView,
+  DealBreakerFlagView,
+  GoNoGoScoreView,
   OpportunityAssessmentView,
   OpportunityFindingView,
   OpportunityItemView,
@@ -15,6 +17,48 @@ import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
 } from "@/src/lib/bidding/resolve-public-bidding-identity";
+
+function readGoNoGoScore(value: unknown): GoNoGoScoreView | null {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const raw = value as Record<string, unknown>;
+  const readDim = (key: string) => {
+    const dim = raw[key];
+    if (!dim || typeof dim !== "object") {
+      return null;
+    }
+
+    const d = dim as Record<string, unknown>;
+    return typeof d.score === "number" && typeof d.reason === "string"
+      ? { score: d.score, reason: d.reason }
+      : null;
+  };
+
+  const total = typeof raw.total === "number" ? raw.total : null;
+  const tier =
+    raw.tier === "alto" || raw.tier === "medio" || raw.tier === "baixo" ? raw.tier : null;
+  const objetoAderencia = readDim("objetoAderencia");
+  const riscoHabilitacao = readDim("riscoHabilitacao");
+  const viabilidadePrazo = readDim("viabilidadePrazo");
+  const competitividade = readDim("competitividade");
+  const saudeContrato = readDim("saudeContrato");
+
+  if (
+    total === null ||
+    tier === null ||
+    !objetoAderencia ||
+    !riscoHabilitacao ||
+    !viabilidadePrazo ||
+    !competitividade ||
+    !saudeContrato
+  ) {
+    return null;
+  }
+
+  return { total, tier, objetoAderencia, riscoHabilitacao, viabilidadePrazo, competitividade, saudeContrato };
+}
 
 function readStringArray(value: unknown) {
   return Array.isArray(value)
@@ -197,6 +241,29 @@ function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
     });
 }
 
+function readDealBreakerFlags(value: unknown): DealBreakerFlagView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+      const risk: DealBreakerFlagView["risk"] =
+        record.risk === "IMPEDITIVO" ? "IMPEDITIVO" : "ATENCAO";
+
+      return {
+        requirementId: typeof record.requirementId === "string" ? record.requirementId : "",
+        title: typeof record.title === "string" ? record.title : "Requisito não estruturado",
+        category: typeof record.category === "string" ? record.category : "OUTROS",
+        risk,
+        reason: typeof record.reason === "string" ? record.reason : ""
+      };
+    })
+    .filter((item) => item.requirementId.length > 0);
+}
+
 function isInternalAnalysisMarker(value: string) {
   const normalized = value.trim().toLowerCase();
   return (
@@ -244,7 +311,9 @@ function readOpportunityAssessment(detail: AnalysisDetail): OpportunityAssessmen
     impugnationPoints: readOpportunityFindings(assessment.impugnationPoints),
     strategyActions: readPublicStringArray(assessment.strategyActions),
     requiredDocumentHighlights: readStringArray(assessment.requiredDocumentHighlights),
-    technicalQualificationNote: assessment.technicalQualificationNote
+    technicalQualificationNote: assessment.technicalQualificationNote,
+    goNoGoScore: readGoNoGoScore(assessment.goNoGoScore),
+    dealBreakerFlags: readDealBreakerFlags(assessment.dealBreakerFlags)
   };
 }
 

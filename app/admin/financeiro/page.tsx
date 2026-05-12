@@ -1,4 +1,5 @@
 import { AdminFinanceOperationsManager } from "@/components/admin/admin-finance-operations-manager";
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL } from "@/lib/format";
 import { getAdminBillingOverview } from "@/server/admin/admin-service";
 import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
@@ -41,23 +42,14 @@ export default async function AdminFinanceiroPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <MetricCard label={`Receita ${billing.monthLabel}`} value={formatCurrencyBRL(billing.receivedCentsInMonth)} />
-        <MetricCard label="Aprovadas" value={String(billing.approvedTransactionsInMonth)} />
-        <MetricCard label="Pendentes" value={String(billing.pendingTransactionsInMonth)} />
-        <MetricCard label="Compradores" value={String(billing.buyersInMonth)} />
-        <MetricCard label="Taxa aprovação" value={`${billing.approvalRatePercent.toFixed(2)}%`} />
+        <AdminMetricCard label={`Receita ${billing.monthLabel}`} value={formatCurrencyBRL(billing.receivedCentsInMonth)} />
+        <AdminMetricCard label="Aprovadas" value={String(billing.approvedTransactionsInMonth)} />
+        <AdminMetricCard label="Pendentes" value={String(billing.pendingTransactionsInMonth)} />
+        <AdminMetricCard label="Compradores" value={String(billing.buyersInMonth)} />
+        <AdminMetricCard label="Taxa aprovação" value={`${billing.approvalRatePercent.toFixed(2)}%`} />
       </div>
 
       <AdminFinanceOperationsManager initialRows={initialRows} />
     </section>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-    </div>
   );
 }

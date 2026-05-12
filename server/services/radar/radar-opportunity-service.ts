@@ -69,6 +69,7 @@ import {
   type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
+import { generateRadarEmbeddingsBatch } from "@/server/services/embeddings/radar-embedding-pipeline";
 
 const radarLogger = logger.child({
   scope: "radar-opportunity-service"
@@ -1375,6 +1376,16 @@ async function upsertRadarOpportunityIndexBatch(
         });
       })
     );
+
+    void generateRadarEmbeddingsBatch(
+      chunk.map((item) => ({
+        numeroControlePncp: item.numeroControlePNCP.trim(),
+        objetoCompra: item.objetoCompra ?? null,
+        agency: item.orgaoEntidade?.razaoSocial ?? item.unidadeOrgao?.nomeUnidade ?? null,
+        modalidadeNome: item.modalidadeNome ?? null,
+        uf: item.unidadeOrgao?.ufSigla ?? null
+      }))
+    ).catch(() => undefined);
   }
 }
 

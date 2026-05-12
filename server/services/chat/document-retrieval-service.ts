@@ -2,6 +2,7 @@ import { prisma } from "@/server/db";
 import { extractMeaningfulTokens, normalizeSearchText } from "@/lib/text";
 import { logger } from "@/server/logging/logger";
 import { sanitizeChatDocumentName } from "@/server/services/chat/chat-security";
+import { vectorSearchDocumentChunks } from "@/server/services/embeddings/chunk-embedding-pipeline";
 
 const defaultStopwords = new Set([
   "que",
@@ -85,6 +86,53 @@ export async function retrieveRelevantDocumentChunks(input: {
 }) {
   const startedAt = Date.now();
   const limit = Math.min(Math.max(input.limit ?? 8, 2), 16);
+
+  // Try vector search first; fall back to keyword if pgvector is unavailable or returns nothing.
+  const vectorChunks = await vectorSearchDocumentChunks({
+    analysisId: input.analysisId,
+    query: input.question,
+    limit
+  });
+
+  if (vectorChunks.length > 0) {
+    const chunkIds = vectorChunks.map((c) => c.id);
+    const docs = await prisma.uploadedDocument.findMany({
+      where: { id: { in: vectorChunks.map((c) => c.uploadedDocumentId) } },
+      select: { id: true, originalName: true, bucket: true }
+    });
+    const docById = new Map(docs.map((d) => [d.id, d]));
+
+    const ranked: RetrievedChunk[] = vectorChunks
+      .map((chunk) => {
+        const doc = docById.get(chunk.uploadedDocumentId);
+        if (!doc) {
+          return null;
+        }
+
+        return {
+          id: chunk.id,
+          uploadedDocumentId: chunk.uploadedDocumentId,
+          documentName: sanitizeChatDocumentName(doc.originalName),
+          documentBucket: doc.bucket,
+          chunkIndex: chunk.chunkIndex,
+          content: chunk.content,
+          score: Number(chunk.similarity.toFixed(4))
+        };
+      })
+      .filter((item): item is RetrievedChunk => item !== null);
+
+    retrievalLogger.info("Retrieved vector-ranked chat document chunks.", {
+      analysisId: input.analysisId,
+      returnedChunks: ranked.length,
+      strategy: "vector",
+      durationMs: Date.now() - startedAt
+    });
+
+    void chunkIds; // consumed above
+    return ranked;
+  }
+
+  // Keyword fallback
   const tokens = extractMeaningfulTokens(input.question, defaultStopwords, 3).slice(0, 10);
   const rows = await prisma.documentChunk.findMany({
     where: {
@@ -147,11 +195,12 @@ export async function retrieveRelevantDocumentChunks(input: {
       score: item.score
     }));
 
-  retrievalLogger.info("Retrieved ranked chat document chunks.", {
+  retrievalLogger.info("Retrieved keyword-ranked chat document chunks.", {
     analysisId: input.analysisId,
     tokens: tokens.length,
     rowsScanned: rows.length,
     returnedChunks: ranked.length,
+    strategy: "keyword",
     durationMs: Date.now() - startedAt
   });
 

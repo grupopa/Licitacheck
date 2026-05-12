@@ -3,6 +3,7 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import type { OperationalCapacity, UserCommercialProfile } from "@/server/services/business-intelligence/types";
+import { generateProfileEmbedding } from "@/server/services/embeddings/profile-embedding-pipeline";
 import { fetchJson, isHttpProviderError } from "@/server/providers/shared/http-client";
 
 const businessProfileLogger = logger.child({
@@ -261,6 +262,8 @@ export async function syncUserBusinessProfile(input: {
       lastCnpjSyncAt: new Date()
     }
   });
+
+  void generateProfileEmbedding(input.userId).catch(() => undefined);
 
   return {
     ...snapshot,

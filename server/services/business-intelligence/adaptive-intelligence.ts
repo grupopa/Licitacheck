@@ -187,6 +187,25 @@ function estimateFromHistory(input: {
   };
 }
 
+/**
+ * Computes a feedback-based score delta for a given object/agency pair.
+ * Returns a value in [-0.18, 0.18] representing a fractional adjustment
+ * (multiply by 100 to apply to a 0–100 GoNoGo score).
+ */
+export function computeFeedbackScoreDelta(input: {
+  feedbackHistory: TenderDecisionFeedback[];
+  objectSummary: string;
+  agency: string | null;
+}): number {
+  const objectTokens = tokenize(input.objectSummary);
+  const learning = buildFeedbackLearning({
+    feedbackHistory: input.feedbackHistory,
+    objectTokens,
+    agency: input.agency
+  });
+  return learning.scoreDelta;
+}
+
 export function buildAdaptiveIntelligence(input: AdaptiveInput): AdaptiveIntelligenceResult {
   const profile = input.userProfile ?? null;
   const history = input.history ?? [];
