@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 import {
   Table,
   TableBody,
@@ -236,12 +237,12 @@ export function AdminUsersControlConsole({
   return (
     <div className="admin-page">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-        <MetricCard label="Usuários" value={String(summary.total)} />
-        <MetricCard label="Bloqueados" value={String(summary.blocked)} />
-        <MetricCard label="Sessão ativa" value={String(summary.active)} />
-        <MetricCard label="Admins" value={String(summary.admins)} />
-        <MetricCard label="Clientes" value={String(summary.customers)} />
-        <MetricCard label="Trial" value={String(summary.withTrial)} />
+        <AdminMetricCard label="Usuários" value={String(summary.total)} />
+        <AdminMetricCard label="Bloqueados" value={String(summary.blocked)} />
+        <AdminMetricCard label="Sessão ativa" value={String(summary.active)} />
+        <AdminMetricCard label="Admins" value={String(summary.admins)} />
+        <AdminMetricCard label="Clientes" value={String(summary.customers)} />
+        <AdminMetricCard label="Trial" value={String(summary.withTrial)} />
       </div>
 
       <div className="admin-panel">
@@ -434,11 +435,3 @@ export function AdminUsersControlConsole({
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
-    </div>
-  );
-}

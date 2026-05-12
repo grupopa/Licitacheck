@@ -149,11 +149,27 @@ export type DecisionExplanation = {
   nextBestAction: string;
 };
 
+export type GoNoGoDimension = {
+  score: number;
+  reason: string;
+};
+
+export type GoNoGoScore = {
+  total: number;
+  tier: "alto" | "medio" | "baixo";
+  objetoAderencia: GoNoGoDimension;
+  riscoHabilitacao: GoNoGoDimension;
+  viabilidadePrazo: GoNoGoDimension;
+  competitividade: GoNoGoDimension;
+  saudeContrato: GoNoGoDimension;
+};
+
 export type BusinessIntelligenceResult = {
   alerts: CommercialAlert[];
   decision: CommercialDecision;
   decisionExplanation: DecisionExplanation;
   globalScore: GlobalTenderScore;
+  goNoGo: GoNoGoScore;
   uiSummary: CommercialUiSummary;
   adaptiveIntelligence: AdaptiveIntelligenceResult;
   ragValidation: {

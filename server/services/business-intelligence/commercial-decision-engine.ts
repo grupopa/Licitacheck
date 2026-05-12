@@ -11,6 +11,7 @@ import type {
   CompetitionEstimate,
   DecisionExplanation,
   GlobalTenderScore,
+  GoNoGoScore,
   RagRestrictionEvidence,
   TenderDecisionFeedback,
   TenderHistoryEntry,
@@ -352,6 +353,116 @@ function buildCommercialSummary(input: BuildInput, alerts: CommercialAlert[], gl
   };
 }
 
+const FIT_TIER_BASE_SCORE: Record<string, number> = { alto: 16, medio: 11, baixo: 5 };
+const FIT_TIER_REASON: Record<string, string> = {
+  alto: "Objeto com alta aderência ao perfil cadastrado.",
+  medio: "Objeto com aderência parcial ao perfil.",
+  baixo: "Objeto com baixa aderência ao perfil cadastrado."
+};
+const COMPETITION_BASE_SCORE: Record<string, number> = { baixa: 18, media: 12, alta: 6, desconhecida: 10 };
+const COMPETITION_REASON: Record<string, string> = {
+  baixa: "Competição estimada baixa — oportunidade favorável.",
+  alta: "Competição estimada alta — margens potencialmente pressionadas."
+};
+const RISK_LEVEL_PENALTY: Record<string, number> = { alto: 5, medio: 2, baixo: 0 };
+const RISK_LEVEL_REASON: Record<string, string> = {
+  alto: "Risco contratual alto detectado — avaliar cláusulas com atenção.",
+  medio: "Risco contratual moderado. Validar condições de entrega e pagamento.",
+  baixo: "Saúde contratual adequada com base nos dados extraídos."
+};
+
+function clampDim(value: number) {
+  return Math.max(0, Math.min(20, Math.round(value)));
+}
+
+function goNoGoTier(total: number): GoNoGoScore["tier"] {
+  if (total >= 70) return "alto";
+  if (total >= 40) return "medio";
+  return "baixo";
+}
+
+function buildGoNoGoScore(
+  input: BuildInput,
+  alerts: CommercialAlert[],
+  globalScore: GlobalTenderScore,
+  adaptive: AdaptiveIntelligenceResult
+): GoNoGoScore {
+  const ragRestrictions = input.ragRestrictions ?? [];
+
+  // 1. objetoAderencia (0-20)
+  const fitTier = adaptive.fitScore.tier;
+  const hasObjeto = !!fieldText(input.structured, "objeto");
+  const objetoBase = FIT_TIER_BASE_SCORE[fitTier] ?? 10;
+  const objetoScore = hasObjeto ? objetoBase + 4 : objetoBase;
+  const objetoReason = FIT_TIER_REASON[fitTier] ?? "Objeto presente mas sem perfil para comparar.";
+
+  // 2. riscoHabilitacao (0-20)
+  const technicalAlertCount = alerts.filter(
+    (a) => a.type === "risco" && /habilitac|técnic|atestado|certific|crea|cau|iso|conselho/i.test(`${a.title} ${a.message}`)
+  ).length;
+  const ragTechCount = ragRestrictions.filter(
+    (r) => (r.category === "tecnica" || r.category === "juridica") && r.impact === "alto"
+  ).length;
+  const habScore = 16 - technicalAlertCount * 3 - ragTechCount * 4;
+  const habReason =
+    technicalAlertCount === 0 && ragTechCount === 0
+      ? "Sem exigências técnicas restritivas identificadas."
+      : `${technicalAlertCount + ragTechCount} exigência(s) técnica(s) ou jurídica(s) de alto risco detectada(s).`;
+
+  // 3. viabilidadePrazo (0-20)
+  const hasProposalEnd = !!fieldText(input.structured, "propostas_fim");
+  const hasSessao = !!fieldText(input.structured, "sessao_inicio");
+  const prazoAlertCount = alerts.filter(
+    (a) => a.type === "risco" && /prazo|entrega|vencimento|urgente/i.test(`${a.title} ${a.message}`)
+  ).length;
+  const prazoBonus = (hasProposalEnd ? 4 : 0) + (hasSessao ? 4 : 0);
+  const prazoScore = 10 + prazoBonus - prazoAlertCount * 3;
+  let prazoReason = "Datas de prazo parcialmente identificadas no edital.";
+  if (prazoAlertCount > 0) {
+    prazoReason = `${prazoAlertCount} alerta(s) de prazo identificado(s). Verificar cronograma.`;
+  } else if (hasProposalEnd && hasSessao) {
+    prazoReason = "Datas de proposta e sessão localizadas no edital.";
+  }
+
+  // 4. competitividade (0-20)
+  const competBase = COMPETITION_BASE_SCORE[globalScore.competitionEstimate] ?? 10;
+  const meEppBonus = fieldText(input.structured, "exclusivo_me_epp").toLowerCase() === "sim" ? 4 : 0;
+  const lowConfidencePenalty = globalScore.competitionConfidence < 0.4 ? 2 : 0;
+  const competScore = competBase + meEppBonus - lowConfidencePenalty;
+  const competReason =
+    COMPETITION_REASON[globalScore.competitionEstimate] ??
+    `Competição estimada ${globalScore.competitionEstimate}.`;
+
+  // 5. saudeContrato (0-20)
+  const hasValor = !!fieldText(input.structured, "valor_estimado");
+  const hasPrazoEntrega = !!fieldText(input.structured, "prazo_execucao");
+  const financialRiskCount = ragRestrictions.filter(
+    (r) => (r.category === "financeira" || r.category === "operacional") && r.impact === "alto"
+  ).length;
+  const riskPenalty = RISK_LEVEL_PENALTY[globalScore.riskLevel] ?? 0;
+  const saudeScore =
+    10 + (hasValor ? 3 : 0) + (hasPrazoEntrega ? 2 : 0) - financialRiskCount * 2 - riskPenalty;
+  const saudeReason =
+    RISK_LEVEL_REASON[globalScore.riskLevel] ?? "Saúde contratual adequada com base nos dados extraídos.";
+
+  const dims = {
+    objetoAderencia: { score: clampDim(objetoScore), reason: objetoReason },
+    riscoHabilitacao: { score: clampDim(habScore), reason: habReason },
+    viabilidadePrazo: { score: clampDim(prazoScore), reason: prazoReason },
+    competitividade: { score: clampDim(competScore), reason: competReason },
+    saudeContrato: { score: clampDim(saudeScore), reason: saudeReason }
+  };
+
+  const total =
+    dims.objetoAderencia.score +
+    dims.riscoHabilitacao.score +
+    dims.viabilidadePrazo.score +
+    dims.competitividade.score +
+    dims.saudeContrato.score;
+
+  return { total, tier: goNoGoTier(total), ...dims };
+}
+
 export function buildBusinessIntelligence(input: BuildInput): BusinessIntelligenceResult {
   const alerts = buildAdvancedAlerts(input);
   const baselineComplexity = estimateComplexity(alerts, input);
@@ -373,6 +484,7 @@ export function buildBusinessIntelligence(input: BuildInput): BusinessIntelligen
     alerts
   });
   const uiSummary = buildCommercialSummary(input, alerts, globalScore, decision, adaptiveIntelligence);
+  const goNoGo = buildGoNoGoScore(input, alerts, globalScore, adaptiveIntelligence);
   const ragRestrictions = input.ragRestrictions ?? [];
 
   return {
@@ -380,6 +492,7 @@ export function buildBusinessIntelligence(input: BuildInput): BusinessIntelligen
     decision,
     decisionExplanation,
     globalScore,
+    goNoGo,
     uiSummary,
     adaptiveIntelligence,
     ragValidation: {

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminMetricCard } from "@/components/workspace/ops-components";
 import { formatDateTime } from "@/lib/format";
 import type { RuntimeAiProvider } from "@/server/services/ai/ai-provider-config";
 
@@ -159,11 +160,11 @@ export function AdminAiOperationsConsole({
   return (
     <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-5">
-        <MetricCard label="Relatórios recentes" value={String(reports.length)} />
-        <MetricCard label="Geração IA" value={String(orchestration.reportGenerated)} />
-        <MetricCard label="Falhas IA" value={String(orchestration.reportFailures)} />
-        <MetricCard label="Cache hit IA" value={String(orchestration.reportCacheHits)} />
-        <MetricCard
+        <AdminMetricCard label="Relatórios recentes" value={String(reports.length)} />
+        <AdminMetricCard label="Geração IA" value={String(orchestration.reportGenerated)} />
+        <AdminMetricCard label="Falhas IA" value={String(orchestration.reportFailures)} />
+        <AdminMetricCard label="Cache hit IA" value={String(orchestration.reportCacheHits)} />
+        <AdminMetricCard
           label="Mensagens IA"
           value={String(orchestration.assistantMessages + orchestration.chatMessages)}
         />
@@ -287,15 +288,6 @@ export function AdminAiOperationsConsole({
           {message}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
     </div>
   );
 }

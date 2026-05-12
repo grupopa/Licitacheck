@@ -1,6 +1,8 @@
 import type { Route } from "next";
 import Link from "next/link";
 
+import { AdminMetricCard } from "@/components/workspace/ops-components";
+
 import { formatCurrencyBRL } from "@/lib/format";
 import { getAdminOperationalAlerts } from "@/server/admin/admin-operational-alerts-service";
 import { getAdminConsoleData } from "@/server/admin/admin-service";
@@ -40,19 +42,13 @@ export default async function AdminPage() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-7">
-        <MetricCard label="Usuários totais" value={String(usersTotal)} />
-        <MetricCard label="Assinaturas ativas" value={String(subscriptionsActive)} />
-        <MetricCard label="Receita mês" value={formatCurrencyBRL(data.billing.receivedCentsInMonth)} />
-        <MetricCard label="Análises" value={String(analysesTotal)} />
-        <MetricCard label="Erro Radar" value={radarErrorRate} />
-        <MetricCard
-          label="Cache Radar"
-          value={`${data.radarMetrics.cacheHitRatePercent.toFixed(1)}%`}
-        />
-        <MetricCard
-          label="P95 Radar"
-          value={data.radarMetrics.p95LatencyMs != null ? `${data.radarMetrics.p95LatencyMs} ms` : "n/d"}
-        />
+        <AdminMetricCard label="Usuários totais" value={String(usersTotal)} />
+        <AdminMetricCard label="Assinaturas ativas" value={String(subscriptionsActive)} />
+        <AdminMetricCard label="Receita mês" value={formatCurrencyBRL(data.billing.receivedCentsInMonth)} />
+        <AdminMetricCard label="Análises" value={String(analysesTotal)} />
+        <AdminMetricCard label="Erro Radar" value={radarErrorRate} />
+        <AdminMetricCard label="Cache Radar" value={`${data.radarMetrics.cacheHitRatePercent.toFixed(1)}%`} />
+        <AdminMetricCard label="P95 Radar" value={data.radarMetrics.p95LatencyMs != null ? `${data.radarMetrics.p95LatencyMs} ms` : "n/d"} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -93,35 +89,14 @@ export default async function AdminPage() {
         <div className="admin-panel">
           <h2 className="text-lg font-semibold text-foreground">Indicadores de IA e monitoramento</h2>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
-            <MetricCard
-              label="Cache report hit"
-              value={String(data.aiOrchestrationMetrics.report.cacheHits)}
-            />
-            <MetricCard
-              label="Cache report miss"
-              value={String(data.aiOrchestrationMetrics.report.cacheMisses)}
-            />
-            <MetricCard
-              label="Eventos monitor (14d)"
-              value={String(data.monitoringMetrics.totalEvents)}
-            />
-            <MetricCard
-              label="Falha entrega"
-              value={`${data.monitoringMetrics.deliveryFailureRatePercent.toFixed(2)}%`}
-            />
+            <AdminMetricCard label="Cache report hit" value={String(data.aiOrchestrationMetrics.report.cacheHits)} />
+            <AdminMetricCard label="Cache report miss" value={String(data.aiOrchestrationMetrics.report.cacheMisses)} />
+            <AdminMetricCard label="Eventos monitor (14d)" value={String(data.monitoringMetrics.totalEvents)} />
+            <AdminMetricCard label="Falha entrega" value={`${data.monitoringMetrics.deliveryFailureRatePercent.toFixed(2)}%`} />
           </div>
         </div>
       </div>
     </section>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="surface px-4 py-4">
-      <p className="panel-label">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
-    </div>
   );
 }
 

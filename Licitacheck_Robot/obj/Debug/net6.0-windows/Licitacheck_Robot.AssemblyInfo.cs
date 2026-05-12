@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Licitacheck_Robot")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5571d3d999543eb49b4981bb31a44b792504200d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ab4d227b5fec4a3e034d4ea37c2be7a9a0c302a4")]
 [assembly: System.Reflection.AssemblyProductAttribute("Licitacheck_Robot")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Licitacheck_Robot")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

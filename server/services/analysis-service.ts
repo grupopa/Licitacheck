@@ -33,6 +33,9 @@ import {
 } from "@/server/services/parser/parse-document";
 import type { StructuredMetadataHints } from "@/server/services/structured-extraction/types";
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
+import { detectDealBreakers } from "@/server/services/analysis/deal-breaker-service";
+import { computeFeedbackScoreDelta } from "@/server/services/business-intelligence/adaptive-intelligence";
+import type { GoNoGoScore } from "@/server/services/business-intelligence/types";
 import {
   countAnalysesInCurrentPeriod,
   ensureUserSubscription
@@ -3613,6 +3616,47 @@ export async function rerunAnalysis(
       });
     }
 
+    const userBusinessProfile = await prisma.userBusinessProfile.findUnique({
+      where: { userId },
+      select: {
+        primaryCnaeCode: true,
+        secondaryCnaeCodes: true,
+        areasOfExpertise: true,
+        avoidedKeywords: true,
+        keywordHints: true
+      }
+    });
+
+    const dealBreakerFlags = detectDealBreakers(
+      freshAnalysis.extractedRequirements,
+      userBusinessProfile
+    );
+
+    const recentFeedback = await prisma.tenderDecisionFeedback.findMany({
+      where: { userId },
+      orderBy: { feedbackAt: "desc" },
+      take: 20,
+      select: {
+        objectSummary: true,
+        agency: true,
+        participated: true,
+        result: true
+      }
+    });
+
+    const baseGoNoGo = frozen.parsedDocument?.businessIntelligence?.goNoGo ?? null;
+    const adjustedGoNoGoScore = adjustGoNoGoScoreWithFeedback(
+      baseGoNoGo,
+      recentFeedback.map((f) => ({
+        objectSummary: f.objectSummary,
+        agency: f.agency ?? null,
+        participated: f.participated,
+        result: f.result.toLowerCase() as "ganhou" | "perdeu" | "sem_resultado" | "nao_participou"
+      })),
+      opportunityResult.procurementObject ?? "",
+      freshAnalysis.agency
+    );
+
     await prisma.opportunityAssessment.upsert({
       where: {
         analysisId
@@ -3641,7 +3685,9 @@ export async function rerunAnalysis(
         requiredDocumentHighlights: toPrismaJsonValue(
           opportunityResult.requiredDocumentHighlights
         ),
-        technicalQualificationNote: opportunityResult.technicalQualificationNote
+        technicalQualificationNote: opportunityResult.technicalQualificationNote,
+        goNoGoScore: toPrismaJsonValue(adjustedGoNoGoScore),
+        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags)
       },
       update: {
         procurementObject: opportunityResult.procurementObject,
@@ -3666,7 +3712,9 @@ export async function rerunAnalysis(
         requiredDocumentHighlights: toPrismaJsonValue(
           opportunityResult.requiredDocumentHighlights
         ),
-        technicalQualificationNote: opportunityResult.technicalQualificationNote
+        technicalQualificationNote: opportunityResult.technicalQualificationNote,
+        goNoGoScore: toPrismaJsonValue(adjustedGoNoGoScore),
+        dealBreakerFlags: toPrismaJsonValue(dealBreakerFlags)
       }
     });
 
@@ -4480,4 +4528,117 @@ async function getAnalysisOrThrow(userId: string, analysisId: string) {
   }
 
   return analysis;
+}
+
+// --- Module 6: Win/Loss Feedback Loop ---
+
+function goNoGoTierFromTotal(total: number): "alto" | "medio" | "baixo" {
+  if (total >= 70) return "alto";
+  if (total >= 40) return "medio";
+  return "baixo";
+}
+
+function adjustGoNoGoScoreWithFeedback(
+  base: GoNoGoScore | null,
+  feedbackHistory: Array<{
+    objectSummary: string;
+    agency: string | null;
+    participated: boolean;
+    result: "ganhou" | "perdeu" | "sem_resultado" | "nao_participou";
+  }>,
+  objectSummary: string,
+  agency: string | null
+): GoNoGoScore | null {
+  if (!base) {
+    return null;
+  }
+
+  if (feedbackHistory.length === 0) {
+    return base;
+  }
+
+  const delta = computeFeedbackScoreDelta({
+    feedbackHistory,
+    objectSummary,
+    agency
+  });
+
+  if (delta === 0) {
+    return base;
+  }
+
+  const adjustment = Math.round(delta * 100);
+  const newTotal = Math.max(0, Math.min(100, base.total + adjustment));
+
+  return {
+    ...base,
+    total: newTotal,
+    tier: goNoGoTierFromTotal(newTotal)
+  };
+}
+
+export async function recordTenderFeedback(input: {
+  userId: string;
+  analysisId: string;
+  participated: boolean;
+  result: "GANHOU" | "PERDEU" | "SEM_RESULTADO" | "NAO_PARTICIPOU";
+  reason: string | null;
+}) {
+  const analysis = await prisma.analysis.findFirst({
+    where: { id: input.analysisId, userId: input.userId },
+    select: {
+      caseName: true,
+      agency: true,
+      opportunityAssessment: {
+        select: { procurementObject: true, commercialScore: true, executiveStatus: true }
+      }
+    }
+  });
+
+  if (!analysis) {
+    throw new AppError({
+      message: "Análise não encontrada.",
+      code: "ANALYSIS_NOT_FOUND",
+      statusCode: 404
+    });
+  }
+
+  const objectSummary =
+    analysis.opportunityAssessment?.procurementObject ??
+    analysis.caseName ??
+    "Objeto não informado";
+
+  const existing = await prisma.tenderDecisionFeedback.findFirst({
+    where: { analysisId: input.analysisId, userId: input.userId },
+    select: { id: true }
+  });
+
+  if (existing) {
+    await prisma.tenderDecisionFeedback.update({
+      where: { id: existing.id },
+      data: {
+        participated: input.participated,
+        result: input.result,
+        reason: input.reason,
+        feedbackAt: new Date()
+      }
+    });
+  } else {
+    await prisma.tenderDecisionFeedback.create({
+      data: {
+        userId: input.userId,
+        analysisId: input.analysisId,
+        objectSummary: objectSummary.slice(0, 500),
+        agency: analysis.agency ?? null,
+        participated: input.participated,
+        result: input.result,
+        verdictAtDecision: analysis.opportunityAssessment?.executiveStatus ?? null,
+        scoreAtDecision:
+          typeof analysis.opportunityAssessment?.commercialScore === "number"
+            ? analysis.opportunityAssessment.commercialScore
+            : null,
+        reason: input.reason
+      }
+    });
+  }
 }

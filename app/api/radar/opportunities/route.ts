@@ -31,6 +31,8 @@ import {
   searchRadarOpportunities,
   type RadarSearchSource
 } from "@/server/services/radar/radar-opportunity-service";
+import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
+import { computeProfileVectorFitScores } from "@/server/services/embeddings/profile-embedding-pipeline";
 
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
@@ -237,6 +239,56 @@ function isExplicitDeterministicRerankRequested(searchParams: URLSearchParams) {
   }
 
   return searchParams.get("rerank")?.trim().toLowerCase() === "deterministic";
+}
+
+function isSemanticRerankRequested(searchParams: URLSearchParams) {
+  return (
+    parseBooleanQuery(searchParams.get("semantic")) === true ||
+    searchParams.get("rerank")?.trim().toLowerCase() === "semantic"
+  );
+}
+
+function buildSemanticRadarRerank<T extends { numeroControlePncp: string; caseName?: string | null }>(
+  semanticOrder: string[],
+  items: T[]
+) {
+  if (semanticOrder.length === 0 || items.length <= 1) {
+    return buildNoopRadarRerank(items);
+  }
+
+  const positionById = new Map<string, number>();
+  for (let i = 0; i < semanticOrder.length; i++) {
+    positionById.set(semanticOrder[i], i);
+  }
+
+  const sortedItems = [...items].sort((left, right) => {
+    const leftPos = positionById.get(left.numeroControlePncp) ?? Number.POSITIVE_INFINITY;
+    const rightPos = positionById.get(right.numeroControlePncp) ?? Number.POSITIVE_INFINITY;
+    return leftPos - rightPos;
+  });
+
+  const maxPos = semanticOrder.length;
+  const scoreById: Record<string, number> = {};
+  for (const item of items) {
+    const pos = positionById.get(item.numeroControlePncp);
+    if (pos !== undefined) {
+      scoreById[item.numeroControlePncp] = Number(
+        Math.max(0, 10 - (pos / maxPos) * 10).toFixed(2)
+      );
+    }
+  }
+
+  return {
+    source: "semantic" as const,
+    applied: true,
+    topSignals: sortedItems.slice(0, 3).map((item) => {
+      const score = scoreById[item.numeroControlePncp] ?? 0;
+      return `${item.caseName ?? item.numeroControlePncp} (${score.toFixed(1)}/10)`;
+    }),
+    items: sortedItems,
+    scoreById,
+    justificationById: {} as Record<string, string>
+  };
 }
 
 async function readPersistentRadarRouteCache(cacheKey: string) {
@@ -458,6 +510,27 @@ function summarizeRadarDecisionSignals(
   };
 }
 
+/**
+ * Blends keyword-based profileFitScore with a vector cosine similarity score.
+ * - If keyword score exists: vector adds up to 30 points boost (30% weight).
+ * - If keyword score is null: vector becomes primary at 75% weight (reflects lower
+ *   confidence when CNAE/keyword signals are unavailable).
+ */
+function blendProfileFitScore(
+  keywordScore: number | null,
+  vectorScore: number | null
+): number | null {
+  if (vectorScore === null) {
+    return keywordScore;
+  }
+
+  if (keywordScore === null) {
+    return Math.round(vectorScore * 0.75);
+  }
+
+  return Math.min(100, Math.round(keywordScore + vectorScore * 0.3));
+}
+
 export async function GET(request: Request) {
   const timer = createRouteTimer();
   const startedAt = timer.startedAt;
@@ -518,6 +591,7 @@ export async function GET(request: Request) {
 
     const personalizationRequested = isExplicitRadarPersonalizationRequested(searchParams);
     const deterministicRerankRequested = isExplicitDeterministicRerankRequested(searchParams);
+    const semanticRerankRequested = isSemanticRerankRequested(searchParams);
     payloadForLog = payload;
     const routeCacheKey = createRequestCacheKey({
       scope: radarOpportunitiesRouteCacheScope,
@@ -662,9 +736,41 @@ export async function GET(request: Request) {
     timer.mark("personalization_optional");
 
     const personalizationContext = personalizationResult.value;
-    const rerankResult = deterministicRerankRequested
-      ? buildDeterministicRadarRerank(effectivePayload.query ?? payload.query, result.items)
-      : buildNoopRadarRerank(result.items);
+
+    const activeQuery = effectivePayload.query ?? payload.query ?? null;
+    const semanticResult =
+      semanticRerankRequested && activeQuery
+        ? await runOptionalRadarListStep(
+            () =>
+              semanticSearchRadarOpportunities({
+                query: activeQuery,
+                uf: effectivePayload.ufs?.[0] ?? effectivePayload.uf ?? null,
+                modalidadeNormalized:
+                  effectivePayload.modalities?.[0] ?? effectivePayload.modality ?? null,
+                limit: 120
+              }),
+            [] as string[]
+          )
+        : { value: [] as string[], skipped: false };
+    timer.mark("semantic_optional");
+
+    const vectorFitResult = await runOptionalRadarListStep(
+      () =>
+        computeProfileVectorFitScores(
+          user.id,
+          result.items.map((item) => item.numeroControlePncp)
+        ),
+      {} as Record<string, number>
+    );
+    const vectorFitByControl = vectorFitResult.value;
+    timer.mark("vector_fit_optional");
+
+    const rerankResult =
+      semanticRerankRequested && semanticResult.value.length > 0
+        ? buildSemanticRadarRerank(semanticResult.value, result.items)
+        : deterministicRerankRequested
+          ? buildDeterministicRadarRerank(activeQuery, result.items)
+          : buildNoopRadarRerank(result.items);
     timer.mark("deterministic_rerank");
 
     const rankedItems = rerankResult.applied ? rerankResult.items : result.items;
@@ -682,8 +788,10 @@ export async function GET(request: Request) {
         typeof rawAiJustification === "string" && rawAiJustification.trim().length > 0
           ? rawAiJustification.trim()
           : null;
+      const vectorFitScore = vectorFitByControl[item.numeroControlePncp] ?? null;
+      const blendedFitScore = blendProfileFitScore(item.profileFitScore ?? null, vectorFitScore);
       const decision = buildRadarOpportunityDecision({
-        fitScore: item.profileFitScore ?? null,
+        fitScore: blendedFitScore,
         fitReasons: item.profileFitReasons ?? [],
         aiRelevanceScore,
         aiJustification: aiRelevanceJustification,
@@ -691,7 +799,8 @@ export async function GET(request: Request) {
         historyReasons: readOptionalStringArrayField(item, "historySignalReasons"),
         distanceFromReferenceKm: item.distanceFromReferenceKm ?? null,
         openingAt: item.openingAt,
-        hasProfileSignals: personalizationContext?.fitContext.hasSignals ?? false
+        hasProfileSignals:
+          (personalizationContext?.fitContext.hasSignals ?? false) || vectorFitScore !== null
       });
       const enrichment = enrichRadarOpportunity({
         agency: item.agency,
@@ -707,7 +816,7 @@ export async function GET(request: Request) {
         decisionReasons: decision.reasons,
         aiRelevanceScore,
         aiRelevanceJustification,
-        profileFitScore: item.profileFitScore ?? null
+        profileFitScore: blendedFitScore
       });
 
       return {
@@ -851,9 +960,11 @@ export async function GET(request: Request) {
       daysBack: effectivePayload.daysBack,
       page: effectivePayload.page,
       pageSize: effectivePayload.pageSize,
-      source: deterministicRerankRequested
-        ? `${source}:deterministic-rerank`
-        : `${source}:ai-disabled-listing`,
+      source: semanticRerankRequested && semanticResult.value.length > 0
+        ? `${source}:semantic-rerank`
+        : deterministicRerankRequested
+          ? `${source}:deterministic-rerank`
+          : `${source}:ai-disabled-listing`,
       success: true,
       totalResults: result.total,
       returnedResults: responseItemsWithAnalysisState.length,
@@ -882,12 +993,16 @@ export async function GET(request: Request) {
     });
     logSlowApiRoute("GET /api/radar/opportunities", startedAt, {
       cacheHit: false,
-      source: deterministicRerankRequested
-        ? `${source}:deterministic-rerank`
-        : `${source}:ai-disabled-listing`,
+      source:
+        semanticRerankRequested && semanticResult.value.length > 0
+          ? `${source}:semantic-rerank`
+          : deterministicRerankRequested
+            ? `${source}:deterministic-rerank`
+            : `${source}:ai-disabled-listing`,
       optionalSkipped: {
         personalization: personalizationRequested && personalizationResult.skipped,
-        analysisState: analysisStateResult.skipped
+        analysisState: analysisStateResult.skipped,
+        semantic: semanticRerankRequested && semanticResult.skipped
       },
       timing: timer.snapshot()
     });

@@ -155,6 +155,8 @@ describe("buildReportSnapshot", () => {
         strategyActions: ["Validar margem e estoque antes da proposta."],
         requiredDocumentHighlights: ["Atestado de capacidade tecnica"],
         technicalQualificationNote: "Atestado merece atencao.",
+        goNoGoScore: null,
+        dealBreakerFlags: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -281,6 +283,8 @@ describe("buildReportSnapshot", () => {
         strategyActions: [],
         requiredDocumentHighlights: ["Atestado de capacidade técnica"],
         technicalQualificationNote: "Habilitação técnica pede atestado compatível.",
+        goNoGoScore: null,
+        dealBreakerFlags: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },
@@ -384,6 +388,8 @@ describe("buildReportSnapshot", () => {
         strategyActions: [],
         requiredDocumentHighlights: [],
         technicalQualificationNote: null,
+        goNoGoScore: null,
+        dealBreakerFlags: null,
         createdAt: new Date(),
         updatedAt: new Date()
       },

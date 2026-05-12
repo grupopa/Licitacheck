@@ -12,7 +12,7 @@ import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { createRouteTimer, logSlowApiRoute } from "@/server/http/timing";
 import { logger } from "@/server/logging/logger";
-import type { AnalysisDetailView, OpportunityFindingView } from "@/types/view-models";
+import type { AnalysisDetailView, DealBreakerFlagView, OpportunityFindingView } from "@/types/view-models";
 
 type Params = {
   params: Promise<{
@@ -84,7 +84,8 @@ const opportunityIntelligenceSelect = {
       impugnationPoints: true,
       strategyActions: true,
       requiredDocumentHighlights: true,
-      technicalQualificationNote: true
+      technicalQualificationNote: true,
+      dealBreakerFlags: true
     }
   },
   generatedReports: {
@@ -351,7 +352,11 @@ function buildIntelligenceResponse(
               analysis.opportunityAssessment.requiredDocumentHighlights
             ),
             technicalQualificationNote:
-              analysis.opportunityAssessment.technicalQualificationNote
+              analysis.opportunityAssessment.technicalQualificationNote,
+            goNoGoScore: null,
+            dealBreakerFlags: readDealBreakerFlagsFromJson(
+              analysis.opportunityAssessment.dealBreakerFlags
+            )
           }
         : null,
       publicSourceChecks: [],
@@ -480,6 +485,29 @@ function readStringArray(value: unknown) {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
+}
+
+function readDealBreakerFlagsFromJson(value: unknown): DealBreakerFlagView[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .filter((item) => item && typeof item === "object")
+    .map((item) => {
+      const record = item as Record<string, unknown>;
+      const risk: DealBreakerFlagView["risk"] =
+        record.risk === "IMPEDITIVO" ? "IMPEDITIVO" : "ATENCAO";
+
+      return {
+        requirementId: typeof record.requirementId === "string" ? record.requirementId : "",
+        title: typeof record.title === "string" ? record.title : "Requisito não estruturado",
+        category: typeof record.category === "string" ? record.category : "OUTROS",
+        risk,
+        reason: typeof record.reason === "string" ? record.reason : ""
+      };
+    })
+    .filter((item) => item.requirementId.length > 0);
 }
 
 function readOpportunityFindings(value: unknown): OpportunityFindingView[] {
