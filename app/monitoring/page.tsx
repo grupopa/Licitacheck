@@ -13,24 +13,27 @@ import { requireCurrentUser } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
-const MonitoringV2Dashboard = dynamicImport(
-  () => import("@/components/monitoring/monitoring-v2-dashboard").then((mod) => mod.MonitoringV2Dashboard),
+const MonitoringCommandCenter = dynamicImport(
+  () => import("@/components/monitoring/monitoring-command-center").then((mod) => mod.MonitoringCommandCenter),
   {
     loading: () => (
       <WorkspacePage>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-36 animate-pulse rounded-2xl border border-border bg-card" />
-          ))}
+        <div className="space-y-4">
+          <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-card" />
+            ))}
+          </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-48 animate-pulse rounded-xl border border-border bg-card" />
+            ))}
+          </div>
         </div>
       </WorkspacePage>
     )
   }
-);
-
-const MonitoredLinksPanel = dynamicImport(
-  () => import("@/components/monitoring/monitored-links-panel").then((mod) => mod.MonitoredLinksPanel),
-  { loading: () => <div className="h-24 animate-pulse rounded-2xl border border-border bg-card" /> }
 );
 
 export default async function MonitoringPage() {
@@ -44,9 +47,9 @@ export default async function MonitoringPage() {
     return (
       <WorkspacePage>
         <WorkspaceHeader
-          eyebrow="Ponte de notificacoes"
-          title="Recebimento de atualizacoes do monitor local"
-          description="Tela dedicada para receber atualizacoes do aplicativo do cliente e distribuir alertas por e-mail e WhatsApp."
+          eyebrow="Monitoramento"
+          title="Central de Monitoramento"
+          description="Centralize as mensagens capturadas pelo LicitaCheck Monitor e acompanhe alertas importantes das suas licitacoes."
           actions={
             <Button asChild>
               <Link href="/pricing">Fazer upgrade</Link>
@@ -65,10 +68,10 @@ export default async function MonitoringPage() {
               </span>
               <div>
                 <p className="text-sm font-semibold text-foreground">
-                  Ponte de notificacoes indisponivel no plano atual
+                  Central de monitoramento indisponivel no plano atual
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Faca upgrade para liberar a ponte de recebimento do monitor local, alertas operacionais e entrega por canais externos.
+                  Faca upgrade para liberar o monitoramento de mensagens, alertas operacionais e entrega por canais externos.
                 </p>
                 <Button asChild size="sm" className="mt-3">
                   <Link href="/pricing">Ir para planos</Link>
@@ -81,12 +84,5 @@ export default async function MonitoringPage() {
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <MonitoringV2Dashboard />
-      <div className="mx-auto max-w-7xl px-4 pb-8 sm:px-6 lg:px-8">
-        <MonitoredLinksPanel />
-      </div>
-    </div>
-  );
+  return <MonitoringCommandCenter />;
 }

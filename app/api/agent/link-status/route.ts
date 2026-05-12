@@ -53,10 +53,18 @@ export async function POST(request: Request) {
       }
       if (update.lastError) {
         updateData.failureCount = (item.failureCount || 0) + 1;
+        // Mark as ERROR if too many failures
+        if ((item.failureCount || 0) + 1 >= 3) {
+          updateData.status = "ERROR";
+        }
       }
-      if (update.status === "monitoring" && item.status === "ACTIVE") {
+      if (update.status === "monitoring" && (item.status === "ACTIVE" || item.status === "ERROR")) {
         updateData.lastSuccessAt = new Date();
         updateData.failureCount = 0;
+        // Ensure status is ACTIVE (recover from ERROR)
+        if (item.status === "ERROR") {
+          updateData.status = "ACTIVE";
+        }
       }
 
       if (Object.keys(updateData).length > 0) {
