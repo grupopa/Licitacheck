@@ -324,6 +324,7 @@ type ConversationMessage = {
   content: string;
   confidence?: "low" | "medium" | "high";
   limitations?: string[];
+  sources?: string[];
 };
 
 // ---------------------------------------------------------------------------
@@ -449,6 +450,7 @@ export function GlobalAiLabHost() {
             content: data.answer,
             confidence: data.confidence,
             limitations: data.limitations,
+            sources: data.sources,
           },
         ]);
       } catch (err) {
@@ -714,6 +716,18 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
     <div className="flex flex-col gap-2">
       <div className="rounded-2xl rounded-bl-md border border-white/5 bg-white/[0.04] px-4 py-4">
         {renderAnswer(message.content)}
+        {message.sources && message.sources.length > 0 && message.sources[0] !== "AI LAB" ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {message.sources.slice(0, 4).map((source, index) => (
+              <span
+                key={index}
+                className="rounded-full border border-blue-400/20 bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-300"
+              >
+                {source}
+              </span>
+            ))}
+          </div>
+        ) : null}
         {message.limitations && message.limitations.length > 0 && (
           <p className="mt-3 text-xs text-white/30 italic border-t border-white/5 pt-2">
             {message.limitations[0]}

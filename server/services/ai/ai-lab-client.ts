@@ -658,6 +658,124 @@ export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabCha
 }
 
 // ---------------------------------------------------------------------------
+// Knowledge stats
+// ---------------------------------------------------------------------------
+
+export interface AiLabKnowledgeStats {
+  totalDocuments: number;
+  totalChunks: number;
+  embeddingsCount: number;
+}
+
+export async function getAiLabKnowledgeStats(apiKey: string): Promise<AiLabKnowledgeStats | null> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/knowledge/stats`, {
+      headers: { "X-API-Key": apiKey },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabKnowledgeStats;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge search (RAG jurídico)
+// ---------------------------------------------------------------------------
+
+export interface AiLabSearchResult {
+  id?: string;
+  content: string;
+  source?: string;
+  category?: string;
+  score: number;
+}
+
+export async function searchAiLabKnowledge(input: {
+  apiKey: string;
+  query: string;
+  limit?: number;
+}): Promise<AiLabSearchResult[]> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/search`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": input.apiKey,
+      },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ query: input.query, limit: input.limit ?? 5 }),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { results?: AiLabSearchResult[] } | AiLabSearchResult[];
+    return Array.isArray(data) ? data : (data.results ?? []);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Analysis history
+// ---------------------------------------------------------------------------
+
+export interface AiLabAnalysisHistoryEntry {
+  id?: string;
+  decision?: string;
+  confidence?: number;
+  createdAt?: string;
+  filename?: string;
+  warning?: string;
+}
+
+export async function getAiLabAnalysisHistory(apiKey: string): Promise<AiLabAnalysisHistoryEntry[]> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/analyze-edital/history`, {
+      headers: { "X-API-Key": apiKey },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { runs?: AiLabAnalysisHistoryEntry[] } | AiLabAnalysisHistoryEntry[];
+    return Array.isArray(data) ? data : (data.runs ?? []);
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Knowledge upload
+// ---------------------------------------------------------------------------
+
+export async function uploadAiLabDocument(input: {
+  apiKey: string;
+  buffer: Buffer;
+  filename: string;
+  mimeType: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const formData = new FormData();
+    formData.append(
+      "document",
+      new Blob([new Uint8Array(input.buffer)], { type: input.mimeType }),
+      input.filename
+    );
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/knowledge/upload`, {
+      method: "POST",
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(60_000),
+      body: formData,
+    });
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      return { ok: false, error: body || "Falha no upload." };
+    }
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Erro desconhecido." };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Adapter: AiLabEditalAnalysis → AiReportInsight
 // ---------------------------------------------------------------------------
 
