@@ -68,10 +68,16 @@ export async function GET(request: Request) {
         _count: { id: true },
       }),
 
-      // Recent messages (last 10)
+      // Recent high-priority messages only (alerts that mention the client)
       prisma.monitoredMessage.findMany({
-        where: { userId: user.id },
-        orderBy: { createdAt: "desc" },
+        where: {
+          userId: user.id,
+          isHighPriority: true,
+        },
+        orderBy: [
+          { readAt: { sort: "asc", nulls: "first" } },
+          { createdAt: "desc" },
+        ],
         take: 10,
         select: {
           id: true,
@@ -148,7 +154,7 @@ export async function GET(request: Request) {
         activeItems: 0, // Managed by local monitor
         lastSyncAt: comprasGovLastSync,
         lastError: null,
-        description: "Configurado no aplicativo local. Mensagens coletadas automaticamente.",
+        description: "Configurado no aplicativo local. Monitora mensagens das compras importadas automaticamente.",
       },
       {
         id: "bll",
@@ -158,7 +164,7 @@ export async function GET(request: Request) {
         totalLinks: bllLinks.length,
         lastCheckedAt: bllLinks[0]?.lastCheckedAt || null,
         lastMessageAt: bllLinks[0]?.lastEventAt || null,
-        description: "Links de sessao BLL monitorados pelo aplicativo local.",
+        description: "Cadastre links de sessão BLL para acompanhamento pelo monitor local.",
       },
       {
         id: "bnc",
@@ -168,7 +174,7 @@ export async function GET(request: Request) {
         totalLinks: bncLinks.length,
         lastCheckedAt: bncLinks[0]?.lastCheckedAt || null,
         lastMessageAt: bncLinks[0]?.lastEventAt || null,
-        description: "Links de sessao BNC monitorados pelo aplicativo local.",
+        description: "Cadastre links de sessão BNC para acompanhamento pelo monitor local.",
       },
     ];
 

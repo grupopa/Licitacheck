@@ -82,7 +82,7 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
           <div>
             <CardTitle className="flex items-center gap-2 text-base">
               <Bell className="h-4 w-4 text-primary" />
-              Ultimas mensagens
+              Alertas prioritários
               {unreadCount > 0 && (
                 <Badge variant="destructive" className="text-[10px]">
                   {unreadCount} nova{unreadCount !== 1 ? "s" : ""}
@@ -90,7 +90,7 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
               )}
             </CardTitle>
             <CardDescription>
-              Mensagens recentes coletadas pelo monitor.
+              Mensagens recentes que citam sua empresa por CNPJ, razão social ou alias.
             </CardDescription>
           </div>
           {unreadCount > 0 && (
@@ -106,10 +106,10 @@ export function RecentMessagesPanel({ messages, onRefresh }: Props) {
           <div className="rounded-lg border border-dashed border-border bg-muted/20 px-5 py-8 text-center">
             <MessageSquare className="mx-auto h-8 w-8 text-muted-foreground/50" />
             <p className="mt-3 text-sm font-medium text-foreground">
-              Nenhuma mensagem recebida
+              Nenhum alerta prioritário recebido até agora.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Configure o Compras.gov no monitor local ou cadastre links BLL/BNC para comecar a receber mensagens.
+              Configure o Compras.gov no monitor local ou cadastre links BLL/BNC para começar a receber alertas.
             </p>
           </div>
         ) : (
