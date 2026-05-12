@@ -36,7 +36,7 @@ import {
 // ─── Download URLs ────────────────────────────────────────────────────────────
 // Update MONITOR_VERSION when a new release is published.
 // Files are hosted on Cloudflare R2 CDN (repo GitHub is private).
-const MONITOR_VERSION = "1.0.0-beta.22";
+const MONITOR_VERSION = "1.0.0-beta.23";
 const DOWNLOAD_BASE = "https://downloads.licitacheck.com.br/monitor";
 const DOWNLOADS = {
   macArm64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck-Monitor-${MONITOR_VERSION}-mac-arm64.dmg`,
