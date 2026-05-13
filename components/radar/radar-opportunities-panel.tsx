@@ -156,7 +156,7 @@ export function RadarOpportunitiesPanel() {
   const codigoUnidadeAdministrativa = "";
   const idUsuario = "";
   const somenteAbertas = true;
-  const daysBack = String(RADAR_DEFAULT_DAYS_BACK);
+  const [daysBack, setDaysBack] = useState(String(RADAR_DEFAULT_DAYS_BACK));
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
@@ -642,7 +642,7 @@ export function RadarOpportunitiesPanel() {
       uf: uf.trim().toUpperCase(),
       city: city.trim(),
       modality: modality.trim(),
-      daysBack: String(preferences.daysBack || RADAR_DEFAULT_DAYS_BACK),
+      daysBack: daysBack,
       codigoModoDisputa: codigoModoDisputa.trim(),
       cnpj: cnpj.trim(),
       codigoUnidadeAdministrativa: codigoUnidadeAdministrativa.trim(),
@@ -655,7 +655,7 @@ export function RadarOpportunitiesPanel() {
     if (mode === "preferencias") {
       snapshot.query = preferences.keywords.trim();
       snapshot.city = preferences.city.trim();
-      snapshot.daysBack = String(preferences.daysBack || RADAR_DEFAULT_DAYS_BACK);
+      snapshot.daysBack = daysBack;
       snapshot.ufs = preferences.ufs.map((value) => value.trim().toUpperCase()).filter(Boolean);
       snapshot.modalities = preferences.modalities.map((value) => value.trim()).filter(Boolean);
       snapshot.uf = "";
@@ -857,6 +857,12 @@ export function RadarOpportunitiesPanel() {
   }
 
   function submitRadarSearch() {
+    const trimmedQuery = query.trim();
+    if (/^\d{14}-\d+-\d+\/\d{4}$/.test(trimmedQuery)) {
+      router.push(`/radar/detalhe?controle=${encodeURIComponent(trimmedQuery)}` as Route);
+      return;
+    }
+
     setQuickPreset("all");
 
     if (filterMode === "favoritos") {
@@ -902,6 +908,7 @@ export function RadarOpportunitiesPanel() {
     setUf("");
     setCity("");
     setModality("");
+    setDaysBack(nextDaysBack);
     setQuickPreset("all");
     setResultScope("all");
     setSortBy("relevance");
@@ -1466,7 +1473,7 @@ export function RadarOpportunitiesPanel() {
               <Input
                 aria-label="Buscar oportunidades"
                 className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 pr-12 text-white placeholder:text-slate-400 focus:border-[#3B82F6]/60"
-                placeholder="Buscar por objeto, órgão ou palavra-chave"
+                placeholder="Objeto, órgão, palavra-chave ou número PNCP"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -1543,6 +1550,18 @@ export function RadarOpportunitiesPanel() {
               options={[
                 { value: "", label: "Todas" },
                 { value: "high_value", label: "Alto valor" }
+              ]}
+            />
+            <FilterSelect
+              label="Período"
+              value={daysBack}
+              onChange={(value) => setDaysBack(value)}
+              options={[
+                { value: "7", label: "7 dias" },
+                { value: "15", label: "15 dias" },
+                { value: "30", label: "30 dias" },
+                { value: "60", label: "60 dias" },
+                { value: "90", label: "90 dias" },
               ]}
             />
             <Button
