@@ -41,6 +41,41 @@ const metricIcons: Record<ExecutiveDashboardMetric["key"], LucideIcon> = {
   documentsExpiring: FileCheck2
 };
 
+function getGreeting(): string {
+  const hourBRT = (new Date().getUTCHours() - 3 + 24) % 24;
+  if (hourBRT >= 5 && hourBRT < 12) return "Bom dia";
+  if (hourBRT >= 12 && hourBRT < 18) return "Boa tarde";
+  return "Boa noite";
+}
+
+function formatRelativeTime(dateStr: string): string {
+  const diff = new Date(dateStr).getTime() - Date.now();
+  const abs = Math.abs(diff);
+  const past = diff < 0;
+  if (abs < 60_000) return "agora";
+  if (abs < 3_600_000) {
+    const m = Math.round(abs / 60_000);
+    return past ? `há ${m}min` : `em ${m}min`;
+  }
+  if (abs < 86_400_000) {
+    const h = Math.floor(abs / 3_600_000);
+    const m = Math.round((abs % 3_600_000) / 60_000);
+    const s = m > 0 ? `${h}h${m}min` : `${h}h`;
+    return past ? `há ${s}` : `em ${s}`;
+  }
+  const d = Math.floor(abs / 86_400_000);
+  return past ? `há ${d}d` : `em ${d}d`;
+}
+
+const metricHrefs: Partial<Record<ExecutiveDashboardMetric["key"], string>> = {
+  newOpportunities: "/radar",
+  criticalDeadlines: "/agenda",
+  sessionsToday: "/agenda",
+  pendingProposals: "/ferramentas/propostas",
+  monitoring: "/monitoring",
+  documentsExpiring: "/ferramentas/habilitacao"
+};
+
 export function ExecutiveDashboard({
   userName,
   snapshot
@@ -50,6 +85,7 @@ export function ExecutiveDashboard({
 }) {
   const firstName = userName.trim().split(/\s+/)[0] || "cliente";
   const nextPriority = snapshot.priorities[0] ?? null;
+  const greeting = getGreeting();
 
   return (
     <WorkspacePage className="max-w-[1500px]">
@@ -58,7 +94,7 @@ export function ExecutiveDashboard({
           <div className="min-w-0">
             <p className="panel-label">Início</p>
             <h1 className="mt-2 max-w-4xl text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
-              Olá, {firstName}. Aqui está o resumo das suas licitações hoje.
+              {greeting}, {firstName}. Aqui está o resumo das suas licitações hoje.
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">
               Veja prioridades, prazos, propostas e alertas para decidir o próximo passo sem
@@ -196,11 +232,19 @@ export function ExecutiveDashboard({
 
 function DashboardMetricCard({ metric }: { metric: ExecutiveDashboardMetric }) {
   const Icon = metricIcons[metric.key] ?? Gauge;
+  const href = metricHrefs[metric.key];
 
-  return (
-    <article className="surface px-4 py-4">
+  const inner = (
+    <article className={cn(
+      "surface px-4 py-4",
+      href && "transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md"
+    )}>
       <div className="flex items-start justify-between gap-3">
-        <span className={cn("icon-tile", metricToneClass(metric.tone))}>
+        <span className={cn(
+          "icon-tile",
+          metricToneClass(metric.tone),
+          metric.tone === "danger" && "animate-pulse"
+        )}>
           <Icon className="h-4 w-4" />
         </span>
         <span className="rounded-full border border-border/80 bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
@@ -214,6 +258,11 @@ function DashboardMetricCard({ metric }: { metric: ExecutiveDashboardMetric }) {
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{metric.hint}</p>
     </article>
   );
+
+  if (href) {
+    return <Link href={href as Route}>{inner}</Link>;
+  }
+  return inner;
 }
 
 function DashboardSection({
@@ -261,7 +310,17 @@ function PriorityItem({ priority }: { priority: ExecutiveDashboardPriority }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <ToneBadge tone={priority.tone}>{priority.reason}</ToneBadge>
-          <span className="text-xs text-muted-foreground">{formatDateTime(priority.criticalAt)}</span>
+          <span className="text-xs text-muted-foreground">
+            {formatDateTime(priority.criticalAt)}
+            {" · "}
+            <span className={cn(
+              new Date(priority.criticalAt).getTime() - Date.now() < 86_400_000
+                ? "font-semibold text-rose-400"
+                : "text-muted-foreground"
+            )}>
+              {formatRelativeTime(priority.criticalAt)}
+            </span>
+          </span>
         </div>
         <h3 className="mt-2 line-clamp-2 text-base font-semibold text-foreground">
           {priority.title}
@@ -346,8 +405,18 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
             {event.title}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">{event.agency}</p>
-          <p className="mt-2 text-sm font-semibold text-foreground">
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-sm font-semibold text-foreground">
             {formatDateTime(event.eventDate)}
+            <span className={cn(
+              "text-xs font-medium",
+              new Date(event.eventDate).getTime() - Date.now() < 3_600_000
+                ? "text-rose-400"
+                : new Date(event.eventDate).getTime() - Date.now() < 86_400_000
+                  ? "text-amber-400"
+                  : "text-muted-foreground"
+            )}>
+              · {formatRelativeTime(event.eventDate)}
+            </span>
           </p>
           <Button asChild variant="outline" size="sm" className="mt-3 w-full gap-2">
             <Link href={event.href as Route}>Abrir licitação</Link>

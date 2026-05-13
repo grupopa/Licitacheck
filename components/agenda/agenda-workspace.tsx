@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   BellPlus,
+  Download,
   ExternalLink,
   FileSearch,
   Loader2,
@@ -147,12 +148,15 @@ export function AgendaWorkspace() {
   }, [items]);
 
   const boardColumns = useMemo(() => {
+    const fmt = (d: Date) => new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit"
+    }).format(d);
     if (agendaView === "today") {
-      return [{ key: getDateKey(agendaWindow.start.toISOString()), label: "Hoje" }];
+      return [{ key: getDateKey(agendaWindow.start.toISOString()), label: "Hoje", dateLabel: fmt(agendaWindow.start) }];
     }
     return weekDays.map((label, index) => {
       const date = addDays(agendaWindow.start, index);
-      return { key: getDateKey(date.toISOString()), label };
+      return { key: getDateKey(date.toISOString()), label, dateLabel: fmt(date) };
     });
   }, [agendaView, agendaWindow.start]);
 
@@ -277,6 +281,19 @@ export function AgendaWorkspace() {
                 </button>
               </>
             )}
+            {!loading && items.length > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => downloadAgendaCsv(items)}
+                title="Exportar agenda como CSV"
+              >
+                <Download className="h-4 w-4" />
+                <span className="hidden sm:inline">CSV</span>
+              </Button>
+            )}
             <Button type="button" variant="outline" className="gap-2" onClick={() => router.push("/radar")}>
               <Plus className="h-4 w-4" />
               Buscar no Radar
@@ -298,7 +315,7 @@ export function AgendaWorkspace() {
               key={view.key}
               type="button"
               className={cn(
-                "rounded-full border px-3 py-1.5 text-sm font-medium transition",
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-medium transition",
                 agendaView === view.key
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-muted-foreground hover:text-foreground"
@@ -309,6 +326,11 @@ export function AgendaWorkspace() {
               }}
             >
               {view.label}
+              {agendaView === view.key && !loading && items.length > 0 && (
+                <span className="rounded-full bg-white/20 px-1.5 py-0 text-xs tabular-nums">
+                  {items.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -360,10 +382,15 @@ export function AgendaWorkspace() {
                     )}
                   >
                 <div className="flex items-center gap-2 border-b border-border pb-3">
-                  <CalendarDays className={cn("h-4 w-4", isToday ? "text-primary" : "text-muted-foreground")} />
-                  <h2 className={cn("text-sm font-semibold", isToday ? "text-primary" : "text-foreground")}>
-                    {column.label}
-                  </h2>
+                  <CalendarDays className={cn("h-4 w-4 shrink-0", isToday ? "text-primary" : "text-muted-foreground")} />
+                  <div className="min-w-0">
+                    <h2 className={cn("text-sm font-semibold leading-4", isToday ? "text-primary" : "text-foreground")}>
+                      {column.label}
+                    </h2>
+                    {"dateLabel" in column && column.dateLabel && (
+                      <p className="text-[10px] text-muted-foreground">{column.dateLabel}</p>
+                    )}
+                  </div>
                   <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {dayItems.length}
                   </span>
@@ -632,9 +659,14 @@ function AgendaItemCard({
       <p className="line-clamp-2 pr-6 text-sm font-semibold leading-5 text-foreground">{item.title}</p>
 
       {/* Meta */}
-      <p className="mt-1 text-xs text-muted-foreground">
-        {formatTime(item.eventDate)}
-        {item.location ? ` · ${item.location}` : ""}
+      <p className="mt-1 flex flex-wrap items-baseline gap-x-1 text-xs text-muted-foreground">
+        <span>{formatTime(item.eventDate)}</span>
+        {!isInactive && (
+          <span className={cn("font-medium", countdownColor(item.eventDate))}>
+            · {formatCountdown(item.eventDate)}
+          </span>
+        )}
+        {item.location ? <span>· {item.location}</span> : null}
       </p>
       {item.agency ? (
         <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.agency}</p>
@@ -976,4 +1008,59 @@ function formatCurrency(value: number | null) {
     currency: "BRL",
     maximumFractionDigits: 0
   }).format(value);
+}
+
+function formatCountdown(value: string): string {
+  const diff = new Date(value).getTime() - Date.now();
+  const abs = Math.abs(diff);
+  const past = diff < 0;
+  if (abs < 60_000) return "agora";
+  if (abs < 3_600_000) {
+    const m = Math.round(abs / 60_000);
+    return past ? `há ${m}min` : `em ${m}min`;
+  }
+  if (abs < 86_400_000) {
+    const h = Math.floor(abs / 3_600_000);
+    const m = Math.round((abs % 3_600_000) / 60_000);
+    const s = m > 0 ? `${h}h${m}min` : `${h}h`;
+    return past ? `há ${s}` : `em ${s}`;
+  }
+  const d = Math.floor(abs / 86_400_000);
+  return past ? `há ${d}d` : `em ${d}d`;
+}
+
+function countdownColor(value: string): string {
+  const diff = new Date(value).getTime() - Date.now();
+  if (diff < 0) return "text-muted-foreground/60";
+  if (diff < 3_600_000) return "text-rose-400";
+  if (diff < 86_400_000) return "text-amber-400";
+  return "";
+}
+
+function downloadAgendaCsv(items: AgendaItem[]) {
+  const header = ["Título", "Órgão", "Data/Hora", "Status", "Valor estimado", "Localidade", "Link Radar", "Link Oficial"];
+  const rows = items.map((item) => [
+    item.title,
+    item.agency ?? "",
+    new Intl.DateTimeFormat("pt-BR", {
+      timeZone: "America/Sao_Paulo",
+      day: "2-digit", month: "2-digit", year: "numeric",
+      hour: "2-digit", minute: "2-digit"
+    }).format(new Date(item.eventDate)),
+    formatStatus(item.status),
+    formatCurrency(item.estimatedValue),
+    item.location ?? "",
+    item.radarUrl ?? "",
+    item.officialUrl ?? ""
+  ]);
+  const csv = "﻿" + [header, ...rows]
+    .map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(","))
+    .join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `agenda-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
