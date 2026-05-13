@@ -452,7 +452,7 @@ export function RadarMapPanel() {
           | null;
 
         if (!response.ok) {
-          setError(data?.error ?? "Falha ao carregar mapa de licitacoes.");
+          setError(data?.error ?? "Falha ao carregar mapa de licitações.");
           return;
         }
 
@@ -482,7 +482,7 @@ export function RadarMapPanel() {
           return;
         }
 
-        setError("Falha de comunicacao ao carregar mapa de licitacoes.");
+        setError("Falha de comunicação ao carregar mapa de licitações.");
       }
     });
   }
@@ -634,7 +634,7 @@ export function RadarMapPanel() {
                 ) : (
                   <MapPin className="h-4 w-4" />
                 )}
-                {isLocating ? "Solicitando localizacao..." : "Usar minha localizacao"}
+                {isLocating ? "Solicitando localização..." : "Usar minha localização"}
               </Button>
               {locationNotice ? (
                 <p className="text-xs text-emerald-700">{locationNotice}</p>
@@ -735,7 +735,7 @@ export function RadarMapPanel() {
           <MetricCard
             label="Cidades"
             value={String(payload.summary.totalCities)}
-            hint="Municipios com licitacoes"
+            hint="Municípios com licitações"
             tone="neutral"
           />
           <MetricCard
@@ -1084,13 +1084,13 @@ function findNearestCityKey(
 function resolveGeolocationErrorMessage(error: GeolocationPositionError) {
   switch (error.code) {
     case error.PERMISSION_DENIED:
-      return "Permissao negada. Clique no cadeado do navegador e permita localizacao para este site.";
+      return "Permissão negada. Clique no cadeado do navegador e permita localização para este site.";
     case error.POSITION_UNAVAILABLE:
       return "Não foi possível determinar sua localização agora. Tente novamente em instantes.";
     case error.TIMEOUT:
-      return "Tempo limite excedido ao obter sua localizacao. Tente novamente.";
+      return "Tempo limite excedido ao obter sua localização. Tente novamente.";
     default:
-      return "Falha ao obter sua localizacao.";
+      return "Falha ao obter sua localização.";
   }
 }
 

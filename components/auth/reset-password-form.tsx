@@ -82,7 +82,7 @@ export function ResetPasswordForm({
         }, 1200);
       } catch {
         setSubmissionState({
-          error: "Falha de comunicacao ao redefinir a senha."
+          error: "Falha de comunicação ao redefinir a senha."
         });
       }
     });

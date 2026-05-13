@@ -1235,7 +1235,7 @@ export function AdminConsole({
           <SectionIntro
             eyebrow="Observabilidade"
             title="Saúde das buscas do Radar"
-            description="Monitore latencia, falhas e origem das respostas para manter a busca rapida e confiavel."
+            description="Monitore latência, falhas e origem das respostas para manter a busca rápida e confiável."
           />
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1244,7 +1244,7 @@ export function AdminConsole({
               value={String(radarMetrics.totalSearches)}
             />
             <MiniMetric
-              label="Latencia media"
+              label="Latência média"
               value={
                 radarMetrics.averageLatencyMs != null
                   ? `${radarMetrics.averageLatencyMs} ms`
@@ -1876,7 +1876,7 @@ export function AdminConsole({
           <SectionIntro
             eyebrow="Financeiro"
             title="Transações e receita"
-            description="Acompanhe quem comprou, valores recebidos no mes e status de checkout."
+            description="Acompanhe quem comprou, valores recebidos no mês e status de checkout."
           />
 
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -1885,12 +1885,12 @@ export function AdminConsole({
               value={formatCurrencyBRL(billing.receivedCentsInMonth)}
             />
             <MiniMetric
-              label="Aprovadas no mes"
+              label="Aprovadas no mês"
               value={String(billing.approvedTransactionsInMonth)}
             />
-            <MiniMetric label="Compradores no mes" value={String(billing.buyersInMonth)} />
+            <MiniMetric label="Compradores no mês" value={String(billing.buyersInMonth)} />
             <MiniMetric
-              label="Taxa de aprovacao"
+              label="Taxa de aprovação"
               value={`${billing.approvalRatePercent.toFixed(2)}%`}
             />
           </div>
@@ -1906,10 +1906,10 @@ export function AdminConsole({
                 <MiniMetricRow label="Rejeitadas" value={String(billing.rejectedTransactionsInMonth)} />
                 <MiniMetricRow label="Canceladas" value={String(billing.canceledTransactionsInMonth)} />
                 <div className="rounded-[18px] border border-border/70 bg-white/90 px-3 py-2">
-                  <p className="panel-label">Planos vendidos no mes</p>
+                  <p className="panel-label">Planos vendidos no mês</p>
                   <ul className="mt-2 space-y-2">
                     {billing.topPlansThisMonth.length === 0 ? (
-                      <li className="text-sm text-muted-foreground">Sem vendas aprovadas neste mes.</li>
+                      <li className="text-sm text-muted-foreground">Sem vendas aprovadas neste mês.</li>
                     ) : (
                       billing.topPlansThisMonth.map((plan) => (
                         <li

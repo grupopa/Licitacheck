@@ -99,12 +99,12 @@ function normalizePreferences(input: Partial<WizardPreferences> | null | undefin
 
 function formatOpeningDate(value: string | null | undefined) {
   if (!value) {
-    return "Abertura nao informada";
+    return "Abertura não informada";
   }
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "Abertura nao informada";
+    return "Abertura não informada";
   }
 
   return date.toLocaleDateString("pt-BR");
@@ -112,7 +112,7 @@ function formatOpeningDate(value: string | null | undefined) {
 
 function formatDistanceKm(value: number | null | undefined) {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-    return "Distancia nao informada";
+    return "Distância não informada";
   }
 
   return `${Math.round(value)} km`;
@@ -218,8 +218,8 @@ export function RadarTimeToValueWizard({
     () => [
       "CNPJ e CNAE",
       "Palavras-chave",
-      "Regiao e raio",
-      "Licitacoes iniciais"
+      "Região e raio",
+      "Licitações iniciais"
     ],
     []
   );
@@ -251,7 +251,7 @@ export function RadarTimeToValueWizard({
   async function handleGenerateFromCnpj() {
     const normalized = normalizeCnpj(magicCnpj);
     if (normalized.length !== 14 || !isValidCnpj(normalized)) {
-      setError("Informe um CNPJ valido com 14 digitos para continuar.");
+      setError("Informe um CNPJ válido com 14 dígitos para continuar.");
       return;
     }
 
@@ -275,7 +275,7 @@ export function RadarTimeToValueWizard({
       const payload = (await response.json().catch(() => null)) as RadarMagicResponse | null;
 
       if (!response.ok) {
-        setError(payload?.error ?? "Falha ao gerar configuracao automatica por CNPJ.");
+        setError(payload?.error ?? "Falha ao gerar configuração automática por CNPJ.");
         return;
       }
 
@@ -284,9 +284,9 @@ export function RadarTimeToValueWizard({
       setBusinessProfile(payload?.businessProfile ?? null);
       setMagicCnpj(formatCnpj(payload?.businessProfile?.cnpj ?? normalized));
       setStepIndex(1);
-      setFeedback("CNPJ validado e preferencias iniciais geradas com base no CNAE.");
+      setFeedback("CNPJ validado e preferências iniciais geradas com base no CNAE.");
     } catch {
-      setError("Falha de comunicacao ao validar CNPJ.");
+      setError("Falha de comunicação ao validar CNPJ.");
     } finally {
       setIsGenerating(false);
     }
@@ -317,7 +317,7 @@ export function RadarTimeToValueWizard({
         | null;
 
       if (!saveResponse.ok) {
-        setError(savePayload?.error ?? "Falha ao salvar preferencias do onboarding.");
+        setError(savePayload?.error ?? "Falha ao salvar preferências do onboarding.");
         return;
       }
 
@@ -351,7 +351,7 @@ export function RadarTimeToValueWizard({
         (await opportunitiesResponse.json().catch(() => null)) as RadarOpportunitiesResponse | null;
 
       if (!opportunitiesResponse.ok) {
-        setError(opportunitiesPayload?.error ?? "Falha ao buscar licitacoes para seu perfil.");
+        setError(opportunitiesPayload?.error ?? "Falha ao buscar licitações para seu perfil.");
         return;
       }
 
@@ -384,10 +384,10 @@ export function RadarTimeToValueWizard({
       setPreviewWithinRadius(radiusFiltered.length);
       setPreviewItems(prioritized.slice(0, 8));
       setStepIndex(3);
-      setFeedback("Onboarding concluido. Licitacoes do seu perfil foram priorizadas.");
+      setFeedback("Onboarding concluído. Licitações do seu perfil foram priorizadas.");
       router.refresh();
     } catch {
-      setError("Falha de comunicacao ao salvar onboarding e buscar licitacoes.");
+      setError("Falha de comunicação ao salvar onboarding e buscar licitações.");
     } finally {
       setIsSearching(false);
     }
@@ -460,7 +460,7 @@ export function RadarTimeToValueWizard({
               <Label htmlFor="wizard-keywords">Palavras-chave do perfil</Label>
               <Textarea
                 id="wizard-keywords"
-                placeholder="Ex.: software, terceirizacao, manutencao, notebook, mouse, teclado"
+                placeholder="Ex.: software, terceirização, manutenção, notebook, mouse, teclado"
                 value={preferences.keywords}
                 onChange={(event) =>
                   setPreferences((current) => ({
@@ -473,7 +473,7 @@ export function RadarTimeToValueWizard({
                 maxLength={RADAR_KEYWORDS_MAX_LENGTH}
               />
               <p className="text-xs text-[#64748B]">
-                Edite livremente as palavras-chave. Separe por virgula para orientar melhor o Radar e o digest.
+                Edite livremente as palavras-chave. Separe por vírgula para orientar melhor o Radar e o digest.
               </p>
               <p className="text-[11px] text-[#94A3B8]">
                 {preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH} caracteres
@@ -484,7 +484,7 @@ export function RadarTimeToValueWizard({
               <Label htmlFor="wizard-city">Cidade base (opcional)</Label>
               <Input
                 id="wizard-city"
-                placeholder="Ex.: Sao Paulo"
+                placeholder="Ex.: São Paulo"
                 value={preferences.city}
                 onChange={(event) =>
                   setPreferences((current) => ({
@@ -510,12 +510,12 @@ export function RadarTimeToValueWizard({
                 className="w-full accent-[#2563EB]"
               />
               <p className="text-xs text-[#64748B]">
-                Usado para ordenar licitacoes proximas no preview inicial.
+                Usado para ordenar licitações próximas no preview inicial.
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label>UFs de atuacao</Label>
+              <Label>UFs de atuação</Label>
               <div className="grid max-h-36 grid-cols-6 gap-1 overflow-y-auto rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-2">
                 {states.map((state) => {
                   const selected = preferences.ufs.includes(state.uf);
@@ -575,7 +575,7 @@ export function RadarTimeToValueWizard({
               </Button>
               <Button type="button" disabled={stepIndex < 1 || isSearching} onClick={handleSaveAndSearch}>
                 {isSearching ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Salvar e buscar licitacoes
+                Salvar e buscar licitações
               </Button>
             </div>
           </div>
@@ -591,10 +591,10 @@ export function RadarTimeToValueWizard({
                   {businessProfile.tradeName || businessProfile.companyName || "Empresa vinculada"}
                 </p>
                 <p className="mt-1 text-xs text-[#475467]">
-                  CNAE principal: {businessProfile.primaryCnaeDescription || "Nao identificado"}
+                  CNAE principal: {businessProfile.primaryCnaeDescription || "Não identificado"}
                 </p>
                 <p className="mt-1 text-xs text-[#475467]">
-                  CNAEs secundarios: {businessProfile.secondaryCnaeDescriptions.length}
+                  CNAEs secundários: {businessProfile.secondaryCnaeDescriptions.length}
                 </p>
                 <p className="mt-1 text-xs text-[#475467]">
                   CNPJ: {formatCnpj(businessProfile.cnpj)} · Keywords:{" "}
@@ -629,13 +629,13 @@ export function RadarTimeToValueWizard({
                     <div key={item.numeroControlePncp} className="rounded-xl border border-[#D7DEEA] bg-white p-3">
                       <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">{item.caseName}</p>
                       <p className="mt-1 text-xs text-[#475467]">
-                        {item.agency} · {item.city || "Cidade nao informada"} / {item.uf || "UF"}
+                        {item.agency} · {item.city || "Cidade não informada"} / {item.uf || "UF"}
                       </p>
                       <p className="mt-1 text-xs text-[#475467]">
                         Abertura: {formatOpeningDate(item.openingAt)} · Valor:{" "}
                         {typeof item.estimatedValue === "number"
                           ? formatCurrencyBRL(item.estimatedValue)
-                          : "Nao informado"}
+                          : "Não informado"}
                       </p>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <span
@@ -647,7 +647,7 @@ export function RadarTimeToValueWizard({
                           {decisionLabel(item.decisionAction)}
                         </span>
                         <span className="rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-[11px] text-[#475467]">
-                          Confianca: {confidence}
+                          Confiança: {confidence}
                         </span>
                         <span className="rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 text-[11px] text-[#475467]">
                           {formatDistanceKm(item.distanceFromReferenceKm)}
@@ -662,7 +662,7 @@ export function RadarTimeToValueWizard({
               </div>
             ) : (
               <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 text-sm text-[#475467]">
-                Salve o onboarding para carregar licitacoes priorizadas no primeiro acesso.
+                Salve o onboarding para carregar licitações priorizadas no primeiro acesso.
               </div>
             )}
 

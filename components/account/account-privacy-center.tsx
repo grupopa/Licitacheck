@@ -168,12 +168,12 @@ export function AccountPrivacyCenter({
         setToggles(toInitialToggles(payload.overview));
         setFeedback({
           tone: "success",
-          message: "Preferencias de privacidade atualizadas com sucesso."
+          message: "Preferências de privacidade atualizadas com sucesso."
         });
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao salvar preferencias de privacidade."
+          message: "Falha de comunicação ao salvar preferências de privacidade."
         });
       }
     });
@@ -184,7 +184,7 @@ export function AccountPrivacyCenter({
     if (normalizedText.length < 12) {
       setFeedback({
         tone: "error",
-        message: "Descreva a solicitacao LGPD com no minimo 12 caracteres."
+        message: "Descreva a solicitação LGPD com no mínimo 12 caracteres."
       });
       return;
     }
@@ -214,7 +214,7 @@ export function AccountPrivacyCenter({
         if (!response.ok || !payload?.request) {
           setFeedback({
             tone: "error",
-            message: payload?.error ?? "Nao foi possivel abrir a solicitacao LGPD."
+            message: payload?.error ?? "Não foi possível abrir a solicitação LGPD."
           });
           return;
         }
@@ -226,12 +226,12 @@ export function AccountPrivacyCenter({
         setRequestText("");
         setFeedback({
           tone: "success",
-          message: "Solicitacao LGPD aberta. Nosso time respondera dentro do prazo legal."
+          message: "Solicitação LGPD aberta. Nosso time responderá dentro do prazo legal."
         });
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao abrir solicitacao LGPD."
+          message: "Falha de comunicação ao abrir solicitação LGPD."
         });
       }
     });
@@ -314,12 +314,12 @@ export function AccountPrivacyCenter({
                   }))
                 }
               />
-              <span>Permitir personalizacao do Radar com base em CNPJ/CNAE.</span>
+              <span>Permitir personalização do Radar com base em CNPJ/CNAE.</span>
             </label>
 
             <div className="flex gap-3">
               <Button type="button" onClick={() => submitConsentPreferences()} disabled={isPending}>
-                {isPending ? "Salvando..." : "Salvar preferencias"}
+                {isPending ? "Salvando..." : "Salvar preferências"}
               </Button>
               <Button
                 type="button"
@@ -361,7 +361,7 @@ export function AccountPrivacyCenter({
                 id="dsr-text"
                 value={requestText}
                 onChange={(event) => setRequestText(event.target.value)}
-                placeholder="Descreva objetivamente o pedido (dados, periodo e contexto)."
+                placeholder="Descreva objetivamente o pedido (dados, período e contexto)."
                 rows={4}
               />
             </div>

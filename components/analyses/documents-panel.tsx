@@ -183,8 +183,8 @@ function UploadZone({
             : fileList.length;
         setMessage(
           queuedCount === 1
-            ? "Arquivo enviado. Processamento automatico em fila."
-            : `${queuedCount} arquivos enviados. Processamento automatico em fila.`
+            ? "Arquivo enviado. Processamento automático em fila."
+            : `${queuedCount} arquivos enviados. Processamento automático em fila.`
         );
         setIsError(false);
         router.refresh();

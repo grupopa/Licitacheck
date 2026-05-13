@@ -40,7 +40,7 @@ export default async function ProposalToolPage() {
       <WorkspaceHeader
         eyebrow="Ferramentas"
         title="Editor de propostas"
-        description="Ambiente dedicado para revisar e editar os campos comerciais da proposta por licitacao."
+        description="Ambiente dedicado para revisar e editar os campos comerciais da proposta por licitação."
         actions={
           <Button
             asChild

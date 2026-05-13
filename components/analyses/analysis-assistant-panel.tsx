@@ -21,12 +21,12 @@ const quickPromptsByMode: Record<
   checklist: {
     COMPETITOR_REVIEW: [
       "Faça uma análise do edital e liste os documentos obrigatórios para habilitação.",
-      "Quais pendencias documentais podem reprovar o concorrente?",
+      "Quais pendências documentais podem reprovar o concorrente?",
       "Monte um plano de revisão com prioridades para envio da documentação."
     ],
     OPPORTUNITY_SCOUT: [
-      "Faca uma analise do edital e gere checklist de documentos necessarios para participar.",
-      "Quais riscos e pendencias podem impedir a entrada no certame?",
+      "Faça uma análise do edital e gere checklist de documentos necessários para participar.",
+      "Quais riscos e pendências podem impedir a entrada no certame?",
       "Me entregue os próximos passos para entrar com segurança nesta licitação."
     ]
   },
@@ -34,7 +34,7 @@ const quickPromptsByMode: Record<
     COMPETITOR_REVIEW: [
       "Gere uma minuta de proposta técnica alinhada ao edital e liste lacunas para habilitação.",
       "Monte um plano comercial resumido para este certame com riscos e mitigações.",
-      "Estruture uma proposta executiva com foco em aderencia tecnica e documental."
+      "Estruture uma proposta executiva com foco em aderência técnica e documental."
     ],
     OPPORTUNITY_SCOUT: [
       "Monte uma minuta de proposta comercial e técnica para participar desta licitação.",
@@ -341,14 +341,14 @@ export function AnalysisAssistantPanel({
         );
       }
       drawSection(
-        "Documentos necessarios",
+        "Documentos necessários",
         entry.response.requiredDocuments,
-        "Nenhum documento foi identificado com confianca suficiente."
+        "Nenhum documento foi identificado com confiança suficiente."
       );
       drawSection(
-        "Pendencias ou pontos sem clareza",
+        "Pendências ou pontos sem clareza",
         entry.response.missingOrUnclear,
-        "Nenhuma pendencia relevante destacada no momento."
+        "Nenhuma pendência relevante destacada no momento."
       );
       drawSection("Prazos e marcos", entry.response.deadlines, "Sem prazos adicionais destacados.");
       drawSection("Riscos", entry.response.risks, "Sem riscos adicionais destacados.");
@@ -357,8 +357,8 @@ export function AnalysisAssistantPanel({
         entry.response.recommendedActions,
         "Sem ações adicionais destacadas."
       );
-      drawSection("Evidencias usadas", entry.response.evidence, "Sem evidencias adicionais destacadas.");
-      drawSection("Nota de confianca", [entry.response.confidenceNote], "Sem nota de confianca.");
+      drawSection("Evidências usadas", entry.response.evidence, "Sem evidências adicionais destacadas.");
+      drawSection("Nota de confiança", [entry.response.confidenceNote], "Sem nota de confiança.");
 
       const pdfBytes = await pdf.save();
       const blob = new Blob([new Uint8Array(pdfBytes)], { type: "application/pdf" });
@@ -460,7 +460,7 @@ export function AnalysisAssistantPanel({
           <p className="text-sm leading-7 text-muted-foreground">
             {mode === "proposal"
               ? 'Exemplo: "Monte uma proposta executiva para este edital com riscos, premissas e checklist de envio."'
-              : 'Exemplo: "Faca uma analise desse edital e me retorne o relatorio de documentos necessarios para enviar e principais pendencias."'}
+              : 'Exemplo: "Faça uma análise desse edital e me retorne o relatório de documentos necessários para enviar e principais pendências."'}
           </p>
 
           <div className="flex flex-wrap gap-2">
@@ -630,14 +630,14 @@ export function AnalysisAssistantPanel({
               />
             ) : null}
             <ResponseBlock
-              title="Documentos necessarios"
+              title="Documentos necessários"
               items={selectedEntry.response.requiredDocuments}
-              emptyLabel="Nenhum documento foi identificado com confianca suficiente."
+              emptyLabel="Nenhum documento foi identificado com confiança suficiente."
             />
             <ResponseBlock
-              title="Pendencias ou pontos sem clareza"
+              title="Pendências ou pontos sem clareza"
               items={selectedEntry.response.missingOrUnclear}
-              emptyLabel="Nenhuma pendencia relevante destacada no momento."
+              emptyLabel="Nenhuma pendência relevante destacada no momento."
             />
             <ResponseBlock title="Prazos e marcos" items={selectedEntry.response.deadlines} />
             <ResponseBlock title="Riscos" items={selectedEntry.response.risks} />
@@ -645,10 +645,10 @@ export function AnalysisAssistantPanel({
               title="Ações recomendadas"
               items={selectedEntry.response.recommendedActions}
             />
-            <ResponseBlock title="Evidencias usadas" items={selectedEntry.response.evidence} />
+            <ResponseBlock title="Evidências usadas" items={selectedEntry.response.evidence} />
 
             <div className="workspace-note">
-              <p className="panel-label">Nota de confianca</p>
+              <p className="panel-label">Nota de confiança</p>
               <p className="mt-2">{selectedEntry.response.confidenceNote}</p>
             </div>
           </CardContent>
