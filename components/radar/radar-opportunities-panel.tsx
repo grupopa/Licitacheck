@@ -212,6 +212,7 @@ export function RadarOpportunitiesPanel() {
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
   const [refineQuery, setRefineQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const urlInitializedRef = useRef(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
   const [showProfileSave, setShowProfileSave] = useState(false);
   const [profileName, setProfileName] = useState("");
@@ -437,10 +438,12 @@ export function RadarOpportunitiesPanel() {
     const maxParam = searchParams.get("max");
     const sortParam = searchParams.get("sort") as RadarSortOption | null;
     const viewParam = searchParams.get("view") as RadarViewMode | null;
+    const modoParam = searchParams.get("modo") as FilterMode | null;
     if (q) setQuery(q);
     if (ufParam) { setUf(ufParam); setFilterMode("estado"); }
     if (cityParam) { setCity(cityParam); setFilterMode("cidade"); }
     if (modParam) { setModality(modParam); setFilterMode("modalidade"); }
+    if (modoParam) setFilterMode(modoParam);
     if (periodoParam) setDaysBack(periodoParam);
     if (minParam) setMinValue(minParam);
     if (maxParam) setMaxValue(maxParam);
@@ -454,8 +457,16 @@ export function RadarOpportunitiesPanel() {
       const rawProfiles = window.localStorage.getItem(RADAR_PROFILES_KEY);
       if (rawProfiles) setSavedProfiles(JSON.parse(rawProfiles) as SavedProfile[]);
     } catch { /* ignore */ }
+    urlInitializedRef.current = true;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Auto-sync all filter state to URL on every change (after initial load)
+  useEffect(() => {
+    if (!urlInitializedRef.current) return;
+    syncToUrl();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, uf, city, modality, daysBack, minValue, maxValue, sortBy, viewMode, filterMode]);
 
   useEffect(() => {
     if (!showCnpjOnboarding) {
@@ -685,7 +696,7 @@ export function RadarOpportunitiesPanel() {
     }
   }
 
-  function syncToUrl(overrides?: { query?: string; uf?: string; city?: string; modality?: string; daysBack?: string; minValue?: string; maxValue?: string; sortBy?: RadarSortOption; viewMode?: RadarViewMode }) {
+  function syncToUrl(overrides?: { query?: string; uf?: string; city?: string; modality?: string; daysBack?: string; minValue?: string; maxValue?: string; sortBy?: RadarSortOption; viewMode?: RadarViewMode; filterMode?: FilterMode }) {
     const q = overrides?.query ?? query;
     const u = overrides?.uf ?? uf;
     const c = overrides?.city ?? city;
@@ -695,6 +706,7 @@ export function RadarOpportunitiesPanel() {
     const mx = overrides?.maxValue ?? maxValue;
     const s = overrides?.sortBy ?? sortBy;
     const v = overrides?.viewMode ?? viewMode;
+    const fm = overrides?.filterMode ?? filterMode;
     const params = new URLSearchParams();
     if (q.trim()) params.set("q", q.trim());
     if (u) params.set("uf", u);
@@ -705,6 +717,7 @@ export function RadarOpportunitiesPanel() {
     if (mx.replace(/\D/g, "")) params.set("max", mx.replace(/\D/g, ""));
     if (s !== "relevance") params.set("sort", s);
     if (v !== "grid") params.set("view", v);
+    if (fm && fm !== "estado") params.set("modo", fm);
     const qs = params.toString();
     router.replace(`${pathname}${qs ? `?${qs}` : ""}` as Route, { scroll: false });
   }
