@@ -1175,7 +1175,7 @@ async function searchRadarOpportunitiesFromIndex(
 
   if (queryTokens.length > 0) {
     whereClauses.push({
-      OR: queryTokens.map((token) => ({
+      AND: queryTokens.map((token) => ({
         queryTextNormalized: {
           contains: token
         }
@@ -5347,14 +5347,10 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   const selectedDispute = Number(input.codigoModoDisputa);
 
   if (queryTokens.length > 0) {
-    const hasAnyQueryMatch = queryTokens.some(
-      (token) =>
-        normalizedObject.includes(token) ||
-        normalizedAgency.includes(token) ||
-        normalizedControl.includes(token)
-    );
+    const searchableText = [normalizedObject, normalizedAgency, normalizedControl].join(" ");
+    const hasAllQueryTokens = queryTokens.every((token) => searchableText.includes(token));
 
-    if (!hasAnyQueryMatch) {
+    if (!hasAllQueryTokens) {
       return false;
     }
   }
@@ -5737,9 +5733,9 @@ function extractRadarQueryTokens(value: string | undefined) {
   const tokens = normalized
     .split(/\s+/)
     .map((token) => token.trim())
-    .filter((token) => token.length >= 4 && !stopWords.has(token));
+    .filter((token) => token.length >= 3 && !stopWords.has(token));
 
-  return [...new Set(tokens)].slice(0, 12);
+  return [...new Set(tokens)].slice(0, 20);
 }
 
 function sanitizeDownloadedFileName(value: string) {
