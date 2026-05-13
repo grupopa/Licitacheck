@@ -232,7 +232,7 @@ export function ToolProposalModel({
 
   async function copyPreview() {
     if (!preview) {
-      feedback("error", "Nao ha proposta para copiar.");
+      feedback("error", "Não há proposta para copiar.");
       return;
     }
 
@@ -240,13 +240,13 @@ export function ToolProposalModel({
       await navigator.clipboard.writeText(preview);
       feedback("success", "Texto da proposta copiado.");
     } catch {
-      feedback("error", "Nao foi possivel copiar o texto da proposta.");
+      feedback("error", "Não foi possível copiar o texto da proposta.");
     }
   }
 
   function downloadTextFile() {
     if (!preview || !selected) {
-      feedback("error", "Nao ha proposta para baixar.");
+      feedback("error", "Não há proposta para baixar.");
       return;
     }
 
@@ -304,7 +304,7 @@ export function ToolProposalModel({
         </div>
 
         <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,0.5fr)]">
-          <Field label="Licitacao">
+          <Field label="Licitação">
             <select
               value={analysisId}
               onChange={(event) => selectOpportunity(event.target.value)}
@@ -378,7 +378,7 @@ export function ToolProposalModel({
               onChange={(event) => updateDraft("modality", event.target.value)}
             />
           </Field>
-          <Field label="Orgao destinatario" className="md:col-span-2">
+          <Field label="Órgão destinatário" className="md:col-span-2">
             <Input
               value={draft.recipient}
               onChange={(event) => updateDraft("recipient", event.target.value)}
@@ -438,7 +438,7 @@ export function ToolProposalModel({
           subtitle="Dados que fecham o papel timbrado e a assinatura da proposta."
         />
         <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-4">
-          <Field label="Razao social" className="md:col-span-2">
+          <Field label="Razão social" className="md:col-span-2">
             <Input
               value={draft.companyName}
               onChange={(event) => updateDraft("companyName", event.target.value)}
@@ -565,7 +565,7 @@ export function ToolProposalModel({
                         }
                       />
                     </Field>
-                    <Field label="Descricao" className="md:col-span-2 xl:col-span-4">
+                    <Field label="Descrição" className="md:col-span-2 xl:col-span-4">
                       <Textarea
                         className="min-h-[92px]"
                         value={item.description}
@@ -574,7 +574,7 @@ export function ToolProposalModel({
                         }
                       />
                     </Field>
-                    <Field label="Observacoes do item" className="md:col-span-2">
+                    <Field label="Observações do item" className="md:col-span-2">
                       <Textarea
                         className="min-h-[92px]"
                         value={item.notes}
@@ -591,18 +591,18 @@ export function ToolProposalModel({
 
       <section className="surface">
         <EditorSectionHeader
-          title="Declaracoes e observacoes"
+          title="Declarações e observações"
           subtitle="Texto final que acompanha a proposta."
         />
         <div className="grid gap-3 px-6 py-5 lg:grid-cols-2">
-          <Field label="Declaracoes">
+          <Field label="Declarações">
             <Textarea
               className="min-h-[180px]"
               value={draft.declarations}
               onChange={(event) => updateDraft("declarations", event.target.value)}
             />
           </Field>
-          <Field label="Observacoes internas">
+          <Field label="Observações internas">
             <Textarea
               className="min-h-[180px]"
               value={draft.notes}
@@ -795,15 +795,15 @@ function buildProposalText(input: {
           const total = quantity * unitPrice;
           const detailLines = [
             `${index + 1}. ${item.label || `Item ${index + 1}`}`,
-            `Descricao: ${item.description || "Nao informado"}`,
-            `Marca/modelo: ${item.brandModel || "Nao informado"}`,
+            `Descrição: ${item.description || "Não informado"}`,
+            `Marca/modelo: ${item.brandModel || "Não informado"}`,
             `Quantidade: ${item.quantity || "0"} ${item.unit || "un"}`,
             `Valor unitario: ${formatCurrency(unitPrice)}`,
             `Valor total: ${formatCurrency(total)}`
           ];
 
           if (item.notes.trim()) {
-            detailLines.push(`Observacoes: ${item.notes.trim()}`);
+            detailLines.push(`Observações: ${item.notes.trim()}`);
           }
 
           return detailLines.join("\n");
@@ -812,22 +812,22 @@ function buildProposalText(input: {
   return [
     "PROPOSTA COMERCIAL",
     "",
-    `Numero: ${draft.proposalNumber || "Nao informado"}`,
+    `Número: ${draft.proposalNumber || "Não informado"}`,
     `Status: ${statusLabel(draft.status)}`,
-    `Orgao: ${draft.recipient || selected.agency}`,
+    `Órgão: ${draft.recipient || selected.agency}`,
     `Edital/Pregão: ${draft.editalNumber || selected.editalNumber || "Não identificado"}`,
-    `Processo: ${draft.processNumber || "Nao informado"}`,
-    `Modalidade: ${draft.modality || "Nao informado"}`,
-    `Sessao: ${formatDateLabel(selected.sessionDate)}`,
+    `Processo: ${draft.processNumber || "Não informado"}`,
+    `Modalidade: ${draft.modality || "Não informado"}`,
+    `Sessão: ${formatDateLabel(selected.sessionDate)}`,
     "",
     "PROPONENTE",
-    `Razao social: ${draft.companyName || "Nao informado"}`,
-    `CNPJ: ${draft.companyCnpj || "Nao informado"}`,
-    `Endereco: ${draft.companyAddress || "Nao informado"}`,
-    `Representante: ${draft.contactName || "Nao informado"}`,
-    `Cargo: ${draft.contactRole || "Nao informado"}`,
-    `Telefone: ${draft.contactPhone || "Nao informado"}`,
-    `Email: ${draft.contactEmail || "Nao informado"}`,
+    `Razão social: ${draft.companyName || "Não informado"}`,
+    `CNPJ: ${draft.companyCnpj || "Não informado"}`,
+    `Endereço: ${draft.companyAddress || "Não informado"}`,
+    `Representante: ${draft.contactName || "Não informado"}`,
+    `Cargo: ${draft.contactRole || "Não informado"}`,
+    `Telefone: ${draft.contactPhone || "Não informado"}`,
+    `Email: ${draft.contactEmail || "Não informado"}`,
     "",
     "OBJETO",
     draft.object || selected.procurementObject || selected.caseName,
@@ -840,21 +840,21 @@ function buildProposalText(input: {
     `Desconto global: ${draft.globalDiscountPercent || "0"}% (${formatCurrency(totals.discount)})`,
     `Total da proposta: ${formatCurrency(totals.total)}`,
     "",
-    "CONDICOES COMERCIAIS",
-    `Validade: ${draft.validityDays || "Nao informado"} dias`,
-    `Prazo de entrega: ${draft.deliveryTerm || "Nao informado"}`,
-    `Pagamento: ${draft.paymentTerms || "Nao informado"}`,
-    `Garantia: ${draft.warranty || "Nao informado"}`,
-    `Frete: ${draft.freightTerms || "Nao informado"}`,
+    "CONDIÇÕES COMERCIAIS",
+    `Validade: ${draft.validityDays || "Não informado"} dias`,
+    `Prazo de entrega: ${draft.deliveryTerm || "Não informado"}`,
+    `Pagamento: ${draft.paymentTerms || "Não informado"}`,
+    `Garantia: ${draft.warranty || "Não informado"}`,
+    `Frete: ${draft.freightTerms || "Não informado"}`,
     "",
-    "DECLARACOES",
-    draft.declarations || "Nao informado",
+    "DECLARAÇÕES",
+    draft.declarations || "Não informado",
     "",
-    "OBSERVACOES",
-    draft.notes || "Sem observacoes adicionais.",
+    "OBSERVAÇÕES",
+    draft.notes || "Sem observações adicionais.",
     "",
     "ASSINATURA",
-    draft.contactName || "Responsavel pela proposta",
+    draft.contactName || "Responsável pela proposta",
     draft.contactRole || ""
   ]
     .filter((line) => line !== null)
@@ -963,7 +963,7 @@ function formatInputMoney(value: number) {
 function formatDateLabel(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "Data nao informada";
+    return "Data não informada";
   }
 
   return new Intl.DateTimeFormat("pt-BR", {
@@ -998,7 +998,7 @@ function toFileSlug(value: string) {
 
 function statusLabel(status: ProposalStatus) {
   if (status === "EM_REVISAO") {
-    return "Em revisao";
+    return "Em revisão";
   }
 
   if (status === "PRONTA") {

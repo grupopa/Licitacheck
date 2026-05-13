@@ -85,22 +85,22 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
     <Tabs defaultValue="summary" className="space-y-4">
       <TabsList className="sticky top-[88px] z-10">
         <TabsTrigger value="summary">Resumo</TabsTrigger>
-        <TabsTrigger value="dossier">Dossie</TabsTrigger>
+        <TabsTrigger value="dossier">Dossiê</TabsTrigger>
         <TabsTrigger value="checklist">Checklist</TabsTrigger>
-        <TabsTrigger value="report">Relatorio</TabsTrigger>
+        <TabsTrigger value="report">Relatório</TabsTrigger>
       </TabsList>
 
       <TabsContent value="summary" className="space-y-4">
         <TabHeader
           title="Leitura operacional do caso"
-          description="Resumo rapido para identificar riscos, pendencias documentais e proximo passo."
+          description="Resumo rápido para identificar riscos, pendências documentais e próximo passo."
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Conformes" value={String(complianceCounts.COMPLIANT)} />
           <StatTile label="Parciais" value={String(complianceCounts.PARTIALLY_COMPLIANT)} />
-          <StatTile label="Nao conformes" value={String(complianceCounts.NON_COMPLIANT)} />
-          <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
+          <StatTile label="Não conformes" value={String(complianceCounts.NON_COMPLIANT)} />
+          <StatTile label="Revisão manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
@@ -108,12 +108,12 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             <h3 className="text-base font-semibold text-[#0B0F1A]">Resumo do caso</h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow label="Caso" value={analysis.caseName} />
-              <InfoRow label="Orgao" value={analysis.agency} />
+              <InfoRow label="Órgão" value={analysis.agency} />
               <InfoRow label="Edital/Pregão" value={analysis.editalNumber} />
               {analysis.pncpControlNumber ? (
                 <InfoRow label="ID PNCP" value={analysis.pncpControlNumber} />
               ) : null}
-              <InfoRow label="Sessao" value={sessionFieldValue()} />
+              <InfoRow label="Sessão" value={sessionFieldValue()} />
               {isOpportunity ? (
                 <>
                   <InfoRow label="Início propostas" value={parsedFieldValue("proposal_start")} />
@@ -139,8 +139,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                 }
               />
               <TextCard
-                title="Observacoes internas"
-                value={analysis.notes ?? "Sem observacoes adicionais."}
+                title="Observações internas"
+                value={analysis.notes ?? "Sem observações adicionais."}
               />
             </div>
           </section>
@@ -202,12 +202,12 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             </h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow
-                label="Razao social"
-                value={analysis.companyCheck?.companyName ?? "Nao localizada"}
+                label="Razão social"
+                value={analysis.companyCheck?.companyName ?? "Não localizada"}
               />
               <InfoRow
                 label="Nome fantasia"
-                value={analysis.companyCheck?.tradeName ?? "Nao informado"}
+                value={analysis.companyCheck?.tradeName ?? "Não informado"}
               />
               <InfoRow
                 label="CNPJ"
@@ -216,20 +216,20 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                 }
               />
               <InfoRow
-                label="Situacao"
-                value={analysis.companyCheck?.registrationStatus ?? "Nao informada"}
+                label="Situação"
+                value={analysis.companyCheck?.registrationStatus ?? "Não informada"}
               />
               <InfoRow
-                label="Natureza juridica"
-                value={analysis.companyCheck?.legalNature ?? "Nao informada"}
+                label="Natureza jurídica"
+                value={analysis.companyCheck?.legalNature ?? "Não informada"}
               />
               <InfoRow
                 label="Atividade principal"
-                value={analysis.companyCheck?.primaryActivity ?? "Nao informada"}
+                value={analysis.companyCheck?.primaryActivity ?? "Não informada"}
               />
               <InfoRow
-                label="Endereco"
-                value={analysis.companyCheck?.address ?? "Nao informado"}
+                label="Endereço"
+                value={analysis.companyCheck?.address ?? "Não informado"}
               />
               <InfoRow
                 label="Consultado em"
@@ -330,21 +330,21 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
       <TabsContent value="checklist" className="space-y-4">
         <TabHeader
           title="Checklist documental"
-          description="Requisitos, documentos e matriz de conformidade reunidos para fechamento da analise."
+          description="Requisitos, documentos e matriz de conformidade reunidos para fechamento da análise."
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Conformes" value={String(complianceCounts.COMPLIANT)} />
           <StatTile label="Parciais" value={String(complianceCounts.PARTIALLY_COMPLIANT)} />
-          <StatTile label="Nao conformes" value={String(complianceCounts.NON_COMPLIANT)} />
-          <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
+          <StatTile label="Não conformes" value={String(complianceCounts.NON_COMPLIANT)} />
+          <StatTile label="Revisão manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
         <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
           <div>
             <h3 className="text-base font-semibold text-[#0B0F1A]">Documentos do caso</h3>
             <p className="mt-1 text-sm text-[#475467]">
-              Upload, classificacao e evidencias usadas na auditoria.
+              Upload, classificação e evidências usadas na auditoria.
             </p>
           </div>
           <DocumentsPanel analysis={analysis} />
@@ -354,7 +354,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           <div>
             <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos identificados</h3>
             <p className="mt-1 text-sm text-[#475467]">
-              Checklist estruturado para revisar exigencias e aderencia documental.
+              Checklist estruturado para revisar exigências e aderência documental.
             </p>
           </div>
           <RequirementsPanel analysis={analysis} />
@@ -364,7 +364,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           <div>
             <h3 className="text-base font-semibold text-[#0B0F1A]">Matriz de conformidade</h3>
             <p className="mt-1 text-sm text-[#475467]">
-              Comparacao direta entre exigencias e documentos do caso.
+              Comparação direta entre exigências e documentos do caso.
             </p>
           </div>
           <CompliancePanel analysis={analysis} />
@@ -373,15 +373,15 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
 
       <TabsContent value="report" className="space-y-4">
         <TabHeader
-          title="Relatorio executivo"
-          description="Sintese final do caso com prioridades de revisao e apoio do assistente."
+          title="Relatório executivo"
+          description="Síntese final do caso com prioridades de revisão e apoio do assistente."
         />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
           <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
             <h3 className="text-base font-semibold text-[#0B0F1A]">Leitura do relatorio</h3>
             <p className="mt-2 text-sm leading-6 text-[#475467]">
-              {latestReport?.summary ?? "Relatorio ainda nao consolidado para este caso."}
+              {latestReport?.summary ?? "Relatório ainda não consolidado para este caso."}
             </p>
             {latestAiInsight ? (
               <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
@@ -395,7 +395,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           </section>
 
           <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades de revisao</h3>
+            <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades de revisão</h3>
             {priorityRequirements.length > 0 ? (
               <div className="mt-3 space-y-2">
                 {priorityRequirements.map((requirement) => (
@@ -409,7 +409,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     </div>
                     <p className="mt-2 text-sm text-[#475467]">
                       {requirement.requirementMatch?.explanation ??
-                        "Aguardando nova comparacao documental."}
+                        "Aguardando nova comparação documental."}
                     </p>
                     <div className="mt-2">
                       <ConfidenceIndicator

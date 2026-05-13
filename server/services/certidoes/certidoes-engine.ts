@@ -169,10 +169,10 @@ export function calcularLabelRegularidade(score: number) {
   }
 
   if (score >= 60) {
-    return "Atencao necessaria" as const;
+    return "Atenção necessária" as const;
   }
 
-  return "Risco de habilitacao" as const;
+  return "Risco de habilitação" as const;
 }
 
 function buildResult(input: CertidaoResult): CertidaoResult {

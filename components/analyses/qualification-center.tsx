@@ -73,45 +73,45 @@ type AutoFetchSnapshot = {
 
 const categoryOptions: Array<{ value: CategoryFilter; label: string }> = [
   { value: "ALL", label: "Todas as categorias" },
-  { value: "CERTIDAO_FEDERAL", label: "Certidao federal" },
+  { value: "CERTIDAO_FEDERAL", label: "Certidão federal" },
   { value: "FGTS", label: "FGTS" },
   { value: "CNDT", label: "Trabalhista (CNDT)" },
-  { value: "CERTIDAO_ESTADUAL", label: "Certidao estadual" },
-  { value: "CERTIDAO_MUNICIPAL", label: "Certidao municipal" },
-  { value: "FALENCIA_CONCORDATA", label: "Falencia e concordata" },
+  { value: "CERTIDAO_ESTADUAL", label: "Certidão estadual" },
+  { value: "CERTIDAO_MUNICIPAL", label: "Certidão municipal" },
+  { value: "FALENCIA_CONCORDATA", label: "Falência e concordata" },
   { value: "CONTRATO_SOCIAL", label: "Contrato social" },
-  { value: "BALANCO_PATRIMONIAL", label: "Balanco patrimonial" },
-  { value: "DECLARACAO", label: "Declaracoes / procuracoes" },
-  { value: "ATESTADO_CAPACIDADE_TECNICA", label: "Atestados tecnicos" },
-  { value: "CARTAO_CNPJ", label: "Cartao CNPJ" }
+  { value: "BALANCO_PATRIMONIAL", label: "Balanço patrimonial" },
+  { value: "DECLARACAO", label: "Declarações / procurações" },
+  { value: "ATESTADO_CAPACIDADE_TECNICA", label: "Atestados técnicos" },
+  { value: "CARTAO_CNPJ", label: "Cartão CNPJ" }
 ];
 
 const statusOptions: Array<{ value: StatusFilter; label: string }> = [
   { value: "ALL", label: "Todos os status" },
   { value: "OK", label: "OK" },
-  { value: "ATENCAO", label: "Atencao" },
+  { value: "ATENCAO", label: "Atenção" },
   { value: "VENCIDO", label: "Vencido" },
   { value: "FALTANTE", label: "Faltante" }
 ];
 
 const uploadCategoryOptions: Array<{ value: UploadCategory; label: string }> = [
-  { value: "CERTIDAO_FEDERAL", label: "Certidao federal" },
+  { value: "CERTIDAO_FEDERAL", label: "Certidão federal" },
   { value: "FGTS", label: "FGTS" },
   { value: "CNDT", label: "Trabalhista (CNDT)" },
-  { value: "CERTIDAO_ESTADUAL", label: "Certidao estadual" },
-  { value: "CERTIDAO_MUNICIPAL", label: "Certidao municipal" },
-  { value: "FALENCIA_CONCORDATA", label: "Falencia e concordata" },
+  { value: "CERTIDAO_ESTADUAL", label: "Certidão estadual" },
+  { value: "CERTIDAO_MUNICIPAL", label: "Certidão municipal" },
+  { value: "FALENCIA_CONCORDATA", label: "Falência e concordata" },
   { value: "CONTRATO_SOCIAL", label: "Contrato social" },
-  { value: "BALANCO_PATRIMONIAL", label: "Balanco patrimonial" },
-  { value: "DECLARACAO", label: "Declaracoes / procuracoes" },
-  { value: "ATESTADO_CAPACIDADE_TECNICA", label: "Atestados tecnicos" },
-  { value: "CARTAO_CNPJ", label: "Cartao CNPJ" }
+  { value: "BALANCO_PATRIMONIAL", label: "Balanço patrimonial" },
+  { value: "DECLARACAO", label: "Declarações / procurações" },
+  { value: "ATESTADO_CAPACIDADE_TECNICA", label: "Atestados técnicos" },
+  { value: "CARTAO_CNPJ", label: "Cartão CNPJ" }
 ];
 
 const expiryOptions: Array<{ value: ExpiryFilter; label: string }> = [
   { value: "ALL", label: "Qualquer vencimento" },
   { value: "HOJE", label: "Vencendo hoje" },
-  { value: "PROXIMOS_7_DIAS", label: "Proximos 7 dias" },
+  { value: "PROXIMOS_7_DIAS", label: "Próximos 7 dias" },
   { value: "VENCIDAS", label: "Vencidas" }
 ];
 
@@ -159,27 +159,27 @@ function certidaoStatusLabel(status: CertidaoResult["status"]) {
   if (status === "OK") return "Regular";
   if (status === "IRREGULAR") return "Irregular";
   if (status === "VENCIDA") return "Vencida";
-  if (status === "PENDENTE_UPLOAD") return "Envio necessario";
-  if (status === "MANUAL") return "Emissao assistida";
-  if (status === "ERRO") return "Acao necessaria";
+  if (status === "PENDENTE_UPLOAD") return "Envio necessário";
+  if (status === "MANUAL") return "Emissão assistida";
+  if (status === "ERRO") return "Ação necessária";
   return "Consultar e validar";
 }
 
 function certidaoTipoLabel(tipo: CertidaoResult["tipo"]) {
-  if (tipo === "FEDERAL") return "Certidao federal";
+  if (tipo === "FEDERAL") return "Certidão federal";
   if (tipo === "FGTS") return "FGTS";
   if (tipo === "CNDT") return "CNDT";
-  if (tipo === "ESTADUAL") return "Certidao estadual";
-  if (tipo === "MUNICIPAL") return "Certidao municipal";
-  if (tipo === "FALENCIA") return "Falencia e recuperacao judicial";
+  if (tipo === "ESTADUAL") return "Certidão estadual";
+  if (tipo === "MUNICIPAL") return "Certidão municipal";
+  if (tipo === "FALENCIA") return "Falência e recuperação judicial";
   return "Outro documento";
 }
 
 function certidaoActionLabel(acao: CertidaoAcao) {
-  if (acao === "BAIXAR") return "Baixar certidao";
+  if (acao === "BAIXAR") return "Baixar certidão";
   if (acao === "EMITIR") return "Emitir no portal";
   if (acao === "ENVIAR") return "Enviar documento";
-  return "Revisar validacao";
+  return "Revisar validação";
 }
 
 function scoreBadgeTone(label: CertidoesWorkerResult["score_label"]) {
@@ -187,7 +187,7 @@ function scoreBadgeTone(label: CertidoesWorkerResult["score_label"]) {
     return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-200";
   }
 
-  if (label === "Risco de habilitacao") {
+  if (label === "Risco de habilitação") {
     return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-200";
   }
 
@@ -335,7 +335,7 @@ export function QualificationCenter({
         return;
       }
 
-      feedback("error", "Nao foi encontrado arquivo para download desta certidao.");
+      feedback("error", "Não foi encontrado arquivo para download desta certidão.");
       return;
     }
 
@@ -345,7 +345,7 @@ export function QualificationCenter({
         return;
       }
 
-      feedback("error", "O portal oficial desta certidao nao foi informado.");
+      feedback("error", "O portal oficial desta certidão não foi informado.");
       return;
     }
 
@@ -452,7 +452,7 @@ export function QualificationCenter({
   function saveDocument(documentId: string) {
     const draft = draftById[documentId];
     if (!draft) {
-      feedback("error", "Rascunho nao encontrado.");
+      feedback("error", "Rascunho não encontrado.");
       return;
     }
 
@@ -603,7 +603,7 @@ export function QualificationCenter({
         <p className="mt-1 text-sm text-muted-foreground dark:text-[#94A3B8]">
           {snapshot.company.cnpj
             ? formatCompanyIdentifier(snapshot.company.cnpj)
-            : "CNPJ nao localizado no cadastro da empresa."}
+            : "CNPJ não localizado no cadastro da empresa."}
         </p>
         <p className={`mt-3 text-sm font-semibold ${trafficTone(snapshot.trafficLight.status)}`}>
           Status da habilitacao: {snapshot.trafficLight.label}
@@ -653,7 +653,7 @@ export function QualificationCenter({
               <span
                 className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${scoreBadgeTone(autoFetchResult.workerResult.score_label)}`}
               >
-                {autoFetchResult.workerResult.score_label ?? "Atencao necessaria"}
+                {autoFetchResult.workerResult.score_label ?? "Atenção necessária"}
               </span>
             </div>
 
@@ -779,7 +779,7 @@ export function QualificationCenter({
         />
         <Metric
           icon={AlertTriangle}
-          label="Proximos 7 dias"
+          label="Próximos 7 dias"
           value={String(snapshot.counters.expiringNext7Days)}
           tone="text-[#92400E]"
         />
@@ -791,7 +791,7 @@ export function QualificationCenter({
         />
         <Metric
           icon={Clock3}
-          label="Com atencao"
+          label="Com atenção"
           value={String(snapshot.counters.attention)}
           tone="text-[#92400E]"
         />
@@ -1016,7 +1016,7 @@ export function QualificationCenter({
                         {row.categoryLabel} | Upload {formatDateTime(row.uploadedAt)}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
-                        Validade: {row.expiryDate ? formatDateTime(row.expiryDate) : "Nao informada"}
+                        Validade: {row.expiryDate ? formatDateTime(row.expiryDate) : "Não informada"}
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">

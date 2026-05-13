@@ -71,7 +71,7 @@ type HomologatedSearchResponse = {
 
 function formatCurrencyValue(value: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return "Nao informado";
+    return "Não informado";
   }
 
   return new Intl.NumberFormat("pt-BR", {
@@ -292,17 +292,17 @@ export function ToolHomologatedProcesses() {
                     </td>
                     <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
                       <p className="line-clamp-3">
-                        {item.description || item.procurementObject || "Descricao nao informada"}
+                        {item.description || item.procurementObject || "Descrição não informada"}
                       </p>
                     </td>
                     <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
                       {formatCurrencyValue(item.unitPrice)}
                     </td>
                     <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
-                      {item.supplierName || "Fornecedor nao informado"}
+                      {item.supplierName || "Fornecedor não informado"}
                     </td>
                     <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
-                      {item.agency || "Orgao nao informado"}
+                      {item.agency || "Órgão não informado"}
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.city || "Cidade"} / {item.state || "UF"}
                       </p>
@@ -352,10 +352,10 @@ export function ToolHomologatedProcesses() {
                     </td>
                     <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">{item.itemCode ?? "-"}</td>
                     <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
-                      <p className="line-clamp-3">{item.description || "Descricao nao informada"}</p>
+                      <p className="line-clamp-3">{item.description || "Descrição não informada"}</p>
                     </td>
                     <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
-                      {item.supplierName || "Fornecedor nao informado"}
+                      {item.supplierName || "Fornecedor não informado"}
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.supplierDocument || "-"}
                       </p>

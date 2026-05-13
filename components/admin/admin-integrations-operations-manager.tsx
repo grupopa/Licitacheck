@@ -339,7 +339,7 @@ export function AdminIntegrationsOperationsManager({
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <AdminMetricCard label="Indice ComprasGov" value={String(snapshot.radarIndexTotalRows)} />
         <AdminMetricCard label="Captura 24h" value={String(snapshot.radarIndexCaptured24h)} />
-        <AdminMetricCard label="Cobertura normalizacao" value={`${snapshot.radarIndexNormalizationCoveragePercent.toFixed(1)}%`} />
+        <AdminMetricCard label="Cobertura normalização" value={`${snapshot.radarIndexNormalizationCoveragePercent.toFixed(1)}%`} />
         <AdminMetricCard label="Rows normalizadas" value={String(snapshot.radarIndexNormalizationCoverage)} />
       </div>
 

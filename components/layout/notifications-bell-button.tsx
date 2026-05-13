@@ -28,10 +28,10 @@ const minimumUnreadFetchIntervalMs = 60_000;
 const panelPageSize = 8;
 
 function resolveTypeLabel(type: UserNotificationItem["type"]) {
-  if (type === "ANALYSIS_CREATED") return "Analise criada";
-  if (type === "ANALYSIS_UPDATED") return "Analise atualizada";
-  if (type === "REPORT_READY") return "Relatorio pronto";
-  if (type === "RADAR_IMPORTED") return "Importacao Radar";
+  if (type === "ANALYSIS_CREATED") return "Análise criada";
+  if (type === "ANALYSIS_UPDATED") return "Análise atualizada";
+  if (type === "REPORT_READY") return "Relatório pronto";
+  if (type === "RADAR_IMPORTED") return "Importação Radar";
   return "Sistema";
 }
 
@@ -353,7 +353,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
         size="sm"
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label="Notificacoes"
+        aria-label="Notificações"
         title="Notificações"
         onClick={() => {
           setOpen((current) => !current);
@@ -375,7 +375,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
       {open ? (
         <div
           role="dialog"
-          aria-label="Notificacoes"
+          aria-label="Notificações"
           className={cn(
             "fixed right-3 top-[72px] z-[110] w-[calc(100vw-1.5rem)] max-w-[420px] overflow-hidden rounded-[16px] border bg-card text-card-foreground shadow-2xl",
             "sm:absolute sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[420px]",
@@ -385,7 +385,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
           <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 dark:border-[#263852]">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Central rapida
+                Central rápida
               </p>
               <div className="mt-1 flex items-center gap-2">
                 <h2 className="text-sm font-semibold text-foreground">Notificações</h2>

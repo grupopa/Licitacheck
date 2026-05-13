@@ -522,7 +522,7 @@ export function RadarMapPanel() {
     setLocationNotice(null);
 
     if (typeof window === "undefined" || !("geolocation" in navigator)) {
-      setLocationError("Seu navegador nao suporta geolocalizacao.");
+      setLocationError("Seu navegador não suporta geolocalização.");
       return;
     }
 
@@ -723,7 +723,7 @@ export function RadarMapPanel() {
       <div className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           <MetricCard
-            label="Licitacoes"
+            label="Licitações"
             value={String(payload.summary.totalOpportunities)}
             hint={
               payload.summary.sampledOpportunities < payload.summary.totalOpportunities
@@ -1086,7 +1086,7 @@ function resolveGeolocationErrorMessage(error: GeolocationPositionError) {
     case error.PERMISSION_DENIED:
       return "Permissao negada. Clique no cadeado do navegador e permita localizacao para este site.";
     case error.POSITION_UNAVAILABLE:
-      return "Nao foi possivel determinar sua localizacao agora. Tente novamente em instantes.";
+      return "Não foi possível determinar sua localização agora. Tente novamente em instantes.";
     case error.TIMEOUT:
       return "Tempo limite excedido ao obter sua localizacao. Tente novamente.";
     default:

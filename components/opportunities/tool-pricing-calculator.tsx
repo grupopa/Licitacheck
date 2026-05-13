@@ -155,7 +155,7 @@ export function ToolPricingCalculator({
       await navigator.clipboard.writeText(pricingMemo);
       setMessage("Memoria de precificacao copiada.");
     } catch {
-      setMessage("Nao foi possivel copiar a memoria de precificacao.");
+      setMessage("Não foi possível copiar a memória de precificação.");
     }
   }
 
@@ -200,7 +200,7 @@ export function ToolPricingCalculator({
         </div>
 
         <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,0.6fr)]">
-          <Field label="Licitacao">
+          <Field label="Licitação">
             <select
               value={referenceAnalysisId}
               onChange={(event) => selectReference(event.target.value)}
@@ -288,11 +288,11 @@ export function ToolPricingCalculator({
               title="Fonte de mercado"
               text={
                 selectedReference?.marketSourceSummary ??
-                "Sem fonte de mercado consolidada nesta licitacao."
+                "Sem fonte de mercado consolidada nesta licitação."
               }
             />
             <InsightText
-              title="Recomendacao comercial"
+              title="Recomendação comercial"
               text={
                 selectedReference?.commercialRecommendation ??
                 "Revise custo, prazo, margem e riscos antes de fechar o preco."
@@ -381,7 +381,7 @@ export function ToolPricingCalculator({
                 onChange={(event) => setMarketAdjustmentPercent(event.target.value)}
               />
             </Field>
-            <Field label="Notas da precificacao" className="md:col-span-2">
+            <Field label="Notas da precificação" className="md:col-span-2">
               <Textarea
                 className="min-h-[110px]"
                 value={notes}
@@ -421,7 +421,7 @@ export function ToolPricingCalculator({
                   <p className="text-sm font-semibold text-foreground">{item.label}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {item.quantity != null ? formatDecimal(item.quantity) : "Qtd. nao informada"} {item.unit ?? ""}
+                    {item.quantity != null ? formatDecimal(item.quantity) : "Qtd. não informada"} {item.unit ?? ""}
                   </p>
                 </div>
               ))
@@ -646,20 +646,20 @@ function buildPricingMemo(input: {
   }
 
   return [
-    "MEMORIA DE PRECIFICACAO",
+    "MEMÓRIA DE PRECIFICAÇÃO",
     "",
-    `Licitacao: ${input.selectedReference.caseName}`,
-    `Orgao: ${input.selectedReference.agency}`,
+    `Licitação: ${input.selectedReference.caseName}`,
+    `Órgão: ${input.selectedReference.agency}`,
     `Edital/Pregão: ${input.selectedReference.editalNumber || "Não identificado"}`,
-    `Objeto: ${input.selectedReference.procurementObject || "Nao informado"}`,
+    `Objeto: ${input.selectedReference.procurementObject || "Não informado"}`,
     "",
-    "REFERENCIA DE MERCADO",
-    `Item: ${input.selectedInsight?.itemTitle || input.matchedItem?.label || "Nao informado"}`,
-    `Familia: ${input.selectedInsight?.familyLabel || "Nao informado"}`,
+    "REFERÊNCIA DE MERCADO",
+    `Item: ${input.selectedInsight?.itemTitle || input.matchedItem?.label || "Não informado"}`,
+    `Família: ${input.selectedInsight?.familyLabel || "Não informado"}`,
     `Preco medio: ${formatCurrencyFromNumber(input.calculation.marketAnchor)}`,
     `Faixa: ${formatCurrencyFromCents(input.selectedInsight?.priceRangeMinCents ?? null)} a ${formatCurrencyFromCents(input.selectedInsight?.priceRangeMaxCents ?? null)}`,
     `Amostras: ${input.selectedInsight?.referenceCount ?? 0}`,
-    `Fonte: ${input.selectedInsight?.source === "pncp_api" ? "PNCP" : "Catalogo interno / fallback"}`,
+    `Fonte: ${input.selectedInsight?.source === "pncp_api" ? "PNCP" : "Catálogo interno / fallback"}`,
     "",
     "CALCULO",
     `Quantidade: ${formatDecimal(input.calculation.quantity)}`,
@@ -673,8 +673,8 @@ function buildPricingMemo(input: {
     "LEITURA",
     input.calculation.statusDescription,
     "",
-    "OBSERVACOES",
-    input.notes.trim() || "Sem observacoes adicionais."
+    "OBSERVAÇÕES",
+    input.notes.trim() || "Sem observações adicionais."
   ].join("\n");
 }
 
@@ -849,7 +849,7 @@ function formatCurrencyFromCents(value: number | null) {
 
 function formatCurrencyFromNumber(value: number | null) {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
-    return "Nao informado";
+    return "Não informado";
   }
 
   return new Intl.NumberFormat("pt-BR", {
@@ -870,7 +870,7 @@ function formatDecimal(value: number) {
 function formatCompactDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "Data nao informada";
+    return "Data não informada";
   }
 
   return new Intl.DateTimeFormat("pt-BR", {

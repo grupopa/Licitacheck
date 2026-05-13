@@ -42,6 +42,6 @@ export interface CertidoesWorkerResult {
   estado?: string | null;
   municipio?: string | null;
   score_regularidade: number;
-  score_label?: "Regularidade alta" | "Atencao necessaria" | "Risco de habilitacao";
+  score_label?: "Regularidade alta" | "Atenção necessária" | "Risco de habilitação";
   certidoes: CertidaoResult[];
 }

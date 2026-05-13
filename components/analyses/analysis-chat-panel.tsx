@@ -325,7 +325,7 @@ function toDecisionLabel(value: ParticipationDecision) {
     return "Participar com cautela";
   }
 
-  return "Nao participar";
+  return "Não participar";
 }
 
 function toRecommendationLabel(value: DecisionRecommendation) {
@@ -337,7 +337,7 @@ function toRecommendationLabel(value: DecisionRecommendation) {
     return "Participar com cautela";
   }
 
-  return "Nao participar";
+  return "Não participar";
 }
 
 function riskClass(value: RiskSeverity) {
@@ -394,7 +394,7 @@ function processStatusLabel(status: ChatContextAnalysisView["status"]) {
   }
 
   if (status === "PENDING_REVIEW") {
-    return "Revisao pendente";
+    return "Revisão pendente";
   }
 
   return "Em andamento";
@@ -438,15 +438,15 @@ function processRiskClass(risk: ChatContextAnalysisView["overallRisk"]) {
 
 function bucketLabel(bucket: ChatContextDocumentView["bucket"]) {
   if (bucket === "EDITAL") return "Edital";
-  if (bucket === "TERMO_REFERENCIA") return "Termo de referencia";
-  if (bucket === "QUALIFICACAO") return "Qualificacao";
-  return "Proposta/catalogo";
+  if (bucket === "TERMO_REFERENCIA") return "Termo de referência";
+  if (bucket === "QUALIFICACAO") return "Qualificação";
+  return "Proposta/catálogo";
 }
 
 function extractionStatusLabel(status: ChatContextDocumentView["extractionStatus"]) {
   if (status === "EXTRACTED") return "Lido";
   if (status === "FAILED") return "Falha de leitura";
-  if (status === "MANUAL_REVIEW") return "Revisao manual";
+  if (status === "MANUAL_REVIEW") return "Revisão manual";
   return "Pendente";
 }
 
@@ -667,7 +667,7 @@ function ParticipationDecisionModeView({
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
         <ListBlock title="Riscos-chave" items={payload.key_risks} />
-        <ListBlock title="Validacoes pendentes" items={payload.pending_validations} />
+        <ListBlock title="Validações pendentes" items={payload.pending_validations} />
         <ListBlock title="Proximas acoes" items={payload.next_actions} />
       </div>
     </div>
@@ -677,11 +677,11 @@ function ParticipationDecisionModeView({
 function ChecklistModeView({ payload }: { payload: ChecklistPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <ListBlock title="Documentos obrigatorios" items={payload.mandatory_documents} />
-      <ListBlock title="Documentos tecnicos" items={payload.technical_documents} />
-      <ListBlock title="Declaracoes" items={payload.declarations} />
+      <ListBlock title="Documentos obrigatórios" items={payload.mandatory_documents} />
+      <ListBlock title="Documentos técnicos" items={payload.technical_documents} />
+      <ListBlock title="Declarações" items={payload.declarations} />
       <ListBlock
-        title="Validacoes de fornecedor/fabricante"
+        title="Validações de fornecedor/fabricante"
         items={payload.supplier_or_manufacturer_validations}
       />
       <ListBlock title="Prazos" items={payload.deadlines} />
@@ -729,7 +729,7 @@ function QualificationModeView({ payload }: { payload: QualificationAnalysisPayl
       </section>
       <ListBlock title="Documentos ausentes" items={payload.missing_documents} />
       <ListBlock title="Documentos duvidosos" items={payload.doubtful_documents} />
-      <ListBlock title="Nao conformidades criticas" items={payload.critical_noncompliance} />
+      <ListBlock title="Não conformidades críticas" items={payload.critical_noncompliance} />
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
           Recomendacao
@@ -1160,7 +1160,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                     }`}
                   >
                     <p className="text-sm font-semibold text-[#0B0F1A]">
-                      {session.title?.trim() || "Sessao sem titulo"}
+                      {session.title?.trim() || "Sessão sem título"}
                     </p>
                     <p className="mt-1 text-xs text-[#667085]">{session.messageCount} mensagem(ns)</p>
                     <p className="mt-1 text-xs text-[#98A2B3]">
@@ -1318,7 +1318,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
                           <div className="space-y-2">
                             <CollapsibleListSection
-                              title="Recomendacoes"
+                              title="Recomendações"
                               items={item.structured.recommendations}
                               defaultOpen
                             />

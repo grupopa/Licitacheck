@@ -1875,7 +1875,7 @@ export function AdminConsole({
         <TabsContent value="billing" className="admin-page">
           <SectionIntro
             eyebrow="Financeiro"
-            title="Transacoes e receita"
+            title="Transações e receita"
             description="Acompanhe quem comprou, valores recebidos no mes e status de checkout."
           />
 
