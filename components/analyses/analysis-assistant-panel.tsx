@@ -39,7 +39,7 @@ const quickPromptsByMode: Record<
     OPPORTUNITY_SCOUT: [
       "Monte uma minuta de proposta comercial e técnica para participar desta licitação.",
       "Gere um rascunho de proposta com escopo, riscos, prazos e checklist documental.",
-      "Prepare uma estrutura de proposta pronta para revisao interna antes do envio."
+      "Prepare uma estrutura de proposta pronta para revisão interna antes do envio."
     ]
   }
 };

@@ -147,7 +147,7 @@ export function ToolPricingCalculator({
 
   async function copyMemo() {
     if (!pricingMemo) {
-      setMessage("Selecione uma licitacao para copiar a memoria.");
+      setMessage("Selecione uma licitação para copiar a memória.");
       return;
     }
 

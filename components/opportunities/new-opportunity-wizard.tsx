@@ -78,7 +78,7 @@ export function NewOpportunityWizard() {
         router.push(`/opportunities/${payload.analysisId}`);
         router.refresh();
       } catch {
-        setMessage("Falha de comunicacao ao iniciar a leitura automatica.");
+        setMessage("Falha de comunicação ao iniciar a leitura automática.");
         setIsError(true);
       }
     });
@@ -123,7 +123,7 @@ export function NewOpportunityWizard() {
             />
             <UploadIntakeZone
               title="Termo de referencia"
-              description="Ajuda a detalhar item, quantidade, unidade, especificacoes tecnicas e quantitativos."
+              description="Ajuda a detalhar item, quantidade, unidade, especificações técnicas e quantitativos."
               files={termFiles}
               onSelect={setTermFiles}
               inputRef={termInputRef}

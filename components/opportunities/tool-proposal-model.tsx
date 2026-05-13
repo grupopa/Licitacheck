@@ -83,7 +83,7 @@ const STORAGE_KEY = "licitacheck:proposal-editor:v1";
 
 const defaultDeclarations = [
   "Declaramos que nos precos propostos estao inclusos todos os custos, tributos, encargos, despesas diretas e indiretas necessarias ao fornecimento.",
-  "Declaramos pleno conhecimento e aceite das condicoes do edital, termo de referencia e anexos.",
+  "Declaramos pleno conhecimento e aceite das condições do edital, termo de referência e anexos.",
   "Declaramos que a proposta permanecera valida pelo prazo informado neste documento."
 ].join("\n");
 
@@ -206,7 +206,7 @@ export function ToolProposalModel({
 
   function saveDraft() {
     if (!selected) {
-      feedback("error", "Selecione uma licitacao para salvar a proposta.");
+      feedback("error", "Selecione uma licitação para salvar a proposta.");
       return;
     }
 
@@ -218,7 +218,7 @@ export function ToolProposalModel({
     stored[selected.analysisId] = nextDraft;
     writeStoredDrafts(stored);
     setDraft(nextDraft);
-    feedback("success", "Proposta salva nesta licitacao.");
+    feedback("success", "Proposta salva nesta licitação.");
   }
 
   function resetFromOpportunity() {
@@ -227,7 +227,7 @@ export function ToolProposalModel({
     }
 
     setDraft(buildDefaultDraft(selected));
-    feedback("success", "Campos restaurados com os dados da licitacao.");
+    feedback("success", "Campos restaurados com os dados da licitação.");
   }
 
   async function copyPreview() {
@@ -351,7 +351,7 @@ export function ToolProposalModel({
       <section className="surface">
         <EditorSectionHeader
           title="Dados gerais"
-          subtitle="Identificacao do edital, objeto e condicoes comerciais."
+          subtitle="Identificação do edital, objeto e condições comerciais."
         />
         <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-4">
           <Field label="Numero da proposta">
@@ -487,7 +487,7 @@ export function ToolProposalModel({
       <section className="surface">
         <EditorSectionHeader
           title="Itens da proposta"
-          subtitle="Descricao, marca, quantidade e preco por item."
+          subtitle="Descrição, marca, quantidade e preço por item."
           actions={
             <Button type="button" variant="outline" size="sm" onClick={addItem}>
               <Plus className="h-4 w-4" />
@@ -639,7 +639,7 @@ export function ToolProposalModel({
         />
         <div className="px-6 py-5">
           <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-[#24324F] dark:bg-[#111C31]">
-            {preview || "Selecione uma licitacao para visualizar a proposta."}
+            {preview || "Selecione uma licitação para visualizar a proposta."}
           </pre>
         </div>
       </section>
