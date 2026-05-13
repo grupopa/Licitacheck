@@ -2072,3 +2072,116 @@ export async function getAiLabDeepHealth(apiKey: string): Promise<AiLabDeepHealt
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// PNCP Direct Analysis — AI Lab baixa e analisa direto do PNCP
+// ---------------------------------------------------------------------------
+
+export interface AiLabPncpAnalysisResult {
+  jobId?: string;
+  status: "queued" | "completed";
+  pncpDetail?: {
+    objeto: string;
+    orgao: string;
+    modalidade: string;
+    valorEstimado?: number;
+    uf: string;
+    dataAbertura?: string;
+  };
+  file?: { filename: string; size: number };
+  result?: AiLabEditalAnalysisResponse;
+}
+
+/**
+ * Envia apenas o numeroControlePNCP para o AI Lab.
+ * O AI Lab baixa o edital direto do PNCP e analisa internamente.
+ * Elimina o overhead de download + upload pelo LicitaCheck.
+ */
+export async function analyzePncpDirectly(input: {
+  apiKey: string;
+  numeroControlePNCP: string;
+  analysisId?: string;
+}): Promise<AiLabPncpAnalysisResult | null> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/analyze-pncp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": input.apiKey,
+      },
+      signal: AbortSignal.timeout(60_000), // 60s para download + enqueue
+      body: JSON.stringify({ numeroControlePNCP: input.numeroControlePNCP }),
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      aiLabLogger.error("AI Lab analyze-pncp retornou erro.", {
+        numeroControlePNCP: input.numeroControlePNCP,
+        analysisId: input.analysisId,
+        status: response.status,
+        body,
+      });
+      return null;
+    }
+
+    const data = (await response.json()) as AiLabPncpAnalysisResult;
+
+    // If async (202 + jobId), poll for result
+    if (response.status === 202 && data.jobId) {
+      aiLabLogger.info("AI Lab analyze-pncp enfileirado.", {
+        numeroControlePNCP: input.numeroControlePNCP,
+        jobId: data.jobId,
+        objeto: data.pncpDetail?.objeto,
+      });
+
+      const result = await pollAiLabJob<AiLabEditalAnalysisResponse>({
+        jobId: data.jobId,
+        endpoint: "/api/analyze-edital/job",
+        apiKey: input.apiKey,
+        analysisId: input.analysisId ?? input.numeroControlePNCP,
+      });
+
+      return {
+        ...data,
+        status: "completed",
+        result: result ?? undefined,
+      };
+    }
+
+    // Sync response
+    return { ...data, status: "completed" };
+  } catch (err) {
+    aiLabLogger.error("Erro ao chamar AI Lab analyze-pncp.", {
+      numeroControlePNCP: input.numeroControlePNCP,
+      err,
+    });
+    return null;
+  }
+}
+
+/**
+ * Envia batch de editais PNCP para análise direta no AI Lab.
+ * Máximo 10 por batch.
+ */
+export async function analyzePncpBatch(input: {
+  apiKey: string;
+  items: Array<{ numeroControlePNCP: string }>;
+}): Promise<Array<{ numeroControlePNCP: string; status: string; jobId?: string; error?: string }>> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/analyze-pncp/batch`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-API-Key": input.apiKey,
+      },
+      signal: AbortSignal.timeout(120_000), // 2 min para batch de 10
+      body: JSON.stringify({ items: input.items }),
+    });
+
+    if (!response.ok) return [];
+    const data = (await response.json()) as { results: Array<{ numeroControlePNCP: string; status: string; jobId?: string; error?: string }> };
+    return data.results ?? [];
+  } catch {
+    return [];
+  }
+}
