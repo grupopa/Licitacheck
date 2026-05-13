@@ -109,6 +109,11 @@ export type GeneratedReportView = {
       summary: string;
       evidence: string[];
     }>;
+    aiLabAnalysisRunId?: string | null;
+    aiLabPdfAvailable?: boolean;
+    aiLabDocumentSelection?: Record<string, unknown>;
+    aiLabProfessionalReport?: Record<string, unknown>;
+    aiLabRawResponse?: Record<string, unknown>;
     cautionNote: string;
   } | null;
 };
