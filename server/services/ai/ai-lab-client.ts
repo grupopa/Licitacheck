@@ -50,6 +50,28 @@ export interface AiLabDecision {
   nivelRisco: "BAIXO" | "MODERADO" | "ALTO" | "CRÍTICO";
 }
 
+export interface AiLabDocumentSelection {
+  status?: string;
+  selectedDocuments?: Array<{
+    source?: string;
+    fileName?: string;
+    role?: string;
+    isPrimary?: boolean;
+  }>;
+}
+
+export interface AiLabProfessionalSource {
+  section?: string;
+  origin?: string;
+  fileName?: string;
+  page?: string | number;
+  excerpt?: string;
+}
+
+export interface AiLabProfessionalReport {
+  [key: string]: unknown;
+}
+
 export interface AiLabEditalMetadata {
   orgao?: string;
   unidadeDemandante?: string;
@@ -133,6 +155,16 @@ export interface AiLabEditalAnalysis extends AiLabDecision {
   legalGrounding?: string[];
   warning?: string;
   ocrApplied?: boolean;
+}
+
+export interface AiLabEditalAnalysisResponse {
+  analysisId?: string;
+  analysisRunId?: string | null;
+  pdfAvailable?: boolean;
+  documentSelection?: AiLabDocumentSelection;
+  professionalReport?: AiLabProfessionalReport;
+  result?: AiLabEditalAnalysis;
+  [key: string]: unknown;
 }
 
 export interface AiLabIrregularidade {
@@ -378,7 +410,7 @@ export async function analyzeEditalWithAiLab(input: {
   editalMimeType?: string | null;
   documents?: AiLabDocumentUpload[];
   analysisId: string;
-}): Promise<AiLabEditalAnalysis | null> {
+}): Promise<AiLabEditalAnalysisResponse | null> {
   try {
     const documents =
       input.documents && input.documents.length > 0
@@ -438,11 +470,20 @@ export async function analyzeEditalWithAiLab(input: {
       return null;
     }
 
-    const data = (await response.json()) as AiLabEditalAnalysis;
+    const data = (await response.json()) as AiLabEditalAnalysisResponse;
+    const legacyResult = extractLegacyEditalAnalysisPayload(data);
+    const selectedPrimaryDocument = data.documentSelection?.selectedDocuments?.find(
+      (document) => document?.isPrimary
+    );
+
     aiLabLogger.info("AI Lab análise de edital concluída.", {
       analysisId: input.analysisId,
-      decision: data.decision,
-      confidence: data.confidence,
+      decision: legacyResult?.decision,
+      confidence: legacyResult?.confidence,
+      analysisRunId: data.analysisRunId ?? null,
+      pdfAvailable: data.pdfAvailable ?? false,
+      documentSelectionStatus: data.documentSelection?.status ?? null,
+      primaryDocument: selectedPrimaryDocument?.fileName ?? null,
       documentCount: preparedUpload.originalDocumentCount,
       uploadedFilename: preparedUpload.filename,
     });
@@ -742,6 +783,107 @@ export async function getAiLabAnalysisHistory(apiKey: string): Promise<AiLabAnal
   }
 }
 
+export async function downloadAiLabEditalReportPdf(input: {
+  apiKey: string;
+  analysisId: string;
+  analysisRunId?: string | null;
+  professionalReport?: Record<string, unknown> | null;
+  rawResponse?: Record<string, unknown> | null;
+}): Promise<{ filename: string; content: Buffer } | null> {
+  const filename = `relatorio-analise-edital-${input.analysisId}.pdf`;
+
+  if (input.analysisRunId) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), AI_LAB_TIMEOUT_MS);
+
+      let response: Response;
+      try {
+        response = await fetch(
+          `${AI_LAB_BASE_URL}/api/analyze-edital/history/${encodeURIComponent(input.analysisRunId)}/report.pdf`,
+          {
+            method: "GET",
+            headers: { "X-API-Key": input.apiKey },
+            signal: controller.signal,
+          }
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
+
+      if (response.ok) {
+        const arrayBuffer = await response.arrayBuffer();
+        return {
+          filename,
+          content: Buffer.from(arrayBuffer),
+        };
+      }
+
+      const body = await response.text().catch(() => "");
+      aiLabLogger.warn("AI Lab GET de PDF por runId falhou; tentando fallback por payload.", {
+        analysisId: input.analysisId,
+        analysisRunId: input.analysisRunId,
+        status: response.status,
+        body,
+      });
+    } catch (err) {
+      aiLabLogger.warn("Erro no GET de PDF por runId; tentando fallback por payload.", {
+        analysisId: input.analysisId,
+        analysisRunId: input.analysisRunId,
+        err,
+      });
+    }
+  }
+
+  const payload = input.rawResponse ?? input.professionalReport;
+
+  if (!payload) {
+    return null;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AI_LAB_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await fetch(`${AI_LAB_BASE_URL}/api/analyze-edital/report.pdf`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": input.apiKey,
+        },
+        signal: controller.signal,
+        body: JSON.stringify(payload),
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      aiLabLogger.error("AI Lab POST de PDF por payload falhou.", {
+        analysisId: input.analysisId,
+        status: response.status,
+        body,
+      });
+      return null;
+    }
+
+    const arrayBuffer = await response.arrayBuffer();
+    return {
+      filename,
+      content: Buffer.from(arrayBuffer),
+    };
+  } catch (err) {
+    aiLabLogger.error("Erro ao baixar PDF de relatório do AI Lab.", {
+      analysisId: input.analysisId,
+      err,
+    });
+    return null;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Knowledge upload
 // ---------------------------------------------------------------------------
@@ -784,9 +926,36 @@ export async function uploadAiLabDocument(input: {
  * internamente pelo pipeline de relatório do LicitaCheck.
  */
 export function adaptAiLabToReportInsight(
-  result: AiLabEditalAnalysis,
+  result: AiLabEditalAnalysisResponse,
   analysisId: string
 ): AiReportInsight {
+  if (result.professionalReport) {
+    return adaptAiLabProfessionalReportToReportInsight(result, analysisId);
+  }
+
+  const legacyResult = extractLegacyEditalAnalysisPayload(result);
+
+  if (!legacyResult) {
+    return {
+      provider: "openai",
+      model: "ai-lab",
+      generatedAt: new Date().toISOString(),
+      executiveSummary:
+        "A análise foi concluída, mas o retorno não trouxe os campos esperados para renderização detalhada.",
+      criticalFindings: [],
+      manualReviewFocus: ["Confirmar o relatório bruto no AI LAB antes de decidir pela participação."],
+      appealSupportPoints: [],
+      nextSteps: ["Reprocessar a análise para reconstruir o relatório estruturado."],
+      cautionNote:
+        "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
+      aiLabAnalysisRunId: result.analysisRunId ?? null,
+      aiLabPdfAvailable: result.pdfAvailable ?? false,
+      aiLabDocumentSelection: result.documentSelection,
+      aiLabProfessionalReport: result.professionalReport,
+      aiLabRawResponse: result as Record<string, unknown>,
+    };
+  }
+
   const decisionMap: Record<AiLabEditalAnalysis["decision"], "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR"> = {
     PARTICIPAR: "PRIORIZAR",
     PARTICIPAR_COM_ATENCAO: "ENTRAR_COM_CAUTELA",
@@ -803,62 +972,63 @@ export function adaptAiLabToReportInsight(
     "CRÍTICO": "ALTO",
   };
 
-  const executiveStatus = decisionMap[result.decision];
+  const executiveStatus = decisionMap[legacyResult.decision];
   const finalDecision = executiveStatusToFinalDecision(executiveStatus);
-  const fullReport = buildAiLabFullReport(result);
+  const fullReport = buildAiLabFullReport(legacyResult);
   const criticalFindings = compactAiLabTexts([
-    result.condicaoCritica,
-    result.riscoCentral,
-    result.descricaoRiscoCentral,
-    ...formatRiskItems(result.matrizRiscos),
-    ...(result.legalRisks ?? []),
-    ...(result.operationalRisks ?? []),
-    ...(result.commercialRisks ?? [])
+    legacyResult.condicaoCritica,
+    legacyResult.riscoCentral,
+    legacyResult.descricaoRiscoCentral,
+    ...formatRiskItems(legacyResult.matrizRiscos),
+    ...(legacyResult.legalRisks ?? []),
+    ...(legacyResult.operationalRisks ?? []),
+    ...(legacyResult.commercialRisks ?? [])
   ]);
   const habilitationFocus = compactAiLabTexts([
-    ...formatHabilitationItems(result.tabelaHabilitacao),
-    ...(result.requiredDocuments ?? []),
+    ...formatHabilitationItems(legacyResult.tabelaHabilitacao),
+    ...(legacyResult.requiredDocuments ?? []),
   ]);
   const deadlineFocus = compactAiLabTexts([
-    result.metadata?.dataAbertura ? `Abertura: ${result.metadata.dataAbertura}` : null,
-    result.metadata?.dataLimitePropostas ? `Limite de propostas: ${result.metadata.dataLimitePropostas}` : null,
-    result.metadata?.dataImpugnacao ? `Prazo de impugnação: ${result.metadata.dataImpugnacao}` : null,
-    ...(result.orientacoesPrazos ?? []),
+    legacyResult.metadata?.dataAbertura ? `Abertura: ${legacyResult.metadata.dataAbertura}` : null,
+    legacyResult.metadata?.dataLimitePropostas ? `Limite de propostas: ${legacyResult.metadata.dataLimitePropostas}` : null,
+    legacyResult.metadata?.dataImpugnacao ? `Prazo de impugnação: ${legacyResult.metadata.dataImpugnacao}` : null,
+    ...(legacyResult.orientacoesPrazos ?? []),
   ]);
-  const formalIssues = formatInconsistencyItems(result.inconsistencias);
+  const formalIssues = formatInconsistencyItems(legacyResult.inconsistencias);
   const favorPoints = compactAiLabTexts([
-    result.atratividade,
-    result.viabilidadeTecnica,
-    result.analiseComercial,
-    ...formatCommercialScenarioItems(result.cenariosComerciais)
+    legacyResult.atratividade,
+    legacyResult.viabilidadeTecnica,
+    legacyResult.analiseComercial,
+    ...formatCommercialScenarioItems(legacyResult.cenariosComerciais)
   ]);
   const appealSupportPoints = compactAiLabTexts([
-    result.enquadramentoLegal,
-    ...(result.legalGrounding ?? []),
-    ...(result.restrictiveClauses ?? []),
+    legacyResult.enquadramentoLegal,
+    ...(legacyResult.legalGrounding ?? []),
+    ...(legacyResult.restrictiveClauses ?? []),
     ...formalIssues
   ]);
   const nextSteps = compactAiLabTexts([
-    ...(result.estrategiaParticipacao ?? []),
-    ...(result.recommendedActions ?? []),
-    result.faixaRecomendadaProposta,
-    result.recomendacaoFinal,
-    result.parecerFinal
+    ...(legacyResult.estrategiaParticipacao ?? []),
+    ...(legacyResult.recommendedActions ?? []),
+    legacyResult.faixaRecomendadaProposta,
+    legacyResult.recomendacaoFinal,
+    legacyResult.parecerFinal
   ]);
   const executiveSummary =
-    result.conclusaoExecutiva?.trim() ||
-    result.executiveSummary?.trim() ||
-    result.summary?.trim() ||
-    result.parecerFinal?.trim() ||
+    legacyResult.conclusaoExecutiva?.trim() ||
+    legacyResult.executiveSummary?.trim() ||
+    legacyResult.summary?.trim() ||
+    legacyResult.parecerFinal?.trim() ||
     "Análise consultiva do AI Lab concluída para apoiar a decisão sobre participação.";
-  const finalConclusion = result.recomendacaoFinal?.trim() || result.parecerFinal?.trim() || executiveSummary;
-  const riskOutlook = compactAiLabTexts([result.riscoCentral, result.descricaoRiscoCentral]).join(" ");
+  const finalConclusion =
+    legacyResult.recomendacaoFinal?.trim() || legacyResult.parecerFinal?.trim() || executiveSummary;
+  const riskOutlook = compactAiLabTexts([legacyResult.riscoCentral, legacyResult.descricaoRiscoCentral]).join(" ");
   const strategy = compactAiLabTexts([
-    result.faixaRecomendadaProposta,
-    ...(result.estrategiaParticipacao ?? [])
+    legacyResult.faixaRecomendadaProposta,
+    ...(legacyResult.estrategiaParticipacao ?? [])
   ]).join("\n");
   const cautionNote =
-    result.warning?.trim() ||
+    legacyResult.warning?.trim() ||
     "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
 
   return {
@@ -869,25 +1039,25 @@ export function adaptAiLabToReportInsight(
     fullReport,
     finalConclusion,
     technicalAnalysis: compactAiLabTexts([
-      result.escopoReal,
-      ...(result.itensEscopo ?? []),
-      result.viabilidadeTecnica,
-      ...formatTechnicalRequirementItems(result.requisitosTecnicos)
+      legacyResult.escopoReal,
+      ...(legacyResult.itensEscopo ?? []),
+      legacyResult.viabilidadeTecnica,
+      ...formatTechnicalRequirementItems(legacyResult.requisitosTecnicos)
     ]).join("\n"),
     commercialViability: compactAiLabTexts([
-      result.analiseComercial,
-      ...formatCommercialScenarioItems(result.cenariosComerciais),
-      result.faixaRecomendadaProposta
+      legacyResult.analiseComercial,
+      ...formatCommercialScenarioItems(legacyResult.cenariosComerciais),
+      legacyResult.faixaRecomendadaProposta
     ]).join("\n"),
     riskOutlook: riskOutlook || undefined,
     strategy: strategy || undefined,
-    difficultyLevel: riskMap[result.nivelRisco],
+    difficultyLevel: riskMap[legacyResult.nivelRisco],
     evidenceHighlights: favorPoints,
     criticalFindings,
     criticalAlerts: criticalFindings,
     pointsOfAttention: compactAiLabTexts([
-      result.condicaoCritica,
-      result.descricaoRiscoCentral,
+      legacyResult.condicaoCritica,
+      legacyResult.descricaoRiscoCentral,
       ...habilitationFocus,
       ...deadlineFocus,
       ...formalIssues
@@ -907,41 +1077,303 @@ export function adaptAiLabToReportInsight(
       favorPoints,
       attentionPoints: criticalFindings,
       basicInfo: {
-        objeto: cleanAiLabText(result.metadata?.objeto) ?? null,
-        orgao: cleanAiLabText(result.metadata?.orgao) ?? null,
-        dataSessao: cleanAiLabText(result.metadata?.dataAbertura) ?? null,
-        valorEstimado: cleanAiLabText(result.metadata?.valorEstimado) ?? null,
+        objeto: cleanAiLabText(legacyResult.metadata?.objeto) ?? null,
+        orgao: cleanAiLabText(legacyResult.metadata?.orgao) ?? null,
+        dataSessao: cleanAiLabText(legacyResult.metadata?.dataAbertura) ?? null,
+        valorEstimado: cleanAiLabText(legacyResult.metadata?.valorEstimado) ?? null,
       },
       sourceVersion: "v2",
     },
     extractedSignals: {
       objectSummary:
-        cleanAiLabText(result.metadata?.objeto) ??
-        cleanAiLabText(result.escopoReal) ??
-        cleanAiLabText(result.atratividade) ??
+        cleanAiLabText(legacyResult.metadata?.objeto) ??
+        cleanAiLabText(legacyResult.escopoReal) ??
+        cleanAiLabText(legacyResult.atratividade) ??
         "Objeto não identificado pelo AI Lab.",
-      technicalComplexity: result.nivelRisco === "BAIXO" ? "low" : result.nivelRisco === "MODERADO" ? "medium" : "high",
+      technicalComplexity:
+        legacyResult.nivelRisco === "BAIXO"
+          ? "low"
+          : legacyResult.nivelRisco === "MODERADO"
+            ? "medium"
+            : "high",
       criticalRequirements: compactAiLabTexts([
         ...criticalFindings,
-        ...formatTechnicalRequirementItems(result.requisitosTecnicos),
+        ...formatTechnicalRequirementItems(legacyResult.requisitosTecnicos),
         ...habilitationFocus
       ]),
       deadlines: deadlineFocus,
       qualificationRisks: habilitationFocus,
       operationalRisks: compactAiLabTexts([
-        ...(result.operationalRisks ?? []),
-        ...(result.obrigacoesExecucao ?? [])
+        ...(legacyResult.operationalRisks ?? []),
+        ...(legacyResult.obrigacoesExecucao ?? [])
       ]),
       legalRisks: compactAiLabTexts([
-        ...(result.legalRisks ?? []),
+        ...(legacyResult.legalRisks ?? []),
         ...appealSupportPoints,
         ...criticalFindings
       ]),
-      targetingSignals: compactAiLabTexts(result.restrictiveClauses ?? []),
+      targetingSignals: compactAiLabTexts(legacyResult.restrictiveClauses ?? []),
+      estimatedMargin: "medium",
+      estimatedCompetition: "medium",
+    },
+    aiLabAnalysisRunId: result.analysisRunId ?? null,
+    aiLabPdfAvailable: result.pdfAvailable ?? false,
+    aiLabDocumentSelection: result.documentSelection,
+    aiLabProfessionalReport: result.professionalReport,
+    aiLabRawResponse: result as Record<string, unknown>,
+  };
+}
+
+export function adaptAiLabProfessionalReportToReportInsight(
+  result: AiLabEditalAnalysisResponse,
+  analysisId: string
+): AiReportInsight {
+  const report = (result.professionalReport ?? {}) as Record<string, unknown>;
+  const reportRecord = result.professionalReport
+    ? (result.professionalReport as Record<string, unknown>)
+    : null;
+
+  const executiveSummary =
+    readRecordString(report, "conclusaoExecutiva", "conclusao_executiva", "resumo_executivo") ??
+    readRecordString(report, "parecerFinal", "parecer_final", "recomendacao_final") ??
+    "Análise profissional do AI Lab concluída para apoiar a decisão sobre participação.";
+
+  const decisionToken =
+    readNestedString(
+      report,
+      ["decisaoFinal", "decisao"],
+      ["decisao_final", "decisao"],
+      ["recomendacaoFinal", "decisao"],
+      ["recomendacao_final", "decisao"]
+    ) ??
+    readRecordString(report, "recomendacaoFinal", "recomendacao_final");
+  const executiveStatus = inferExecutiveStatusFromTexts([
+    decisionToken,
+    executiveSummary,
+    readRecordString(report, "parecerFinal", "parecer_final")
+  ]);
+  const finalDecision = executiveStatusToFinalDecision(executiveStatus);
+
+  const favorPoints = compactAiLabTexts([
+    ...readStringList(report, "pontosFavoraveis", "pontos_favoraveis"),
+    ...readStringList(report, "evidenciasFavoraveis", "evidencias_favoraveis")
+  ]);
+  const attentionPoints = compactAiLabTexts([
+    ...readStringList(report, "pontosCriticos", "pontos_criticos"),
+    ...readStringList(report, "riscos", "riscos_principais"),
+    ...readStringList(report, "lacunas", "gaps")
+  ]);
+  const nextSteps = compactAiLabTexts([
+    ...readStringList(report, "proximosPassos", "proximos_passos"),
+    ...readStringList(report, "acoesRecomendadas", "acoes_recomendadas"),
+    readRecordString(report, "recomendacaoFinal", "recomendacao_final")
+  ]);
+
+  const cautionNote =
+    readRecordString(report, "cautionNote", "nota_cautela") ??
+    "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
+
+  const fullReport = readRecordString(report, "markdown", "fullReport", "full_report", "textoCompleto", "texto_completo") ??
+    JSON.stringify(report, null, 2);
+
+  return {
+    provider: "openai",
+    model: "ai-lab",
+    generatedAt: new Date().toISOString(),
+    executiveSummary,
+    fullReport,
+    criticalFindings: attentionPoints,
+    criticalAlerts: attentionPoints,
+    pointsOfAttention: attentionPoints,
+    manualReviewFocus: attentionPoints,
+    evidenceHighlights: favorPoints,
+    appealSupportPoints: compactAiLabTexts([
+      ...readStringList(report, "fundamentosLegais", "fundamentos_legais")
+    ]),
+    nextSteps,
+    cautionNote,
+    finalDecision: {
+      decision: finalDecision,
+      summary: executiveSummary,
+      favorPoints,
+      attentionPoints,
+      basicInfo: {
+        objeto: readRecordString(report, "objeto") ?? null,
+        orgao: readRecordString(report, "orgao") ?? null,
+        dataSessao: readRecordString(report, "dataSessao", "data_sessao") ?? null,
+        valorEstimado: readRecordString(report, "valorEstimado", "valor_estimado") ?? null,
+      },
+      sourceVersion: "v2",
+    },
+    aiLabAnalysisRunId: result.analysisRunId ?? null,
+    aiLabPdfAvailable: result.pdfAvailable ?? false,
+    aiLabDocumentSelection: result.documentSelection,
+    aiLabProfessionalReport: reportRecord ?? undefined,
+    aiLabRawResponse: result as Record<string, unknown>,
+    extractedSignals: {
+      objectSummary:
+        readRecordString(report, "objeto") ??
+        readRecordString(report, "resumo_objeto") ??
+        "Objeto não identificado pelo AI Lab.",
+      technicalComplexity: "medium",
+      criticalRequirements: attentionPoints,
+      deadlines: readStringList(report, "prazos", "orientacoesPrazos", "orientacoes_prazos"),
+      qualificationRisks: readStringList(
+        report,
+        "riscosHabilitacao",
+        "riscos_habilitacao",
+        "documentosCriticos",
+        "documentos_criticos"
+      ),
+      operationalRisks: readStringList(report, "riscosOperacionais", "riscos_operacionais"),
+      legalRisks: readStringList(report, "riscosLegais", "riscos_legais"),
+      targetingSignals: readStringList(report, "sinaisDirecionamento", "sinais_direcionamento"),
       estimatedMargin: "medium",
       estimatedCompetition: "medium",
     },
   };
+}
+
+function extractLegacyEditalAnalysisPayload(
+  payload: AiLabEditalAnalysisResponse
+): AiLabEditalAnalysis | null {
+  if (payload.result && typeof payload.result === "object") {
+    return payload.result;
+  }
+
+  const asLegacy = payload as Partial<AiLabEditalAnalysis>;
+
+  if (typeof asLegacy.decision !== "string") {
+    return null;
+  }
+
+  return asLegacy as AiLabEditalAnalysis;
+}
+
+function normalizeTextToken(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function inferExecutiveStatusFromTexts(texts: Array<string | null | undefined>) {
+  const content = normalizeTextToken(texts.filter((item): item is string => Boolean(item)).join(" "));
+
+  if (!content) {
+    return "ENTRAR_COM_CAUTELA" as const;
+  }
+
+  if (
+    content.includes("nao participar") ||
+    content.includes("não participar") ||
+    content.includes("descartar") ||
+    content.includes("nao priorizar") ||
+    content.includes("não priorizar") ||
+    content.includes("impugnar") ||
+    content.includes("inviavel")
+  ) {
+    return "NAO_PRIORIZAR" as const;
+  }
+
+  if (
+    content.includes("cautela") ||
+    content.includes("analisar") ||
+    content.includes("atencao") ||
+    content.includes("atenção") ||
+    content.includes("esclarecimento") ||
+    content.includes("condicionado")
+  ) {
+    return "ENTRAR_COM_CAUTELA" as const;
+  }
+
+  if (
+    content.includes("participar") ||
+    content.includes("priorizar") ||
+    content.includes("prosseguir") ||
+    content.includes("viavel") ||
+    content.includes("favoravel")
+  ) {
+    return "PRIORIZAR" as const;
+  }
+
+  return "ENTRAR_COM_CAUTELA" as const;
+}
+
+function readRecordString(record: Record<string, unknown>, ...keys: string[]) {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === "string") {
+      const cleaned = cleanAiLabText(value);
+      if (cleaned) {
+        return cleaned;
+      }
+    }
+  }
+
+  return null;
+}
+
+function readNestedString(record: Record<string, unknown>, ...paths: string[][]) {
+  for (const path of paths) {
+    let current: unknown = record;
+
+    for (const segment of path) {
+      if (!current || typeof current !== "object") {
+        current = null;
+        break;
+      }
+
+      current = (current as Record<string, unknown>)[segment];
+    }
+
+    if (typeof current === "string") {
+      const cleaned = cleanAiLabText(current);
+      if (cleaned) {
+        return cleaned;
+      }
+    }
+  }
+
+  return null;
+}
+
+function readStringList(record: Record<string, unknown>, ...keys: string[]) {
+  const items: string[] = [];
+
+  for (const key of keys) {
+    const value = record[key];
+
+    if (!Array.isArray(value)) {
+      continue;
+    }
+
+    for (const item of value) {
+      if (typeof item === "string") {
+        items.push(item);
+        continue;
+      }
+
+      if (item && typeof item === "object") {
+        const asRecord = item as Record<string, unknown>;
+        const summarized = readRecordString(
+          asRecord,
+          "descricao",
+          "description",
+          "texto",
+          "text",
+          "resumo",
+          "summary"
+        );
+        if (summarized) {
+          items.push(summarized);
+        }
+      }
+    }
+  }
+
+  return compactAiLabTexts(items);
 }
 
 function cleanAiLabText(item: string | null | undefined) {

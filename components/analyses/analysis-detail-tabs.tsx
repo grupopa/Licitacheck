@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ExternalLink, FileText } from "lucide-react";
 
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
+import { DownloadAiLabReportButton } from "@/components/analyses/download-ai-lab-report-button";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { EditalDossierPanel } from "@/components/analyses/edital-dossier-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
@@ -26,6 +27,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
   const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";
   const latestReport = analysis.generatedReports[0];
   const latestAiInsight = latestReport?.aiInsight;
+  const canDownloadAiLabPdf =
+    Boolean(latestAiInsight?.aiLabPdfAvailable) ||
+    Boolean(latestAiInsight?.aiLabAnalysisRunId) ||
+    Boolean(latestAiInsight?.aiLabProfessionalReport);
   const parsedFields =
     analysis.parsedDocument && typeof analysis.parsedDocument === "object" && "fields" in analysis.parsedDocument
       ? ((analysis.parsedDocument as { fields?: Record<string, { displayValue?: string; status?: string }> }).fields ?? {})
@@ -436,6 +441,14 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             <FileText className="h-4 w-4" />
           </Link>
         </Button>
+
+        {canDownloadAiLabPdf ? (
+          <DownloadAiLabReportButton
+            analysisId={analysis.id}
+            variant="outline"
+            className="border-[#E5E7EB]"
+          />
+        ) : null}
       </TabsContent>
     </Tabs>
   );

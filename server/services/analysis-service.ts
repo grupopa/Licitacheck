@@ -4216,6 +4216,16 @@ export async function refreshReport(
           return null;
         }
 
+        analysisLogger.info("AI Lab retornou payload de análise para relatório.", {
+          analysisId,
+          analysisRunId:
+            typeof aiLabResult.analysisRunId === "string" ? aiLabResult.analysisRunId : null,
+          pdfAvailable: aiLabResult.pdfAvailable ?? false,
+          hasProfessionalReport: Boolean(aiLabResult.professionalReport),
+          documentSelectionStatus:
+            aiLabResult.documentSelection?.status ?? null
+        });
+
         const generated: AiReportInsight = {
           ...adaptAiLabToReportInsight(aiLabResult, analysisId),
           inputHash: aiInputHash

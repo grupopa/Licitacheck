@@ -108,7 +108,12 @@ export const aiReportInsightSchema = z.object({
       estimatedMargin: z.enum(["high", "medium", "low"]),
       estimatedCompetition: z.enum(["high", "medium", "low"])
   })
-    .optional()
+    .optional(),
+  aiLabAnalysisRunId: z.string().nullable().optional(),
+  aiLabPdfAvailable: z.boolean().optional(),
+  aiLabDocumentSelection: z.record(z.string(), z.unknown()).optional(),
+  aiLabProfessionalReport: z.record(z.string(), z.unknown()).optional(),
+  aiLabRawResponse: z.record(z.string(), z.unknown()).optional()
 });
 
 const opportunityObjectDiagnosticsSchema = z.object({

@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowLeft, CheckCircle2, FileText, ListChecks } from "lu
 import { notFound, redirect } from "next/navigation";
 
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
+import { DownloadAiLabReportButton } from "@/components/analyses/download-ai-lab-report-button";
 import {
   AiLabNarrativeReport,
   hasAiLabNarrativeReport
@@ -177,6 +178,10 @@ export default async function ReportPage({ params }: Params) {
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const hasAiLabNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
+  const canDownloadAiLabPdf =
+    Boolean(aiInsight?.aiLabPdfAvailable) ||
+    Boolean(aiInsight?.aiLabAnalysisRunId) ||
+    Boolean(aiInsight?.aiLabProfessionalReport);
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiLabNarrative;
 
   // Lê análise de recurso do AI Lab (salva em contentSnapshot.appealAnalysis)
@@ -212,6 +217,14 @@ export default async function ReportPage({ params }: Params) {
               className="border-border"
               errorClassName="max-w-[220px]"
             />
+            {canDownloadAiLabPdf ? (
+              <DownloadAiLabReportButton
+                analysisId={analysis.id}
+                variant="outline"
+                className="border-border"
+                errorClassName="max-w-[220px]"
+              />
+            ) : null}
             <ReportPrintToolbar />
           </div>
         </div>
