@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Bot,
   CalendarClock,
+  ChevronDown,
   ClipboardList,
   Download,
   DollarSign,
@@ -844,8 +845,16 @@ function ActionBar({
   onEnrichPortal: () => void;
   onProposal: () => void;
 }) {
+  const [linksOpen, setLinksOpen] = useState(false);
+  const externalLinks = [
+    safePncpUrl ? { label: "Abrir portal oficial", href: safePncpUrl } : null,
+    safeProcessUrl ? { label: "Processo", href: safeProcessUrl } : null,
+    safePortalUrl ? { label: "Abrir no portal", href: safePortalUrl } : null,
+  ].filter(Boolean) as { label: string; href: string }[];
+
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#24324F] bg-[#0B1220] p-3">
+      {/* CTA principal */}
       <Button
         type="button"
         size="sm"
@@ -865,27 +874,17 @@ function ActionBar({
             : "Analisar edital"}
       </Button>
 
+      {/* Minhas Licitações */}
       {analysisState.analysisId ? (
         <Button asChild type="button" size="sm" variant="outline" className="gap-1.5">
           <a href={`/opportunities/${analysisState.analysisId}`}>
             <PlusCircle className="h-3.5 w-3.5" />
-            Abrir em Minhas Licitações
+            Minhas Licitações
           </a>
         </Button>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="gap-1.5"
-          disabled={isImporting}
-          onClick={onAnalyze}
-        >
-          <PlusCircle className="h-3.5 w-3.5" />
-          Adicionar às Minhas Licitações
-        </Button>
-      )}
+      ) : null}
 
+      {/* Agenda */}
       <Button
         type="button"
         size="sm"
@@ -895,14 +894,16 @@ function ActionBar({
         onClick={onAddAgenda}
       >
         {isAddingAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
-        Adicionar à Agenda
+        Agenda
       </Button>
 
+      {/* Gerar proposta */}
       <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onProposal}>
         <ClipboardList className="h-3.5 w-3.5" />
         Gerar proposta
       </Button>
 
+      {/* Monitorar */}
       <Button
         type="button"
         size="sm"
@@ -915,43 +916,54 @@ function ActionBar({
         Monitorar
       </Button>
 
-      {safePncpUrl ? (
-        <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <a href={safePncpUrl} target="_blank" rel="noreferrer">
-            Abrir portal oficial
+      {/* Links externos — dropdown */}
+      {externalLinks.length > 0 ? (
+        <div className="relative">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="gap-1.5"
+            onClick={() => setLinksOpen((v) => !v)}
+          >
             <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
+            Links externos
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${linksOpen ? "rotate-180" : ""}`} />
+          </Button>
+          {linksOpen ? (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
+              <div className="absolute left-0 top-full z-50 mt-1.5 min-w-[190px] overflow-hidden rounded-xl border border-[#24324F] bg-[#0D1B2E] py-1 shadow-2xl">
+                {externalLinks.map((link) => (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-[#CBD5E1] hover:bg-[#1a2a44]"
+                    onClick={() => setLinksOpen(false)}
+                  >
+                    {link.label}
+                    <ExternalLink className="h-3 w-3 shrink-0 text-[#475569]" />
+                  </a>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </div>
       ) : null}
 
-      {safeProcessUrl ? (
-        <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <a href={safeProcessUrl} target="_blank" rel="noreferrer">
-            Processo
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
-      ) : null}
-
-      {safePortalUrl ? (
-        <Button asChild variant="outline" size="sm" className="gap-1.5">
-          <a href={safePortalUrl} target="_blank" rel="noreferrer">
-            Abrir no portal
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </Button>
-      ) : null}
-
+      {/* Enriquecer portal — ação secundária, ícone apenas */}
       <Button
         type="button"
         size="sm"
-        variant="outline"
-        className="gap-1.5"
+        variant="ghost"
+        className="ml-auto h-7 w-7 shrink-0 p-0 text-[#475569] hover:text-[#94A3B8]"
         disabled={isEnrichingPortal || !item}
         onClick={onEnrichPortal}
+        title="Enriquecer dados do portal"
       >
-        {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-        Enriquecer portal
+        {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
       </Button>
     </div>
   );
@@ -987,17 +999,13 @@ function RecommendationBanner({
           <CompactSignal label="Aderência" value={recommendation.fit} />
         </div>
       </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
-          {formatAnalysisBadge(analysisState.status, item)}
-        </SourceMetaBadge>
-        <SourceMetaBadge tone={item.editalAvailable !== false ? "success" : "warning"}>
-          {item.editalAvailable !== false ? "Edital disponível" : "Edital pendente"}
-        </SourceMetaBadge>
-        <SourceMetaBadge tone={resolvePortalStatusTone(item.portalStatus)}>
-          {formatPortalEnrichmentStatus(item.portalStatus)}
-        </SourceMetaBadge>
-      </div>
+      {analysisState.status !== "NOT_ANALYZED" ? (
+        <div className="mt-3">
+          <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+            {formatAnalysisBadge(analysisState.status, item)}
+          </SourceMetaBadge>
+        </div>
+      ) : null}
     </section>
   );
 }
