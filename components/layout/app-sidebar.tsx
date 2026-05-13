@@ -2,8 +2,8 @@
 
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { memo, useMemo, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   CalendarDays,
@@ -32,6 +32,7 @@ type NavItem = {
   label: string;
   icon: typeof LayoutDashboard;
   match?: (pathname: string) => boolean;
+  shortcut?: string;
 };
 
 export const AppSidebar = memo(function AppSidebar({
@@ -56,8 +57,37 @@ export const AppSidebar = memo(function AppSidebar({
   onCloseMobile?: () => void;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const desktopCollapsed = collapsed && !hoverExpanded;
+  const routerRef = useRef(router);
+  routerRef.current = router;
+
+  useEffect(() => {
+    let lastKey = "";
+    let resetTimer: ReturnType<typeof setTimeout>;
+    const shortcuts: Record<string, string> = {
+      h: "/dashboard", r: "/radar", l: "/opportunities",
+      a: "/agenda", p: "/ferramentas/propostas", b: "/ferramentas/habilitacao",
+      m: "/monitoring", d: "/opportunities/bidding", i: "/analyses", t: "/ferramentas"
+    };
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (lastKey === "g") {
+        clearTimeout(resetTimer);
+        const dest = shortcuts[e.key.toLowerCase()];
+        if (dest) { e.preventDefault(); routerRef.current.push(dest as Route); }
+        lastKey = "";
+      } else if (e.key.toLowerCase() === "g") {
+        lastKey = "g";
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => { lastKey = ""; }, 1500);
+      }
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); clearTimeout(resetTimer); };
+  }, []);
 
   const primaryItems = useMemo<NavItem[]>(() => {
     const items = ([
@@ -65,18 +95,21 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/dashboard",
         label: "Início",
         icon: LayoutDashboard,
+        shortcut: "G H",
         match: (value: string) => value === "/dashboard" || value === "/home"
       },
       {
         href: "/radar",
         label: "Radar de Oportunidades",
         icon: Compass,
+        shortcut: "G R",
         match: (value: string) => value === "/radar" || value.startsWith("/radar/")
       },
       {
         href: "/opportunities",
         label: "Minhas Licitações",
         icon: Target,
+        shortcut: "G L",
         match: (value: string) =>
           value === "/opportunities" ||
           (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
@@ -85,12 +118,14 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/agenda",
         label: "Agenda",
         icon: CalendarDays,
+        shortcut: "G A",
         match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
       },
       {
         href: "/ferramentas/propostas",
         label: "Propostas",
         icon: ClipboardList,
+        shortcut: "G P",
         match: (value: string) =>
           value === "/ferramentas/propostas" ||
           value.startsWith("/ferramentas/propostas/")
@@ -99,6 +134,7 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/ferramentas/habilitacao",
         label: "Habilitação",
         icon: FileCheck2,
+        shortcut: "G B",
         match: (value: string) =>
           value === "/ferramentas/habilitacao" ||
           value.startsWith("/ferramentas/habilitacao/")
@@ -107,6 +143,7 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/monitoring",
         label: "Monitoramento",
         icon: Activity,
+        shortcut: "G M",
         match: (value: string) =>
           value === "/monitoring" || value.startsWith("/monitoring/")
       },
@@ -114,6 +151,7 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/opportunities/bidding",
         label: "Lances",
         icon: Gavel,
+        shortcut: "G D",
         match: (value: string) =>
           value === "/opportunities/bidding" ||
           value.startsWith("/opportunities/bidding/")
@@ -122,12 +160,14 @@ export const AppSidebar = memo(function AppSidebar({
         href: "/analyses",
         label: "Inteligência",
         icon: FileSearch,
+        shortcut: "G I",
         match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
       },
       {
         href: "/ferramentas",
         label: "Ferramentas",
         icon: Lightbulb,
+        shortcut: "G T",
         match: (value: string) =>
           value === "/ferramentas" ||
           (value.startsWith("/ferramentas/") &&
@@ -361,7 +401,7 @@ function SidebarLink({
       title={collapsed ? item.label : undefined}
       onClick={onClick}
       className={cn(
-        "flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
+        "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
           ? "bg-[#2563EB] text-white shadow-sm"
@@ -369,7 +409,20 @@ function SidebarLink({
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
-      {!collapsed && <span>{item.label}</span>}
+      {!collapsed && (
+        <>
+          <span className="flex-1">{item.label}</span>
+          {item.shortcut && (
+            <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
+              {item.shortcut.split(" ").map((k, i) => (
+                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-white/70">
+                  {k}
+                </kbd>
+              ))}
+            </span>
+          )}
+        </>
+      )}
     </Link>
   );
 }
