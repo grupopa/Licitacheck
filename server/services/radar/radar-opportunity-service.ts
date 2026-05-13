@@ -55,6 +55,8 @@ import {
   refreshReport,
   rerunAnalysis
 } from "@/server/services/analysis-service";
+import { analyzePncpDirectly, getOrProvisionAiLabKey } from "@/server/services/ai/ai-lab-client";
+import { serverEnv } from "@/server/config/env";
 import {
   detectDocumentFormat,
   isKnownPublicEditalPageUrl
@@ -4043,6 +4045,77 @@ async function processRadarImportDocumentsInBackground(input: {
   const skippedSourceUrls = new Set(input.skipSourceUrls ?? []);
 
   try {
+    // ─── Fast path: let AI Lab download and analyze directly from PNCP ────────
+    // This eliminates ~30-60s of download + re-upload overhead.
+    if (serverEnv.AI_LAB_ENABLED) {
+      try {
+        const userRecord = await prisma.user.findUnique({
+          where: { id: input.userId },
+          select: { aiLabApiKey: true, name: true, email: true }
+        });
+
+        const aiLabKey = await getOrProvisionAiLabKey({
+          userId: input.userId,
+          userName: userRecord?.name ?? "",
+          userEmail: userRecord?.email ?? "",
+          plan: "FREE",
+          currentKey: userRecord?.aiLabApiKey ?? null
+        });
+
+        if (aiLabKey) {
+          radarLogger.info("Radar: trying fast path via AI Lab analyze-pncp.", {
+            analysisId: input.analysisId,
+            numeroControlePncp: input.numeroControlePncp,
+          });
+
+          const pncpResult = await analyzePncpDirectly({
+            apiKey: aiLabKey,
+            numeroControlePNCP: input.numeroControlePncp,
+            analysisId: input.analysisId,
+          });
+
+          if (pncpResult?.result) {
+            radarLogger.info("Radar: fast path succeeded via AI Lab analyze-pncp.", {
+              analysisId: input.analysisId,
+              numeroControlePncp: input.numeroControlePncp,
+            });
+
+            // Refresh the report with the AI Lab result already available
+            await refreshReport(input.userId, input.analysisId, {
+              aiMode: "AI_ONLY",
+              requireAiInsight: false
+            });
+
+            await createUserNotification({
+              userId: input.userId,
+              type: "ANALYSIS_UPDATED",
+              title: "Analise do edital concluida",
+              message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
+              linkUrl: `/opportunities/${input.analysisId}/report`,
+              metadata: {
+                popup: "analysis-ready",
+                analysisId: input.analysisId,
+                numeroControlePncp: input.numeroControlePncp
+              }
+            });
+            return;
+          }
+
+          radarLogger.info("Radar: fast path returned no result, falling back to local download.", {
+            analysisId: input.analysisId,
+            numeroControlePncp: input.numeroControlePncp,
+          });
+        }
+      } catch (fastPathError) {
+        radarLogger.warn("Radar: fast path failed, falling back to local download.", {
+          analysisId: input.analysisId,
+          numeroControlePncp: input.numeroControlePncp,
+          error: fastPathError
+        });
+      }
+    }
+
+    // ─── Fallback: download files locally and send to AI Lab ──────────────────
     for (const prefetchedDocument of input.prefetched?.documents ?? []) {
       if (skippedSourceUrls.has(prefetchedDocument.sourceFile.url)) {
         continue;
