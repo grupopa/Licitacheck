@@ -183,6 +183,7 @@ export function OpportunityPipelineBoard({
   const [filterStage, setFilterStage] = useState<DecisionStageId | "ALL">("ALL");
   const [filterRisk, setFilterRisk] = useState<"ALL" | "LOW" | "MEDIUM" | "HIGH">("ALL");
   const [sortBy, setSortBy] = useState<"rank" | "value" | "date">("rank");
+  const [viewMode, setViewMode] = useState<"board" | "list">("board");
   const [feedbackModal, setFeedbackModal] = useState<{
     analysisId: string;
     targetStage: OpportunityPipelineStage;
@@ -568,10 +569,26 @@ export function OpportunityPipelineBoard({
                 )}
               </div>
               <div className="inline-flex rounded-xl border border-white/10 bg-[#0B1220] p-1">
-                <button className="inline-flex h-8 w-9 items-center justify-center rounded-lg bg-blue-500/20 text-blue-300">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("board")}
+                  title="Visualização Kanban"
+                  className={cn(
+                    "inline-flex h-8 w-9 items-center justify-center rounded-lg transition-colors",
+                    viewMode === "board" ? "bg-blue-500/20 text-blue-300" : "text-slate-400 hover:text-white"
+                  )}
+                >
                   <LayoutGrid className="h-4 w-4" />
                 </button>
-                <button className="inline-flex h-8 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white">
+                <button
+                  type="button"
+                  onClick={() => setViewMode("list")}
+                  title="Visualização lista"
+                  className={cn(
+                    "inline-flex h-8 w-9 items-center justify-center rounded-lg transition-colors",
+                    viewMode === "list" ? "bg-blue-500/20 text-blue-300" : "text-slate-400 hover:text-white"
+                  )}
+                >
                   <ListFilter className="h-4 w-4" />
                 </button>
               </div>
@@ -622,84 +639,137 @@ export function OpportunityPipelineBoard({
             </div>
           ) : null}
 
-          <div className="overflow-x-auto pb-3 [scroll-snap-type:x_mandatory] sm:[scroll-snap-type:none]">
-            <div
-              className="mx-auto grid w-max grid-flow-col gap-3 px-1 [&>*]:[scroll-snap-align:start]"
-              style={{ gridAutoColumns: `${viewport.columnWidth}px` }}
-            >
-              {DECISION_STAGES.map((stage) => {
-                const stageItems = groupedItems[stage.id];
+          {viewMode === "board" ? (
+            <div className="overflow-x-auto pb-3 [scroll-snap-type:x_mandatory] sm:[scroll-snap-type:none]">
+              <div
+                className="mx-auto grid w-max grid-flow-col gap-3 px-1 [&>*]:[scroll-snap-align:start]"
+                style={{ gridAutoColumns: `${viewport.columnWidth}px` }}
+              >
+                {DECISION_STAGES.map((stage) => {
+                  const stageItems = groupedItems[stage.id];
 
-                return (
-                  <section
-                    key={stage.id}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      handleDropOnStage(stage.id, event.dataTransfer.getData("text/plain") || null);
-                    }}
-                    className={cn(
-                      "flex h-[min(480px,calc(100svh-360px))] min-h-[280px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220] sm:h-[min(520px,calc(100svh-430px))] sm:min-h-[340px]",
-                      stage.surface,
-                      draggingId && "ring-1 ring-white/10"
-                    )}
-                  >
-                    <div className={cn("border-b border-white/10 bg-gradient-to-br px-4 py-3", stage.accent)}>
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h2 className="text-[13px] font-bold uppercase tracking-[0.16em] text-white">
-                            <span className="mr-1 text-blue-300">{stage.stageNumber}</span>
-                            {stage.title}
-                          </h2>
-                          <p className="mt-1 text-xs text-slate-400">{stage.subtitle}</p>
+                  return (
+                    <section
+                      key={stage.id}
+                      onDragOver={(event) => event.preventDefault()}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        handleDropOnStage(stage.id, event.dataTransfer.getData("text/plain") || null);
+                      }}
+                      className={cn(
+                        "flex h-[min(480px,calc(100svh-360px))] min-h-[280px] flex-col overflow-hidden rounded-2xl border bg-[#0B1220] sm:h-[min(520px,calc(100svh-430px))] sm:min-h-[340px]",
+                        stage.surface,
+                        draggingId && "ring-1 ring-white/10"
+                      )}
+                    >
+                      <div className={cn("border-b border-white/10 bg-gradient-to-br px-4 py-3", stage.accent)}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h2 className="text-[13px] font-bold uppercase tracking-[0.16em] text-white">
+                              <span className="mr-1 text-blue-300">{stage.stageNumber}</span>
+                              {stage.title}
+                            </h2>
+                            <p className="mt-1 text-xs text-slate-400">{stage.subtitle}</p>
+                          </div>
+                          <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-bold text-white">
+                            {stageItems.length}
+                          </span>
                         </div>
-                        <span className="rounded-full bg-blue-500 px-2 py-0.5 text-xs font-bold text-white">
-                          {stageItems.length}
+                      </div>
+
+                      <div className="flex-1 space-y-2 overflow-y-auto p-2">
+                        {stageItems.length === 0 ? (
+                          <div className="flex h-full min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 text-center text-sm leading-6 text-slate-500">
+                            Nenhuma licitação nesta etapa.
+                          </div>
+                        ) : (
+                          stageItems.map((item) => (
+                            <OpportunityDecisionCard
+                              key={item.id}
+                              item={item}
+                              selected={item.id === selectedId}
+                              busy={updatingStageId === item.id}
+                              onSelect={() => {
+                                setSelectedId(item.id);
+                                if (!viewport.showRightPanel) {
+                                  setDetailDrawerOpen(true);
+                                }
+                              }}
+                              onMove={(targetStage) => void handleStrategicAction(item.id, targetStage)}
+                              onDragStart={(event) => {
+                                event.dataTransfer.effectAllowed = "move";
+                                event.dataTransfer.setData("text/plain", item.id);
+                                setDraggingId(item.id);
+                              }}
+                              onDragEnd={() => setDraggingId(null)}
+                            />
+                          ))
+                        )}
+                      </div>
+
+                      <Link
+                        href={"/opportunities/new" as Route}
+                        className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
+                      >
+                        + Adicionar licitação
+                      </Link>
+                    </section>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1 rounded-2xl border border-white/10 bg-[#0B1220] overflow-hidden">
+              <div className="grid grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                <span>Licitação</span>
+                <span>Etapa</span>
+                <span>Sessão</span>
+                <span className="text-right">Valor</span>
+              </div>
+              {visibleItems.length === 0 ? (
+                <div className="px-4 py-8 text-center text-sm text-slate-500">
+                  Nenhuma licitação encontrada.
+                </div>
+              ) : (
+                visibleItems.map((item) => {
+                  const stage = DECISION_STAGES.find((s) => s.id === resolveDecisionStage(item));
+                  const isSelected = item.id === selectedId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedId(item.id);
+                        if (!viewport.showRightPanel) setDetailDrawerOpen(true);
+                      }}
+                      className={cn(
+                        "grid w-full grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/5 px-4 py-3 text-left transition-colors last:border-0 hover:bg-white/[0.03]",
+                        isSelected && "bg-blue-500/10"
+                      )}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-white">{item.caseName}</p>
+                        <p className="mt-0.5 truncate text-xs text-slate-400">{item.agency}</p>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="truncate text-xs text-slate-300">{stage?.title ?? "—"}</span>
+                      </div>
+                      <div className="flex items-center">
+                        <span className="text-xs text-slate-400">{item.displaySessionDate}</span>
+                      </div>
+                      <div className="flex items-center justify-end">
+                        <span className="text-xs font-medium text-slate-300">
+                          {item.opportunityAssessment?.estimatedTotalValueCents
+                            ? formatCurrencyBRL(item.opportunityAssessment.estimatedTotalValueCents)
+                            : "—"}
                         </span>
                       </div>
-                    </div>
-
-                    <div className="flex-1 space-y-2 overflow-y-auto p-2">
-                      {stageItems.length === 0 ? (
-                        <div className="flex h-full min-h-[220px] items-center justify-center rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 text-center text-sm leading-6 text-slate-500">
-                          Nenhuma licitação nesta etapa.
-                        </div>
-                      ) : (
-                        stageItems.map((item) => (
-                          <OpportunityDecisionCard
-                            key={item.id}
-                            item={item}
-                            selected={item.id === selectedId}
-                            busy={updatingStageId === item.id}
-                            onSelect={() => {
-                              setSelectedId(item.id);
-                              if (!viewport.showRightPanel) {
-                                setDetailDrawerOpen(true);
-                              }
-                            }}
-                            onMove={(targetStage) => void handleStrategicAction(item.id, targetStage)}
-                            onDragStart={(event) => {
-                              event.dataTransfer.effectAllowed = "move";
-                              event.dataTransfer.setData("text/plain", item.id);
-                              setDraggingId(item.id);
-                            }}
-                            onDragEnd={() => setDraggingId(null)}
-                          />
-                        ))
-                      )}
-                    </div>
-
-                    <Link
-                      href={"/opportunities/new" as Route}
-                      className="border-t border-white/10 px-4 py-3 text-sm font-medium text-slate-300 transition-colors hover:bg-white/[0.04] hover:text-white"
-                    >
-                      + Adicionar licitação
-                    </Link>
-                  </section>
-                );
-              })}
+                    </button>
+                  );
+                })
+              )}
             </div>
-          </div>
+          )}
 
           <BottomDashboardWidgets
             alerts={bottomAlerts}
