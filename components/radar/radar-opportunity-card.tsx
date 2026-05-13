@@ -3,7 +3,9 @@
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { formatDistanceToNow, differenceInHours } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle,
   ExternalLink,
@@ -68,6 +70,43 @@ function getDeadlineUrgency(closingAt: string | null): "critical" | "urgent" | "
 function isPublishedRecently(publishedAt: string | null, withinMs: number): boolean {
   if (!publishedAt) return false;
   return Date.now() - new Date(publishedAt).getTime() < withinMs;
+}
+
+function isUpdatedRecently(lastProcessedAt: string | null, publishedAt: string | null): boolean {
+  if (!lastProcessedAt) return false;
+  // Only show "Atualizado" if NOT already "Novo"
+  if (isPublishedRecently(publishedAt, 24 * 60 * 60 * 1000)) return false;
+  return Date.now() - new Date(lastProcessedAt).getTime() < 48 * 60 * 60 * 1000;
+}
+
+function useDeadlineCountdown(closingAt: string | null, openingAt: string | null): string | null {
+  const dateValue = closingAt ?? openingAt ?? null;
+  const [label, setLabel] = useState<string | null>(() => buildCountdownLabel(dateValue));
+
+  useEffect(() => {
+    if (!dateValue) return;
+    const interval = setInterval(() => {
+      setLabel(buildCountdownLabel(dateValue));
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, [dateValue]);
+
+  return label;
+}
+
+function buildCountdownLabel(dateValue: string | null): string | null {
+  if (!dateValue) return null;
+  const target = new Date(dateValue);
+  if (Number.isNaN(target.getTime())) return null;
+  const diffMs = target.getTime() - Date.now();
+  if (diffMs <= 0) return null;
+  const hours = differenceInHours(target, new Date());
+  if (hours < 24) {
+    const h = Math.floor(diffMs / (1000 * 60 * 60));
+    const m = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `Encerra em ${h}h ${m}m`;
+  }
+  return `Encerra ${formatDistanceToNow(target, { locale: ptBR, addSuffix: true })}`;
 }
 
 // ── OpportunityCardMenu ──
@@ -220,6 +259,8 @@ export function OpportunityCard({
   const primaryCardAction = card.primaryActionLabel === "Monitorar" ? onToggleFavorite : onStartAnalysis;
   const deadlineUrgency = useMemo(() => getDeadlineUrgency(item.closingAt), [item.closingAt]);
   const isNewItem = isPublishedRecently(item.publishedAt, 24 * 60 * 60 * 1000);
+  const isUpdatedItem = isUpdatedRecently(item.lastProcessedAt, item.publishedAt);
+  const countdownLabel = useDeadlineCountdown(item.closingAt, item.openingAt);
   const deadlineColorClass =
     deadlineUrgency === "critical"
       ? "text-rose-300 font-bold"
@@ -255,6 +296,11 @@ export function OpportunityCard({
                 Novo
               </span>
             )}
+            {isUpdatedItem && (
+              <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+                Atualizado
+              </span>
+            )}
             {deadlineUrgency === "critical" && (
               <span className="flex items-center gap-0.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
                 <Zap className="h-2.5 w-2.5" />Urgente
@@ -278,7 +324,12 @@ export function OpportunityCard({
         {/* Value + deadline — hidden on mobile */}
         <div className="hidden shrink-0 text-right sm:block">
           <p className="text-sm font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
-          <p className={cn("text-xs", deadlineColorClass)}>{card.deadlineLabel}</p>
+          <p className={cn("text-xs flex items-center justify-end gap-1", deadlineColorClass)}>
+            {deadlineUrgency === "critical" && (
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+            )}
+            {countdownLabel ?? card.deadlineLabel}
+          </p>
         </div>
 
         {/* Actions */}
@@ -319,6 +370,11 @@ export function OpportunityCard({
             {isNewItem && (
               <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
                 Novo
+              </span>
+            )}
+            {isUpdatedItem && (
+              <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-300">
+                Atualizado
               </span>
             )}
             {deadlineUrgency === "critical" && (
@@ -385,7 +441,12 @@ export function OpportunityCard({
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{card.deadlineTypeLabel}</p>
           <p className="mt-1 text-sm font-semibold text-white">{card.deadlineExactLabel}</p>
-          <p className={cn("mt-1 text-xs font-medium", deadlineColorClass)}>{card.deadlineLabel}</p>
+          <p className={cn("mt-1 flex items-center gap-1 text-xs font-medium", deadlineColorClass)}>
+            {deadlineUrgency === "critical" && (
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+            )}
+            {countdownLabel ?? card.deadlineLabel}
+          </p>
         </div>
       </div>
 
