@@ -327,17 +327,17 @@ export function AnalysisAssistantPanel({
       );
       cursorY -= sectionGap;
 
-      drawSection("Pergunta", [entry.question], "Pergunta nao informada.");
-      drawSection("Modo", [modeLabel(entry.mode)], "Modo nao informado.");
+      drawSection("Pergunta", [entry.question], "Pergunta não informada.");
+      drawSection("Modo", [modeLabel(entry.mode)], "Modo não informado.");
       drawSection("Resumo", [entry.response.summary], "Resumo indisponivel.");
       if (entry.response.proposalDraft) {
         drawSection("Rascunho de proposta", [entry.response.proposalDraft], "Sem rascunho.");
       }
       if (entry.response.proposalSections.length > 0) {
         drawSection(
-          "Secoes sugeridas da proposta",
+          "Seções sugeridas da proposta",
           entry.response.proposalSections,
-          "Sem secoes sugeridas."
+          "Sem seções sugeridas."
         );
       }
       drawSection(
@@ -353,9 +353,9 @@ export function AnalysisAssistantPanel({
       drawSection("Prazos e marcos", entry.response.deadlines, "Sem prazos adicionais destacados.");
       drawSection("Riscos", entry.response.risks, "Sem riscos adicionais destacados.");
       drawSection(
-        "Acoes recomendadas",
+        "Ações recomendadas",
         entry.response.recommendedActions,
-        "Sem acoes adicionais destacadas."
+        "Sem ações adicionais destacadas."
       );
       drawSection("Evidencias usadas", entry.response.evidence, "Sem evidencias adicionais destacadas.");
       drawSection("Nota de confianca", [entry.response.confidenceNote], "Sem nota de confianca.");
@@ -625,7 +625,7 @@ export function AnalysisAssistantPanel({
             ) : null}
             {selectedEntry.response.proposalSections.length > 0 ? (
               <ResponseBlock
-                title="Secoes sugeridas da proposta"
+                title="Seções sugeridas da proposta"
                 items={selectedEntry.response.proposalSections}
               />
             ) : null}
@@ -642,7 +642,7 @@ export function AnalysisAssistantPanel({
             <ResponseBlock title="Prazos e marcos" items={selectedEntry.response.deadlines} />
             <ResponseBlock title="Riscos" items={selectedEntry.response.risks} />
             <ResponseBlock
-              title="Acoes recomendadas"
+              title="Ações recomendadas"
               items={selectedEntry.response.recommendedActions}
             />
             <ResponseBlock title="Evidencias usadas" items={selectedEntry.response.evidence} />

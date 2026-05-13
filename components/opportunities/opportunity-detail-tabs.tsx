@@ -178,15 +178,15 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
             <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
               <h3 className="text-base font-semibold text-[#0B0F1A]">Perfil de exigencias</h3>
               <div className="mt-3 space-y-2">
-                <InfoRow label="Qualificacao tecnica" value={String(technicalRequirementCount)} />
+                <InfoRow label="Qualificação técnica" value={String(technicalRequirementCount)} />
                 <InfoRow label="Regularidade fiscal" value={String(fiscalRequirementCount)} />
-                <InfoRow label="Declaracoes" value={String(declarationRequirementCount)} />
+                <InfoRow label="Declarações" value={String(declarationRequirementCount)} />
                 <InfoRow label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
               </div>
             </section>
 
             <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Proxima acao recomendada</h3>
+              <h3 className="text-base font-semibold text-[#0B0F1A]">Próxima ação recomendada</h3>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
                 {opportunity?.commercialRecommendation ??
                   "Revise requisitos criticos, confirme habilitacao e valide estrategia de preco."}
@@ -209,9 +209,9 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
         />
 
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          <StatTile label="Qualificacao tecnica" value={String(technicalRequirementCount)} />
+          <StatTile label="Qualificação técnica" value={String(technicalRequirementCount)} />
           <StatTile label="Regularidade fiscal" value={String(fiscalRequirementCount)} />
-          <StatTile label="Declaracoes" value={String(declarationRequirementCount)} />
+          <StatTile label="Declarações" value={String(declarationRequirementCount)} />
           <StatTile label="Revisao manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 

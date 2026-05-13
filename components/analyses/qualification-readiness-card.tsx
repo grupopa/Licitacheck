@@ -74,7 +74,7 @@ export function QualificationReadinessCard({
         />
         <MiniLine
           icon={Clock3}
-          label="Atencao"
+          label="Atenção"
           value={String(readiness.attentionCount)}
           tone="text-[#92400E]"
         />

@@ -55,12 +55,12 @@ type PrivacyOverview = {
 
 const REQUEST_TYPE_LABELS: Record<RequestType, string> = {
   ACCESS: "Acesso aos dados",
-  CORRECTION: "Correcao de dados",
-  DELETION: "Exclusao de dados",
+  CORRECTION: "Correção de dados",
+  DELETION: "Exclusão de dados",
   PORTABILITY: "Portabilidade",
-  CONSENT_REVOCATION: "Revogacao de consentimento",
-  OPPOSITION: "Oposicao ao tratamento",
-  INCIDENT_INFORMATION: "Informacoes sobre incidente",
+  CONSENT_REVOCATION: "Revogação de consentimento",
+  OPPOSITION: "Oposição ao tratamento",
+  INCIDENT_INFORMATION: "Informações sobre incidente",
   OTHER: "Outro"
 };
 
@@ -68,7 +68,7 @@ const REQUEST_STATUS_LABELS: Record<RequestStatus, string> = {
   OPEN: "Aberta",
   IN_REVIEW: "Em triagem",
   IN_PROGRESS: "Em andamento",
-  COMPLETED: "Concluida",
+  COMPLETED: "Concluída",
   REJECTED: "Rejeitada",
   CANCELED: "Cancelada"
 };
@@ -159,7 +159,7 @@ export function AccountPrivacyCenter({
         if (!response.ok || !payload?.overview) {
           setFeedback({
             tone: "error",
-            message: payload?.error ?? "Nao foi possivel atualizar consentimentos."
+            message: payload?.error ?? "Não foi possível atualizar consentimentos."
           });
           return;
         }
@@ -369,7 +369,7 @@ export function AccountPrivacyCenter({
 
           <div className="mt-3">
             <Button type="button" onClick={submitDataSubjectRequest} disabled={isPending}>
-              {isPending ? "Enviando..." : "Abrir solicitacao LGPD"}
+              {isPending ? "Enviando..." : "Abrir solicitação LGPD"}
             </Button>
           </div>
         </div>
