@@ -52,12 +52,11 @@ export interface AiLabDecision {
 
 export interface AiLabDocumentSelection {
   status?: string;
-  selectedDocuments?: Array<{
-    source?: string;
-    fileName?: string;
-    role?: string;
-    isPrimary?: boolean;
-  }>;
+  primaryDocument?: unknown | null;
+  supportingDocuments?: unknown[];
+  ignoredDocuments?: unknown[];
+  classifiedDocuments?: unknown[];
+  warnings?: string[];
 }
 
 export interface AiLabProfessionalSource {
@@ -69,6 +68,25 @@ export interface AiLabProfessionalSource {
 }
 
 export interface AiLabProfessionalReport {
+  titulo_relatorio?: string;
+  cabecalho?: unknown;
+  conclusao_executiva?: string;
+  dados_principais?: unknown;
+  objeto_escopo_tecnico?: unknown;
+  entregas_esperadas?: unknown;
+  condicoes_para_participar?: unknown;
+  habilitacao_exigida?: unknown;
+  analise_tecnica_especifica?: unknown;
+  taxas_custos_emolumentos?: unknown;
+  pagamento_recebimento_execucao?: unknown;
+  inconsistencias_saneamento?: unknown;
+  checklist_operacional?: unknown;
+  estrategia_preco?: unknown;
+  sancoes_riscos_contratuais?: unknown;
+  minuta_pedido_esclarecimento?: unknown;
+  conclusao_final?: unknown;
+  fontes_utilizadas?: AiLabProfessionalSource[];
+  alertas_de_qualidade?: string[];
   [key: string]: unknown;
 }
 
@@ -327,6 +345,8 @@ type PreparedAiLabUpload = {
   manifest: Array<{
     documentId: string | null;
     filename: string;
+    originalFilename: string;
+    relativePath: string;
     mimeType: string | null;
     bucket: string | null;
     category: string | null;
@@ -353,17 +373,21 @@ function prepareAiLabDocumentUpload(input: {
     return null;
   }
 
-  const manifest = documents.map((document) => ({
-    documentId: document.documentId ?? null,
-    filename: document.filename,
-    mimeType: document.mimeType ?? null,
-    bucket: document.bucket ?? null,
-    category: document.category ?? null,
-    sizeBytes: document.buffer.length,
-  }));
-
   if (documents.length === 1) {
     const [document] = documents;
+    const manifest = [
+      {
+        documentId: document.documentId ?? null,
+        filename: document.filename,
+        originalFilename: document.filename,
+        relativePath: document.filename,
+        mimeType: document.mimeType ?? null,
+        bucket: document.bucket ?? null,
+        category: document.category ?? null,
+        sizeBytes: document.buffer.length,
+      },
+    ];
+
     return {
       buffer: document.buffer,
       filename: document.filename,
@@ -378,9 +402,22 @@ function prepareAiLabDocumentUpload(input: {
     toBuffer(): Buffer;
   };
   const zip = new AdmZip();
+  const manifest: PreparedAiLabUpload["manifest"] = [];
 
   documents.forEach((document, index) => {
-    zip.addFile(`${String(index + 1).padStart(2, "0")}-${sanitizeZipEntryName(document.filename, index)}`, document.buffer);
+    const zipEntryName = `${String(index + 1).padStart(2, "0")}-${sanitizeZipEntryName(document.filename, index)}`;
+    zip.addFile(zipEntryName, document.buffer);
+
+    manifest.push({
+      documentId: document.documentId ?? null,
+      filename: zipEntryName,
+      originalFilename: document.filename,
+      relativePath: zipEntryName,
+      mimeType: document.mimeType ?? null,
+      bucket: document.bucket ?? null,
+      category: document.category ?? null,
+      sizeBytes: document.buffer.length,
+    });
   });
   zip.addFile(
     "manifesto-licitacheck.json",
@@ -472,9 +509,7 @@ export async function analyzeEditalWithAiLab(input: {
 
     const data = (await response.json()) as AiLabEditalAnalysisResponse;
     const legacyResult = extractLegacyEditalAnalysisPayload(data);
-    const selectedPrimaryDocument = data.documentSelection?.selectedDocuments?.find(
-      (document) => document?.isPrimary
-    );
+    const primaryDocumentFilename = extractPrimaryDocumentFilename(data.documentSelection?.primaryDocument);
 
     aiLabLogger.info("AI Lab análise de edital concluída.", {
       analysisId: input.analysisId,
@@ -483,7 +518,7 @@ export async function analyzeEditalWithAiLab(input: {
       analysisRunId: data.analysisRunId ?? null,
       pdfAvailable: data.pdfAvailable ?? false,
       documentSelectionStatus: data.documentSelection?.status ?? null,
-      primaryDocument: selectedPrimaryDocument?.fileName ?? null,
+      primaryDocumentFilename,
       documentCount: preparedUpload.originalDocumentCount,
       uploadedFilename: preparedUpload.filename,
     });
@@ -787,7 +822,8 @@ export async function downloadAiLabEditalReportPdf(input: {
   apiKey: string;
   analysisId: string;
   analysisRunId?: string | null;
-  professionalReport?: Record<string, unknown> | null;
+  professionalReport?: AiLabProfessionalReport | null;
+  documentSelection?: AiLabDocumentSelection | null;
   rawResponse?: Record<string, unknown> | null;
 }): Promise<{ filename: string; content: Buffer } | null> {
   const filename = `relatorio-analise-edital-${input.analysisId}.pdf`;
@@ -835,9 +871,20 @@ export async function downloadAiLabEditalReportPdf(input: {
     }
   }
 
-  const payload = input.rawResponse ?? input.professionalReport;
+  const fallbackRaw = input.rawResponse && typeof input.rawResponse === "object"
+    ? input.rawResponse
+    : null;
+  const professionalReport =
+    input.professionalReport ??
+    ((fallbackRaw?.professionalReport as AiLabProfessionalReport | undefined) ?? null);
+  const documentSelection =
+    input.documentSelection ??
+    ((fallbackRaw?.documentSelection as AiLabDocumentSelection | undefined) ?? null);
+  const analysisRunId =
+    input.analysisRunId ??
+    (typeof fallbackRaw?.analysisRunId === "string" ? fallbackRaw.analysisRunId : null);
 
-  if (!payload) {
+  if (!professionalReport) {
     return null;
   }
 
@@ -854,7 +901,11 @@ export async function downloadAiLabEditalReportPdf(input: {
           "X-API-Key": input.apiKey,
         },
         signal: controller.signal,
-        body: JSON.stringify(payload),
+        body: JSON.stringify({
+          professionalReport,
+          documentSelection,
+          analysisRunId,
+        }),
       });
     } finally {
       clearTimeout(timeout);
@@ -930,7 +981,7 @@ export function adaptAiLabToReportInsight(
   _analysisId: string
 ): AiReportInsight {
   if (result.professionalReport) {
-    return adaptAiLabProfessionalReportToReportInsight(result, analysisId);
+    return adaptAiLabProfessionalReportToReportInsight(result, _analysisId);
   }
 
   const legacyResult = extractLegacyEditalAnalysisPayload(result);
@@ -1248,6 +1299,29 @@ function extractLegacyEditalAnalysisPayload(
   }
 
   return asLegacy as AiLabEditalAnalysis;
+}
+
+function extractPrimaryDocumentFilename(primaryDocument: unknown) {
+  if (!primaryDocument || typeof primaryDocument !== "object") {
+    return null;
+  }
+
+  const asRecord = primaryDocument as Record<string, unknown>;
+  const candidates = [
+    asRecord.filename,
+    asRecord.fileName,
+    asRecord.originalFilename,
+    asRecord.originalFileName,
+    asRecord.name,
+  ];
+
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim()) {
+      return candidate.trim();
+    }
+  }
+
+  return null;
 }
 
 function normalizeTextToken(value: string) {

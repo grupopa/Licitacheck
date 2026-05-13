@@ -69,6 +69,7 @@ export async function GET(request: Request, { params }: Params) {
       analysisId: id,
       analysisRunId: aiInsight.aiLabAnalysisRunId ?? null,
       professionalReport: aiInsight.aiLabProfessionalReport ?? null,
+      documentSelection: aiInsight.aiLabDocumentSelection ?? null,
       rawResponse: aiInsight.aiLabRawResponse ?? null,
     });
 
