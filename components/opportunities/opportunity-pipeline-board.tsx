@@ -178,6 +178,11 @@ export function OpportunityPipelineBoard({
   const [updatingStageId, setUpdatingStageId] = useState<string | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const [filterStage, setFilterStage] = useState<DecisionStageId | "ALL">("ALL");
+  const [filterRisk, setFilterRisk] = useState<"ALL" | "LOW" | "MEDIUM" | "HIGH">("ALL");
+  const [sortBy, setSortBy] = useState<"rank" | "value" | "date">("rank");
   const [feedbackModal, setFeedbackModal] = useState<{
     analysisId: string;
     targetStage: OpportunityPipelineStage;
@@ -188,38 +193,52 @@ export function OpportunityPipelineBoard({
     setItems(mapInitialPipelineItems(initialItems));
   }, [initialItems]);
 
+  useEffect(() => {
+    if (!filterOpen && !sortOpen) return;
+    function onClickOutside(e: MouseEvent) {
+      const target = e.target as HTMLElement;
+      if (!target.closest("[data-pipeline-toolbar]")) {
+        setFilterOpen(false);
+        setSortOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [filterOpen, sortOpen]);
+
   const activeItems = useMemo(
     () => items.filter((item) => item.stage !== "DESCARTADA"),
     [items]
   );
 
-  const rankedItems = useMemo(
-    () =>
-      [...activeItems].sort((left, right) => {
-        return computeOpportunityRank(right) - computeOpportunityRank(left);
-      }),
-    [activeItems]
-  );
+  const rankedItems = useMemo(() => {
+    return [...activeItems].sort((left, right) => {
+      if (sortBy === "value") {
+        const lv = left.opportunityAssessment?.estimatedTotalValueCents ?? 0;
+        const rv = right.opportunityAssessment?.estimatedTotalValueCents ?? 0;
+        return rv - lv;
+      }
+      if (sortBy === "date") {
+        return new Date(left.sessionDate).getTime() - new Date(right.sessionDate).getTime();
+      }
+      return computeOpportunityRank(right) - computeOpportunityRank(left);
+    });
+  }, [activeItems, sortBy]);
 
   const visibleItems = useMemo(() => {
     const term = query.trim().toLowerCase();
-    if (!term) {
-      return rankedItems;
-    }
-
     return rankedItems.filter((item) => {
-      const haystack = [
-        item.editalNumber,
-        item.caseName,
-        item.agency,
-        item.procurementObject ?? ""
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return haystack.includes(term);
+      if (term) {
+        const haystack = [item.editalNumber, item.caseName, item.agency, item.procurementObject ?? ""]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      if (filterStage !== "ALL" && resolveDecisionStage(item) !== filterStage) return false;
+      if (filterRisk !== "ALL" && item.overallRisk !== filterRisk) return false;
+      return true;
     });
-  }, [query, rankedItems]);
+  }, [query, rankedItems, filterStage, filterRisk]);
 
   useEffect(() => {
     if (rankedItems.length === 0) {
@@ -435,7 +454,7 @@ export function OpportunityPipelineBoard({
               </p>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end lg:justify-end">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end lg:justify-end" data-pipeline-toolbar>
               <label className="relative min-w-0 flex-1 sm:min-w-[180px] sm:max-w-[290px] lg:max-w-[290px]">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                 <input
@@ -445,8 +464,109 @@ export function OpportunityPipelineBoard({
                   className="h-10 w-full rounded-xl border border-white/10 bg-[#0B1220] pl-9 pr-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60"
                 />
               </label>
-              <ToolbarButton icon={Filter} label="Filtros" />
-              <ToolbarButton icon={ArrowUpDown} label="Ordenar" />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setFilterOpen((v) => !v); setSortOpen(false); }}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
+                    filterOpen || filterStage !== "ALL" || filterRisk !== "ALL"
+                      ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
+                      : "border-white/10 bg-[#0B1220] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                  )}
+                >
+                  <Filter className="h-4 w-4" />
+                  Filtros
+                  {(filterStage !== "ALL" || filterRisk !== "ALL") && (
+                    <span className="ml-0.5 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] font-bold text-white">
+                      {(filterStage !== "ALL" ? 1 : 0) + (filterRisk !== "ALL" ? 1 : 0)}
+                    </span>
+                  )}
+                </button>
+                {filterOpen && (
+                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[220px] rounded-2xl border border-white/10 bg-[#0D1629] p-3 shadow-xl">
+                    <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Etapa</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {([{ id: "ALL" as const, title: "Todas" }, ...DECISION_STAGES]).map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => setFilterStage(s.id as DecisionStageId | "ALL")}
+                          className={cn(
+                            "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                            filterStage === s.id
+                              ? "border-blue-400/60 bg-blue-500/15 text-blue-300"
+                              : "border-white/10 text-slate-400 hover:border-white/20 hover:text-white"
+                          )}
+                        >
+                          {s.title}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="mb-2 mt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Risco</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(["ALL", "LOW", "MEDIUM", "HIGH"] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setFilterRisk(r)}
+                          className={cn(
+                            "rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors",
+                            filterRisk === r
+                              ? "border-blue-400/60 bg-blue-500/15 text-blue-300"
+                              : "border-white/10 text-slate-400 hover:border-white/20 hover:text-white"
+                          )}
+                        >
+                          {r === "ALL" ? "Todos" : r === "LOW" ? "Baixo" : r === "MEDIUM" ? "Médio" : "Alto"}
+                        </button>
+                      ))}
+                    </div>
+                    {(filterStage !== "ALL" || filterRisk !== "ALL") && (
+                      <button
+                        type="button"
+                        onClick={() => { setFilterStage("ALL"); setFilterRisk("ALL"); }}
+                        className="mt-3 w-full rounded-lg border border-white/10 py-1.5 text-xs text-slate-400 transition-colors hover:text-white"
+                      >
+                        Limpar filtros
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => { setSortOpen((v) => !v); setFilterOpen(false); }}
+                  className={cn(
+                    "inline-flex h-10 items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors",
+                    sortOpen || sortBy !== "rank"
+                      ? "border-blue-400/60 bg-blue-500/10 text-blue-300"
+                      : "border-white/10 bg-[#0B1220] text-slate-300 hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+                  )}
+                >
+                  <ArrowUpDown className="h-4 w-4" />
+                  Ordenar
+                </button>
+                {sortOpen && (
+                  <div className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[180px] rounded-2xl border border-white/10 bg-[#0D1629] p-2 shadow-xl">
+                    {(["rank", "value", "date"] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => { setSortBy(option); setSortOpen(false); }}
+                        className={cn(
+                          "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
+                          sortBy === option
+                            ? "bg-blue-500/15 text-blue-300"
+                            : "text-slate-400 hover:bg-white/[0.04] hover:text-white"
+                        )}
+                      >
+                        {option === "rank" ? "Relevância (padrão)" : option === "value" ? "Maior valor" : "Sessão mais próxima"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
               <div className="inline-flex rounded-xl border border-white/10 bg-[#0B1220] p-1">
                 <button className="inline-flex h-8 w-9 items-center justify-center rounded-lg bg-blue-500/20 text-blue-300">
                   <LayoutGrid className="h-4 w-4" />
