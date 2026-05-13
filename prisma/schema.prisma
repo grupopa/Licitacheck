@@ -482,9 +482,10 @@ model User {
   createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
   aiLabApiKey               String?                     // API key do AI Lab (gerada no cadastro, usada internamente)
-  agentPairingTokens        AgentPairingToken[]
+   agentPairingTokens        AgentPairingToken[]
   agentDevices              AgentDevice[]
   monitoredMessages         MonitoredMessage[]
+  radarSearchAlerts         RadarSearchAlert[]
 }
 
 model OAuthAccount {
@@ -2194,4 +2195,33 @@ model MonitoredMessage {
   @@index([userId, readAt])
   @@index([compraId])
   @@index([deviceId])
+}
+
+// ── Radar Search Alerts ──
+
+enum RadarAlertFrequency {
+  IMMEDIATE
+  DAILY
+  WEEKLY
+}
+
+enum RadarAlertChannel {
+  EMAIL
+  WHATSAPP
+}
+
+model RadarSearchAlert {
+  id          String               @id @default(cuid())
+  userId      String
+  name        String?
+  filtersJson Json
+  frequency   RadarAlertFrequency  @default(DAILY)
+  channel     RadarAlertChannel    @default(EMAIL)
+  active      Boolean              @default(true)
+  lastSentAt  DateTime?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, active])
 }
