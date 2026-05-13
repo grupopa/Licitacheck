@@ -3,7 +3,7 @@
 import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import {
   AlertTriangle,
   ExternalLink,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Star,
   X,
+  Zap,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,43 @@ const opportunityCardRenderStyle = {
   contentVisibility: "auto",
   containIntrinsicSize: "280px",
 } as CSSProperties;
+
+// ── Utilities ──
+
+function HighlightText({ text, query }: { text: string; query: string }) {
+  if (!query.trim() || !text) return <>{text}</>;
+  const words = query.trim().split(/\s+/).filter((w) => w.length >= 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (words.length === 0) return <>{text}</>;
+  const pattern = new RegExp(`(${words.join("|")})`, "gi");
+  const parts = text.split(pattern);
+  return (
+    <>
+      {parts.map((part, i) =>
+        words.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
+          <mark key={i} className="bg-blue-500/25 text-blue-200 rounded px-0.5 not-italic font-semibold">
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
+function getDeadlineUrgency(closingAt: string | null): "critical" | "urgent" | "normal" | "none" {
+  if (!closingAt) return "none";
+  const diff = new Date(closingAt).getTime() - Date.now();
+  if (diff <= 0) return "none";
+  if (diff < 24 * 60 * 60 * 1000) return "critical";
+  if (diff < 72 * 60 * 60 * 1000) return "urgent";
+  return "normal";
+}
+
+function isPublishedRecently(publishedAt: string | null, withinMs: number): boolean {
+  if (!publishedAt) return false;
+  return Date.now() - new Date(publishedAt).getTime() < withinMs;
+}
 
 // ── OpportunityCardMenu ──
 
@@ -130,6 +168,7 @@ export type OpportunityCardProps = {
   isStartingAnalysis: boolean;
   userProfile?: OpportunityScoreUserProfile | null;
   viewMode?: "grid" | "list";
+  searchQuery?: string;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
@@ -143,6 +182,7 @@ export function OpportunityCard({
   isStartingAnalysis,
   userProfile,
   viewMode = "grid",
+  searchQuery = "",
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
@@ -178,6 +218,14 @@ export function OpportunityCard({
         ? "text-amber-200"
         : "text-sky-200";
   const primaryCardAction = card.primaryActionLabel === "Monitorar" ? onToggleFavorite : onStartAnalysis;
+  const deadlineUrgency = useMemo(() => getDeadlineUrgency(item.closingAt), [item.closingAt]);
+  const isNewItem = isPublishedRecently(item.publishedAt, 24 * 60 * 60 * 1000);
+  const deadlineColorClass =
+    deadlineUrgency === "critical"
+      ? "text-rose-300 font-bold"
+      : deadlineUrgency === "urgent"
+        ? "text-amber-300 font-semibold"
+        : "text-amber-200";
 
   const handleOpenDetail = useCallback(() => {
     writeRadarDetailSnapshot(item);
@@ -196,12 +244,22 @@ export function OpportunityCard({
 
         {/* Main content */}
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap gap-1 mb-0.5">
+          <div className="flex flex-wrap items-center gap-1 mb-0.5">
             {card.metadataBadges.slice(0, 2).map((badge) => (
               <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
                 {badge}
               </span>
             ))}
+            {isNewItem && (
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+                Novo
+              </span>
+            )}
+            {deadlineUrgency === "critical" && (
+              <span className="flex items-center gap-0.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
+                <Zap className="h-2.5 w-2.5" />Urgente
+              </span>
+            )}
           </div>
           <Link
             href={detailHref}
@@ -209,7 +267,7 @@ export function OpportunityCard({
             onClick={handleOpenDetail}
             title={item.objectSummary || item.caseName || card.displayTitle}
           >
-            {card.displayTitle}
+            <HighlightText text={card.displayTitle} query={searchQuery} />
           </Link>
           <p className="text-xs text-slate-400 line-clamp-1">
             {card.agencyLabel}
@@ -220,7 +278,7 @@ export function OpportunityCard({
         {/* Value + deadline — hidden on mobile */}
         <div className="hidden shrink-0 text-right sm:block">
           <p className="text-sm font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
-          <p className="text-xs font-medium text-amber-200">{card.deadlineLabel}</p>
+          <p className={cn("text-xs", deadlineColorClass)}>{card.deadlineLabel}</p>
         </div>
 
         {/* Actions */}
@@ -258,6 +316,16 @@ export function OpportunityCard({
                 {badge}
               </span>
             ))}
+            {isNewItem && (
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
+                Novo
+              </span>
+            )}
+            {deadlineUrgency === "critical" && (
+              <span className="flex items-center gap-1 rounded-full border border-rose-400/30 bg-rose-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-rose-300">
+                <Zap className="h-2.5 w-2.5" />Urgente
+              </span>
+            )}
           </div>
           {card.lastSyncLabel !== "Atualização não informada" ? (
             <p className="mt-1 text-[11px] font-medium text-slate-500">{card.lastSyncLabel}</p>
@@ -299,7 +367,7 @@ export function OpportunityCard({
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
         <span className="block line-clamp-2 text-lg font-semibold leading-6">
-          {card.displayTitle}
+          <HighlightText text={card.displayTitle} query={searchQuery} />
         </span>
         {card.displaySubtitle ? (
           <span className="mt-1 block line-clamp-1 text-xs font-medium leading-4 text-slate-400">
@@ -317,7 +385,7 @@ export function OpportunityCard({
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{card.deadlineTypeLabel}</p>
           <p className="mt-1 text-sm font-semibold text-white">{card.deadlineExactLabel}</p>
-          <p className="mt-1 text-xs font-medium text-amber-200">{card.deadlineLabel}</p>
+          <p className={cn("mt-1 text-xs font-medium", deadlineColorClass)}>{card.deadlineLabel}</p>
         </div>
       </div>
 
