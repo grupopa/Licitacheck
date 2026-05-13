@@ -927,7 +927,7 @@ export async function uploadAiLabDocument(input: {
  */
 export function adaptAiLabToReportInsight(
   result: AiLabEditalAnalysisResponse,
-  analysisId: string
+  _analysisId: string
 ): AiReportInsight {
   if (result.professionalReport) {
     return adaptAiLabProfessionalReportToReportInsight(result, analysisId);
@@ -1126,7 +1126,7 @@ export function adaptAiLabToReportInsight(
 
 export function adaptAiLabProfessionalReportToReportInsight(
   result: AiLabEditalAnalysisResponse,
-  analysisId: string
+  _analysisId: string
 ): AiReportInsight {
   const report = (result.professionalReport ?? {}) as Record<string, unknown>;
   const reportRecord = result.professionalReport
