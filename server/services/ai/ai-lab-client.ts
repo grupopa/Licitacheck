@@ -700,7 +700,7 @@ export interface AiLabChatRawResponse {
 
 /**
  * Envia uma mensagem de chat para o AI LAB externo no Railway.
- * Usa AI_LAB_ADMIN_KEY como autenticação server-to-server.
+ * Usa chave server-to-server (AI_LAB_API_KEY com fallback para AI_LAB_ADMIN_KEY).
  * Retorna null se o serviço estiver indisponível ou não configurado.
  */
 export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabChatRawResponse | null> {
