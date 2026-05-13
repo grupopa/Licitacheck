@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
+  Bookmark,
   Building2,
   Clock,
   Download,
@@ -114,6 +115,9 @@ import {
   getReferenceTimestamp,
 } from "./radar-utils";
 
+type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
+const RADAR_PROFILES_KEY = "lc_radar_profiles";
+
 function splitPreferenceTerms(values: Array<string | null | undefined>) {
   const seen = new Set<string>();
   const output: string[] = [];
@@ -207,6 +211,9 @@ export function RadarOpportunitiesPanel() {
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
   const [refineQuery, setRefineQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
+  const [showProfileSave, setShowProfileSave] = useState(false);
+  const [profileName, setProfileName] = useState("");
 
   const favoriteItems = useMemo(
     () =>
@@ -441,6 +448,10 @@ export function RadarOpportunitiesPanel() {
     try {
       const raw = window.localStorage.getItem("lc_recent_searches");
       if (raw) setRecentSearches(JSON.parse(raw) as string[]);
+    } catch { /* ignore */ }
+    try {
+      const rawProfiles = window.localStorage.getItem(RADAR_PROFILES_KEY);
+      if (rawProfiles) setSavedProfiles(JSON.parse(rawProfiles) as SavedProfile[]);
     } catch { /* ignore */ }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1052,6 +1063,46 @@ export function RadarOpportunitiesPanel() {
       ufs: [],
       modalities: []
     });
+  }
+
+  function saveCurrentProfile(name: string) {
+    const next = [
+      { name, q: query, u: uf, c: city, m: modality, d: daysBack, min: minValue, max: maxValue },
+      ...savedProfiles.filter((p) => p.name !== name)
+    ].slice(0, 10);
+    setSavedProfiles(next);
+    try { window.localStorage.setItem(RADAR_PROFILES_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+    toast.success(`Perfil "${name}" salvo.`);
+    setShowProfileSave(false);
+    setProfileName("");
+  }
+
+  function applyProfile(p: SavedProfile) {
+    setQuery(p.q);
+    setUf(p.u);
+    setCity(p.c);
+    setModality(p.m);
+    setDaysBack(p.d);
+    setMinValue(p.min);
+    setMaxValue(p.max);
+    const nextMode: FilterMode = p.c ? "cidade" : "estado";
+    setFilterMode(nextMode);
+    setClosingSoonFilter(false);
+    setRefineQuery("");
+    setQuickPreset("all");
+    setPage(1);
+    syncToUrl({ query: p.q, uf: p.u, city: p.c, modality: p.m, daysBack: p.d, minValue: p.min, maxValue: p.max });
+    fetchRadarData(1, {
+      filterMode: nextMode,
+      query: p.q,
+      uf: p.u,
+      city: p.c,
+      modality: p.m,
+      daysBack: p.d,
+      ufs: p.u ? [p.u] : [],
+      modalities: p.m ? [p.m] : []
+    });
+    toast.success(`Perfil "${p.name}" aplicado.`);
   }
 
   function updateFavorites(next: Record<string, RadarOpportunity>) {
@@ -1821,7 +1872,62 @@ export function RadarOpportunitiesPanel() {
             >
               Limpar filtros
             </Button>
+            <button
+              type="button"
+              onClick={() => setShowProfileSave((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <Bookmark className="h-3.5 w-3.5" />
+              Salvar perfil
+            </button>
+            {savedProfiles.length > 0 && (
+              <select
+                className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-white outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                value=""
+                onChange={(e) => {
+                  const p = savedProfiles.find((x) => x.name === e.target.value);
+                  if (p) applyProfile(p);
+                }}
+              >
+                <option value="">Perfis ({savedProfiles.length})</option>
+                {savedProfiles.map((p) => (
+                  <option key={p.name} value={p.name}>{p.name}</option>
+                ))}
+              </select>
+            )}
           </div>
+          {showProfileSave && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <input
+                type="text"
+                value={profileName}
+                onChange={(e) => setProfileName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && profileName.trim()) saveCurrentProfile(profileName.trim());
+                  if (e.key === "Escape") { setShowProfileSave(false); setProfileName(""); }
+                }}
+                placeholder="Nome do perfil (ex: Papel SP 30 dias)"
+                // eslint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus
+                className="h-8 min-w-[200px] flex-1 rounded-2xl border border-white/20 bg-[#0B1220] px-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-[#3B82F6]/60"
+              />
+              <button
+                type="button"
+                disabled={!profileName.trim()}
+                onClick={() => { if (profileName.trim()) saveCurrentProfile(profileName.trim()); }}
+                className="rounded-2xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-40"
+              >
+                Salvar
+              </button>
+              <button
+                type="button"
+                onClick={() => { setShowProfileSave(false); setProfileName(""); }}
+                className="rounded-2xl border border-white/15 px-3 py-1.5 text-xs text-slate-400 transition hover:text-white"
+              >
+                Cancelar
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="mt-5">
