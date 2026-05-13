@@ -129,6 +129,7 @@ export type OpportunityCardProps = {
   isRejected: boolean;
   isStartingAnalysis: boolean;
   userProfile?: OpportunityScoreUserProfile | null;
+  viewMode?: "grid" | "list";
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
@@ -141,6 +142,7 @@ export function OpportunityCard({
   isRejected,
   isStartingAnalysis,
   userProfile,
+  viewMode = "grid",
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
@@ -161,6 +163,14 @@ export function OpportunityCard({
         : card.decisionLabel === "Monitorar"
           ? "border-sky-300/25 bg-sky-400/10 text-sky-50"
           : "border-amber-300/35 bg-amber-400/12 text-amber-100";
+  const scoreCircleColor =
+    card.decisionLabel === "Alta prioridade"
+      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
+      : card.decisionLabel === "Fora do perfil"
+        ? "bg-slate-500/20 text-slate-300 border-slate-500/30"
+        : card.decisionLabel === "Monitorar"
+          ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
+          : "bg-amber-500/20 text-amber-300 border-amber-500/30";
   const confidenceTone =
     card.scoreConfidence === "high"
       ? "text-emerald-200"
@@ -172,6 +182,68 @@ export function OpportunityCard({
   const handleOpenDetail = useCallback(() => {
     writeRadarDetailSnapshot(item);
   }, [item]);
+
+  if (viewMode === "list") {
+    return (
+      <article
+        className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0B1728] px-4 py-3 transition hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+        style={opportunityCardRenderStyle}
+      >
+        {/* Score circle */}
+        <div className={cn("shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border text-sm font-black", scoreCircleColor)}>
+          {card.licitaScore}
+        </div>
+
+        {/* Main content */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap gap-1 mb-0.5">
+            {card.metadataBadges.slice(0, 2).map((badge) => (
+              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                {badge}
+              </span>
+            ))}
+          </div>
+          <Link
+            href={detailHref}
+            className="block font-semibold text-white line-clamp-1 transition hover:text-[#BFDBFE]"
+            onClick={handleOpenDetail}
+            title={item.objectSummary || item.caseName || card.displayTitle}
+          >
+            {card.displayTitle}
+          </Link>
+          <p className="text-xs text-slate-400 line-clamp-1">
+            {card.agencyLabel}
+            {card.locationLabel ? <span className="text-slate-500"> · {card.locationLabel}</span> : null}
+          </p>
+        </div>
+
+        {/* Value + deadline — hidden on mobile */}
+        <div className="hidden shrink-0 text-right sm:block">
+          <p className="text-sm font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
+          <p className="text-xs font-medium text-amber-200">{card.deadlineLabel}</p>
+        </div>
+
+        {/* Actions */}
+        <div className="shrink-0 flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label={isFavorite ? "Remover interesse" : "Marcar como interessante"}
+            disabled={isRejected}
+            className={cn(
+              "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
+              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
+            )}
+            onClick={onToggleFavorite}
+          >
+            <Star className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-300")} />
+          </button>
+          <Button asChild variant="outline" className="h-8 rounded-xl border-white/15 bg-white/[0.03] px-3 text-xs text-slate-100 hover:bg-white/10">
+            <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
+          </Button>
+        </div>
+      </article>
+    );
+  }
 
   return (
     <article
