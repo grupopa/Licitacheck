@@ -17,6 +17,7 @@ import {
   Search,
   SlidersHorizontal,
   Star,
+  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -157,6 +158,8 @@ export function RadarOpportunitiesPanel() {
   const idUsuario = "";
   const somenteAbertas = true;
   const [daysBack, setDaysBack] = useState(String(RADAR_DEFAULT_DAYS_BACK));
+  const [minValue, setMinValue] = useState("");
+  const [maxValue, setMaxValue] = useState("");
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
@@ -258,10 +261,17 @@ export function RadarOpportunitiesPanel() {
       canHandleRecurringContracts: true
     });
   }, [businessProfile, preferences]);
-  const quickFilteredItems = useMemo(
-    () => visibleItems.filter((item) => matchQuickPreset(item, quickPreset, quickScoreProfile)),
-    [quickPreset, quickScoreProfile, visibleItems]
-  );
+  const parsedMinValue = minValue.replace(/\D/g, "") ? Number(minValue.replace(/\D/g, "")) : null;
+  const parsedMaxValue = maxValue.replace(/\D/g, "") ? Number(maxValue.replace(/\D/g, "")) : null;
+  const quickFilteredItems = useMemo(() => {
+    return visibleItems.filter((item) => {
+      if (!matchQuickPreset(item, quickPreset, quickScoreProfile)) return false;
+      const v = item.estimatedValue;
+      if (parsedMinValue !== null && (v === null || v < parsedMinValue)) return false;
+      if (parsedMaxValue !== null && (v === null || v > parsedMaxValue)) return false;
+      return true;
+    });
+  }, [quickPreset, quickScoreProfile, visibleItems, parsedMinValue, parsedMaxValue]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
@@ -909,6 +919,8 @@ export function RadarOpportunitiesPanel() {
     setCity("");
     setModality("");
     setDaysBack(nextDaysBack);
+    setMinValue("");
+    setMaxValue("");
     setQuickPreset("all");
     setResultScope("all");
     setSortBy("relevance");
@@ -1543,15 +1555,26 @@ export function RadarOpportunitiesPanel() {
                 }}
               />
             </div>
-            <FilterSelect
-              label="Faixa de valor"
-              value={quickPreset === "high_value" ? "high_value" : ""}
-              onChange={(value) => setQuickPreset(value === "high_value" ? "high_value" : "all")}
-              options={[
-                { value: "", label: "Todas" },
-                { value: "high_value", label: "Alto valor" }
-              ]}
-            />
+            <div className="flex gap-2">
+              <div className="min-w-28">
+                <label className="text-xs font-medium text-slate-400">Valor mín. (R$)</label>
+                <Input
+                  className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
+                  placeholder="Ex: 10000"
+                  value={minValue}
+                  onChange={(e) => setMinValue(e.target.value)}
+                />
+              </div>
+              <div className="min-w-28">
+                <label className="text-xs font-medium text-slate-400">Valor máx. (R$)</label>
+                <Input
+                  className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
+                  placeholder="Ex: 500000"
+                  value={maxValue}
+                  onChange={(e) => setMaxValue(e.target.value)}
+                />
+              </div>
+            </div>
             <FilterSelect
               label="Período"
               value={daysBack}
@@ -1582,6 +1605,36 @@ export function RadarOpportunitiesPanel() {
               onQuickPresetChange={setQuickPreset}
             />
           ) : null}
+
+          {/* Active filter chips */}
+          {(() => {
+            const chips: Array<{ label: string; onRemove: () => void }> = [];
+            if (query.trim()) chips.push({ label: `"${query.trim()}"`, onRemove: () => { setQuery(""); fetchRadarData(1, { query: "" }); } });
+            if (uf) chips.push({ label: `UF: ${uf}`, onRemove: () => { setUf(""); setFilterMode("estado"); fetchRadarData(1, { uf: "", filterMode: "estado" }); } });
+            if (city) chips.push({ label: `Cidade: ${city}`, onRemove: () => { setCity(""); setFilterMode("estado"); fetchRadarData(1, { city: "", filterMode: "estado" }); } });
+            if (modality) chips.push({ label: modality, onRemove: () => { setModality(""); setFilterMode("estado"); fetchRadarData(1, { modality: "", filterMode: "estado" }); } });
+            if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) chips.push({ label: `${daysBack} dias`, onRemove: () => setDaysBack(String(RADAR_DEFAULT_DAYS_BACK)) });
+            if (minValue.replace(/\D/g, "")) chips.push({ label: `≥ R$ ${minValue}`, onRemove: () => setMinValue("") });
+            if (maxValue.replace(/\D/g, "")) chips.push({ label: `≤ R$ ${maxValue}`, onRemove: () => setMaxValue("") });
+            if (chips.length === 0) return null;
+            return (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-slate-500">Filtros ativos:</span>
+                {chips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/15"
+                  >
+                    {chip.label}
+                    <X className="h-3 w-3 text-slate-400" />
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
+
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
@@ -1607,8 +1660,11 @@ export function RadarOpportunitiesPanel() {
             >
               <div className="min-w-0">
                 <p className="px-1 text-sm font-semibold text-white">
-                  {renderedCount} de {visibleTotal} oportunidades
+                  {renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades
                   {potentialCount > 0 ? <span className="font-normal text-slate-400"> · {potentialCount} com potencial</span> : null}
+                  {query.trim() ? <span className="font-normal text-slate-400"> · <span className="text-blue-300">"{query.trim()}"</span></span> : null}
+                  {uf ? <span className="font-normal text-slate-400"> · {uf}</span> : null}
+                  {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-slate-400"> · {daysBack} dias</span> : null}
                 </p>
                 <div className="mt-2 flex gap-2 overflow-x-auto">
                 {dashboardTabs.map((tab) => (
@@ -1663,12 +1719,25 @@ export function RadarOpportunitiesPanel() {
             ) : renderItems.length === 0 ? (
               <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-                  <Filter className="h-5 w-5 text-slate-300" />
+                  <Search className="h-5 w-5 text-slate-300" />
                 </div>
-                <h2 className="mt-4 text-xl font-semibold text-white">Nenhuma oportunidade encontrada</h2>
-                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-400">
-                  Amplie os filtros ou tente outra busca.
+                <h2 className="mt-4 text-xl font-semibold text-white">
+                  {query.trim() ? `Nenhum resultado para "${query.trim()}"` : "Nenhuma oportunidade encontrada"}
+                </h2>
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">
+                  {query.trim()
+                    ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                    : uf || modality
+                      ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                      : "Amplie o período ou tente outra palavra-chave."}
                 </p>
+                <button
+                  type="button"
+                  className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  onClick={clearRadarFilters}
+                >
+                  Limpar todos os filtros
+                </button>
               </div>
             ) : (
               <>
@@ -1690,6 +1759,7 @@ export function RadarOpportunitiesPanel() {
                         isRejected={isRejected(item.numeroControlePncp)}
                         isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
                         userProfile={quickScoreProfile}
+                        viewMode={viewMode}
                         onToggleFavorite={() => toggleFavorite(item)}
                         onToggleRejected={() => toggleRejected(item)}
                         onStartAnalysis={() => handleImport(item)}
