@@ -20,9 +20,11 @@ import { executiveStatusToFinalDecision } from "@/lib/final-decision";
 const aiLabLogger = logger.child({ scope: "ai-lab-client" });
 
 const AI_LAB_BASE_URL = serverEnv.AI_LAB_BASE_URL ?? "https://licitacoes-ai-lab-production.up.railway.app";
+const AI_LAB_API_KEY = serverEnv.AI_LAB_API_KEY ?? "";
 const AI_LAB_ADMIN_KEY = serverEnv.AI_LAB_ADMIN_KEY ?? "";
 const AI_LAB_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos — análise de edital pode ser lenta
 const AI_LAB_CHAT_TIMEOUT_MS = serverEnv.AI_LAB_CHAT_TIMEOUT_MS ?? 30_000;
+let hasLoggedProvisioningDisabledWarning = false;
 
 export type AiLabDocumentUpload = {
   buffer: Buffer;
@@ -314,23 +316,41 @@ export async function getOrProvisionAiLabKey(input: {
 }): Promise<string | null> {
   if (input.currentKey) return input.currentKey;
 
-  const newKey = await provisionAiLabKey({
-    userId: input.userId,
-    userName: input.userName,
-    userEmail: input.userEmail,
-    plan: input.plan,
-  });
+  const serverToServerKey = resolveAiLabServerApiKey();
 
-  if (newKey) {
-    // Salva no banco para uso futuro
-    const { prisma } = await import("@/server/db");
-    await prisma.user.update({
-      where: { id: input.userId },
-      data: { aiLabApiKey: newKey },
-    });
+  if (serverToServerKey) {
+    if (!hasLoggedProvisioningDisabledWarning) {
+      aiLabLogger.warn(
+        "Provisionamento automático por usuário está desativado: /api/keys ainda não existe no AI LAB. Usando chave server-to-server.",
+        {
+          userId: input.userId,
+          keySource: AI_LAB_API_KEY ? "AI_LAB_API_KEY" : "AI_LAB_ADMIN_KEY",
+        }
+      );
+      hasLoggedProvisioningDisabledWarning = true;
+    }
+
+    // Futuro: reativar provisionamento por usuário quando o AI LAB expuser /api/keys.
+    return serverToServerKey;
   }
 
-  return newKey;
+  aiLabLogger.warn("Nenhuma chave server-to-server do AI LAB configurada.", {
+    userId: input.userId,
+  });
+
+  return null;
+}
+
+export function resolveAiLabServerApiKey() {
+  if (AI_LAB_API_KEY) {
+    return AI_LAB_API_KEY;
+  }
+
+  if (AI_LAB_ADMIN_KEY) {
+    return AI_LAB_ADMIN_KEY;
+  }
+
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -684,8 +704,10 @@ export interface AiLabChatRawResponse {
  * Retorna null se o serviço estiver indisponível ou não configurado.
  */
 export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabChatRawResponse | null> {
-  if (!AI_LAB_ADMIN_KEY) {
-    aiLabLogger.warn("AI_LAB_ADMIN_KEY não configurado — chat externo não disponível.", {
+  const apiKey = resolveAiLabServerApiKey();
+
+  if (!apiKey) {
+    aiLabLogger.warn("Chave server-to-server do AI LAB não configurada — chat externo indisponível.", {
       userId: payload.userId,
     });
     return null;
@@ -701,7 +723,7 @@ export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabCha
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${AI_LAB_ADMIN_KEY}`,
+          "X-API-Key": apiKey,
         },
         signal: controller.signal,
         body: JSON.stringify(payload),

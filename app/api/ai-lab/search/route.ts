@@ -2,9 +2,11 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
-import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { searchAiLabKnowledge } from "@/server/services/ai/ai-lab-client";
+import {
+  getOrProvisionAiLabKey,
+  searchAiLabKnowledge
+} from "@/server/services/ai/ai-lab-client";
 
 const searchSchema = z.object({
   query: z.string().trim().min(3).max(400),
@@ -16,14 +18,16 @@ export async function POST(request: Request) {
     const user = await requireCurrentUserForApi(request);
     const body = searchSchema.parse(await request.json());
 
-    const dbUser = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { aiLabApiKey: true },
+    const apiKey = await getOrProvisionAiLabKey({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      plan: user.subscription.plan.key,
+      currentKey: user.aiLabApiKey ?? null,
     });
 
-    const apiKey = dbUser?.aiLabApiKey;
     if (!apiKey) {
-      return NextResponse.json({ results: [], warning: "Chave AI Lab não configurada para este usuário." });
+      return NextResponse.json({ results: [], warning: "Chave server-to-server do AI LAB não configurada." });
     }
 
     const results = await searchAiLabKnowledge({ apiKey, query: body.query, limit: body.limit });

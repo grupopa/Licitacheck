@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { serverEnv } from "@/server/config/env";
-import { uploadAiLabDocument } from "@/server/services/ai/ai-lab-client";
+import {
+  resolveAiLabServerApiKey,
+  uploadAiLabDocument
+} from "@/server/services/ai/ai-lab-client";
 
 export async function POST(request: Request) {
   try {
     await requireAdminPermissionForApi(request, "DASHBOARD_VIEW");
 
-    const adminKey = serverEnv.AI_LAB_ADMIN_KEY ?? "";
-    if (!adminKey) {
-      return NextResponse.json({ ok: false, error: "AI_LAB_ADMIN_KEY não configurado." }, { status: 503 });
+    const apiKey = resolveAiLabServerApiKey();
+    if (!apiKey) {
+      return NextResponse.json({ ok: false, error: "AI_LAB_API_KEY/AI_LAB_ADMIN_KEY não configurada." }, { status: 503 });
     }
 
     const formData = await request.formData();
@@ -23,7 +25,7 @@ export async function POST(request: Request) {
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const result = await uploadAiLabDocument({
-      apiKey: adminKey,
+      apiKey,
       buffer,
       filename: file.name,
       mimeType: file.type || "application/octet-stream",

@@ -213,6 +213,7 @@ const serverEnvSchema = z.object({
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
   // AI Lab — serviço externo de análise de edital e recurso
   AI_LAB_BASE_URL: z.string().trim().url().default("https://licitacoes-ai-lab-production.up.railway.app"),
+  AI_LAB_API_KEY: z.string().trim().optional(),
   AI_LAB_ADMIN_KEY: z.string().trim().optional(),
   AI_LAB_ENABLED: parseBooleanEnv(false),
   AI_LAB_CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(120000).default(30000),
@@ -394,6 +395,7 @@ const parsed = serverEnvSchema.safeParse({
   OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: projectPreferredEnv("OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES"),
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: projectPreferredEnv("OPENAI_DOCUMENT_READER_MIN_CHARACTERS"),
   AI_LAB_BASE_URL: projectPreferredEnv("AI_LAB_BASE_URL"),
+  AI_LAB_API_KEY: projectPreferredEnv("AI_LAB_API_KEY"),
   AI_LAB_ADMIN_KEY: projectPreferredEnv("AI_LAB_ADMIN_KEY"),
   AI_LAB_ENABLED: projectPreferredEnv("AI_LAB_ENABLED"),
   AI_LAB_CHAT_TIMEOUT_MS: projectPreferredEnv("AI_LAB_CHAT_TIMEOUT_MS"),
@@ -716,9 +718,9 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   }
 
   if (env.AI_LAB_ENABLED) {
-    if (isBlank(env.AI_LAB_ADMIN_KEY)) {
+    if (isBlank(env.AI_LAB_API_KEY) && isBlank(env.AI_LAB_ADMIN_KEY)) {
       issues.push(
-        "AI_LAB_ADMIN_KEY is required when AI_LAB_ENABLED=true to provision per-user AI Lab API keys."
+        "AI_LAB_API_KEY or AI_LAB_ADMIN_KEY is required when AI_LAB_ENABLED=true for server-to-server calls."
       );
     }
 

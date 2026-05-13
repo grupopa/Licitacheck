@@ -10,7 +10,10 @@ import {
   resolveAiAuditErrorCode,
   resolveAiAuditStatusFromError,
 } from "@/server/services/ai/ai-access-governance-service";
-import { chatWithAiLab } from "@/server/services/ai/ai-lab-client";
+import {
+  chatWithAiLab,
+  getOrProvisionAiLabKey
+} from "@/server/services/ai/ai-lab-client";
 import { askAnalysisAssistant } from "@/server/services/ai/analysis-assistant-service";
 import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
 import type { AiLabChatResponse } from "@/types/ai-lab-context";
@@ -54,8 +57,16 @@ export async function POST(request: Request) {
 
     const payload = chatRequestSchema.parse(await request.json());
 
+    const aiLabApiKey = await getOrProvisionAiLabKey({
+      userId: user.id,
+      userName: user.name,
+      userEmail: user.email,
+      plan: user.subscription.plan.key,
+      currentKey: user.aiLabApiKey ?? null,
+    });
+
     // --- Primary path: external AI LAB Railway service ---
-    const externalResult = await chatWithAiLab({
+    const externalResult = aiLabApiKey ? await chatWithAiLab({
       message: payload.message,
       quickActionId: payload.quickActionId,
       analysisMode: payload.analysisMode,
@@ -66,7 +77,7 @@ export async function POST(request: Request) {
         opportunity: payload.context.opportunity ?? null,
       },
       userId: user.id,
-    });
+    }) : null;
 
     if (externalResult) {
       await recordAiAccessAudit({
