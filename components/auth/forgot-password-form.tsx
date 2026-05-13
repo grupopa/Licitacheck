@@ -50,7 +50,7 @@ export function ForgotPasswordForm({
 
         if (!response.ok) {
           setSubmissionState({
-            error: payload?.error ?? "Nao foi possivel solicitar a recuperacao de senha."
+            error: payload?.error ?? "Não foi possível solicitar a recuperação de senha."
           });
           return;
         }
@@ -58,11 +58,11 @@ export function ForgotPasswordForm({
         setSubmissionState({
           message:
             payload?.message ??
-            "Se existir uma conta para este e-mail, enviaremos um link de recuperacao."
+            "Se existir uma conta para este e-mail, enviaremos um link de recuperação."
         });
       } catch {
         setSubmissionState({
-          error: "Falha de comunicacao ao solicitar a recuperacao."
+          error: "Falha de comunicação ao solicitar a recuperação."
         });
       }
     });

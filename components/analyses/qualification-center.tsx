@@ -357,7 +357,7 @@ export function QualificationCenter({
       scrollToSection(uploadSectionRef);
       feedback(
         "success",
-        "Envie o PDF desta certidao na area de upload para validar a vigencia e monitorar vencimentos."
+        "Envie o PDF desta certidão na área de upload para validar a vigência e monitorar vencimentos."
       );
       return;
     }
@@ -496,7 +496,7 @@ export function QualificationCenter({
     }
 
     if (!uploadExpiryDate) {
-      feedback("error", "Informe a data de vencimento para monitoramento automatico.");
+      feedback("error", "Informe a data de vencimento para monitoramento automático.");
       return;
     }
 

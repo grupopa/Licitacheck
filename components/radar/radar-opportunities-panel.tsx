@@ -1333,8 +1333,8 @@ export function RadarOpportunitiesPanel() {
         if (!options?.silent) {
           setNotice(
             previewTotal > 0
-              ? `Preferencias por CNAE aplicadas. ${previewTotal} licitacoes encontradas na base atual.`
-              : "Preferencias por CNAE aplicadas. Ajuste filtros para ampliar o resultado."
+              ? `Preferências por CNAE aplicadas. ${previewTotal} licitações encontradas na base atual.`
+              : "Preferências por CNAE aplicadas. Ajuste filtros para ampliar o resultado."
           );
         }
 

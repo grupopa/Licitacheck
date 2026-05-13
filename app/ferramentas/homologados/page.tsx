@@ -19,8 +19,8 @@ export default async function HomologatedProcessesToolPage() {
     <WorkspacePage>
       <WorkspaceHeader
         eyebrow="Ferramentas"
-        title="Busca de precos praticados e atas homologadas"
-        description="Consulta isolada em ambiente proprio para evitar poluicao visual com outros modulos."
+        title="Busca de preços praticados e atas homologadas"
+        description="Consulta isolada em ambiente próprio para evitar poluição visual com outros módulos."
         actions={
           <Button
             asChild

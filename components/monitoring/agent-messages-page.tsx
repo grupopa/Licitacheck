@@ -124,7 +124,7 @@ export function AgentMessagesPage() {
       <WorkspaceHeader
         eyebrow="Monitoramento"
         title="Mensagens do Monitor"
-        description="Mensagens coletadas pelo monitor local nos portais de licitacao."
+        description="Mensagens coletadas pelo monitor local nos portais de licitação."
         actions={
           <div className="flex gap-2">
             <Button

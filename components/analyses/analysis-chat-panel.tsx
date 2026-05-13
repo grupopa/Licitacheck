@@ -640,8 +640,8 @@ function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
       </div>
 
       <div className="grid gap-3 md:grid-cols-3">
-        <ListBlock title="Prazos criticos" items={payload.key_deadlines} />
-        <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
+        <ListBlock title="Prazos críticos" items={payload.key_deadlines} />
+        <ListBlock title="Exigências críticas" items={payload.critical_requirements} />
         <ListBlock title="Riscos principais" items={payload.major_risks} />
       </div>
     </div>
@@ -665,7 +665,7 @@ function ParticipationDecisionModeView({
       </section>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
+        <ListBlock title="Exigências críticas" items={payload.critical_requirements} />
         <ListBlock title="Riscos-chave" items={payload.key_risks} />
         <ListBlock title="Validações pendentes" items={payload.pending_validations} />
         <ListBlock title="Próximas ações" items={payload.next_actions} />
@@ -753,7 +753,7 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
         <ListBlock title="Irregularidades potenciais" items={payload.potential_irregularities} />
         <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-            Forca de cada ponto
+            Força de cada ponto
           </p>
           <div className="mt-2 space-y-2">
             {payload.strength_of_each_point.length === 0 ? (
@@ -800,10 +800,10 @@ function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
       </section>
       <ListBlock title="Pontos de sustentação" items={payload.supporting_points} />
       <ListBlock title="Fragilidades" items={payload.fragilities} />
-      <ListBlock title="Lacunas de evidencia" items={payload.evidence_gaps} />
+      <ListBlock title="Lacunas de evidência" items={payload.evidence_gaps} />
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
-          Recomendacao
+          Recomendação
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
         <div className="mt-2">
@@ -837,7 +837,7 @@ function DraftModeView({ payload }: { payload: DraftGenerationPayload }) {
       </section>
       <div className="grid gap-3 md:grid-cols-3">
         <ListBlock title="Argumentos-chave" items={payload.key_arguments} />
-        <ListBlock title="Referencias de evidencia" items={payload.evidence_references} />
+        <ListBlock title="Referências de evidência" items={payload.evidence_references} />
         <ListBlock title="Cuidados" items={payload.cautions} />
       </div>
     </div>
@@ -1323,17 +1323,17 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                               defaultOpen
                             />
                             <CollapsibleListSection
-                              title="Evidencias"
+                              title="Evidências"
                               items={item.structured.evidence}
                             />
                             <CollapsibleListSection
-                              title="Pontos sem evidencia"
+                              title="Pontos sem evidência"
                               items={item.structured.unknowns}
                             />
                             <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
                               <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
                                 <ShieldAlert className="h-3.5 w-3.5" />
-                                Nota de confianca
+                                Nota de confiança
                               </p>
                               <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">
                                 {item.structured.confidenceNote}

@@ -136,13 +136,13 @@ export default async function OnboardingPage() {
     },
     {
       id: "first-analysis",
-      title: canAccessCompetitor ? "Criar primeira análise" : "Criar primeira licitacao",
+      title: canAccessCompetitor ? "Criar primeira análise" : "Criar primeira licitação",
       description: canAccessCompetitor
-        ? "Inicie uma análise de concorrente ou licitacao para abrir seu fluxo operacional."
-        : "Inicie sua primeira licitacao para começar o fluxo de decisão.",
+        ? "Inicie uma análise de concorrente ou licitação para abrir seu fluxo operacional."
+        : "Inicie sua primeira licitação para começar o fluxo de decisão.",
       done: analysesCount > 0,
       href: canAccessCompetitor ? "/analyses/new" : "/opportunities/new",
-      cta: canAccessCompetitor ? "Criar análise" : "Criar licitacao"
+      cta: canAccessCompetitor ? "Criar análise" : "Criar licitação"
     },
     {
       id: "first-report",
@@ -200,7 +200,7 @@ export default async function OnboardingPage() {
     nextPendingStep?.href ?? (canAccessCompetitor ? "/analyses/new" : "/opportunities/new");
   const primaryCtaLabel =
     nextPendingStep?.cta ??
-    (canAccessCompetitor ? "Começar primeira análise" : "Começar primeira licitacao");
+    (canAccessCompetitor ? "Começar primeira análise" : "Começar primeira licitação");
   return (
     <WorkspacePage>
       <WorkspaceHeader
@@ -278,7 +278,7 @@ export default async function OnboardingPage() {
             <MetricCard
               label="Casos criados"
               value={String(analysesCount)}
-              hint="Analises ou licitacoes ja iniciadas"
+              hint="Análises ou licitações já iniciadas"
             />
             <MetricCard
               label="CNPJs vinculados"

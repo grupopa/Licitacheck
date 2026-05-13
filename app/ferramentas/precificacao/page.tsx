@@ -52,8 +52,8 @@ export default async function PricingToolPage({
     <WorkspacePage className="max-w-[1760px] 2xl:max-w-[1880px]">
       <WorkspaceHeader
         eyebrow="Ferramentas"
-        title="Precificacao automatica"
-        description="Modulo dedicado para transformar sinais do Radar e da analise em preco defendivel."
+        title="Precificação automática"
+        description="Módulo dedicado para transformar sinais do Radar e da análise em preço defensável."
         actions={
           <Button
             asChild
@@ -138,7 +138,7 @@ function readPricingInsights(value: unknown): PricingInsightOption[] {
         familyLabel:
           typeof record.familyLabel === "string"
             ? record.familyLabel
-            : "Referencia manual necessaria",
+            : "Referência manual necessária",
         competitionLevel,
         averageUnitPriceCents:
           typeof record.averageUnitPriceCents === "number" ? record.averageUnitPriceCents : null,

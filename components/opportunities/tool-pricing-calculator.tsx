@@ -386,7 +386,7 @@ export function ToolPricingCalculator({
                 className="min-h-[110px]"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
-                placeholder="Ex.: frete incluso, prazo especial, risco de estoque, condicao de pagamento..."
+                placeholder="Ex.: frete incluso, prazo especial, risco de estoque, condição de pagamento..."
               />
             </Field>
           </div>

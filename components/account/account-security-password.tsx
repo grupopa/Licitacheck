@@ -69,12 +69,12 @@ export function AccountSecurityPassword() {
         });
         setSubmissionState({
           tone: "success",
-          message: "Senha atualizada com sucesso. Outras sessoes foram encerradas."
+          message: "Senha atualizada com sucesso. Outras sessões foram encerradas."
         });
       } catch {
         setSubmissionState({
           tone: "error",
-          message: "Falha de comunicacao ao alterar senha."
+          message: "Falha de comunicação ao alterar senha."
         });
       }
     });

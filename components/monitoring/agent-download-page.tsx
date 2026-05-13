@@ -171,7 +171,7 @@ export function AgentDownloadPage() {
       <WorkspaceHeader
         eyebrow="Monitoramento"
         title="Baixar LicitaCheck Monitor"
-        description="Instale o aplicativo local para capturar mensagens dos portais e enviar atualizacoes automaticamente para o LicitaCheck."
+        description="Instale o aplicativo local para capturar mensagens dos portais e enviar atualizações automaticamente para o LicitaCheck."
       />
 
       {/* Downloads section */}
@@ -248,7 +248,7 @@ export function AgentDownloadPage() {
                     Gerando...
                   </>
                 ) : (
-                  "Gerar token de ativacao"
+                  "Gerar token de ativação"
                 )}
               </Button>
             ) : (

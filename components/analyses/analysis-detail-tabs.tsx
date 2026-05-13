@@ -182,7 +182,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
       <TabsContent value="dossier" className="space-y-4">
         <TabHeader
           title="Dossie e fontes oficiais"
-          description="Checklist automatico do edital com consulta cadastral e evidencias publicas no mesmo fluxo."
+          description="Checklist automático do edital com consulta cadastral e evidências públicas no mesmo fluxo."
         />
 
         <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
