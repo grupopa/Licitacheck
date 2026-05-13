@@ -25,30 +25,30 @@ const notificationsPayloadCache = new Map<
 
 function resolveTypeLabel(type: UserNotificationItem["type"]) {
   if (type === "ANALYSIS_CREATED") return "Analise criada";
-  if (type === "ANALYSIS_UPDATED") return "Analise atualizada";
-  if (type === "REPORT_READY") return "Relatorio pronto";
-  if (type === "RADAR_IMPORTED") return "Importacao Radar";
+  if (type === "ANALYSIS_UPDATED") return "Análise atualizada";
+  if (type === "REPORT_READY") return "Relatório pronto";
+  if (type === "RADAR_IMPORTED") return "Importação Radar";
   return "Sistema";
 }
 
 function normalizeGeneratedOpportunityPrefix(value: string) {
-  return value.replace(/\bOportunidade\s+(?=\d)/gi, "Licitacao ");
+  return value.replace(/\bOportunidade\s+(?=\d)/gi, "Licitação ");
 }
 
 function replaceOpportunityWord(value: string) {
-  return value.replace(/\boportunidades\b/gi, "licitacoes").replace(/\boportunidade\b/gi, "licitacao");
+  return value.replace(/\boportunidades\b/gi, "licitações").replace(/\boportunidade\b/gi, "licitação");
 }
 
 function formatNotificationTitle(item: UserNotificationItem) {
   if (item.type === "RADAR_IMPORTED") {
-    return "Importacao do Radar";
+    return "Importação do Radar";
   }
 
   return replaceOpportunityWord(
     normalizeGeneratedOpportunityPrefix(item.title)
-      .replace(/\bAnalise de oportunidade criada\b/i, "Analise criada")
-      .replace(/\bRelatorio de oportunidade atualizado\b/i, "Relatorio atualizado")
-      .replace(/\bOportunidade importada do Radar\b/i, "Importacao do Radar")
+      .replace(/\bAnalise de oportunidade criada\b/i, "Análise criada")
+      .replace(/\bRelatorio de oportunidade atualizado\b/i, "Relatório atualizado")
+      .replace(/\bOportunidade importada do Radar\b/i, "Importação do Radar")
   );
 }
 
@@ -92,7 +92,7 @@ export function NotificationsCenter() {
 
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao carregar notificacoes.");
+        setError(failedPayload?.error ?? "Falha ao carregar notificações.");
         return;
       }
 
@@ -104,7 +104,7 @@ export function NotificationsCenter() {
       setPayload(nextPayload);
       setPage(nextPayload.page);
     } catch {
-      setError("Falha de comunicacao ao carregar notificacoes.");
+      setError("Falha de comunicação ao carregar notificações.");
     } finally {
       setLoading(false);
     }
@@ -131,7 +131,7 @@ export function NotificationsCenter() {
 
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao marcar notificacao.");
+        setError(failedPayload?.error ?? "Falha ao marcar notificação.");
         return;
       }
 
@@ -139,7 +139,7 @@ export function NotificationsCenter() {
       await load(page, { force: true });
       window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
-      setError("Falha de comunicacao ao marcar notificacao.");
+      setError("Falha de comunicação ao marcar notificação.");
     } finally {
       setMarkingId(null);
     }
@@ -156,7 +156,7 @@ export function NotificationsCenter() {
 
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setError(failedPayload?.error ?? "Falha ao marcar notificacoes.");
+        setError(failedPayload?.error ?? "Falha ao marcar notificações.");
         return;
       }
 
@@ -164,7 +164,7 @@ export function NotificationsCenter() {
       await load(page, { force: true });
       window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
-      setError("Falha de comunicacao ao marcar notificacoes.");
+      setError("Falha de comunicação ao marcar notificações.");
     } finally {
       setMarkingAll(false);
     }

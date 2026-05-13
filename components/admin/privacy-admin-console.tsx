@@ -161,7 +161,7 @@ export function PrivacyAdminConsole({
         if (!response.ok || !payload?.result) {
           setFeedback({
             tone: "error",
-            message: payload?.error ?? "Falha ao atualizar lista de solicitacoes."
+            message: payload?.error ?? "Falha ao atualizar lista de solicitações."
           });
           return;
         }
@@ -170,7 +170,7 @@ export function PrivacyAdminConsole({
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao atualizar solicitacoes."
+          message: "Falha de comunicação ao atualizar solicitações."
         });
       }
     });
@@ -198,7 +198,7 @@ export function PrivacyAdminConsole({
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao atualizar incidentes."
+          message: "Falha de comunicação ao atualizar incidentes."
         });
       }
     });
@@ -233,20 +233,20 @@ export function PrivacyAdminConsole({
         if (!response.ok) {
           setFeedback({
             tone: "error",
-            message: payload?.error ?? "Falha ao atualizar solicitacao."
+            message: payload?.error ?? "Falha ao atualizar solicitação."
           });
           return;
         }
 
         setFeedback({
           tone: "success",
-          message: "Solicitacao LGPD atualizada."
+          message: "Solicitação LGPD atualizada."
         });
         refreshRequests();
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao atualizar solicitacao."
+          message: "Falha de comunicação ao atualizar solicitação."
         });
       }
     });
@@ -306,7 +306,7 @@ export function PrivacyAdminConsole({
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao registrar incidente."
+          message: "Falha de comunicação ao registrar incidente."
         });
       }
     });
@@ -354,7 +354,7 @@ export function PrivacyAdminConsole({
       } catch {
         setFeedback({
           tone: "error",
-          message: "Falha de comunicacao ao atualizar incidente."
+          message: "Falha de comunicação ao atualizar incidente."
         });
       }
     });
@@ -522,7 +522,7 @@ export function PrivacyAdminConsole({
               }))
             }
             rows={3}
-            placeholder="Descreva rapidamente o contexto, dados afetados e acao inicial."
+            placeholder="Descreva rapidamente o contexto, dados afetados e ação inicial."
           />
         </div>
 
@@ -565,7 +565,7 @@ export function PrivacyAdminConsole({
                     ))}
                   </select>
                   <Input
-                    placeholder="Atualizacao complementar (opcional)"
+                    placeholder="Atualização complementar (opcional)"
                     value={incidentDescriptionDraft[incident.id] ?? incident.description ?? ""}
                     onChange={(event) =>
                       setIncidentDescriptionDraft((current) => ({
