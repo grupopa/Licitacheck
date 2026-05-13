@@ -95,7 +95,7 @@ function extractDeterministicRankingTerms(query: string | null | undefined) {
         .map((term) => term.trim())
         .filter((term) => term.length >= 3)
     )
-  ].slice(0, 10);
+  ].slice(0, 20);
 }
 
 function scoreRadarOpportunityDeterministically<T extends {
