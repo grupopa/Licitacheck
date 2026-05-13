@@ -140,7 +140,7 @@ export function NewAnalysisWizard() {
       return;
     }
     if (!finalReviewConfirmed) {
-      setSubmissionError("Confirme a revisao final para concluir a criacao da analise.");
+      setSubmissionError("Confirme a revisão final para concluir a criação da análise.");
       return;
     }
     if (editalFiles.length === 0 || competitorFiles.length === 0) {

@@ -46,7 +46,7 @@ function modeLabel(mode: BidAutomationSummary["items"][number]["mode"]) {
     return "Live";
   }
   if (mode === "AUTO_DRY_RUN") {
-    return "Auto (simulacao)";
+    return "Auto (simulação)";
   }
   if (mode === "ASSISTED") {
     return "Assistido";
@@ -87,7 +87,7 @@ export function OpportunityBidAutomationStatus({
 
       if (!response.ok || !payload?.summary) {
         setFeedbackTone("error");
-        setFeedback(payload?.error ?? "Falha ao atualizar status da automacao.");
+        setFeedback(payload?.error ?? "Falha ao atualizar status da automação.");
         return;
       }
 
@@ -96,7 +96,7 @@ export function OpportunityBidAutomationStatus({
       setFeedback("Status atualizado.");
     } catch {
       setFeedbackTone("error");
-      setFeedback("Falha de comunicacao ao atualizar status.");
+      setFeedback("Falha de comunicação ao atualizar status.");
     } finally {
       setIsRefreshing(false);
     }
@@ -129,7 +129,7 @@ export function OpportunityBidAutomationStatus({
 
       if (!response.ok || !payload?.summary || !payload?.result) {
         setFeedbackTone("error");
-        setFeedback(payload?.error ?? "Falha ao executar rodada de automacao.");
+        setFeedback(payload?.error ?? "Falha ao executar rodada de automação.");
         return;
       }
 
@@ -139,7 +139,7 @@ export function OpportunityBidAutomationStatus({
       setFeedback("Rodada executada com sucesso.");
     } catch {
       setFeedbackTone("error");
-      setFeedback("Falha de comunicacao ao executar rodada.");
+      setFeedback("Falha de comunicação ao executar rodada.");
     } finally {
       setIsRunning(false);
     }
@@ -171,7 +171,7 @@ export function OpportunityBidAutomationStatus({
 
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <MiniStat label="Perfis ativos" value={String(summary.enabledProfiles)} />
-          <MiniStat label="Auto simulacao" value={String(summary.autoDryRunProfiles)} />
+          <MiniStat label="Auto simulação" value={String(summary.autoDryRunProfiles)} />
           <MiniStat label="Auto live" value={String(summary.autoLiveProfiles)} />
           <MiniStat label="Simulados hoje" value={String(summary.simulatedTodayProfiles)} />
         </div>
@@ -179,7 +179,7 @@ export function OpportunityBidAutomationStatus({
         <p className="mt-3 text-xs text-[#667085] dark:text-[#94A3B8]">
           Ultima simulacao global:{" "}
           {summary.lastSimulatedAt ? formatDateTime(summary.lastSimulatedAt) : "nenhuma ainda"}
-          {staleProfiles > 0 ? ` · ${staleProfiles} perfil(is) sem simulacao` : ""}
+          {staleProfiles > 0 ? ` · ${staleProfiles} perfil(is) sem simulação` : ""}
         </p>
 
         {feedback ? (

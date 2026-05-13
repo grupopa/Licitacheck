@@ -365,7 +365,7 @@ export function QualificationCenter({
     scrollToSection(documentsSectionRef);
     feedback(
       "success",
-      "Revise os dados identificados na central de documentos e ajuste emissao ou vencimento se necessario."
+      "Revise os dados identificados na central de documentos e ajuste emissão ou vencimento se necessário."
     );
   }
 
@@ -444,7 +444,7 @@ export function QualificationCenter({
         setSnapshot(payload);
         hydrateDrafts(payload);
       } catch {
-        feedback("error", "Falha de comunicacao ao carregar o centro de habilitacao.");
+        feedback("error", "Falha de comunicação ao carregar o centro de habilitação.");
       }
     });
   }
@@ -484,7 +484,7 @@ export function QualificationCenter({
         setEditingId(null);
         loadSnapshot();
       } catch {
-        feedback("error", "Falha de comunicacao ao salvar documento.");
+        feedback("error", "Falha de comunicação ao salvar documento.");
       }
     });
   }
@@ -529,7 +529,7 @@ export function QualificationCenter({
         feedback("success", "Documento enviado e validade registrada com sucesso.");
         loadSnapshot();
       } catch {
-        feedback("error", "Falha de comunicacao durante o upload.");
+        feedback("error", "Falha de comunicação durante o upload.");
       }
     });
   }
@@ -588,7 +588,7 @@ export function QualificationCenter({
           loadSnapshot();
         }
       } catch {
-        feedback("error", "Falha de comunicacao na busca automatica por CNPJ.");
+        feedback("error", "Falha de comunicação na busca automática por CNPJ.");
       }
     });
   }

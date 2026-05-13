@@ -158,7 +158,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
               <h3 className="text-base font-semibold text-[#0B0F1A]">Ultimo relatorio</h3>
               <p className="mt-2 text-sm leading-6 text-[#475467]">
-                {latestReport?.summary ?? "Ainda sem consolidacao de relatorio para este caso."}
+                {latestReport?.summary ?? "Ainda sem consolidação de relatório para este caso."}
               </p>
               {latestAiInsight ? (
                 <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
