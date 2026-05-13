@@ -22,8 +22,10 @@ const aiLabLogger = logger.child({ scope: "ai-lab-client" });
 const AI_LAB_BASE_URL = serverEnv.AI_LAB_BASE_URL ?? "https://licitacoes-ai-lab-production.up.railway.app";
 const AI_LAB_API_KEY = serverEnv.AI_LAB_API_KEY ?? "";
 const AI_LAB_ADMIN_KEY = serverEnv.AI_LAB_ADMIN_KEY ?? "";
-const AI_LAB_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutos — análise de edital pode ser lenta
+const AI_LAB_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutos — polling de job assíncrono
 const AI_LAB_CHAT_TIMEOUT_MS = serverEnv.AI_LAB_CHAT_TIMEOUT_MS ?? 30_000;
+const AI_LAB_JOB_POLL_INTERVAL_MS = 3_000; // Poll a cada 3 segundos
+const AI_LAB_JOB_MAX_WAIT_MS = 10 * 60 * 1000; // Máximo 10 minutos esperando job
 let hasLoggedProvisioningDisabledWarning = false;
 
 export type AiLabDocumentUpload = {
@@ -34,6 +36,98 @@ export type AiLabDocumentUpload = {
   bucket?: string | null;
   category?: string | null;
 };
+
+// ---------------------------------------------------------------------------
+// Job polling — suporte ao processamento assíncrono do AI Lab
+// ---------------------------------------------------------------------------
+
+interface AiLabJobResponse {
+  jobId: string;
+  status: "queued" | "active" | "completed" | "failed" | "delayed" | "waiting";
+  progress?: { stage?: string; percent?: number; message?: string };
+  result?: any;
+  error?: string;
+  createdAt?: number;
+}
+
+/**
+ * Faz polling no status de um job assíncrono do AI Lab até completar ou falhar.
+ * Retorna o resultado do job ou null se falhar/timeout.
+ */
+async function pollAiLabJob<T>(input: {
+  jobId: string;
+  endpoint: string; // ex: "/api/analyze-edital/job"
+  apiKey: string;
+  analysisId: string;
+  onProgress?: (progress: AiLabJobResponse["progress"]) => void;
+}): Promise<T | null> {
+  const startTime = Date.now();
+
+  while (Date.now() - startTime < AI_LAB_JOB_MAX_WAIT_MS) {
+    try {
+      const response = await fetch(`${AI_LAB_BASE_URL}${input.endpoint}/${input.jobId}`, {
+        headers: { "X-API-Key": input.apiKey },
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (!response.ok) {
+        aiLabLogger.warn("Erro ao consultar status do job.", {
+          analysisId: input.analysisId,
+          jobId: input.jobId,
+          status: response.status,
+        });
+        // Retry on transient errors
+        await sleep(AI_LAB_JOB_POLL_INTERVAL_MS);
+        continue;
+      }
+
+      const data = (await response.json()) as AiLabJobResponse;
+
+      if (data.progress && input.onProgress) {
+        input.onProgress(data.progress);
+      }
+
+      if (data.status === "completed" && data.result) {
+        aiLabLogger.info("Job do AI Lab concluído.", {
+          analysisId: input.analysisId,
+          jobId: input.jobId,
+          elapsed: Date.now() - startTime,
+        });
+        return data.result as T;
+      }
+
+      if (data.status === "failed") {
+        aiLabLogger.error("Job do AI Lab falhou.", {
+          analysisId: input.analysisId,
+          jobId: input.jobId,
+          error: data.error,
+        });
+        return null;
+      }
+
+      // Still processing — wait and poll again
+      await sleep(AI_LAB_JOB_POLL_INTERVAL_MS);
+    } catch (err) {
+      aiLabLogger.warn("Erro de rede ao consultar job.", {
+        analysisId: input.analysisId,
+        jobId: input.jobId,
+        err,
+      });
+      await sleep(AI_LAB_JOB_POLL_INTERVAL_MS);
+    }
+  }
+
+  aiLabLogger.error("Timeout esperando job do AI Lab.", {
+    analysisId: input.analysisId,
+    jobId: input.jobId,
+    elapsed: Date.now() - startTime,
+  });
+  return null;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 // ---------------------------------------------------------------------------
 // Tipos de resposta do AI Lab
@@ -527,7 +621,36 @@ export async function analyzeEditalWithAiLab(input: {
       return null;
     }
 
-    const data = (await response.json()) as AiLabEditalAnalysisResponse;
+    const responseData = await response.json();
+
+    // Async mode: AI Lab retorna 202 com jobId — fazer polling
+    if (response.status === 202 && responseData.jobId) {
+      aiLabLogger.info("AI Lab enfileirou análise de edital (async).", {
+        analysisId: input.analysisId,
+        jobId: responseData.jobId,
+      });
+
+      const result = await pollAiLabJob<AiLabEditalAnalysisResponse>({
+        jobId: responseData.jobId,
+        endpoint: "/api/analyze-edital/job",
+        apiKey: input.apiKey,
+        analysisId: input.analysisId,
+      });
+
+      if (result) {
+        const legacyResult = extractLegacyEditalAnalysisPayload(result);
+        aiLabLogger.info("AI Lab análise de edital concluída (async).", {
+          analysisId: input.analysisId,
+          decision: legacyResult?.decision,
+          confidence: legacyResult?.confidence,
+          documentCount: preparedUpload.originalDocumentCount,
+        });
+      }
+      return result;
+    }
+
+    // Sync mode (fallback): AI Lab retorna 200 com resultado direto
+    const data = responseData as AiLabEditalAnalysisResponse;
     const legacyResult = extractLegacyEditalAnalysisPayload(data);
     const primaryDocumentFilename = extractPrimaryDocumentFilename(data.documentSelection?.primaryDocument);
 
@@ -638,8 +761,35 @@ export async function analyzeRecursoWithAiLab(input: {
       return null;
     }
 
-    const data = (await response.json()) as AiLabRecursoAnalysis;
-    aiLabLogger.info("AI Lab análise de recurso concluída.", {
+    const responseData = await response.json();
+
+    // Async mode: AI Lab retorna 202 com jobId — fazer polling
+    if (response.status === 202 && responseData.jobId) {
+      aiLabLogger.info("AI Lab enfileirou análise de recurso (async).", {
+        analysisId: input.analysisId,
+        jobId: responseData.jobId,
+      });
+
+      const result = await pollAiLabJob<AiLabRecursoAnalysis>({
+        jobId: responseData.jobId,
+        endpoint: "/api/analyze-recurso/job",
+        apiKey: input.apiKey,
+        analysisId: input.analysisId,
+      });
+
+      if (result) {
+        aiLabLogger.info("AI Lab análise de recurso concluída (async).", {
+          analysisId: input.analysisId,
+          decision: result.decision,
+          irregularidades: result.irregularidades?.length,
+        });
+      }
+      return result;
+    }
+
+    // Sync mode (fallback): AI Lab retorna 200 com resultado direto
+    const data = responseData as AiLabRecursoAnalysis;
+    aiLabLogger.info("AI Lab análise de recurso concluída (sync).", {
       analysisId: input.analysisId,
       decision: data.decision,
       irregularidades: data.irregularidades?.length,
@@ -1678,4 +1828,247 @@ function buildAiLabFullReport(result: AiLabEditalAnalysis) {
     })
     .filter((item): item is string => Boolean(item))
     .join("\n\n");
+}
+
+// ---------------------------------------------------------------------------
+// PNCP Monitoring — busca e monitoramento de editais via AI Lab
+// ---------------------------------------------------------------------------
+
+export interface AiLabPncpEdital {
+  id: string;
+  numeroControlePNCP: string;
+  cnpjOrgao: string;
+  razaoSocialOrgao: string;
+  uf: string;
+  municipio?: string;
+  modalidade: string;
+  objetoCompra: string;
+  valorEstimado?: number;
+  dataPublicacao?: string;
+  dataAberturaProposta?: string;
+  dataEncerramentoProposta?: string;
+  linkSistemaOrigem?: string;
+  relevanceScore?: number;
+  analyzed: boolean;
+}
+
+export interface AiLabPncpSearchResult {
+  totalRegistros: number;
+  totalPaginas: number;
+  data: Array<{
+    numeroControlePNCP: string;
+    objetoCompra: string;
+    orgaoEntidade: { cnpj: string; razaoSocial: string };
+    unidadeOrgao: { ufSigla: string; municipioNome?: string };
+    valorTotalEstimado?: number;
+    modalidadeNome: string;
+    dataPublicacaoPncp?: string;
+    dataAberturaProposta?: string;
+    linkSistemaOrigem?: string;
+  }>;
+}
+
+/**
+ * Busca editais diretamente no PNCP via proxy do AI Lab.
+ */
+export async function searchPncpViaAiLab(input: {
+  apiKey: string;
+  dataInicial: string;
+  dataFinal: string;
+  modalidade?: number;
+  pagina?: number;
+  tamanhoPagina?: number;
+}): Promise<AiLabPncpSearchResult | null> {
+  try {
+    const params = new URLSearchParams({
+      dataInicial: input.dataInicial,
+      dataFinal: input.dataFinal,
+    });
+    if (input.modalidade) params.set("modalidade", String(input.modalidade));
+    if (input.pagina) params.set("pagina", String(input.pagina));
+    if (input.tamanhoPagina) params.set("tamanhoPagina", String(input.tamanhoPagina));
+
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/pncp/search?${params}`, {
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabPncpSearchResult;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Lista editais monitorados pelo AI Lab para o cliente.
+ */
+export async function getMonitoredEditais(input: {
+  apiKey: string;
+  limit?: number;
+  offset?: number;
+  uf?: string;
+  minRelevance?: number;
+}): Promise<AiLabPncpEdital[]> {
+  try {
+    const params = new URLSearchParams();
+    if (input.limit) params.set("limit", String(input.limit));
+    if (input.offset) params.set("offset", String(input.offset));
+    if (input.uf) params.set("uf", input.uf);
+    if (input.minRelevance) params.set("minRelevance", String(input.minRelevance));
+
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/pncp/editais?${params}`, {
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as { editais?: AiLabPncpEdital[] };
+    return data.editais ?? [];
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Price History — referência de preços para precificação
+// ---------------------------------------------------------------------------
+
+export interface AiLabPriceStats {
+  count: number;
+  min: number | null;
+  max: number | null;
+  avg: number | null;
+  median: number | null;
+  stdDev: number | null;
+}
+
+/**
+ * Busca estatísticas de preço para um item/serviço.
+ */
+export async function getAiLabPriceStats(input: {
+  apiKey: string;
+  query: string;
+  uf?: string;
+}): Promise<AiLabPriceStats | null> {
+  try {
+    const params = new URLSearchParams({ query: input.query });
+    if (input.uf) params.set("uf", input.uf);
+
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/prices/stats?${params}`, {
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabPriceStats;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Integrations — CNPJ e CEP via AI Lab (BrasilAPI proxy com cache)
+// ---------------------------------------------------------------------------
+
+export interface AiLabCnpjData {
+  cnpj: string;
+  razao_social: string;
+  nome_fantasia: string | null;
+  situacao_cadastral: string;
+  cnae_fiscal: number;
+  cnae_fiscal_descricao: string;
+  logradouro: string;
+  numero: string;
+  municipio: string;
+  uf: string;
+  cep: string;
+  capital_social: number;
+  [key: string]: any;
+}
+
+/**
+ * Consulta CNPJ via AI Lab (com cache de 24h no Redis do AI Lab).
+ */
+export async function queryCnpjViaAiLab(input: {
+  apiKey: string;
+  cnpj: string;
+}): Promise<AiLabCnpjData | null> {
+  try {
+    const cleanCnpj = input.cnpj.replace(/[^\d]/g, "");
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/integrations/cnpj/${cleanCnpj}`, {
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabCnpjData;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Metrics — uso e consumo
+// ---------------------------------------------------------------------------
+
+export interface AiLabUsageMetrics {
+  period: { days: number; since: string };
+  usage: {
+    totalAnalyses: number;
+    recentAnalyses: number;
+    recursoAnalyses: number;
+    totalThisPeriod: number;
+  };
+  plan: {
+    name: string;
+    monthlyLimit: number;
+    usedThisMonth: number;
+    remaining: number;
+  } | null;
+  decisions: Array<{ decision: string; count: number }>;
+}
+
+/**
+ * Busca métricas de uso do AI Lab para o cliente.
+ */
+export async function getAiLabUsageMetrics(input: {
+  apiKey: string;
+  days?: number;
+}): Promise<AiLabUsageMetrics | null> {
+  try {
+    const params = input.days ? `?days=${input.days}` : "";
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/metrics/usage${params}`, {
+      headers: { "X-API-Key": input.apiKey },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabUsageMetrics;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Deep Health — status detalhado do AI Lab
+// ---------------------------------------------------------------------------
+
+export interface AiLabDeepHealth {
+  status: "ok" | "degraded";
+  services: Record<string, any>;
+  queues: Record<string, any>;
+  scheduler: Array<{ name: string; schedule: string; lastRun?: string }>;
+  uptime: number;
+}
+
+/**
+ * Health check detalhado do AI Lab (Redis, filas, scheduler).
+ */
+export async function getAiLabDeepHealth(apiKey: string): Promise<AiLabDeepHealth | null> {
+  try {
+    const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/health/deep`, {
+      headers: { "X-API-Key": apiKey },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) return null;
+    return (await response.json()) as AiLabDeepHealth;
+  } catch {
+    return null;
+  }
 }
