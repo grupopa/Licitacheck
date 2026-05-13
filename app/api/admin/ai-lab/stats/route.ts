@@ -2,21 +2,24 @@ import { NextResponse } from "next/server";
 
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
 import { handleApiRouteError } from "@/server/http/api-response";
-import { serverEnv } from "@/server/config/env";
-import { getAiLabKnowledgeStats, checkAiLabHealth } from "@/server/services/ai/ai-lab-client";
+import {
+  checkAiLabHealth,
+  getAiLabKnowledgeStats,
+  resolveAiLabServerApiKey
+} from "@/server/services/ai/ai-lab-client";
 
 export async function GET(request: Request) {
   try {
     await requireAdminPermissionForApi(request, "DASHBOARD_VIEW");
 
-    const adminKey = serverEnv.AI_LAB_ADMIN_KEY ?? "";
-    if (!adminKey) {
-      return NextResponse.json({ health: false, stats: null, message: "AI_LAB_ADMIN_KEY não configurado." });
+    const apiKey = resolveAiLabServerApiKey();
+    if (!apiKey) {
+      return NextResponse.json({ health: false, stats: null, message: "AI_LAB_API_KEY/AI_LAB_ADMIN_KEY não configurada." });
     }
 
     const [health, stats] = await Promise.all([
-      checkAiLabHealth(adminKey),
-      getAiLabKnowledgeStats(adminKey),
+      checkAiLabHealth(apiKey),
+      getAiLabKnowledgeStats(apiKey),
     ]);
 
     return NextResponse.json({ health, stats });
