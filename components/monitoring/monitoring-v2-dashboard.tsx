@@ -997,8 +997,8 @@ export function MonitoringV2Dashboard() {
             </div>
 
             <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <MetricCard label="Atualizacoes" value={String(bridgeEvents.length)} />
-              <MetricCard label="Nao lidas" value={String(unreadBridgeEvents)} tone="text-[#D97706]" />
+              <MetricCard label="Atualizações" value={String(bridgeEvents.length)} />
+              <MetricCard label="Não lidas" value={String(unreadBridgeEvents)} tone="text-[#D97706]" />
               <MetricCard label="E-mail ativo" value={String(emailEnabledItems)} tone="text-[#2563EB]" />
               <MetricCard label="WhatsApp ativo" value={String(whatsappEnabledItems)} tone="text-[#059669]" />
             </div>
@@ -1019,7 +1019,7 @@ export function MonitoringV2Dashboard() {
               {[
                 { key: "summary", label: "Resumo" },
                 { key: "events", label: "Entregas" },
-                { key: "configuration", label: "Configuracao" }
+                { key: "configuration", label: "Configuração" }
               ].map((view) => {
                 const active = activeView === view.key;
                 return (
@@ -1065,7 +1065,7 @@ export function MonitoringV2Dashboard() {
                   <SummaryTile
                     label="Fontes ativas"
                     value={String(activeConnections)}
-                    hint="Aplicativos ou conectores enviando atualizacao"
+                    hint="Aplicativos ou conectores enviando atualização"
                   />
                   <SummaryTile
                     label="Processos com novidade"
@@ -1899,14 +1899,14 @@ export function MonitoringV2Dashboard() {
         const payload = (await response.json().catch(() => null)) as
           | { error?: string }
           | null;
-        setError(payload?.error ?? "Falha ao remover conexao.");
+        setError(payload?.error ?? "Falha ao remover conexão.");
         return;
       }
 
-      setConnectionNotice("Conexao removida com sucesso.");
+      setConnectionNotice("Conexão removida com sucesso.");
       await loadAll();
     } catch {
-      setError("Falha de comunicacao ao remover conexao.");
+      setError("Falha de comunicação ao remover conexão.");
     }
   }
 
@@ -1935,7 +1935,7 @@ export function MonitoringV2Dashboard() {
       setConnectionNotice("Item monitorado removido com sucesso.");
       await loadAll();
     } catch {
-      setError("Falha de comunicacao ao remover item monitorado.");
+      setError("Falha de comunicação ao remover item monitorado.");
     }
   }
 
@@ -1992,7 +1992,7 @@ export function MonitoringV2Dashboard() {
             {[
               { key: "summary", label: "Resumo" },
               { key: "events", label: "Eventos" },
-              { key: "configuration", label: "Configuracao" }
+              { key: "configuration", label: "Configuração" }
             ].map((view) => {
               const active = activeView === view.key;
               return (
@@ -2044,15 +2044,15 @@ export function MonitoringV2Dashboard() {
                 <SummaryTile
                   label="Portais ativos"
                   value={String(activeConnections)}
-                  hint="Conexoes prontas para operar"
+                  hint="Conexões prontas para operar"
                 />
                 <SummaryTile
-                  label="Processos em selecao"
+                  label="Processos em seleção"
                   value={String(comprasGovProcesses.length)}
                   hint="Pregoes ativos detectados"
                 />
                 <SummaryTile
-                  label="Nao lidas"
+                  label="Não lidas"
                   value={String(unreadComprasGovEvents)}
                   hint="Mensagens do pregoeiro pendentes"
                 />
@@ -2076,7 +2076,7 @@ export function MonitoringV2Dashboard() {
                         <p className="text-xs text-[#6B7280]">
                           {card.connection?.lastSyncAt
                             ? `Ultimo sync ${formatDateTime(card.connection.lastSyncAt)}`
-                            : "Sem sincronizacao recente"}
+                            : "Sem sincronização recente"}
                         </p>
                       </div>
                     </div>
@@ -2365,7 +2365,7 @@ export function MonitoringV2Dashboard() {
                   <p className="mt-2 text-xs text-[#6B7280]">
                     {card.connection?.lastSyncAt
                       ? `Ultimo sync: ${formatDateTime(card.connection.lastSyncAt)}`
-                      : "Sem sincronizacao recente"}
+                      : "Sem sincronização recente"}
                   </p>
                   {card.connection?.status === "ACTIVE" && card.monitoredItems === 0 ? (
                     <p className="mt-1 text-xs text-[#B45309]">

@@ -244,11 +244,11 @@ function toApiErrorMessage(payload: ChatApiErrorPayload | null, fallbackMessage:
 const modeButtons: Array<{ mode: CanonicalChatMode; label: string }> = [
   { mode: "general", label: "Pergunta livre" },
   { mode: "summary", label: "Resumo executivo" },
-  { mode: "participation_decision", label: "Decisao de participacao" },
+  { mode: "participation_decision", label: "Decisão de participação" },
   { mode: "checklist", label: "Checklist documental" },
   { mode: "risks", label: "Mapa de riscos" },
-  { mode: "qualification_analysis", label: "Analise de habilitacao" },
-  { mode: "competitor_analysis", label: "Analise de concorrente" },
+  { mode: "qualification_analysis", label: "Análise de habilitação" },
+  { mode: "competitor_analysis", label: "Análise de concorrente" },
   { mode: "appeal_analysis", label: "Viabilidade de recurso" },
   { mode: "draft_generation", label: "Gerar minuta" }
 ];
@@ -258,25 +258,25 @@ const quickActions: Array<{ label: string; mode: CanonicalChatMode; prompt: stri
     label: "Resumir edital",
     mode: "summary",
     prompt:
-      "Resuma este edital com foco em objeto, modalidade, prazos criticos e requisitos que impactam a decisao."
+      "Resuma este edital com foco em objeto, modalidade, prazos críticos e requisitos que impactam a decisão."
   },
   {
     label: "Vale participar?",
     mode: "participation_decision",
     prompt:
-      "Vale a pena participar desta licitacao? Entregue recomendacao objetiva, riscos chave e proximas acoes."
+      "Vale a pena participar desta licitação? Entregue recomendação objetiva, riscos-chave e próximas ações."
   },
   {
     label: "Listar documentos",
     mode: "checklist",
     prompt:
-      "Liste os documentos necessarios por categoria e destaque prioridade para evitar inabilitacao."
+      "Liste os documentos necessários por categoria e destaque prioridade para evitar inabilitação."
   },
   {
     label: "Mapear riscos",
     mode: "risks",
     prompt:
-      "Mapeie riscos documental, tecnico, juridico, operacional e comercial, com severidade e mitigacao."
+      "Mapeie riscos documental, técnico, jurídico, operacional e comercial, com severidade e mitigação."
   }
 ];
 
@@ -358,7 +358,7 @@ function modeLabel(mode: CanonicalChatMode) {
   }
 
   if (mode === "participation_decision") {
-    return "Decisao de participacao";
+    return "Decisão de participação";
   }
 
   if (mode === "checklist") {
@@ -370,11 +370,11 @@ function modeLabel(mode: CanonicalChatMode) {
   }
 
   if (mode === "qualification_analysis") {
-    return "Analise de habilitacao";
+    return "Análise de habilitação";
   }
 
   if (mode === "competitor_analysis") {
-    return "Analise de concorrente";
+    return "Análise de concorrente";
   }
 
   if (mode === "appeal_analysis") {
@@ -382,7 +382,7 @@ function modeLabel(mode: CanonicalChatMode) {
   }
 
   if (mode === "draft_generation") {
-    return "Geracao de minuta";
+    return "Geração de minuta";
   }
 
   return "Geral";
@@ -668,7 +668,7 @@ function ParticipationDecisionModeView({
         <ListBlock title="Exigencias criticas" items={payload.critical_requirements} />
         <ListBlock title="Riscos-chave" items={payload.key_risks} />
         <ListBlock title="Validações pendentes" items={payload.pending_validations} />
-        <ListBlock title="Proximas acoes" items={payload.next_actions} />
+        <ListBlock title="Próximas ações" items={payload.next_actions} />
       </div>
     </div>
   );
@@ -798,7 +798,7 @@ function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
         </p>
         <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.appeal_viability}</p>
       </section>
-      <ListBlock title="Pontos de sustentacao" items={payload.supporting_points} />
+      <ListBlock title="Pontos de sustentação" items={payload.supporting_points} />
       <ListBlock title="Fragilidades" items={payload.fragilities} />
       <ListBlock title="Lacunas de evidencia" items={payload.evidence_gaps} />
       <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
@@ -807,7 +807,7 @@ function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
         </p>
         <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
         <div className="mt-2">
-          <ListBlock title="Proximas acoes" items={payload.next_actions} />
+          <ListBlock title="Próximas ações" items={payload.next_actions} />
         </div>
       </section>
     </div>
@@ -930,7 +930,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
       setUploadedDocuments(Array.isArray(payload.uploadedDocuments) ? payload.uploadedDocuments : []);
       setContextError(null);
     } catch {
-      setContextError("Falha de comunicacao ao carregar contexto da analise.");
+      setContextError("Falha de comunicação ao carregar contexto da análise.");
     } finally {
       setIsLoadingContext(false);
     }
@@ -947,7 +947,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as ChatApiErrorPayload | null;
-        setError(toApiErrorMessage(payload, "Falha ao carregar as sessoes do chat."));
+        setError(toApiErrorMessage(payload, "Falha ao carregar as sessões do chat."));
         return;
       }
 
@@ -969,7 +969,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
       });
       setError(null);
     } catch {
-      setError("Falha de comunicacao ao carregar as sessoes do chat.");
+      setError("Falha de comunicação ao carregar as sessões do chat.");
     } finally {
       setIsLoadingSessions(false);
     }
@@ -990,7 +990,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
         if (!response.ok) {
           const payload = (await response.json().catch(() => null)) as ChatApiErrorPayload | null;
-          setError(toApiErrorMessage(payload, "Falha ao carregar mensagens da sessao."));
+          setError(toApiErrorMessage(payload, "Falha ao carregar mensagens da sessão."));
           return;
         }
 
@@ -1000,7 +1000,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         setMessages(Array.isArray(payload.items) ? payload.items : []);
         setError(null);
       } catch {
-        setError("Falha de comunicacao ao carregar as mensagens.");
+        setError("Falha de comunicação ao carregar as mensagens.");
       } finally {
         setIsLoadingMessages(false);
       }
@@ -1041,7 +1041,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as ChatApiErrorPayload | null;
-        setError(toApiErrorMessage(payload, "Falha ao criar sessao."));
+        setError(toApiErrorMessage(payload, "Falha ao criar sessão."));
         return null;
       }
 
@@ -1055,7 +1055,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
       setError(null);
       return session;
     } catch {
-      setError("Falha de comunicacao ao criar sessao.");
+      setError("Falha de comunicação ao criar sessão.");
       return null;
     } finally {
       setIsCreatingSession(false);
@@ -1110,7 +1110,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
       setWarning(payload.meta.warning ?? null);
       setLastMeta(payload.meta ?? null);
     } catch {
-      setError("Falha de comunicacao ao enviar mensagem.");
+      setError("Falha de comunicação ao enviar mensagem.");
     } finally {
       setIsSending(false);
     }

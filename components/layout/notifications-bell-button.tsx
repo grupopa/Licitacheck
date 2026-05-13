@@ -36,23 +36,23 @@ function resolveTypeLabel(type: UserNotificationItem["type"]) {
 }
 
 function normalizeGeneratedOpportunityPrefix(value: string) {
-  return value.replace(/\bOportunidade\s+(?=\d)/gi, "Licitacao ");
+  return value.replace(/\bOportunidade\s+(?=\d)/gi, "Licitação ");
 }
 
 function replaceOpportunityWord(value: string) {
-  return value.replace(/\boportunidades\b/gi, "licitacoes").replace(/\boportunidade\b/gi, "licitacao");
+  return value.replace(/\boportunidades\b/gi, "licitações").replace(/\boportunidade\b/gi, "licitação");
 }
 
 function formatNotificationTitle(item: UserNotificationItem) {
   if (item.type === "RADAR_IMPORTED") {
-    return "Importacao do Radar";
+    return "Importação do Radar";
   }
 
   return replaceOpportunityWord(
     normalizeGeneratedOpportunityPrefix(item.title)
       .replace(/\bAnalise de oportunidade criada\b/i, "Analise criada")
       .replace(/\bRelatorio de oportunidade atualizado\b/i, "Relatorio atualizado")
-      .replace(/\bOportunidade importada do Radar\b/i, "Importacao do Radar")
+      .replace(/\bOportunidade importada do Radar\b/i, "Importação do Radar")
   );
 }
 
@@ -133,7 +133,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
 
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setPanelError(failedPayload?.error ?? "Falha ao carregar notificacoes.");
+        setPanelError(failedPayload?.error ?? "Falha ao carregar notificações.");
         return;
       }
 
@@ -141,7 +141,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
       setPanelPayload(payload);
       lastPanelFetchAtRef.current = Date.now();
     } catch {
-      setPanelError("Falha de comunicacao ao carregar notificacoes.");
+      setPanelError("Falha de comunicação ao carregar notificações.");
     } finally {
       setPanelLoading(false);
     }
@@ -263,7 +263,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
 
     if (!response.ok) {
       const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-      setPanelError(failedPayload?.error ?? "Falha ao marcar notificacao.");
+      setPanelError(failedPayload?.error ?? "Falha ao marcar notificação.");
       return;
     }
 
@@ -284,7 +284,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
     try {
       await persistReadState(notificationId);
     } catch {
-      setPanelError("Falha de comunicacao ao marcar notificacao.");
+      setPanelError("Falha de comunicação ao marcar notificação.");
     } finally {
       setMarkingId(null);
     }
@@ -305,7 +305,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
 
       if (!response.ok) {
         const failedPayload = (await response.json().catch(() => null)) as { error?: string } | null;
-        setPanelError(failedPayload?.error ?? "Falha ao marcar notificacoes.");
+        setPanelError(failedPayload?.error ?? "Falha ao marcar notificações.");
         return;
       }
 
@@ -322,7 +322,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
       lastPanelFetchAtRef.current = 0;
       window.dispatchEvent(new Event(notificationsUpdatedEvent));
     } catch {
-      setPanelError("Falha de comunicacao ao marcar notificacoes.");
+      setPanelError("Falha de comunicação ao marcar notificações.");
     } finally {
       setMarkingAll(false);
     }

@@ -20,24 +20,24 @@ const quickPromptsByMode: Record<
 > = {
   checklist: {
     COMPETITOR_REVIEW: [
-      "Faca uma analise do edital e liste os documentos obrigatorios para habilitacao.",
+      "Faça uma análise do edital e liste os documentos obrigatórios para habilitação.",
       "Quais pendencias documentais podem reprovar o concorrente?",
-      "Monte um plano de revisao com prioridades para envio da documentacao."
+      "Monte um plano de revisão com prioridades para envio da documentação."
     ],
     OPPORTUNITY_SCOUT: [
       "Faca uma analise do edital e gere checklist de documentos necessarios para participar.",
       "Quais riscos e pendencias podem impedir a entrada no certame?",
-      "Me entregue os proximos passos para entrar com seguranca nesta licitacao."
+      "Me entregue os próximos passos para entrar com segurança nesta licitação."
     ]
   },
   proposal: {
     COMPETITOR_REVIEW: [
-      "Gere uma minuta de proposta tecnica alinhada ao edital e liste lacunas para habilitacao.",
-      "Monte um plano comercial resumido para este certame com riscos e mitigacoes.",
+      "Gere uma minuta de proposta técnica alinhada ao edital e liste lacunas para habilitação.",
+      "Monte um plano comercial resumido para este certame com riscos e mitigações.",
       "Estruture uma proposta executiva com foco em aderencia tecnica e documental."
     ],
     OPPORTUNITY_SCOUT: [
-      "Monte uma minuta de proposta comercial e tecnica para participar desta licitacao.",
+      "Monte uma minuta de proposta comercial e técnica para participar desta licitação.",
       "Gere um rascunho de proposta com escopo, riscos, prazos e checklist documental.",
       "Prepare uma estrutura de proposta pronta para revisao interna antes do envio."
     ]
@@ -167,7 +167,7 @@ export function AnalysisAssistantPanel({
         setPreviewEntry(null);
       }
     } catch {
-      setError("Falha de comunicacao ao carregar historico do assistente.");
+      setError("Falha de comunicação ao carregar histórico do assistente.");
     } finally {
       setIsLoadingHistory(false);
     }
@@ -412,7 +412,7 @@ export function AnalysisAssistantPanel({
         setSelectedEntryId(temporaryEntry.id);
         await loadHistory();
       } catch {
-        setError("Falha de comunicacao ao consultar o assistente.");
+        setError("Falha de comunicação ao consultar o assistente.");
       }
     });
   }
