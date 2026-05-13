@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import {
+  Bell,
   Bookmark,
   Building2,
   Clock,
@@ -216,6 +217,10 @@ export function RadarOpportunitiesPanel() {
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
   const [showProfileSave, setShowProfileSave] = useState(false);
   const [profileName, setProfileName] = useState("");
+  const [showAlertModal, setShowAlertModal] = useState(false);
+  const [alertFrequency, setAlertFrequency] = useState<"IMMEDIATE" | "DAILY" | "WEEKLY">("DAILY");
+  const [alertChannel, setAlertChannel] = useState<"EMAIL" | "WHATSAPP">("EMAIL");
+  const [isSavingAlert, setIsSavingAlert] = useState(false);
 
   const favoriteItems = useMemo(
     () =>
@@ -759,6 +764,36 @@ export function RadarOpportunitiesPanel() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
     toast.success(`${renderItems.length} licitações exportadas para CSV`);
+  }
+
+  async function saveSearchAlert() {
+    setIsSavingAlert(true);
+    try {
+      const filters = {
+        q: query.trim() || undefined,
+        uf: uf || undefined,
+        city: city || undefined,
+        modality: modality || undefined,
+        daysBack: daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? daysBack : undefined,
+        minValue: minValue.replace(/\D/g, "") || undefined,
+        maxValue: maxValue.replace(/\D/g, "") || undefined,
+        filterMode: filterMode !== "estado" ? filterMode : undefined,
+      };
+      const res = await fetch("/api/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filters, frequency: alertFrequency, channel: alertChannel }),
+      });
+      if (!res.ok) throw new Error("Falha ao salvar");
+      toast.success("Alerta criado com sucesso!");
+      setShowAlertModal(false);
+      setAlertFrequency("DAILY");
+      setAlertChannel("EMAIL");
+    } catch {
+      toast.error("Não foi possível criar o alerta. Tente novamente.");
+    } finally {
+      setIsSavingAlert(false);
+    }
   }
 
   function persistPreferencesLocally(next: RadarPreferences) {
@@ -2023,6 +2058,17 @@ export function RadarOpportunitiesPanel() {
                     <Download className="h-4 w-4" />
                   </button>
                 )}
+                {/* Create alert */}
+                <button
+                  type="button"
+                  aria-label="Criar alerta desta busca"
+                  title="Criar alerta"
+                  className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  onClick={() => setShowAlertModal(true)}
+                >
+                  <Bell className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Criar alerta</span>
+                </button>
                 {canPaginateResults ? (
                   <RadarPaginationControls
                     currentPage={response.page}
@@ -2126,6 +2172,85 @@ export function RadarOpportunitiesPanel() {
           ) : null}
         </section>
       </div>
+
+      {/* Alert creation modal */}
+      {showAlertModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setShowAlertModal(false)}>
+          <div
+            className="mx-4 w-full max-w-md rounded-3xl border border-white/10 bg-[#0B1728] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white">Criar alerta desta busca</h2>
+              <button type="button" onClick={() => setShowAlertModal(false)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Filtros ativos</p>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-slate-300">
+                {query.trim() && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Busca: {query.trim()}</span>}
+                {uf && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">UF: {uf}</span>}
+                {city && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Cidade: {city}</span>}
+                {modality && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">{modality}</span>}
+                {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">{daysBack} dias</span>}
+                {minValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&ge; R$ {minValue}</span>}
+                {maxValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&le; R$ {maxValue}</span>}
+                {!query.trim() && !uf && !city && !modality && minValue.replace(/\D/g, "") === "" && maxValue.replace(/\D/g, "") === "" && (
+                  <span className="text-slate-500">Nenhum filtro específico (busca geral)</span>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="text-xs font-medium text-slate-400">Frequência</label>
+                <select
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  value={alertFrequency}
+                  onChange={(e) => setAlertFrequency(e.target.value as "IMMEDIATE" | "DAILY" | "WEEKLY")}
+                >
+                  <option value="IMMEDIATE">Imediato</option>
+                  <option value="DAILY">Diário</option>
+                  <option value="WEEKLY">Semanal</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-medium text-slate-400">Canal de notificação</label>
+                <select
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  value={alertChannel}
+                  onChange={(e) => setAlertChannel(e.target.value as "EMAIL" | "WHATSAPP")}
+                >
+                  <option value="EMAIL">E-mail</option>
+                  <option value="WHATSAPP" disabled>WhatsApp (Em breve)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <Button
+                type="button"
+                className="flex-1 h-10 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                disabled={isSavingAlert}
+                onClick={saveSearchAlert}
+              >
+                {isSavingAlert ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : <Bell className="mr-2 h-3.5 w-3.5" />}
+                Salvar alerta
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-slate-300 hover:bg-white/10"
+                onClick={() => setShowAlertModal(false)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
     </>
   );
