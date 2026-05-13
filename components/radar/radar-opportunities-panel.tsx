@@ -13,6 +13,7 @@ import {
   Download,
   Filter,
   LayoutGrid,
+  Link2,
   ListOrdered,
   Loader2,
   MapPin,
@@ -1762,18 +1763,26 @@ export function RadarOpportunitiesPanel() {
                 />
               </div>
             </div>
-            <FilterSelect
-              label="Período"
-              value={daysBack}
-              onChange={(value) => setDaysBack(value)}
-              options={[
-                { value: "7", label: "7 dias" },
-                { value: "15", label: "15 dias" },
-                { value: "30", label: "30 dias" },
-                { value: "60", label: "60 dias" },
-                { value: "90", label: "90 dias" },
-              ]}
-            />
+            <div>
+              <p className="mb-2 text-xs font-medium text-slate-400">Período</p>
+              <div className="flex gap-1.5">
+                {(["7", "15", "30", "60", "90"] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => setDaysBack(d)}
+                    className={cn(
+                      "h-10 rounded-2xl border px-3 text-xs font-medium transition",
+                      daysBack === d
+                        ? "border-[#3B82F6]/50 bg-[#2563EB]/20 text-blue-300"
+                        : "border-white/10 bg-slate-950/40 text-slate-400 hover:border-white/20 hover:text-white"
+                    )}
+                  >
+                    {d}d
+                  </button>
+                ))}
+              </div>
+            </div>
             <Button
               type="button"
               variant="outline"
@@ -1975,6 +1984,20 @@ export function RadarOpportunitiesPanel() {
                   <option value="recent">Mais recentes</option>
                   <option value="lowest_value">Menor valor</option>
                 </select>
+                {/* Share URL */}
+                <button
+                  type="button"
+                  aria-label="Copiar URL com filtros ativos"
+                  title="Compartilhar busca"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  onClick={() => {
+                    navigator.clipboard.writeText(window.location.href)
+                      .then(() => toast.success("Link copiado! Compartilhe com sua equipe."))
+                      .catch(() => toast.error("Não foi possível copiar o link."));
+                  }}
+                >
+                  <Link2 className="h-4 w-4" />
+                </button>
                 {/* CSV export */}
                 {renderItems.length > 0 && (
                   <button
