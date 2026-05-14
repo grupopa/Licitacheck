@@ -208,36 +208,53 @@ export function NotificationPopupHost() {
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-md print:hidden">
-      <div className="overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-white shadow-2xl">
-        <div className="bg-[#1D4ED8] px-5 py-4 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">
-            Analise concluida
-          </p>
-          <h3 className="mt-1 text-lg font-semibold">{activePopup.title}</h3>
+    <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-sm print:hidden">
+      <div className="overflow-hidden rounded-2xl border border-[#1E3A8A]/30 bg-white shadow-2xl">
+        <div className="flex items-start gap-3 p-4">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF]">
+            <BellRing className="h-4 w-4 text-[#1D4ED8]" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
+              Análise concluída
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-[#0B0F1A]">
+              Relatório AI Lab pronto
+            </p>
+            <p className="mt-1 text-xs leading-5 text-[#64748B]">
+              A análise completa do edital está disponível para consulta.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-label="Fechar"
+            className="shrink-0 rounded-lg p-1 text-[#94A3B8] hover:bg-[#F1F5F9] hover:text-[#334155]"
+            onClick={() => dismissReadyPopupBatch(activePopup.id)}
+          >
+            ×
+          </button>
         </div>
 
-        <div className="space-y-4 p-5">
-          <div className="rounded-xl border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E3A8A]">
-            <div className="flex items-start gap-2">
-              <BellRing className="mt-0.5 h-4 w-4 shrink-0" />
-              <p>{activePopup.message}</p>
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => dismissReadyPopupBatch(activePopup.id)}
-            >
-              Agora nao
-            </Button>
-            <Button type="button" onClick={() => void handleOpen(activePopup)} disabled={isOpening}>
-              {isOpening ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Ver relatório
-            </Button>
-          </div>
+        <div className="flex gap-2 border-t border-[#F1F5F9] px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={() => dismissReadyPopupBatch(activePopup.id)}
+          >
+            Agora não
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="flex-1"
+            onClick={() => void handleOpen(activePopup)}
+            disabled={isOpening}
+          >
+            {isOpening ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+            Ver relatório
+          </Button>
         </div>
       </div>
     </div>
