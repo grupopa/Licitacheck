@@ -49,6 +49,12 @@ export function SiteFooter() {
           >
             Política de privacidade
           </Link>
+          <Link
+            href={"/politica-de-cookies" as Route}
+            className="transition-colors hover:text-[#93C5FD]"
+          >
+            Política de cookies
+          </Link>
           <Link href={"/contato" as Route} className="transition-colors hover:text-[#93C5FD]">
             Contato
           </Link>

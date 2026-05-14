@@ -54,11 +54,12 @@ export default async function PrivacyPolicyPage() {
       title="Política de Privacidade"
       version={serverEnv.LGPD_PRIVACY_POLICY_VERSION}
     >
-      <LegalSection title="1. Quem é o LicitaCheck">
+      <LegalSection title="1. Controlador dos dados">
         <p>
-          O LicitaCheck é uma plataforma SaaS B2G voltada à busca, análise, organização e
-          acompanhamento de oportunidades de licitação. A plataforma auxilia empresas na triagem
-          de editais, exigências de habilitação, riscos operacionais, relatórios e propostas.
+          O controlador responsável pelo tratamento dos seus dados pessoais é a{" "}
+          <strong>ALTATERRA ENGENHARIA &amp; TECNOLOGIA</strong>, CNPJ 66.437.101/0001-32,
+          operadora da plataforma LicitaCheck — serviço SaaS B2G voltado à busca, análise,
+          organização e acompanhamento de oportunidades de licitação pública.
         </p>
       </LegalSection>
 
@@ -66,88 +67,309 @@ export default async function PrivacyPolicyPage() {
         <p>Podemos coletar e tratar os seguintes dados, conforme o uso da plataforma:</p>
         <LegalList
           items={[
-            "Dados de cadastro, como nome, e-mail, empresa, telefone e CNPJ quando informado.",
-            "Dados de autenticação, sessão, preferências da conta e registros de segurança.",
-            "Dados de uso da plataforma, como páginas acessadas, ações executadas, datas, logs técnicos e interações com funcionalidades.",
-            "Dados de editais, análises, relatórios, propostas, documentos e arquivos enviados pelo usuário.",
-            "Dados necessários para suporte, atendimento comercial, cobrança e comunicações transacionais."
+            "Dados de cadastro: nome completo, e-mail, empresa, telefone e CNPJ quando informado.",
+            "Dados de autenticação: hash de senha, tokens de sessão (armazenados como hash), endereço IP e user-agent do dispositivo.",
+            "Dados de perfil empresarial: CNPJ, CNAE, UF, município, preferências de modalidade e palavras-chave de interesse.",
+            "Dados de proposta comercial: razão social, endereço, representante legal, CPF/RG do representante e dados bancários para emissão de propostas — fornecidos voluntariamente pelo usuário.",
+            "Dados de uso da plataforma: páginas acessadas, ações executadas, datas, logs técnicos e interações com funcionalidades.",
+            "Documentos e arquivos enviados: editais, certidões, atestados, documentos de habilitação e outros arquivos carregados pelo usuário para análise.",
+            "Dados de comunicação: conteúdo de e-mails transacionais, solicitações de suporte e registros de atendimento.",
+            "Dados financeiros de cobrança: e-mail de cobrança, CNPJ/CPF para emissão de nota fiscal, quando aplicável."
           ]}
         />
       </LegalSection>
 
-      <LegalSection title="3. Finalidades do tratamento">
-        <p>Os dados são tratados para:</p>
-        <LegalList
-          items={[
-            "Criar, autenticar e proteger contas de usuários.",
-            "Prestar os serviços contratados, incluindo análise de editais, relatórios, radar de oportunidades e organização de Minhas Licitações.",
-            "Processar documentos enviados, extrair informações e apresentar resultados operacionais ao usuário.",
-            "Enviar comunicações necessárias sobre conta, segurança, suporte, cobrança, alertas e uso da plataforma.",
-            "Cumprir obrigações legais, regulatórias, contratuais e de auditoria.",
-            "Melhorar a estabilidade, segurança, desempenho e usabilidade da plataforma."
-          ]}
-        />
-      </LegalSection>
-
-      <LegalSection title="4. Bases legais da LGPD">
+      <LegalSection title="3. Finalidades do tratamento e bases legais">
         <p>
-          O tratamento pode se apoiar, conforme o caso, em execução de contrato, procedimentos
-          preliminares relacionados a contrato, cumprimento de obrigação legal ou regulatória,
-          exercício regular de direitos, legítimo interesse e consentimento para finalidades
-          opcionais, como preferências de comunicação ou recursos de melhoria quando aplicáveis.
+          Cada tratamento é fundamentado em base legal específica, conforme o art. 7º da LGPD:
         </p>
+        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+          <table className="min-w-full text-sm">
+            <thead className="bg-[#F8FAFC]">
+              <tr>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Base legal (LGPD)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Criar, autenticar e proteger contas de usuários</td>
+                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Prestar os serviços contratados (radar, análise, relatórios, kanban)</td>
+                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Processar documentos e arquivos enviados</td>
+                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Comunicações transacionais (conta, segurança, cobrança)</td>
+                <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Cumprir obrigações legais, fiscais e regulatórias</td>
+                <td className="px-4 py-2 text-[#475569]">Obrigação legal ou regulatória (art. 7º, II)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Registros de auditoria e segurança da informação</td>
+                <td className="px-4 py-2 text-[#475569]">Legítimo interesse (art. 7º, IX) e obrigação legal</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Envio de comunicações de marketing e conteúdo</td>
+                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Personalização do radar com CNPJ/CNAE</td>
+                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Analytics de uso da plataforma (PostHog)</td>
+                <td className="px-4 py-2 text-[#475569]">Consentimento (art. 7º, I) — opcional, revogável</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </LegalSection>
+
+      <LegalSection title="4. Prazo de retenção dos dados">
+        <p>
+          Mantemos os dados pessoais pelo tempo necessário às finalidades declaradas ou conforme
+          exigido por lei:
+        </p>
+        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+          <table className="min-w-full text-sm">
+            <thead className="bg-[#F8FAFC]">
+              <tr>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Categoria de dado</th>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Prazo de retenção</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Dados de conta ativa</td>
+                <td className="px-4 py-2 text-[#475569]">Enquanto a conta estiver ativa</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Sessões de autenticação</td>
+                <td className="px-4 py-2 text-[#475569]">30 dias ou até logout/expiração</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Tokens de verificação de e-mail</td>
+                <td className="px-4 py-2 text-[#475569]">24 horas</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Tokens de redefinição de senha</td>
+                <td className="px-4 py-2 text-[#475569]">1 hora</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Documentos enviados pelo usuário</td>
+                <td className="px-4 py-2 text-[#475569]">Enquanto a análise/conta estiver ativa; excluídos com a conta</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Registros de consentimento</td>
+                <td className="px-4 py-2 text-[#475569]">Enquanto necessário para comprovação legal (mínimo 5 anos)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Solicitações de titulares (DSR)</td>
+                <td className="px-4 py-2 text-[#475569]">730 dias após encerramento da solicitação</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Logs de auditoria administrativa</td>
+                <td className="px-4 py-2 text-[#475569]">1 ano</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Dados após exclusão de conta</td>
+                <td className="px-4 py-2 text-[#475569]">Excluídos em até 30 dias, salvo obrigação legal</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </LegalSection>
 
       <LegalSection title="5. Cookies e tecnologias semelhantes">
         <p>
           Utilizamos cookies essenciais para autenticação, segurança, preservação de sessão e
-          funcionamento da plataforma. Cookies não essenciais, de melhoria ou analytics, quando
-          adotados, serão usados apenas conforme a escolha registrada pelo usuário no banner de
-          consentimento.
+          funcionamento da plataforma. Cookies não essenciais — como os de análise (PostHog) e
+          de funcionalidade — são utilizados apenas com a escolha registrada pelo usuário no
+          banner de consentimento. Veja nossa{" "}
+          <a className="font-semibold text-[#1D4ED8]" href="/politica-de-cookies">
+            Política de Cookies
+          </a>{" "}
+          para lista completa e detalhes de cada categoria.
         </p>
       </LegalSection>
 
-      <LegalSection title="6. Compartilhamento com provedores necessários">
+      <LegalSection title="6. Compartilhamento com terceiros">
         <p>
-          Podemos compartilhar dados com provedores que viabilizam a operação do serviço, sempre
-          na medida necessária e com controles adequados. Isso inclui hospedagem, banco de dados,
-          armazenamento, processamento de documentos, e-mail transacional, meios de pagamento,
-          monitoramento técnico, analytics se existir e serviços de suporte.
+          Compartilhamos dados com operadores e subprocessadores que viabilizam o serviço, sempre
+          na medida mínima necessária e com controles contratuais adequados:
         </p>
-        <p>
-          Quando o envio de e-mails ocorrer por Brevo, SMTP ou provedor equivalente, os dados
-          mínimos necessários para entrega da mensagem poderão ser tratados por esses operadores.
+        <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
+          <table className="min-w-full text-sm">
+            <thead className="bg-[#F8FAFC]">
+              <tr>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Terceiro</th>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Dados compartilhados</th>
+                <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">País</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F1F5F9]">
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Railway (hospedagem)</td>
+                <td className="px-4 py-2 text-[#475569]">Infraestrutura e banco de dados</td>
+                <td className="px-4 py-2 text-[#475569]">Todos os dados em repouso</td>
+                <td className="px-4 py-2 text-[#475569]">EUA</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Brevo (e-mail transacional)</td>
+                <td className="px-4 py-2 text-[#475569]">Envio de e-mails de conta e notificações</td>
+                <td className="px-4 py-2 text-[#475569]">E-mail de destino, assunto, corpo</td>
+                <td className="px-4 py-2 text-[#475569]">França / UE</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">PostHog (analytics)</td>
+                <td className="px-4 py-2 text-[#475569]">Análise de uso da plataforma</td>
+                <td className="px-4 py-2 text-[#475569]">Eventos de uso, páginas acessadas (sem dados pessoais identificáveis para visitantes)</td>
+                <td className="px-4 py-2 text-[#475569]">EUA / EU (opcional)</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Asaas / Stripe (pagamentos)</td>
+                <td className="px-4 py-2 text-[#475569]">Processamento de cobranças e assinaturas</td>
+                <td className="px-4 py-2 text-[#475569]">E-mail de cobrança, CNPJ, valor</td>
+                <td className="px-4 py-2 text-[#475569]">Brasil / EUA</td>
+              </tr>
+              <tr>
+                <td className="px-4 py-2 text-[#475569]">Provedores de IA (OpenAI, Gemini, Groq)</td>
+                <td className="px-4 py-2 text-[#475569]">Processamento de textos de editais para análise</td>
+                <td className="px-4 py-2 text-[#475569]">Textos extraídos de documentos (sem dados pessoais quando possível)</td>
+                <td className="px-4 py-2 text-[#475569]">EUA</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3">
+          Não vendemos, alugamos ou cedemos dados pessoais para terceiros para fins de marketing
+          ou publicidade. Não utilizamos Meta Pixel, Google Ads ou redes de publicidade.
         </p>
       </LegalSection>
 
-      <LegalSection title="7. Segurança da informação">
+      <LegalSection title="7. Transferência internacional de dados">
+        <p>
+          Alguns de nossos fornecedores (Railway, PostHog, provedores de IA) estão localizados
+          nos Estados Unidos ou na União Europeia. Ao utilizar o LicitaCheck, você está ciente de
+          que seus dados podem ser transferidos internacionalmente. Adotamos as seguintes
+          salvaguardas (art. 33, LGPD):
+        </p>
+        <LegalList
+          items={[
+            "Uso de provedores que adotam cláusulas contratuais padrão reconhecidas internacionalmente.",
+            "Preferência por fornecedores com certificações de segurança reconhecidas (SOC 2, ISO 27001 ou equivalente).",
+            "Contratos que impõem obrigações de confidencialidade e segurança equivalentes às exigidas pela LGPD."
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection title="8. Segurança da informação">
         <p>
           Adotamos medidas técnicas e organizacionais para proteger os dados contra acesso não
-          autorizado, perda, uso indevido, alteração indevida e indisponibilidade. Essas medidas
-          incluem controles de acesso, registros de auditoria, proteção de sessão, validações de
-          origem em APIs sensíveis e práticas de segurança compatíveis com a natureza do serviço.
+          autorizado, perda, alteração e indisponibilidade:
+        </p>
+        <LegalList
+          items={[
+            "Senhas armazenadas com hash seguro (bcrypt) — nunca em texto claro.",
+            "Cookies de sessão com atributos HttpOnly, Secure e SameSite=Strict.",
+            "Transmissão por HTTPS com HSTS (max-age=31536000; includeSubDomains; preload) em produção.",
+            "Headers de segurança: CSP com nonce, X-Frame-Options: DENY, X-Content-Type-Options: nosniff, CORP, COOP.",
+            "Controle de acesso por papel (admin / usuário), com autenticação multifator disponível via OAuth.",
+            "Logs de auditoria para ações administrativas críticas.",
+            "Redação automática de dados sensíveis (senha, token, e-mail, CPF, CNPJ) em todos os logs do sistema.",
+            "Validação de origem em todas as requisições de mutação (proteção CSRF).",
+            "Rate limiting em endpoints de autenticação e formulários.",
+            "Upload com validação de tipo MIME, extensão e tamanho máximo.",
+            "Revisão periódica de dependências e vulnerabilidades conhecidas."
+          ]}
+        />
+      </LegalSection>
+
+      <LegalSection title="9. Direitos dos titulares">
+        <p>
+          Você tem os seguintes direitos previstos na LGPD, exercíveis pelo Centro de Privacidade
+          da sua conta (<strong>Configurações → Privacidade</strong>) ou pelo e-mail abaixo:
+        </p>
+        <LegalList
+          items={[
+            "Confirmação de tratamento: saber se tratamos seus dados.",
+            "Acesso: obter cópia dos dados que mantemos sobre você.",
+            "Correção: corrigir dados incompletos, inexatos ou desatualizados.",
+            "Exclusão: solicitar eliminação dos dados tratados com base em consentimento.",
+            "Portabilidade: receber seus dados em formato estruturado.",
+            "Revogação de consentimento: retirar consentimento para finalidades opcionais.",
+            "Oposição ao tratamento: opor-se a tratamentos com base em legítimo interesse.",
+            "Informação sobre compartilhamento: saber com quais terceiros seus dados são compartilhados.",
+            "Revisão de decisões automatizadas: solicitar revisão de decisões tomadas por processamento automatizado."
+          ]}
+        />
+        <p>
+          O prazo de resposta é de até <strong>15 dias corridos</strong> a partir do recebimento
+          da solicitação, conforme art. 18 da LGPD. Solicitações são registradas e acompanhadas
+          no painel administrativo.
         </p>
       </LegalSection>
 
-      <LegalSection title="8. Direitos dos titulares">
+      <LegalSection title="10. Incidentes de segurança">
         <p>
-          Nos termos da LGPD, o titular pode solicitar confirmação de tratamento, acesso, correção,
-          anonimização, bloqueio, eliminação, portabilidade, informações sobre compartilhamento,
-          revisão de decisões quando aplicável e revogação de consentimento. Solicitações podem
-          ser feitas pelo canal de contato abaixo.
+          Em caso de incidente de segurança que possa acarretar risco ou dano relevante aos
+          titulares, adotaremos as seguintes medidas:
         </p>
-      </LegalSection>
-
-      <LegalSection title="9. Encarregado pelo tratamento de dados">
+        <LegalList
+          items={[
+            "Contenção imediata do incidente e avaliação do impacto.",
+            "Notificação à ANPD em prazo razoável, conforme art. 48 da LGPD (preferencialmente em até 72 horas após a descoberta).",
+            "Comunicação aos titulares afetados quando o incidente puder lhes causar risco ou dano relevante.",
+            "Registro interno do incidente, medidas adotadas e resultados."
+          ]}
+        />
         <p>
-          Encarregado/DPO temporário: Responsável pelo Tratamento de Dados — LicitaCheck.
-        </p>
-        <p>
-          E-mail de contato:{" "}
+          Para comunicar suspeita de incidente ou vulnerabilidade, entre em contato com:{" "}
           <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Encarregado pelo tratamento de dados (DPO)">
+        <p>
+          O Encarregado pelo Tratamento de Dados (Data Protection Officer — DPO) é o ponto de
+          contato para questões relacionadas à privacidade, exercício de direitos e comunicações
+          com a Autoridade Nacional de Proteção de Dados (ANPD).
+        </p>
+        <p>
+          <strong>Responsável pelo Tratamento de Dados — LicitaCheck / ALTATERRA ENGENHARIA &amp; TECNOLOGIA</strong>
+        </p>
+        <p>
+          E-mail:{" "}
+          <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
+            {publicContactEmail}
+          </a>
+        </p>
+        <p>
+          Canal de solicitações LGPD:{" "}
+          <a className="font-semibold text-[#1D4ED8]" href="/account/privacy">
+            Centro de Privacidade (usuários autenticados)
+          </a>
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Atualizações desta política">
+        <p>
+          Esta Política de Privacidade pode ser atualizada periodicamente para refletir mudanças
+          no serviço, na legislação ou nas nossas práticas. Alterações relevantes serão
+          comunicadas por e-mail ou por aviso no sistema com antecedência razoável. A versão
+          vigente é sempre identificada pela data no rodapé deste documento.
         </p>
       </LegalSection>
     </LegalDocumentPage>

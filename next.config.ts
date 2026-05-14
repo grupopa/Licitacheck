@@ -70,6 +70,16 @@ const nextConfig: NextConfig = {
           }
         ]
       },
+      // Prevent search engines from indexing API endpoints.
+      {
+        source: "/api/:path*",
+        headers: [
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow"
+          }
+        ]
+      },
       // Short-lived cache for API routes that are safe to cache at the CDN edge.
       // Individual routes can override with their own Cache-Control headers.
       {
