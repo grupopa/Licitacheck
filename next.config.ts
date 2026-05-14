@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
       },
       // Security headers applied to all routes.
       // CSP is intentionally excluded here — it is set per-request with a
-      // unique nonce by middleware.ts, which also applies the remaining headers.
+      // unique nonce by proxy.ts, which also applies the remaining headers.
       // This entry acts as a static fallback for routes that bypass the middleware
       // (e.g. _next/static assets matched by the exclusion pattern).
       {
