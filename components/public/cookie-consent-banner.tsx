@@ -9,6 +9,12 @@ import type { Route } from "next";
 const STORAGE_KEY = "licitacheck:cookie-consent:v2";
 const CHANGE_EVENT = "licitacheck-cookie-consent-change";
 
+// Memoiza o último snapshot para garantir referência estável.
+// useSyncExternalStore usa Object.is para comparar snapshots — retornar
+// um novo objeto a cada chamada causaria re-renders infinitos.
+let _lastRaw: string | null = null;
+let _lastSnapshot: CookiePreferences | null = null;
+
 export type CookieCategory = "essential" | "analytics" | "marketing" | "functional";
 
 export interface CookiePreferences {
@@ -36,11 +42,24 @@ function loadPreferences(): CookiePreferences | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
+    if (!raw) {
+      _lastRaw = null;
+      _lastSnapshot = null;
+      return null;
+    }
+    // Return same reference when content unchanged — required for useSyncExternalStore stability.
+    // JSON.parse always creates a new object, so without this cache every snapshot comparison
+    // via Object.is would return false, causing infinite re-renders and a crash.
+    if (raw === _lastRaw) return _lastSnapshot;
     const parsed = JSON.parse(raw) as CookiePreferences;
-    // Valida estrutura mínima
-    if (typeof parsed.decidedAt !== "string" || !parsed.decidedAt) return null;
-    return parsed;
+    if (typeof parsed.decidedAt !== "string" || !parsed.decidedAt) {
+      _lastRaw = null;
+      _lastSnapshot = null;
+      return null;
+    }
+    _lastRaw = raw;
+    _lastSnapshot = parsed;
+    return _lastSnapshot;
   } catch {
     return null;
   }

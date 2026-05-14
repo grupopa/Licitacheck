@@ -789,7 +789,7 @@ export function RadarOpportunityDetailPage() {
                 : "Enviando edital para análise"
           }
           subtitle={importExperience.title}
-          steps={detailImportSteps.map((step) => step.label)}
+          steps={[]}
           activeStep={resolveDetailImportStepIndex(importExperience.stage)}
           status={
             importExperience.stage === "error"
