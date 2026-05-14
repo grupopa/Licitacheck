@@ -1,7 +1,10 @@
+import { randomBytes } from "node:crypto";
+
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 import {
+  buildContentSecurityPolicy,
   getSecurityHeaders,
   hasTrustedRequestOrigin,
   isMutationMethod
@@ -24,12 +27,17 @@ const PUBLIC_SITE_PATHS = new Set([
   "/politica-de-privacidade"
 ]);
 
-function applySecurityHeaders(response: NextResponse) {
-  const headers = getSecurityHeaders(process.env.NODE_ENV === "production");
+function applySecurityHeaders(response: NextResponse, nonce?: string) {
+  const isProduction = process.env.NODE_ENV === "production";
+  const headers = getSecurityHeaders(isProduction);
 
   headers.forEach((value, key) => {
     response.headers.set(key, value);
   });
+
+  if (nonce) {
+    response.headers.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction, nonce));
+  }
 
   return response;
 }
@@ -218,6 +226,10 @@ export function proxy(request: NextRequest) {
   const search = request.nextUrl.search;
   const requestHostname = getRequestHostname(request);
 
+  const nonce = randomBytes(16).toString("base64");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+
   if (
     requestHostname &&
     (request.method === "GET" || request.method === "HEAD") &&
@@ -235,31 +247,36 @@ export function proxy(request: NextRequest) {
     if (!adminSharesLocalAppHost && (requestHostname === adminHostname || isAdminHostname(requestHostname))) {
       if (!isAllowedAdminPortalPath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, "/admin-login", ""))
+          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, "/admin-login", "")),
+          nonce
         );
       }
     } else if (!publicAndAppAreSameHost && requestHostname === appHostname) {
       if (pathname === "/") {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, "/dashboard", ""))
+          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, "/dashboard", "")),
+          nonce
         );
       }
 
       if (isPublicSitePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(PUBLIC_SITE_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(PUBLIC_SITE_BASE, pathname, search)),
+          nonce
         );
       }
     } else if (!publicAndAppAreSameHost && requestHostname === publicHostname) {
       if (isAdminRoutePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(ADMIN_PORTAL_BASE, pathname, search)),
+          nonce
         );
       }
 
       if (!isPublicSitePath(pathname)) {
         return applySecurityHeaders(
-          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, pathname, search))
+          NextResponse.redirect(buildHostRedirectUrl(APP_AUTH_BASE, pathname, search)),
+          nonce
         );
       }
     }
@@ -296,12 +313,16 @@ export function proxy(request: NextRequest) {
             error: "Origem da requisição não autorizada."
           },
           { status: 403 }
-        )
+        ),
+        nonce
       );
     }
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  return applySecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    nonce
+  );
 }
 
 export const config = {
