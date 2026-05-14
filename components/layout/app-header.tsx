@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
@@ -45,7 +44,7 @@ export function AppHeader({
   });
 
   return (
-    <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/95 backdrop-blur-sm print:hidden dark:border-border dark:bg-card/95">
+    <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm print:hidden">
       <div
         className={cn(
           "flex min-h-[64px] items-center gap-3 px-4 lg:px-6",
@@ -59,7 +58,7 @@ export function AppHeader({
             type="button"
             size="icon"
             variant="ghost"
-            className="shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] lg:hidden"
+            className="shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
             onClick={onToggleMobileMenu}
             title={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
           >
@@ -71,7 +70,7 @@ export function AppHeader({
             type="button"
             size="icon"
             variant="ghost"
-            className="hidden shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] lg:inline-flex"
+            className="hidden shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground lg:inline-flex"
             onClick={onToggleSidebar}
             title={sidebarCollapsed ? "Mostrar menu lateral" : "Ocultar menu lateral"}
           >
@@ -85,11 +84,11 @@ export function AppHeader({
           {hasPageHeading && (
             <div className="min-w-0">
               {pageEyebrow && (
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#64748B]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   {pageEyebrow}
                 </p>
               )}
-              <h1 className="truncate text-lg font-semibold text-[#0A2540] dark:text-foreground">
+              <h1 className="truncate text-lg font-semibold text-foreground">
                 {pageTitle ?? "Workspace"}
               </h1>
             </div>
@@ -99,7 +98,7 @@ export function AppHeader({
         {/* Right: date, notifications, avatar */}
         <div className="flex shrink-0 items-center gap-2">
           {/* Date */}
-          <div className="hidden items-center gap-2 rounded-lg border border-[#E5E7EB] bg-[#F6F9FC] px-3 py-1.5 text-sm text-[#64748B] sm:flex dark:border-border dark:bg-muted">
+          <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted px-3 py-1.5 text-sm text-muted-foreground sm:flex">
             <span className="capitalize">{today}</span>
           </div>
 
@@ -108,7 +107,7 @@ export function AppHeader({
             type="button"
             size="icon"
             variant="ghost"
-            className="hidden shrink-0 text-[#64748B] hover:bg-[#F6F9FC] hover:text-[#0A2540] sm:inline-flex dark:hover:bg-muted dark:hover:text-foreground"
+            className="hidden shrink-0 text-muted-foreground hover:bg-muted hover:text-foreground sm:inline-flex"
             onClick={onToggleTheme}
             title={theme === "dark" ? "Mudar para tema claro" : "Mudar para tema escuro"}
           >

@@ -33,6 +33,7 @@ type NavItem = {
   icon: typeof LayoutDashboard;
   match?: (pathname: string) => boolean;
   shortcut?: string;
+  clearOnNav?: string;
 };
 
 export const AppSidebar = memo(function AppSidebar({
@@ -103,7 +104,8 @@ export const AppSidebar = memo(function AppSidebar({
         label: "Radar de Oportunidades",
         icon: Compass,
         shortcut: "G R",
-        match: (value: string) => value === "/radar" || value.startsWith("/radar/")
+        match: (value: string) => value === "/radar" || value.startsWith("/radar/"),
+        clearOnNav: "lck:radar:clear-on-mount"
       },
       {
         href: "/opportunities",
@@ -227,12 +229,12 @@ export const AppSidebar = memo(function AppSidebar({
           onClick={onCloseMobile}
         >
           {desktopCollapsed ? (
-            <LicitacheckMark className="h-10 w-10" />
+            <LicitacheckMark className="h-11 w-11" />
           ) : (
             <LicitacheckLogo
               tone="light"
-              markClassName="h-10 w-10"
-              wordmarkClassName="text-base"
+              markClassName="h-11 w-11"
+              wordmarkClassName="text-[1.25rem]"
             />
           )}
         </Link>
@@ -252,7 +254,7 @@ export const AppSidebar = memo(function AppSidebar({
       {/* Nav */}
       <div
         className={cn(
-          "flex-1 overflow-y-auto py-4",
+          "sidebar-scroll flex-1 overflow-y-auto py-4",
           desktopCollapsed ? "px-2" : "px-3"
         )}
       >
@@ -395,11 +397,18 @@ function SidebarLink({
     ? item.match(pathname)
     : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
+  function handleClick() {
+    if (item.clearOnNav) {
+      try { window.sessionStorage.setItem(item.clearOnNav, "1"); } catch {}
+    }
+    onClick?.();
+  }
+
   return (
     <Link
       href={item.href as Route}
       title={collapsed ? item.label : undefined}
-      onClick={onClick}
+      onClick={handleClick}
       className={cn(
         "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",

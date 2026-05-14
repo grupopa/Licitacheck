@@ -520,12 +520,27 @@ export function RadarOpportunitiesPanel() {
         setViewMode(rawViewMode);
       }
 
+      // Restore search state only within the same browser session (not on new open/close)
+      // and only when this isn't a fresh menu navigation (sidebar clear-flag).
+      const RADAR_CLEAR_FLAG = "lck:radar:clear-on-mount";
+      const RADAR_SESSION_FLAG = "lck:radar:session-init";
+      const isFreshMenuNav = window.sessionStorage.getItem(RADAR_CLEAR_FLAG) === "1";
+      const isNewBrowserSession = !window.sessionStorage.getItem(RADAR_SESSION_FLAG);
+
+      if (isFreshMenuNav) {
+        window.sessionStorage.removeItem(RADAR_CLEAR_FLAG);
+      }
+      // Mark this session as initialized so back-navigation within the same session restores state
+      window.sessionStorage.setItem(RADAR_SESSION_FLAG, "1");
+
+      const shouldRestoreSearch = !isFreshMenuNav && !isNewBrowserSession;
+
       const rawSearchState = window.localStorage.getItem(SEARCH_STATE_STORAGE_KEY);
       const storedSearchState = rawSearchState
         ? normalizeStoredRadarSearchState(JSON.parse(rawSearchState))
         : null;
 
-      if (storedSearchState) {
+      if (storedSearchState && shouldRestoreSearch) {
         setRestoredSearchState(storedSearchState);
         setFilterMode(storedSearchState.filterMode);
         setQuery(storedSearchState.query);
