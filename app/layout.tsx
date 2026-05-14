@@ -5,7 +5,7 @@ import { headers } from "next/headers";
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
-import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
+import { CookieConsentBanner, CookiePreferencesRevoke } from "@/components/public/cookie-consent-banner";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/constants";
 import { SITE_DESCRIPTION, SITE_OG_IMAGE_PATH, SITE_URL } from "@/lib/site-metadata";
@@ -69,6 +69,7 @@ export default async function RootLayout({
         <PostHogProvider nonce={nonce}>
           <AppShell>{children}</AppShell>
           <CookieConsentBanner />
+          <CookiePreferencesRevoke />
           <Toaster richColors position="bottom-right" />
         </PostHogProvider>
       </body>

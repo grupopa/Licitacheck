@@ -21,7 +21,30 @@ function isSensitiveKey(key: string) {
     normalized === "access_key" ||
     normalized === "privatekey" ||
     normalized === "private_key" ||
-    normalized === "secret"
+    normalized === "secret" ||
+    // PII fields — LGPD: never log personal data in plain text
+    normalized === "email" ||
+    normalized === "billingemail" ||
+    normalized === "billing_email" ||
+    normalized === "phone" ||
+    normalized === "phonenumber" ||
+    normalized === "phone_number" ||
+    normalized === "cpf" ||
+    normalized === "cnpj" ||
+    normalized === "billingdocument" ||
+    normalized === "billing_document" ||
+    normalized === "name" ||
+    normalized === "fullname" ||
+    normalized === "full_name" ||
+    normalized === "address" ||
+    normalized === "billingaddress" ||
+    normalized === "billing_address" ||
+    normalized === "subjectemail" ||
+    normalized === "subject_email" ||
+    normalized === "ipaddress" ||
+    normalized === "ip_address" ||
+    normalized === "useragent" ||
+    normalized === "user_agent"
   ) {
     return true;
   }
