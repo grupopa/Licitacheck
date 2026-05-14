@@ -371,22 +371,32 @@ export function RadarOpportunitiesPanel() {
       [renderedCount, query, renderItems]
     )
   );
-  const quickPresetCounts = useMemo(
-    () => ({
+  const quickPresetCounts = useMemo(() => {
+    const counts = {
       all: visibleItems.length,
-      open: visibleItems.filter((item) => matchQuickPreset(item, "open")).length,
-      critical: visibleItems.filter((item) => matchQuickPreset(item, "critical")).length,
-      high_value: visibleItems.filter((item) => matchQuickPreset(item, "high_value")).length,
-      without_value: visibleItems.filter((item) => matchQuickPreset(item, "without_value")).length,
-      prioritize_ai: visibleItems.filter((item) => matchQuickPreset(item, "prioritize_ai", quickScoreProfile)).length,
-      analyze_ai: visibleItems.filter((item) => matchQuickPreset(item, "analyze_ai", quickScoreProfile)).length,
-      risk_ai: visibleItems.filter((item) => matchQuickPreset(item, "risk_ai", quickScoreProfile)).length,
-      monitor_ai: visibleItems.filter((item) => matchQuickPreset(item, "monitor_ai", quickScoreProfile)).length,
-      high_confidence_ai: visibleItems.filter((item) => matchQuickPreset(item, "high_confidence_ai", quickScoreProfile))
-        .length
-    }),
-    [quickScoreProfile, visibleItems]
-  );
+      open: 0,
+      critical: 0,
+      high_value: 0,
+      without_value: 0,
+      prioritize_ai: 0,
+      analyze_ai: 0,
+      risk_ai: 0,
+      monitor_ai: 0,
+      high_confidence_ai: 0
+    };
+    for (const item of visibleItems) {
+      if (matchQuickPreset(item, "open")) counts.open++;
+      if (matchQuickPreset(item, "critical")) counts.critical++;
+      if (matchQuickPreset(item, "high_value")) counts.high_value++;
+      if (matchQuickPreset(item, "without_value")) counts.without_value++;
+      if (matchQuickPreset(item, "prioritize_ai", quickScoreProfile)) counts.prioritize_ai++;
+      if (matchQuickPreset(item, "analyze_ai", quickScoreProfile)) counts.analyze_ai++;
+      if (matchQuickPreset(item, "risk_ai", quickScoreProfile)) counts.risk_ai++;
+      if (matchQuickPreset(item, "monitor_ai", quickScoreProfile)) counts.monitor_ai++;
+      if (matchQuickPreset(item, "high_confidence_ai", quickScoreProfile)) counts.high_confidence_ai++;
+    }
+    return counts;
+  }, [quickScoreProfile, visibleItems]);
   const canPaginateResults =
     resultScope === "all" &&
     filterMode !== "favoritos" &&
@@ -700,8 +710,7 @@ export function RadarOpportunitiesPanel() {
   async function loadUserPreferences() {
     try {
       const result = await fetch("/api/radar/preferences", {
-        method: "GET",
-        cache: "no-store"
+        method: "GET"
       });
 
       if (!result.ok) {

@@ -599,10 +599,14 @@ export async function GET(request: Request) {
       url: request.url
     });
     const persistentRouteCacheKey = `${radarOpportunitiesPersistentCachePrefix}${routeCacheKey}`;
-    const cachedResponse = await getSharedRouteCache({
-      memoryCache: radarOpportunitiesRouteCache,
-      key: routeCacheKey
-    });
+    const [cachedResponse, persistentCachedResponse] = await Promise.all([
+      getSharedRouteCache({
+        memoryCache: radarOpportunitiesRouteCache,
+        key: routeCacheKey
+      }),
+      readPersistentRadarRouteCache(persistentRouteCacheKey)
+    ]);
+    timer.mark("persistent_cache");
     if (cachedResponse) {
       void createRadarSearchLog({
         userId,
@@ -655,8 +659,6 @@ export async function GET(request: Request) {
         }
       });
     }
-    const persistentCachedResponse = await readPersistentRadarRouteCache(persistentRouteCacheKey);
-    timer.mark("persistent_cache");
     if (persistentCachedResponse) {
       void setSharedRouteCache({
         memoryCache: radarOpportunitiesRouteCache,
