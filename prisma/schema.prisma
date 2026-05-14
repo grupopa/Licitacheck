@@ -1049,6 +1049,14 @@ model RadarSyncState {
   createdAt             DateTime  @default(now())
 }
 
+/// Singleton (id = "singleton") — mantém totalRows do RadarOpportunityIndex
+/// sem COUNT(*) a cada verificação de status do índice.
+model RadarIndexMeta {
+  id        String   @id @default("singleton")
+  totalRows Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
 model Analysis {
   id                       String                     @id @default(cuid())
   userId                   String

@@ -213,6 +213,7 @@ export function RadarOpportunitiesPanel() {
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
   const [refineQuery, setRefineQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
   const [showProfileSave, setShowProfileSave] = useState(false);
@@ -587,7 +588,14 @@ export function RadarOpportunitiesPanel() {
       return;
     }
 
-    fetchRadarData();
+    if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
+    filterDebounceRef.current = setTimeout(() => {
+      fetchRadarData();
+    }, 350);
+
+    return () => {
+      if (filterDebounceRef.current) clearTimeout(filterDebounceRef.current);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, filterMode, preferencesLoaded]);
 

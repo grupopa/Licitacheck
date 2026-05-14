@@ -1123,32 +1123,39 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
     });
   }
 
-  await prisma.radarSyncState.upsert({
-    where: {
-      key: radarIndexSyncStateKey
-    },
-    update: {
-      status: syncStatus,
-      message:
-        `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-        ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
-      lastIncrementalSyncAt: completedAt,
-      lastFullSyncAt: fullyCompleted ? completedAt : undefined,
-      lastSuccessAt: hasSuccessfulSync ? completedAt : undefined,
-      lastAttemptAt: startedAt
-    },
-    create: {
-      key: radarIndexSyncStateKey,
-      status: syncStatus,
-      message:
-        `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-        ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
-      lastIncrementalSyncAt: completedAt,
-      lastFullSyncAt: fullyCompleted ? completedAt : null,
-      lastSuccessAt: hasSuccessfulSync ? completedAt : null,
-      lastAttemptAt: startedAt
-    }
-  });
+  // Count once at end of sync to keep RadarIndexMeta fresh — avoids COUNT(*) on every status check.
+  const finalCount = await prisma.radarOpportunityIndex.count();
+  await prisma.$transaction([
+    prisma.radarSyncState.upsert({
+      where: { key: radarIndexSyncStateKey },
+      update: {
+        status: syncStatus,
+        message:
+          `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
+          ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
+        lastIncrementalSyncAt: completedAt,
+        lastFullSyncAt: fullyCompleted ? completedAt : undefined,
+        lastSuccessAt: hasSuccessfulSync ? completedAt : undefined,
+        lastAttemptAt: startedAt
+      },
+      create: {
+        key: radarIndexSyncStateKey,
+        status: syncStatus,
+        message:
+          `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
+          ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
+        lastIncrementalSyncAt: completedAt,
+        lastFullSyncAt: fullyCompleted ? completedAt : null,
+        lastSuccessAt: hasSuccessfulSync ? completedAt : null,
+        lastAttemptAt: startedAt
+      }
+    }),
+    prisma.radarIndexMeta.upsert({
+      where: { id: "singleton" },
+      update: { totalRows: finalCount },
+      create: { id: "singleton", totalRows: finalCount }
+    })
+  ]);
 }
 
 async function searchRadarOpportunitiesFromIndex(
@@ -1519,19 +1526,25 @@ async function getRadarIndexStatusCached(options?: { bypassCache?: boolean }): P
     return lastRadarIndexStatusCache;
   }
 
-  const [totalRows, syncState] = await prisma.$transaction([
-    prisma.radarOpportunityIndex.count(),
+  // Use RadarIndexMeta singleton instead of COUNT(*) — avoids full table scan every 20s.
+  const [meta, syncState] = await prisma.$transaction([
+    prisma.radarIndexMeta.findUnique({ where: { id: "singleton" }, select: { totalRows: true } }),
     prisma.radarSyncState.findUnique({
-      where: {
-        key: radarIndexSyncStateKey
-      },
-      select: {
-        lastSuccessAt: true,
-        lastFullSyncAt: true,
-        lastIncrementalSyncAt: true
-      }
+      where: { key: radarIndexSyncStateKey },
+      select: { lastSuccessAt: true, lastFullSyncAt: true, lastIncrementalSyncAt: true }
     })
   ]);
+  let totalRows = meta?.totalRows ?? 0;
+  // First-time bootstrap: if meta shows 0 but rows exist (sync ran before this code was deployed),
+  // do a one-time COUNT and persist it so subsequent calls are fast.
+  if (totalRows === 0 && !meta) {
+    totalRows = await prisma.radarOpportunityIndex.count();
+    if (totalRows > 0) {
+      void prisma.radarIndexMeta
+        .upsert({ where: { id: "singleton" }, update: { totalRows }, create: { id: "singleton", totalRows } })
+        .catch(() => undefined);
+    }
+  }
 
   const lastSuccessAt =
     syncState?.lastSuccessAt ??
