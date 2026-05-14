@@ -2012,14 +2012,22 @@ function buildImmediateEmail(input: {
 }) {
   const item = input.items[0];
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `LicitaCheck | Oportunidade prioritaria para avaliacao`;
+  const scorePercent = Math.round(Math.max(0, Math.min(1, item.score)) * 100);
+  // Subject options (pick one):
+  // A) `Oportunidade prioritária identificada — ${scorePercent}% de aderência ao seu perfil`
+  // B) `${item.agency}: edital prioritário no seu radar`
+  // C) `Atenção: licitação com ${scorePercent}% de aderência aguarda sua avaliação`
+  // D) `Nova oportunidade prioritária — verifique antes que o prazo feche`
+  // E) `LicitaCheck detectou um edital relevante para você (${scorePercent}% de aderência)`
+  const subject = `Oportunidade prioritária identificada — ${scorePercent}% de aderência ao seu perfil`;
+  const preheader = `Confira os detalhes e decida antes que o prazo feche. Aderência: ${scorePercent}%.`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 12px;color:#0f172a;font-size:22px;font-weight:700;">Oportunidade prioritaria identificada</h1>
+    <h1 style="margin:0 0 14px;color:#0f172a;font-size:20px;font-weight:700;line-height:1.3;">Oportunidade prioritária identificada</h1>
     <p style="margin:0 0 12px;color:#334155;">Olá, ${safeName}.</p>
-    <p style="margin:0 0 16px;color:#334155;">Identificamos um edital com aderencia relevante ao perfil configurado na sua conta.</p>
+    <p style="margin:0 0 18px;color:#334155;">Identificamos um edital com aderência relevante ao perfil configurado na sua conta. Avalie agora — prazos mudam rápido.</p>
     ${renderDigestOpportunityCard(item)}
     ${renderPreferencesFootnote(input.userId, "all")}
-  `);
+  `, preheader);
   const text = [
     "Oportunidade prioritaria identificada",
     "",
@@ -2053,17 +2061,27 @@ function buildDailyDigestEmail(input: {
   items: ScoredOpportunity[];
 }) {
   const safeName = escapeHtml(firstName(input.recipientName));
-  const subject = `LicitaCheck | Lembrete de hoje | ${formatDatePtBr(input.windowKey)}`;
   const summary = summarizeDigestItems(input.items);
+  const topCount = summary.prioritized > 0 ? summary.prioritized : summary.total;
+  // Subject options (pick one):
+  // A) `${topCount} oportunidade${topCount !== 1 ? "s" : ""} no radar hoje — ${formatDatePtBr(input.windowKey)}`
+  // B) `Radar hoje (${formatDatePtBr(input.windowKey)}): ${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""}`
+  // C) `LicitaCheck: confira as licitações com prazo hoje`
+  // D) `Alerta diário — ${summary.total} oportunidade${summary.total !== 1 ? "s" : ""} merecem sua atenção hoje`
+  // E) `Sua agenda de hoje no LicitaCheck — não deixe passar o prazo`
+  const subject = `${topCount} oportunidade${topCount !== 1 ? "s" : ""} no radar hoje — ${formatDatePtBr(input.windowKey)}`;
+  const preheaderParts: string[] = [];
+  if (summary.prioritized > 0) preheaderParts.push(`${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""}`);
+  if (summary.attention > 0) preheaderParts.push(`${summary.attention} em análise`);
+  const preheader = `${preheaderParts.join(" · ")}${preheaderParts.length > 0 ? " — " : ""}Acesse o painel antes do início das sessões.`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:22px;font-weight:700;">Lembrete de oportunidades de hoje</h1>
-    <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
-    <p style="margin:0 0 14px;color:#334155;">Estas sao as oportunidades com data-chave hoje. A ideia e simples: lembrar o que merece sua atencao antes que o dia operacional comece.</p>
-    <p style="margin:0 0 16px;color:#334155;">Priorize as que fizerem sentido, confira documentos e deixe a decisao encaminhada com o minimo de retrabalho.</p>
+    <h1 style="margin:0 0 14px;color:#0f172a;font-size:20px;font-weight:700;line-height:1.3;">Radar de hoje — ${escapeHtml(formatDatePtBr(input.windowKey))}</h1>
+    <p style="margin:0 0 10px;color:#334155;">Olá, ${safeName}.</p>
+    <p style="margin:0 0 18px;color:#334155;">Estas são as oportunidades com data-chave hoje. Priorize as que fazem sentido, confira os documentos críticos e deixe a decisão encaminhada antes do início das sessões.</p>
     ${renderDigestSummaryBox(summary)}
     ${input.items.map((item) => renderDigestOpportunityCard(item)).join("")}
     ${renderPreferencesFootnote(input.userId, "daily")}
-  `);
+  `, preheader);
   const text = [
     "LicitaCheck | Lembrete de oportunidades de hoje",
     "",
@@ -2109,19 +2127,25 @@ function buildWeeklyDigestEmail(input: {
   const safeName = escapeHtml(firstName(input.recipientName));
   const summary = summarizeDigestItems(input.items);
   const agenda = buildWeeklyAgenda(input.items);
-  const subject = `LicitaCheck | Oportunidades da semana | ${formatDatePtBr(input.windowKey)}`;
+  // Subject options (pick one):
+  // A) `Agenda da semana: ${summary.total} licitação${summary.total !== 1 ? "ões" : ""} selecionada${summary.total !== 1 ? "s" : ""} para o seu perfil`
+  // B) `LicitaCheck: ${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""} esta semana — semana de ${formatDatePtBr(input.windowKey)}`
+  // C) `Sua pauta comercial da semana — ${summary.total} editais no radar`
+  // D) `Semana de ${formatDatePtBr(input.windowKey)}: ${summary.total} oportunidade${summary.total !== 1 ? "s" : ""} selecionadas`
+  // E) `Radar semanal: escolha onde agir primeiro (${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""})`
+  const subject = `Agenda da semana: ${summary.total} licitação${summary.total !== 1 ? "ões" : ""} selecionada${summary.total !== 1 ? "s" : ""} para o seu perfil`;
+  const preheader = `Licitações organizadas por dia — escolha onde agir primeiro e antecipe propostas com maior chance de retorno.`;
   const html = buildShellHtml(`
-    <h1 style="margin:0 0 10px;color:#0f172a;font-size:24px;font-weight:700;">Oportunidades da semana</h1>
-    <p style="margin:0 0 8px;color:#334155;">Olá, ${safeName}.</p>
-    <p style="margin:0 0 12px;color:#334155;">Selecionamos as licitacoes mais relevantes que acontecem entre segunda e sexta para voce entrar na semana com foco, prioridade e menos tempo perdido em edital desalinhado.</p>
-    <p style="margin:0 0 16px;color:#334155;">Use este mapa como uma pauta comercial: escolha onde agir primeiro, valide os documentos criticos e antecipe propostas com melhor chance de retorno.</p>
-    <p style="margin:0 0 18px;">
-      <a href="${escapeHtml(buildAgendaAddManyUrl(input.items))}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:11px 15px;border-radius:6px;">Adicionar todas na agenda</a>
+    <h1 style="margin:0 0 14px;color:#0f172a;font-size:20px;font-weight:700;line-height:1.3;">Agenda da semana — ${escapeHtml(formatDatePtBr(input.windowKey))}</h1>
+    <p style="margin:0 0 10px;color:#334155;">Olá, ${safeName}.</p>
+    <p style="margin:0 0 18px;color:#334155;">Selecionamos as licitações mais relevantes desta semana. Use como pauta comercial: escolha onde agir primeiro, valide os documentos críticos e antecipe propostas com maior chance de retorno.</p>
+    <p style="margin:0 0 20px;">
+      <a href="${escapeHtml(buildAgendaAddManyUrl(input.items))}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:11px 18px;border-radius:6px;">Adicionar todas na agenda</a>
     </p>
     ${renderDigestSummaryBox(summary)}
     ${agenda.map((day) => renderWeeklyAgendaDay(day)).join("")}
     ${renderPreferencesFootnote(input.userId, "weekly")}
-  `);
+  `, preheader);
   const text = [
     `LicitaCheck | Oportunidades da semana (${formatDatePtBr(input.windowKey)})`,
     "",
@@ -2183,11 +2207,17 @@ function buildWeeklyAgenda(items: ScoredOpportunity[]) {
 
 function renderWeeklyAgendaDay(day: ReturnType<typeof buildWeeklyAgenda>[number]) {
   return `
-    <section style="margin:0 0 18px;">
-      <h2 style="margin:0 0 10px;color:#0f172a;font-size:18px;font-weight:800;">${escapeHtml(day.label)}</h2>
-      ${day.items.map((item) => renderDigestOpportunityCard(item)).join("")}
-    </section>
-  `;
+<div style="margin:0 0 28px;">
+  <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px;">
+    <tr>
+      <td style="padding:9px 14px;background:#f8fafc;border-left:4px solid #0f172a;border-radius:0 4px 4px 0;">
+        <span style="font-size:12px;font-weight:800;color:#0f172a;text-transform:uppercase;letter-spacing:0.6px;">${escapeHtml(day.label)}</span>
+        <span style="font-size:11px;color:#94a3b8;margin-left:10px;">${day.items.length} oportunidade${day.items.length !== 1 ? "s" : ""}</span>
+      </td>
+    </tr>
+  </table>
+  ${day.items.map((item) => renderDigestOpportunityCard(item)).join("")}
+</div>`;
 }
 
 function formatWeekdayLabel(weekday: number) {
@@ -2196,7 +2226,7 @@ function formatWeekdayLabel(weekday: number) {
   }
 
   if (weekday === 2) {
-    return "Terca-feira";
+    return "Terça-feira";
   }
 
   if (weekday === 3) {
@@ -2212,58 +2242,167 @@ function formatWeekdayLabel(weekday: number) {
 
 function renderDigestSummaryBox(summary: ReturnType<typeof summarizeDigestItems>) {
   return `
-    <div style="margin:0 0 18px;padding:14px;border:1px solid #d6dee8;border-radius:8px;background:#f8fafc;">
-      <p style="margin:0 0 8px;color:#0f172a;font-size:14px;font-weight:700;">Resumo executivo</p>
-      <p style="margin:0;color:#334155;">Total analisado: ${summary.total} | Prioritarias: ${summary.prioritized} | Recomendadas: ${summary.recommended} | Em analise: ${summary.attention}</p>
-    </div>
-  `;
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#f8fafc;">
+  <tr>
+    <td width="25%" align="center" style="padding:14px 8px;border-right:1px solid #e2e8f0;vertical-align:top;">
+      <div style="font-size:24px;font-weight:800;color:#0f172a;line-height:1;">${summary.total}</div>
+      <div style="font-size:10px;color:#64748b;margin-top:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;">Analisadas</div>
+    </td>
+    <td width="25%" align="center" style="padding:14px 8px;border-right:1px solid #e2e8f0;vertical-align:top;">
+      <div style="font-size:24px;font-weight:800;color:#16a34a;line-height:1;">${summary.prioritized}</div>
+      <div style="font-size:10px;color:#64748b;margin-top:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;">Prioritárias</div>
+    </td>
+    <td width="25%" align="center" style="padding:14px 8px;border-right:1px solid #e2e8f0;vertical-align:top;">
+      <div style="font-size:24px;font-weight:800;color:#0ea5e9;line-height:1;">${summary.recommended}</div>
+      <div style="font-size:10px;color:#64748b;margin-top:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;">Recomendadas</div>
+    </td>
+    <td width="25%" align="center" style="padding:14px 8px;vertical-align:top;">
+      <div style="font-size:24px;font-weight:800;color:#f59e0b;line-height:1;">${summary.attention}</div>
+      <div style="font-size:10px;color:#64748b;margin-top:4px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;">Em análise</div>
+    </td>
+  </tr>
+</table>`;
 }
 
 function renderDigestOpportunityCard(item: ScoredOpportunity) {
   const attention = formatDigestAttentionPoints(item);
+  const scorePercent = Math.round(Math.max(0, Math.min(1, item.score)) * 100);
+  const scoreBarFill = Math.round(scorePercent * 0.76);
+
+  const urgencyColor = item.urgency === "HIGH" ? "#ef4444" : item.urgency === "MEDIUM" ? "#f59e0b" : "#94a3b8";
+  const urgencyLabel = item.urgency === "HIGH" ? "Urgente" : item.urgency === "MEDIUM" ? "Atenção" : "Normal";
+
+  const accentColor = item.decisionAction === "PRIORIZAR" ? "#16a34a" : "#0ea5e9";
+  const decisionLabel = item.decisionAction === "PRIORIZAR" ? "PRIORIZAR" : "ANALISAR";
+
   return `
-    <article style="margin:0 0 14px;padding:16px;border:1px solid #d6dee8;border-radius:8px;background:#ffffff;">
-      <p style="margin:0 0 8px;color:#0f172a;font-size:16px;font-weight:700;">${escapeHtml(item.agency)} — ${escapeHtml(compactOpportunityType(item.modality))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Objeto:</strong> ${escapeHtml(item.summary)}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Valor estimado:</strong> ${escapeHtml(formatEstimatedValue(item.estimatedValue))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Prazo:</strong> ${escapeHtml(formatDigestDeadline(item.deadline))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Aderencia:</strong> ${escapeHtml(formatDigestScore(item.score))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Recomendacao:</strong> ${escapeHtml(formatDigestDecision(item.decisionAction))}</p>
-      <p style="margin:0 0 6px;color:#334155;"><strong>Pontos de atencao:</strong></p>
-      <ul style="margin:0 0 12px 18px;padding:0;color:#334155;">
-        ${attention.map((point) => `<li style="margin:0 0 4px;">${escapeHtml(point)}</li>`).join("")}
-      </ul>
-      <p style="margin:0;">
-        <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:6px;">Abrir analise no painel</a>
-        <a href="${escapeHtml(buildAgendaAddUrl(item.opportunityId))}" style="display:inline-block;margin-left:8px;background:#ffffff;color:#0f172a;text-decoration:none;font-weight:700;padding:9px 13px;border-radius:6px;border:1px solid #cbd5e1;">Adicionar a agenda</a>
-      </p>
-    </article>
-  `;
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 16px;border:1px solid #e2e8f0;border-left:4px solid ${accentColor};border-radius:8px;overflow:hidden;background:#ffffff;">
+  <tr>
+    <td style="padding:13px 16px 10px;border-bottom:1px solid #f1f5f9;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td style="vertical-align:top;">
+            <div style="font-size:13px;font-weight:700;color:#0f172a;line-height:1.3;">${escapeHtml(item.agency)}</div>
+            <div style="font-size:11px;color:#64748b;margin-top:3px;">${escapeHtml(compactOpportunityType(item.modality))} &bull; ${escapeHtml(item.location)}</div>
+          </td>
+          <td align="right" style="vertical-align:top;white-space:nowrap;padding-left:12px;">
+            <span style="display:inline-block;padding:3px 9px;border-radius:12px;font-size:10px;font-weight:700;color:#ffffff;background:${urgencyColor};">${urgencyLabel}</span>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:10px 16px 8px;">
+      <div style="font-size:13px;color:#0f172a;line-height:1.55;">${escapeHtml(truncateText(item.summary, 200))}</div>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:0 16px 12px;">
+      <table width="100%" cellpadding="0" cellspacing="0" border="0">
+        <tr>
+          <td width="34%" style="vertical-align:top;padding-right:8px;">
+            <div style="font-size:10px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Valor estimado</div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:3px;">${escapeHtml(formatEstimatedValue(item.estimatedValue))}</div>
+          </td>
+          <td width="33%" style="vertical-align:top;padding-right:8px;">
+            <div style="font-size:10px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Sessão pública</div>
+            <div style="font-size:12px;font-weight:700;color:#0f172a;margin-top:3px;">${escapeHtml(formatDigestDeadline(item.deadline))}</div>
+          </td>
+          <td width="33%" style="vertical-align:top;">
+            <div style="font-size:10px;color:#94a3b8;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;">Aderência</div>
+            <table cellpadding="0" cellspacing="0" border="0" style="margin-top:5px;background:#e2e8f0;border-radius:3px;width:76px;height:5px;overflow:hidden;">
+              <tr>
+                <td width="${scoreBarFill}" style="background:${accentColor};height:5px;"></td>
+                <td style="background:#e2e8f0;height:5px;"></td>
+              </tr>
+            </table>
+            <div style="font-size:11px;font-weight:700;color:${accentColor};margin-top:3px;">${scorePercent}%</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:0 16px 12px;">
+      <span style="display:inline-block;padding:3px 10px;border-radius:4px;font-size:10px;font-weight:700;color:#ffffff;background:${accentColor};">${decisionLabel}</span>
+      ${attention.map((point) => `<div style="font-size:12px;color:#475569;margin-top:6px;padding-left:10px;border-left:2px solid #e2e8f0;line-height:1.5;">${escapeHtml(point)}</div>`).join("")}
+    </td>
+  </tr>
+  <tr>
+    <td style="padding:10px 16px 14px;border-top:1px solid #f1f5f9;">
+      <a href="${escapeHtml(item.radarUrl)}" style="display:inline-block;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:700;font-size:12px;padding:9px 16px;border-radius:6px;">Ver análise completa</a>
+      <a href="${escapeHtml(buildAgendaAddUrl(item.opportunityId))}" style="display:inline-block;margin-left:8px;background:#ffffff;color:#0f172a;text-decoration:none;font-weight:600;font-size:12px;padding:8px 14px;border-radius:6px;border:1px solid #cbd5e1;">+ Agenda</a>
+    </td>
+  </tr>
+</table>`;
 }
 
-function buildShellHtml(content: string) {
-  return `
-    <div style="font-family:Arial,Helvetica,sans-serif;max-width:760px;margin:0 auto;padding:24px;background:#ffffff;color:#334155;">
-      <div style="margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:18px;font-weight:800;">LicitaCheck</div>
-      ${content}
-      <div style="margin:22px 0 0;padding-top:12px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;line-height:1.6;">
-        <p style="margin:0 0 6px;">Este e-mail foi enviado porque a sua conta possui notificacoes de oportunidades habilitadas.</p>
-        <p style="margin:0;">Para ajustar preferencias de recebimento, acesse <a href="${escapeHtml(buildAccountPreferencesUrl())}" style="color:#0f172a;">${escapeHtml(buildAccountPreferencesUrl())}</a>.</p>
-      </div>
-    </div>
-  `;
+function buildShellHtml(content: string, preheader?: string) {
+  const preheaderHtml = preheader
+    ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;color:#f8fafc;">${escapeHtml(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>`
+    : "";
+  const accountUrl = escapeHtml(buildAccountPreferencesUrl());
+  return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
+</head>
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;">
+${preheaderHtml}
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f1f5f9;">
+  <tr><td align="center" style="padding:24px 16px;">
+    <table width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:10px;overflow:hidden;border:1px solid #e2e8f0;">
+      <tr>
+        <td style="background:#0f172a;padding:18px 28px;">
+          <table width="100%" cellpadding="0" cellspacing="0" border="0">
+            <tr>
+              <td>
+                <span style="font-family:Arial,Helvetica,sans-serif;font-size:18px;font-weight:700;color:#ffffff;letter-spacing:-0.3px;">LicitaCheck</span>
+                <span style="display:inline-block;margin-left:10px;font-size:11px;color:#94a3b8;font-weight:400;vertical-align:middle;">Radar de Oportunidades</span>
+              </td>
+              <td align="right">
+                <span style="font-size:10px;color:#475569;">licitacheck.com.br</span>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding:28px 28px 20px;font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#334155;line-height:1.6;">
+          ${content}
+        </td>
+      </tr>
+      <tr>
+        <td style="background:#f8fafc;padding:14px 28px;border-top:1px solid #e2e8f0;">
+          <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.6;">Este e-mail foi gerado automaticamente. Você está recebendo porque configurou notificações de oportunidades em sua conta. <a href="${accountUrl}" style="color:#64748b;text-decoration:underline;">Gerenciar preferências</a>.</p>
+        </td>
+      </tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
 }
 
 function renderPreferencesFootnote(userId: string, mode: "daily" | "weekly" | "all") {
   const accountUrl = escapeHtml(buildAccountPreferencesUrl());
   const unsubscribeUrl = escapeHtml(buildUnsubscribeUrl({ userId, mode }));
   return `
-    <p style="margin:18px 0 0;color:#64748b;font-size:12px;line-height:1.6;">
-      Voce esta recebendo esta comunicacao porque ativou o monitoramento de oportunidades na sua conta.
-      Para ajustar a frequencia ou os filtros, acesse <a href="${accountUrl}" style="color:#0f172a;">${accountUrl}</a>.
-      Para cancelar o recebimento deste tipo de e-mail, <a href="${unsubscribeUrl}" style="color:#0f172a;">clique aqui</a>.
-    </p>
-  `;
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0;border-top:1px solid #e2e8f0;">
+  <tr>
+    <td style="padding:16px 0 4px;">
+      <p style="margin:0;font-size:11px;color:#94a3b8;line-height:1.7;">
+        Você está recebendo este e-mail porque ativou o monitoramento de oportunidades no LicitaCheck. &nbsp;
+        <a href="${accountUrl}" style="color:#64748b;text-decoration:underline;">Ajustar preferências</a> &nbsp;&bull;&nbsp;
+        <a href="${unsubscribeUrl}" style="color:#64748b;text-decoration:underline;">Cancelar este tipo de notificação</a>
+      </p>
+    </td>
+  </tr>
+</table>`;
 }
 
 function buildAccountPreferencesUrl() {
