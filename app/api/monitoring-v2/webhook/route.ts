@@ -27,7 +27,7 @@ const webhookBodySchema = z.object({
 });
 
 function isAuthorized(request: Request) {
-  const configuredSecret = serverEnv.MONITORING_WEBHOOK_SECRET?.trim() || serverEnv.CRON_SECRET?.trim();
+  const configuredSecret = serverEnv.MONITORING_WEBHOOK_SECRET?.trim();
   if (!configuredSecret) {
     return false;
   }

@@ -94,9 +94,13 @@ export async function semanticSearchRadarOpportunities(input: {
   const vectorLiteral = embeddingToSql(embedding);
 
   try {
-    const ufFilter = input.uf ? `AND "uf" = '${input.uf.replace(/'/g, "''")}'` : "";
+    const params: unknown[] = [vectorLiteral, limit];
+
+    const ufFilter = input.uf
+      ? `AND "uf" = $${params.push(input.uf)}`
+      : "";
     const modalityFilter = input.modalidadeNormalized
-      ? `AND "modalidadeNormalized" ILIKE '%${input.modalidadeNormalized.replace(/'/g, "''")}%'`
+      ? `AND "modalidadeNormalized" ILIKE $${params.push(`%${input.modalidadeNormalized}%`)}`
       : "";
 
     const rows = await prisma.$queryRawUnsafe<Array<{ numeroControlePncp: string }>>(
@@ -107,8 +111,7 @@ export async function semanticSearchRadarOpportunities(input: {
          ${modalityFilter}
        ORDER BY "embedding" <=> $1::vector
        LIMIT $2`,
-      vectorLiteral,
-      limit
+      ...params
     );
 
     return rows.map((row) => row.numeroControlePncp);

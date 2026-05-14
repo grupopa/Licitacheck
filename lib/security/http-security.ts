@@ -81,7 +81,17 @@ export function hasTrustedRequestOrigin(input: {
   return secFetchSite === "same-origin" || secFetchSite === "same-site" || secFetchSite === "none";
 }
 
-export function buildContentSecurityPolicy(isProduction: boolean) {
+export function buildContentSecurityPolicy(isProduction: boolean, nonce?: string) {
+  // When a nonce is provided: use 'nonce-...' + 'strict-dynamic'.
+  // 'strict-dynamic' causes modern browsers to ignore 'unsafe-inline' and
+  // the host allowlist, trusting only nonce-approved scripts and their
+  // dynamically-loaded children. 'unsafe-inline' is kept as fallback for
+  // browsers that predate 'strict-dynamic' support.
+  const unsafeEval = isProduction ? "" : " 'unsafe-eval'";
+  const scriptSrc = nonce
+    ? `'nonce-${nonce}' 'strict-dynamic' 'unsafe-inline'${unsafeEval} https://js.stripe.com`
+    : `'self' 'unsafe-inline'${unsafeEval} https://js.stripe.com`;
+
   const directives = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -91,7 +101,7 @@ export function buildContentSecurityPolicy(isProduction: boolean) {
     "img-src 'self' data: blob: https:",
     "font-src 'self' https://fonts.gstatic.com data:",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    `script-src 'self' 'unsafe-inline'${isProduction ? "" : " 'unsafe-eval'"} https://js.stripe.com`,
+    `script-src ${scriptSrc}`,
     `connect-src 'self' https:${isProduction ? "" : " ws: wss:"}`,
     "frame-src 'self' blob: https:",
     "worker-src 'self' blob:",

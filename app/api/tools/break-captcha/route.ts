@@ -12,6 +12,12 @@ import { normalizeEmailAddress, findUsersByInsensitiveEmail } from "@/server/aut
 import { serverEnv } from "@/server/config/env";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
+import { getRequestMetadata } from "@/server/auth/session";
+import {
+  assertLoginAttemptAllowed,
+  clearLoginThrottle,
+  recordFailedLoginAttempt
+} from "@/server/security/auth-throttle";
 
 const captchaLogger = logger.child({ scope: "break-captcha" });
 
@@ -25,21 +31,27 @@ const requestSchema = z.object({
 export async function POST(request: Request) {
   try {
     const body = requestSchema.parse(await request.json());
-    
-    // 1. Auth check
+
+    // 1. Auth check with rate limiting
     const email = normalizeEmailAddress(body.email);
+    const metadata = await getRequestMetadata();
+    await assertLoginAttemptAllowed({ email, ipAddress: metadata.ipAddress });
+
     const candidates = await findUsersByInsensitiveEmail({ email, take: 2 });
     const user = candidates[0] ?? null;
 
     if (!user?.passwordHash) {
+      await recordFailedLoginAttempt({ email, ipAddress: metadata.ipAddress });
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
     const isValid = await verifyPassword(body.password, user.passwordHash);
     if (!isValid || !user.emailVerifiedAt) {
+      await recordFailedLoginAttempt({ email, ipAddress: metadata.ipAddress });
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
+    await clearLoginThrottle({ email, ipAddress: metadata.ipAddress });
     captchaLogger.info("Autorizacion de captcha bem-sucedida para o usuario", { userId: user.id });
 
     // 2. Montar prompt do Captcha
@@ -97,7 +109,8 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
     const response = await fetch(geminiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(geminiBody)
+      body: JSON.stringify(geminiBody),
+      signal: AbortSignal.timeout(15000)
     });
 
     const responseData = await response.json();
@@ -121,8 +134,8 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
       indexes = [];
     }
 
-    captchaLogger.info("Captcha processado com sucesso", { textOutput, indexes });
-    return NextResponse.json({ ok: true, indexes, rawOutput: textOutput });
+    captchaLogger.info("Captcha processado com sucesso", { indexes });
+    return NextResponse.json({ ok: true, indexes });
 
   } catch (error) {
     return handleApiRouteError({

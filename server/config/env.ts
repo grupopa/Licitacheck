@@ -244,7 +244,7 @@ const serverEnvSchema = z.object({
   ADMIN_BOOTSTRAP_EMAIL: optionalEmailEnv,
   ADMIN_BOOTSTRAP_PASSWORD: optionalPasswordEnv,
   ADMIN_BOOTSTRAP_NAME: z.string().trim().optional(),
-  AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: parseBooleanEnv(true),
+  AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE: parseBooleanEnv(false),
   MONITORING_V2_ENABLED: parseBooleanEnv(true),
   MONITORING_SECRET_KEY: z.string().trim().optional(),
   MONITORING_WEBHOOK_SECRET: z.string().trim().optional(),
@@ -596,6 +596,18 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     }
   }
 
+  if (isProduction && env.AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE) {
+    issues.push(
+      "AUTH_AUTO_VERIFY_ON_EMAIL_FAILURE=true in production auto-verifies accounts when e-mail delivery fails. Set to false to require e-mail confirmation."
+    );
+  }
+
+  if (isProduction && isBlank(env.CRON_SECRET)) {
+    issues.push(
+      "CRON_SECRET is required in production to protect scheduled job endpoints."
+    );
+  }
+
   if (env.AUTH_NEW_SESSION_ALERT_EMAIL_ENABLED) {
     if (isProduction && env.EMAIL_DELIVERY_MODE === "file") {
       issues.push(
@@ -754,6 +766,12 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
   if (env.MONITORING_V2_ENABLED) {
     if (isBlank(env.MONITORING_SECRET_KEY)) {
       issues.push("MONITORING_SECRET_KEY is recommended to encrypt monitoring credentials.");
+    }
+
+    if (isBlank(env.MONITORING_WEBHOOK_SECRET)) {
+      issues.push(
+        "MONITORING_WEBHOOK_SECRET is required when MONITORING_V2_ENABLED=true to authenticate webhook calls."
+      );
     }
 
     if (
