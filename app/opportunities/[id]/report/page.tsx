@@ -136,7 +136,13 @@ export default async function OpportunityReportPage({ params }: Params) {
     redirect(`/analyses/${analysis.id}/report`);
   }
 
-  const latestReport = analysis.generatedReports[0];
+  // Run both queries in parallel — getAnalysisDocumentDiagnostic is an
+  // independent second DB round-trip and does not need analysis first.
+  const [latestReport, documentDiagnostic] = await Promise.all([
+    Promise.resolve(analysis.generatedReports[0]),
+    getAnalysisDocumentDiagnostic(user.id, id).catch(() => null)
+  ]);
+
   const aiInsight = latestReport?.contentSnapshot
     ? readAiInsightFromSnapshot(latestReport.contentSnapshot)
     : null;
@@ -158,13 +164,14 @@ export default async function OpportunityReportPage({ params }: Params) {
     analysis.opportunityAssessment?.strategyActions,
     "analysis_stage:failed_enrichment"
   );
-  const documentDiagnostic = await getAnalysisDocumentDiagnostic(user.id, id).catch(() => null);
   const needsCorrectEditalUpload =
     documentDiagnostic?.manualCorrectionAction === "UPLOAD_CORRECT_EDITAL";
 
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
-  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiNarrative;
+  // true when AI Lab ran but returned empty narrative fields (partial/fallback result)
+  const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
+  const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiNarrative || hasAiLabModelOnly;
   const officialLinks = readOfficialLinks(analysis.sourceReferences);
 
   return (
@@ -263,7 +270,26 @@ export default async function OpportunityReportPage({ params }: Params) {
 
             {hasAiNarrative && aiInsight ? (
               <AiLabNarrativeReport aiInsight={aiInsight} fullReport={fullReport} />
+            ) : hasAiLabModelOnly ? (
+              // AI Lab ran but returned a partial/fallback result without full narrative
+              <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[#FDE68A] bg-[#FFFBEB] p-8 text-center">
+                <FileText className="h-10 w-10 text-[#D97706]/60" />
+                <div>
+                  <p className="text-sm font-semibold text-[#92400E]">Análise AI Lab incompleta</p>
+                  <p className="mt-1 text-sm text-[#92400E]/80">
+                    O AI Lab processou o edital mas não retornou a narrativa completa. Clique em <span className="font-semibold">Atualizar AI Lab</span> para tentar novamente.
+                  </p>
+                </div>
+                <GenerateAiReportButton
+                  analysisId={analysis.id}
+                  idleLabel="Atualizar AI Lab"
+                  pendingLabel="Analisando edital..."
+                  variant="default"
+                  errorClassName="max-w-[260px]"
+                />
+              </div>
             ) : (
+              // AI Lab never ran for this analysis
               <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center">
                 <FileText className="h-10 w-10 text-muted-foreground/40" />
                 <div>
