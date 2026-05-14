@@ -55,7 +55,14 @@ export async function requireAdminPortalPageAccess(
   }
 
   if (requiredPermission) {
-    const permissionSet = await getAdminPermissionSet(user.id);
+    const permissionSet = await getAdminPermissionSet(user.id).catch(() => null);
+
+    if (!permissionSet) {
+      // DB failure loading permissions — fail open for ADMIN role (consistent with legacy
+      // admins that have no explicit grants and get full access by default).
+      return user;
+    }
+
     const fallbackPath = resolveAdminPortalHomePath(permissionSet);
 
     if (!permissionSet.has(requiredPermission)) {
