@@ -1170,7 +1170,7 @@ async function searchRadarOpportunitiesFromIndex(
   }
 ): Promise<RadarSearchResult> {
   const selectedUfs = resolveSelectedUfsForRadarSearch(input);
-  const queryTokens = extractRadarQueryTokens(input.query);
+  const queryGroups = extractRadarQueryGroups(input.query);
   const normalizedCity = normalizeLooseText(input.city);
   const normalizedModality = normalizeLooseText(input.modality);
   const selectedModalities = (input.modalities ?? [])
@@ -1187,12 +1187,13 @@ async function searchRadarOpportunitiesFromIndex(
   const now = new Date();
   const whereClauses: Prisma.RadarOpportunityIndexWhereInput[] = [];
 
-  if (queryTokens.length > 0) {
+  if (queryGroups.length > 0) {
+    // OR between comma-separated keyword groups; AND within each phrase.
     whereClauses.push({
-      AND: queryTokens.map((token) => ({
-        queryTextNormalized: {
-          contains: token
-        }
+      OR: queryGroups.map((groupTokens) => ({
+        AND: groupTokens.map((token) => ({
+          queryTextNormalized: { contains: token }
+        }))
       }))
     });
   }
@@ -5422,7 +5423,7 @@ function isActiveRadarOpportunity(
 }
 
 function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
-  const queryTokens = extractRadarQueryTokens(input.query);
+  const queryGroups = extractRadarQueryGroups(input.query);
   const normalizedObject = normalizeLooseText(item.objetoCompra);
   const normalizedAgency = normalizeLooseText(item.orgaoEntidade?.razaoSocial);
   const normalizedControl = normalizeLooseText(item.numeroControlePNCP);
@@ -5437,11 +5438,13 @@ function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput) {
   const itemUnit = (item.unidadeOrgao?.codigoUnidade ?? "").trim();
   const selectedDispute = Number(input.codigoModoDisputa);
 
-  if (queryTokens.length > 0) {
+  if (queryGroups.length > 0) {
     const searchableText = [normalizedObject, normalizedAgency, normalizedControl].join(" ");
-    const hasAllQueryTokens = queryTokens.every((token) => searchableText.includes(token));
+    const matchesAnyGroup = queryGroups.some((groupTokens) =>
+      groupTokens.every((token) => searchableText.includes(token))
+    );
 
-    if (!hasAllQueryTokens) {
+    if (!matchesAnyGroup) {
       return false;
     }
   }
@@ -5795,36 +5798,66 @@ async function downloadPncpFile(url: string, title?: string) {
   }
 }
 
+const RADAR_STOP_WORDS = new Set([
+  "para",
+  "com",
+  "dos",
+  "das",
+  "nos",
+  "nas",
+  "de",
+  "da",
+  "do",
+  "em",
+  "por",
+  "sem",
+  "sob",
+  "uma",
+  "uns",
+  "umas",
+  "que"
+]);
+
+function tokenizePhrase(phrase: string): string[] {
+  return phrase
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3 && !RADAR_STOP_WORDS.has(t));
+}
+
+/**
+ * Splits a query into groups (OR) each containing phrase tokens (AND).
+ * Comma-separated segments become independent groups so that
+ * "engenharia, projetos tecnicos" matches documents that have
+ * "engenharia" OR ("projetos" AND "tecnicos").
+ */
+function extractRadarQueryGroups(value: string | undefined): string[][] {
+  const normalized = normalizeLooseText(value ?? "");
+  if (!normalized) return [];
+
+  const segments = normalized.split(/,/);
+  const groups: string[][] = [];
+
+  for (const seg of segments) {
+    const tokens = [...new Set(tokenizePhrase(seg))];
+    if (tokens.length > 0) {
+      groups.push(tokens);
+    }
+  }
+
+  return groups.slice(0, 20);
+}
+
 function extractRadarQueryTokens(value: string | undefined) {
   const normalized = normalizeLooseText(value ?? "");
   if (!normalized) {
     return [] as string[];
   }
 
-  const stopWords = new Set([
-    "para",
-    "com",
-    "dos",
-    "das",
-    "nos",
-    "nas",
-    "de",
-    "da",
-    "do",
-    "em",
-    "por",
-    "sem",
-    "sob",
-    "uma",
-    "uns",
-    "umas",
-    "que"
-  ]);
-
   const tokens = normalized
     .split(/\s+/)
     .map((token) => token.trim())
-    .filter((token) => token.length >= 3 && !stopWords.has(token));
+    .filter((token) => token.length >= 3 && !RADAR_STOP_WORDS.has(token));
 
   return [...new Set(tokens)].slice(0, 20);
 }

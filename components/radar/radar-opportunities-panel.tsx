@@ -544,7 +544,9 @@ export function RadarOpportunitiesPanel() {
       if (storedSearchState && shouldRestoreSearch) {
         setRestoredSearchState(storedSearchState);
         setFilterMode(storedSearchState.filterMode);
-        setQuery(storedSearchState.query);
+        // In "preferencias" mode the visible search bar must stay empty —
+        // profile keywords are applied silently via the preferences object.
+        setQuery(storedSearchState.filterMode === "preferencias" ? "" : storedSearchState.query);
         setUf(storedSearchState.uf);
         setCity(storedSearchState.city);
         setModality(storedSearchState.modality);
@@ -888,6 +890,9 @@ export function RadarOpportunitiesPanel() {
         SEARCH_STATE_STORAGE_KEY,
         JSON.stringify({
           ...snapshot,
+          // Don't persist profile keywords as the visible query — they come from
+          // preferences on restore and must not appear in the search bar.
+          query: mode === "preferencias" ? "" : snapshot.query,
           filterMode: mode,
           page: selectedPage
         })
