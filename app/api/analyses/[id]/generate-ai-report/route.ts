@@ -81,14 +81,10 @@ export async function POST(request: Request, { params }: Params) {
     await createUserNotification({
       userId: user.id,
       type: "REPORT_READY",
-      title: degraded ? "Relatório atualizado em contingência" : "Relatório IA gerado",
-      message: analysisSummary
-        ? degraded
-          ? `Relatório de ${analysisSummary.caseName} atualizado sem IA externa por indisponibilidade temporária do provedor.`
-          : `Relatório IA de ${analysisSummary.caseName} atualizado com sucesso.`
-        : degraded
-          ? "Relatório atualizado sem IA externa por indisponibilidade temporária do provedor."
-          : "Relatório IA atualizado com sucesso.",
+      title: degraded ? "Relatório gerado em contingência" : "Relatório AI Lab pronto",
+      message: degraded
+        ? "O relatório foi gerado em modo de contingência. A IA externa estava indisponível no momento."
+        : "A análise completa do edital está disponível para consulta.",
       linkUrl: `${analysisPathPrefix}/${id}/report`
     });
 
