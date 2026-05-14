@@ -38,6 +38,35 @@ export async function POST(request: NextRequest) {
     }
 
     const searchParams = request.nextUrl.searchParams;
+    const useRestate = parseBooleanFlag(searchParams.get("restate"));
+
+    // Delegate to Restate if configured and requested.
+    // Returns immediately after submission (async). Monitor via Restate admin.
+    const restateIngressUrl = process.env.RESTATE_INGRESS_URL;
+    if (restateIngressUrl && useRestate) {
+      const response = await fetch(
+        `${restateIngressUrl}/AgendaReminderWorkflow/sendReminders`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
+      );
+
+      if (!response.ok) {
+        return NextResponse.json(
+          { error: "Falha ao disparar reminders via Restate.", status: response.status },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json(
+        { ok: true, delegatedTo: "restate" },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Fallback: run inline (original behavior)
     const result = await dispatchAgendaReminders({
       dryRun: parseBooleanFlag(searchParams.get("dry-run")),
       force: parseBooleanFlag(searchParams.get("force")),

@@ -45,7 +45,35 @@ export async function POST(request: NextRequest) {
     const force = parseBooleanFlag(searchParams.get("force"));
     const dryRun = parseBooleanFlag(searchParams.get("dry-run"));
     const userId = searchParams.get("user-id")?.trim() || undefined;
+    const useRestate = parseBooleanFlag(searchParams.get("restate"));
 
+    // Delegate to Restate if configured and requested.
+    // Returns immediately after submission (async). Monitor via Restate admin.
+    const restateIngressUrl = process.env.RESTATE_INGRESS_URL;
+    if (restateIngressUrl && useRestate) {
+      const response = await fetch(
+        `${restateIngressUrl}/DigestWorkflow/sendWeeklyDigest`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
+      );
+
+      if (!response.ok) {
+        return NextResponse.json(
+          { error: "Falha ao disparar digest via Restate.", status: response.status },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json(
+        { success: true, delegatedTo: "restate" },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Fallback: run inline (original behavior)
     const result = await dispatchWeeklyOpportunityDigests({
       userId,
       force,

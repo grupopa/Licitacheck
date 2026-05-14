@@ -39,6 +39,35 @@ export async function POST(request: NextRequest) {
 
     const dryRun = parseBooleanFlag(request.nextUrl.searchParams.get("dry-run"));
     const userId = request.nextUrl.searchParams.get("user-id")?.trim() || undefined;
+    const useRestate = parseBooleanFlag(request.nextUrl.searchParams.get("restate"));
+
+    // Delegate to Restate if configured and requested.
+    // Returns immediately after submission (async). Monitor via Restate admin.
+    const restateIngressUrl = process.env.RESTATE_INGRESS_URL;
+    if (restateIngressUrl && useRestate) {
+      const response = await fetch(
+        `${restateIngressUrl}/OpportunityCleanupWorkflow/runCleanup`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ dryRun }),
+        }
+      );
+
+      if (!response.ok) {
+        return NextResponse.json(
+          { error: "Falha ao disparar cleanup via Restate.", status: response.status },
+          { status: 502 }
+        );
+      }
+
+      return NextResponse.json(
+        { success: true, delegatedTo: "restate", dryRun },
+        { headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
+    // Fallback: run inline (original behavior)
     const [opportunityCleanup, lgpdCleanup] = await Promise.all([
       cleanupExpiredRejectedOpportunities({
         userId,
