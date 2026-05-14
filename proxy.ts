@@ -1,11 +1,16 @@
+import { randomBytes } from "node:crypto";
+
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
 import {
-  getSecurityHeaders,
+  buildContentSecurityPolicy,
+  getSecurityHeaderEntries,
   hasTrustedRequestOrigin,
   isMutationMethod
 } from "@/lib/security/http-security";
+
+const isProduction = process.env.NODE_ENV === "production";
 
 const DEFAULT_BASE_URL = "http://localhost:3000";
 const PUBLIC_FILE_REGEX = /\/[^/?]+\.[a-z0-9]+$/i;
@@ -24,12 +29,14 @@ const PUBLIC_SITE_PATHS = new Set([
   "/politica-de-privacidade"
 ]);
 
-function applySecurityHeaders(response: NextResponse) {
-  const headers = getSecurityHeaders(process.env.NODE_ENV === "production");
-
-  headers.forEach((value, key) => {
-    response.headers.set(key, value);
-  });
+function applySecurityHeaders(response: NextResponse, nonce?: string) {
+  for (const { key, value } of getSecurityHeaderEntries(isProduction)) {
+    if (key === "Content-Security-Policy" && nonce) {
+      response.headers.set(key, buildContentSecurityPolicy(isProduction, nonce));
+    } else {
+      response.headers.set(key, value);
+    }
+  }
 
   return response;
 }
@@ -301,7 +308,13 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  return applySecurityHeaders(NextResponse.next());
+  const nonce = randomBytes(16).toString("base64");
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", buildContentSecurityPolicy(isProduction, nonce));
+
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  return applySecurityHeaders(response, nonce);
 }
 
 export const config = {
