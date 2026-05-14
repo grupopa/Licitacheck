@@ -723,47 +723,50 @@ export async function GET(request: Request) {
       }
     });
     timer.mark("search");
-    const personalizationResult = personalizationRequested
-      ? await runOptionalRadarListStep<RadarPersonalizationContext | null>(
-          () =>
-            resolveRadarPersonalizationContext({
-              userId: user.id,
-              effectivePayload
-            }),
-          null
-        )
-      : { value: null, skipped: false };
-    timer.mark("personalization_optional");
-
-    const personalizationContext = personalizationResult.value;
 
     const activeQuery = effectivePayload.query ?? payload.query ?? null;
-    const semanticResult =
-      semanticRerankRequested && activeQuery
-        ? await runOptionalRadarListStep(
-            () =>
-              semanticSearchRadarOpportunities({
-                query: activeQuery,
-                uf: effectivePayload.ufs?.[0] ?? effectivePayload.uf ?? null,
-                modalidadeNormalized:
-                  effectivePayload.modalities?.[0] ?? effectivePayload.modality ?? null,
-                limit: 120
-              }),
-            [] as string[]
-          )
-        : { value: [] as string[], skipped: false };
-    timer.mark("semantic_optional");
+    const resultControlNumbers = result.items.map((item) => item.numeroControlePncp);
 
-    const vectorFitResult = await runOptionalRadarListStep(
-      () =>
-        computeProfileVectorFitScores(
-          user.id,
-          result.items.map((item) => item.numeroControlePncp)
+    // Run all four optional enrichments in parallel — each has an 800ms timeout guard.
+    // analysisState uses result.items control numbers (pre-rerank) to avoid depending on
+    // vectorFit output; the merge is by control number so order doesn't matter here.
+    const [personalizationResult, semanticResult, vectorFitResult, analysisStateResultEarly] =
+      await Promise.all([
+        personalizationRequested
+          ? runOptionalRadarListStep<RadarPersonalizationContext | null>(
+              () => resolveRadarPersonalizationContext({ userId: user.id, effectivePayload }),
+              null
+            )
+          : Promise.resolve<{ value: RadarPersonalizationContext | null; skipped: boolean }>({
+              value: null,
+              skipped: false
+            }),
+        semanticRerankRequested && activeQuery
+          ? runOptionalRadarListStep(
+              () =>
+                semanticSearchRadarOpportunities({
+                  query: activeQuery,
+                  uf: effectivePayload.ufs?.[0] ?? effectivePayload.uf ?? null,
+                  modalidadeNormalized:
+                    effectivePayload.modalities?.[0] ?? effectivePayload.modality ?? null,
+                  limit: 120
+                }),
+              [] as string[]
+            )
+          : Promise.resolve<{ value: string[]; skipped: boolean }>({ value: [], skipped: false }),
+        runOptionalRadarListStep(
+          () => computeProfileVectorFitScores(user.id, resultControlNumbers),
+          {} as Record<string, number>
         ),
-      {} as Record<string, number>
-    );
+        runOptionalRadarListStep(
+          () => resolveRadarAnalysisStatesForControls({ userId: user.id, numeroControlePncp: resultControlNumbers }),
+          {}
+        )
+      ]);
+    timer.mark("enrichments_parallel");
+
+    const personalizationContext = personalizationResult.value;
     const vectorFitByControl = vectorFitResult.value;
-    timer.mark("vector_fit_optional");
 
     const rerankResult =
       semanticRerankRequested && semanticResult.value.length > 0
@@ -867,15 +870,7 @@ export async function GET(request: Request) {
         })
       : enrichedResponseItems;
     const uniqueOrderedResponseItems = dedupeRadarOpportunitiesByControl(orderedResponseItems);
-    const analysisStateResult = await runOptionalRadarListStep(
-      () =>
-        resolveRadarAnalysisStatesForControls({
-          userId: user.id,
-          numeroControlePncp: uniqueOrderedResponseItems.map((item) => item.numeroControlePncp)
-        }),
-      {}
-    );
-    const analysisStates = analysisStateResult.value;
+    const analysisStates = analysisStateResultEarly.value;
     timer.mark("analysis_state");
     const responseItemsWithAnalysisState = uniqueOrderedResponseItems.map((item) => {
       const analysisState = analysisStates[item.numeroControlePncp];
@@ -1001,7 +996,7 @@ export async function GET(request: Request) {
             : `${source}:ai-disabled-listing`,
       optionalSkipped: {
         personalization: personalizationRequested && personalizationResult.skipped,
-        analysisState: analysisStateResult.skipped,
+        analysisState: analysisStateResultEarly.skipped,
         semantic: semanticRerankRequested && semanticResult.skipped
       },
       timing: timer.snapshot()

@@ -612,7 +612,7 @@ export async function searchRadarOpportunities(
   const hasIdUsuarioFilter =
     Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
   const indexStatus = await getRadarIndexStatusCached();
-  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0 && indexStatus.lastSuccessAt) {
+  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0) {
     const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
       selectedModalityIds
     });
