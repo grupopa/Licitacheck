@@ -1,11 +1,23 @@
 #!/usr/bin/env tsx
 /**
  * Roda as manual-migrations pendentes usando a conexão Prisma existente.
- * Uso: railway run npx tsx scripts/run-manual-migrations.ts
+ * Uso: npx tsx scripts/run-manual-migrations.ts
+ *
+ * Requer DATABASE_PUBLIC_URL (URL externa do Railway) ou DATABASE_URL.
+ * No Railway: Settings → Postgres → DATABASE_PUBLIC_URL
  */
 import fs from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+
+// Railway injeta DATABASE_URL com host interno (só funciona dentro da rede Railway).
+// DATABASE_PUBLIC_URL usa o proxy externo e funciona de qualquer lugar.
+const dbUrl = process.env.DATABASE_PUBLIC_URL ?? process.env.DATABASE_URL;
+if (!dbUrl) {
+  console.error("Erro: defina DATABASE_PUBLIC_URL ou DATABASE_URL antes de rodar.");
+  process.exit(1);
+}
+process.env.DATABASE_URL = dbUrl;
 
 const prisma = new PrismaClient();
 
