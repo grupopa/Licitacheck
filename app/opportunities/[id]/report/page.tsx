@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Download, ExternalLink, FileText } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CheckCircle2, Download, ExternalLink, FileText } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
@@ -167,12 +167,18 @@ export default async function OpportunityReportPage({ params }: Params) {
   const needsCorrectEditalUpload =
     documentDiagnostic?.manualCorrectionAction === "UPLOAD_CORRECT_EDITAL";
 
+  const reportSnapshot = latestReport?.contentSnapshot
+    ? parseReportSnapshot(latestReport.contentSnapshot)
+    : null;
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
   // true when AI Lab ran but returned empty narrative fields (partial/fallback result)
   const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
   const reportReady = fullReport.length > 0 || Boolean(finalDecision?.summary) || hasAiNarrative || hasAiLabModelOnly;
   const officialLinks = readOfficialLinks(analysis.sourceReferences);
+  // Fallback assessment data when AI Lab is unavailable
+  const fallbackFavor = finalDecision?.favorPoints ?? reportSnapshot?.opportunity?.finalDecision?.favorPoints ?? [];
+  const fallbackAttention = finalDecision?.attentionPoints ?? reportSnapshot?.opportunity?.finalDecision?.attentionPoints ?? [];
 
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-5 px-3 pb-8 sm:px-4 lg:px-6">
@@ -289,22 +295,57 @@ export default async function OpportunityReportPage({ params }: Params) {
                 />
               </div>
             ) : (
-              // AI Lab never ran for this analysis
-              <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card/50 p-8 text-center">
-                <FileText className="h-10 w-10 text-muted-foreground/40" />
-                <div>
-                  <p className="text-sm font-semibold text-foreground">Relatório AI Lab não gerado</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Clique em <span className="font-semibold">Gerar com AI Lab</span> para obter a análise completa do edital.
+              // AI Lab never ran or unavailable — show assessment data + CTA
+              <div className="space-y-4">
+                {fallbackFavor.length > 0 || fallbackAttention.length > 0 ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {fallbackFavor.length > 0 && (
+                      <div className="rounded-2xl border border-border bg-white p-4 dark:bg-card">
+                        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#16A34A]" />
+                          Pontos favoráveis
+                        </p>
+                        <ul className="mt-3 space-y-2">
+                          {fallbackFavor.slice(0, 5).map((item) => (
+                            <li key={item} className="flex gap-2 text-sm leading-6 text-foreground">
+                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#16A34A]" />
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {fallbackAttention.length > 0 && (
+                      <div className="rounded-2xl border border-border bg-white p-4 dark:bg-card">
+                        <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
+                          <AlertTriangle className="h-3.5 w-3.5 text-[#D97706]" />
+                          Pontos de atenção
+                        </p>
+                        <ul className="mt-3 space-y-2">
+                          {fallbackAttention.slice(0, 5).map((item) => (
+                            <li key={item} className="flex gap-2 text-sm leading-6 text-foreground">
+                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#D97706]" />
+                              {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border bg-card/50 p-6 text-center">
+                  <FileText className="h-8 w-8 text-muted-foreground/40" />
+                  <p className="text-sm text-muted-foreground">
+                    Gere o relatório AI Lab para obter a análise narrativa completa do edital.
                   </p>
+                  <GenerateAiReportButton
+                    analysisId={analysis.id}
+                    idleLabel="Gerar com AI Lab"
+                    pendingLabel="Analisando edital..."
+                    variant="default"
+                    errorClassName="max-w-[300px]"
+                  />
                 </div>
-                <GenerateAiReportButton
-                  analysisId={analysis.id}
-                  idleLabel="Gerar com AI Lab"
-                  pendingLabel="Analisando edital..."
-                  variant="default"
-                  errorClassName="max-w-[260px]"
-                />
               </div>
             )}
           </div>
