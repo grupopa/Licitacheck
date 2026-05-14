@@ -1041,7 +1041,25 @@ export function RadarOpportunitiesPanel() {
           return;
         }
 
-        const payload = (await result.json()) as RadarSearchResponse;
+        let payload = (await result.json()) as RadarSearchResponse;
+
+        // When profile keywords return 0 results, fall back to general results
+        // so the radar is never empty on load (keywords remain invisible).
+        if (mode === "preferencias" && snapshot.query && payload.total === 0) {
+          const fallbackParams = new URLSearchParams(params);
+          fallbackParams.delete("query");
+          const fallbackResult = await fetch(
+            `/api/radar/opportunities?${fallbackParams.toString()}`,
+            { method: "GET" }
+          );
+          if (fallbackResult.ok) {
+            const fallbackPayload = (await fallbackResult.json()) as RadarSearchResponse;
+            if (fallbackPayload.total > 0) {
+              payload = fallbackPayload;
+            }
+          }
+        }
+
         setResponse(payload);
         persistRadarSearchResponse(mode, snapshot, selectedPage, payload);
         setRotationOffset(Math.floor(Math.random() * 10_000));
