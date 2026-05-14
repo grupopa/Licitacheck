@@ -590,7 +590,7 @@ export async function analyzeEditalWithAiLab(input: {
     const formData = new FormData();
     formData.append(
       "edital",
-      new Blob([new Uint8Array(preparedUpload.buffer)], { type: preparedUpload.mimeType }),
+      new Blob([preparedUpload.buffer], { type: preparedUpload.mimeType }),
       preparedUpload.filename
     );
     formData.append("documentManifest", JSON.stringify(preparedUpload.manifest));
