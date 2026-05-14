@@ -21,6 +21,8 @@ type Tab = "status" | "historico" | "base";
 
 type StatsData = {
   health: boolean;
+  enabled?: boolean;
+  hasApiKey?: boolean;
   stats: { totalDocuments: number; totalChunks: number; embeddingsCount: number } | null;
   message?: string;
 };
@@ -163,19 +165,27 @@ export function AdminAiLabPanel() {
             </div>
           ) : stats ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3">
                 {stats.health ? (
-                  <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-400" />
                 ) : (
-                  <XCircle className="h-5 w-5 text-rose-400" />
+                  <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
                 )}
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-white">
                     {stats.health ? "AI Lab online" : "AI Lab indisponível"}
                   </p>
                   {stats.message ? (
-                    <p className="mt-0.5 text-xs text-slate-500">{stats.message}</p>
+                    <p className="mt-1 text-xs leading-5 text-amber-400">{stats.message}</p>
                   ) : null}
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                    <span className={cn("text-xs", stats.enabled ? "text-emerald-400" : "text-rose-400")}>
+                      AI_LAB_ENABLED: {stats.enabled ? "true ✓" : "false ✗"}
+                    </span>
+                    <span className={cn("text-xs", stats.hasApiKey ? "text-emerald-400" : "text-rose-400")}>
+                      API Key: {stats.hasApiKey ? "configurada ✓" : "ausente ✗"}
+                    </span>
+                  </div>
                 </div>
               </div>
 

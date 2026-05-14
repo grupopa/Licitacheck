@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
+import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { isAppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -53,6 +54,8 @@ export async function POST(request: Request, { params }: Params) {
       }
     });
 
+    const aiConfigured = serverEnv.AI_LAB_ENABLED || serverEnv.AI_ANALYSIS_ENABLED;
+
     let degraded = false;
     let warning: string | null = null;
     try {
@@ -67,10 +70,13 @@ export async function POST(request: Request, { params }: Params) {
           requireAiInsight: false
         });
         degraded = true;
-        warning =
-          error.code === "AI_REPORT_SOURCE_REQUIRED"
-            ? "Geramos um relatório em modo de contingência com os dados consolidados disponíveis."
-            : "IA indisponível no momento. Geramos um relatório em modo de contingência com os dados consolidados.";
+        if (error.code === "AI_REPORT_SOURCE_REQUIRED") {
+          warning = "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
+        } else if (aiConfigured) {
+          warning = "IA indisponível no momento. Tente novamente em instantes.";
+        } else {
+          warning = "AI Lab não está ativo neste ambiente. Configure AI_LAB_ENABLED=true e AI_LAB_API_KEY no Railway para ativar.";
+        }
       } else {
         throw error;
       }
