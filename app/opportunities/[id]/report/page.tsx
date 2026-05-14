@@ -752,7 +752,7 @@ export default async function OpportunityReportPage({ params }: Params) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="panel-label">Relatório da licitação</p>
-            <h1 className="mt-1 text-2xl font-semibold text-[#0B0F1A]">
+            <h1 className="mt-1 text-2xl font-semibold text-foreground">
               Decisão da licitação
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -805,20 +805,20 @@ export default async function OpportunityReportPage({ params }: Params) {
 
       <section className="surface rounded-[24px] border border-border/70 p-4 sm:p-6 print:border-none print:bg-white print:p-0">
         {!reportReady ? (
-          <div className="min-h-[360px] rounded-[16px] border border-dashed border-border bg-white/70 p-6">
-            <h2 className="text-lg font-semibold text-[#0B0F1A]">Nenhuma análise gerada</h2>
+          <div className="min-h-[360px] rounded-[16px] border border-dashed border-border bg-card/70 p-6">
+            <h2 className="text-lg font-semibold text-foreground">Nenhuma análise gerada</h2>
             <p className="mt-2 text-sm text-muted-foreground">
               Clique em <span className="font-semibold">Reprocessar análise</span> na tela da licitação para atualizar a leitura.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5">
+            <div className="rounded-2xl border border-[#BFDBFE] bg-gradient-to-r from-[#EFF6FF] to-[#F8FAFC] p-5 dark:border-border dark:bg-none dark:from-transparent dark:to-transparent dark:bg-card/60">
               <p className="panel-label">Decisão executiva</p>
-              <h2 className="mt-1 text-xl font-semibold text-[#0B0F1A]">
+              <h2 className="mt-1 text-xl font-semibold text-foreground">
                 {finalDecision?.decision ?? aiInsight?.executiveHeadline ?? "ANALISAR"}
               </h2>
-              <p className="mt-2 text-sm leading-7 text-[#334155]">
+              <p className="mt-2 text-sm leading-7 text-muted-foreground">
                 {finalDecision?.summary ??
                   aiInsight?.executiveSummary ??
                   "Sem resumo consolidado nesta rodada."}
