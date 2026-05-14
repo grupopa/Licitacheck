@@ -24,7 +24,12 @@ function PostHogPageView() {
   return null;
 }
 
-export function PostHogProvider({ children }: { children: React.ReactNode }) {
+type PostHogProviderProps = Readonly<{
+  children: React.ReactNode;
+  nonce?: string;
+}>;
+
+export function PostHogProvider({ children }: PostHogProviderProps) {
   useEffect(() => {
     posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,

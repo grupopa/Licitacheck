@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { headers } from "next/headers";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
@@ -55,15 +56,17 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang="pt-BR">
       <body className={inter.variable}>
-        <PostHogProvider>
+        <PostHogProvider nonce={nonce}>
           <AppShell>{children}</AppShell>
           <CookieConsentBanner />
           <Toaster richColors position="bottom-right" />
