@@ -1,0 +1,57 @@
+name: Sync Incremental Radar PNCP (30min)
+
+on:
+  schedule:
+    # A cada 30 minutos, exceto nos horarios do sync completo (09:00 e 21:00 UTC)
+    - cron: "*/30 * * * *"
+
+  workflow_dispatch:
+    inputs:
+      max_pages:
+        description: "Limite de paginas (padrao: 5)"
+        required: false
+        type: string
+
+jobs:
+  incremental-sync:
+    name: Incremental Sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Chamar endpoint de sync incremental
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ -z "${{ secrets.APP_URL }}" ]]; then
+            echo "APP_URL nao configurado nos secrets do GitHub."
+            exit 1
+          fi
+
+          BASE_URL="${{ secrets.APP_URL }}"
+          BASE_URL="${BASE_URL%/}"
+          URL="${BASE_URL}/api/radar/sync"
+          PARAMS="incremental=true&reason=github-incremental-30min"
+
+          if [[ -n "${{ github.event.inputs.max_pages }}" ]]; then
+            PARAMS="${PARAMS}&max-pages=${{ github.event.inputs.max_pages }}"
+          fi
+
+          FULL_URL="${URL}?${PARAMS}"
+          echo "POST ${FULL_URL}"
+
+          HTTP_STATUS=$(curl -X POST "${FULL_URL}" \
+            -H "X-Cron-Secret: ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json" \
+            -s \
+            -o /tmp/incremental-sync-response.json \
+            -w "%{http_code}")
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/incremental-sync-response.json
+
+          if [[ "${HTTP_STATUS}" != "200" && "${HTTP_STATUS}" != "201" ]]; then
+            echo "Falha no sync incremental."
+            exit 1
+          fi

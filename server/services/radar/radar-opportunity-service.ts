@@ -920,13 +920,15 @@ export async function syncRadarOpportunityIndex(options?: {
   reason?: string;
   maxPages?: number;
   force?: boolean;
+  incremental?: boolean;
 }) {
   if (radarIndexSyncPromise) {
     return radarIndexSyncPromise;
   }
 
   const shouldForce = options?.force === true;
-  if (!shouldForce) {
+  const isIncremental = options?.incremental === true;
+  if (!shouldForce && !isIncremental) {
     const status = await getRadarIndexStatusCached();
     if (status.totalRows > 0 && status.lastSuccessAt && status.isFresh) {
       return;
@@ -963,10 +965,12 @@ function triggerRadarIndexSyncInBackground(reason: string) {
   });
 }
 
-async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages?: number }) {
+async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages?: number; incremental?: boolean }) {
+  const isIncremental = options.incremental === true;
   const startedAt = new Date();
   const startedAtIso = startedAt.toISOString();
-  const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages);
+  // Incremental default: 5 pages (250 most recent items). Full sync default: env or 400.
+  const syncMaxPages = resolveRadarIndexSyncMaxPages(options.maxPages ?? (isIncremental ? 5 : undefined));
   const syncBatchSize = resolveRadarIndexSyncBatchSize();
   const endDateReference = new Date(startedAt);
   endDateReference.setDate(endDateReference.getDate() + resolveRadarOpenLookaheadDays());
@@ -1108,31 +1112,34 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
   }
 
   const completedAt = new Date();
-  const fullyCompleted = failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
+  const fullyCompleted = !isIncremental && failedPages === 0 && successfulPages > 0 && totalPages <= syncMaxPages;
   const hasSuccessfulSync = successfulPages > 0;
   const syncStatus = failedPages === 0 ? "READY" : "PARTIAL";
 
+  // Full sync: remove stale records from this source captured before this run.
+  // Incremental sync: skip cleanup — stale records are handled by the next full sync.
   if (fullyCompleted) {
     await prisma.radarOpportunityIndex.deleteMany({
       where: {
         sourceKind,
-        sourceCapturedAt: {
-          lt: startedAt
-        }
+        sourceCapturedAt: { lt: startedAt }
       }
     });
   }
 
   // Count once at end of sync to keep RadarIndexMeta fresh — avoids COUNT(*) on every status check.
   const finalCount = await prisma.radarOpportunityIndex.count();
+  const syncMessage =
+    `${isIncremental ? "Incremental" : "Sincronizacao"} concluida.` +
+    ` paginasOK=${successfulPages} paginasErro=${failedPages}` +
+    ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`;
+
   await prisma.$transaction([
     prisma.radarSyncState.upsert({
       where: { key: radarIndexSyncStateKey },
       update: {
         status: syncStatus,
-        message:
-          `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-          ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
+        message: syncMessage,
         lastIncrementalSyncAt: completedAt,
         lastFullSyncAt: fullyCompleted ? completedAt : undefined,
         lastSuccessAt: hasSuccessfulSync ? completedAt : undefined,
@@ -1141,9 +1148,7 @@ async function runRadarOpportunityIndexSync(options: { reason?: string; maxPages
       create: {
         key: radarIndexSyncStateKey,
         status: syncStatus,
-        message:
-          `Sincronizacao concluida. paginasOK=${successfulPages} paginasErro=${failedPages}` +
-          ` totalItens=${totalItems} inicio=${startedAtIso} faixa=${startPage}-${totalPages}`,
+        message: syncMessage,
         lastIncrementalSyncAt: completedAt,
         lastFullSyncAt: fullyCompleted ? completedAt : null,
         lastSuccessAt: hasSuccessfulSync ? completedAt : null,
