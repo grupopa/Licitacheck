@@ -328,18 +328,18 @@ function MetricCard({
 
   return (
     <Card className="relative overflow-hidden">
-      <CardContent className="px-4 py-4">
+      <CardContent className="px-5 py-5">
         <div className="flex items-center gap-2">
           {icon}
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </span>
         </div>
-        <p className={`mt-2 text-2xl font-bold tracking-tight ${toneClasses[tone]}`}>
+        <p className={`mt-3 text-3xl font-bold tracking-tight ${toneClasses[tone]}`}>
           {value}
         </p>
         {hint && (
-          <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>
+          <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
         )}
       </CardContent>
     </Card>
