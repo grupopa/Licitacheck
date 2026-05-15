@@ -327,21 +327,21 @@ function MetricCard({
   };
 
   return (
-    <Card className="relative overflow-hidden">
-      <CardContent className="px-5 py-5">
+    <Card className="relative">
+      <div className="flex flex-col gap-2 p-6">
         <div className="flex items-center gap-2">
           {icon}
           <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </span>
         </div>
-        <p className={`mt-3 text-3xl font-bold tracking-tight ${toneClasses[tone]}`}>
+        <p className={`text-3xl font-bold tracking-tight ${toneClasses[tone]}`}>
           {value}
         </p>
         {hint && (
-          <p className="mt-2 text-xs text-muted-foreground">{hint}</p>
+          <p className="text-xs text-muted-foreground">{hint}</p>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }
