@@ -211,7 +211,6 @@ export function RadarOpportunitiesPanel() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
-  const [refineQuery, setRefineQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
@@ -299,15 +298,9 @@ export function RadarOpportunitiesPanel() {
         const t = new Date(item.closingAt).getTime();
         if (t <= Date.now() || t > sevenDaysFromNow) return false;
       }
-      if (refineQuery.trim()) {
-        const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-        const q = norm(refineQuery);
-        const text = norm([item.objectSummary, item.caseName, item.agency, item.city].filter(Boolean).join(" "));
-        if (!q.split(/\s+/).every((t) => text.includes(t))) return false;
-      }
       return true;
     });
-  }, [quickPreset, quickScoreProfile, visibleItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow, refineQuery]);
+  }, [quickPreset, quickScoreProfile, visibleItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
@@ -1151,7 +1144,6 @@ export function RadarOpportunitiesPanel() {
     setMinValue("");
     setMaxValue("");
     setClosingSoonFilter(false);
-    setRefineQuery("");
     setQuickPreset("all");
     setResultScope("all");
     setSortBy("relevance");
@@ -1192,7 +1184,6 @@ export function RadarOpportunitiesPanel() {
     const nextMode: FilterMode = p.c ? "cidade" : "estado";
     setFilterMode(nextMode);
     setClosingSoonFilter(false);
-    setRefineQuery("");
     setQuickPreset("all");
     setPage(1);
     syncToUrl({ query: p.q, uf: p.u, city: p.c, modality: p.m, daysBack: p.d, minValue: p.min, maxValue: p.max });
@@ -1922,23 +1913,6 @@ export function RadarOpportunitiesPanel() {
             </button>
           </div>
 
-          {/* "Refinar resultados" — client-side AND filter on loaded items */}
-          {(renderItems.length > 0 || refineQuery.trim() !== "") && (
-            <div className="mt-3 relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <Input
-                className="h-9 rounded-2xl border-white/10 bg-slate-950/40 pl-8 text-sm text-white placeholder:text-slate-600"
-                placeholder="Refinar estes resultados…"
-                value={refineQuery}
-                onChange={(e) => setRefineQuery(e.target.value)}
-              />
-              {refineQuery && (
-                <button type="button" onClick={() => setRefineQuery("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          )}
 
           {/* Active filter chips */}
           {(() => {
@@ -2163,38 +2137,22 @@ export function RadarOpportunitiesPanel() {
                   <Search className="h-5 w-5 text-slate-300" />
                 </div>
                 <h2 className="mt-4 text-xl font-semibold text-white">
-                  {refineQuery.trim()
-                    ? `Nenhum resultado para "${refineQuery.trim()}"`
-                    : query.trim()
-                      ? `Nenhum resultado para "${query.trim()}"`
-                      : "Nenhuma oportunidade encontrada"}
+                  {query.trim() ? `Nenhum resultado para "${query.trim()}"` : "Nenhuma oportunidade encontrada"}
                 </h2>
                 <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">
-                  {refineQuery.trim()
-                    ? "Nenhuma licitação carregada contém este termo. Limpe o refinamento ou faça uma nova busca."
-                    : query.trim()
-                      ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
-                      : uf || modality
-                        ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
-                        : "Amplie o período ou tente outra palavra-chave."}
+                  {query.trim()
+                    ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                    : uf || modality
+                      ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                      : "Amplie o período ou tente outra palavra-chave."}
                 </p>
-                {refineQuery.trim() ? (
-                  <button
-                    type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-                    onClick={() => setRefineQuery("")}
-                  >
-                    Limpar refinamento
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-                    onClick={clearRadarFilters}
-                  >
-                    Limpar todos os filtros
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  onClick={clearRadarFilters}
+                >
+                  Limpar todos os filtros
+                </button>
               </div>
             ) : (
               <>
