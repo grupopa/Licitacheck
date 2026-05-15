@@ -1218,7 +1218,7 @@ async function searchRadarOpportunitiesFromIndex(
         null
       )
     : null;
-  const nearbyIbgeCodes = cityCoords ? findMunicipalitiesWithinRadiusKm(cityCoords, 200) : null;
+  const nearbyIbgeCodes = cityCoords ? findMunicipalitiesWithinRadiusKm(cityCoords, 150) : null;
 
   // When radius is active the IBGE codes already encode the geo restriction —
   // adding a separate UF clause would incorrectly exclude cross-UF neighbours.
