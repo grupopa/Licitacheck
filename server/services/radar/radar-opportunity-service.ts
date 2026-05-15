@@ -72,6 +72,10 @@ import {
 } from "@/server/services/radar/pncp-attachments-store";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { generateRadarEmbeddingsBatch } from "@/server/services/embeddings/radar-embedding-pipeline";
+import {
+  findMunicipalitiesWithinRadiusKm,
+  resolveMunicipalityCoordinates
+} from "@/lib/municipality-coordinates";
 
 const radarLogger = logger.child({
   scope: "radar-opportunity-service"
@@ -1198,19 +1202,44 @@ async function searchRadarOpportunitiesFromIndex(
     });
   }
 
-  if (selectedUfs.length > 0) {
-    whereClauses.push({
-      uf: {
-        in: selectedUfs
-      }
-    });
-  } else if (input.uf) {
-    whereClauses.push({
-      uf: input.uf.trim().toUpperCase()
-    });
+  // Resolve 200km radius IBGE codes when a city filter is active.
+  // Try the single known UF first; if multiple UFs are selected, try each in turn.
+  const ufCandidates =
+    selectedUfs.length === 1
+      ? [selectedUfs[0]]
+      : selectedUfs.length === 0 && input.uf
+        ? [input.uf.trim().toUpperCase()]
+        : selectedUfs;
+  const cityCoords = normalizedCity
+    ? ufCandidates.reduce<{ lat: number; lng: number } | null>(
+        (found, uf) =>
+          found ??
+          resolveMunicipalityCoordinates({ uf, city: input.city, codigoIbge: null }),
+        null
+      )
+    : null;
+  const nearbyIbgeCodes = cityCoords ? findMunicipalitiesWithinRadiusKm(cityCoords, 200) : null;
+
+  // When radius is active the IBGE codes already encode the geo restriction —
+  // adding a separate UF clause would incorrectly exclude cross-UF neighbours.
+  if (!nearbyIbgeCodes) {
+    if (selectedUfs.length > 0) {
+      whereClauses.push({
+        uf: {
+          in: selectedUfs
+        }
+      });
+    } else if (input.uf) {
+      whereClauses.push({
+        uf: input.uf.trim().toUpperCase()
+      });
+    }
   }
 
-  if (normalizedCity) {
+  if (nearbyIbgeCodes && nearbyIbgeCodes.length > 0) {
+    whereClauses.push({ codigoIbge: { in: nearbyIbgeCodes } });
+  } else if (normalizedCity) {
+    // Fallback when coordinates cannot be resolved: exact city name match.
     whereClauses.push({
       cityNormalized: {
         contains: normalizedCity

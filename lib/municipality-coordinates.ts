@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { normalizeGeoText } from "@/lib/brazil-geo";
+import { haversineDistanceKm } from "@/lib/brazil-state-centers";
 
 type Coordinates = {
   lat: number;
@@ -102,6 +103,20 @@ function getCoordinatesCache() {
   }
 
   return cache;
+}
+
+export function findMunicipalitiesWithinRadiusKm(
+  reference: { lat: number; lng: number },
+  radiusKm: number
+): string[] {
+  const { byIbgeCode } = getCoordinatesCache();
+  const result: string[] = [];
+  for (const [ibgeCode, coords] of byIbgeCode) {
+    if (haversineDistanceKm(reference, coords) <= radiusKm) {
+      result.push(ibgeCode);
+    }
+  }
+  return result;
 }
 
 export function resolveMunicipalityCoordinates(input: {
