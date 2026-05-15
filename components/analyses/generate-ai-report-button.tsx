@@ -56,6 +56,7 @@ export function GenerateAiReportButton({
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [isDegraded, setIsDegraded] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [activeStep, setActiveStep] = useState(0);
   const [modalStatus, setModalStatus] = useState<"running" | "success" | "error">("running");
@@ -64,6 +65,7 @@ export function GenerateAiReportButton({
     startTransition(async () => {
       setError(null);
       setNotice(null);
+      setIsDegraded(false);
       if (showProgressModal) {
         setShowModal(true);
         setActiveStep(0);
@@ -106,8 +108,16 @@ export function GenerateAiReportButton({
         const payload = (await response.json().catch(() => null)) as
           | { warning?: string; degraded?: boolean }
           | null;
+
         if (payload?.degraded && payload.warning) {
+          setIsDegraded(true);
           setNotice(payload.warning);
+          if (showProgressModal) {
+            setActiveStep(reportGenerationSteps.length - 1);
+            setModalStatus("error");
+          }
+          router.refresh();
+          return;
         }
 
         if (showProgressModal) {
@@ -134,24 +144,26 @@ export function GenerateAiReportButton({
     });
   };
 
+  let modalTitle = "Analisando o edital...";
+  if (modalStatus === "success") modalTitle = "Análise pronta";
+  else if (modalStatus === "error") modalTitle = isDegraded ? "IA não disponível neste momento" : "Falha ao analisar esta licitação";
+
+  const modalErrorMessage = isDegraded
+    ? (notice ?? "O AI Lab não está configurado. Configure AI_LAB_ENABLED e AI_LAB_API_KEY no Railway.")
+    : (error ?? "Não foi possível concluir a análise agora. Tente novamente.");
+
   return (
     <div className="space-y-2">
       {showModal ? (
         <AnalysisProgressModal
           open={showModal}
-          title={
-            modalStatus === "running"
-              ? "Analisando o edital..."
-              : modalStatus === "success"
-                ? "Análise pronta"
-                : "Falha ao analisar esta licitação"
-          }
+          title={modalTitle}
           subtitle="Atualizando a leitura desta licitação."
           steps={[...reportGenerationSteps]}
           activeStep={activeStep}
           status={modalStatus}
           progressPercent={Math.round(((activeStep + 1) / reportGenerationSteps.length) * 100)}
-          errorMessage={error ?? "Não foi possível concluir a análise agora. Tente novamente."}
+          errorMessage={modalErrorMessage}
           successMessage="Análise concluída. Abrindo a tela..."
           onClose={() => setShowModal(false)}
           zIndexClassName="z-[90]"
@@ -167,8 +179,12 @@ export function GenerateAiReportButton({
         <Sparkles className={cn("h-4 w-4", isPending ? "animate-pulse" : "")} />
         {isPending ? pendingLabel : idleLabel}
       </Button>
-      {error ? <p className={cn("text-xs text-destructive", errorClassName)}>{error}</p> : null}
-      {notice ? <p className="text-xs text-amber-700">{notice}</p> : null}
+      {error && !isDegraded ? <p className={cn("text-xs text-destructive", errorClassName)}>{error}</p> : null}
+      {notice ? (
+        <p className={cn("text-sm text-amber-700 rounded border border-amber-200 bg-amber-50 px-3 py-2", errorClassName)}>
+          {notice}
+        </p>
+      ) : null}
     </div>
   );
 }
