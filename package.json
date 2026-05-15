@@ -38,6 +38,7 @@
     "security:enforce-identities": "node scripts/enforce-user-email-identity.mjs",
     "monitoring:run": "tsx scripts/run-monitoring-orchestrator.ts",
     "opportunities:cleanup": "tsx scripts/cleanup-rejected-opportunities.ts",
+    "db:create-hnsw-indexes": "tsx scripts/create-hnsw-indexes.ts",
     "setup": "npm run prisma:push",
     "setup:demo": "npm run prisma:push && npm run prisma:seed"
   },
