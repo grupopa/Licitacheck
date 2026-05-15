@@ -8,26 +8,26 @@ async function run() {
   await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS vector`);
   console.log("pgvector extension ready.");
 
-  console.log("1/2 — Creating HNSW index on RadarOpportunityIndex.embedding (may take a few minutes)...");
+  console.log("1/2 — Creating IVFFlat index on RadarOpportunityIndex.embedding...");
   await prisma.$executeRawUnsafe(
-    `CREATE INDEX CONCURRENTLY IF NOT EXISTS "RadarOpportunityIndex_embedding_hnsw_idx"
+    `CREATE INDEX CONCURRENTLY IF NOT EXISTS "RadarOpportunityIndex_embedding_idx"
      ON "RadarOpportunityIndex"
-     USING hnsw ("embedding" vector_cosine_ops)
-     WITH (m = 16, ef_construction = 64)`
+     USING ivfflat ("embedding" vector_cosine_ops)
+     WITH (lists = 50)`
   );
-  console.log("1/2 — RadarOpportunityIndex HNSW index created.");
+  console.log("1/2 — RadarOpportunityIndex IVFFlat index created.");
 
-  console.log("2/2 — Creating HNSW index on UserBusinessProfile.profileEmbedding...");
+  console.log("2/2 — Creating IVFFlat index on UserBusinessProfile.profileEmbedding...");
   await prisma.$executeRawUnsafe(
-    `CREATE INDEX CONCURRENTLY IF NOT EXISTS "UserBusinessProfile_profileEmbedding_hnsw_idx"
+    `CREATE INDEX CONCURRENTLY IF NOT EXISTS "UserBusinessProfile_profileEmbedding_idx"
      ON "UserBusinessProfile"
-     USING hnsw ("profileEmbedding" vector_cosine_ops)
-     WITH (m = 16, ef_construction = 64)`
+     USING ivfflat ("profileEmbedding" vector_cosine_ops)
+     WITH (lists = 10)`
   );
-  console.log("2/2 — UserBusinessProfile HNSW index created.");
+  console.log("2/2 — UserBusinessProfile IVFFlat index created.");
 
   await prisma.$disconnect();
-  console.log("Done. HNSW indexes are active.");
+  console.log("Done. IVFFlat indexes are active.");
 }
 
 run().catch((e) => {
