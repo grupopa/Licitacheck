@@ -50,9 +50,11 @@ import {
 import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
 import {
   analyzeEditalWithAiLab,
+  analyzePncpDirectly,
   adaptAiLabToReportInsight,
   getOrProvisionAiLabKey,
   type AiLabDocumentUpload,
+  type AiLabEditalAnalysisResponse,
 } from "@/server/services/ai/ai-lab-client";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
@@ -4153,7 +4155,44 @@ export async function refreshReport(
         // classifica o pacote do lado dele.
         const aiLabSourceDocuments = selectAiLabReportDocuments(detail);
 
-        if (aiLabSourceDocuments.length === 0) {
+        // Fallback: se não há documentos locais (filesystem efêmero do Railway)
+        // mas a análise tem número PNCP, tenta analisar direto pelo AI Lab.
+        const pncpControlNumber =
+          detail.kind === "OPPORTUNITY_SCOUT" ? (detail as { pncpControlNumber?: string | null }).pncpControlNumber ?? null : null;
+
+        let aiLabResult: AiLabEditalAnalysisResponse | null = null;
+
+        if (aiLabSourceDocuments.length === 0 && pncpControlNumber) {
+          analysisLogger.info("Documentos locais ausentes — tentando análise direta via PNCP.", {
+            analysisId,
+            pncpControlNumber,
+          });
+
+          try {
+            const pncpResult = await analyzePncpDirectly({
+              apiKey: aiLabKey,
+              numeroControlePNCP: pncpControlNumber,
+              analysisId,
+            });
+            aiLabResult = pncpResult?.result ?? null;
+          } catch (pncpErr) {
+            analysisLogger.warn("Análise direta via PNCP falhou.", { analysisId, pncpControlNumber, error: pncpErr });
+          }
+
+          if (!aiLabResult) {
+            analysisLogger.warn("Nenhum documento oficial e fallback PNCP falhou.", { analysisId });
+            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+            if (input?.requireAiInsight) {
+              throw new AppError({
+                message: "Nenhum documento oficial foi encontrado. Faça upload ou reimporte os arquivos da licitação.",
+                code: "AI_REPORT_SOURCE_REQUIRED",
+                statusCode: 422,
+                exposeMessage: true
+              });
+            }
+            return null;
+          }
+        } else if (aiLabSourceDocuments.length === 0) {
           analysisLogger.warn("Nenhum documento oficial encontrado para análise AI Lab.", { analysisId });
           recordAiOrchestrationEvent({ scope: "report", event: "failure" });
           if (input?.requireAiInsight) {
@@ -4165,42 +4204,63 @@ export async function refreshReport(
             });
           }
           return null;
-        }
-
-        const aiLabDocuments = await readAiLabDocumentUploads({
-          analysisId,
-          documents: aiLabSourceDocuments,
-        });
-
-        if (aiLabDocuments.length === 0) {
-          analysisLogger.error("Falha ao ler documentos oficiais do storage para AI Lab.", {
+        } else {
+          const aiLabDocuments = await readAiLabDocumentUploads({
             analysisId,
-            requestedDocumentCount: aiLabSourceDocuments.length,
+            documents: aiLabSourceDocuments,
           });
-          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-          if (input?.requireAiInsight) {
-            throw new AppError({
-              message: "Falha ao acessar os documentos oficiais. Tente novamente.",
-              code: "AI_REPORT_UNAVAILABLE",
-              statusCode: 503,
-              exposeMessage: true
+
+          if (aiLabDocuments.length === 0 && pncpControlNumber) {
+            analysisLogger.info("Arquivos locais inacessíveis — tentando análise direta via PNCP.", {
+              analysisId,
+              pncpControlNumber,
+              requestedDocumentCount: aiLabSourceDocuments.length,
+            });
+
+            try {
+              const pncpResult = await analyzePncpDirectly({
+                apiKey: aiLabKey,
+                numeroControlePNCP: pncpControlNumber,
+                analysisId,
+              });
+              aiLabResult = pncpResult?.result ?? null;
+            } catch (pncpErr) {
+              analysisLogger.warn("Análise direta via PNCP falhou (fallback de storage).", { analysisId, error: pncpErr });
+            }
+          }
+
+          if (!aiLabResult && aiLabDocuments.length === 0) {
+            analysisLogger.error("Falha ao ler documentos oficiais do storage para AI Lab.", {
+              analysisId,
+              requestedDocumentCount: aiLabSourceDocuments.length,
+            });
+            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
+            if (input?.requireAiInsight) {
+              throw new AppError({
+                message: "Falha ao acessar os documentos oficiais. Tente novamente.",
+                code: "AI_REPORT_UNAVAILABLE",
+                statusCode: 503,
+                exposeMessage: true
+              });
+            }
+            return null;
+          }
+
+          if (!aiLabResult) {
+            analysisLogger.info("Enviando pacote de documentos oficiais para o AI Lab.", {
+              analysisId,
+              documentCount: aiLabDocuments.length,
+              documentNames: aiLabDocuments.map((document) => document.filename).slice(0, 12),
+              bundled: aiLabDocuments.length > 1,
+            });
+
+            aiLabResult = await analyzeEditalWithAiLab({
+              apiKey: aiLabKey,
+              documents: aiLabDocuments,
+              analysisId
             });
           }
-          return null;
         }
-
-        analysisLogger.info("Enviando pacote de documentos oficiais para o AI Lab.", {
-          analysisId,
-          documentCount: aiLabDocuments.length,
-          documentNames: aiLabDocuments.map((document) => document.filename).slice(0, 12),
-          bundled: aiLabDocuments.length > 1,
-        });
-
-        const aiLabResult = await analyzeEditalWithAiLab({
-          apiKey: aiLabKey,
-          documents: aiLabDocuments,
-          analysisId
-        });
 
         if (!aiLabResult) {
           analysisLogger.warn("AI Lab não retornou resultado para análise de edital.", { analysisId });
