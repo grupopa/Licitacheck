@@ -960,18 +960,15 @@ export function FactualAnalysisScreen({
                 Ver relatório completo
                 <ArrowRight className="h-4 w-4" />
               </a>
-              {accessLinks.primaryDocument ? (
-                <a
-                  href={accessLinks.primaryDocument.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
-                  title={accessLinks.primaryDocument.fileName}
-                >
-                  <Download className="h-4 w-4" />
-                  Baixar edital
-                </a>
-              ) : null}
+              <a
+                href={`/api/analyses/${analysis.id}/edital-download`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+              >
+                <Download className="h-4 w-4" />
+                Baixar edital
+              </a>
               {accessLinks.pncpUrl ? (
                 <a
                   href={accessLinks.pncpUrl}
@@ -1114,18 +1111,15 @@ export function FactualAnalysisScreen({
             {validationCopy.title} {validationCopy.description}
           </p>
           <div className="mt-4 flex flex-col gap-2">
-            {accessLinks.primaryDocument ? (
-              <a
-                href={accessLinks.primaryDocument.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
-                title={accessLinks.primaryDocument.fileName}
-              >
-                <Download className="h-4 w-4" />
-                Baixar edital
-              </a>
-            ) : null}
+            <a
+              href={`/api/analyses/${analysis.id}/edital-download`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+            >
+              <Download className="h-4 w-4" />
+              Baixar edital
+            </a>
             {accessLinks.processUrl ? (
               <a
                 href={accessLinks.processUrl}
