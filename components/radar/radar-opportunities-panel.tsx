@@ -1923,7 +1923,7 @@ export function RadarOpportunitiesPanel() {
           </div>
 
           {/* "Refinar resultados" — client-side AND filter on loaded items */}
-          {renderItems.length > 0 && (
+          {(renderItems.length > 0 || refineQuery.trim() !== "") && (
             <div className="mt-3 relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
               <Input
@@ -2163,22 +2163,38 @@ export function RadarOpportunitiesPanel() {
                   <Search className="h-5 w-5 text-slate-300" />
                 </div>
                 <h2 className="mt-4 text-xl font-semibold text-white">
-                  {query.trim() ? `Nenhum resultado para "${query.trim()}"` : "Nenhuma oportunidade encontrada"}
+                  {refineQuery.trim()
+                    ? `Nenhum resultado para "${refineQuery.trim()}"`
+                    : query.trim()
+                      ? `Nenhum resultado para "${query.trim()}"`
+                      : "Nenhuma oportunidade encontrada"}
                 </h2>
                 <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">
-                  {query.trim()
-                    ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
-                    : uf || modality
-                      ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
-                      : "Amplie o período ou tente outra palavra-chave."}
+                  {refineQuery.trim()
+                    ? "Nenhuma licitação carregada contém este termo. Limpe o refinamento ou faça uma nova busca."
+                    : query.trim()
+                      ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                      : uf || modality
+                        ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                        : "Amplie o período ou tente outra palavra-chave."}
                 </p>
-                <button
-                  type="button"
-                  className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-                  onClick={clearRadarFilters}
-                >
-                  Limpar todos os filtros
-                </button>
+                {refineQuery.trim() ? (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    onClick={() => setRefineQuery("")}
+                  >
+                    Limpar refinamento
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    onClick={clearRadarFilters}
+                  >
+                    Limpar todos os filtros
+                  </button>
+                )}
               </div>
             ) : (
               <>
