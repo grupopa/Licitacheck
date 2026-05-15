@@ -211,6 +211,10 @@ export function RadarOpportunitiesPanel() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
+  const [refineQuery, setRefineQuery] = useState("");
+  const [allFetchedItems, setAllFetchedItems] = useState<RadarOpportunity[]>([]);
+  const [bgFetchProgress, setBgFetchProgress] = useState<{ loaded: number; total: number } | null>(null);
+  const bgFetchAbortRef = useRef<AbortController | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
@@ -318,7 +322,23 @@ export function RadarOpportunitiesPanel() {
     () => sortRadarItems(quickFilteredItems, sortBy, keepApiOrderForRelevance),
     [keepApiOrderForRelevance, quickFilteredItems, sortBy]
   );
+  const refineFilteredItems = useMemo(() => {
+    const q = refineQuery.trim();
+    if (!q) return null;
+    const norm = (s: string) =>
+      s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    const tokens = norm(q).split(/\s+/).filter(Boolean);
+    return allFetchedItems.filter((item) => {
+      const text = norm(
+        [item.objectSummary, item.caseName, item.agency, item.city].filter(Boolean).join(" ")
+      );
+      return tokens.every((t) => text.includes(t));
+    });
+  }, [refineQuery, allFetchedItems]);
+
   const renderItems = useMemo(() => {
+    if (refineFilteredItems !== null) return refineFilteredItems;
+
     const shouldRotate =
       resultScope === "all" &&
       filterMode !== "favoritos" &&
@@ -333,6 +353,7 @@ export function RadarOpportunitiesPanel() {
   }, [
     filterMode,
     quickPreset,
+    refineFilteredItems,
     resultScope,
     rotationOffset,
     sortBy,
@@ -962,6 +983,8 @@ export function RadarOpportunitiesPanel() {
     setNotice(null);
     setAiSearchSummary(null);
     setAiSearchSignals([]);
+    bgFetchAbortRef.current?.abort();
+    setBgFetchProgress(null);
 
     const selectedPage = customPage ?? page;
     const mode = overrides?.filterMode ?? filterMode;
@@ -1068,6 +1091,42 @@ export function RadarOpportunitiesPanel() {
         const aiFeedback = summarizeRadarAiFeedback(payload.ai);
         setAiSearchSummary(aiFeedback.summary);
         setAiSearchSignals(aiFeedback.signals);
+
+        // Pré-carrega todas as páginas em background para o campo "Refinar"
+        bgFetchAbortRef.current?.abort();
+        const bgController = new AbortController();
+        bgFetchAbortRef.current = bgController;
+        setAllFetchedItems(dedupeRadarOpportunities(payload.items));
+        setBgFetchProgress(null);
+        setRefineQuery("");
+        const totalPages = payload.pageSize > 0 ? Math.ceil(payload.total / payload.pageSize) : 1;
+        const BG_FETCH_MAX_TOTAL = 500;
+        if (totalPages > 1 && payload.total <= BG_FETCH_MAX_TOTAL) {
+          setBgFetchProgress({ loaded: payload.items.length, total: payload.total });
+          void (async () => {
+            const accumulated: RadarOpportunity[] = [...dedupeRadarOpportunities(payload.items)];
+            for (let p = 2; p <= totalPages; p++) {
+              if (bgController.signal.aborted) return;
+              try {
+                const pageParams = new URLSearchParams(params);
+                pageParams.set("page", String(p));
+                const res = await fetch(
+                  `/api/radar/opportunities?${pageParams.toString()}`,
+                  { signal: bgController.signal }
+                );
+                if (!res.ok || bgController.signal.aborted) break;
+                const data = (await res.json()) as RadarSearchResponse;
+                accumulated.push(...dedupeRadarOpportunities(data.items));
+                const unique = dedupeRadarOpportunities(accumulated);
+                setAllFetchedItems(unique);
+                setBgFetchProgress({ loaded: unique.length, total: payload.total });
+              } catch {
+                break;
+              }
+            }
+            if (!bgController.signal.aborted) setBgFetchProgress(null);
+          })();
+        }
       } catch {
         if (cachedResponse) {
           setResponse(cachedResponse.response);
@@ -1914,6 +1973,33 @@ export function RadarOpportunitiesPanel() {
           </div>
 
 
+          {/* Campo refinar — filtra em todos os resultados pré-carregados */}
+          {allFetchedItems.length > 0 && (
+            <div className="mt-3 relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Input
+                className="h-9 rounded-2xl border-white/10 bg-slate-950/40 pl-8 pr-32 text-sm text-white placeholder:text-slate-600"
+                placeholder="Refinar resultados…"
+                value={refineQuery}
+                onChange={(e) => setRefineQuery(e.target.value)}
+              />
+              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-600">
+                {bgFetchProgress
+                  ? `carregando ${bgFetchProgress.loaded}/${bgFetchProgress.total}…`
+                  : `${allFetchedItems.length} itens`}
+              </span>
+              {refineQuery && (
+                <button
+                  type="button"
+                  onClick={() => setRefineQuery("")}
+                  className="absolute right-20 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Active filter chips */}
           {(() => {
             const chips: Array<{ label: string; onRemove: () => void }> = [];
@@ -2098,7 +2184,7 @@ export function RadarOpportunitiesPanel() {
                   <Bell className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Criar alerta</span>
                 </button>
-                {canPaginateResults ? (
+                {canPaginateResults && !refineQuery.trim() ? (
                   <RadarPaginationControls
                     currentPage={response.page}
                     totalPages={totalPages}
@@ -2137,22 +2223,38 @@ export function RadarOpportunitiesPanel() {
                   <Search className="h-5 w-5 text-slate-300" />
                 </div>
                 <h2 className="mt-4 text-xl font-semibold text-white">
-                  {query.trim() ? `Nenhum resultado para "${query.trim()}"` : "Nenhuma oportunidade encontrada"}
+                  {refineQuery.trim()
+                    ? `Nenhum resultado para "${refineQuery.trim()}"`
+                    : query.trim()
+                      ? `Nenhum resultado para "${query.trim()}"`
+                      : "Nenhuma oportunidade encontrada"}
                 </h2>
                 <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">
-                  {query.trim()
-                    ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
-                    : uf || modality
-                      ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
-                      : "Amplie o período ou tente outra palavra-chave."}
+                  {refineQuery.trim()
+                    ? `Nenhum dos ${allFetchedItems.length} resultados carregados contém este termo.`
+                    : query.trim()
+                      ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                      : uf || modality
+                        ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                        : "Amplie o período ou tente outra palavra-chave."}
                 </p>
-                <button
-                  type="button"
-                  className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-                  onClick={clearRadarFilters}
-                >
-                  Limpar todos os filtros
-                </button>
+                {refineQuery.trim() ? (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    onClick={() => setRefineQuery("")}
+                  >
+                    Limpar refinamento
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    onClick={clearRadarFilters}
+                  >
+                    Limpar todos os filtros
+                  </button>
+                )}
               </div>
             ) : (
               <>
@@ -2187,7 +2289,7 @@ export function RadarOpportunitiesPanel() {
             )}
           </div>
 
-          {canPaginateResults ? (
+          {canPaginateResults && !refineQuery.trim() ? (
             <div className="mt-6 rounded-3xl border border-white/10 bg-white/[0.06] px-4 py-4 shadow-[0_20px_50px_-38px_rgba(0,0,0,0.9)]">
               <RadarPaginationControls
                 currentPage={response.page}
