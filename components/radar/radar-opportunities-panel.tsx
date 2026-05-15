@@ -10,6 +10,7 @@ import {
   Bell,
   Bookmark,
   Building2,
+  ChevronDown,
   Clock,
   Download,
   Filter,
@@ -211,6 +212,7 @@ export function RadarOpportunitiesPanel() {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
+  const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const [refineQuery, setRefineQuery] = useState("");
   const [allFetchedItems, setAllFetchedItems] = useState<RadarOpportunity[]>([]);
   const [bgFetchProgress, setBgFetchProgress] = useState<{ loaded: number; total: number } | null>(null);
@@ -1086,6 +1088,7 @@ export function RadarOpportunitiesPanel() {
         }
 
         setResponse(payload);
+        setFiltersCollapsed(true);
         persistRadarSearchResponse(mode, snapshot, selectedPage, payload);
         setRotationOffset(Math.floor(Math.random() * 10_000));
         const aiFeedback = summarizeRadarAiFeedback(payload.ai);
@@ -1153,6 +1156,7 @@ export function RadarOpportunitiesPanel() {
 
     if (trimmedQuery) saveRecentSearch(trimmedQuery);
     setShowRecentSearches(false);
+    setFiltersCollapsed(false);
     syncToUrl();
     setQuickPreset("all");
 
@@ -1192,6 +1196,7 @@ export function RadarOpportunitiesPanel() {
   }
 
   function clearRadarFilters() {
+    setFiltersCollapsed(false);
     const nextMode: FilterMode = "estado";
     const nextDaysBack = String(RADAR_DEFAULT_DAYS_BACK);
 
@@ -1864,7 +1869,68 @@ export function RadarOpportunitiesPanel() {
           </div>
         </header>
 
-        <section className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06] p-4">
+        <section className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06]">
+          {/* ── Barra colapsada ─────────────────────────────────────────── */}
+          {filtersCollapsed && (() => {
+            const chips: Array<{ label: string; onRemove: () => void }> = [];
+            if (query.trim()) chips.push({ label: `"${query.trim()}"`, onRemove: () => { setQuery(""); fetchRadarData(1, { query: "" }); } });
+            if (uf) chips.push({ label: `UF: ${uf}`, onRemove: () => { setUf(""); setFilterMode("estado"); fetchRadarData(1, { uf: "", filterMode: "estado" }); } });
+            if (city) chips.push({ label: `Cidade: ${city}`, onRemove: () => { setCity(""); setFilterMode("estado"); fetchRadarData(1, { city: "", filterMode: "estado" }); } });
+            if (modality) chips.push({ label: modality, onRemove: () => { setModality(""); setFilterMode("estado"); fetchRadarData(1, { modality: "", filterMode: "estado" }); } });
+            if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) chips.push({ label: `${daysBack} dias`, onRemove: () => setDaysBack(String(RADAR_DEFAULT_DAYS_BACK)) });
+            if (minValue.replace(/\D/g, "")) chips.push({ label: `≥ R$ ${minValue}`, onRemove: () => setMinValue("") });
+            if (maxValue.replace(/\D/g, "")) chips.push({ label: `≤ R$ ${maxValue}`, onRemove: () => setMaxValue("") });
+            if (closingSoonFilter) chips.push({ label: "Encerra em 7 dias", onRemove: () => setClosingSoonFilter(false) });
+            return (
+              <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setFiltersCollapsed(false)}
+                  className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/12 hover:text-white"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Filtros
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+                {chips.length === 0 && (
+                  <span className="text-xs text-slate-500">Sem filtros ativos</span>
+                )}
+                {chips.map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={chip.onRemove}
+                    className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/15"
+                  >
+                    {chip.label}
+                    <X className="h-3 w-3 text-slate-400" />
+                  </button>
+                ))}
+                {allFetchedItems.length > 0 && (
+                  <div className="relative ml-auto min-w-48 max-w-xs flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                    <Input
+                      className="h-8 rounded-2xl border-white/10 bg-slate-950/40 pl-8 pr-24 text-sm text-white placeholder:text-slate-600"
+                      placeholder="Refinar…"
+                      value={refineQuery}
+                      onChange={(e) => setRefineQuery(e.target.value)}
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-600">
+                      {bgFetchProgress ? `${bgFetchProgress.loaded}/${bgFetchProgress.total}` : `${allFetchedItems.length}`}
+                    </span>
+                    {refineQuery && (
+                      <button type="button" onClick={() => setRefineQuery("")} className="absolute right-16 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {/* ── Painel expandido ─────────────────────────────────────────── */}
+          {!filtersCollapsed && <div className="p-4">
           <div className="flex flex-wrap items-end gap-3">
             <FilterSelect
               label="Modalidade"
@@ -2100,6 +2166,7 @@ export function RadarOpportunitiesPanel() {
               </button>
             </div>
           )}
+          </div>}
         </section>
 
         <section className="mt-5">
