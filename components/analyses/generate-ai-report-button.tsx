@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 
@@ -14,6 +14,7 @@ type GenerateAiReportButtonProps = {
   pendingLabel?: string;
   errorClassName?: string;
   showProgressModal?: boolean;
+  autoTrigger?: boolean;
 } & Omit<ButtonProps, "children" | "onClick">;
 
 const reportGenerationSteps = [
@@ -50,6 +51,7 @@ export function GenerateAiReportButton({
   className,
   errorClassName,
   showProgressModal = true,
+  autoTrigger = false,
   ...buttonProps
 }: GenerateAiReportButtonProps) {
   const router = useRouter();
@@ -143,6 +145,14 @@ export function GenerateAiReportButton({
       }
     });
   };
+
+  useEffect(() => {
+    if (autoTrigger) {
+      generate();
+    }
+    // autoTrigger is intentionally read only on mount — value changes must not re-fire
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   let modalTitle = "Analisando o edital...";
   if (modalStatus === "success") modalTitle = "Análise pronta";

@@ -231,6 +231,7 @@ export default async function OpportunityReportPage({ params }: Params) {
               variant="outline"
               className="border-border"
               errorClassName="max-w-[220px]"
+              autoTrigger={!hasAiNarrative && !hasAiLabModelOnly}
             />
             <ReportPrintToolbar />
           </div>

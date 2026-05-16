@@ -59,11 +59,13 @@ async function pollAiLabJob<T>(input: {
   endpoint: string; // ex: "/api/analyze-edital/job"
   apiKey: string;
   analysisId: string;
+  maxWaitMs?: number;
   onProgress?: (progress: AiLabJobResponse["progress"]) => void;
 }): Promise<T | null> {
   const startTime = Date.now();
+  const maxWaitMs = input.maxWaitMs ?? AI_LAB_JOB_MAX_WAIT_MS;
 
-  while (Date.now() - startTime < AI_LAB_JOB_MAX_WAIT_MS) {
+  while (Date.now() - startTime < maxWaitMs) {
     try {
       const response = await fetch(`${AI_LAB_BASE_URL}${input.endpoint}/${input.jobId}`, {
         headers: { "X-API-Key": input.apiKey },
@@ -561,6 +563,9 @@ export async function analyzeEditalWithAiLab(input: {
   editalMimeType?: string | null;
   documents?: AiLabDocumentUpload[];
   analysisId: string;
+  /** Override the polling max-wait. Use a value < Railway HTTP timeout when
+   *  called from a synchronous HTTP request handler. Default: AI_LAB_JOB_MAX_WAIT_MS. */
+  maxPollWaitMs?: number;
 }): Promise<AiLabEditalAnalysisResponse | null> {
   try {
     const documents =
@@ -635,6 +640,7 @@ export async function analyzeEditalWithAiLab(input: {
         endpoint: "/api/analyze-edital/job",
         apiKey: input.apiKey,
         analysisId: input.analysisId,
+        maxWaitMs: input.maxPollWaitMs,
       });
 
       if (result) {
@@ -2101,6 +2107,9 @@ export async function analyzePncpDirectly(input: {
   apiKey: string;
   numeroControlePNCP: string;
   analysisId?: string;
+  /** Override the polling max-wait. Use a value < Railway HTTP timeout when called
+   *  from a synchronous HTTP request handler. Default: AI_LAB_JOB_MAX_WAIT_MS. */
+  maxPollWaitMs?: number;
 }): Promise<AiLabPncpAnalysisResult | null> {
   try {
     const response = await fetch(`${AI_LAB_BASE_URL}/api/v1/analyze-pncp`, {
@@ -2139,6 +2148,7 @@ export async function analyzePncpDirectly(input: {
         endpoint: "/api/analyze-edital/job",
         apiKey: input.apiKey,
         analysisId: input.analysisId ?? input.numeroControlePNCP,
+        maxWaitMs: input.maxPollWaitMs,
       });
 
       return {

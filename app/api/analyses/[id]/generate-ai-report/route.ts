@@ -12,6 +12,7 @@ import {
   resolveAiAuditErrorCode,
   resolveAiAuditStatusFromError
 } from "@/server/services/ai/ai-access-governance-service";
+import { logger } from "@/server/logging/logger";
 import { generateAiOnlyReport, refreshReport } from "@/server/services/analysis-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
@@ -65,10 +66,20 @@ export async function POST(request: Request, { params }: Params) {
         isAppError(error) &&
         (error.code === "AI_REPORT_UNAVAILABLE" || error.code === "AI_REPORT_SOURCE_REQUIRED")
       ) {
-        await refreshReport(user.id, id, {
-          aiMode: "DEFAULT",
-          requireAiInsight: false
-        });
+        try {
+          await refreshReport(user.id, id, {
+            aiMode: "DEFAULT",
+            requireAiInsight: false,
+            skipAiLab: true
+          });
+        } catch (fallbackError) {
+          // Do not re-throw: existing report (if any) remains visible and the user
+          // gets a clear degraded message rather than an opaque 500.
+          logger.warn("Degraded report fallback failed; existing report preserved.", {
+            analysisId: id,
+            error: fallbackError
+          });
+        }
         degraded = true;
         if (error.code === "AI_REPORT_SOURCE_REQUIRED") {
           warning = "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
