@@ -275,57 +275,91 @@ export function OpportunityCard({
   if (viewMode === "list") {
     return (
       <article
-        className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-[#0B1728] px-4 py-3 transition hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+        className="group rounded-2xl border border-white/10 bg-[#0B1728] p-3.5 transition hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
         style={opportunityCardRenderStyle}
       >
-        {/* Score circle */}
-        <div className={cn("shrink-0 flex h-10 w-10 items-center justify-center rounded-xl border text-sm font-black", scoreCircleColor)}>
-          {card.licitaScore}
-        </div>
-
-        {/* Main content */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1 mb-0.5">
-            {card.metadataBadges.slice(0, 2).map((badge) => (
-              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+        {/* Row 1: score chip + badges + actions */}
+        <div className="flex items-center gap-1.5">
+          <span className={cn("shrink-0 rounded-lg border px-1.5 py-0.5 text-xs font-black leading-none", scoreCircleColor)}>
+            {card.licitaScore}
+          </span>
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+            {card.metadataBadges.slice(0, 1).map((badge) => (
+              <span key={badge} className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
                 {badge}
               </span>
             ))}
             {isNewItem && (
-              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+              <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
                 Novo
               </span>
             )}
             {isUpdatedItem && (
-              <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
+              <span className="shrink-0 rounded-full border border-amber-400/30 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">
                 Atualizado
               </span>
             )}
             {deadlineUrgency === "critical" && (
-              <span className="flex items-center gap-0.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
+              <span className="shrink-0 flex items-center gap-0.5 rounded-full border border-rose-400/30 bg-rose-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-300">
                 <Zap className="h-2.5 w-2.5" />Urgente
               </span>
             )}
           </div>
-          <Link
-            href={detailHref}
-            className="block font-semibold text-white line-clamp-1 transition hover:text-[#BFDBFE]"
-            onClick={handleOpenDetail}
-            title={item.objectSummary || item.caseName || card.displayTitle}
-          >
+          <div className="shrink-0 flex items-center gap-1">
+            <button
+              type="button"
+              aria-label={isFavorite ? "Remover interesse" : "Marcar como interessante"}
+              disabled={isRejected}
+              className={cn(
+                "flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 transition",
+                isFavorite ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
+              )}
+              onClick={onToggleFavorite}
+            >
+              <Star className={cn("h-3 w-3", isFavorite && "fill-amber-300")} />
+            </button>
+            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-white/[0.03] px-2.5 text-xs text-slate-100 hover:bg-white/10">
+              <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
+            </Button>
+            <div className="hidden sm:block">
+              <OpportunityCardMenu
+                detailHref={detailHref}
+                pncpUrl={safePncpUrl}
+                processUrl={safeProcessUrl}
+                isFavorite={isFavorite}
+                isRejected={isRejected}
+                onOpenDetail={handleOpenDetail}
+                onToggleFavorite={onToggleFavorite}
+                onToggleRejected={onToggleRejected}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: title */}
+        <Link
+          href={detailHref}
+          className="mt-2 block"
+          onClick={handleOpenDetail}
+          title={item.objectSummary || item.caseName || card.displayTitle}
+        >
+          <span className="block text-sm font-semibold leading-snug text-white line-clamp-2 transition group-hover:text-[#BFDBFE]">
             <HighlightText text={card.displayTitle} query={searchQuery} />
-          </Link>
-          <p className="text-xs text-slate-400 line-clamp-1">
+          </span>
+        </Link>
+
+        {/* Row 3: agency + value + deadline */}
+        <div className="mt-1.5 flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-xs text-slate-400">
             {card.agencyLabel}
             {card.locationLabel ? <span className="text-slate-500"> · {card.locationLabel}</span> : null}
           </p>
-          {/* Value + deadline — mobile only (below agency) */}
-          <div className="mt-0.5 flex items-center gap-1.5 sm:hidden">
-            <span className="text-xs font-semibold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</span>
+          <div className="shrink-0 flex items-center gap-1.5">
+            <span className="text-xs font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</span>
             {(countdownLabel ?? card.deadlineLabel) ? (
               <>
                 <span className="text-[10px] text-slate-600">·</span>
-                <span className={cn("text-[10px]", deadlineColorClass)}>
+                <span className={cn("text-[10px] font-medium", deadlineColorClass)}>
                   {deadlineUrgency === "critical" && (
                     <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 align-middle animate-pulse" />
                   )}
@@ -334,36 +368,6 @@ export function OpportunityCard({
               </>
             ) : null}
           </div>
-        </div>
-
-        {/* Value + deadline — sm+ only */}
-        <div className="hidden shrink-0 text-right sm:block">
-          <p className="text-sm font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
-          <p className={cn("text-xs flex items-center justify-end gap-1", deadlineColorClass)}>
-            {deadlineUrgency === "critical" && (
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
-            )}
-            {countdownLabel ?? card.deadlineLabel}
-          </p>
-        </div>
-
-        {/* Actions */}
-        <div className="shrink-0 flex items-center gap-1.5">
-          <button
-            type="button"
-            aria-label={isFavorite ? "Remover interesse" : "Marcar como interessante"}
-            disabled={isRejected}
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
-              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
-            )}
-            onClick={onToggleFavorite}
-          >
-            <Star className={cn("h-3.5 w-3.5", isFavorite && "fill-amber-300")} />
-          </button>
-          <Button asChild variant="outline" className="h-8 rounded-xl border-white/15 bg-white/[0.03] px-3 text-xs text-slate-100 hover:bg-white/10">
-            <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
-          </Button>
         </div>
       </article>
     );

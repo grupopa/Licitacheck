@@ -257,6 +257,7 @@ export const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 export const REJECTED_STORAGE_KEY = "licitacheck-radar-rejected";
 export const PREFERENCES_STORAGE_KEY = "licitacheck-radar-preferences";
 export const VIEW_MODE_STORAGE_KEY = "licitacheck-radar-view-mode";
+export const VIEW_MODE_MOBILE_STORAGE_KEY = "licitacheck-radar-view-mode-mobile";
 export const SEARCH_STATE_STORAGE_KEY = "licitacheck-radar-search-state";
 export const SEARCH_RESPONSE_STORAGE_KEY = "licitacheck-radar-search-response";
 

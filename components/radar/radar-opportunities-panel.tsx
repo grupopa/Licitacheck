@@ -77,6 +77,7 @@ import {
   REJECTED_STORAGE_KEY,
   SEARCH_RESPONSE_STORAGE_KEY,
   SEARCH_STATE_STORAGE_KEY,
+  VIEW_MODE_MOBILE_STORAGE_KEY,
   VIEW_MODE_STORAGE_KEY,
 } from "./radar-types";
 import {
@@ -545,7 +546,9 @@ export function RadarOpportunitiesPanel() {
         setRejected(JSON.parse(rawRejected) as Record<string, RadarOpportunity>);
       }
 
-      const rawViewMode = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      const isMobileViewport = window.innerWidth < 768;
+      const viewModeKey = isMobileViewport ? VIEW_MODE_MOBILE_STORAGE_KEY : VIEW_MODE_STORAGE_KEY;
+      const rawViewMode = window.localStorage.getItem(viewModeKey);
       if (rawViewMode === "grid" || rawViewMode === "list") {
         setViewMode(rawViewMode);
       }
@@ -861,7 +864,8 @@ export function RadarOpportunitiesPanel() {
     setViewMode(nextMode);
 
     try {
-      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, nextMode);
+      const storageKey = window.innerWidth < 768 ? VIEW_MODE_MOBILE_STORAGE_KEY : VIEW_MODE_STORAGE_KEY;
+      window.localStorage.setItem(storageKey, nextMode);
     } catch {
       // ignore storage failures
     }
