@@ -2376,6 +2376,59 @@ async function readAiLabDocumentUploads(input: {
   return uploadResults.filter((upload): upload is AiLabDocumentUpload => Boolean(upload));
 }
 
+// Downloads PNCP attachments directly from their public URLs when local files
+// are gone (Railway ephemeral storage). The attachment collection (with URLs)
+// is persisted in PostgreSQL and survives deploys.
+async function downloadPncpAttachmentsForAiLab(input: {
+  pncpControlNumber: string;
+  analysisId: string;
+}): Promise<AiLabDocumentUpload[]> {
+  const collection = await readPncpAttachmentCollection(input.pncpControlNumber);
+
+  if (!collection?.attachments?.length) {
+    return [];
+  }
+
+  const candidates = [...collection.attachments]
+    .filter((a) => Boolean(a.downloadUrl) && a.downloadStatus !== "FAILED")
+    .sort((a, b) => {
+      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+      return b.priority - a.priority;
+    })
+    .slice(0, 8);
+
+  const results = await mapWithConcurrency<PncpPersistedAttachment, AiLabDocumentUpload | null>(
+    candidates,
+    3,
+    async (attachment) => {
+      try {
+        const response = await fetch(attachment.downloadUrl, {
+          signal: AbortSignal.timeout(15_000)
+        });
+        if (!response.ok) return null;
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (buffer.length === 0 || buffer.length > 12 * 1024 * 1024) return null;
+        return {
+          buffer,
+          filename: attachment.sanitizedName,
+          mimeType: attachment.mimeType ?? null,
+          documentId: null,
+          bucket: attachment.isPrimary ? "EDITAL" : null,
+          category: null
+        };
+      } catch {
+        analysisLogger.warn("Falha ao baixar attachment PNCP para AI Lab.", {
+          analysisId: input.analysisId,
+          url: attachment.downloadUrl
+        });
+        return null;
+      }
+    }
+  );
+
+  return results.filter((r): r is AiLabDocumentUpload => r !== null);
+}
+
 function buildOriginalEditalDocument(
   document: UploadedDocument,
   storagePath: string | null,
@@ -3984,6 +4037,7 @@ export async function refreshReport(
   input?: {
     aiMode?: "DEFAULT" | "AI_ONLY";
     requireAiInsight?: boolean;
+    skipAiLab?: boolean;
   }
 ) {
   const detail = await getAnalysisDetail(userId, analysisId);
@@ -4063,7 +4117,7 @@ export async function refreshReport(
 
   let aiInsight: AiReportInsight | null = null;
 
-  if (serverEnv.AI_ANALYSIS_ENABLED || serverEnv.AI_LAB_ENABLED) {
+  if (!input?.skipAiLab && (serverEnv.AI_ANALYSIS_ENABLED || serverEnv.AI_LAB_ENABLED)) {
     if (cachedAiInsight?.inputHash === aiInputHash) {
       aiInsight = cachedAiInsight;
       recordAiOrchestrationEvent({
@@ -4163,24 +4217,47 @@ export async function refreshReport(
         let aiLabResult: AiLabEditalAnalysisResponse | null = null;
 
         if (aiLabSourceDocuments.length === 0 && pncpControlNumber) {
-          analysisLogger.info("Documentos locais ausentes — tentando análise direta via PNCP.", {
+          analysisLogger.info("Documentos locais ausentes — enviando número PNCP direto ao AI Lab.", {
             analysisId,
             pncpControlNumber,
           });
 
+          // Primary path: AI Lab fetches the files from PNCP itself (intended architecture).
           try {
             const pncpResult = await analyzePncpDirectly({
               apiKey: aiLabKey,
               numeroControlePNCP: pncpControlNumber,
               analysisId,
+              maxPollWaitMs: 180_000
             });
             aiLabResult = pncpResult?.result ?? null;
           } catch (pncpErr) {
             analysisLogger.warn("Análise direta via PNCP falhou.", { analysisId, pncpControlNumber, error: pncpErr });
           }
 
+          // Fallback: download PNCP files locally and upload to AI Lab.
           if (!aiLabResult) {
-            analysisLogger.warn("Nenhum documento oficial e fallback PNCP falhou.", { analysisId });
+            try {
+              const freshDocs = await downloadPncpAttachmentsForAiLab({ pncpControlNumber, analysisId });
+              if (freshDocs.length > 0) {
+                analysisLogger.info("Fallback: enviando documentos PNCP baixados diretamente para AI Lab.", {
+                  analysisId,
+                  documentCount: freshDocs.length
+                });
+                aiLabResult = await analyzeEditalWithAiLab({
+                  apiKey: aiLabKey,
+                  documents: freshDocs,
+                  analysisId,
+                  maxPollWaitMs: 180_000
+                });
+              }
+            } catch (fallbackErr) {
+              analysisLogger.warn("Fallback de download PNCP também falhou.", { analysisId, error: fallbackErr });
+            }
+          }
+
+          if (!aiLabResult) {
+            analysisLogger.warn("Nenhum documento oficial — análise PNCP e fallback de download falharam.", { analysisId });
             recordAiOrchestrationEvent({ scope: "report", event: "failure" });
             if (input?.requireAiInsight) {
               throw new AppError({
@@ -4211,21 +4288,44 @@ export async function refreshReport(
           });
 
           if (aiLabDocuments.length === 0 && pncpControlNumber) {
-            analysisLogger.info("Arquivos locais inacessíveis — tentando análise direta via PNCP.", {
+            analysisLogger.info("Arquivos locais inacessíveis — enviando número PNCP direto ao AI Lab.", {
               analysisId,
               pncpControlNumber,
               requestedDocumentCount: aiLabSourceDocuments.length,
             });
 
+            // Primary path: AI Lab fetches files from PNCP itself.
             try {
               const pncpResult = await analyzePncpDirectly({
                 apiKey: aiLabKey,
                 numeroControlePNCP: pncpControlNumber,
                 analysisId,
+                maxPollWaitMs: 180_000
               });
               aiLabResult = pncpResult?.result ?? null;
             } catch (pncpErr) {
-              analysisLogger.warn("Análise direta via PNCP falhou (fallback de storage).", { analysisId, error: pncpErr });
+              analysisLogger.warn("Análise direta via PNCP falhou (storage ausente).", { analysisId, error: pncpErr });
+            }
+
+            // Fallback: download PNCP files locally and upload to AI Lab.
+            if (!aiLabResult) {
+              try {
+                const freshDocs = await downloadPncpAttachmentsForAiLab({ pncpControlNumber, analysisId });
+                if (freshDocs.length > 0) {
+                  analysisLogger.info("Fallback: enviando documentos PNCP baixados para AI Lab (storage ausente).", {
+                    analysisId,
+                    documentCount: freshDocs.length
+                  });
+                  aiLabResult = await analyzeEditalWithAiLab({
+                    apiKey: aiLabKey,
+                    documents: freshDocs,
+                    analysisId,
+                    maxPollWaitMs: 180_000
+                  });
+                }
+              } catch (fallbackErr) {
+                analysisLogger.warn("Fallback de download PNCP também falhou (storage ausente).", { analysisId, error: fallbackErr });
+              }
             }
           }
 
@@ -4257,7 +4357,8 @@ export async function refreshReport(
             aiLabResult = await analyzeEditalWithAiLab({
               apiKey: aiLabKey,
               documents: aiLabDocuments,
-              analysisId
+              analysisId,
+              maxPollWaitMs: 180_000, // stay within Railway HTTP timeout
             });
           }
         }

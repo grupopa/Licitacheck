@@ -319,9 +319,24 @@ export function OpportunityCard({
             {card.agencyLabel}
             {card.locationLabel ? <span className="text-slate-500"> · {card.locationLabel}</span> : null}
           </p>
+          {/* Value + deadline — mobile only (below agency) */}
+          <div className="mt-0.5 flex items-center gap-1.5 sm:hidden">
+            <span className="text-xs font-semibold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</span>
+            {(countdownLabel ?? card.deadlineLabel) ? (
+              <>
+                <span className="text-[10px] text-slate-600">·</span>
+                <span className={cn("text-[10px]", deadlineColorClass)}>
+                  {deadlineUrgency === "critical" && (
+                    <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 align-middle animate-pulse" />
+                  )}
+                  {countdownLabel ?? card.deadlineLabel}
+                </span>
+              </>
+            ) : null}
+          </div>
         </div>
 
-        {/* Value + deadline — hidden on mobile */}
+        {/* Value + deadline — sm+ only */}
         <div className="hidden shrink-0 text-right sm:block">
           <p className="text-sm font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
           <p className={cn("text-xs flex items-center justify-end gap-1", deadlineColorClass)}>
