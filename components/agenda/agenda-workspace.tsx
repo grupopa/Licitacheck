@@ -16,6 +16,7 @@ import {
   PauseCircle,
   Plus,
   Clock,
+  Trophy,
   X
 } from "lucide-react";
 
@@ -69,6 +70,8 @@ export function AgendaWorkspace() {
   const [agendaView, setAgendaView] = useState<AgendaView>("week");
   const [weekOffset, setWeekOffset] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  const [movingToOpportunities, setMovingToOpportunities] = useState<Record<string, true>>({});
+  const [markingWon, setMarkingWon] = useState<Record<string, true>>({});
   const [isPending, startTransition] = useTransition();
   const addControl = searchParams.get("add")?.trim();
   const addManyParam = searchParams.get("addMany") ?? "";
@@ -177,9 +180,13 @@ export function AgendaWorkspace() {
   const doneCount = items.filter((i) => i.status === "DONE").length;
 
   async function setStatus(item: AgendaItem, status: AgendaStatus) {
-    setItems((current) =>
-      current.map((entry) => (entry.id === item.id ? { ...entry, status } : entry))
-    );
+    if (status === "DONE") {
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+    } else {
+      setItems((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, status } : entry))
+      );
+    }
     const res = await fetch("/api/agenda", {
       method: "PATCH",
       credentials: "include",
@@ -188,15 +195,110 @@ export function AgendaWorkspace() {
     });
     if (res.ok) {
       const label = formatStatus(status);
-      if (status === "DONE") toast.success(`Concluído: ${item.title.slice(0, 48)}`);
+      if (status === "DONE") toast.success("Concluído e removido da agenda.");
       else if (status === "DISMISSED") toast.info("Oportunidade descartada da agenda.");
       else if (status === "SUSPENDED") toast.warning("Oportunidade suspensa.");
       else toast.success(`Status atualizado para "${label}".`);
     } else {
       toast.error("Falha ao atualizar status. Tente novamente.");
-      setItems((current) =>
-        current.map((entry) => (entry.id === item.id ? { ...entry, status: item.status } : entry))
-      );
+      await loadAgenda();
+    }
+  }
+
+  async function ensureInOpportunities(item: AgendaItem) {
+    const response = await fetch("/api/analysis/start", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        editalId: item.opportunityId,
+        reanalyze: false
+      })
+    });
+    const payload = (await response.json().catch(() => null)) as {
+      analysisId?: string | null;
+      error?: string;
+    } | null;
+
+    if (!response.ok || !payload?.analysisId) {
+      throw new Error(payload?.error ?? "Não foi possível enviar para Minhas Licitações.");
+    }
+
+    return payload.analysisId;
+  }
+
+  async function moveToOpportunities(item: AgendaItem) {
+    if (movingToOpportunities[item.id]) return;
+    setMovingToOpportunities((current) => ({ ...current, [item.id]: true }));
+    try {
+      await ensureInOpportunities(item);
+      toast.success("Licitação disponível em Minhas Licitações.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar para Minhas Licitações.");
+    } finally {
+      setMovingToOpportunities((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
+    }
+  }
+
+  async function markWon(item: AgendaItem) {
+    if (markingWon[item.id]) return;
+    setMarkingWon((current) => ({ ...current, [item.id]: true }));
+    setItems((current) => current.filter((entry) => entry.id !== item.id));
+
+    try {
+      const analysisId = await ensureInOpportunities(item);
+      const [stageResponse, feedbackResponse, agendaResponse] = await Promise.all([
+        fetch(`/api/opportunities/${analysisId}/pipeline-stage`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ stage: "GANHA" })
+        }),
+        fetch(`/api/opportunities/${analysisId}/feedback`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            participated: true,
+            result: "GANHOU",
+            reason: "Marcado como ganho pela Agenda."
+          })
+        }),
+        fetch("/api/agenda", {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: item.id, status: "DONE" })
+        })
+      ]);
+
+      if (!stageResponse.ok) {
+        const payload = (await stageResponse.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Licitação importada, mas não foi possível marcar como ganha.");
+      }
+      if (!feedbackResponse.ok) {
+        const payload = (await feedbackResponse.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Licitação importada, mas não foi possível registrar o resultado.");
+      }
+      if (!agendaResponse.ok) {
+        const payload = (await agendaResponse.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Ganho registrado, mas não foi possível remover da agenda.");
+      }
+
+      toast.success("Ganho registrado e movido para Minhas Licitações.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível registrar ganho.");
+      await loadAgenda();
+    } finally {
+      setMarkingWon((current) => {
+        const next = { ...current };
+        delete next[item.id];
+        return next;
+      });
     }
   }
 
@@ -408,6 +510,10 @@ export function AgendaWorkspace() {
                         onSetStatus={setStatus}
                         onPostpone={postponeItem}
                         onRemove={removeItem}
+                        onMoveToOpportunities={moveToOpportunities}
+                        onMarkWon={markWon}
+                        movingToOpportunities={Boolean(movingToOpportunities[item.id])}
+                        markingWon={Boolean(markingWon[item.id])}
                       />
                     ))
                   )}
@@ -440,6 +546,10 @@ export function AgendaWorkspace() {
                       onSetStatus={setStatus}
                       onPostpone={postponeItem}
                       onRemove={removeItem}
+                      onMoveToOpportunities={moveToOpportunities}
+                      onMarkWon={markWon}
+                      movingToOpportunities={Boolean(movingToOpportunities[item.id])}
+                      markingWon={Boolean(markingWon[item.id])}
                     />
                   ))}
                 </div>
@@ -571,12 +681,20 @@ function AgendaItemCard({
   item,
   onSetStatus,
   onPostpone,
-  onRemove
+  onRemove,
+  onMoveToOpportunities,
+  onMarkWon,
+  movingToOpportunities,
+  markingWon
 }: {
   item: AgendaItem;
   onSetStatus: (item: AgendaItem, status: AgendaStatus) => Promise<void>;
   onPostpone: (item: AgendaItem, newDate: Date) => Promise<void>;
   onRemove: (item: AgendaItem) => Promise<void>;
+  onMoveToOpportunities: (item: AgendaItem) => Promise<void>;
+  onMarkWon: (item: AgendaItem) => Promise<void>;
+  movingToOpportunities: boolean;
+  markingWon: boolean;
 }) {
   const dateInputRef = useRef<HTMLInputElement>(null);
   const urgency = resolveCardUrgency(item.eventDate);
@@ -717,7 +835,17 @@ function AgendaItemCard({
 
       {/* Ações secundárias */}
       <div className="mt-2 flex flex-wrap gap-1.5">
-        <SecondaryLink label="Mover em Minhas Licitações" href="/opportunities" />
+        <SecondaryAction
+          label={movingToOpportunities ? "Enviando..." : "Minhas Licitações"}
+          icon={movingToOpportunities ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileSearch className="h-3 w-3" />}
+          onClick={() => void onMoveToOpportunities(item)}
+        />
+        <SecondaryAction
+          label={markingWon ? "Registrando..." : "Ganhei"}
+          active
+          icon={markingWon ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trophy className="h-3 w-3" />}
+          onClick={() => void onMarkWon(item)}
+        />
         <SecondaryAction
           label="Analisar"
           active={item.status === "ANALYZING"}
@@ -798,17 +926,6 @@ function SecondaryAction({
       {icon}
       {label}
     </button>
-  );
-}
-
-function SecondaryLink({ label, href }: { label: string; href: string }) {
-  return (
-    <a
-      href={href}
-      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-[11px] font-medium text-muted-foreground transition hover:text-foreground"
-    >
-      {label}
-    </a>
   );
 }
 

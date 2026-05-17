@@ -51,6 +51,7 @@ export type OpportunityPipelineBoardItem = {
   id: string;
   caseName: string;
   editalNumber: string;
+  pncpControlNumber: string | null;
   agency: string;
   procurementObject: string | null;
   sessionDate: string;
@@ -1151,13 +1152,17 @@ function IntelligencePanel({
 
   const handleAddToAgenda = async () => {
     if (!selectedItem || agendaLoading || agendaAdded) return;
+    if (!selectedItem.pncpControlNumber) {
+      setAgendaError("Esta licitação não tem vínculo PNCP para entrar na agenda automaticamente.");
+      return;
+    }
     setAgendaLoading(true);
     setAgendaError(null);
     try {
       const response = await fetch("/api/agenda", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ opportunityId: selectedItem.id, createdFrom: "minhas-licitacoes" })
+        body: JSON.stringify({ opportunityId: selectedItem.pncpControlNumber, createdFrom: "minhas-licitacoes" })
       });
       if (!response.ok) {
         const payload = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -1418,7 +1423,7 @@ function IntelligencePanel({
             </div>
             <Button
               type="button"
-              disabled={agendaLoading || agendaAdded}
+              disabled={agendaLoading || agendaAdded || !selectedItem.pncpControlNumber}
               onClick={handleAddToAgenda}
               className={cn(
                 "h-10 w-full gap-2 rounded-xl text-sm font-semibold transition-colors",
@@ -1432,7 +1437,7 @@ function IntelligencePanel({
               ) : (
                 <CalendarPlus className="h-4 w-4" />
               )}
-              {agendaAdded ? "Adicionado à agenda" : "Adicionar à agenda"}
+              {agendaAdded ? "Adicionado à agenda" : selectedItem.pncpControlNumber ? "Adicionar à agenda" : "Sem vínculo PNCP para agenda"}
             </Button>
             {agendaError ? (
               <p className="text-xs text-rose-300">{agendaError}</p>
