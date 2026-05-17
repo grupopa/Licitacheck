@@ -464,17 +464,19 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
   return (
     <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <Link href="/opportunities" className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white">
-          <ArrowLeft className="h-4 w-4" />
-          Voltar para Minhas Licitações
-        </Link>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
         <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
           {opportunity.pncpBuyerName ?? opportunity.agency} | {biddingLabel} | Sessão {displaySessionDate}
         </p>
         {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-slate-500">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        <Button asChild variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+          <Link href="/opportunities" className="gap-2">
+            <ArrowLeft className="h-4 w-4" />
+            Voltar
+          </Link>
+        </Button>
         <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
           <Pencil className="mr-2 h-4 w-4" />
           Editar dados da empresa
