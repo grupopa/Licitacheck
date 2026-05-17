@@ -1353,6 +1353,179 @@ export function adaptAiLabToReportInsight(
   };
 }
 
+/**
+ * Converte um AiLabProfessionalReport estruturado em texto narrativo legível,
+ * compatível com o componente NarrativeText do LicitaCheck.
+ * Evita exibir JSON bruto quando os campos especializados (markdown, fullReport, etc.) não existem.
+ */
+function buildNarrativeFromProfessionalReport(report: AiLabProfessionalReport | undefined | null): string {
+  if (!report) return "";
+
+  const lines: string[] = [];
+
+  function txt(val: unknown): string {
+    if (!val) return "";
+    if (typeof val === "string") return val.trim();
+    if (typeof val === "number" || typeof val === "boolean") return String(val);
+    return "";
+  }
+
+  function cleanVal(val: unknown): string {
+    const t = txt(val);
+    return t && t !== "O edital não informa expressamente" && t !== "Não informado" && t !== "null" ? t : "";
+  }
+
+  function addSection(title: string, body: string) {
+    const bodyClean = body.trim();
+    if (!bodyClean) return;
+    lines.push(title);
+    lines.push(bodyClean);
+    lines.push("");
+  }
+
+  function objToLines(obj: unknown): string {
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return "";
+    return Object.entries(obj as Record<string, unknown>)
+      .map(([k, v]) => {
+        const label = k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+        const value = cleanVal(v);
+        return value ? `${label}: ${value}` : null;
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  function arrToLines(arr: unknown): string {
+    if (!Array.isArray(arr) || arr.length === 0) return "";
+    return arr
+      .map((item) => {
+        const t = cleanVal(typeof item === "string" ? item : txt(item));
+        return t ? `- ${t}` : null;
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+
+  // Título
+  const titulo = cleanVal(report.titulo_relatorio);
+  if (titulo) {
+    lines.push(titulo);
+    lines.push("");
+  }
+
+  // Conclusão executiva
+  const conclusao = report.conclusao_executiva as Record<string, unknown> | undefined;
+  if (conclusao && typeof conclusao === "object") {
+    const parts: string[] = [];
+    const resumo = cleanVal(conclusao["resumo"]);
+    if (resumo) parts.push(resumo);
+    const rec = cleanVal(conclusao["recomendacao"]);
+    if (rec) parts.push(`Recomendação: ${rec}`);
+    const rf = cleanVal(conclusao["risco_financeiro"]);
+    if (rf) parts.push(`Risco financeiro: ${rf}`);
+    const rd = cleanVal(conclusao["risco_documental"] ?? conclusao["risco_inabilitacao"]);
+    if (rd) parts.push(`Risco documental: ${rd}`);
+    if (parts.length > 0) addSection("Conclusão Executiva", parts.join("\n"));
+  } else if (typeof report.conclusao_executiva === "string") {
+    const t = cleanVal(report.conclusao_executiva);
+    if (t) addSection("Conclusão Executiva", t);
+  }
+
+  // Dados principais
+  const dados = report.dados_principais as Record<string, unknown> | undefined;
+  if (dados && typeof dados === "object") {
+    const dadoLines = objToLines(dados);
+    if (dadoLines) addSection("Dados do Certame", dadoLines);
+  }
+
+  // Objeto e escopo técnico
+  const objeto = report.objeto_escopo_tecnico as Record<string, unknown> | undefined;
+  if (objeto && typeof objeto === "object") {
+    const obj = cleanVal(objeto["objeto"] ?? objeto["descricao"]);
+    const resto = objToLines(
+      Object.fromEntries(Object.entries(objeto).filter(([k]) => k !== "objeto" && k !== "descricao"))
+    );
+    const body = [obj, resto].filter(Boolean).join("\n");
+    if (body) addSection("Objeto e Escopo Técnico", body);
+  }
+
+  // Entregas esperadas
+  if (Array.isArray(report.entregas_esperadas)) {
+    const body = arrToLines(report.entregas_esperadas);
+    if (body) addSection("Entregas Esperadas", body);
+  }
+
+  // Condições para participar
+  const conds = report.condicoes_para_participar;
+  if (conds && typeof conds === "object" && !Array.isArray(conds)) {
+    const body = objToLines(conds);
+    if (body) addSection("Condições para Participar", body);
+  }
+
+  // Habilitação exigida
+  if (Array.isArray(report.habilitacao_exigida)) {
+    const body = arrToLines(report.habilitacao_exigida);
+    if (body) addSection("Habilitação Exigida", body);
+  }
+
+  // Análise técnica específica
+  if (report.analise_tecnica_especifica && typeof report.analise_tecnica_especifica === "object") {
+    const body = objToLines(report.analise_tecnica_especifica);
+    if (body) addSection("Análise Técnica Específica", body);
+  }
+
+  // Taxas e custos
+  if (report.taxas_custos_emolumentos && typeof report.taxas_custos_emolumentos === "object") {
+    const body = objToLines(report.taxas_custos_emolumentos);
+    if (body) addSection("Taxas e Custos", body);
+  }
+
+  // Pagamento, recebimento e execução
+  if (report.pagamento_recebimento_execucao && typeof report.pagamento_recebimento_execucao === "object") {
+    const body = objToLines(report.pagamento_recebimento_execucao);
+    if (body) addSection("Pagamento e Execução", body);
+  }
+
+  // Inconsistências
+  if (Array.isArray(report.inconsistencias_saneamento)) {
+    const body = arrToLines(report.inconsistencias_saneamento);
+    if (body) addSection("Inconsistências e Pontos de Atenção", body);
+  }
+
+  // Checklist operacional
+  if (Array.isArray(report.checklist_operacional)) {
+    const body = arrToLines(report.checklist_operacional);
+    if (body) addSection("Checklist Operacional", body);
+  }
+
+  // Estratégia de preço
+  if (report.estrategia_preco && typeof report.estrategia_preco === "object") {
+    const body = objToLines(report.estrategia_preco);
+    if (body) addSection("Estratégia de Preço", body);
+  }
+
+  // Sanções e riscos contratuais
+  if (report.sancoes_riscos_contratuais && typeof report.sancoes_riscos_contratuais === "object") {
+    const body = objToLines(report.sancoes_riscos_contratuais);
+    if (body) addSection("Sanções e Riscos Contratuais", body);
+  }
+
+  // Conclusão final
+  const conclusaoFinal = report.conclusao_final as Record<string, unknown> | undefined;
+  if (conclusaoFinal && typeof conclusaoFinal === "object") {
+    const body = objToLines(conclusaoFinal);
+    if (body) addSection("Conclusão Final", body);
+  }
+
+  // Alertas de qualidade
+  if (Array.isArray(report.alertas_de_qualidade)) {
+    const body = arrToLines(report.alertas_de_qualidade);
+    if (body) addSection("Alertas de Qualidade", body);
+  }
+
+  return lines.join("\n").trim();
+}
+
 export function adaptAiLabProfessionalReportToReportInsight(
   result: AiLabEditalAnalysisResponse,
   _analysisId: string
@@ -1403,7 +1576,7 @@ export function adaptAiLabProfessionalReportToReportInsight(
     "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
 
   const fullReport = readRecordString(report, "markdown", "fullReport", "full_report", "textoCompleto", "texto_completo") ??
-    JSON.stringify(report, null, 2);
+    buildNarrativeFromProfessionalReport(result.professionalReport as AiLabProfessionalReport);
 
   return {
     provider: "openai",
