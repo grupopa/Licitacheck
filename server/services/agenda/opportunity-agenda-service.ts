@@ -109,7 +109,7 @@ export async function listOpportunityAgenda(input: {
         lt: window.end
       },
       status: {
-        not: "DISMISSED"
+        notIn: ["DISMISSED", "DONE"]
       }
     },
     orderBy: [

@@ -32,6 +32,7 @@ export default async function OpportunitiesPage() {
       agency: analysis.agency
     }),
     editalNumber: formatPublicBiddingDisplay(publicIdentity),
+    pncpControlNumber: analysis.pncpControlNumber,
     agency: analysis.agency,
     procurementObject: analysis.opportunityAssessment?.procurementObject ?? null,
     sessionDate: analysis.sessionDate.toISOString(),
