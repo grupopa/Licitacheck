@@ -8,7 +8,11 @@ import {
   getRequestMetadata,
   setCurrentSessionCookie
 } from "@/server/auth/session";
+import { DEFAULT_DASHBOARD_PATH } from "@/lib/constants";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { logger } from "@/server/logging/logger";
+
+const loginLogger = logger.child({ scope: "auth-login" });
 
 export async function POST(request: Request) {
   try {
@@ -21,7 +25,14 @@ export async function POST(request: Request) {
     });
 
     await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
-    const redirectPath = await resolveAuthenticatedAppEntryPath(result.user.id);
+
+    const redirectPath = await resolveAuthenticatedAppEntryPath(result.user.id).catch((error) => {
+      loginLogger.warn("Failed to resolve post-login redirect path; falling back to dashboard.", {
+        userId: result.user.id,
+        error
+      });
+      return DEFAULT_DASHBOARD_PATH;
+    });
 
     return NextResponse.json(
       {
@@ -38,7 +49,7 @@ export async function POST(request: Request) {
     return handleApiRouteError({
       error,
       route: "POST /api/auth/login",
-      fallbackMessage: "Falha ao entrar."
+      fallbackMessage: "Falha ao entrar. Verifique suas credenciais e tente novamente."
     });
   }
 }

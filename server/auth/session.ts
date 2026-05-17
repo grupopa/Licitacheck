@@ -624,7 +624,7 @@ export async function requireFastCurrentUserForApi(request: Request) {
 
   if (!session) {
     throw new AppError({
-      message: "SessÃ£o invÃ¡lida ou expirada.",
+      message: "Sessão inválida ou expirada.",
       code: "UNAUTHORIZED",
       statusCode: 401
     });
