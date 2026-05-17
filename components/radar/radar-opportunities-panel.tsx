@@ -2186,7 +2186,7 @@ export function RadarOpportunitiesPanel() {
                 <p className="px-1 text-sm font-semibold text-white">
                   {renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades
                   {potentialCount > 0 ? <span className="font-normal text-slate-400"> · {potentialCount} com potencial</span> : null}
-                  {query.trim() ? <span className="font-normal text-slate-400"> · <span className="text-blue-300">"{query.trim()}"</span></span> : null}
+                  {query.trim() ? <span className="font-normal text-slate-400"> · <span className="text-blue-300">&quot;{query.trim()}&quot;</span></span> : null}
                   {uf ? <span className="font-normal text-slate-400"> · {uf}</span> : null}
                   {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-slate-400"> · {daysBack} dias</span> : null}
                 </p>
@@ -2286,7 +2286,7 @@ export function RadarOpportunitiesPanel() {
             </div>
 
             {isPending ? (
-              <div className={cn("gap-4", viewMode === "grid" ? "grid md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
+              <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                 {Array.from({ length: 12 }).map((_, index) => (
                   <div key={index} className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
                 ))}
@@ -2332,7 +2332,7 @@ export function RadarOpportunitiesPanel() {
               </div>
             ) : (
               <>
-                <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" : "flex flex-col")}>
+                <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                   {renderItems.map((item) => {
                     const pipelineState =
                       analysisPipelineState[item.numeroControlePncp] ??
@@ -2582,4 +2582,3 @@ export function RadarPaginationControls({
     </div>
   );
 }
-
