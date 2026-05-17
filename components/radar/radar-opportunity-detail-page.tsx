@@ -660,19 +660,20 @@ export function RadarOpportunityDetailPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button type="button" variant="outline" className="gap-2" onClick={handleBack}>
-          <ArrowLeft className="h-4 w-4" />
-          Voltar para lista
-        </Button>
-        {controlNumber ? (
-          <p className="text-sm font-medium text-[#94A3B8]">ID PNCP: {controlNumber}</p>
-        ) : null}
-      </div>
-
       <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
         <CardHeader className="border-b border-[#24324F] pb-5">
-          <p className="panel-label">Detalhe da licitação</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3" onClick={handleBack}>
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Voltar
+              </Button>
+              <p className="panel-label mb-0">Detalhe da licitação</p>
+            </div>
+            {controlNumber ? (
+              <p className="min-w-0 truncate text-sm font-medium text-[#94A3B8]">ID PNCP: {controlNumber}</p>
+            ) : null}
+          </div>
           <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">
             {item ? formatRadarObjectTitle(item) : "Detalhe da licitação"}
           </CardTitle>
