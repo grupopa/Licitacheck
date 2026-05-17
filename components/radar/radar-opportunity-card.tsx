@@ -437,11 +437,11 @@ export function OpportunityCard({
       </p>
       <Link
         href={detailHref}
-        className="mt-1 block min-h-[60px] text-white transition hover:text-[#BFDBFE]"
+        className="mt-1 block min-h-[76px] text-white transition hover:text-[#BFDBFE]"
         onClick={handleOpenDetail}
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
-        <span className="block line-clamp-2 text-lg font-semibold leading-6">
+        <span className="block line-clamp-3 text-[15px] font-semibold leading-5">
           <HighlightText text={card.displayTitle} query={searchQuery} />
         </span>
         {card.displaySubtitle ? (
@@ -451,20 +451,22 @@ export function OpportunityCard({
         ) : null}
       </Link>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-        <div>
+      <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 min-[390px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Valor estimado</p>
-          <p className="mt-1 text-xl font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</p>
+          <p className="mt-1 truncate text-[17px] font-bold leading-none tracking-tight text-[#93C5FD] tabular-nums min-[390px]:text-[18px]">
+            {formatCurrency(card.estimatedValue)}
+          </p>
           <p className="mt-1 line-clamp-1 text-xs text-slate-400">{card.locationLabel}</p>
         </div>
-        <div>
+        <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{card.deadlineTypeLabel}</p>
-          <p className="mt-1 text-sm font-semibold text-white">{card.deadlineExactLabel}</p>
-          <p className={cn("mt-1 flex items-center gap-1 text-xs font-medium", deadlineColorClass)}>
+          <p className="mt-1 text-[13px] font-semibold leading-tight text-white">{card.deadlineExactLabel}</p>
+          <p className={cn("mt-1 flex min-w-0 items-center gap-1 text-xs font-medium leading-tight", deadlineColorClass)}>
             {deadlineUrgency === "critical" && (
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
+              <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400 animate-pulse" />
             )}
-            {countdownLabel ?? card.deadlineLabel}
+            <span className="min-w-0 truncate">{countdownLabel ?? card.deadlineLabel}</span>
           </p>
         </div>
       </div>
