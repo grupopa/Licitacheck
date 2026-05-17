@@ -40,7 +40,7 @@ const MONITOR_VERSION = "1.0.0";
 const DOWNLOAD_BASE = "https://downloads.licitacheck.com.br/monitor";
 const DOWNLOADS = {
   macArm64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck.Monitor-${MONITOR_VERSION}-arm64.dmg`,
-  macX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck.Monitor-${MONITOR_VERSION}-arm64.dmg`,
+  macX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck.Monitor-${MONITOR_VERSION}-x64.dmg`,
   winX64: `${DOWNLOAD_BASE}/v${MONITOR_VERSION}/LicitaCheck.Monitor.Setup.${MONITOR_VERSION}.exe`,
 };
 
