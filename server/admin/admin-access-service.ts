@@ -85,8 +85,12 @@ export async function listBlockedUserIds() {
 }
 
 export async function isUserBlocked(userId: string) {
-  const blockedIds = await readBlockedUserIds();
-  return blockedIds.has(userId);
+  try {
+    const blockedIds = await readBlockedUserIds();
+    return blockedIds.has(userId);
+  } catch {
+    return false;
+  }
 }
 
 export async function setUserBlockedState(input: {
