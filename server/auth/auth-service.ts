@@ -448,17 +448,19 @@ export async function authenticateUser(input: {
   ipAddress?: string | null;
 }) {
   const email = normalizeEmailAddress(input.email);
+  authLogger.info("Login attempt started.", { email });
 
   await assertLoginAttemptAllowed({
     email,
     ipAddress: input.ipAddress
   });
+  authLogger.info("Login throttle check passed.", { email });
 
   let userCandidates = await findUsersByInsensitiveEmail({
     email,
     take: 2
   }).catch((error) => {
-    authLogger.error("Database error during user lookup in login flow.", { email, error });
+    authLogger.error("STEP_FAIL: user lookup failed.", { email, error });
     throw new AppError({
       message: "Serviço temporariamente indisponível. Tente novamente em instantes.",
       code: "SERVICE_UNAVAILABLE",
@@ -466,6 +468,7 @@ export async function authenticateUser(input: {
       exposeMessage: true
     });
   });
+  authLogger.info("Login user lookup done.", { email, found: userCandidates.length });
   if (userCandidates.length > 1) {
     authLogger.error("Duplicate e-mail identity detected during authentication.", {
       email,
@@ -519,6 +522,7 @@ export async function authenticateUser(input: {
     });
   }
 
+  authLogger.info("Login password check starting.", { email, userId: user.id });
   let isPasswordValid = await verifyPassword(input.password, user.passwordHash);
 
   if (!isPasswordValid) {
@@ -590,18 +594,28 @@ export async function authenticateUser(input: {
     email,
     ipAddress: input.ipAddress
   });
+  authLogger.info("Login email/block checks passed.", { email, userId: user.id });
 
   await ensureUserSubscription(user.id).catch((error) => {
-    authLogger.warn("Failed to ensure user subscription during login; proceeding.", {
+    authLogger.warn("STEP_FAIL: ensureUserSubscription failed, proceeding.", {
       userId: user.id,
       error
     });
   });
+  authLogger.info("Login subscription ensured.", { email, userId: user.id });
 
   const session = await createUserSession({
     userId: user.id,
     userAgent: input.userAgent,
     ipAddress: input.ipAddress
+  }).catch((error) => {
+    authLogger.error("STEP_FAIL: createUserSession failed.", { email, userId: user.id, error });
+    throw new AppError({
+      message: "Não foi possível iniciar sua sessão. Tente novamente.",
+      code: "SESSION_CREATE_FAILED",
+      statusCode: 503,
+      exposeMessage: true
+    });
   });
 
   authLogger.info("Authenticated user.", {
