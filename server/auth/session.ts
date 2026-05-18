@@ -454,7 +454,12 @@ export async function createUserSession(input: {
   const normalizedUserAgent = trimSessionField(input.userAgent);
   const normalizedIpAddress = trimSessionField(input.ipAddress);
 
-  await pruneUserSessions(input.userId);
+  await pruneUserSessions(input.userId).catch((error) => {
+    authLogger.warn("Failed to prune user sessions; proceeding with session creation.", {
+      userId: input.userId,
+      error
+    });
+  });
 
   const createdSession = await prisma.userSession.create({
     data: {

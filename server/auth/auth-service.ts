@@ -583,7 +583,13 @@ export async function authenticateUser(input: {
     ipAddress: input.ipAddress
   });
 
-  await ensureUserSubscription(user.id);
+  await ensureUserSubscription(user.id).catch((error) => {
+    authLogger.warn("Failed to ensure user subscription during login; proceeding.", {
+      userId: user.id,
+      error
+    });
+  });
+
   const session = await createUserSession({
     userId: user.id,
     userAgent: input.userAgent,
