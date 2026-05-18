@@ -1,4 +1,4 @@
-import { Prisma, SecurityThrottleScope } from "@prisma/client";
+import { SecurityThrottleScope } from "@prisma/client";
 
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
@@ -7,13 +7,6 @@ import { logger } from "@/server/logging/logger";
 const authThrottleLogger = logger.child({
   scope: "auth-throttle"
 });
-
-function isThrottleStorageUnavailable(error: unknown) {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    (error.code === "P2021" || error.code === "P2022")
-  );
-}
 
 const AUTH_MAX_FAILED_ATTEMPTS = 5;
 const AUTH_WINDOW_MINUTES = 30;
@@ -177,14 +170,8 @@ async function assertNotBlocked(
       }
     })
     .catch((error) => {
-      if (isThrottleStorageUnavailable(error)) {
-        authThrottleLogger.warn("Throttle table unavailable while checking auth lockout.", {
-          error
-        });
-        return [];
-      }
-
-      throw error;
+      authThrottleLogger.warn("Throttle check failed; skipping lockout enforcement.", { error });
+      return [];
     });
 
   const blockedRecord = records
@@ -224,14 +211,8 @@ async function recordFailure(
         }
       })
       .catch((error) => {
-        if (isThrottleStorageUnavailable(error)) {
-          authThrottleLogger.warn("Throttle table unavailable while reading auth failures.", {
-            error
-          });
-          return null;
-        }
-
-        throw error;
+        authThrottleLogger.warn("Throttle read failed; recording from scratch.", { error });
+        return null;
       });
 
     const next = calculateThrottleUpdate({
@@ -255,14 +236,8 @@ async function recordFailure(
         }
       })
       .catch((error) => {
-        if (isThrottleStorageUnavailable(error)) {
-          authThrottleLogger.warn("Throttle table unavailable while recording auth failure.", {
-            error
-          });
-          return null;
-        }
-
-        throw error;
+        authThrottleLogger.warn("Throttle write failed; failure not recorded.", { error });
+        return null;
       });
   }
 }
@@ -287,14 +262,8 @@ async function clearThrottle(
       }
     })
     .catch((error) => {
-      if (isThrottleStorageUnavailable(error)) {
-        authThrottleLogger.warn("Throttle table unavailable while clearing auth failures.", {
-          error
-        });
-        return null;
-      }
-
-      throw error;
+      authThrottleLogger.warn("Throttle clear failed; throttle not reset.", { error });
+      return null;
     });
 }
 
