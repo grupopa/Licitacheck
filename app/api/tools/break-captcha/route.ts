@@ -1,58 +1,36 @@
 /**
  * POST /api/tools/break-captcha
  *
- * Proxy para envio de Captcha da interface Monitor (C#) para o Google Gemini.
- * Exige validação de credentials do usuário no body da requisição para prevenção de abusos.
+ * Proxy para envio de Captcha do Monitor Desktop para o Google Gemini.
+ * Autenticação via Bearer deviceToken (header Authorization).
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { verifyPassword } from "@/server/auth/password";
-import { normalizeEmailAddress, findUsersByInsensitiveEmail } from "@/server/auth/email-address";
+import { requireAgentAuth } from "@/server/agent/agent-auth";
 import { serverEnv } from "@/server/config/env";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
-import { getRequestMetadata } from "@/server/auth/session";
-import {
-  assertLoginAttemptAllowed,
-  clearLoginThrottle,
-  recordFailedLoginAttempt
-} from "@/server/security/auth-throttle";
 
 const captchaLogger = logger.child({ scope: "break-captcha" });
 
 const requestSchema = z.object({
-  email: z.string().email(),
-  password: z.string().min(1),
   imageBase64: z.string().min(10),
-  instruction: z.string().optional()
+  instruction: z.string().optional(),
 });
 
 export async function POST(request: Request) {
   try {
+    // 1. Auth via deviceToken (Bearer header)
+    const agent = await requireAgentAuth(request);
+
     const body = requestSchema.parse(await request.json());
 
-    // 1. Auth check with rate limiting
-    const email = normalizeEmailAddress(body.email);
-    const metadata = await getRequestMetadata();
-    await assertLoginAttemptAllowed({ email, ipAddress: metadata.ipAddress });
-
-    const candidates = await findUsersByInsensitiveEmail({ email, take: 2 });
-    const user = candidates[0] ?? null;
-
-    if (!user?.passwordHash) {
-      await recordFailedLoginAttempt({ email, ipAddress: metadata.ipAddress });
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    const isValid = await verifyPassword(body.password, user.passwordHash);
-    if (!isValid || !user.emailVerifiedAt) {
-      await recordFailedLoginAttempt({ email, ipAddress: metadata.ipAddress });
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    await clearLoginThrottle({ email, ipAddress: metadata.ipAddress });
-    captchaLogger.info("Autorizacion de captcha bem-sucedida para o usuario", { userId: user.id });
+    captchaLogger.info("Captcha recebido para processamento", {
+      userId: agent.userId,
+      deviceId: agent.deviceId,
+      deviceName: agent.deviceName,
+    });
 
     // 2. Montar prompt do Captcha
     const isDelegated = !body.instruction || body.instruction.trim() === "DELEGAR_LEITURA_VISUAL";
@@ -127,15 +105,14 @@ Não inclua explicações ou texto adicional. Apenas o array JSON exato.`;
     try {
       const match = textOutput.match(/\[(.*?)\]/);
       if (match) {
-        // Envia os índices originais 1-9. O C# Desktop faz o `index - 1` na hora de calcular o X/Y e o Index do Iframe.
         indexes = JSON.parse(`[${match[1]}]`) as number[];
       }
     } catch {
       indexes = [];
     }
 
-    captchaLogger.info("Captcha processado com sucesso", { indexes });
-    return NextResponse.json({ ok: true, indexes });
+    captchaLogger.info("Captcha processado com sucesso", { textOutput, indexes, userId: agent.userId });
+    return NextResponse.json({ ok: true, indexes, rawOutput: textOutput });
 
   } catch (error) {
     return handleApiRouteError({
