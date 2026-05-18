@@ -457,6 +457,14 @@ export async function authenticateUser(input: {
   let userCandidates = await findUsersByInsensitiveEmail({
     email,
     take: 2
+  }).catch((error) => {
+    authLogger.error("Database error during user lookup in login flow.", { email, error });
+    throw new AppError({
+      message: "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 503,
+      exposeMessage: true
+    });
   });
   if (userCandidates.length > 1) {
     authLogger.error("Duplicate e-mail identity detected during authentication.", {
