@@ -426,6 +426,8 @@ model User {
   email                     String                      @unique
   passwordHash              String?
   phone                     String?
+  whatsappNumber            String?
+  whatsappOptIn             Boolean                     @default(true)
   companyName               String?
   jobTitle                  String?
   billingEmail              String?

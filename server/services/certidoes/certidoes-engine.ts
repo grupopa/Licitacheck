@@ -1243,6 +1243,7 @@ export async function verificarVencimentoCertidoes() {
         name: true,
         email: true,
         phone: true,
+        whatsappNumber: true,
         emailVerifiedAt: true
       }
     });
@@ -1313,7 +1314,8 @@ export async function verificarVencimentoCertidoes() {
       });
       const whatsappResult = await sendWhatsappMonitoringAlert({
         event: whatsappEvent,
-        userPhone: user.phone
+        userPhone: user.phone,
+        userWhatsappNumber: user.whatsappNumber
       });
       if (whatsappResult.delivered > 0) {
         whatsapp += 1;

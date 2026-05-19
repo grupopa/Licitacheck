@@ -11,6 +11,7 @@ type WhatsappProvider = "webhook" | "twilio" | "evolution";
 type SendWhatsappInput = {
   event: UnifiedEvent;
   userPhone?: string | null;
+  userWhatsappNumber?: string | null;
 };
 
 type SendWhatsappOutput = {
@@ -70,9 +71,11 @@ function onlyDigits(value: string | null | undefined) {
   return value.replace(/\D+/g, "");
 }
 
-function resolveRecipients(userPhone?: string | null) {
+function resolveRecipients(userPhone?: string | null, userWhatsappNumber?: string | null) {
   const configured = serverEnv.monitoringWhatsappRecipients ?? [];
-  const merged = [...configured, userPhone ?? ""];
+  // WhatsApp number takes priority over phone
+  const userNumber = userWhatsappNumber || userPhone || "";
+  const merged = [...configured, userNumber];
 
   return Array.from(
     new Set(
@@ -368,7 +371,7 @@ export async function sendWhatsappMonitoringAlert(input: SendWhatsappInput) {
     } satisfies SendWhatsappOutput;
   }
 
-  const recipients = resolveRecipients(input.userPhone);
+  const recipients = resolveRecipients(input.userPhone, input.userWhatsappNumber);
   const message = buildAlertMessage(input.event);
   const provider = getProvider();
 

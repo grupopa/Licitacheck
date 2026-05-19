@@ -80,6 +80,7 @@ export type DocumentValidityAlertUserTarget = {
   userName: string;
   userEmail: string;
   userPhone: string | null;
+  userWhatsappNumber: string | null;
   emailVerifiedAt: Date | null;
   planKey: PlanKey | null;
   tenantCnpj: string | null;
@@ -238,6 +239,7 @@ export async function listUsersWithDocumentValidityAlerts(input?: {
       name: true,
       email: true,
       phone: true,
+      whatsappNumber: true,
       emailVerifiedAt: true,
       businessProfile: {
         select: {
@@ -271,6 +273,7 @@ export async function listUsersWithDocumentValidityAlerts(input?: {
       userName: user.name,
       userEmail: user.email,
       userPhone: user.phone ?? null,
+      userWhatsappNumber: user.whatsappNumber ?? null,
       emailVerifiedAt: user.emailVerifiedAt,
       planKey: user.subscriptions[0]?.plan.key ?? null,
       tenantCnpj: user.businessProfile?.cnpj ?? null
