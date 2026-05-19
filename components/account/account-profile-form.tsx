@@ -301,9 +301,26 @@ export function AccountProfileForm({
           <Field label="Telefone" error={form.formState.errors.phone?.message}>
             <Input placeholder="(11) 99999-9999" {...form.register("phone")} />
           </Field>
+          <Field label="WhatsApp para alertas" error={form.formState.errors.whatsappNumber?.message}>
+            <Input placeholder="(11) 99999-9999 (se diferente do telefone)" {...form.register("whatsappNumber")} />
+            <p className="text-xs text-muted-foreground mt-1">
+              Deixe em branco para usar o telefone acima. Receba alertas de oportunidades, certidões e monitoramento.
+            </p>
+          </Field>
           <Field label="Cargo" error={form.formState.errors.jobTitle?.message}>
             <Input placeholder="Gestor comercial" {...form.register("jobTitle")} />
           </Field>
+          <div className="flex items-center gap-2 col-span-full">
+            <input
+              type="checkbox"
+              id="whatsappOptIn"
+              {...form.register("whatsappOptIn")}
+              className="h-4 w-4 rounded border-gray-300"
+            />
+            <label htmlFor="whatsappOptIn" className="text-sm text-muted-foreground">
+              Desejo receber alertas via WhatsApp (oportunidades, certidões vencendo, monitoramento)
+            </label>
+          </div>
         </div>
       </section>
 

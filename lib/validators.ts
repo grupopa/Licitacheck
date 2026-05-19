@@ -567,6 +567,8 @@ export const accountProfileSchema = z.object({
   name: z.string().trim().min(3, "Informe o nome do responsável.").max(120),
   email: z.string().trim().email("Informe um e-mail de acesso válido."),
   phone: z.string().trim().max(40, "Use até 40 caracteres no telefone.").optional().or(z.literal("")),
+  whatsappNumber: z.string().trim().max(40, "Use até 40 caracteres no WhatsApp.").optional().or(z.literal("")),
+  whatsappOptIn: z.boolean().optional(),
   companyName: z
     .string()
     .trim()

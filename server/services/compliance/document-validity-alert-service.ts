@@ -393,7 +393,8 @@ async function dispatchForUser(input: {
 
     const whatsappResult = await sendWhatsappMonitoringAlert({
       event: whatsappEvent,
-      userPhone: input.target.userPhone
+      userPhone: input.target.userPhone,
+      userWhatsappNumber: input.target.userWhatsappNumber
     });
 
     whatsappSent = whatsappResult.delivered > 0;

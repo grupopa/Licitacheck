@@ -357,6 +357,7 @@ export async function dispatchMonitoringAlerts(input: {
     select: {
       name: true,
       phone: true,
+      whatsappNumber: true,
       email: true
     }
   });
@@ -492,7 +493,8 @@ export async function dispatchMonitoringAlerts(input: {
         try {
           const whatsappResult = await sendWhatsappMonitoringAlert({
             event,
-            userPhone: user?.phone
+            userPhone: user?.phone,
+            userWhatsappNumber: user?.whatsappNumber
           });
           const sent = whatsappResult.ok;
 
