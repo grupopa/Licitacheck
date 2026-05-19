@@ -13,5 +13,45 @@ services:
     volumes:
       - licitacheck-postgres:/var/lib/postgresql/data
 
+  redis:
+    image: redis:7-alpine
+    container_name: licitacheck-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - licitacheck-redis:/data
+    restart: unless-stopped
+
+  evolution:
+    image: atendai/evolution-api:v2.2.3
+    container_name: licitacheck-evolution
+    depends_on:
+      - postgres
+      - redis
+    environment:
+      - SERVER_PORT=8080
+      - PORT=8080
+      - AUTHENTICATION_API_KEY=licitacheck-evo-2026
+      - AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES=true
+      - DATABASE_PROVIDER=postgresql
+      - DATABASE_CONNECTION_URI=postgresql://postgres:postgres@postgres:5432/licitacheck?schema=evolution
+      - DATABASE_SAVE_DATA_INSTANCE=true
+      - DATABASE_SAVE_DATA_NEW_MESSAGE=false
+      - DATABASE_SAVE_MESSAGE_UPDATE=false
+      - DATABASE_SAVE_DATA_CONTACTS=false
+      - DATABASE_SAVE_DATA_CHATS=false
+      - CACHE_ENGINE=redis
+      - CACHE_REDIS_URI=redis://redis:6379
+      - CACHE_REDIS_PREFIX_KEY=evolution
+      - DEL_INSTANCE=false
+      - LANGUAGE=pt-BR
+    ports:
+      - "8080:8080"
+    volumes:
+      - licitacheck-evolution:/evolution/instances
+    restart: unless-stopped
+
 volumes:
   licitacheck-postgres:
+  licitacheck-redis:
+  licitacheck-evolution:
