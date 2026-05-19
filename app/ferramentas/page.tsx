@@ -6,6 +6,7 @@ import {
   ClipboardList,
   FileCheck2,
   Search,
+  ShieldCheck,
   Waves,
   type LucideIcon
 } from "lucide-react";
@@ -71,6 +72,16 @@ const toolCards: ToolCard[] = [
     description:
       "Edite campos, itens, condições comerciais e texto final da proposta por licitação.",
     href: "/ferramentas/propostas",
+    category: "essential"
+  },
+  {
+    id: "certidoes-tcu",
+    featureKey: "QUALIFICATION_CENTER",
+    icon: ShieldCheck,
+    title: "Certidões TCU em Massa",
+    description:
+      "Consulte TCU, CEIS e CNEP para múltiplos CNPJs de uma vez. Verifique concorrentes ou valide habilitação em lote.",
+    href: "/ferramentas/certidoes-tcu",
     category: "essential"
   },
   {
