@@ -7,6 +7,7 @@ import {
   getPlanLinkedCnpjLimit,
   MAX_SELF_SERVICE_LINKED_CNPJS
 } from "@/lib/constants";
+import type { z } from "zod";
 import { accountProfileSchema } from "@/lib/validators";
 import {
   buildInsensitiveEmailFilter,
@@ -250,6 +251,12 @@ export async function PATCH(request: Request) {
         });
       }
 
+      const commercialFields = parseCommercialProfileFields(payload);
+      await prisma.userBusinessProfile.updateMany({
+        where: { userId: currentUser.id },
+        data: commercialFields
+      });
+
       businessWarning = synced.warning;
       businessSnapshot = {
         cnpj: synced.cnpj,
@@ -333,4 +340,51 @@ export async function PATCH(request: Request) {
       fallbackMessage: "Falha ao atualizar a conta."
     });
   }
+}
+
+function splitLines(value: string | undefined): string[] {
+  if (!value?.trim()) return [];
+  return value
+    .split(/[\n,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function parseMonetaryValueCents(value: string | undefined): number | null {
+  if (!value?.trim()) return null;
+  const digits = value.replace(/[^\d]/g, "");
+  if (!digits) return null;
+  const numeric = parseInt(digits, 10);
+  return Number.isFinite(numeric) ? numeric * 100 : null;
+}
+
+function parseMarginPercent(value: string | undefined): number | null {
+  if (!value?.trim()) return null;
+  const normalized = value.replace(",", ".");
+  const parsed = parseFloat(normalized);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+type CommercialProfileData = {
+  areasOfExpertise: string[];
+  averageTicketValueCents: number | null;
+  minimumMarginPercent: number | null;
+  operationalCapacity: string;
+  preferredAgencies: string[];
+  restrictedAgencies: string[];
+  avoidedKeywords: string[];
+};
+
+function parseCommercialProfileFields(
+  payload: z.infer<typeof accountProfileSchema>
+): CommercialProfileData {
+  return {
+    areasOfExpertise: splitLines(payload.commercialAreasOfExpertise),
+    averageTicketValueCents: parseMonetaryValueCents(payload.commercialAverageTicketValue),
+    minimumMarginPercent: parseMarginPercent(payload.commercialMinimumMarginPercent),
+    operationalCapacity: payload.commercialOperationalCapacity ?? "media",
+    preferredAgencies: splitLines(payload.commercialPreferredAgencies),
+    restrictedAgencies: splitLines(payload.commercialRestrictedAgencies),
+    avoidedKeywords: splitLines(payload.commercialAvoidedKeywords)
+  };
 }

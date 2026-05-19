@@ -8,14 +8,15 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  BellPlus,
   Download,
   ExternalLink,
   FileSearch,
   Loader2,
+  MoreHorizontal,
   PauseCircle,
   Plus,
   Clock,
+  Sparkles,
   Trophy,
   X
 } from "lucide-react";
@@ -677,6 +678,12 @@ function AgendaSkeleton({ isBoardView, columns }: { isBoardView: boolean; column
 // AgendaItemCard
 // ---------------------------------------------------------------------------
 
+type QuickOpinionState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "done"; verdict: string; reasoning: string }
+  | { status: "error"; message: string };
+
 function AgendaItemCard({
   item,
   onSetStatus,
@@ -697,6 +704,8 @@ function AgendaItemCard({
   markingWon: boolean;
 }) {
   const dateInputRef = useRef<HTMLInputElement>(null);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  const [opinion, setOpinion] = useState<QuickOpinionState>({ status: "idle" });
   const urgency = resolveCardUrgency(item.eventDate);
 
   function handlePostponeClick() {
@@ -708,6 +717,36 @@ function AgendaItemCard({
     if (!value) return;
     const newDate = new Date(`${value}T03:00:00.000Z`);
     void onPostpone(item, newDate);
+  }
+
+  async function handleAnalyze() {
+    if (opinion.status === "loading") return;
+    if (opinion.status === "done") {
+      setOpinion({ status: "idle" });
+      return;
+    }
+    setOpinion({ status: "loading" });
+    try {
+      const res = await fetch("/api/agenda/quick-opinion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: item.title,
+          agency: item.agency,
+          modality: item.modality,
+          estimatedValue: item.estimatedValue,
+          location: item.location
+        })
+      });
+      const data = await res.json() as { verdict?: string; reasoning?: string; error?: string };
+      if (!res.ok || data.error) {
+        setOpinion({ status: "error", message: data.error ?? "Não foi possível obter opinião." });
+        return;
+      }
+      setOpinion({ status: "done", verdict: data.verdict ?? "", reasoning: data.reasoning ?? "" });
+    } catch {
+      setOpinion({ status: "error", message: "Falha de comunicação com a IA." });
+    }
   }
 
   const isDone = item.status === "DONE";
@@ -833,13 +872,8 @@ function AgendaItemCard({
         ) : null}
       </div>
 
-      {/* Ações secundárias */}
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        <SecondaryAction
-          label={movingToOpportunities ? "Enviando..." : "Minhas Licitações"}
-          icon={movingToOpportunities ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileSearch className="h-3 w-3" />}
-          onClick={() => void onMoveToOpportunities(item)}
-        />
+      {/* Ações secundárias — apenas as mais usadas visíveis, resto no overflow */}
+      <div className="mt-2 flex items-center gap-1.5">
         <SecondaryAction
           label={markingWon ? "Registrando..." : "Ganhei"}
           active
@@ -847,19 +881,10 @@ function AgendaItemCard({
           onClick={() => void onMarkWon(item)}
         />
         <SecondaryAction
-          label="Analisar"
-          active={item.status === "ANALYZING"}
-          onClick={() => void onSetStatus(item, item.status === "ANALYZING" ? "PLANNED" : "ANALYZING")}
-        />
-        <SecondaryAction
-          label="Proposta"
-          active={item.status === "PROPOSAL"}
-          onClick={() => void onSetStatus(item, item.status === "PROPOSAL" ? "PLANNED" : "PROPOSAL")}
-        />
-        <SecondaryAction
-          label="Lembrete"
-          icon={<BellPlus className="h-3 w-3" />}
-          onClick={() => toast.info("Os lembretes automáticos da Agenda já consideram este item.")}
+          label={opinion.status === "loading" ? "Analisando..." : opinion.status === "done" ? "Ver análise" : "Analisar"}
+          active={opinion.status === "done"}
+          icon={opinion.status === "loading" ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+          onClick={() => void handleAnalyze()}
         />
         <div className="relative">
           <SecondaryAction
@@ -878,19 +903,64 @@ function AgendaItemCard({
             aria-hidden="true"
           />
         </div>
-        <SecondaryAction
-          label="Suspender"
-          active={isSuspended}
-          icon={<PauseCircle className="h-3 w-3" />}
-          onClick={() => void onSetStatus(item, isSuspended ? "PLANNED" : "SUSPENDED")}
-        />
-        <SecondaryAction
-          label="Descartar"
-          active={isDismissed}
-          danger
-          onClick={() => void onSetStatus(item, isDismissed ? "PLANNED" : "DISMISSED")}
-        />
+
+        {/* Overflow — ações menos frequentes */}
+        <div className="relative ml-auto">
+          <button
+            type="button"
+            onClick={() => setOverflowOpen((v) => !v)}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background text-muted-foreground transition hover:text-foreground"
+            aria-label="Mais ações"
+          >
+            <MoreHorizontal className="h-3.5 w-3.5" />
+          </button>
+          {overflowOpen && (
+            <div className="absolute right-0 top-10 z-20 min-w-[160px] rounded-xl border border-border bg-background py-1 shadow-lg">
+              <OverflowItem
+                label={movingToOpportunities ? "Enviando..." : "Minhas Licitações"}
+                icon={movingToOpportunities ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSearch className="h-3.5 w-3.5" />}
+                onClick={() => { setOverflowOpen(false); void onMoveToOpportunities(item); }}
+              />
+              <OverflowItem
+                label="Proposta"
+                active={item.status === "PROPOSAL"}
+                onClick={() => { setOverflowOpen(false); void onSetStatus(item, item.status === "PROPOSAL" ? "PLANNED" : "PROPOSAL"); }}
+              />
+              <OverflowItem
+                label="Suspender"
+                active={isSuspended}
+                icon={<PauseCircle className="h-3.5 w-3.5" />}
+                onClick={() => { setOverflowOpen(false); void onSetStatus(item, isSuspended ? "PLANNED" : "SUSPENDED"); }}
+              />
+              <div className="my-1 border-t border-border" />
+              <OverflowItem
+                label="Descartar"
+                danger
+                active={isDismissed}
+                onClick={() => { setOverflowOpen(false); void onSetStatus(item, isDismissed ? "PLANNED" : "DISMISSED"); }}
+              />
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Opinião da IA inline */}
+      {opinion.status === "done" && (
+        <div className="mt-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5">
+          <p className={cn(
+            "text-xs font-bold uppercase tracking-wide",
+            opinion.verdict === "PARTICIPAR" ? "text-emerald-400" :
+            opinion.verdict === "NÃO PARTICIPAR" ? "text-rose-400" :
+            "text-amber-400"
+          )}>
+            {opinion.verdict}
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{opinion.reasoning}</p>
+        </div>
+      )}
+      {opinion.status === "error" && (
+        <p className="mt-2 text-xs text-destructive">{opinion.message}</p>
+      )}
     </article>
   );
 }
@@ -921,6 +991,37 @@ function SecondaryAction({
             : danger
               ? "border-border bg-background text-muted-foreground hover:border-rose-400/30 hover:text-rose-300"
               : "border-border bg-background text-muted-foreground hover:text-foreground"
+      )}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function OverflowItem({
+  label,
+  active = false,
+  danger = false,
+  icon,
+  onClick
+}: {
+  label: string;
+  active?: boolean;
+  danger?: boolean;
+  icon?: React.ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-2 px-3 py-2 text-[12px] font-medium transition hover:bg-muted",
+        active && danger ? "text-rose-400" :
+        active ? "text-primary" :
+        danger ? "text-muted-foreground hover:text-rose-400" :
+        "text-muted-foreground hover:text-foreground"
       )}
     >
       {icon}
@@ -1123,7 +1224,8 @@ function formatCurrency(value: number | null) {
   return new Intl.NumberFormat("pt-BR", {
     style: "currency",
     currency: "BRL",
-    maximumFractionDigits: 0
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
   }).format(value);
 }
 

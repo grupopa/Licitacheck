@@ -1,0 +1,21 @@
+import { AdminWhatsAppManager } from "@/components/admin/admin-whatsapp-manager";
+import { requireAdminPortalPageAccess } from "@/server/auth/admin-portal";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminWhatsAppPage() {
+  await requireAdminPortalPageAccess("/admin/whatsapp", "TEAM_MANAGE");
+
+  return (
+    <section className="admin-page">
+      <div className="admin-header-panel">
+        <p className="panel-label">Comunicacao</p>
+        <h1 className="mt-2 text-2xl font-semibold text-slate-950">WhatsApp (OpenWA)</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Gerencie a conexao WhatsApp via OpenWA. Conecte, escaneie o QR Code e envie mensagens de teste.
+        </p>
+      </div>
+      <AdminWhatsAppManager />
+    </section>
+  );
+}

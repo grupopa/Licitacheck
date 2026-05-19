@@ -593,6 +593,8 @@ export async function authenticateUser(input: {
   await clearLoginThrottle({
     email,
     ipAddress: input.ipAddress
+  }).catch((error) => {
+    authLogger.warn("STEP_WARN: clearLoginThrottle failed; throttle not reset.", { email, error });
   });
   authLogger.info("Login email/block checks passed.", { email, userId: user.id });
 

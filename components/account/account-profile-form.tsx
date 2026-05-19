@@ -10,6 +10,13 @@ import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { clampCnpjListInput, splitCnpjListTokens } from "@/lib/cnpj-list";
 import { accountProfileSchema } from "@/lib/validators";
@@ -491,6 +498,124 @@ export function AccountProfileForm({
             {digestDispatchState.message}
           </div>
         ) : null}
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <p className="panel-label">Personalização avançada</p>
+          <h3 className="mt-2 text-xl font-semibold">Perfil comercial</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            Esses dados refinam o radar de oportunidades e a análise de viabilidade. Quanto mais
+            completo, mais precisa é a recomendação de participar ou não.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field
+            label="Áreas de atuação"
+            error={form.formState.errors.commercialAreasOfExpertise?.message}
+            className="md:col-span-2"
+          >
+            <Textarea
+              placeholder={"Uma área por linha. Ex:\nFornecimento de equipamentos de TI\nServiços de manutenção predial"}
+              rows={3}
+              {...form.register("commercialAreasOfExpertise")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Usado para avaliar aderência ao objeto da licitação.
+            </p>
+          </Field>
+          <Field
+            label="Ticket médio (R$)"
+            error={form.formState.errors.commercialAverageTicketValue?.message}
+          >
+            <Input
+              placeholder="Ex: 50000"
+              {...form.register("commercialAverageTicketValue")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Valor típico das licitações em que sua empresa participa.
+            </p>
+          </Field>
+          <Field
+            label="Margem mínima (%)"
+            error={form.formState.errors.commercialMinimumMarginPercent?.message}
+          >
+            <Input
+              placeholder="Ex: 15"
+              {...form.register("commercialMinimumMarginPercent")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Licitações abaixo desta margem serão sinalizadas como inviáveis.
+            </p>
+          </Field>
+          <Field
+            label="Capacidade operacional"
+            error={form.formState.errors.commercialOperationalCapacity?.message}
+          >
+            <Controller
+              control={form.control}
+              name="commercialOperationalCapacity"
+              render={({ field }) => (
+                <Select
+                  value={field.value ?? "media"}
+                  onValueChange={field.onChange}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecione..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="baixa">Baixa — projetos simples e pontuais</SelectItem>
+                    <SelectItem value="media">Média — operações recorrentes</SelectItem>
+                    <SelectItem value="alta">Alta — contratos de grande porte</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <p className="text-xs text-muted-foreground">
+              Ajusta a análise de viabilidade para licitações complexas.
+            </p>
+          </Field>
+          <Field
+            label="Órgãos preferidos"
+            error={form.formState.errors.commercialPreferredAgencies?.message}
+          >
+            <Textarea
+              placeholder={"Um órgão por linha. Ex:\nPrefeitura de São Paulo\nMinistério da Saúde"}
+              rows={3}
+              {...form.register("commercialPreferredAgencies")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Oportunidades desses órgãos recebem prioridade no radar.
+            </p>
+          </Field>
+          <Field
+            label="Órgãos restritos"
+            error={form.formState.errors.commercialRestrictedAgencies?.message}
+          >
+            <Textarea
+              placeholder={"Um órgão por linha. Ex:\nSecretaria de Educação do Estado do AM"}
+              rows={3}
+              {...form.register("commercialRestrictedAgencies")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Oportunidades desses órgãos serão ocultadas ou rebaixadas.
+            </p>
+          </Field>
+          <Field
+            label="Palavras-chave a evitar"
+            error={form.formState.errors.commercialAvoidedKeywords?.message}
+            className="md:col-span-2"
+          >
+            <Textarea
+              placeholder="Separadas por vírgula ou uma por linha. Ex: uniforme, limpeza, vigilância"
+              rows={2}
+              {...form.register("commercialAvoidedKeywords")}
+            />
+            <p className="text-xs text-muted-foreground">
+              Editais com esses termos no objeto serão rebaixados ou ocultados no radar.
+            </p>
+          </Field>
+        </div>
       </section>
 
       {submissionState ? (

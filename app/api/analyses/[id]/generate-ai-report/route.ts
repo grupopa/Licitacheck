@@ -7,7 +7,6 @@ import { prisma } from "@/server/db";
 import { isAppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import {
-  assertAiCapabilityEnabled,
   recordAiAccessAudit,
   resolveAiAuditErrorCode,
   resolveAiAuditStatusFromError
@@ -23,6 +22,63 @@ type Params = {
   }>;
 };
 
+type ReportGenerationResult = {
+  degraded: boolean;
+  warning: string | null;
+};
+
+const FALLBACK_WARNING =
+  "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
+
+function resolveAiWarning(errorCode: string, aiConfigured: boolean): string {
+  if (errorCode === "AI_REPORT_SOURCE_REQUIRED") return FALLBACK_WARNING;
+  if (aiConfigured) return "IA indisponível no momento. Tente novamente em instantes.";
+  return "AI Lab não está ativo neste ambiente. Configure AI_LAB_ENABLED=true e AI_LAB_API_KEY no Railway para ativar.";
+}
+
+async function runFallbackReport(
+  userId: string,
+  analysisId: string,
+  warning: string
+): Promise<ReportGenerationResult> {
+  try {
+    await refreshReport(userId, analysisId, {
+      aiMode: "DEFAULT",
+      requireAiInsight: false,
+      skipAiLab: true
+    });
+  } catch (fallbackError) {
+    logger.warn("Degraded report fallback failed; existing report preserved.", {
+      analysisId,
+      error: fallbackError
+    });
+  }
+  return { degraded: true, warning };
+}
+
+async function runReportGeneration(
+  userId: string,
+  analysisId: string,
+  planHasAi: boolean,
+  aiConfigured: boolean
+): Promise<ReportGenerationResult> {
+  if (!planHasAi) {
+    return runFallbackReport(userId, analysisId, FALLBACK_WARNING);
+  }
+  try {
+    await generateAiOnlyReport(userId, analysisId);
+    return { degraded: false, warning: null };
+  } catch (error) {
+    if (
+      !isAppError(error) ||
+      (error.code !== "AI_REPORT_UNAVAILABLE" && error.code !== "AI_REPORT_SOURCE_REQUIRED")
+    ) {
+      throw error;
+    }
+    return runFallbackReport(userId, analysisId, resolveAiWarning(error.code, aiConfigured));
+  }
+}
+
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const routeId = "POST /api/analyses/[id]/generate-ai-report";
@@ -30,68 +86,25 @@ export async function POST(request: Request, { params }: Params) {
 
   try {
     const user = await requireCurrentUserForApi(request);
-    auditUserContext = {
-      userId: user.id,
-      planKey: user.subscription.plan.key
-    };
+    auditUserContext = { userId: user.id, planKey: user.subscription.plan.key };
     await assertAiWriteAllowed({
       userId: user.id,
       ipAddress: resolveRequestIpAddress(request)
     });
-    await assertAiCapabilityEnabled({
-      user,
-      capability: "REPORT",
-      route: routeId,
-      analysisId: id
-    });
-    const analysisSummary = await prisma.analysis.findFirst({
-      where: {
+
+    const [analysisSummary, { degraded, warning }] = await Promise.all([
+      prisma.analysis.findFirst({
+        where: { id, userId: user.id },
+        select: { kind: true, caseName: true }
+      }),
+      runReportGeneration(
+        user.id,
         id,
-        userId: user.id
-      },
-      select: {
-        kind: true,
-        caseName: true
-      }
-    });
+        user.subscription.plan.aiEnabled,
+        serverEnv.AI_LAB_ENABLED || serverEnv.AI_ANALYSIS_ENABLED
+      )
+    ]);
 
-    const aiConfigured = serverEnv.AI_LAB_ENABLED || serverEnv.AI_ANALYSIS_ENABLED;
-
-    let degraded = false;
-    let warning: string | null = null;
-    try {
-      await generateAiOnlyReport(user.id, id);
-    } catch (error) {
-      if (
-        isAppError(error) &&
-        (error.code === "AI_REPORT_UNAVAILABLE" || error.code === "AI_REPORT_SOURCE_REQUIRED")
-      ) {
-        try {
-          await refreshReport(user.id, id, {
-            aiMode: "DEFAULT",
-            requireAiInsight: false,
-            skipAiLab: true
-          });
-        } catch (fallbackError) {
-          // Do not re-throw: existing report (if any) remains visible and the user
-          // gets a clear degraded message rather than an opaque 500.
-          logger.warn("Degraded report fallback failed; existing report preserved.", {
-            analysisId: id,
-            error: fallbackError
-          });
-        }
-        degraded = true;
-        if (error.code === "AI_REPORT_SOURCE_REQUIRED") {
-          warning = "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
-        } else if (aiConfigured) {
-          warning = "IA indisponível no momento. Tente novamente em instantes.";
-        } else {
-          warning = "AI Lab não está ativo neste ambiente. Configure AI_LAB_ENABLED=true e AI_LAB_API_KEY no Railway para ativar.";
-        }
-      } else {
-        throw error;
-      }
-    }
     const analysisPathPrefix =
       analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "/opportunities" : "/analyses";
 
@@ -120,15 +133,12 @@ export async function POST(request: Request, { params }: Params) {
       route: routeId,
       status: degraded ? "degraded" : "success",
       analysisId: id,
-      details: {
-        degraded,
-        hasWarning: Boolean(warning)
-      }
+      details: { degraded, hasWarning: Boolean(warning) }
     });
 
     return NextResponse.json({ ok: true, degraded, warning });
   } catch (error) {
-    if (!(isAppError(error) && error.code === "PLAN_AI_DISABLED") && auditUserContext) {
+    if (auditUserContext) {
       await recordAiAccessAudit({
         userId: auditUserContext.userId,
         planKey: auditUserContext.planKey,
@@ -136,9 +146,7 @@ export async function POST(request: Request, { params }: Params) {
         route: routeId,
         status: resolveAiAuditStatusFromError(error),
         analysisId: id,
-        details: {
-          errorCode: resolveAiAuditErrorCode(error)
-        }
+        details: { errorCode: resolveAiAuditErrorCode(error) }
       });
     }
 
@@ -146,9 +154,7 @@ export async function POST(request: Request, { params }: Params) {
       error,
       route: routeId,
       fallbackMessage: "Falha ao gerar relatório IA.",
-      context: {
-        analysisId: id
-      }
+      context: { analysisId: id }
     });
   }
 }

@@ -285,6 +285,7 @@ export function proxy(request: NextRequest) {
     pathname === "/api/billing/asaas/webhook" ||
     pathname === "/api/auth/validate-desktop" ||
     pathname === "/api/tools/break-captcha" ||
+    pathname === "/api/monitoring-v2/break-captcha" ||
     nativeAgentEndpoints.has(pathname) ||
     isCronProtectedApiPath(pathname);
 

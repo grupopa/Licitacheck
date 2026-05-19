@@ -624,6 +624,53 @@ export const accountProfileSchema = z.object({
     .trim()
     .email("Informe um e-mail válido para o digest.")
     .optional()
+    .or(z.literal("")),
+  commercialAreasOfExpertise: z
+    .string()
+    .trim()
+    .max(1000, "Use até 1.000 caracteres nas áreas de atuação.")
+    .optional()
+    .or(z.literal("")),
+  commercialAverageTicketValue: z
+    .string()
+    .trim()
+    .max(20)
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || /^[\d.,\s]+$/.test(value),
+      "Informe um valor numérico válido."
+    ),
+  commercialMinimumMarginPercent: z
+    .string()
+    .trim()
+    .max(6)
+    .optional()
+    .or(z.literal(""))
+    .refine(
+      (value) => !value || (!Number.isNaN(parseFloat(value.replace(",", "."))) && parseFloat(value.replace(",", ".")) >= 0 && parseFloat(value.replace(",", ".")) <= 100),
+      "Informe uma margem entre 0 e 100."
+    ),
+  commercialOperationalCapacity: z
+    .enum(["baixa", "media", "alta"])
+    .optional(),
+  commercialPreferredAgencies: z
+    .string()
+    .trim()
+    .max(2000, "Use até 2.000 caracteres nos órgãos preferidos.")
+    .optional()
+    .or(z.literal("")),
+  commercialRestrictedAgencies: z
+    .string()
+    .trim()
+    .max(2000, "Use até 2.000 caracteres nos órgãos restritos.")
+    .optional()
+    .or(z.literal("")),
+  commercialAvoidedKeywords: z
+    .string()
+    .trim()
+    .max(1000, "Use até 1.000 caracteres nas palavras evitadas.")
+    .optional()
     .or(z.literal(""))
 });
 

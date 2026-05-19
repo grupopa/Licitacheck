@@ -10,6 +10,7 @@ import { z } from "zod";
 import { verifyPassword } from "@/server/auth/password";
 import { normalizeEmailAddress, findUsersByInsensitiveEmail } from "@/server/auth/email-address";
 import { serverEnv } from "@/server/config/env";
+import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
 import { getRequestMetadata } from "@/server/auth/session";
@@ -20,6 +21,19 @@ import {
 } from "@/server/security/auth-throttle";
 
 const captchaLogger = logger.child({ scope: "break-captcha" });
+const MAX_CAPTCHA_IMAGE_BYTES = 5 * 1024 * 1024;
+const MULTIPART_IMAGE_KEYS = ["imageFile", "image", "captchaImage", "file"];
+const TEXT_IMAGE_KEYS = ["imageBase64", "image", "captchaImage"];
+
+const requestContract = {
+  contentTypes: ["application/json", "multipart/form-data"],
+  requiredFields: ["email", "password", "imageBase64 | imageFile"],
+  optionalFields: ["instruction"],
+  limits: {
+    maxImageBytes: MAX_CAPTCHA_IMAGE_BYTES,
+    acceptedImageMimePrefix: "image/"
+  }
+} as const;
 
 const requestSchema = z.object({
   email: z.string().email(),
@@ -28,9 +42,164 @@ const requestSchema = z.object({
   instruction: z.string().optional()
 });
 
+function validationError(message: string, details?: unknown, statusCode = 400) {
+  return new AppError({
+    message,
+    code: "VALIDATION_ERROR",
+    statusCode,
+    details
+  });
+}
+
+function parseRequiredTextField(formData: FormData, fieldName: string) {
+  const entry = formData.get(fieldName);
+  if (typeof entry !== "string") {
+    throw validationError(`Campo obrigatorio ausente ou invalido: ${fieldName}.`, {
+      field: fieldName,
+      contract: requestContract
+    });
+  }
+
+  const value = entry.trim();
+  if (!value) {
+    throw validationError(`Campo obrigatorio vazio: ${fieldName}.`, {
+      field: fieldName,
+      contract: requestContract
+    });
+  }
+
+  return value;
+}
+
+function parseOptionalTextField(formData: FormData, fieldName: string) {
+  const entry = formData.get(fieldName);
+  if (typeof entry !== "string") {
+    return undefined;
+  }
+
+  const value = entry.trim();
+  return value.length > 0 ? value : undefined;
+}
+
+function extractImageBase64FromTextFields(formData: FormData) {
+  for (const key of TEXT_IMAGE_KEYS) {
+    const entry = formData.get(key);
+    if (typeof entry === "string") {
+      const value = entry.trim();
+      if (value.length > 0) {
+        return value;
+      }
+    }
+  }
+
+  return null;
+}
+
+function findImageFileInMultipart(formData: FormData) {
+  for (const key of MULTIPART_IMAGE_KEYS) {
+    const entry = formData.get(key);
+    if (entry instanceof File && entry.size > 0) {
+      return entry;
+    }
+  }
+
+  return null;
+}
+
+async function extractImageBase64FromMultipart(formData: FormData) {
+  const fromText = extractImageBase64FromTextFields(formData);
+  if (fromText) {
+    return fromText;
+  }
+
+  const imageFile = findImageFileInMultipart(formData);
+  if (!imageFile) {
+    throw validationError("Nenhuma imagem encontrada no payload multipart.", {
+      hint: "Envie imageBase64 (texto) ou imageFile/image/captchaImage (arquivo).",
+      contract: requestContract
+    });
+  }
+
+  if (imageFile.size > MAX_CAPTCHA_IMAGE_BYTES) {
+    throw validationError(
+      "Imagem excede o limite permitido.",
+      {
+        maxImageBytes: MAX_CAPTCHA_IMAGE_BYTES,
+        receivedBytes: imageFile.size
+      },
+      413
+    );
+  }
+
+  if (imageFile.type && !imageFile.type.startsWith("image/")) {
+    throw validationError("Arquivo enviado nao e uma imagem valida.", {
+      acceptedMimePrefix: "image/",
+      receivedMime: imageFile.type
+    });
+  }
+
+  return Buffer.from(await imageFile.arrayBuffer()).toString("base64");
+}
+
+async function parseMultipartBody(request: Request) {
+  let formData: FormData;
+
+  try {
+    formData = await request.formData();
+  } catch {
+    throw validationError("Falha ao ler multipart/form-data.", {
+      hint: "Verifique se o boundary do multipart e os campos estao corretos.",
+      contract: requestContract
+    });
+  }
+
+  return requestSchema.parse({
+    email: parseRequiredTextField(formData, "email"),
+    password: parseRequiredTextField(formData, "password"),
+    imageBase64: await extractImageBase64FromMultipart(formData),
+    instruction: parseOptionalTextField(formData, "instruction")
+  });
+}
+
+async function parseJsonBody(request: Request) {
+  let rawBody: unknown;
+
+  try {
+    rawBody = await request.json();
+  } catch {
+    throw validationError("JSON invalido no body da requisicao.", {
+      hint: "Envie um JSON valido com email, password e imageBase64.",
+      contract: requestContract
+    });
+  }
+
+  return requestSchema.parse(rawBody);
+}
+
+async function parseRequestBody(request: Request): Promise<z.infer<typeof requestSchema>> {
+  const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+
+  if (contentType.includes("application/json")) {
+    return parseJsonBody(request);
+  }
+
+  if (contentType.includes("multipart/form-data")) {
+    return parseMultipartBody(request);
+  }
+
+  throw validationError(
+    "Content-Type nao suportado para break-captcha.",
+    {
+      hint: "Use application/json ou multipart/form-data.",
+      contract: requestContract
+    },
+    415
+  );
+}
+
 export async function POST(request: Request) {
   try {
-    const body = requestSchema.parse(await request.json());
+    const body = await parseRequestBody(request);
 
     // 1. Auth check with rate limiting
     const email = normalizeEmailAddress(body.email);

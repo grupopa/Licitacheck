@@ -2429,7 +2429,7 @@ export function RadarOpportunitiesPanel() {
                   onChange={(e) => setAlertChannel(e.target.value as "EMAIL" | "WHATSAPP")}
                 >
                   <option value="EMAIL">E-mail</option>
-                  <option value="WHATSAPP" disabled>WhatsApp (Em breve)</option>
+                  <option value="WHATSAPP">WhatsApp</option>
                 </select>
               </div>
             </div>

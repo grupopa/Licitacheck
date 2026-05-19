@@ -270,7 +270,7 @@ const serverEnvSchema = z.object({
   MONITORING_EMAIL_FETCH_MAX: z.coerce.number().int().min(1).max(200).default(50),
   MONITORING_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   MONITORING_WHATSAPP_ENABLED: parseBooleanEnv(false),
-  MONITORING_WHATSAPP_PROVIDER: z.enum(["webhook", "twilio", "evolution"]).default("webhook"),
+  MONITORING_WHATSAPP_PROVIDER: z.enum(["webhook", "twilio", "evolution", "openwa"]).default("webhook"),
   MONITORING_WHATSAPP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   MONITORING_WHATSAPP_RECIPIENTS: z
     .string()
@@ -291,6 +291,9 @@ const serverEnvSchema = z.object({
   MONITORING_WHATSAPP_EVOLUTION_BASE_URL: optionalUrlEnv,
   MONITORING_WHATSAPP_EVOLUTION_APIKEY: z.string().trim().optional(),
   MONITORING_WHATSAPP_EVOLUTION_INSTANCE: z.string().trim().optional(),
+  MONITORING_WHATSAPP_OPENWA_BASE_URL: optionalUrlEnv,
+  MONITORING_WHATSAPP_OPENWA_API_KEY: z.string().trim().optional(),
+  MONITORING_WHATSAPP_OPENWA_SESSION: z.string().trim().default("licitacheck"),
   OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
@@ -457,6 +460,9 @@ const parsed = serverEnvSchema.safeParse({
   MONITORING_WHATSAPP_EVOLUTION_BASE_URL: process.env.MONITORING_WHATSAPP_EVOLUTION_BASE_URL,
   MONITORING_WHATSAPP_EVOLUTION_APIKEY: process.env.MONITORING_WHATSAPP_EVOLUTION_APIKEY,
   MONITORING_WHATSAPP_EVOLUTION_INSTANCE: process.env.MONITORING_WHATSAPP_EVOLUTION_INSTANCE,
+  MONITORING_WHATSAPP_OPENWA_BASE_URL: process.env.MONITORING_WHATSAPP_OPENWA_BASE_URL,
+  MONITORING_WHATSAPP_OPENWA_API_KEY: process.env.MONITORING_WHATSAPP_OPENWA_API_KEY,
+  MONITORING_WHATSAPP_OPENWA_SESSION: process.env.MONITORING_WHATSAPP_OPENWA_SESSION,
   OCR_ENABLED: process.env.OCR_ENABLED,
   OCR_LANGUAGES: process.env.OCR_LANGUAGES,
   OCR_LANG_PATH: process.env.OCR_LANG_PATH,
@@ -554,6 +560,11 @@ export const serverEnv = {
     parsed.data.MONITORING_WHATSAPP_EVOLUTION_APIKEY || undefined,
   monitoringWhatsappEvolutionInstance:
     parsed.data.MONITORING_WHATSAPP_EVOLUTION_INSTANCE || undefined,
+  monitoringWhatsappOpenwaBaseUrl:
+    parsed.data.MONITORING_WHATSAPP_OPENWA_BASE_URL || undefined,
+  monitoringWhatsappOpenwaApiKey:
+    parsed.data.MONITORING_WHATSAPP_OPENWA_API_KEY || undefined,
+  monitoringWhatsappOpenwaSession: parsed.data.MONITORING_WHATSAPP_OPENWA_SESSION,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
   allowedUploadExtensions: new Set([...parsed.data.ALLOWED_UPLOAD_EXTENSIONS, ".docx"]),
   allowedUploadMimeTypes: new Set([
@@ -812,6 +823,19 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
         ) {
           issues.push(
             "MONITORING_WHATSAPP_EVOLUTION_BASE_URL, MONITORING_WHATSAPP_EVOLUTION_APIKEY e MONITORING_WHATSAPP_EVOLUTION_INSTANCE are required when MONITORING_WHATSAPP_PROVIDER=evolution."
+          );
+        }
+      }
+
+      if (env.MONITORING_WHATSAPP_PROVIDER === "openwa") {
+        if (isBlank(env.MONITORING_WHATSAPP_OPENWA_BASE_URL)) {
+          issues.push(
+            "MONITORING_WHATSAPP_OPENWA_BASE_URL is required when MONITORING_WHATSAPP_PROVIDER=openwa."
+          );
+        }
+        if (isBlank(env.MONITORING_WHATSAPP_OPENWA_API_KEY)) {
+          issues.push(
+            "MONITORING_WHATSAPP_OPENWA_API_KEY is required when MONITORING_WHATSAPP_PROVIDER=openwa."
           );
         }
       }

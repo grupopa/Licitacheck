@@ -2,8 +2,8 @@ name: Enviar Boletim Diario de Oportunidades
 
 on:
   schedule:
-    # Todos os dias as 10:00 UTC (07:00 America/Sao_Paulo)
-    - cron: "0 10 * * *"
+    # Todos os dias as 09:00 UTC (06:00 America/Sao_Paulo)
+    - cron: "0 9 * * *"
 
   workflow_dispatch:
     inputs:
@@ -41,8 +41,8 @@ jobs:
 
           BASE_URL="${{ secrets.APP_URL }}"
           BASE_URL="${BASE_URL%/}"
-          URL="${BASE_URL}/api/radar/opportunity-email"
-          PARAMS="mode=daily"
+          URL="${BASE_URL}/api/radar/daily"
+          PARAMS=""
 
           if [[ "${{ github.event.inputs.force }}" == "true" ]]; then
             PARAMS="${PARAMS}&force=true"
@@ -56,7 +56,7 @@ jobs:
             PARAMS="${PARAMS}&user-id=${{ github.event.inputs.user_id }}"
           fi
 
-          FULL_URL="${URL}?${PARAMS}"
+          FULL_URL="${URL}${PARAMS:+?${PARAMS#&}}"
           echo "POST ${FULL_URL}"
 
           HTTP_STATUS=$(curl -X POST "${FULL_URL}" \

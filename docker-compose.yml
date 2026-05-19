@@ -13,5 +13,32 @@ services:
     volumes:
       - licitacheck-postgres:/var/lib/postgresql/data
 
+  openwa:
+    build:
+      context: https://github.com/rmyndharis/OpenWA.git#main
+      dockerfile: Dockerfile
+    image: licitacheck-openwa:latest
+    container_name: licitacheck-openwa
+    environment:
+      - DATABASE_ENGINE=sqlite
+      - STORAGE_ENGINE=local
+      - CACHE_ENGINE=memory
+      - API_PORT=2785
+      - DASHBOARD_PORT=2886
+      - LOG_LEVEL=info
+    ports:
+      - "2785:2785"
+      - "2886:2886"
+    volumes:
+      - licitacheck-openwa:/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:2785/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+
 volumes:
   licitacheck-postgres:
+  licitacheck-openwa:

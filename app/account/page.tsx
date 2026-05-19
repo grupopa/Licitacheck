@@ -122,7 +122,25 @@ export default async function AccountPage() {
                     businessProfile?.dailyOpportunityDigestEnabled ?? false,
                   opportunityDigestEmail:
                     businessProfile?.opportunityDigestEmail ??
-                    (businessProfile?.opportunityDigestEnabled ? user.email : "")
+                    (businessProfile?.opportunityDigestEnabled ? user.email : ""),
+                  commercialAreasOfExpertise:
+                    (businessProfile?.areasOfExpertise ?? []).join("\n"),
+                  commercialAverageTicketValue:
+                    businessProfile?.averageTicketValueCents
+                      ? String(Math.round(businessProfile.averageTicketValueCents / 100))
+                      : "",
+                  commercialMinimumMarginPercent:
+                    businessProfile?.minimumMarginPercent != null
+                      ? String(businessProfile.minimumMarginPercent)
+                      : "",
+                  commercialOperationalCapacity:
+                    (businessProfile?.operationalCapacity ?? "media") as "baixa" | "media" | "alta",
+                  commercialPreferredAgencies:
+                    (businessProfile?.preferredAgencies ?? []).join("\n"),
+                  commercialRestrictedAgencies:
+                    (businessProfile?.restrictedAgencies ?? []).join("\n"),
+                  commercialAvoidedKeywords:
+                    (businessProfile?.avoidedKeywords ?? []).join(", ")
                 }}
                 planName={subscription.plan.name}
                 planLinkedCnpjLimit={planLinkedCnpjLimit}

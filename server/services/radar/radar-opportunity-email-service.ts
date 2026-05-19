@@ -222,11 +222,14 @@ function addDays(date: Date, days: number) {
 function buildWindow(mode: OpportunityEmailMode, now = new Date()) {
   const parts = getSaoPauloDateParts(now);
   if (mode === "daily") {
-    const start = saoPauloLocalDateTimeToUtc(parts.dateKey, 0);
+    const dayStart = saoPauloLocalDateTimeToUtc(parts.dateKey, 0);
+    const dayEnd = addDays(dayStart, 1);
     return {
       key: parts.dateKey,
-      startsAt: start,
-      endsAt: addDays(start, 1)
+      // Use `now` so sessions that already started are never included,
+      // regardless of when the cron fires.
+      startsAt: now > dayStart ? now : dayStart,
+      endsAt: dayEnd
     };
   }
 
@@ -255,7 +258,7 @@ function isScheduledWindowDue(mode: OpportunityEmailMode, now = new Date()) {
 
   const parts = getSaoPauloDateParts(now);
   if (mode === "daily") {
-    return parts.hour >= 7;
+    return parts.hour >= 6;
   }
 
   return parts.weekday === 7 && parts.hour >= 18;

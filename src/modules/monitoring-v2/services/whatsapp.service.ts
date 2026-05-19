@@ -6,7 +6,7 @@ const whatsappLogger = logger.child({
   scope: "monitoring-v2-whatsapp"
 });
 
-type WhatsappProvider = "webhook" | "twilio" | "evolution";
+type WhatsappProvider = "webhook" | "twilio" | "evolution" | "openwa";
 
 type SendWhatsappInput = {
   event: UnifiedEvent;
@@ -356,6 +356,91 @@ async function sendViaEvolution(input: {
   };
 }
 
+function toOpenWAChatId(value: string) {
+  const digits = onlyDigits(value);
+  if (!digits) {
+    return "";
+  }
+  return `${digits}@c.us`;
+}
+
+async function sendViaOpenWA(input: {
+  recipients: string[];
+  message: string;
+}): Promise<SendWhatsappOutput> {
+  const baseUrl = serverEnv.monitoringWhatsappOpenwaBaseUrl;
+  const apiKey = serverEnv.monitoringWhatsappOpenwaApiKey;
+  const session = serverEnv.monitoringWhatsappOpenwaSession;
+
+  if (!baseUrl || !apiKey) {
+    return {
+      ok: false,
+      skipped: true,
+      provider: "openwa",
+      delivered: 0,
+      failed: 0,
+      reason:
+        "Credenciais OpenWA incompletas. Configure MONITORING_WHATSAPP_OPENWA_BASE_URL e MONITORING_WHATSAPP_OPENWA_API_KEY."
+    };
+  }
+
+  if (input.recipients.length === 0) {
+    return {
+      ok: false,
+      skipped: true,
+      provider: "openwa",
+      delivered: 0,
+      failed: 0,
+      reason: "Nenhum destinatário de WhatsApp disponível."
+    };
+  }
+
+  const endpoint = `${baseUrl.replace(/\/+$/, "")}/api/sessions/${encodeURIComponent(session)}/messages/send-text`;
+  let delivered = 0;
+  let failed = 0;
+
+  for (const recipient of input.recipients) {
+    const chatId = toOpenWAChatId(recipient);
+    if (!chatId) {
+      failed += 1;
+      continue;
+    }
+
+    const response = await fetchWithTimeout({
+      url: endpoint,
+      timeoutMs: serverEnv.monitoringWhatsappTimeoutMs,
+      init: {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-API-Key": apiKey
+        },
+        body: JSON.stringify({
+          chatId,
+          text: input.message
+        })
+      }
+    });
+
+    if (response.ok) {
+      delivered += 1;
+    } else {
+      failed += 1;
+      whatsappLogger.warn("OpenWA WhatsApp delivery failed.", {
+        status: response.status
+      });
+    }
+  }
+
+  return {
+    ok: delivered > 0 && failed === 0,
+    skipped: false,
+    provider: "openwa",
+    delivered,
+    failed
+  };
+}
+
 export async function sendWhatsappMonitoringAlert(input: SendWhatsappInput) {
   if (!isWhatsappEnabled()) {
     return {
@@ -382,6 +467,13 @@ export async function sendWhatsappMonitoringAlert(input: SendWhatsappInput) {
 
     if (provider === "evolution") {
       return await sendViaEvolution({
+        recipients,
+        message
+      });
+    }
+
+    if (provider === "openwa") {
+      return await sendViaOpenWA({
         recipients,
         message
       });

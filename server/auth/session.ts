@@ -345,7 +345,18 @@ async function findUserFromToken(token: string | null) {
     return null;
   }
 
-  const subscription = await ensureUserSubscription(session.user.id);
+  const subscription = await ensureUserSubscription(session.user.id).catch((error) => {
+    authLogger.error("STEP_FAIL: ensureUserSubscription failed during session validation.", {
+      userId: session.user.id,
+      error
+    });
+    throw new AppError({
+      message: "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      code: "SERVICE_UNAVAILABLE",
+      statusCode: 503,
+      exposeMessage: true
+    });
+  });
 
   return {
     ...session.user,
