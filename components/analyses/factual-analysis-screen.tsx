@@ -742,11 +742,13 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
 export function FactualAnalysisScreen({
   analysis,
   documentUnavailableMessage,
-  documentPreparationState
+  documentPreparationState,
+  aiLabEnabled = false
 }: {
   analysis: AnalysisDetailView;
   documentUnavailableMessage?: string | null;
   documentPreparationState?: string | null;
+  aiLabEnabled?: boolean;
 }) {
   const opp = analysis.opportunityAssessment;
   useRegisterAiLabContext({
@@ -951,6 +953,7 @@ export function FactualAnalysisScreen({
                 variant="outline"
                 className="h-11 border-white/10 text-slate-100 hover:bg-white/10"
                 errorClassName="max-w-[260px] text-amber-200"
+                autoTrigger={aiLabEnabled && !aiInsight}
               />
               <a
                 href={reportHref}

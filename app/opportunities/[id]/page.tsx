@@ -10,6 +10,7 @@ import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { buildOpportunityHeaderTitle } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser } from "@/server/auth/session";
+import { serverEnv } from "@/server/config/env";
 import {
   getAnalysisDetail,
   getAnalysisDocumentDiagnostic
@@ -103,6 +104,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
         analysis={analysis}
         documentUnavailableMessage={documentUnavailableMessage}
         documentPreparationState={documentPreparationState}
+        aiLabEnabled={serverEnv.AI_LAB_ENABLED}
       />
     </WorkspacePage>
   );
