@@ -10,6 +10,7 @@ import { prisma } from "@/server/db";
 import { AppError, isAppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
+import { sendOpportunityWhatsAppAlert } from "@/server/services/radar/radar-opportunity-whatsapp-service";
 import { resolvePublicBiddingIdentity } from "@/src/lib/bidding/resolve-public-bidding-identity";
 import {
   applyRadarPersonalizationToOpportunities,
@@ -1690,6 +1691,30 @@ export async function processOpportunityEmailQueue(input?: {
         });
       }
       sent += 1;
+
+      // Send WhatsApp notification (fire-and-forget, don't block email flow)
+      const whatsappItems = (Array.isArray(metadata.items) ? metadata.items : [metadata.item])
+        .filter(Boolean)
+        .map((item: Record<string, unknown>) => ({
+          title: String(item.title ?? item.subject ?? "Oportunidade"),
+          orgao: String(item.orgao ?? item.buyerName ?? ""),
+          modalidade: String(item.modalidade ?? item.modality ?? ""),
+          valorEstimado: typeof item.valorEstimado === "number" ? item.valorEstimado : (typeof item.estimatedValue === "number" ? item.estimatedValue : null),
+          dataAbertura: item.dataAbertura ? String(item.dataAbertura) : (item.openingDate ? String(item.openingDate) : null),
+          uf: item.uf ? String(item.uf) : null,
+          cidade: item.cidade ? String(item.cidade) : null,
+          score: typeof item.score === "number" ? item.score : 0
+        }));
+
+      if (whatsappItems.length > 0) {
+        sendOpportunityWhatsAppAlert({
+          userId: job.userId,
+          opportunities: whatsappItems,
+          mode: job.deliveryType === "IMMEDIATE" ? "immediate" : job.deliveryType === "DAILY" ? "daily" : "weekly"
+        }).catch((err) => {
+          opportunityEmailLogger.warn("WhatsApp opportunity alert failed (non-blocking).", { error: err, userId: job.userId });
+        });
+      }
     } catch (error) {
       const details = buildErrorDetails(error);
       const nextAttemptCount = job.attemptCount + 1;
