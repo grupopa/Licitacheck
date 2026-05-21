@@ -4115,9 +4115,10 @@ export async function refreshReport(
     reportAdapterVersion: serverEnv.AI_LAB_ENABLED ? "ai-lab-consultive-report-v2" : "internal-report-v1"
   });
   const reportCacheKey = `report:${analysisId}:${aiMode}:${aiInputHash}`;
-  const cachedAiInsight = existingReport?.contentSnapshot
+  const persistedAiInsight = existingReport?.contentSnapshot
     ? readAiInsightFromSnapshot(existingReport.contentSnapshot)
     : null;
+  const cachedAiInsight = persistedAiInsight;
   const memoryCachedAiInsight = readAiResponseCache<AiReportInsight>(reportCacheKey);
 
   let aiInsight: AiReportInsight | null = null;
@@ -4486,7 +4487,20 @@ export async function refreshReport(
       exposeMessage: true
     });
   }
-  aiInsight = enforceCanonicalReportDecision(aiInsight, snapshot);
+  const preservedPersistedAiInsight = !aiInsight && Boolean(persistedAiInsight);
+
+  if (preservedPersistedAiInsight && persistedAiInsight) {
+    analysisLogger.info("Preserving previously persisted AI report insight.", {
+      analysisId,
+      mode: aiMode,
+      source: input?.aiLabResponseSource ?? "refresh-report",
+      analysisRunId: persistedAiInsight.aiLabAnalysisRunId ?? null,
+      pdfAvailable: persistedAiInsight.aiLabPdfAvailable ?? false,
+      hasProfessionalReport: Boolean(persistedAiInsight.aiLabProfessionalReport)
+    });
+  }
+
+  aiInsight = enforceCanonicalReportDecision(aiInsight ?? persistedAiInsight, snapshot);
 
   const contentSnapshot = aiInsight
     ? {
@@ -4496,7 +4510,7 @@ export async function refreshReport(
     : snapshot;
   const reportSummary = aiInsight?.executiveSummary ?? snapshot.summary;
 
-  return prisma.generatedReport.upsert({
+  const report = await prisma.generatedReport.upsert({
     where: {
       analysisId_title: {
         analysisId,
@@ -4520,6 +4534,18 @@ export async function refreshReport(
       storagePath: reportPath
     }
   });
+
+  analysisLogger.info("Report snapshot persisted.", {
+    analysisId,
+    mode: aiMode,
+    source: input?.aiLabResponseSource ?? "refresh-report",
+    analysisRunId: aiInsight?.aiLabAnalysisRunId ?? null,
+    pdfAvailable: aiInsight?.aiLabPdfAvailable ?? false,
+    hasProfessionalReport: Boolean(aiInsight?.aiLabProfessionalReport),
+    preservedPersistedAiInsight
+  });
+
+  return report;
 }
 
 function enforceCanonicalReportDecision(
