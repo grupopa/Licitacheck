@@ -5088,7 +5088,8 @@ function resolvePncpFileSequencialDocumento(file: Pick<PncpFileReference, "url" 
     return file.sequencialDocumento;
   }
 
-  const match = file.url.match(/\/arquivos\/(\d+)(?:$|[?#/])/i) ?? file.url.match(/\/arquivos\/(\d+)$/i);
+  const normalizedUrl = file.url.trim();
+  const match = normalizedUrl.match(/\/arquivos\/(\d+)(?:$|[?#/])/i) ?? normalizedUrl.match(/\/arquivos\/(\d+)$/i);
   if (!match) {
     return undefined;
   }
