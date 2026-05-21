@@ -131,12 +131,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function toUnknownRecord(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-}
-
 // ---------------------------------------------------------------------------
 // Tipos de resposta do AI Lab
 // ---------------------------------------------------------------------------
@@ -601,7 +595,7 @@ export async function analyzeEditalWithAiLab(input: {
     const formData = new FormData();
     formData.append(
       "edital",
-      new Blob([new Uint8Array(preparedUpload.buffer)], { type: preparedUpload.mimeType }),
+      new Blob([preparedUpload.buffer], { type: preparedUpload.mimeType }),
       preparedUpload.filename
     );
     formData.append("documentManifest", JSON.stringify(preparedUpload.manifest));
@@ -1185,7 +1179,7 @@ export function adaptAiLabToReportInsight(
         "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
       aiLabAnalysisRunId: result.analysisRunId ?? null,
       aiLabPdfAvailable: result.pdfAvailable ?? false,
-      aiLabDocumentSelection: toUnknownRecord(result.documentSelection),
+      aiLabDocumentSelection: result.documentSelection,
       aiLabProfessionalReport: result.professionalReport,
       aiLabRawResponse: result as Record<string, unknown>,
     };
@@ -1353,7 +1347,7 @@ export function adaptAiLabToReportInsight(
     },
     aiLabAnalysisRunId: result.analysisRunId ?? null,
     aiLabPdfAvailable: result.pdfAvailable ?? false,
-    aiLabDocumentSelection: toUnknownRecord(result.documentSelection),
+    aiLabDocumentSelection: result.documentSelection,
     aiLabProfessionalReport: result.professionalReport,
     aiLabRawResponse: result as Record<string, unknown>,
   };
@@ -1581,8 +1575,13 @@ export function adaptAiLabProfessionalReportToReportInsight(
     readRecordString(report, "cautionNote", "nota_cautela") ??
     "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.";
 
-  const fullReport = readRecordString(report, "markdown", "fullReport", "full_report", "textoCompleto", "texto_completo") ??
-    buildNarrativeFromProfessionalReport(result.professionalReport as AiLabProfessionalReport);
+  const narrativeFullReport = buildNarrativeFromProfessionalReport(
+    result.professionalReport as AiLabProfessionalReport
+  );
+  const fullReport =
+    (readRecordString(report, "markdown", "fullReport", "full_report", "textoCompleto", "texto_completo") ??
+      narrativeFullReport) ||
+    executiveSummary;
 
   return {
     provider: "openai",
@@ -1615,7 +1614,7 @@ export function adaptAiLabProfessionalReportToReportInsight(
     },
     aiLabAnalysisRunId: result.analysisRunId ?? null,
     aiLabPdfAvailable: result.pdfAvailable ?? false,
-    aiLabDocumentSelection: toUnknownRecord(result.documentSelection),
+    aiLabDocumentSelection: result.documentSelection,
     aiLabProfessionalReport: reportRecord ?? undefined,
     aiLabRawResponse: result as Record<string, unknown>,
     extractedSignals: {
@@ -2285,10 +2284,6 @@ export interface AiLabPncpAnalysisResult {
 export async function analyzePncpDirectly(input: {
   apiKey: string;
   numeroControlePNCP: string;
-  pncpId?: string;
-  ano?: number;
-  sequencialCompra?: number;
-  sequencialArquivo?: number;
   analysisId?: string;
   /** Override the polling max-wait. Use a value < Railway HTTP timeout when called
    *  from a synchronous HTTP request handler. Default: AI_LAB_JOB_MAX_WAIT_MS. */
@@ -2302,13 +2297,7 @@ export async function analyzePncpDirectly(input: {
         "X-API-Key": input.apiKey,
       },
       signal: AbortSignal.timeout(60_000), // 60s para download + enqueue
-      body: JSON.stringify({
-        numeroControlePNCP: input.numeroControlePNCP,
-        pncpId: input.pncpId,
-        ano: input.ano,
-        sequencialCompra: input.sequencialCompra,
-        sequencialArquivo: input.sequencialArquivo,
-      }),
+      body: JSON.stringify({ numeroControlePNCP: input.numeroControlePNCP }),
     });
 
     if (!response.ok) {
