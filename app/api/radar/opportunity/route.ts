@@ -117,7 +117,7 @@ async function readAnalysisDocumentBundle(analysisId: string) {
         orderBy: {
           updatedAt: "desc"
         },
-        take: 1,
+        take: 10,
         select: {
           contentSnapshot: true
         }
@@ -125,7 +125,14 @@ async function readAnalysisDocumentBundle(analysisId: string) {
     }
   });
 
-  const latestSnapshot = analysis?.generatedReports[0]?.contentSnapshot;
+  const latestSnapshot = analysis
+    ? analysis.generatedReports.find((report) => {
+        const aiInsight = readAiInsightFromSnapshot(report.contentSnapshot);
+        const rawResponse = aiInsight?.aiLabRawResponse;
+
+        return isRecord(rawResponse) && isRecord(rawResponse.analysisDocumentBundle);
+      })?.contentSnapshot ?? analysis.generatedReports[0]?.contentSnapshot
+    : null;
   const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
   const rawResponse = aiInsight?.aiLabRawResponse;
 
