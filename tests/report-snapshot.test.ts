@@ -69,4 +69,77 @@ describe("report snapshot helpers", () => {
     expect(parseReportSnapshot({ foo: "bar" })).toBeNull();
     expect(readAiInsightFromSnapshot({ foo: "bar" })).toBeNull();
   });
+
+  it("reads raw aiInsight when the outer snapshot is partially invalid", () => {
+    const snapshot = {
+      summary: "Resumo determinístico.",
+      statusCounts: {
+        COMPLIANT: 2,
+        PARTIALLY_COMPLIANT: 1,
+        NON_COMPLIANT: 1,
+        MANUAL_REVIEW: 3
+      },
+      criticalFindings: ["Achado 1"],
+      missingDocuments: ["FGTS"],
+      manualReviewItems: ["Atestado técnico"],
+      expiredItems: [],
+      opportunity: {
+        procurementObject: "Aquisicao de notebooks corporativos",
+        procurementContext: "Entrega em ate 15 dias.",
+        competitionLevel: "HIGH" as const,
+        competitionSummary: "Historico forte de disputa.",
+        pricingHighlights: [],
+        clarificationTitles: [],
+        impugnationTitles: [],
+        strategyActions: [],
+        requiredDocumentHighlights: [],
+        objectDiagnostics: {
+          readabilityLevel: "HIGH" as const,
+          clarityScore: 82,
+          summary: "Objeto com boa legibilidade comercial.",
+          strengths: ["Verbo de contratacao identificado."],
+          risks: [],
+          recommendedActions: ["Usar o objeto como ancora de busca."]
+        },
+        sectionAnalyses: [
+          {
+            section: "Objeto",
+            confidence: 0.88,
+            summary: "Objeto bem delimitado.",
+            evidence: ["Aquisicao de notebooks corporativos"]
+          }
+        ]
+      },
+      aiInsight: {
+        provider: "openai" as const,
+        model: "ai-lab",
+        generatedAt: "2026-03-18T18:00:00.000Z",
+        executiveSummary: "Resumo profissional do AI Lab.",
+        criticalFindings: ["Ponto 1"],
+        manualReviewFocus: ["Ponto 2"],
+        appealSupportPoints: ["Ponto 3"],
+        nextSteps: ["Ponto 4"],
+        cautionNote: "Saída assistiva.",
+        aiLabProfessionalReport: {
+          titulo_relatorio: "Relatório profissional"
+        }
+      }
+    } as const;
+
+    const invalidOuterSnapshot = {
+      ...snapshot,
+      opportunity: {
+        ...snapshot.opportunity,
+        competitionLevel: "INVALID"
+      }
+    };
+
+    expect(parseReportSnapshot(invalidOuterSnapshot)).toBeNull();
+    expect(readAiInsightFromSnapshot(invalidOuterSnapshot)?.executiveSummary).toBe(
+      "Resumo profissional do AI Lab."
+    );
+    expect(readAiInsightFromSnapshot(invalidOuterSnapshot)?.aiLabProfessionalReport).toEqual({
+      titulo_relatorio: "Relatório profissional"
+    });
+  });
 });
