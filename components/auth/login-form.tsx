@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { Route } from "next";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -45,7 +45,6 @@ export function LoginForm({
   showSocialAuth = true,
   enabledOAuthProviders = []
 }: LoginFormProps = {}) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [submissionError, setSubmissionError] = useState<{
@@ -74,32 +73,23 @@ export function LoginForm({
     const trimmedRedirect = redirectTo?.trim();
 
     if (!trimmedRedirect) {
-      router.push(fallbackRedirectTo);
-      router.refresh();
+      window.location.assign(fallbackRedirectTo);
       return;
     }
 
     try {
       const parsed = new URL(trimmedRedirect, window.location.origin);
 
-      if (parsed.origin === window.location.origin) {
-        router.push(`${parsed.pathname}${parsed.search}${parsed.hash}` as Route);
-        router.refresh();
-        return;
-      }
-
       if (parsed.protocol === "http:" || parsed.protocol === "https:") {
         window.location.assign(parsed.toString());
         return;
       }
     } catch {
-      router.push(fallbackRedirectTo);
-      router.refresh();
+      window.location.assign(fallbackRedirectTo);
       return;
     }
 
-    router.push(fallbackRedirectTo);
-    router.refresh();
+    window.location.assign(fallbackRedirectTo);
   }
 
   const onSubmit = form.handleSubmit((values) => {
