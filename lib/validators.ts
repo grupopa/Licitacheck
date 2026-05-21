@@ -783,6 +783,10 @@ export const radarSearchSchema = z.object({
   cnpj: z.string().trim().min(14).max(18).optional(),
   codigoUnidadeAdministrativa: z.string().trim().min(1).max(30).optional(),
   idUsuario: z.coerce.number().int().min(1).optional(),
+  catalogCode: z.string().trim().regex(/^\d{1,12}$/, "Código CATMAT/CATSER inválido.").optional(),
+  catalogType: z.enum(["CATMAT", "CATSER"]).optional(),
+  catalogDescription: z.string().trim().max(600).optional(),
+  catalogTerms: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
   somenteAbertas: z.boolean().default(true),
   daysBack: z.coerce.number().int().min(1).max(365).default(7),
   page: z.coerce.number().int().min(1).max(100).default(1),
@@ -1031,6 +1035,5 @@ export const adminUpdatePrivacyIncidentSchema = z.object({
   status: z.enum(["OPEN", "INVESTIGATING", "NOTIFIED", "CLOSED"]),
   description: z.string().trim().max(5000).optional().or(z.literal(""))
 });
-
 
 

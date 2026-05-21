@@ -104,6 +104,14 @@ export function createRadarSearchCacheKey(
     somenteAbertas: snapshot.somenteAbertas,
     ufs: snapshot.ufs,
     modalities: snapshot.modalities,
+    selectedCatalog: snapshot.selectedCatalog
+      ? {
+          type: snapshot.selectedCatalog.type,
+          code: snapshot.selectedCatalog.code,
+          description: snapshot.selectedCatalog.description,
+          equivalentTerms: snapshot.selectedCatalog.equivalentTerms,
+        }
+      : null,
   });
 }
 

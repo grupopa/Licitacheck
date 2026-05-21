@@ -642,6 +642,84 @@ model RadarSearchCache {
   @@index([expiresAt])
 }
 
+model CatalogMaterial {
+  id                   String   @id @default(cuid())
+  code                 Int      @unique
+  description          String
+  groupCode            Int?
+  groupName            String?
+  classCode            Int?
+  className            String?
+  pdmCode              Int?
+  pdmName              String?
+  status               Boolean?
+  sustainable          Boolean?
+  ncmCode              String?
+  ncmDescription       String?
+  normalizedSearchText String
+  rawData              Json     @default("{}")
+  sourceUpdatedAt      DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([code])
+  @@index([groupCode])
+  @@index([classCode])
+  @@index([pdmCode])
+  @@index([updatedAt])
+  @@map("catalog_materials")
+}
+
+model CatalogServiceItem {
+  id                    String   @id @default(cuid())
+  code                  Int      @unique
+  name                  String
+  sectionCode           Int?
+  sectionName           String?
+  divisionCode          Int?
+  divisionName          String?
+  groupCode             Int?
+  groupName             String?
+  classCode             Int?
+  className             String?
+  subclassCode          Int?
+  subclassName          String?
+  cpcCode               Int?
+  centralPurchasingOnly Boolean?
+  status                Boolean?
+  normalizedSearchText  String
+  rawData               Json     @default("{}")
+  sourceUpdatedAt       DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@index([code])
+  @@index([groupCode])
+  @@index([classCode])
+  @@index([subclassCode])
+  @@index([updatedAt])
+  @@map("catalog_service_items")
+}
+
+model CatalogSyncLog {
+  id           String    @id @default(cuid())
+  type         String
+  status       String
+  sourceUrl    String
+  page         Int?
+  recordsRead  Int       @default(0)
+  recordsSaved Int       @default(0)
+  errorMessage String?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([type])
+  @@index([status])
+  @@index([startedAt])
+  @@map("catalog_sync_logs")
+}
+
 model RadarSearchLog {
   id              String   @id @default(cuid())
   userId          String?
