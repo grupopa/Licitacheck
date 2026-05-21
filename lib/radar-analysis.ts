@@ -58,3 +58,40 @@ export function resolveRadarAnalysisLifecycleStatus(payload: {
   const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
   return pipelineStatus === "ANALYZED" ? "completed" : "processing";
 }
+
+function hasNonEmptyString(value: unknown) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function hasNonEmptyRecord(value: unknown) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
+}
+
+export function shouldTreatRadarAnalysisAsCompleted(payload: {
+  status?: unknown;
+  pipelineStatus?: unknown;
+  reportReady?: unknown;
+  hasGeneratedReport?: unknown;
+  pdfAvailable?: unknown;
+  analysisRunId?: unknown;
+  professionalReport?: unknown;
+  analysisDocumentBundle?: unknown;
+}) {
+  if (resolveRadarAnalysisPipelineStatus(payload) === "ANALYZED") {
+    return true;
+  }
+
+  if (payload.reportReady === true || payload.hasGeneratedReport === true || payload.pdfAvailable === true) {
+    return true;
+  }
+
+  if (hasNonEmptyString(payload.analysisRunId)) {
+    return true;
+  }
+
+  if (hasNonEmptyRecord(payload.professionalReport) || hasNonEmptyRecord(payload.analysisDocumentBundle)) {
+    return true;
+  }
+
+  return false;
+}
