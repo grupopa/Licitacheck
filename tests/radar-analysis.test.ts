@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  extractRadarAnalysisDocumentBundle,
+  extractRadarAnalysisRunId,
+  hasCompleteRadarAiLabReport,
   parsePncpAnalysisPayload,
   resolveRadarAnalysisLifecycleStatus,
+  resolveRadarAnalysisReportSource,
   resolveRadarAnalysisPipelineStatus,
   shouldTreatRadarAnalysisAsCompleted
 } from "@/lib/radar-analysis";
@@ -37,21 +41,99 @@ describe("radar-analysis", () => {
     expect(resolveRadarAnalysisLifecycleStatus({ status: "completed" })).toBe("completed");
   });
 
-  it("trata relatório salvo como estado terminal mesmo com pipeline ainda em processing", () => {
+  it("não trata relatório preliminar local como conclusão final do AI Lab", () => {
     expect(
       shouldTreatRadarAnalysisAsCompleted({
         pipelineStatus: "PROCESSING",
         hasGeneratedReport: true,
       })
-    ).toBe(true);
+    ).toBe(false);
+    expect(
+      resolveRadarAnalysisReportSource({
+        pipelineStatus: "PROCESSING",
+        hasGeneratedReport: true,
+      })
+    ).toBe("local_preliminary");
+    expect(
+      resolveRadarAnalysisLifecycleStatus({
+        pipelineStatus: "PROCESSING",
+        hasGeneratedReport: true,
+      })
+    ).toBe("completed_preliminary");
   });
 
-  it("trata metadados terminais do AI Lab como conclusão mesmo sem analysisRunId no campo principal", () => {
+  it("trata metadados terminais do AI Lab como conclusão completa", () => {
     expect(
       shouldTreatRadarAnalysisAsCompleted({
         pipelineStatus: "PROCESSING",
         analysisDocumentBundle: {
           analyzedDocuments: [{ name: "termo.pdf" }]
+        }
+      })
+    ).toBe(true);
+    expect(
+      resolveRadarAnalysisReportSource({
+        pipelineStatus: "PROCESSING",
+        analysisDocumentBundle: {
+          analyzedDocuments: [{ name: "termo.pdf" }]
+        }
+      })
+    ).toBe("ai_lab");
+    expect(
+      resolveRadarAnalysisLifecycleStatus({
+        pipelineStatus: "PROCESSING",
+        analysisDocumentBundle: {
+          analyzedDocuments: [{ name: "termo.pdf" }]
+        }
+      })
+    ).toBe("completed");
+  });
+
+  it("recupera aiLabAnalysisRunId do raw response quando o campo principal não veio preenchido", () => {
+    expect(
+      extractRadarAnalysisRunId({
+        aiLabRawResponse: {
+          analysisRunId: "run_123"
+        }
+      })
+    ).toBe("run_123");
+
+    expect(
+      extractRadarAnalysisRunId({
+        aiLabRawResponse: {
+          result: {
+            analysisRunId: "run_nested"
+          }
+        }
+      })
+    ).toBe("run_nested");
+  });
+
+  it("extrai analysisDocumentBundle do professionalReport quando o raw top-level não traz o bundle", () => {
+    expect(
+      extractRadarAnalysisDocumentBundle({
+        professionalReport: {
+          analysisDocumentBundle: {
+            documents: [{ fileName: "TR.pdf" }]
+          }
+        }
+      })
+    ).toEqual({
+      documents: [{ fileName: "TR.pdf" }]
+    });
+  });
+
+  it("marca PDF como disponível quando já existe runId ou relatório profissional persistido", () => {
+    expect(
+      hasCompleteRadarAiLabReport({
+        analysisRunId: "run_abc"
+      })
+    ).toBe(true);
+
+    expect(
+      hasCompleteRadarAiLabReport({
+        professionalReport: {
+          titulo_relatorio: "Relatório"
         }
       })
     ).toBe(true);

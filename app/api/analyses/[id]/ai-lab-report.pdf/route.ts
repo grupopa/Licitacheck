@@ -8,7 +8,7 @@ import {
   downloadAiLabEditalReportPdf,
   getOrProvisionAiLabKey,
 } from "@/server/services/ai/ai-lab-client";
-import { getAnalysisDetail } from "@/server/services/analysis-service";
+import { getAnalysisDetail, refreshReport } from "@/server/services/analysis-service";
 
 type Params = {
   params: Promise<{
@@ -22,7 +22,7 @@ export async function GET(request: Request, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireCurrentUserForApi(request);
-    const analysis = await getAnalysisDetail(user.id, id);
+    let analysis = await getAnalysisDetail(user.id, id);
 
     if (!analysis) {
       throw new AppError({
@@ -34,15 +34,43 @@ export async function GET(request: Request, { params }: Params) {
     }
 
     const latestReport = analysis.generatedReports[0];
-    const aiInsight = latestReport?.contentSnapshot
+    let aiInsight = latestReport?.contentSnapshot
       ? readAiInsightFromSnapshot(latestReport.contentSnapshot)
       : null;
 
+    const hasFinalAiLabReport = Boolean(
+      aiInsight?.aiLabAnalysisRunId ||
+      aiInsight?.aiLabPdfAvailable ||
+      aiInsight?.aiLabProfessionalReport
+    );
+
+    if (!hasFinalAiLabReport) {
+      await refreshReport(user.id, id, {
+        aiMode: "AI_ONLY",
+        requireAiInsight: false,
+        aiLabResponseSource: "pdf-route-reconciliation"
+      }).catch(() => null);
+
+      analysis = await getAnalysisDetail(user.id, id);
+      aiInsight = analysis?.generatedReports[0]?.contentSnapshot
+        ? readAiInsightFromSnapshot(analysis.generatedReports[0].contentSnapshot)
+        : null;
+    }
+
     if (!aiInsight) {
       throw new AppError({
-        message: "Relatório AI não encontrado para esta análise.",
+        message: "Relatório final ainda não disponível.",
         code: "AI_REPORT_NOT_FOUND",
-        statusCode: 404,
+        statusCode: 409,
+        exposeMessage: true,
+      });
+    }
+
+    if (!aiInsight.aiLabAnalysisRunId && !aiInsight.aiLabProfessionalReport) {
+      throw new AppError({
+        message: "Relatório final ainda não disponível.",
+        code: "AI_REPORT_NOT_READY",
+        statusCode: 409,
         exposeMessage: true,
       });
     }
@@ -75,9 +103,9 @@ export async function GET(request: Request, { params }: Params) {
 
     if (!pdf) {
       throw new AppError({
-        message: "Não foi possível gerar o PDF do AI LAB para esta análise.",
+        message: "Relatório final ainda não disponível.",
         code: "AI_LAB_PDF_UNAVAILABLE",
-        statusCode: 502,
+        statusCode: 409,
         exposeMessage: true,
       });
     }

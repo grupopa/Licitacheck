@@ -4041,6 +4041,8 @@ export async function refreshReport(
     aiMode?: "DEFAULT" | "AI_ONLY";
     requireAiInsight?: boolean;
     skipAiLab?: boolean;
+    precomputedAiLabResult?: AiLabEditalAnalysisResponse | null;
+    aiLabResponseSource?: string;
   }
 ) {
   const detail = await getAnalysisDetail(userId, analysisId);
@@ -4120,6 +4122,27 @@ export async function refreshReport(
 
   let aiInsight: AiReportInsight | null = null;
 
+  function logAiLabResponseSummary(result: AiLabEditalAnalysisResponse, source: string) {
+    const professionalReport = result.professionalReport;
+    const analysisDocumentBundle =
+      professionalReport && typeof professionalReport === "object" && !Array.isArray(professionalReport)
+        ? (professionalReport as Record<string, unknown>).analysisDocumentBundle
+        : null;
+
+    analysisLogger.info("AI Lab response captured for report generation.", {
+      analysisId,
+      source,
+      status: typeof result.status === "string" ? result.status : null,
+      jobId: typeof result.jobId === "string" ? result.jobId : null,
+      analysisRunId: typeof result.analysisRunId === "string" ? result.analysisRunId : null,
+      pdfAvailable: result.pdfAvailable ?? false,
+      hasProfessionalReport: Boolean(professionalReport),
+      hasAnalysisDocumentBundle:
+        typeof analysisDocumentBundle === "object" && analysisDocumentBundle !== null && !Array.isArray(analysisDocumentBundle),
+      rawKeys: Object.keys(result).slice(0, 16)
+    });
+  }
+
   if (!input?.skipAiLab && (serverEnv.AI_ANALYSIS_ENABLED || serverEnv.AI_LAB_ENABLED)) {
     if (cachedAiInsight?.inputHash === aiInputHash) {
       aiInsight = cachedAiInsight;
@@ -4165,6 +4188,25 @@ export async function refreshReport(
 
           const generated: AiReportInsight = {
             ...providerInsight,
+            inputHash: aiInputHash
+          };
+
+          writeAiResponseCache({
+            key: reportCacheKey,
+            value: generated,
+            ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
+            maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
+          });
+          recordAiOrchestrationEvent({ scope: "report", event: "generated" });
+
+          return generated;
+        }
+
+        if (input?.precomputedAiLabResult) {
+          logAiLabResponseSummary(input.precomputedAiLabResult, input.aiLabResponseSource ?? "precomputed-result");
+
+          const generated: AiReportInsight = {
+            ...adaptAiLabToReportInsight(input.precomputedAiLabResult, analysisId),
             inputHash: aiInputHash
           };
 
@@ -4233,7 +4275,13 @@ export async function refreshReport(
               analysisId,
               maxPollWaitMs: 180_000
             });
-            aiLabResult = pncpResult?.result ?? null;
+            aiLabResult = pncpResult?.result
+              ? {
+                  ...pncpResult.result,
+                  jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
+                  status: pncpResult.status
+                }
+              : null;
           } catch (pncpErr) {
             analysisLogger.warn("Análise direta via PNCP falhou.", { analysisId, pncpControlNumber, error: pncpErr });
           }
@@ -4305,7 +4353,13 @@ export async function refreshReport(
                 analysisId,
                 maxPollWaitMs: 180_000
               });
-              aiLabResult = pncpResult?.result ?? null;
+              aiLabResult = pncpResult?.result
+                ? {
+                    ...pncpResult.result,
+                    jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
+                    status: pncpResult.status
+                  }
+                : null;
             } catch (pncpErr) {
               analysisLogger.warn("Análise direta via PNCP falhou (storage ausente).", { analysisId, error: pncpErr });
             }
@@ -4384,11 +4438,13 @@ export async function refreshReport(
           analysisId,
           analysisRunId:
             typeof aiLabResult.analysisRunId === "string" ? aiLabResult.analysisRunId : null,
+          jobId: typeof aiLabResult.jobId === "string" ? aiLabResult.jobId : null,
           pdfAvailable: aiLabResult.pdfAvailable ?? false,
           hasProfessionalReport: Boolean(aiLabResult.professionalReport),
           documentSelectionStatus:
             aiLabResult.documentSelection?.status ?? null
         });
+        logAiLabResponseSummary(aiLabResult, input?.aiLabResponseSource ?? "refresh-report");
 
         const generated: AiReportInsight = {
           ...adaptAiLabToReportInsight(aiLabResult, analysisId),
