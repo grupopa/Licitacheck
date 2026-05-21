@@ -31,6 +31,7 @@ import { AnalysisProgressModal } from "@/components/shared/analysis-progress-mod
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import {
@@ -356,6 +357,7 @@ export function RadarOpportunityDetailPage() {
   const [analysisPollingError, setAnalysisPollingError] = useState<string | null>(null);
   const [analysisPollingTimedOut, setAnalysisPollingTimedOut] = useState(false);
   const [analysisPollingGeneration, setAnalysisPollingGeneration] = useState(0);
+  const [pollingElapsedSeconds, setPollingElapsedSeconds] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const controlNumber = useMemo(
@@ -682,6 +684,19 @@ export function RadarOpportunityDetailPage() {
       }
     };
   }, [analysisState.analysisId, analysisState.status, analysisPollingGeneration]);
+
+  useEffect(() => {
+    if (analysisState.status !== "PROCESSING") {
+      setPollingElapsedSeconds(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const interval = setInterval(() => {
+      setPollingElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [analysisState.status, analysisPollingGeneration]);
 
   function askAiLab(questionOverride?: string) {
     if (!item || isAskingAi) {
@@ -1077,6 +1092,43 @@ export function RadarOpportunityDetailPage() {
                         </Button>
                       ) : null}
                     </div>
+                  </div>
+                </section>
+              ) : null}
+
+              {analysisState.status === "PROCESSING" && !analysisPollingTimedOut && !analysisPollingError && analysisStatusDetail?.status !== "completed_preliminary" ? (
+                <section className="rounded-2xl border border-blue-400/25 bg-blue-400/10 p-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+                    Análise em andamento
+                  </p>
+                  <p className="mt-1 text-base font-semibold text-[#F8FAFC]">
+                    {pollingElapsedSeconds < 20
+                      ? "Edital enviado. Aguardando início do processamento..."
+                      : pollingElapsedSeconds < 60
+                        ? "Baixando documentos do edital..."
+                        : pollingElapsedSeconds < 150
+                          ? "Lendo e processando os documentos..."
+                          : "Gerando análise detalhada com AI Lab..."}
+                  </p>
+                  <div className="mt-3">
+                    <Progress
+                      value={
+                        pollingElapsedSeconds < 20
+                          ? 8
+                          : pollingElapsedSeconds < 60
+                            ? 25
+                            : pollingElapsedSeconds < 150
+                              ? 55
+                              : Math.min(85, 55 + ((pollingElapsedSeconds - 150) / 200) * 30)
+                      }
+                      className="bg-blue-900/50"
+                      indicatorClassName="bg-blue-400"
+                    />
+                    <p className="mt-2 text-xs text-blue-300">
+                      {pollingElapsedSeconds < 60
+                        ? "Tempo estimado: 2–4 minutos"
+                        : `Processando há ${Math.floor(pollingElapsedSeconds / 60)}min${pollingElapsedSeconds % 60 > 0 ? ` ${pollingElapsedSeconds % 60}s` : ""}...`}
+                    </p>
                   </div>
                 </section>
               ) : null}
@@ -1820,7 +1872,6 @@ function DetailTabs({
             safePortalUrl={safePortalUrl}
             analysisState={analysisState}
             isImporting={isImporting}
-            onAnalyze={onAnalyze}
             onAnalyzeDocument={onAnalyzeDocument}
           />
         </TabsContent>
@@ -1902,7 +1953,6 @@ function FilesPanel({
   safePortalUrl,
   analysisState,
   isImporting,
-  onAnalyze,
   onAnalyzeDocument
 }: {
   item: RadarOpportunity;
@@ -1912,7 +1962,6 @@ function FilesPanel({
   safePortalUrl: string | null;
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
   isImporting: boolean;
-  onAnalyze: () => void;
   onAnalyzeDocument: (document: RadarOpportunityDocument) => void;
 }) {
   return (
@@ -1952,10 +2001,6 @@ function FilesPanel({
             </a>
           </Button>
         ) : null}
-        <Button type="button" size="sm" className="gap-1.5" disabled={isImporting} onClick={onAnalyze}>
-          {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          Processar todos os documentos
-        </Button>
       </div>
 
       {item.documents.length > 0 ? (
