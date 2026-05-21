@@ -115,7 +115,7 @@ async function readAnalysisDocumentBundle(analysisId: string) {
     select: {
       generatedReports: {
         orderBy: {
-          createdAt: "desc"
+          updatedAt: "desc"
         },
         take: 1,
         select: {
