@@ -38,7 +38,8 @@ import {
   resolveRadarAnalysisLifecycleStatus,
   resolveRadarAnalysisPipelineStatus,
   type RadarAnalysisLifecycleStatus,
-  type RadarAnalysisPipelineStatus
+  type RadarAnalysisPipelineStatus,
+  type RadarAnalysisReportSource
 } from "@/lib/radar-analysis";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
@@ -216,6 +217,7 @@ type AnalysisStatusResponse = {
   jobId?: string | null;
   status?: RadarAnalysisLifecycleStatus | string;
   pipelineStatus?: RadarAnalysisPipelineStatus;
+  reportSource?: RadarAnalysisReportSource | string | null;
   reportReady?: boolean;
   pdfAvailable?: boolean;
   reportUrl?: string | null;
@@ -624,13 +626,24 @@ export function RadarOpportunityDetailPage() {
           return;
         }
 
-        if (lifecycleStatus === "failed") {
-          setAnalysisPollingTimedOut(false);
-          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique o relatório em alguns instantes.");
+        if (lifecycleStatus === "completed_preliminary") {
+          setAnalysisState((current) => ({
+            ...current,
+            status: "PROCESSING"
+          }));
+
+          if (Date.now() - startedAt >= analysisPollingTimeoutMs) {
+            setAnalysisPollingTimedOut(true);
+            return;
+          }
+
+          timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
           return;
         }
 
-        if (analysisState.status !== "PROCESSING") {
+        if (lifecycleStatus === "failed") {
+          setAnalysisPollingTimedOut(false);
+          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique o relatório em alguns instantes.");
           return;
         }
 
@@ -1043,6 +1056,31 @@ export function RadarOpportunityDetailPage() {
 
               <RecommendationBanner item={item} analysisState={analysisState} />
 
+              {analysisStatusDetail?.status === "completed_preliminary" ? (
+                <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
+                        Relatório preliminar
+                      </p>
+                      <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
+                        Análise inicial disponível
+                      </h3>
+                      <p className="mt-2 text-sm leading-7 text-amber-50">
+                        Relatório preliminar disponível. A análise completa do AI Lab ainda está sendo finalizada.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {analysisStatusDetail.reportUrl ? (
+                        <Button asChild size="sm" className="gap-2 bg-amber-500 text-slate-950 hover:bg-amber-400">
+                          <a href={analysisStatusDetail.reportUrl}>Abrir relatório atual</a>
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </section>
+              ) : null}
+
               {analysisStatusDetail?.status === "completed" ? (
                 <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1063,7 +1101,7 @@ export function RadarOpportunityDetailPage() {
                           <a href={analysisStatusDetail.reportUrl}>Abrir relatório completo</a>
                         </Button>
                       ) : null}
-                      {analysisStatusDetail.pdfUrl ? (
+                      {analysisStatusDetail.reportSource === "ai_lab" && analysisStatusDetail.pdfAvailable && analysisStatusDetail.pdfUrl ? (
                         <Button asChild size="sm" variant="outline" className="gap-2">
                           <a href={analysisStatusDetail.pdfUrl} target="_blank" rel="noreferrer">
                             <Download className="h-3.5 w-3.5" />

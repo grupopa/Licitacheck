@@ -24,7 +24,15 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/server/db";
-import { shouldTreatRadarAnalysisAsCompleted } from "@/lib/radar-analysis";
+import {
+  extractRadarAnalysisDocumentBundle,
+  extractRadarAnalysisRunId,
+  extractRadarJobId,
+  hasCompleteRadarAiLabReport,
+  hasNonEmptyRecord,
+  resolveRadarAnalysisReportSource,
+  type RadarAnalysisReportSource
+} from "@/lib/radar-analysis";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { stripHtmlToText } from "@/lib/text";
@@ -3899,8 +3907,10 @@ type AnalysisPipelineStateForControl = {
 export type RadarAnalysisStatusResult = {
   analysisId: string;
   pipelineStatus: RadarAnalysisPipelineStatus;
-  lifecycleStatus: "processing" | "completed" | "failed";
+  lifecycleStatus: "processing" | "completed" | "completed_preliminary" | "failed";
   analysisRunId: string | null;
+  jobId: string | null;
+  reportSource: RadarAnalysisReportSource;
   reportReady: boolean;
   pdfAvailable: boolean;
   reportUrl: string;
@@ -3912,35 +3922,31 @@ export type RadarAnalysisStatusResult = {
   updatedAt: string;
 };
 
-function extractAnalysisRunIdFromAiInsight(aiInsight: {
-  aiLabAnalysisRunId?: string | null;
-  aiLabRawResponse?: Record<string, unknown> | undefined;
-} | null) {
-  if (typeof aiInsight?.aiLabAnalysisRunId === "string" && aiInsight.aiLabAnalysisRunId.trim()) {
-    return aiInsight.aiLabAnalysisRunId;
-  }
-
-  const rawResponse = aiInsight?.aiLabRawResponse;
-  const directRunId = rawResponse?.analysisRunId;
-  if (typeof directRunId === "string" && directRunId.trim()) {
-    return directRunId;
-  }
-
-  const nestedResult = rawResponse?.result;
-  if (nestedResult && typeof nestedResult === "object" && !Array.isArray(nestedResult)) {
-    const nestedRunId = (nestedResult as Record<string, unknown>).analysisRunId;
-    if (typeof nestedRunId === "string" && nestedRunId.trim()) {
-      return nestedRunId;
-    }
-  }
-
-  return null;
+function hasStoredAiLabArtifacts(status: Pick<RadarAnalysisStatusResult, "analysisRunId" | "pdfAvailable" | "professionalReport" | "analysisDocumentBundle">) {
+  return hasCompleteRadarAiLabReport({
+    analysisRunId: status.analysisRunId,
+    pdfAvailable: status.pdfAvailable,
+    professionalReport: status.professionalReport,
+    analysisDocumentBundle: status.analysisDocumentBundle
+  });
 }
 
-export async function getRadarAnalysisStatus(input: {
+function shouldReconcileRadarAnalysisWithAiLab(status: RadarAnalysisStatusResult) {
+  if (status.reportSource === "ai_lab") {
+    return false;
+  }
+
+  if (!status.reportReady && status.pipelineStatus !== "ANALYZED") {
+    return false;
+  }
+
+  return !hasStoredAiLabArtifacts(status);
+}
+
+async function buildRadarAnalysisStatusResult(input: {
   userId: string;
   analysisId: string;
-}): Promise<RadarAnalysisStatusResult | null> {
+}) {
   const analysis = await prisma.analysis.findUnique({
     where: {
       id: input.analysisId
@@ -4006,10 +4012,19 @@ export async function getRadarAnalysisStatus(input: {
   const reportSnapshot = latestSnapshot ? parseReportSnapshot(latestSnapshot) : null;
   const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
   const rawResponse = aiInsight?.aiLabRawResponse;
-  const analysisRunId = extractAnalysisRunIdFromAiInsight(aiInsight);
-  const analysisDocumentBundle = rawResponse && isRecord(rawResponse) && isRecord(rawResponse.analysisDocumentBundle)
-    ? rawResponse.analysisDocumentBundle
-    : null;
+  const professionalReport =
+    aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
+      ? aiInsight.aiLabProfessionalReport
+      : null;
+  const analysisRunId = extractRadarAnalysisRunId({
+    aiLabAnalysisRunId: aiInsight?.aiLabAnalysisRunId,
+    aiLabRawResponse: rawResponse
+  });
+  const jobId = extractRadarJobId(rawResponse ?? null);
+  const analysisDocumentBundle = extractRadarAnalysisDocumentBundle({
+    professionalReport,
+    rawResponse
+  });
   const decision =
     aiInsight?.finalDecision?.decision ??
     reportSnapshot?.opportunity?.finalDecision?.decision ??
@@ -4020,41 +4035,80 @@ export async function getRadarAnalysisStatus(input: {
     reportSnapshot?.opportunity?.finalDecision?.summary ??
     null;
   const hasGeneratedReport = Boolean(latestSnapshot);
-  const reportReady = Boolean(aiInsight || latestSnapshot);
-  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable ?? analysisRunId ?? aiInsight?.aiLabProfessionalReport);
-  const completed = shouldTreatRadarAnalysisAsCompleted({
-    pipelineStatus,
+  const reportReady = Boolean(latestSnapshot);
+  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable || analysisRunId || professionalReport);
+  const reportSource = resolveRadarAnalysisReportSource({
     reportReady,
     hasGeneratedReport,
     pdfAvailable,
     analysisRunId,
-    professionalReport:
-      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
-        ? aiInsight.aiLabProfessionalReport
-        : null,
+    professionalReport,
     analysisDocumentBundle
   });
-  const reconciledPipelineStatus = completed ? "ANALYZED" : pipelineStatus;
-  const professionalReport =
-    aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
-      ? aiInsight.aiLabProfessionalReport
-      : null;
+  const lifecycleStatus =
+    reportSource === "ai_lab"
+      ? "completed"
+      : reportReady
+        ? "completed_preliminary"
+        : "processing";
 
   return {
     analysisId: analysis.id,
-    pipelineStatus: reconciledPipelineStatus,
-    lifecycleStatus: completed ? "completed" : "processing",
+    pipelineStatus,
+    lifecycleStatus,
     analysisRunId,
+    jobId,
+    reportSource,
     reportReady,
     pdfAvailable,
     reportUrl: `/opportunities/${analysis.id}/report`,
-    pdfUrl: pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
+    pdfUrl: reportSource === "ai_lab" && pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
     decision,
     summary,
     professionalReport,
     analysisDocumentBundle,
     updatedAt: analysis.updatedAt.toISOString()
-  };
+  } satisfies RadarAnalysisStatusResult;
+}
+
+export async function getRadarAnalysisStatus(input: {
+  userId: string;
+  analysisId: string;
+}, options?: { allowReconcile?: boolean }): Promise<RadarAnalysisStatusResult | null> {
+  const status = await buildRadarAnalysisStatusResult(input);
+
+  if (!status) {
+    return null;
+  }
+
+  if (options?.allowReconcile === false || !shouldReconcileRadarAnalysisWithAiLab(status)) {
+    return status;
+  }
+
+  radarLogger.info("Reconciling incomplete radar analysis with AI Lab.", {
+    analysisId: status.analysisId,
+    pipelineStatus: status.pipelineStatus,
+    lifecycleStatus: status.lifecycleStatus,
+    reportSource: status.reportSource,
+    analysisRunId: status.analysisRunId,
+    jobId: status.jobId,
+    hasProfessionalReport: hasNonEmptyRecord(status.professionalReport),
+    hasAnalysisDocumentBundle: hasNonEmptyRecord(status.analysisDocumentBundle),
+    pdfAvailable: status.pdfAvailable
+  });
+
+  await refreshReport(input.userId, input.analysisId, {
+    aiMode: "AI_ONLY",
+    requireAiInsight: false,
+    aiLabResponseSource: "status-reconciliation"
+  }).catch((error) => {
+    radarLogger.warn("Radar status reconciliation with AI Lab failed.", {
+      analysisId: input.analysisId,
+      error
+    });
+  });
+
+  return buildRadarAnalysisStatusResult(input);
 }
 
 async function startRadarOpportunityAnalysisUnchecked(input: {
@@ -4346,12 +4400,24 @@ async function processRadarImportDocumentsInBackground(input: {
             radarLogger.info("Radar: fast path succeeded via AI Lab analyze-pncp.", {
               analysisId: input.analysisId,
               numeroControlePncp: input.numeroControlePncp,
+              aiLabStatus: pncpResult.status,
+              jobId: pncpResult.jobId ?? null,
+              analysisRunId:
+                typeof pncpResult.result.analysisRunId === "string" ? pncpResult.result.analysisRunId : null,
+              pdfAvailable: pncpResult.result.pdfAvailable ?? false,
+              hasProfessionalReport: Boolean(pncpResult.result.professionalReport)
             });
 
             // Refresh the report with the AI Lab result already available
             await refreshReport(input.userId, input.analysisId, {
               aiMode: "AI_ONLY",
-              requireAiInsight: false
+              requireAiInsight: false,
+              precomputedAiLabResult: {
+                ...pncpResult.result,
+                jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
+                status: pncpResult.status
+              },
+              aiLabResponseSource: "radar-fast-path"
             });
 
             await createUserNotification({
