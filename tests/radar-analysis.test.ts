@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   parsePncpAnalysisPayload,
   resolveRadarAnalysisLifecycleStatus,
-  resolveRadarAnalysisPipelineStatus
+  resolveRadarAnalysisPipelineStatus,
+  shouldTreatRadarAnalysisAsCompleted
 } from "@/lib/radar-analysis";
 
 describe("radar-analysis", () => {
@@ -34,5 +35,25 @@ describe("radar-analysis", () => {
   it("normaliza a conclusão do status route para analyzed/completed", () => {
     expect(resolveRadarAnalysisPipelineStatus({ status: "completed" })).toBe("ANALYZED");
     expect(resolveRadarAnalysisLifecycleStatus({ status: "completed" })).toBe("completed");
+  });
+
+  it("trata relatório salvo como estado terminal mesmo com pipeline ainda em processing", () => {
+    expect(
+      shouldTreatRadarAnalysisAsCompleted({
+        pipelineStatus: "PROCESSING",
+        hasGeneratedReport: true,
+      })
+    ).toBe(true);
+  });
+
+  it("trata metadados terminais do AI Lab como conclusão mesmo sem analysisRunId no campo principal", () => {
+    expect(
+      shouldTreatRadarAnalysisAsCompleted({
+        pipelineStatus: "PROCESSING",
+        analysisDocumentBundle: {
+          analyzedDocuments: [{ name: "termo.pdf" }]
+        }
+      })
+    ).toBe(true);
   });
 });

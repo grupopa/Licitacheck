@@ -24,6 +24,7 @@ import {
 } from "@prisma/client";
 
 import { prisma } from "@/server/db";
+import { shouldTreatRadarAnalysisAsCompleted } from "@/lib/radar-analysis";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { stripHtmlToText } from "@/lib/text";
@@ -3911,6 +3912,31 @@ export type RadarAnalysisStatusResult = {
   updatedAt: string;
 };
 
+function extractAnalysisRunIdFromAiInsight(aiInsight: {
+  aiLabAnalysisRunId?: string | null;
+  aiLabRawResponse?: Record<string, unknown> | undefined;
+} | null) {
+  if (typeof aiInsight?.aiLabAnalysisRunId === "string" && aiInsight.aiLabAnalysisRunId.trim()) {
+    return aiInsight.aiLabAnalysisRunId;
+  }
+
+  const rawResponse = aiInsight?.aiLabRawResponse;
+  const directRunId = rawResponse?.analysisRunId;
+  if (typeof directRunId === "string" && directRunId.trim()) {
+    return directRunId;
+  }
+
+  const nestedResult = rawResponse?.result;
+  if (nestedResult && typeof nestedResult === "object" && !Array.isArray(nestedResult)) {
+    const nestedRunId = (nestedResult as Record<string, unknown>).analysisRunId;
+    if (typeof nestedRunId === "string" && nestedRunId.trim()) {
+      return nestedRunId;
+    }
+  }
+
+  return null;
+}
+
 export async function getRadarAnalysisStatus(input: {
   userId: string;
   analysisId: string;
@@ -3980,6 +4006,7 @@ export async function getRadarAnalysisStatus(input: {
   const reportSnapshot = latestSnapshot ? parseReportSnapshot(latestSnapshot) : null;
   const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
   const rawResponse = aiInsight?.aiLabRawResponse;
+  const analysisRunId = extractAnalysisRunIdFromAiInsight(aiInsight);
   const analysisDocumentBundle = rawResponse && isRecord(rawResponse) && isRecord(rawResponse.analysisDocumentBundle)
     ? rawResponse.analysisDocumentBundle
     : null;
@@ -3992,24 +4019,39 @@ export async function getRadarAnalysisStatus(input: {
     aiInsight?.executiveSummary ??
     reportSnapshot?.opportunity?.finalDecision?.summary ??
     null;
+  const hasGeneratedReport = Boolean(latestSnapshot);
   const reportReady = Boolean(aiInsight || latestSnapshot);
-  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable ?? aiInsight?.aiLabAnalysisRunId ?? aiInsight?.aiLabProfessionalReport);
+  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable ?? analysisRunId ?? aiInsight?.aiLabProfessionalReport);
+  const completed = shouldTreatRadarAnalysisAsCompleted({
+    pipelineStatus,
+    reportReady,
+    hasGeneratedReport,
+    pdfAvailable,
+    analysisRunId,
+    professionalReport:
+      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
+        ? aiInsight.aiLabProfessionalReport
+        : null,
+    analysisDocumentBundle
+  });
+  const reconciledPipelineStatus = completed ? "ANALYZED" : pipelineStatus;
+  const professionalReport =
+    aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
+      ? aiInsight.aiLabProfessionalReport
+      : null;
 
   return {
     analysisId: analysis.id,
-    pipelineStatus,
-    lifecycleStatus: pipelineStatus === "ANALYZED" ? "completed" : "processing",
-    analysisRunId: aiInsight?.aiLabAnalysisRunId ?? null,
+    pipelineStatus: reconciledPipelineStatus,
+    lifecycleStatus: completed ? "completed" : "processing",
+    analysisRunId,
     reportReady,
     pdfAvailable,
     reportUrl: `/opportunities/${analysis.id}/report`,
     pdfUrl: pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
     decision,
     summary,
-    professionalReport:
-      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
-        ? aiInsight.aiLabProfessionalReport
-        : null,
+    professionalReport,
     analysisDocumentBundle,
     updatedAt: analysis.updatedAt.toISOString()
   };
