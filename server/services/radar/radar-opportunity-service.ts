@@ -3959,7 +3959,7 @@ async function buildRadarAnalysisStatusResult(input: {
       opportunityPipelineStage: true,
       generatedReports: {
         orderBy: {
-          createdAt: "desc"
+          updatedAt: "desc"
         },
         take: 1,
         select: {
