@@ -33,6 +33,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
+import {
+  parsePncpAnalysisPayload,
+  resolveRadarAnalysisLifecycleStatus,
+  resolveRadarAnalysisPipelineStatus,
+  type RadarAnalysisLifecycleStatus,
+  type RadarAnalysisPipelineStatus
+} from "@/lib/radar-analysis";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
@@ -92,6 +99,7 @@ type RadarOpportunity = {
   processUrl: string | null;
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
+  analysisDocumentBundle?: AnalysisDocumentBundle | null;
   items: RadarOpportunityItem[];
   portalItems: RadarOpportunityItem[];
   summary: {
@@ -145,6 +153,7 @@ type RadarOpportunityDocument = {
   title: string;
   type: string | null;
   url: string;
+  sequencialArquivo?: number;
 };
 
 type DetailImportStage =
@@ -152,7 +161,29 @@ type DetailImportStage =
   | "success"
   | "error";
 
-type AnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALYZED";
+type AnalysisPipelineStatus = RadarAnalysisPipelineStatus;
+
+type AnalysisDocumentDownloadStatus = "BAIXADO" | "ERRO";
+type AnalysisDocumentReadStatus = "PENDENTE" | "LIDO" | "ERRO" | "IGNORADO";
+
+type AnalysisDocumentBundleDocument = {
+  id: string;
+  fileName: string;
+  url?: string;
+  downloadStatus: AnalysisDocumentDownloadStatus;
+  readStatus: AnalysisDocumentReadStatus;
+  extractedFromZip: boolean;
+  usedInAnalysis?: boolean;
+  error?: string;
+  order?: number;
+};
+
+type AnalysisDocumentBundle = {
+  source: string;
+  procurementId?: string;
+  warnings: string[];
+  documents: AnalysisDocumentBundleDocument[];
+};
 
 type AiLabAnswer = {
   answer: string;
@@ -165,6 +196,35 @@ type AdvisoryEntry = {
   title: string;
   detail: string;
   level: "baixo" | "médio" | "alto" | "atenção";
+};
+
+type AnalysisStartResponse = {
+  success?: boolean;
+  editalId: string;
+  analysisId: string | null;
+  analysisRunId?: string | null;
+  jobId?: string | null;
+  status?: string;
+  pipelineStatus?: RadarAnalysisPipelineStatus;
+  message?: string;
+};
+
+type AnalysisStatusResponse = {
+  success?: boolean;
+  analysisId: string;
+  analysisRunId?: string | null;
+  jobId?: string | null;
+  status?: RadarAnalysisLifecycleStatus | string;
+  pipelineStatus?: RadarAnalysisPipelineStatus;
+  reportReady?: boolean;
+  pdfAvailable?: boolean;
+  reportUrl?: string | null;
+  pdfUrl?: string | null;
+  decision?: string | null;
+  summary?: string | null;
+  professionalReport?: Record<string, unknown> | null;
+  analysisDocumentBundle?: unknown;
+  updatedAt?: string;
 };
 
 const detailImportSteps: Array<{
@@ -184,6 +244,85 @@ const aiLabSuggestions = [
   "Gere um resumo executivo",
   "Gere uma proposta"
 ] as const;
+
+const analysisPollingIntervalMs = 4_000;
+const analysisPollingTimeoutMs = 8 * 60 * 1000;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function asString(value: unknown, fallback = ""): string {
+  return typeof value === "string" && value.trim().length > 0 ? value : fallback;
+}
+
+function normalizeAnalysisDocumentBundle(value: unknown): AnalysisDocumentBundle | null {
+  if (!isRecord(value)) {
+    return null;
+  }
+
+  return {
+    source: asString(value.source, "desconhecido"),
+    procurementId: typeof value.procurementId === "string" ? value.procurementId : undefined,
+    warnings: Array.isArray(value.warnings)
+      ? value.warnings.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      : [],
+    documents: Array.isArray(value.documents)
+      ? value.documents
+          .filter(isRecord)
+          .map((document) => ({
+            id: asString(document.id),
+            fileName: asString(document.fileName, "Documento não informado"),
+            url: typeof document.url === "string" ? document.url : undefined,
+            downloadStatus: asString(document.downloadStatus, "BAIXADO") as AnalysisDocumentDownloadStatus,
+            readStatus: asString(document.readStatus, "PENDENTE") as AnalysisDocumentReadStatus,
+            extractedFromZip: Boolean(document.extractedFromZip),
+            usedInAnalysis: typeof document.usedInAnalysis === "boolean" ? document.usedInAnalysis : undefined,
+            error: typeof document.error === "string" ? document.error : undefined,
+            order: typeof document.order === "number" ? document.order : undefined,
+          }))
+      : [],
+  };
+}
+
+function normalizeDocumentToken(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9]+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function findBundleDocument(
+  bundle: AnalysisDocumentBundle | null | undefined,
+  document: RadarOpportunityDocument
+) {
+  if (!bundle) {
+    return null;
+  }
+
+  const normalizedTitle = normalizeDocumentToken(document.title);
+
+  return bundle.documents.find((bundleDocument) => {
+    if (typeof document.sequencialArquivo === "number" && bundleDocument.order === document.sequencialArquivo) {
+      return true;
+    }
+
+    if (bundleDocument.url && bundleDocument.url === document.url) {
+      return true;
+    }
+
+    const normalizedFileName = normalizeDocumentToken(bundleDocument.fileName);
+    return Boolean(
+      normalizedTitle &&
+      normalizedFileName &&
+      (normalizedTitle === normalizedFileName ||
+        normalizedTitle.includes(normalizedFileName) ||
+        normalizedFileName.includes(normalizedTitle))
+    );
+  }) ?? null;
+}
 
 export function RadarOpportunityDetailPage() {
   const router = useRouter();
@@ -211,6 +350,10 @@ export function RadarOpportunityDetailPage() {
     status: "NOT_ANALYZED",
     analysisId: null
   });
+  const [analysisStatusDetail, setAnalysisStatusDetail] = useState<AnalysisStatusResponse | null>(null);
+  const [analysisPollingError, setAnalysisPollingError] = useState<string | null>(null);
+  const [analysisPollingTimedOut, setAnalysisPollingTimedOut] = useState(false);
+  const [analysisPollingGeneration, setAnalysisPollingGeneration] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const controlNumber = useMemo(
@@ -235,6 +378,7 @@ export function RadarOpportunityDetailPage() {
             ...cached,
             items: [],
             portalItems: [],
+            analysisDocumentBundle: null,
             summary: {
               itemsCount: 0,
               totalEstimatedItemsValue: null,
@@ -259,119 +403,137 @@ export function RadarOpportunityDetailPage() {
     });
   }, [controlNumber]);
 
+  function cacheDetail(detail: RadarOpportunity) {
+    writeRadarDetailSnapshot({
+      numeroControlePncp: detail.numeroControlePncp,
+      source: detail.source,
+      confidence: detail.confidence,
+      procurementNumber: detail.procurementNumber,
+      publicBiddingLabel: detail.publicBiddingLabel,
+      publicBiddingNumber: detail.publicBiddingNumber,
+      publicBiddingYear: detail.publicBiddingYear,
+      publicBiddingModality: detail.publicBiddingModality,
+      publicBiddingType: detail.publicBiddingType,
+      publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
+      publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
+      pncpControlNumber: detail.pncpControlNumber,
+      pncpVisibleTitle: detail.pncpVisibleTitle,
+      caseName: detail.caseName,
+      agency: detail.agency,
+      uf: detail.uf,
+      city: detail.city,
+      modality: detail.modality,
+      objectRaw: detail.objectRaw,
+      objectClean: detail.objectClean,
+      objectSummary: detail.objectSummary,
+      objectCategory: detail.objectCategory,
+      objectSubtype: detail.objectSubtype,
+      objectRemovedPrefix: detail.objectRemovedPrefix,
+      estimatedValue: detail.estimatedValue,
+      publishedAt: detail.publishedAt,
+      openingAt: detail.openingAt,
+      closingAt: detail.closingAt,
+      status: detail.status,
+      pncpUrl: detail.pncpUrl,
+      sourceUrl: detail.sourceUrl,
+      sourceRawText: detail.sourceRawText,
+      externalProcessNumber: detail.externalProcessNumber,
+      externalPortalName: detail.externalPortalName,
+      editalAvailable: detail.editalAvailable,
+      possibleDuplicateOf: detail.possibleDuplicateOf,
+      duplicateCandidate: detail.duplicateCandidate,
+      duplicateReason: detail.duplicateReason,
+      duplicateScore: detail.duplicateScore,
+      portalStatus: detail.portalStatus,
+      portalSourceName: detail.portalSourceName,
+      portalSourceUrl: detail.portalSourceUrl,
+      portalRawMetadata: detail.portalRawMetadata,
+      portalEnrichedAt: detail.portalEnrichedAt,
+      enrichmentCandidate: detail.enrichmentCandidate,
+      enrichmentError: detail.enrichmentError,
+      normalizedItemCount: detail.normalizedItemCount,
+      normalizedItemsEstimatedTotalValue: detail.normalizedItemsEstimatedTotalValue,
+      normalizedItemsQuality: detail.normalizedItemsQuality,
+      processingStage: detail.processingStage,
+      lastProcessedAt: detail.lastProcessedAt,
+      processUrl: detail.processUrl,
+      analysisStatus: detail.analysisStatus ?? "NOT_ANALYZED",
+      analysisId: detail.analysisId ?? null
+    });
+  }
+
+  function applyDetail(detail: RadarOpportunity) {
+    cacheDetail(detail);
+    setItem(detail);
+    setAnalysisState({
+      status: detail.analysisStatus ?? "NOT_ANALYZED",
+      analysisId: detail.analysisId ?? null
+    });
+  }
+
+  async function fetchRadarDetail(forceFresh = false) {
+    if (!controlNumber) {
+      throw new Error("Número de controle PNCP não informado para abrir o detalhe.");
+    }
+
+    const params = new URLSearchParams({
+      numeroControlePncp: controlNumber
+    });
+
+    if (forceFresh) {
+      params.set("_ts", String(Date.now()));
+    }
+
+    const result = await fetch(`/api/radar/opportunity?${params.toString()}`, {
+      method: "GET",
+      credentials: "include"
+    });
+    const payload = (await result.json().catch(() => null)) as
+      | (RadarOpportunity & { error?: string })
+      | null;
+
+    if (!result.ok) {
+      if (result.status === 401) {
+        router.push("/login");
+        return null;
+      }
+
+      throw new Error(
+        payload?.error
+          ? `${payload.error} (HTTP ${result.status})`
+          : `Falha ao carregar os detalhes desta licitação. (HTTP ${result.status})`
+      );
+    }
+
+    return {
+      ...(payload as RadarOpportunity),
+      analysisDocumentBundle: normalizeAnalysisDocumentBundle(
+        (payload as RadarOpportunity & { analysisDocumentBundle?: unknown }).analysisDocumentBundle
+      )
+    } satisfies RadarOpportunity;
+  }
+
   useEffect(() => {
     let active = true;
 
     async function loadDetail() {
-      if (!controlNumber) {
-        if (active) {
-          setItem(null);
-          setError("Número de controle PNCP não informado para abrir o detalhe.");
-        }
-        return;
-      }
-
       setIsLoading(true);
       setError(null);
       setImportError(null);
 
       try {
-        const params = new URLSearchParams({
-          numeroControlePncp: controlNumber
-        });
-        const result = await fetch(`/api/radar/opportunity?${params.toString()}`, {
-          method: "GET",
-          credentials: "include"
-        });
-        const payload = (await result.json().catch(() => null)) as
-          | (RadarOpportunity & { error?: string })
-          | null;
-
-        if (!result.ok) {
-          if (active) {
-            if (result.status === 401) {
-              router.push("/login");
-              return;
-            }
-
-            setItem(null);
-            setError(
-              payload?.error
-                ? `${payload.error} (HTTP ${result.status})`
-                : `Falha ao carregar os detalhes desta licitação. (HTTP ${result.status})`
-            );
-          }
-          return;
+        const detail = await fetchRadarDetail();
+        if (active && detail) {
+          applyDetail(detail);
         }
-
-        if (active) {
-          const detail = payload as RadarOpportunity;
-          writeRadarDetailSnapshot({
-            numeroControlePncp: detail.numeroControlePncp,
-            source: detail.source,
-            confidence: detail.confidence,
-            procurementNumber: detail.procurementNumber,
-            publicBiddingLabel: detail.publicBiddingLabel,
-            publicBiddingNumber: detail.publicBiddingNumber,
-            publicBiddingYear: detail.publicBiddingYear,
-            publicBiddingModality: detail.publicBiddingModality,
-            publicBiddingType: detail.publicBiddingType,
-            publicBiddingIdentitySource: detail.publicBiddingIdentitySource,
-            publicBiddingIdentityConfidence: detail.publicBiddingIdentityConfidence,
-            pncpControlNumber: detail.pncpControlNumber,
-            pncpVisibleTitle: detail.pncpVisibleTitle,
-            caseName: detail.caseName,
-            agency: detail.agency,
-            uf: detail.uf,
-            city: detail.city,
-            modality: detail.modality,
-            objectRaw: detail.objectRaw,
-            objectClean: detail.objectClean,
-            objectSummary: detail.objectSummary,
-            objectCategory: detail.objectCategory,
-            objectSubtype: detail.objectSubtype,
-            objectRemovedPrefix: detail.objectRemovedPrefix,
-            estimatedValue: detail.estimatedValue,
-            publishedAt: detail.publishedAt,
-            openingAt: detail.openingAt,
-            closingAt: detail.closingAt,
-            status: detail.status,
-            pncpUrl: detail.pncpUrl,
-            sourceUrl: detail.sourceUrl,
-            sourceRawText: detail.sourceRawText,
-            externalProcessNumber: detail.externalProcessNumber,
-            externalPortalName: detail.externalPortalName,
-            editalAvailable: detail.editalAvailable,
-            possibleDuplicateOf: detail.possibleDuplicateOf,
-            duplicateCandidate: detail.duplicateCandidate,
-            duplicateReason: detail.duplicateReason,
-            duplicateScore: detail.duplicateScore,
-            portalStatus: detail.portalStatus,
-            portalSourceName: detail.portalSourceName,
-            portalSourceUrl: detail.portalSourceUrl,
-            portalRawMetadata: detail.portalRawMetadata,
-            portalEnrichedAt: detail.portalEnrichedAt,
-            enrichmentCandidate: detail.enrichmentCandidate,
-            enrichmentError: detail.enrichmentError,
-            normalizedItemCount: detail.normalizedItemCount,
-            normalizedItemsEstimatedTotalValue: detail.normalizedItemsEstimatedTotalValue,
-            normalizedItemsQuality: detail.normalizedItemsQuality,
-            processingStage: detail.processingStage,
-            lastProcessedAt: detail.lastProcessedAt,
-            processUrl: detail.processUrl,
-            analysisStatus: detail.analysisStatus ?? "NOT_ANALYZED",
-            analysisId: detail.analysisId ?? null
-          });
-          setItem(detail);
-          setAnalysisState({
-            status: detail.analysisStatus ?? "NOT_ANALYZED",
-            analysisId: detail.analysisId ?? null
-          });
-        }
-      } catch {
+      } catch (loadError) {
         if (active) {
           setItem(null);
-          setError("Falha de comunicação ao carregar o detalhe da licitação.");
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Falha de comunicação ao carregar o detalhe da licitação."
+          );
         }
       } finally {
         if (active) {
@@ -393,6 +555,120 @@ export function RadarOpportunityDetailPage() {
       setToastMessage((current) => (current === message ? null : current));
     }, 2600);
   }
+
+  useEffect(() => {
+    if (!analysisState.analysisId) {
+      setAnalysisStatusDetail(null);
+      setAnalysisPollingError(null);
+      setAnalysisPollingTimedOut(false);
+      return;
+    }
+
+    let cancelled = false;
+    let timeoutId: number | null = null;
+    const startedAt = Date.now();
+
+    async function pollAnalysisStatus() {
+      try {
+        const response = await fetch(`/api/analysis/status/${analysisState.analysisId}`, {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store"
+        });
+        const payload = (await response.json().catch(() => null)) as
+          | (AnalysisStatusResponse & { error?: string })
+          | null;
+
+        if (!response.ok || !payload) {
+          throw new Error(payload?.error ?? "Não foi possível consultar o status da análise.");
+        }
+
+        if (cancelled) {
+          return;
+        }
+
+        const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
+        const lifecycleStatus = resolveRadarAnalysisLifecycleStatus(payload);
+        setAnalysisStatusDetail({
+          ...payload,
+          status: lifecycleStatus,
+          pipelineStatus
+        });
+        setAnalysisPollingError(null);
+
+        if (lifecycleStatus === "completed") {
+          setAnalysisPollingTimedOut(false);
+          setAnalysisState((current) => ({
+            ...current,
+            status: "ANALYZED"
+          }));
+          setItem((current) =>
+            current
+              ? {
+                  ...current,
+                  analysisStatus: "ANALYZED",
+                  analysisDocumentBundle:
+                    normalizeAnalysisDocumentBundle(payload.analysisDocumentBundle) ?? current.analysisDocumentBundle
+                }
+              : current
+          );
+          void fetchRadarDetail(true)
+            .then((detail) => {
+              if (!cancelled && detail) {
+                applyDetail(detail);
+              }
+            })
+            .catch(() => {
+              // Keep the status response visible even if the detail refresh fails.
+            });
+          return;
+        }
+
+        if (lifecycleStatus === "failed") {
+          setAnalysisPollingTimedOut(false);
+          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique o relatório em alguns instantes.");
+          return;
+        }
+
+        if (analysisState.status !== "PROCESSING") {
+          return;
+        }
+
+        if (Date.now() - startedAt >= analysisPollingTimeoutMs) {
+          setAnalysisPollingTimedOut(true);
+          return;
+        }
+
+        timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
+      } catch (statusError) {
+        if (cancelled) {
+          return;
+        }
+
+        setAnalysisPollingError(
+          statusError instanceof Error
+            ? statusError.message
+            : "Não foi possível consultar o status da análise."
+        );
+
+        if (analysisState.status === "PROCESSING" && Date.now() - startedAt < analysisPollingTimeoutMs) {
+          timeoutId = window.setTimeout(pollAnalysisStatus, analysisPollingIntervalMs);
+          return;
+        }
+
+        setAnalysisPollingTimedOut(true);
+      }
+    }
+
+    void pollAnalysisStatus();
+
+    return () => {
+      cancelled = true;
+      if (timeoutId) {
+        window.clearTimeout(timeoutId);
+      }
+    };
+  }, [analysisState.analysisId, analysisState.status, analysisPollingGeneration]);
 
   function askAiLab(questionOverride?: string) {
     if (!item || isAskingAi) {
@@ -525,7 +801,7 @@ export function RadarOpportunityDetailPage() {
     handleImport();
   }
 
-  function handleImport(options?: { reanalyze?: boolean }) {
+  function handleImport(options?: { reanalyze?: boolean; sequencialArquivo?: number }) {
     if (!item) {
       return;
     }
@@ -543,7 +819,7 @@ export function RadarOpportunityDetailPage() {
             "Content-Type": "application/json"
           },
           body: JSON.stringify({
-            editalId: item.numeroControlePncp,
+            ...parsePncpAnalysisPayload(item.numeroControlePncp, options?.sequencialArquivo),
             reanalyze: Boolean(options?.reanalyze)
           })
         });
@@ -566,16 +842,27 @@ export function RadarOpportunityDetailPage() {
           return;
         }
 
-        const payload = (await result.json()) as {
-          editalId: string;
-          analysisId: string | null;
-          status: AnalysisPipelineStatus;
-          message?: string;
-        };
+        const payload = (await result.json()) as AnalysisStartResponse;
+        const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
+        const lifecycleStatus = resolveRadarAnalysisLifecycleStatus(payload);
         setAnalysisState({
-          status: payload.status,
+          status: pipelineStatus,
           analysisId: payload.analysisId
         });
+        setAnalysisStatusDetail((current) =>
+          payload.analysisId
+            ? {
+                ...current,
+                analysisId: payload.analysisId,
+                analysisRunId: payload.analysisRunId ?? current?.analysisRunId ?? null,
+                jobId: payload.jobId ?? current?.jobId ?? null,
+                status: lifecycleStatus,
+                pipelineStatus
+              }
+            : current
+        );
+        setAnalysisPollingError(null);
+        setAnalysisPollingTimedOut(false);
         setImportExperience((current) =>
           current
             ? {
@@ -587,7 +874,14 @@ export function RadarOpportunityDetailPage() {
         showToast(payload.message ?? "Edital enviado para análise");
         await pause(240);
         window.setTimeout(() => setImportExperience(null), 900);
-        router.refresh();
+        if (pipelineStatus === "ANALYZED") {
+          const detail = await fetchRadarDetail(true).catch(() => null);
+          if (detail) {
+            applyDetail(detail);
+          }
+        } else if (payload.analysisId) {
+          setAnalysisPollingGeneration((current) => current + 1);
+        }
       } catch {
         const message = "Falha de comunicação ao enviar edital para análise.";
         setImportError(message);
@@ -607,6 +901,8 @@ export function RadarOpportunityDetailPage() {
   const safePncpUrl = normalizeSafeExternalUrl(item?.pncpUrl ?? null);
   const safeProcessUrl = normalizeSafeExternalUrl(item?.processUrl ?? null);
   const safePortalUrl = normalizeSafeExternalUrl(item?.portalSourceUrl ?? item?.sourceUrl ?? null);
+  const analysisDocumentBundle = item?.analysisDocumentBundle
+    ?? normalizeAnalysisDocumentBundle(analysisStatusDetail?.analysisDocumentBundle);
 
   function handleBack() {
     if (typeof window !== "undefined" && window.history.length > 1) {
@@ -747,6 +1043,91 @@ export function RadarOpportunityDetailPage() {
 
               <RecommendationBanner item={item} analysisState={analysisState} />
 
+              {analysisStatusDetail?.status === "completed" ? (
+                <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+                        Relatório salvo
+                      </p>
+                      <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
+                        {analysisStatusDetail.decision ?? "Análise concluída"}
+                      </h3>
+                      <p className="mt-2 text-sm leading-7 text-[#CBD5E1]">
+                        {analysisStatusDetail.summary ?? "O relatório do AI Lab já está disponível para revisão."}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {analysisStatusDetail.reportUrl ? (
+                        <Button asChild size="sm" className="gap-2 bg-blue-600 text-white hover:bg-blue-500">
+                          <a href={analysisStatusDetail.reportUrl}>Abrir relatório completo</a>
+                        </Button>
+                      ) : null}
+                      {analysisStatusDetail.pdfUrl ? (
+                        <Button asChild size="sm" variant="outline" className="gap-2">
+                          <a href={analysisStatusDetail.pdfUrl} target="_blank" rel="noreferrer">
+                            <Download className="h-3.5 w-3.5" />
+                            PDF
+                          </a>
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {analysisDocumentBundle?.documents.length ? (
+                    <div className="mt-4 rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+                        Documentos analisados
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {analysisDocumentBundle.documents
+                          .filter((document) => document.usedInAnalysis !== false)
+                          .map((document) => (
+                            <span
+                              key={document.id}
+                              className="rounded-full border border-[#2B3A55] bg-[#111C31] px-3 py-1 text-xs font-medium text-[#E2E8F0]"
+                            >
+                              {document.fileName}
+                            </span>
+                          ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
+
+              {analysisState.status === "PROCESSING" && (analysisPollingTimedOut || analysisPollingError) ? (
+                <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-4">
+                  <p className="text-sm font-semibold text-amber-100">
+                    {analysisPollingError ?? "A análise ainda está em processamento. Você pode aguardar ou verificar novamente em alguns instantes."}
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="gap-2"
+                      onClick={() => {
+                        setAnalysisPollingTimedOut(false);
+                        setAnalysisPollingError(null);
+                        setAnalysisPollingGeneration((current) => current + 1);
+                      }}
+                    >
+                      Verificar novamente
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="gap-2 bg-blue-600 text-white hover:bg-blue-500"
+                      disabled={isImporting}
+                      onClick={() => handleImport({ reanalyze: true })}
+                    >
+                      Tentar novamente
+                    </Button>
+                  </div>
+                </section>
+              ) : null}
+
               <section className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
                 <ObjectSummaryCard item={item} analysisState={analysisState} />
                 <AiLabCard
@@ -764,6 +1145,7 @@ export function RadarOpportunityDetailPage() {
               <DetailTabs
                 item={item}
                 analysisState={analysisState}
+                analysisDocumentBundle={analysisDocumentBundle}
                 safePncpUrl={safePncpUrl}
                 safeProcessUrl={safeProcessUrl}
                 safePortalUrl={safePortalUrl}
@@ -771,6 +1153,11 @@ export function RadarOpportunityDetailPage() {
                 onAnalyze={() =>
                   handleImport({
                     reanalyze: analysisState.status === "ANALYZED"
+                  })
+                }
+                onAnalyzeDocument={(document) =>
+                  handleImport({
+                    sequencialArquivo: document.sequencialArquivo
                   })
                 }
                 onProposal={handleProposalAction}
@@ -1264,20 +1651,24 @@ function PrimaryInformation({
 function DetailTabs({
   item,
   analysisState,
+  analysisDocumentBundle,
   safePncpUrl,
   safeProcessUrl,
   safePortalUrl,
   isImporting,
   onAnalyze,
+  onAnalyzeDocument,
   onProposal
 }: {
   item: RadarOpportunity;
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  analysisDocumentBundle: AnalysisDocumentBundle | null;
   safePncpUrl: string | null;
   safeProcessUrl: string | null;
   safePortalUrl: string | null;
   isImporting: boolean;
   onAnalyze: () => void;
+  onAnalyzeDocument: (document: RadarOpportunityDocument) => void;
   onProposal: () => void;
 }) {
   const displayItems = selectDisplayItems(item);
@@ -1385,12 +1776,14 @@ function DetailTabs({
           />
           <FilesPanel
             item={item}
+            analysisDocumentBundle={analysisDocumentBundle}
             safePncpUrl={safePncpUrl}
             safeProcessUrl={safeProcessUrl}
             safePortalUrl={safePortalUrl}
             analysisState={analysisState}
             isImporting={isImporting}
             onAnalyze={onAnalyze}
+            onAnalyzeDocument={onAnalyzeDocument}
           />
         </TabsContent>
 
@@ -1465,23 +1858,37 @@ function ItemsTable({ items }: { items: RadarOpportunityItem[] }) {
 
 function FilesPanel({
   item,
+  analysisDocumentBundle,
   safePncpUrl,
   safeProcessUrl,
   safePortalUrl,
   analysisState,
   isImporting,
-  onAnalyze
+  onAnalyze,
+  onAnalyzeDocument
 }: {
   item: RadarOpportunity;
+  analysisDocumentBundle: AnalysisDocumentBundle | null;
   safePncpUrl: string | null;
   safeProcessUrl: string | null;
   safePortalUrl: string | null;
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
   isImporting: boolean;
   onAnalyze: () => void;
+  onAnalyzeDocument: (document: RadarOpportunityDocument) => void;
 }) {
   return (
     <div className="space-y-3">
+      {item.documents.length > 1 ? (
+        <div className="rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-3 text-sm text-amber-100">
+          Esta contratação possui vários documentos. A análise completa usará edital, TR, ETP e anexos disponíveis.
+        </div>
+      ) : null}
+      {analysisDocumentBundle?.warnings.length ? (
+        <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-3 text-sm text-[#CBD5E1]">
+          {analysisDocumentBundle.warnings[0]}
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {safePncpUrl ? (
           <Button asChild variant="outline" size="sm">
@@ -1509,13 +1916,16 @@ function FilesPanel({
         ) : null}
         <Button type="button" size="sm" className="gap-1.5" disabled={isImporting} onClick={onAnalyze}>
           {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-          Processar edital
+          Processar todos os documentos
         </Button>
       </div>
 
       {item.documents.length > 0 ? (
         <div className="grid gap-3 md:grid-cols-2">
-          {item.documents.map((document) => (
+          {item.documents.map((document) => {
+            const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
+
+            return (
             <div key={document.url} className="rounded-xl border border-[#24324F] bg-[#0B1220] p-4">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#2B3A55] bg-[#111C31] text-blue-200">
@@ -1526,9 +1936,23 @@ function FilesPanel({
                   <p className="mt-0.5 text-xs text-[#94A3B8]">{document.type ?? "Documento oficial"} • PNCP</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <SourceMetaBadge tone="success">Download disponível</SourceMetaBadge>
-                    <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
-                      {analysisState.status === "ANALYZED" ? "Leitura pela IA concluída" : "Leitura pela IA pendente"}
-                    </SourceMetaBadge>
+                    {bundleDocument?.usedInAnalysis ? (
+                      <SourceMetaBadge tone="success">Incluído na análise</SourceMetaBadge>
+                    ) : null}
+                    {bundleDocument?.readStatus === "LIDO" ? (
+                      <SourceMetaBadge tone="success">Lido pela IA</SourceMetaBadge>
+                    ) : bundleDocument?.readStatus === "ERRO" ? (
+                      <SourceMetaBadge tone="danger">Erro de leitura</SourceMetaBadge>
+                    ) : bundleDocument?.readStatus === "IGNORADO" ? (
+                      <SourceMetaBadge tone="neutral">Ignorado por duplicidade</SourceMetaBadge>
+                    ) : (
+                      <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
+                        {analysisState.status === "ANALYZED" ? "Lido pela IA" : "Leitura pendente"}
+                      </SourceMetaBadge>
+                    )}
+                    {bundleDocument?.extractedFromZip ? (
+                      <SourceMetaBadge tone="neutral">Extraído de ZIP</SourceMetaBadge>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -1555,15 +1979,16 @@ function FilesPanel({
                 <button
                   type="button"
                   className="inline-flex items-center gap-1.5 rounded-md border border-[#2B3A55] bg-[#111C31] px-2.5 py-1.5 text-xs font-medium text-[#E2E8F0] hover:bg-[#17233A]"
-                  disabled={isImporting}
-                  onClick={onAnalyze}
+                  disabled={isImporting || typeof document.sequencialArquivo !== "number"}
+                  onClick={() => onAnalyzeDocument(document)}
                 >
                   {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Processar
+                  Processar arquivo
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="rounded-xl border border-[#24324F] bg-[#0B1220] px-3 py-6 text-center text-sm text-[#94A3B8]">

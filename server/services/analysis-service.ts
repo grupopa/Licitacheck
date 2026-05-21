@@ -605,6 +605,7 @@ export async function createAnalysis(
     sessionDate: string;
     competitorCnpj?: string;
     notes?: string;
+    skipInitialReport?: boolean;
     sourceReferences?: Array<{
       label: string;
       url: string;
@@ -686,7 +687,9 @@ export async function createAnalysis(
   if (kind === "COMPETITOR_REVIEW") {
     await refreshCompanyCheck(userId, analysis.id);
   }
-  await refreshReport(userId, analysis.id);
+  if (!input.skipInitialReport) {
+    await refreshReport(userId, analysis.id);
+  }
 
   return analysis;
 }

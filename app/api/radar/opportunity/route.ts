@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { requireCurrentUserForApi } from "@/server/auth/session";
+import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 import {
   createRequestCacheKey,
@@ -67,6 +69,9 @@ export async function GET(request: Request) {
       numeroControlePncp: [payload.numeroControlePncp]
     });
     const analysisState = analysisStates[payload.numeroControlePncp];
+    const analysisDocumentBundle = analysisState?.analysisId
+      ? await readAnalysisDocumentBundle(analysisState.analysisId)
+      : null;
 
     logSlowApiRoute("GET /api/radar/opportunity", startedAt, {
       numeroControlePncp: payload.numeroControlePncp
@@ -75,7 +80,8 @@ export async function GET(request: Request) {
     const responsePayload = {
       ...result,
       analysisStatus: analysisState?.status ?? "NOT_ANALYZED",
-      analysisId: analysisState?.analysisId ?? null
+      analysisId: analysisState?.analysisId ?? null,
+      analysisDocumentBundle
     };
 
     void setSharedRouteCache({
@@ -99,4 +105,37 @@ export async function GET(request: Request) {
       fallbackMessage: "Falha ao carregar detalhe da licitacao no Radar."
     });
   }
+}
+
+async function readAnalysisDocumentBundle(analysisId: string) {
+  const analysis = await prisma.analysis.findUnique({
+    where: {
+      id: analysisId
+    },
+    select: {
+      generatedReports: {
+        orderBy: {
+          createdAt: "desc"
+        },
+        take: 1,
+        select: {
+          contentSnapshot: true
+        }
+      }
+    }
+  });
+
+  const latestSnapshot = analysis?.generatedReports[0]?.contentSnapshot;
+  const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
+  const rawResponse = aiInsight?.aiLabRawResponse;
+
+  if (!isRecord(rawResponse) || !isRecord(rawResponse.analysisDocumentBundle)) {
+    return null;
+  }
+
+  return rawResponse.analysisDocumentBundle;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
