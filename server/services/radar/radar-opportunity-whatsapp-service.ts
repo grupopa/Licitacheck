@@ -5,7 +5,7 @@
  * Integra com o gateway local via webhook.
  */
 
-import { prisma } from "@/server/db/prisma-client";
+import { prisma } from "@/server/db";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
 
@@ -40,7 +40,7 @@ type WhatsAppDeliveryResult = {
 };
 
 function isWhatsappEnabled(): boolean {
-  return serverEnv.monitoringWhatsappEnabled === true;
+  return serverEnv.MONITORING_WHATSAPP_ENABLED === true;
 }
 
 function formatCurrency(value: number | null): string {
