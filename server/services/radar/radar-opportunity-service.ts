@@ -5083,6 +5083,20 @@ function resolveRadarItemsQuality(items: Array<Pick<RadarOpportunityDetailItem, 
   return "LOW";
 }
 
+function resolvePncpFileSequencialDocumento(file: Pick<PncpFileReference, "url" | "sequencialDocumento">) {
+  if (typeof file.sequencialDocumento === "number" && Number.isFinite(file.sequencialDocumento)) {
+    return file.sequencialDocumento;
+  }
+
+  const match = file.url.match(/\/arquivos\/(\d+)(?:$|[?#/])/i) ?? file.url.match(/\/arquivos\/(\d+)$/i);
+  if (!match) {
+    return undefined;
+  }
+
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 function mapPncpFileToDocumentLink(file: PncpFileReference): RadarOpportunityDocumentLink | null {
   const safeUrl = normalizeSafeExternalUrl(file.url);
 
@@ -5090,16 +5104,18 @@ function mapPncpFileToDocumentLink(file: PncpFileReference): RadarOpportunityDoc
     return null;
   }
 
+  const sequencialDocumento = resolvePncpFileSequencialDocumento(file);
+
   const title =
     normalizeTextOrNull(file.titulo) ??
     normalizeTextOrNull(file.tipoDocumentoNome) ??
-    `Documento ${file.sequencialDocumento ?? ""}`.trim();
+    `Documento ${sequencialDocumento ?? ""}`.trim();
 
   return {
     title,
     type: normalizeTextOrNull(file.tipoDocumentoNome),
     url: safeUrl,
-    sequencialArquivo: file.sequencialDocumento
+    sequencialArquivo: sequencialDocumento
   };
 }
 
@@ -5108,7 +5124,7 @@ function filterPncpFilesBySequencial(files: PncpFileReference[], sequencialArqui
     return files;
   }
 
-  return files.filter((file) => file.sequencialDocumento === sequencialArquivo);
+  return files.filter((file) => resolvePncpFileSequencialDocumento(file) === sequencialArquivo);
 }
 
 function mapPurchaseDetailToRadarOpportunityDetail(
@@ -5375,13 +5391,20 @@ async function fetchPncpPurchaseFiles(parsedControl: {
   ano: number;
 }) {
   try {
-    return await fetchJson<PncpFileReference[]>(
+    const files = await fetchJson<PncpFileReference[]>(
       `https://pncp.gov.br/api/pncp/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}/arquivos`,
       {
         provider: "pncp-radar-files",
         timeoutMs: 12_000
       }
     );
+
+    return Array.isArray(files)
+      ? files.map((file) => ({
+          ...file,
+          sequencialDocumento: resolvePncpFileSequencialDocumento(file)
+        }))
+      : [];
   } catch (error) {
     radarLogger.warn("PNCP files endpoint failed for radar detail page.", {
       parsedControl,
