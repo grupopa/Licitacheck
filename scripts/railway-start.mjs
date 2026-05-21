@@ -10,11 +10,7 @@ const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
-const shouldPushSchema = process.env.RUN_DB_PUSH_ON_START !== "false";
-const shouldAcceptDataLossOnDbPush =
-  process.env.PRISMA_DB_PUSH_ACCEPT_DATA_LOSS === undefined
-    ? process.env.NODE_ENV === "production"
-    : process.env.PRISMA_DB_PUSH_ACCEPT_DATA_LOSS === "true";
+const shouldRunMigrations = process.env.RUN_DB_MIGRATE_ON_START !== "false" && process.env.RUN_DB_PUSH_ON_START !== "false";
 const shouldDedupeMonitoringAlertDeliveriesOnStart =
   process.env.DEDUPE_MONITORING_ALERT_DELIVERIES_ON_START === undefined
     ? process.env.NODE_ENV === "production"
@@ -293,24 +289,18 @@ function run(command, args, options = {}) {
   });
 }
 
-async function pushSchemaWithRetry() {
+async function deployMigrationsWithRetry() {
   const maxAttempts = 10;
-  const dbPushArgs = ["prisma", "db", "push", "--skip-generate"];
-
-  if (shouldAcceptDataLossOnDbPush) {
-    dbPushArgs.push("--accept-data-loss");
-  }
+  const migrateArgs = ["prisma", "migrate", "deploy"];
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     try {
-      console.log(
-        `[railway-start] Running Prisma db push (attempt ${attempt}/${maxAttempts})${shouldAcceptDataLossOnDbPush ? " with --accept-data-loss" : ""}.`
-      );
-      await run(npxCommand, dbPushArgs);
-      console.log("[railway-start] Prisma schema is synchronized.");
+      console.log(`[railway-start] Running Prisma migrate deploy (attempt ${attempt}/${maxAttempts}).`);
+      await run(npxCommand, migrateArgs);
+      console.log("[railway-start] Prisma migrations are applied.");
       return;
     } catch (error) {
-      console.error("[railway-start] Prisma db push failed.", error);
+      console.error("[railway-start] Prisma migrate deploy failed.", error);
 
       if (attempt === maxAttempts) {
         throw error;
@@ -330,7 +320,7 @@ async function dedupeMonitoringAlertDeliveriesIfNeeded() {
   }
 
   console.log(
-    "[railway-start] Running MonitoringAlertDelivery dedupe before Prisma db push."
+    "[railway-start] Running MonitoringAlertDelivery dedupe before Prisma migrate deploy."
   );
 
   await run(npxCommand, ["tsx", "scripts/dedupe-monitoring-alert-delivery.ts"], {
@@ -1021,9 +1011,9 @@ async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
 
-  if (shouldPushSchema) {
+  if (shouldRunMigrations) {
     await dedupeMonitoringAlertDeliveriesIfNeeded();
-    await pushSchemaWithRetry();
+    await deployMigrationsWithRetry();
     await createGinIndexesIfNeeded();
   }
 
