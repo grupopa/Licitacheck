@@ -5206,15 +5206,22 @@ function mapNormalizedOpportunityItemToRadarDetailItem(item: {
 }
 
 function mapPersistedAttachmentsToDocumentLinks(attachments: PncpPersistedAttachment[]) {
-  return attachments.map((attachment) => ({
-    title: attachment.originalName,
-    type: attachment.documentType,
-    url: attachment.downloadUrl,
-    sequencialArquivo: Number(attachment.id.split(":").at(-1)) || undefined,
-    isPrimary: attachment.isPrimary,
-    downloadStatus: attachment.downloadStatus,
-    storageKey: attachment.storageKey
-  }));
+  return attachments.map((attachment) => {
+    const persistedSequencialDocumento = Number(attachment.id.split(":").at(-1)) || undefined;
+
+    return {
+      title: attachment.originalName,
+      type: attachment.documentType,
+      url: attachment.downloadUrl,
+      sequencialArquivo: resolvePncpFileSequencialDocumento({
+        url: attachment.downloadUrl,
+        sequencialDocumento: persistedSequencialDocumento
+      }),
+      isPrimary: attachment.isPrimary,
+      downloadStatus: attachment.downloadStatus,
+      storageKey: attachment.storageKey
+    };
+  });
 }
 
 function mergePortalDocumentLinks(
@@ -5306,12 +5313,17 @@ function mapPncpFilesToDocumentLinks(files: PncpFileReference[]) {
 function mapPersistedAttachmentToPncpFileReference(
   attachment: PncpPersistedAttachment
 ): PncpFileReference {
+  const persistedSequencialDocumento = Number(attachment.id.split(":").at(-1)) || undefined;
+
   return {
     url: attachment.downloadUrl,
     titulo: attachment.sanitizedName,
     tipoDocumentoNome: attachment.documentType ?? undefined,
     tipoDocumentoId: attachment.documentTypeId ?? undefined,
-    sequencialDocumento: Number(attachment.id.split(":").at(-1)) || undefined
+    sequencialDocumento: resolvePncpFileSequencialDocumento({
+      url: attachment.downloadUrl,
+      sequencialDocumento: persistedSequencialDocumento
+    })
   };
 }
 
