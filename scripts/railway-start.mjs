@@ -10,7 +10,7 @@ const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
 const hasPrismaProxyProtocol =
   datasourceUrl.startsWith("prisma://") || datasourceUrl.startsWith("prisma+postgres://");
 const configuredPrismaClientEngineType = process.env.PRISMA_CLIENT_ENGINE_TYPE?.trim().toLowerCase();
-const shouldRunMigrations = process.env.RUN_DB_MIGRATE_ON_START !== "false" && process.env.RUN_DB_PUSH_ON_START !== "false";
+const shouldRunMigrations = process.env.RUN_DB_MIGRATE_ON_START !== "false";
 const shouldDedupeMonitoringAlertDeliveriesOnStart =
   process.env.DEDUPE_MONITORING_ALERT_DELIVERIES_ON_START === undefined
     ? process.env.NODE_ENV === "production"
