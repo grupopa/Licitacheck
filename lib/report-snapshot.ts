@@ -188,5 +188,18 @@ export function parseReportSnapshot(value: Prisma.JsonValue | unknown) {
 }
 
 export function readAiInsightFromSnapshot(value: Prisma.JsonValue | unknown) {
-  return parseReportSnapshot(value)?.aiInsight ?? null;
+  const parsedSnapshot = parseReportSnapshot(value);
+
+  if (parsedSnapshot?.aiInsight) {
+    return parsedSnapshot.aiInsight;
+  }
+
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return null;
+  }
+
+  const rawAiInsight = (value as Record<string, unknown>).aiInsight;
+  const parsedAiInsight = aiReportInsightSchema.safeParse(rawAiInsight);
+
+  return parsedAiInsight.success ? parsedAiInsight.data : null;
 }
