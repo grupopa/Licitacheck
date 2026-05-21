@@ -6,7 +6,7 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { logger } from "@/server/logging/logger";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
-import { startRadarOpportunityAnalysis } from "@/server/services/radar/radar-opportunity-service";
+import { getRadarAnalysisStatus, startRadarOpportunityAnalysis } from "@/server/services/radar/radar-opportunity-service";
 
 const routeLogger = logger.child({
   scope: "api",
@@ -57,14 +57,22 @@ export async function POST(request: Request) {
       revalidatePath(`/opportunities/${result.analysisId}/report`);
     }
 
+    const statusDetail = result.analysisId
+      ? await getRadarAnalysisStatus({
+          userId: user.id,
+          analysisId: result.analysisId
+        }, { allowReconcile: false }).catch(() => null)
+      : null;
+
     const responseBody = {
       success: true,
       editalId: result.editalId,
       analysisId: result.analysisId,
-      analysisRunId: null,
-      jobId: null,
+      analysisRunId: statusDetail?.analysisRunId ?? null,
+      jobId: statusDetail?.jobId ?? null,
       status: result.status === "ANALYZED" ? "completed" : "processing",
       pipelineStatus: result.status,
+      reportSource: statusDetail?.reportSource ?? null,
       message: result.message
     };
 
