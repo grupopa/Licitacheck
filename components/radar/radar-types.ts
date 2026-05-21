@@ -75,6 +75,9 @@ export type RadarOpportunity = {
   processingStage: OpportunityProcessingStage;
   lastProcessedAt: string | null;
   processUrl: string | null;
+  catalogMatchSource?: "CATMAT" | "CATSER" | "KEYWORD" | null;
+  catalogMatchCode?: string | null;
+  catalogMatchReason?: string | null;
   analysisStatus?: AnalysisPipelineStatus;
   analysisId?: string | null;
 };
@@ -97,6 +100,8 @@ export type RadarSearchResponse = {
   total: number;
   page: number;
   pageSize: number;
+  selectedCatalog?: CatalogSuggestion | null;
+  expandedCatalogQuery?: string | null;
   personalization?: {
     referenceUf: string | null;
     referenceCity: string | null;
@@ -140,6 +145,21 @@ export type RadarSearchResponse = {
       } | null;
     } | null;
   } | null;
+};
+
+export type CatalogSuggestion = {
+  type: "CATMAT" | "CATSER";
+  code: number;
+  description: string;
+  groupCode: number | null;
+  groupName: string | null;
+  classCode: number | null;
+  className: string | null;
+  pdmCode?: number | null;
+  pdmName?: string | null;
+  serviceName?: string | null;
+  score: number;
+  equivalentTerms: string[];
 };
 
 export type RadarPreferences = {
@@ -232,6 +252,7 @@ export type RadarSearchSnapshot = {
   somenteAbertas: boolean;
   ufs: string[];
   modalities: string[];
+  selectedCatalog?: CatalogSuggestion | null;
 };
 
 export type PersistedRadarSearchState = RadarSearchSnapshot & {

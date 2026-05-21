@@ -109,6 +109,22 @@ function buildCountdownLabel(dateValue: string | null): string | null {
   return `Encerra ${formatDistanceToNow(target, { locale: ptBR, addSuffix: true })}`;
 }
 
+function getCatalogMatchBadge(item: RadarOpportunity) {
+  if (item.catalogMatchSource === "CATMAT") {
+    return "Encontrado por CATMAT";
+  }
+
+  if (item.catalogMatchSource === "CATSER") {
+    return "Encontrado por CATSER";
+  }
+
+  if (item.catalogMatchSource === "KEYWORD") {
+    return "Encontrado por palavra-chave";
+  }
+
+  return null;
+}
+
 // ── OpportunityCardMenu ──
 
 function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => void; children: React.ReactNode }) {
@@ -261,6 +277,7 @@ export function OpportunityCard({
   const isNewItem = isPublishedRecently(item.publishedAt, 24 * 60 * 60 * 1000);
   const isUpdatedItem = isUpdatedRecently(item.lastProcessedAt, item.publishedAt);
   const countdownLabel = useDeadlineCountdown(item.closingAt, item.openingAt);
+  const catalogMatchBadge = getCatalogMatchBadge(item);
   const deadlineColorClass =
     deadlineUrgency === "critical"
       ? "text-rose-300 font-bold"
@@ -289,6 +306,14 @@ export function OpportunityCard({
                 {badge}
               </span>
             ))}
+            {catalogMatchBadge ? (
+              <span
+                className="shrink-0 rounded-full border border-blue-400/30 bg-blue-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-200"
+                title={item.catalogMatchReason ?? undefined}
+              >
+                {catalogMatchBadge}
+              </span>
+            ) : null}
             {isNewItem && (
               <span className="shrink-0 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-300">
                 Novo
@@ -386,6 +411,14 @@ export function OpportunityCard({
                 {badge}
               </span>
             ))}
+            {catalogMatchBadge ? (
+              <span
+                className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-200"
+                title={item.catalogMatchReason ?? undefined}
+              >
+                {catalogMatchBadge}
+              </span>
+            ) : null}
             {isNewItem && (
               <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
                 Novo

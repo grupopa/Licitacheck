@@ -58,8 +58,15 @@ const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 15;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
-const radarOpportunitiesRouteCacheScope = "radar-opportunities:v3";
-const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v3:";
+const radarOpportunitiesRouteCacheScope = "radar-opportunities:v4";
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v4:";
+
+type SelectedCatalogSearch = {
+  type: "CATMAT" | "CATSER";
+  code: number;
+  description: string;
+  equivalentTerms: string[];
+};
 
 function compareNullableNumberAsc(left: number | null | undefined, right: number | null | undefined) {
   const safeLeft = typeof left === "number" && Number.isFinite(left) ? left : Number.POSITIVE_INFINITY;
@@ -96,6 +103,107 @@ function extractDeterministicRankingTerms(query: string | null | undefined) {
         .filter((term) => term.length >= 3)
     )
   ].slice(0, 20);
+}
+
+function buildCatalogExpandedQuery(
+  query: string | null | undefined,
+  catalog: SelectedCatalogSearch | null
+) {
+  if (!catalog) {
+    return query ?? undefined;
+  }
+
+  const groups = [
+    query,
+    String(catalog.code),
+    catalog.description,
+    catalog.equivalentTerms.slice(0, 8).join(" ")
+  ]
+    .map((value) => String(value ?? "").trim())
+    .filter(Boolean);
+
+  return [...new Set(groups)].join(", ");
+}
+
+function scoreCatalogEvidence(
+  item: {
+    numeroControlePncp: string;
+    caseName?: string | null;
+    objectRaw?: string | null;
+    objectClean?: string | null;
+    objectSummary?: string | null;
+    sourceRawText?: string | null;
+  },
+  catalog: SelectedCatalogSearch | null,
+  originalQuery: string | null | undefined
+) {
+  const text = normalizeListSearchText(
+    [
+      item.numeroControlePncp,
+      item.caseName,
+      item.objectRaw,
+      item.objectClean,
+      item.objectSummary,
+      item.sourceRawText
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+
+  if (catalog) {
+    const code = String(catalog.code);
+    if (code && text.includes(code)) {
+      return {
+        catalogMatchSource: catalog.type,
+        catalogMatchCode: code,
+        catalogMatchReason: "codigo exato",
+        catalogEvidenceScore: 100
+      };
+    }
+
+    const descriptionTerms = extractDeterministicRankingTerms(catalog.description);
+    const descriptionHits = descriptionTerms.filter((term) => text.includes(term)).length;
+    if (descriptionTerms.length > 0 && descriptionHits >= Math.min(2, descriptionTerms.length)) {
+      return {
+        catalogMatchSource: catalog.type,
+        catalogMatchCode: code,
+        catalogMatchReason: "descricao oficial",
+        catalogEvidenceScore: 80 + descriptionHits
+      };
+    }
+
+    const equivalentTerms = catalog.equivalentTerms
+      .flatMap((term) => extractDeterministicRankingTerms(term))
+      .slice(0, 20);
+    const equivalentHits = equivalentTerms.filter((term) => text.includes(term)).length;
+    if (equivalentHits > 0) {
+      return {
+        catalogMatchSource: catalog.type,
+        catalogMatchCode: code,
+        catalogMatchReason: "termo equivalente",
+        catalogEvidenceScore: 60 + equivalentHits
+      };
+    }
+  }
+
+  const keywordHits = extractDeterministicRankingTerms(originalQuery).filter((term) =>
+    text.includes(term)
+  ).length;
+  if (keywordHits > 0) {
+    return {
+      catalogMatchSource: "KEYWORD" as const,
+      catalogMatchCode: null,
+      catalogMatchReason: "palavra-chave",
+      catalogEvidenceScore: 30 + keywordHits
+    };
+  }
+
+  return {
+    catalogMatchSource: null,
+    catalogMatchCode: null,
+    catalogMatchReason: null,
+    catalogEvidenceScore: 0
+  };
 }
 
 function scoreRadarOpportunityDeterministically<T extends {
@@ -582,11 +690,29 @@ export async function GET(request: Request) {
       codigoUnidadeAdministrativa:
         searchParams.get("codigoUnidadeAdministrativa") ?? undefined,
       idUsuario: searchParams.get("idUsuario") ?? undefined,
+      catalogCode: searchParams.get("catalogCode") ?? undefined,
+      catalogType: searchParams.get("catalogType") ?? undefined,
+      catalogDescription: searchParams.get("catalogDescription") ?? undefined,
+      catalogTerms:
+        searchParams
+          .getAll("catalogTerms")
+          .flatMap((value) => value.split(","))
+          .map((value) => value.trim())
+          .filter(Boolean),
       somenteAbertas: parseBooleanQuery(searchParams.get("somenteAbertas")),
       daysBack: searchParams.get("daysBack") ?? String(RADAR_DEFAULT_DAYS_BACK),
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined
     });
+    const selectedCatalog: SelectedCatalogSearch | null =
+      payload.catalogCode && payload.catalogType && payload.catalogDescription
+        ? {
+            type: payload.catalogType,
+            code: Number(payload.catalogCode),
+            description: payload.catalogDescription,
+            equivalentTerms: payload.catalogTerms ?? []
+          }
+        : null;
     timer.mark("parse");
 
     const personalizationRequested = isExplicitRadarPersonalizationRequested(searchParams);
@@ -715,7 +841,13 @@ export async function GET(request: Request) {
       });
     }
 
-    const effectivePayload = payload;
+    const expandedCatalogQuery = buildCatalogExpandedQuery(payload.query, selectedCatalog);
+    const effectivePayload = selectedCatalog
+      ? {
+          ...payload,
+          query: expandedCatalogQuery
+        }
+      : payload;
 
     payloadForLog = effectivePayload;
 
@@ -773,7 +905,7 @@ export async function GET(request: Request) {
     const rerankResult =
       semanticRerankRequested && semanticResult.value.length > 0
         ? buildSemanticRadarRerank(semanticResult.value, result.items)
-        : deterministicRerankRequested
+        : deterministicRerankRequested || selectedCatalog
           ? buildDeterministicRadarRerank(activeQuery, result.items)
           : buildNoopRadarRerank(result.items);
     timer.mark("deterministic_rerank");
@@ -824,6 +956,8 @@ export async function GET(request: Request) {
         profileFitScore: blendedFitScore
       });
 
+      const catalogEvidence = scoreCatalogEvidence(item, selectedCatalog, payload.query);
+
       return {
         ...item,
         aiRelevanceScore,
@@ -832,6 +966,10 @@ export async function GET(request: Request) {
         decisionAction: decision.action,
         decisionReasons: decision.reasons,
         decisionAudit: decision.audit,
+        catalogMatchSource: catalogEvidence.catalogMatchSource,
+        catalogMatchCode: catalogEvidence.catalogMatchCode,
+        catalogMatchReason: catalogEvidence.catalogMatchReason,
+        catalogEvidenceScore: catalogEvidence.catalogEvidenceScore,
         ...enrichment
       };
     });
@@ -839,7 +977,24 @@ export async function GET(request: Request) {
       Boolean(personalizationContext?.fitContext.hasSignals) &&
       !effectivePayload.query &&
       !payload.query;
-    const orderedResponseItems = shouldPrioritizePersonalization
+    const orderedResponseItems = selectedCatalog
+      ? [...enrichedResponseItems].sort((left, right) => {
+          const byCatalog = compareNullableNumberDesc(
+            readOptionalNumberField(left, "catalogEvidenceScore"),
+            readOptionalNumberField(right, "catalogEvidenceScore")
+          );
+          if (byCatalog !== 0) {
+            return byCatalog;
+          }
+
+          const byAiRelevance = compareNullableNumberDesc(left.aiRelevanceScore, right.aiRelevanceScore);
+          if (byAiRelevance !== 0) {
+            return byAiRelevance;
+          }
+
+          return parseOpportunityOpeningTimestamp(left.openingAt) - parseOpportunityOpeningTimestamp(right.openingAt);
+        })
+      : shouldPrioritizePersonalization
       ? [...enrichedResponseItems].sort((left, right) => {
           const byDecision = compareNullableNumberDesc(
             left.decisionConfidence,
@@ -900,6 +1055,20 @@ export async function GET(request: Request) {
     const responsePayload = {
       ...result,
       items: responseItemsWithAnalysisState,
+      selectedCatalog: selectedCatalog
+        ? {
+            type: selectedCatalog.type,
+            code: selectedCatalog.code,
+            description: selectedCatalog.description,
+            groupCode: null,
+            groupName: null,
+            classCode: null,
+            className: null,
+            score: 0,
+            equivalentTerms: selectedCatalog.equivalentTerms
+          }
+        : null,
+      expandedCatalogQuery: selectedCatalog ? activeQuery : null,
       personalization: personalizationContext
         ? buildRadarPersonalizationSummary(personalizationContext)
         : null,
