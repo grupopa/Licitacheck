@@ -14,19 +14,28 @@ const routeLogger = logger.child({
 });
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   try {
     const user = await requireCurrentUserForApi(request);
     const payload = analysisStartSchema.parse(await request.json());
 
     routeLogger.info("Starting explicit edital analysis request.", {
       userId: user.id,
-      editalId: payload.editalId,
+      numeroControlePNCP: payload.numeroControlePNCP,
+      pncpId: payload.pncpId,
+      ano: payload.ano,
+      sequencialCompra: payload.sequencialCompra,
+      sequencialArquivo: payload.sequencialArquivo,
       reanalyze: payload.reanalyze
     });
 
     const result = await startRadarOpportunityAnalysis({
       userId: user.id,
-      editalId: payload.editalId,
+      numeroControlePNCP: payload.numeroControlePNCP,
+      pncpId: payload.pncpId,
+      ano: payload.ano,
+      sequencialCompra: payload.sequencialCompra,
+      sequencialArquivo: payload.sequencialArquivo,
       reanalyze: payload.reanalyze
     });
 
@@ -48,7 +57,27 @@ export async function POST(request: Request) {
       revalidatePath(`/opportunities/${result.analysisId}/report`);
     }
 
-    return NextResponse.json(result);
+    const responseBody = {
+      success: true,
+      editalId: result.editalId,
+      analysisId: result.analysisId,
+      analysisRunId: null,
+      jobId: null,
+      status: result.status === "ANALYZED" ? "completed" : "processing",
+      pipelineStatus: result.status,
+      message: result.message
+    };
+
+    routeLogger.info("Explicit edital analysis request finished.", {
+      userId: user.id,
+      numeroControlePNCP: payload.numeroControlePNCP,
+      analysisId: result.analysisId,
+      pipelineStatus: result.status,
+      lifecycleStatus: responseBody.status,
+      durationMs: Date.now() - startedAt
+    });
+
+    return NextResponse.json(responseBody);
   } catch (error) {
     return handleApiRouteError({
       error,

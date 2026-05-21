@@ -835,9 +835,37 @@ export const analysisStartSchema = z.object({
     .string()
     .trim()
     .min(8, "Informe um edital válido para análise.")
-    .max(120),
+    .max(120)
+    .optional(),
+  numeroControlePNCP: z
+    .string()
+    .trim()
+    .min(8, "Informe um edital válido para análise.")
+    .max(120)
+    .optional(),
+  pncpId: z.string().trim().min(14).max(18).optional(),
+  ano: z.coerce.number().int().min(2000).max(2100).optional(),
+  sequencialCompra: z.coerce.number().int().positive().optional(),
+  sequencialArquivo: z.coerce.number().int().positive().optional(),
   reanalyze: z.boolean().optional().default(false)
-});
+})
+  .superRefine((value, ctx) => {
+    if (!value.numeroControlePNCP?.trim() && !value.editalId?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Informe um edital válido para análise.",
+        path: ["numeroControlePNCP"]
+      });
+    }
+  })
+  .transform((value) => ({
+    numeroControlePNCP: (value.numeroControlePNCP ?? value.editalId ?? "").trim(),
+    pncpId: value.pncpId?.trim() || undefined,
+    ano: value.ano,
+    sequencialCompra: value.sequencialCompra,
+    sequencialArquivo: value.sequencialArquivo,
+    reanalyze: value.reanalyze
+  }));
 
 export const pricingJobCreateSchema = z.object({
   analysisId: z.string().trim().min(1, "Informe a oportunidade para precificação."),

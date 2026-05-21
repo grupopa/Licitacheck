@@ -33,6 +33,10 @@ import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
+import {
+  resolveRadarAnalysisPipelineStatus,
+  type RadarAnalysisPipelineStatus
+} from "@/lib/radar-analysis";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
 import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
@@ -121,6 +125,14 @@ import {
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
+
+type AnalysisStartResponse = {
+  editalId: string;
+  analysisId: string | null;
+  status?: string;
+  pipelineStatus?: RadarAnalysisPipelineStatus;
+  message?: string;
+};
 
 function splitPreferenceTerms(values: Array<string | null | undefined>) {
   const seen = new Set<string>();
@@ -1583,16 +1595,12 @@ export function RadarOpportunitiesPanel() {
           return;
         }
 
-        const payload = (await result.json()) as {
-          editalId: string;
-          analysisId: string | null;
-          status: AnalysisPipelineStatus;
-          message?: string;
-        };
+        const payload = (await result.json()) as AnalysisStartResponse;
+        const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
         setAnalysisPipelineState((current) => ({
           ...current,
           [control]: {
-            status: payload.status,
+            status: pipelineStatus,
             analysisId: payload.analysisId
           }
         }));
@@ -1604,7 +1612,6 @@ export function RadarOpportunitiesPanel() {
         window.setTimeout(() => {
           setImportExperience((current) => (current?.control === control ? null : current));
         }, 900);
-        router.refresh();
       } catch {
         const message = "Falha de comunicação ao enviar edital para análise.";
         setImportError(message);

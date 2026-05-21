@@ -25,6 +25,7 @@ import {
 
 import { prisma } from "@/server/db";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
+import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { stripHtmlToText } from "@/lib/text";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
 import {
@@ -162,6 +163,10 @@ function delay(ms: number) {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function getRadarRateLimitBackoffMs(error: HttpProviderError, attempt: number) {
@@ -488,6 +493,7 @@ export type RadarOpportunityDocumentLink = {
   title: string;
   type: string | null;
   url: string;
+  sequencialArquivo?: number;
   isPrimary?: boolean;
   downloadStatus?: string;
   storageKey?: string | null;
@@ -3368,6 +3374,10 @@ async function primeRadarOpportunityInBackground(input: {
   userId: string;
   analysisId: string;
   numeroControlePncp: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   detail: PncpPurchaseDetail;
   parsedControl: NonNullable<ReturnType<typeof parseNumeroControlePncp>>;
   files: PncpFileReference[];
@@ -3398,6 +3408,8 @@ async function primeRadarOpportunityInBackground(input: {
       if (files.length === 0) {
         files = await fetchRadarImportFiles(input.numeroControlePncp, input.parsedControl, warnings);
       }
+
+      files = filterPncpFilesBySequencial(files, input.sequencialArquivo);
 
       attachmentCollection = await persistPncpAttachments({
         editalId: input.numeroControlePncp,
@@ -3465,6 +3477,10 @@ async function primeRadarOpportunityInBackground(input: {
       userId: input.userId,
       analysisId: input.analysisId,
       numeroControlePncp: input.numeroControlePncp,
+      pncpId: input.pncpId,
+      ano: input.ano,
+      sequencialCompra: input.sequencialCompra,
+      sequencialArquivo: input.sequencialArquivo,
       files,
       prefetched: input.prefetched,
       skipSourceUrls: []
@@ -3481,6 +3497,10 @@ async function primeRadarOpportunityInBackground(input: {
 export async function importRadarOpportunity(input: {
   userId: string;
   numeroControlePncp: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   notes?: string;
 }): Promise<RadarImportResult> {
   const control = input.numeroControlePncp.trim();
@@ -3502,10 +3522,12 @@ export async function importRadarOpportunity(input: {
     indexedDetail ??
     (await fetchRadarImportDetail(control, parsedControl, warnings));
   const existingAttachmentCollection = await readPncpAttachmentCollection(control);
-  const initialFiles =
+  const initialFiles = filterPncpFilesBySequencial(
     existingAttachmentCollection?.attachments.map(mapPersistedAttachmentToPncpFileReference) ??
-    prefetched?.files ??
-    [];
+      prefetched?.files ??
+      [],
+    input.sequencialArquivo
+  );
 
   if (existingAttachmentCollection) {
     radarLogger.info("attachmentsPersisted", {
@@ -3624,6 +3646,7 @@ export async function importRadarOpportunity(input: {
     pncpRawData: detail as unknown as Prisma.InputJsonValue,
     sessionDate,
     competitorCnpj: parsedControl.cnpj,
+    skipInitialReport: true,
     notes:
       input.notes ||
       "Caso originado pelo Radar de licitacoes com leitura automatica inicial.",
@@ -3666,6 +3689,10 @@ export async function importRadarOpportunity(input: {
     userId: input.userId,
     analysisId: analysis.id,
     numeroControlePncp: control,
+    pncpId: input.pncpId,
+    ano: input.ano,
+    sequencialCompra: input.sequencialCompra,
+    sequencialArquivo: input.sequencialArquivo,
     detail,
     parsedControl,
     files: initialFiles,
@@ -3676,7 +3703,9 @@ export async function importRadarOpportunity(input: {
   });
 
   warnings.push(
-    "Licitacao enviada para analise. O PNCP foi vinculado e o processamento documental continua em segundo plano."
+    input.sequencialArquivo
+      ? "Arquivo enviado para analise. O PNCP foi vinculado e o processamento documental continua em segundo plano."
+      : "Licitacao enviada para analise. O PNCP foi vinculado e o processamento documental continua em segundo plano."
   );
 
   return {
@@ -3690,10 +3719,19 @@ export async function importRadarOpportunity(input: {
 
 export async function startRadarOpportunityAnalysis(input: {
   userId: string;
-  editalId: string;
+  numeroControlePNCP: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   reanalyze?: boolean;
 }): Promise<RadarAnalysisStartResult> {
-  const inFlightKey = `${input.userId}:${input.editalId.trim()}:${Boolean(input.reanalyze)}`;
+  const inFlightKey = [
+    input.userId,
+    input.numeroControlePNCP.trim(),
+    typeof input.sequencialArquivo === "number" ? String(input.sequencialArquivo) : "all",
+    Boolean(input.reanalyze) ? "reanalyze" : "fresh"
+  ].join(":");
   const inFlight = radarAnalysisStartInFlight.get(inFlightKey);
 
   if (inFlight) {
@@ -3857,13 +3895,139 @@ type AnalysisPipelineStateForControl = {
   status: Exclude<RadarAnalysisPipelineStatus, "NOT_ANALYZED">;
 };
 
+export type RadarAnalysisStatusResult = {
+  analysisId: string;
+  pipelineStatus: RadarAnalysisPipelineStatus;
+  lifecycleStatus: "processing" | "completed" | "failed";
+  analysisRunId: string | null;
+  reportReady: boolean;
+  pdfAvailable: boolean;
+  reportUrl: string;
+  pdfUrl: string | null;
+  decision: string | null;
+  summary: string | null;
+  professionalReport: Record<string, unknown> | null;
+  analysisDocumentBundle: Record<string, unknown> | null;
+  updatedAt: string;
+};
+
+export async function getRadarAnalysisStatus(input: {
+  userId: string;
+  analysisId: string;
+}): Promise<RadarAnalysisStatusResult | null> {
+  const analysis = await prisma.analysis.findUnique({
+    where: {
+      id: input.analysisId
+    },
+    select: {
+      id: true,
+      userId: true,
+      kind: true,
+      updatedAt: true,
+      opportunityPipelineStage: true,
+      generatedReports: {
+        orderBy: {
+          createdAt: "desc"
+        },
+        take: 1,
+        select: {
+          contentSnapshot: true
+        }
+      },
+      opportunityAssessment: {
+        select: {
+          strategyActions: true
+        }
+      },
+      extractedRequirements: {
+        select: {
+          id: true
+        },
+        take: 1
+      },
+      editalParsedDocuments: {
+        select: {
+          id: true
+        },
+        take: 1
+      }
+    }
+  });
+
+  if (!analysis || analysis.userId !== input.userId || analysis.kind !== "OPPORTUNITY_SCOUT") {
+    return null;
+  }
+
+  const activeDocumentJobCount = await prisma.documentIngestionJob.count({
+    where: {
+      analysisId: input.analysisId,
+      status: {
+        in: ["QUEUED", "PROCESSING", "RETRY"]
+      }
+    }
+  });
+
+  const pipelineStatus = resolveRadarAnalysisPipelineStatus({
+    opportunityPipelineStage: analysis.opportunityPipelineStage,
+    opportunityAssessment: analysis.opportunityAssessment,
+    extractedRequirements: analysis.extractedRequirements,
+    editalParsedDocuments: analysis.editalParsedDocuments,
+    activeDocumentJobCount,
+    updatedAt: analysis.updatedAt
+  });
+
+  const latestSnapshot = analysis.generatedReports[0]?.contentSnapshot;
+  const reportSnapshot = latestSnapshot ? parseReportSnapshot(latestSnapshot) : null;
+  const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
+  const rawResponse = aiInsight?.aiLabRawResponse;
+  const analysisDocumentBundle = rawResponse && isRecord(rawResponse) && isRecord(rawResponse.analysisDocumentBundle)
+    ? rawResponse.analysisDocumentBundle
+    : null;
+  const decision =
+    aiInsight?.finalDecision?.decision ??
+    reportSnapshot?.opportunity?.finalDecision?.decision ??
+    null;
+  const summary =
+    aiInsight?.finalDecision?.summary ??
+    aiInsight?.executiveSummary ??
+    reportSnapshot?.opportunity?.finalDecision?.summary ??
+    null;
+  const reportReady = Boolean(aiInsight || latestSnapshot);
+  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable ?? aiInsight?.aiLabAnalysisRunId ?? aiInsight?.aiLabProfessionalReport);
+
+  return {
+    analysisId: analysis.id,
+    pipelineStatus,
+    lifecycleStatus: pipelineStatus === "ANALYZED" ? "completed" : "processing",
+    analysisRunId: aiInsight?.aiLabAnalysisRunId ?? null,
+    reportReady,
+    pdfAvailable,
+    reportUrl: `/opportunities/${analysis.id}/report`,
+    pdfUrl: pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
+    decision,
+    summary,
+    professionalReport:
+      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
+        ? aiInsight.aiLabProfessionalReport
+        : null,
+    analysisDocumentBundle,
+    updatedAt: analysis.updatedAt.toISOString()
+  };
+}
+
 async function startRadarOpportunityAnalysisUnchecked(input: {
   userId: string;
-  editalId: string;
+  numeroControlePNCP: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   reanalyze?: boolean;
 }): Promise<RadarAnalysisStartResult> {
-  const control = input.editalId.trim();
+  const control = input.numeroControlePNCP.trim();
   const parsedControl = parseNumeroControlePncp(control);
+  const selectedFileOnly =
+    typeof input.sequencialArquivo === "number" ? Math.trunc(input.sequencialArquivo) : undefined;
 
   if (!parsedControl) {
     throw new AppError({
@@ -3874,10 +4038,12 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
     });
   }
 
-  const existing = await findExistingRadarAnalysis({
-    userId: input.userId,
-    numeroControlePncp: control
-  });
+  const existing = selectedFileOnly
+    ? null
+    : await findExistingRadarAnalysis({
+        userId: input.userId,
+        numeroControlePncp: control
+      });
 
   if (existing) {
     const status = resolveFreshRadarAnalysisPipelineStatus(existing);
@@ -3918,14 +4084,18 @@ async function startRadarOpportunityAnalysisUnchecked(input: {
 
   const imported = await importRadarOpportunity({
     userId: input.userId,
-    numeroControlePncp: control
+    numeroControlePncp: control,
+    pncpId: input.pncpId,
+    ano: input.ano,
+    sequencialCompra: input.sequencialCompra,
+    sequencialArquivo: selectedFileOnly
   });
 
   return {
     editalId: control,
     analysisId: imported.analysisId,
     status: imported.asyncProcessing ? "PROCESSING" : "ANALYZED",
-    message: "Edital enviado para analise."
+    message: selectedFileOnly ? "Arquivo enviado para analise." : "Edital enviado para analise."
   };
 }
 
@@ -4083,6 +4253,10 @@ async function processRadarImportDocumentsInBackground(input: {
   userId: string;
   analysisId: string;
   numeroControlePncp: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   files: PncpFileReference[];
   prefetched: RadarPrefetchEntry | null;
   skipSourceUrls?: string[];
@@ -4119,6 +4293,10 @@ async function processRadarImportDocumentsInBackground(input: {
           const pncpResult = await analyzePncpDirectly({
             apiKey: aiLabKey,
             numeroControlePNCP: input.numeroControlePncp,
+            pncpId: input.pncpId,
+            ano: input.ano,
+            sequencialCompra: input.sequencialCompra,
+            sequencialArquivo: input.sequencialArquivo,
             analysisId: input.analysisId,
           });
 
@@ -4812,8 +4990,17 @@ function mapPncpFileToDocumentLink(file: PncpFileReference): RadarOpportunityDoc
   return {
     title,
     type: normalizeTextOrNull(file.tipoDocumentoNome),
-    url: safeUrl
+    url: safeUrl,
+    sequencialArquivo: file.sequencialDocumento
   };
+}
+
+function filterPncpFilesBySequencial(files: PncpFileReference[], sequencialArquivo?: number) {
+  if (typeof sequencialArquivo !== "number") {
+    return files;
+  }
+
+  return files.filter((file) => file.sequencialDocumento === sequencialArquivo);
 }
 
 function mapPurchaseDetailToRadarOpportunityDetail(
@@ -4898,6 +5085,7 @@ function mapPersistedAttachmentsToDocumentLinks(attachments: PncpPersistedAttach
     title: attachment.originalName,
     type: attachment.documentType,
     url: attachment.downloadUrl,
+    sequencialArquivo: Number(attachment.id.split(":").at(-1)) || undefined,
     isPrimary: attachment.isPrimary,
     downloadStatus: attachment.downloadStatus,
     storageKey: attachment.storageKey
