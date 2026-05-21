@@ -278,7 +278,7 @@ This repository already includes:
 - `Dockerfile`
 - `railway.json`
 - `/api/health`
-- startup script with `prisma db push` retry logic
+- startup script with `prisma migrate deploy` retry logic
 
 Before production cut-over, run the launch checklist:
 
@@ -307,7 +307,7 @@ REAL_PNCP_PROVIDER_ENABLED=true
 REAL_TCU_PROVIDER_ENABLED=true
 REAL_TRANSPARENCIA_PROVIDER_ENABLED=false
 AI_ANALYSIS_ENABLED=false
-RUN_DB_PUSH_ON_START=true
+RUN_DB_MIGRATE_ON_START=true
 ADMIN_BOOTSTRAP_EMAIL=seu-email-admin@empresa.com
 ADMIN_BOOTSTRAP_PASSWORD=uma-senha-forte
 ADMIN_BOOTSTRAP_NAME=Seu Nome
