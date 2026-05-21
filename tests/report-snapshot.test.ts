@@ -142,4 +142,44 @@ describe("report snapshot helpers", () => {
       titulo_relatorio: "Relatório profissional"
     });
   });
+
+  it("accepts persisted aiInsight when fullReport was saved as an empty string", () => {
+    const snapshot = {
+      summary: "Resumo determinístico.",
+      statusCounts: {
+        COMPLIANT: 0,
+        PARTIALLY_COMPLIANT: 0,
+        NON_COMPLIANT: 0,
+        MANUAL_REVIEW: 0
+      },
+      criticalFindings: [],
+      missingDocuments: [],
+      manualReviewItems: [],
+      expiredItems: [],
+      opportunity: null,
+      aiInsight: {
+        provider: "openai" as const,
+        model: "ai-lab",
+        generatedAt: "2026-03-18T18:00:00.000Z",
+        executiveSummary: "Resumo profissional do AI Lab.",
+        fullReport: "",
+        criticalFindings: [],
+        manualReviewFocus: [],
+        appealSupportPoints: [],
+        nextSteps: [],
+        cautionNote: "Saída assistiva.",
+        aiLabProfessionalReport: {
+          titulo_relatorio: "Relatório profissional"
+        }
+      }
+    };
+
+    expect(readAiInsightFromSnapshot(snapshot)?.executiveSummary).toBe(
+      "Resumo profissional do AI Lab."
+    );
+    expect(readAiInsightFromSnapshot(snapshot)?.fullReport).toBeUndefined();
+    expect(readAiInsightFromSnapshot(snapshot)?.aiLabProfessionalReport).toEqual({
+      titulo_relatorio: "Relatório profissional"
+    });
+  });
 });

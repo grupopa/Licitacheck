@@ -42,7 +42,10 @@ export const aiReportInsightSchema = z.object({
   inputHash: z.string().min(16).max(128).optional(),
   executiveHeadline: z.string().min(1).optional(),
   executiveSummary: z.string().min(1),
-  fullReport: z.string().min(1).optional(),
+  fullReport: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() ? value : undefined),
+    z.string().min(1).optional()
+  ),
   structuredAnalysis: editalStructuredAnalysisSchema.optional(),
   finalDecision: finalDecisionV2Schema.optional(),
   difficultyLevel: z.enum(["BAIXO", "MEDIO", "ALTO"]).optional(),
