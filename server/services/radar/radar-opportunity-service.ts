@@ -3943,6 +3943,29 @@ function shouldReconcileRadarAnalysisWithAiLab(status: RadarAnalysisStatusResult
   return !hasStoredAiLabArtifacts(status);
 }
 
+function pickPreferredRadarReportSnapshot(reports: Array<{ contentSnapshot: unknown }>) {
+  const aiLabReport = reports.find((report) => {
+    const aiInsight = readAiInsightFromSnapshot(report.contentSnapshot);
+    const rawResponse = aiInsight?.aiLabRawResponse;
+    const professionalReport =
+      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
+        ? aiInsight.aiLabProfessionalReport
+        : null;
+
+    return hasCompleteRadarAiLabReport({
+      analysisRunId: aiInsight?.aiLabAnalysisRunId,
+      pdfAvailable: aiInsight?.aiLabPdfAvailable,
+      professionalReport,
+      analysisDocumentBundle: extractRadarAnalysisDocumentBundle({
+        professionalReport,
+        rawResponse: rawResponse ?? null
+      })
+    });
+  });
+
+  return aiLabReport?.contentSnapshot ?? reports[0]?.contentSnapshot ?? null;
+}
+
 async function buildRadarAnalysisStatusResult(input: {
   userId: string;
   analysisId: string;
@@ -3961,7 +3984,7 @@ async function buildRadarAnalysisStatusResult(input: {
         orderBy: {
           updatedAt: "desc"
         },
-        take: 1,
+        take: 10,
         select: {
           contentSnapshot: true
         }
@@ -4008,7 +4031,7 @@ async function buildRadarAnalysisStatusResult(input: {
     updatedAt: analysis.updatedAt
   });
 
-  const latestSnapshot = analysis.generatedReports[0]?.contentSnapshot;
+  const latestSnapshot = pickPreferredRadarReportSnapshot(analysis.generatedReports);
   const reportSnapshot = latestSnapshot ? parseReportSnapshot(latestSnapshot) : null;
   const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
   const rawResponse = aiInsight?.aiLabRawResponse;
