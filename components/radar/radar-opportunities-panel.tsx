@@ -2084,15 +2084,6 @@ export function RadarOpportunitiesPanel() {
                 ))}
               </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
-              onClick={() => setShowAdvancedControls((current) => !current)}
-            >
-              <SlidersHorizontal className="mr-2 h-4 w-4" />
-              Mais filtros
-            </Button>
           </div>
           {showAdvancedControls ? (
             <RadarAdvancedFilters
