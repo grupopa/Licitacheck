@@ -6216,10 +6216,10 @@ function tokenizePhrase(phrase: string): string[] {
  * "engenharia" OR ("projetos" AND "tecnicos").
  */
 function extractRadarQueryGroups(value: string | undefined): string[][] {
-  const normalized = normalizeLooseText(value ?? "");
-  if (!normalized) return [];
+  const raw = String(value ?? "").trim();
+  if (!raw) return [];
 
-  const segments = normalized.split(/,/);
+  const segments = raw.split(/,/).map((segment) => normalizeLooseText(segment));
   const groups: string[][] = [];
 
   for (const seg of segments) {
