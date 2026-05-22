@@ -781,7 +781,6 @@ export function FactualAnalysisScreen({
       if (el) {
         el.scrollIntoView({ behavior: "smooth", block: "start" });
       }
-      window.history.replaceState(null, "", window.location.pathname);
     }
   }, [scrollToReport]);
 
