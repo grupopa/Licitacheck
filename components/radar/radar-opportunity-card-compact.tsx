@@ -1,0 +1,290 @@
+"use client";
+
+import type { CSSProperties, ReactNode } from "react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useCallback, useMemo } from "react";
+import { formatDistanceToNow, differenceInHours, isAfter } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import {
+  ArrowRight,
+  Building2,
+  CalendarClock,
+  DollarSign,
+  ExternalLink,
+  FileText,
+  Loader2,
+  MapPin,
+  MoreHorizontal,
+  Search,
+  Sparkles,
+  Star,
+  Tag,
+  X,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { normalizeSafeExternalUrl } from "@/lib/security/url";
+import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
+import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
+
+import type { AnalysisPipelineState, RadarOpportunity } from "./radar-types";
+import {
+  buildRadarOpportunityCardPresentation,
+  formatCurrency,
+} from "./radar-utils";
+
+const cardStyle = {
+  contentVisibility: "auto",
+  containIntrinsicSize: "200px",
+} as CSSProperties;
+
+function getDeadlineColor(
+  closingAt: string | null,
+  openingAt: string | null
+): string {
+  const date = closingAt ?? openingAt;
+  if (!date) return "text-slate-400";
+  const target = new Date(date);
+  if (isNaN(target.getTime())) return "text-slate-400";
+  const diffMs = target.getTime() - Date.now();
+  if (diffMs <= 0) return "text-red-400";
+  if (diffMs < 24 * 60 * 60 * 1000) return "text-red-400 font-semibold";
+  if (diffMs < 72 * 60 * 60 * 1000) return "text-amber-400 font-semibold";
+  return "text-slate-300";
+}
+
+function getDeadlineLabel(
+  closingAt: string | null,
+  openingAt: string | null
+): string | null {
+  const date = closingAt ?? openingAt;
+  if (!date) return null;
+  const target = new Date(date);
+  if (isNaN(target.getTime())) return null;
+  const diffMs = target.getTime() - Date.now();
+  if (diffMs <= 0)
+    return closingAt ? "Encerrada" : openingAt ? "Iniciada" : null;
+  const label = closingAt ? "Encerra" : "Abertura";
+  const hours = differenceInHours(target, new Date());
+  if (hours < 24) {
+    const h = Math.floor(diffMs / (1000 * 60 * 60));
+    const m = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    return `${label} em ${h}h ${m}m`;
+  }
+  return `${label} ${formatDistanceToNow(target, {
+    locale: ptBR,
+    addSuffix: true,
+  })}`;
+}
+
+function getMatchReasonLabel(item: RadarOpportunity): string | null {
+  if (item.catalogMatchSource === "CATMAT") return "Encontrado por CATMAT";
+  if (item.catalogMatchSource === "CATSER") return "Encontrado por CATSER";
+  if (item.catalogMatchSource === "KEYWORD")
+    return "Encontrado por palavra-chave";
+  if (
+    typeof item.profileFitScore === "number" &&
+    item.profileFitScore >= 0.5
+  ) {
+    return "Compativel com seu perfil";
+  }
+  if (typeof item.distanceFromReferenceKm === "number") {
+    return `A ${item.distanceFromReferenceKm} km da sua base`;
+  }
+  return null;
+}
+
+function getAdherenceLabel(item: RadarOpportunity): {
+  label: string;
+  color: string;
+} | null {
+  if (item.decisionAction === "PRIORIZAR")
+    return { label: "Alta aderencia", color: "text-emerald-400" };
+  if (item.decisionAction === "ANALISAR")
+    return { label: "Media aderencia", color: "text-amber-400" };
+  if (item.decisionAction === "MONITORAR")
+    return { label: "Baixa aderencia", color: "text-slate-400" };
+  return null;
+}
+
+function formatValue(value: number | null): string {
+  if (value === null) return "Valor nao informado";
+  return formatCurrency(value);
+}
+
+export type OpportunityCardCompactProps = {
+  item: RadarOpportunity;
+  pipelineState: AnalysisPipelineState;
+  isFavorite: boolean;
+  isStartingAnalysis: boolean;
+  searchQuery?: string;
+  onToggleFavorite: () => void;
+  onStartAnalysis: () => void;
+};
+
+function highlightText(text: string, query: string): ReactNode {
+  if (!query.trim() || !text) return text;
+  const words = query
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.length >= 2)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (words.length === 0) return text;
+  const pattern = new RegExp(`(${words.join("|")})`, "gi");
+  const parts = text.split(pattern);
+  return (
+    <>
+      {parts.map((part, i) =>
+        words.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
+          <mark key={i} className="bg-blue-500/25 text-blue-200 rounded px-0.5 font-semibold">
+            {part}
+          </mark>
+        ) : (
+          part
+        )
+      )}
+    </>
+  );
+}
+
+export function OpportunityCardCompact({
+  item,
+  pipelineState,
+  isFavorite,
+  isStartingAnalysis,
+  searchQuery = "",
+  onToggleFavorite,
+  onStartAnalysis,
+}: OpportunityCardCompactProps) {
+  const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
+  const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
+  const card = buildRadarOpportunityCardPresentation(item, null);
+
+  const deadlineColor = useMemo(
+    () => getDeadlineColor(item.closingAt, item.openingAt),
+    [item.closingAt, item.openingAt]
+  );
+  const deadlineLabel = useMemo(
+    () => getDeadlineLabel(item.closingAt, item.openingAt),
+    [item.closingAt, item.openingAt]
+  );
+  const matchReason = useMemo(() => getMatchReasonLabel(item), [item]);
+  const adherence = useMemo(() => getAdherenceLabel(item), [item]);
+
+  const handleOpenDetail = useCallback(() => {
+    writeRadarDetailSnapshot(item);
+  }, [item]);
+
+  const primaryHref =
+    pipelineState.status === "ANALYZED" && pipelineState.analysisId
+      ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
+      : null;
+
+  return (
+    <article
+      className="group relative flex flex-col rounded-2xl border border-white/10 bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]"
+      style={cardStyle}
+    >
+      {/* Top row: match reason + adherence */}
+      <div className="mb-2 flex items-center gap-2">
+        {matchReason && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-300">
+            <Search className="h-3 w-3" />
+            {matchReason}
+          </span>
+        )}
+        {adherence && (
+          <span
+            className={cn(
+              "ml-auto text-[11px] font-semibold",
+              adherence.color
+            )}
+          >
+            {adherence.label}
+          </span>
+        )}
+      </div>
+
+      {/* Object title */}
+      <Link
+        href={detailHref}
+        onClick={handleOpenDetail}
+        className="mb-2.5 block text-sm font-semibold leading-snug text-white line-clamp-2 transition hover:text-blue-300"
+      >
+        {highlightText(card.displayTitle || card.shortObject || item.caseName, searchQuery)}
+      </Link>
+
+      {/* Agency + Location */}
+      <div className="mb-3 flex items-center gap-3 text-xs text-slate-400">
+        <span className="inline-flex items-center gap-1 truncate">
+          <Building2 className="h-3 w-3 shrink-0" />
+          <span className="truncate">{item.agency}</span>
+        </span>
+        {(item.city || item.uf) && (
+          <span className="inline-flex shrink-0 items-center gap-1">
+            <MapPin className="h-3 w-3 shrink-0" />
+            {[item.city, item.uf].filter(Boolean).join(", ")}
+          </span>
+        )}
+      </div>
+
+      {/* Value + Deadline row */}
+      <div className="mt-auto flex items-center justify-between pt-2 border-t border-white/5">
+        <div className="flex items-center gap-1.5 text-xs text-slate-300">
+          <DollarSign className="h-3.5 w-3.5 text-slate-500" />
+          <span>{formatValue(item.estimatedValue)}</span>
+        </div>
+        {deadlineLabel && (
+          <div className={cn("flex items-center gap-1 text-xs", deadlineColor)}>
+            <CalendarClock className="h-3.5 w-3.5" />
+            <span>{deadlineLabel}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Actions row */}
+      <div className="mt-3 flex items-center gap-2">
+        <Button
+          size="sm"
+          onClick={onStartAnalysis}
+          disabled={isStartingAnalysis}
+          className="h-8 flex-1 rounded-xl bg-blue-600 text-xs font-medium text-white hover:bg-blue-500"
+        >
+          {isStartingAnalysis ? (
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <FileText className="mr-1.5 h-3.5 w-3.5" />
+          )}
+          Analisar edital
+        </Button>
+        <Link
+          href={detailHref}
+          onClick={handleOpenDetail}
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/15 px-3 text-xs text-slate-300 transition hover:border-white/30 hover:bg-white/10"
+        >
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+        <button
+          type="button"
+          onClick={onToggleFavorite}
+          className={cn(
+            "inline-flex h-8 w-8 items-center justify-center rounded-xl border transition",
+            isFavorite
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-400"
+              : "border-white/10 text-slate-500 hover:border-white/20 hover:text-amber-400"
+          )}
+          aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+        >
+          <Star
+            className={cn(
+              "h-3.5 w-3.5",
+              isFavorite && "fill-current"
+            )}
+          />
+        </button>
+      </div>
+    </article>
+  );
+}
