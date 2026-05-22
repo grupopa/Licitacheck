@@ -123,6 +123,8 @@ import {
   summarizeRadarAiFeedback,
   getReferenceTimestamp,
 } from "./radar-utils";
+import { RadarSearchBar } from "./radar-search-bar";
+import { RadarLocationBanner } from "./radar-location-banner";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
@@ -153,9 +155,9 @@ function splitPreferenceTerms(values: Array<string | null | undefined>) {
 }
 
 // Lazy-load components pesados
-const OpportunityCard = dynamic(
-  () => import("./radar-opportunity-card").then((mod) => ({ default: mod.OpportunityCard })),
-  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
+const OpportunityCardCompact = dynamic(
+  () => import("./radar-opportunity-card-compact").then((mod) => ({ default: mod.OpportunityCardCompact })),
+  { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/[0.06]" /> }
 );
 
 const RadarAdvancedFilters = dynamic(
@@ -227,7 +229,6 @@ export function RadarOpportunitiesPanel() {
   const [onboardingError, setOnboardingError] = useState<string | null>(null);
   const [cnpjProgressStep, setCnpjProgressStep] = useState(0);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
-  const [showRecentSearches, setShowRecentSearches] = useState(false);
   const [closingSoonFilter, setClosingSoonFilter] = useState(false);
   const [catalogTerm, setCatalogTerm] = useState("");
   const [catalogSuggestions, setCatalogSuggestions] = useState<CatalogSuggestion[]>([]);
@@ -239,7 +240,6 @@ export function RadarOpportunitiesPanel() {
   const [allFetchedItems, setAllFetchedItems] = useState<RadarOpportunity[]>([]);
   const [bgFetchProgress, setBgFetchProgress] = useState<{ loaded: number; total: number } | null>(null);
   const bgFetchAbortRef = useRef<AbortController | null>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const filterDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const urlInitializedRef = useRef(false);
   const [savedProfiles, setSavedProfiles] = useState<SavedProfile[]>([]);
@@ -1241,7 +1241,6 @@ export function RadarOpportunitiesPanel() {
     }
 
     if (trimmedQuery) saveRecentSearch(trimmedQuery);
-    setShowRecentSearches(false);
     setFiltersCollapsed(false);
     syncToUrl();
     setQuickPreset("all");
@@ -1872,80 +1871,79 @@ export function RadarOpportunitiesPanel() {
   return (
     <>
       <div className="min-h-screen rounded-none bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
-        <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-white">
-              L
+        <header className="flex flex-col gap-4 border-b border-white/10 pb-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-white">
+                L
+              </div>
+              <div className="min-w-0">
+                <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                  Radar de Oportunidades
+                </h1>
+                <p className="text-sm text-slate-400">
+                  Encontre licitacoes proximas, compativeis com seu segmento, produto ou servico.
+                </p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#93C5FD]">
-                Licitacheck
-              </p>
-              <h1 className="text-xl font-semibold tracking-tight text-white sm:text-3xl">
-                Painel de oportunidades
-              </h1>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            {/* Search — full width on mobile, fixed on sm+ */}
-            <div className="relative min-w-0 w-full sm:w-80 sm:flex-none">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                aria-label="Buscar oportunidades"
-                className="h-11 rounded-2xl border-white/10 bg-white/8 pl-9 pr-12 text-white placeholder:text-slate-400 focus:border-[#3B82F6]/60"
-                placeholder="Objeto, órgão, palavra-chave ou número PNCP"
-                ref={searchInputRef}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onFocus={() => setShowRecentSearches(recentSearches.length > 0)}
-                onBlur={() => setTimeout(() => setShowRecentSearches(false), 150)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    submitRadarSearch();
-                  }
-                  if (event.key === "Escape") setShowRecentSearches(false);
-                }}
-              />
-              <button
-                type="button"
-                aria-label="Aplicar busca por palavra-chave"
-                className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-xl bg-[#2563EB] text-white transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={isPending}
-                onClick={submitRadarSearch}
-              >
-                {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-              </button>
-              {showRecentSearches && recentSearches.length > 0 && (
-                <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-2xl border border-white/15 bg-[#0B1728] shadow-xl">
-                  <p className="px-3 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500">Buscas recentes</p>
-                  {recentSearches.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/10"
-                      onMouseDown={() => { setQuery(s); setShowRecentSearches(false); }}
-                    >
-                      <Clock className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-            {/* Action row — wraps naturally on small screens */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden sm:flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+                className="h-9 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
-              <Button asChild className="h-11 rounded-2xl bg-[#2563EB] px-5 text-white hover:bg-[#1D4ED8]">
+              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8]">
+                <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
+              </Button>
+            </div>
+          </div>
+
+          <RadarLocationBanner
+            businessProfileCity={businessProfile?.locationCity}
+            businessProfileUf={businessProfile?.locationUf}
+            preferencesUfs={preferences.ufs}
+            preferencesCity={preferences.city}
+            distanceFromReferenceKm={response.personalization?.distanceEnabled ? undefined : undefined}
+            onClearLocation={() => {
+              setPreferences((prev) => ({ ...prev, ufs: [], city: "" }));
+              persistPreferencesLocally({ ...preferences, ufs: [], city: "" });
+            }}
+          />
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+            <RadarSearchBar
+              className="flex-1"
+              query={query}
+              onQueryChange={setQuery}
+              onSubmit={submitRadarSearch}
+              isPending={isPending}
+              recentSearches={recentSearches}
+              catalogTerm={catalogTerm}
+              onCatalogTermChange={async (term) => {
+                await fetchCatalogSuggestions(term);
+              }}
+              catalogSuggestions={catalogSuggestions}
+              isLoadingCatalog={isLoadingCatalog}
+              catalogError={catalogError}
+              selectedCatalog={selectedCatalog}
+              onSelectCatalog={selectCatalogSuggestion}
+              onClearCatalog={clearSelectedCatalog}
+            />
+            <div className="flex sm:hidden items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+                onClick={() => setShowAdvancedControls((current) => !current)}
+              >
+                <SlidersHorizontal className="mr-2 h-4 w-4" />
+                Filtros
+              </Button>
+              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
             </div>
@@ -2105,83 +2103,7 @@ export function RadarOpportunitiesPanel() {
             />
           ) : null}
 
-          <div className="mt-4 border-t border-white/10 pt-4">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
-              <div className="min-w-0 flex-1">
-                <label className="text-xs font-medium text-slate-400">CATMAT/CATSER</label>
-                <div className="relative mt-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                  <Input
-                    className="h-10 rounded-2xl border-white/10 bg-slate-950/40 pl-8 pr-10 text-sm text-white placeholder:text-slate-500"
-                    placeholder="Ex: notebook, scanner, topografia ou código"
-                    value={catalogTerm}
-                    onChange={(event) => {
-                      const value = event.target.value;
-                      if (selectedCatalog) setSelectedCatalog(null);
-                      void fetchCatalogSuggestions(value);
-                    }}
-                  />
-                  {isLoadingCatalog ? (
-                    <Loader2 className="absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-slate-400" />
-                  ) : catalogTerm ? (
-                    <button
-                      type="button"
-                      aria-label="Limpar CATMAT/CATSER"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-white"
-                      onClick={clearSelectedCatalog}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  ) : null}
-                </div>
-                {catalogError ? (
-                  <p className="mt-2 text-xs text-amber-300">{catalogError}</p>
-                ) : null}
-                {selectedCatalog ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-blue-400/40 bg-blue-400/10 px-3 py-1 text-xs font-semibold text-blue-200">
-                      {selectedCatalog.type} {selectedCatalog.code}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate text-xs text-slate-400">
-                      {selectedCatalog.description}
-                    </span>
-                  </div>
-                ) : catalogSuggestions.length > 0 ? (
-                  <div className="mt-2 grid gap-2 md:grid-cols-2">
-                    {catalogSuggestions.map((suggestion) => (
-                      <button
-                        key={`${suggestion.type}-${suggestion.code}`}
-                        type="button"
-                        className="min-w-0 rounded-2xl border border-white/10 bg-slate-950/35 px-3 py-2 text-left transition hover:border-blue-400/45 hover:bg-blue-500/10"
-                        onClick={() => selectCatalogSuggestion(suggestion)}
-                      >
-                        <span className="block text-xs font-bold text-blue-200">
-                          {suggestion.type} {suggestion.code}
-                        </span>
-                        <span className="mt-0.5 block truncate text-xs text-slate-300">
-                          {suggestion.description}
-                        </span>
-                        {(suggestion.groupName ?? suggestion.className ?? suggestion.pdmName ?? suggestion.serviceName) ? (
-                          <span className="mt-1 block truncate text-[11px] text-slate-500">
-                            {suggestion.groupName ?? suggestion.className ?? suggestion.pdmName ?? suggestion.serviceName}
-                          </span>
-                        ) : null}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14 lg:mt-5"
-                disabled={!selectedCatalog || isPending}
-                onClick={submitRadarSearch}
-              >
-                Buscar código
-              </Button>
-            </div>
-          </div>
+
 
           {/* Quick toggles row */}
           <div className="mt-3 flex flex-wrap gap-2">
@@ -2498,18 +2420,14 @@ export function RadarOpportunitiesPanel() {
                       } satisfies AnalysisPipelineState);
 
                     return (
-                      <OpportunityCard
+                      <OpportunityCardCompact
                         key={item.numeroControlePncp}
                         item={item}
                         pipelineState={pipelineState}
                         isFavorite={isFavorite(item.numeroControlePncp)}
-                        isRejected={isRejected(item.numeroControlePncp)}
                         isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
-                        userProfile={quickScoreProfile}
-                        viewMode={viewMode}
                         searchQuery={query}
                         onToggleFavorite={() => toggleFavorite(item)}
-                        onToggleRejected={() => toggleRejected(item)}
                         onStartAnalysis={() => handleImport(item)}
                       />
                     );
