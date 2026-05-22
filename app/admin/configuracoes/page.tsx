@@ -19,6 +19,7 @@ function parseStringArray(value: unknown, fallback: string[] = []) {
 function parseAiProvider(value: unknown): RuntimeAiProvider {
   if (
     value === "openai" ||
+    value === "deepseek" ||
     value === "groq" ||
     value === "gemini" ||
     value === "ollama"

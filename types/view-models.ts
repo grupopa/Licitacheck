@@ -88,7 +88,7 @@ export type GeneratedReportView = {
   generatedAt: string | null;
   storagePath: string | null;
   aiInsight: {
-    provider: "ollama" | "gemini" | "groq" | "openai";
+    provider: "ollama" | "gemini" | "groq" | "deepseek" | "openai";
     model: string;
     generatedAt: string;
     executiveHeadline?: string;

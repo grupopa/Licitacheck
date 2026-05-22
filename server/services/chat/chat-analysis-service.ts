@@ -49,6 +49,18 @@ const chatOpenAiProvider = serverEnv.openaiApiKey
     })
   : null;
 
+const chatDeepSeekProvider = serverEnv.deepseekApiKey
+  ? new OpenAiChatAiProvider({
+      provider: "deepseek",
+      baseUrl: serverEnv.DEEPSEEK_BASE_URL,
+      apiKey: serverEnv.deepseekApiKey,
+      model: serverEnv.DEEPSEEK_MODEL,
+      defaultTimeoutMs: serverEnv.DEEPSEEK_TIMEOUT_MS,
+      maxRetries: serverEnv.CHAT_AI_MAX_RETRIES,
+      retryBackoffMs: serverEnv.CHAT_AI_RETRY_BACKOFF_MS
+    })
+  : null;
+
 const chatGroqProvider = serverEnv.groqApiKey
   ? new GroqChatAiProvider({
       baseUrl: serverEnv.GROQ_BASE_URL,
@@ -60,20 +72,30 @@ const chatGroqProvider = serverEnv.groqApiKey
     })
   : null;
 const chatOpenAiCooldownMs = 90_000;
+const chatDeepSeekCooldownMs = 90_000;
 const chatGroqCooldownMs = 120_000;
 const chatProviderCooldownUntil: Record<ChatAiProviderName, number> = {
   openai: 0,
+  deepseek: 0,
   groq: 0
 };
 
-function buildChatProviders(preferGroq: boolean): ChatAiProvider[] {
+function buildChatProviders(preferredProvider: "openai" | "deepseek" | "groq"): ChatAiProvider[] {
   const providers: ChatAiProvider[] = [];
-  const preferredFirst = preferGroq
-    ? [chatGroqProvider, chatOpenAiProvider]
-    : [chatOpenAiProvider, chatGroqProvider];
+  const byName: Record<"openai" | "deepseek" | "groq", ChatAiProvider | null> = {
+    openai: chatOpenAiProvider,
+    deepseek: chatDeepSeekProvider,
+    groq: chatGroqProvider
+  };
+  const preferredFirst = [
+    byName[preferredProvider],
+    chatOpenAiProvider,
+    chatDeepSeekProvider,
+    chatGroqProvider
+  ];
 
   for (const provider of preferredFirst) {
-    if (provider) {
+    if (provider && !providers.some((candidate) => candidate.provider === provider.provider)) {
       providers.push(provider);
     }
   }
@@ -84,6 +106,10 @@ function buildChatProviders(preferGroq: boolean): ChatAiProvider[] {
 function providerDisplayName(provider: ChatAiProviderName) {
   if (provider === "openai") {
     return "OpenAI";
+  }
+
+  if (provider === "deepseek") {
+    return "DeepSeek";
   }
 
   return "Groq";
@@ -98,7 +124,7 @@ function clearChatProviderCooldown(provider: ChatAiProviderName) {
 }
 
 function registerChatProviderCooldown(provider: ChatAiProviderName, error: unknown) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     if (!(error instanceof OpenAIRequestError)) {
       return;
     }
@@ -109,11 +135,13 @@ function registerChatProviderCooldown(provider: ChatAiProviderName, error: unkno
       error.code === "OPENAI_RATE_LIMIT" ||
       (error.code === "OPENAI_HTTP_ERROR" && error.status === 429)
     ) {
-      chatProviderCooldownUntil.openai =
+      chatProviderCooldownUntil[provider] =
         Date.now() +
         (error.code === "OPENAI_RATE_LIMIT" && error.retryAfterMs && error.retryAfterMs > 0
           ? error.retryAfterMs
-          : chatOpenAiCooldownMs);
+          : provider === "deepseek"
+            ? chatDeepSeekCooldownMs
+            : chatOpenAiCooldownMs);
     }
     return;
   }
@@ -300,7 +328,7 @@ export type ChatAnalysisContext = {
 };
 
 export type ChatAnalysisResult = {
-  provider: "openai" | "groq" | "deterministic";
+  provider: "openai" | "deepseek" | "groq" | "deterministic";
   model: string | null;
   warning: string | null;
   rawResponse: string | null;
@@ -801,7 +829,7 @@ function providerFailureWarning(provider: ChatAiProvider["provider"], error: unk
     return `Falha ao consultar Groq (${error.code}).`;
   }
 
-  const providerLabel = provider === "openai" ? "OpenAI" : "Groq";
+  const providerLabel = providerDisplayName(provider);
   return `Falha inesperada no provedor ${providerLabel}.`;
 }
 
@@ -992,6 +1020,7 @@ function buildChatCacheKey(input: {
     providers: input.providers,
     providerModels: {
       openai: serverEnv.OPENAI_MODEL,
+      deepseek: serverEnv.DEEPSEEK_MODEL,
       groq: serverEnv.GROQ_MODEL
     },
     chunkWindow: {
@@ -1215,7 +1244,9 @@ export async function runProcurementChatAnalysis(input: {
     chunks: input.chunks
   });
   const activeAiProvider = await getRuntimeAiProvider();
-  const chatProviders = buildChatProviders(activeAiProvider === "groq");
+  const chatProviders = buildChatProviders(
+    activeAiProvider === "deepseek" || activeAiProvider === "groq" ? activeAiProvider : "openai"
+  );
   if (chatProviders.length === 0) {
     recordAiOrchestrationEvent({
       scope: "chat",

@@ -162,12 +162,14 @@ export async function getAdminAiRuntimeSnapshot() {
     runtimeProvider,
     providerConfigured: {
       openai: isRuntimeAiProviderRunnable("openai"),
+      deepseek: isRuntimeAiProviderRunnable("deepseek"),
       groq: isRuntimeAiProviderRunnable("groq"),
       gemini: isRuntimeAiProviderRunnable("gemini"),
       ollama: isRuntimeAiProviderRunnable("ollama")
     },
     settingProvider:
       settings.aiProvider === "openai" ||
+      settings.aiProvider === "deepseek" ||
       settings.aiProvider === "groq" ||
       settings.aiProvider === "gemini" ||
       settings.aiProvider === "ollama"
@@ -454,6 +456,7 @@ export async function getAdminIntegrationsSnapshot() {
     groqConfigured: Boolean(serverEnv.groqApiKey),
     geminiConfigured: Boolean(serverEnv.geminiApiKey),
     openaiConfigured: Boolean(serverEnv.openaiApiKey),
+    deepseekConfigured: Boolean(serverEnv.deepseekApiKey),
     ollamaConfigured: Boolean(serverEnv.OLLAMA_BASE_URL),
     monitoringEnabled: serverEnv.MONITORING_V2_ENABLED,
     radarIndexTotalRows,

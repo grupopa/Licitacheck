@@ -357,7 +357,7 @@ function buildRadarProviderOrder(activeProvider: RuntimeAiProvider) {
 function getRadarProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
   const now = Date.now();
 
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     return Math.max(0, radarOpenAiCooldownUntil - now);
   }
 
@@ -373,7 +373,7 @@ function getRadarProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
 }
 
 function clearRadarProviderCooldown(provider: RuntimeAiProvider) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     radarOpenAiCooldownUntil = 0;
     return;
   }
@@ -392,7 +392,7 @@ function clearRadarProviderCooldown(provider: RuntimeAiProvider) {
 }
 
 function registerRadarProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     if (!(error instanceof OpenAIRequestError)) {
       return;
     }
@@ -532,6 +532,7 @@ function buildRadarInterpretationCacheKey(input: {
     activeProvider: input.activeProvider,
     providerModels: {
       openai: serverEnv.OPENAI_MODEL,
+      deepseek: serverEnv.DEEPSEEK_MODEL,
       groq: serverEnv.GROQ_MODEL,
       gemini: serverEnv.GEMINI_MODEL,
       ollama: serverEnv.OLLAMA_MODEL
@@ -552,6 +553,7 @@ function buildRadarRerankCacheKey(input: {
     activeProvider: input.activeProvider,
     providerModels: {
       openai: serverEnv.OPENAI_MODEL,
+      deepseek: serverEnv.DEEPSEEK_MODEL,
       groq: serverEnv.GROQ_MODEL,
       gemini: serverEnv.GEMINI_MODEL,
       ollama: serverEnv.OLLAMA_MODEL
@@ -623,15 +625,23 @@ async function aiInterpretation(query: string, provider: RuntimeAiProvider) {
     `Consulta: ${query}`
   ].join("\n");
 
-  if (provider === "openai") {
-    if (!serverEnv.openaiApiKey) {
-      throw new Error("OPENAI_API_KEY ausente para interpretacao IA no radar.");
+  if (provider === "openai" || provider === "deepseek") {
+    const apiKey = provider === "deepseek" ? serverEnv.deepseekApiKey : serverEnv.openaiApiKey;
+    const baseUrl = provider === "deepseek" ? serverEnv.DEEPSEEK_BASE_URL : serverEnv.OPENAI_BASE_URL;
+    const model = provider === "deepseek" ? serverEnv.DEEPSEEK_MODEL : serverEnv.OPENAI_MODEL;
+
+    if (!apiKey) {
+      throw new Error(
+        provider === "deepseek"
+          ? "DEEPSEEK_API_KEY ausente para interpretacao IA no radar."
+          : "OPENAI_API_KEY ausente para interpretacao IA no radar."
+      );
     }
 
     const result = await generateOpenAiJson({
-      baseUrl: serverEnv.OPENAI_BASE_URL,
-      apiKey: serverEnv.openaiApiKey,
-      model: serverEnv.OPENAI_MODEL,
+      baseUrl,
+      apiKey,
+      model,
       system: systemPrompt,
       prompt,
       schema: queryInterpretationSchema,
@@ -855,15 +865,23 @@ async function aiRerank(
   const systemPrompt =
     "Voce ranqueia licitacoes por relevancia para uma busca comercial.";
 
-  if (provider === "openai") {
-    if (!serverEnv.openaiApiKey) {
-      throw new Error("OPENAI_API_KEY ausente para rerank IA no radar.");
+  if (provider === "openai" || provider === "deepseek") {
+    const apiKey = provider === "deepseek" ? serverEnv.deepseekApiKey : serverEnv.openaiApiKey;
+    const baseUrl = provider === "deepseek" ? serverEnv.DEEPSEEK_BASE_URL : serverEnv.OPENAI_BASE_URL;
+    const model = provider === "deepseek" ? serverEnv.DEEPSEEK_MODEL : serverEnv.OPENAI_MODEL;
+
+    if (!apiKey) {
+      throw new Error(
+        provider === "deepseek"
+          ? "DEEPSEEK_API_KEY ausente para rerank IA no radar."
+          : "OPENAI_API_KEY ausente para rerank IA no radar."
+      );
     }
 
     const result = await generateOpenAiJson({
-      baseUrl: serverEnv.OPENAI_BASE_URL,
-      apiKey: serverEnv.openaiApiKey,
-      model: serverEnv.OPENAI_MODEL,
+      baseUrl,
+      apiKey,
+      model,
       system: systemPrompt,
       prompt,
       schema: rerankSchema,
@@ -1085,4 +1103,3 @@ export async function rerankRadarOpportunities(input: {
 
   return dedupResult.value;
 }
-

@@ -4,7 +4,7 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 
-export type RuntimeAiProvider = "ollama" | "gemini" | "groq" | "openai";
+export type RuntimeAiProvider = "ollama" | "gemini" | "groq" | "deepseek" | "openai";
 
 const AI_PROVIDER_SITE_SETTING_KEY = "aiProvider";
 const CACHE_TTL_MS = 60_000;
@@ -36,6 +36,7 @@ function normalizeProvider(value: unknown): RuntimeAiProvider | null {
   const normalized = value.trim().toLowerCase();
   if (
     normalized === "openai" ||
+    normalized === "deepseek" ||
     normalized === "groq" ||
     normalized === "gemini" ||
     normalized === "ollama"
@@ -83,6 +84,18 @@ export function isRuntimeAiProviderRunnable(provider: RuntimeAiProvider) {
     }
 
     if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.GROQ_BASE_URL)) {
+      return false;
+    }
+
+    return true;
+  }
+
+  if (provider === "deepseek") {
+    if (isBlank(serverEnv.deepseekApiKey) || isBlank(serverEnv.DEEPSEEK_BASE_URL)) {
+      return false;
+    }
+
+    if (serverEnv.NODE_ENV === "production" && isLocalhostLikeUrl(serverEnv.DEEPSEEK_BASE_URL)) {
       return false;
     }
 

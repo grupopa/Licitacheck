@@ -36,7 +36,7 @@ export const editalStructuredAnalysisSchema = z.object({
 });
 
 export const aiReportInsightSchema = z.object({
-  provider: z.enum(["ollama", "gemini", "groq", "openai"]),
+  provider: z.enum(["ollama", "gemini", "groq", "deepseek", "openai"]),
   model: z.string().min(1),
   generatedAt: z.string().min(1),
   inputHash: z.string().min(16).max(128).optional(),

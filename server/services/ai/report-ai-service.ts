@@ -48,6 +48,10 @@ function providerLabel(provider: RuntimeAiProvider) {
     return "OpenAI-compatible";
   }
 
+  if (provider === "deepseek") {
+    return "DeepSeek";
+  }
+
   if (provider === "gemini") {
     return "Gemini";
   }
@@ -62,7 +66,7 @@ function providerLabel(provider: RuntimeAiProvider) {
 function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
   const now = Date.now();
 
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     return Math.max(0, reportOpenAiCooldownUntil - now);
   }
 
@@ -78,7 +82,7 @@ function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
 }
 
 function clearProviderCooldown(provider: RuntimeAiProvider) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     reportOpenAiCooldownUntil = 0;
     return;
   }
@@ -97,7 +101,7 @@ function clearProviderCooldown(provider: RuntimeAiProvider) {
 }
 
 function registerProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     if (!(error instanceof OpenAIRequestError)) {
       return;
     }
@@ -1518,18 +1522,23 @@ async function runProviderJson<T>(input: {
   prompt: string;
   schema: z.ZodType<T>;
 }): Promise<GeneratedProviderResult<T> | null> {
-  if (input.provider === "openai") {
-    if (!serverEnv.openaiApiKey) {
-      reportAiLogger.warn("Skipping AI report generation because OPENAI_API_KEY is not configured.", {
+  if (input.provider === "openai" || input.provider === "deepseek") {
+    const apiKey = input.provider === "deepseek" ? serverEnv.deepseekApiKey : serverEnv.openaiApiKey;
+    const baseUrl = input.provider === "deepseek" ? serverEnv.DEEPSEEK_BASE_URL : serverEnv.OPENAI_BASE_URL;
+    const model = input.provider === "deepseek" ? serverEnv.DEEPSEEK_MODEL : serverEnv.OPENAI_MODEL;
+
+    if (!apiKey) {
+      reportAiLogger.warn("Skipping AI report generation because provider API key is not configured.", {
+        provider: input.provider,
         analysisId: input.analysisId
       });
       return null;
     }
 
     const result = await generateOpenAiJson({
-      baseUrl: serverEnv.OPENAI_BASE_URL,
-      apiKey: serverEnv.openaiApiKey,
-      model: serverEnv.OPENAI_MODEL,
+      baseUrl,
+      apiKey,
+      model,
       system: input.system,
       prompt: input.prompt,
       schema: input.schema,
@@ -1542,7 +1551,7 @@ async function runProviderJson<T>(input: {
     });
 
     return {
-      provider: "openai",
+      provider: input.provider,
       model: result.model,
       data: result.data
     };
