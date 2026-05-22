@@ -252,6 +252,36 @@ function serviceToSuggestion(item: {
   };
 }
 
+function suggestionSearchText(suggestion: CatalogSuggestion) {
+  return normalizeCatalogText(
+    [
+      suggestion.code,
+      suggestion.description,
+      suggestion.groupName,
+      suggestion.className,
+      suggestion.pdmName,
+      suggestion.serviceName,
+      ...suggestion.equivalentTerms,
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+}
+
+function hasCatalogQueryEvidence(suggestion: CatalogSuggestion, query: string) {
+  const normalized = normalizeCatalogText(query);
+  if (!normalized) return false;
+  if (/^\d+$/.test(normalized)) return Number(normalized) === suggestion.code;
+
+  const tokens = normalized.split(" ").filter((token) => token.length >= 2);
+  const text = suggestionSearchText(suggestion);
+  if (tokens.length <= 1) {
+    return suggestion.score > 0 && text.includes(tokens[0] ?? normalized);
+  }
+
+  return tokens.every((token) => text.includes(token));
+}
+
 async function upsertMaterial(item: CatalogMaterialApiItem) {
   const normalizedSearchText = normalizeCatalogText(
     [item.codigoItem, item.descricaoItem, item.nomeGrupo, item.nomeClasse, item.nomePdm]
@@ -430,7 +460,7 @@ export async function searchCatalogSuggestions(query: string, limit = 8) {
     ...materials.map((item) => materialToSuggestion(item, trimmedQuery)),
     ...services.map((item) => serviceToSuggestion(item, trimmedQuery)),
   ]
-    .filter((item) => item.score > 0 || numericCode === item.code)
+    .filter((item) => hasCatalogQueryEvidence(item, trimmedQuery) || numericCode === item.code)
     .sort((left, right) => right.score - left.score)
     .slice(0, limit);
 }
