@@ -169,6 +169,113 @@
     th {
       page-break-inside: avoid;
     }
+
+    aside,
+    nav,
+    header,
+    footer,
+    button,
+    [role="banner"],
+    [data-sidebar],
+    .app-sidebar,
+    .sidebar-scroll,
+    .workspace-nav,
+    .print\:hidden,
+    .no-print {
+      display: none !important;
+    }
+
+    .page-shell {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+    }
+
+    .page-header {
+      padding: 0 0 14px !important;
+      border-bottom: 2px solid #cbd5e1 !important;
+      margin-bottom: 14px !important;
+    }
+
+    .page-header h1 {
+      font-size: 20px !important;
+      color: #0f172a !important;
+    }
+
+    .page-header .panel-label {
+      color: #64748b !important;
+    }
+
+    .page-header p {
+      color: #475467 !important;
+    }
+
+    main {
+      padding: 0 !important;
+      max-width: none !important;
+    }
+
+    [class*="shadow-"] {
+      box-shadow: none !important;
+    }
+
+    [class*="text-slate-50"],
+    [class*="text-slate-100"],
+    [class*="text-slate-200"],
+    [class*="text-slate-300"] {
+      color: #0f172a !important;
+    }
+
+    [class*="text-slate-400"] {
+      color: #475467 !important;
+    }
+
+    [class*="text-emerald-"],
+    [class*="text-green-"] {
+      color: #166534 !important;
+    }
+
+    [class*="text-amber-"],
+    [class*="text-yellow-"] {
+      color: #92400e !important;
+    }
+
+    [class*="text-rose-"],
+    [class*="text-red-"] {
+      color: #991b1b !important;
+    }
+
+    [class*="border-[#24324F]"],
+    [class*="border-white"] {
+      border-color: #cbd5e1 !important;
+    }
+
+    [class*="bg-[#0F172A]"],
+    [class*="bg-[#111C31]"],
+    [class*="bg-[#0B1728]"],
+    [class*="bg-white/"] {
+      background: white !important;
+    }
+
+    [class*="bg-emerald-400/10"],
+    [class*="bg-rose-400/10"],
+    [class*="bg-amber-400/10"] {
+      background: white !important;
+    }
+
+    .rounded-2xl,
+    .rounded-3xl,
+    .rounded-xl {
+      border-radius: 8px !important;
+    }
+
+    #relatorio-completo section,
+    #relatorio-completo .rounded-2xl,
+    #relatorio-completo .rounded-xl {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
   }
 }
 

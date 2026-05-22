@@ -25,7 +25,7 @@ export async function POST(request: Request) {
       type: "REPORT_READY",
       title: "Relatorio inicial pronto",
       message: "A leitura inicial ja esta disponivel para revisao.",
-      linkUrl: `/opportunities/${analysis.id}/report`
+      linkUrl: `/opportunities/${analysis.id}`
     });
 
     revalidatePath("/dashboard");

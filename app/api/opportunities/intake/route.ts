@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       type: "REPORT_READY",
       title: "Relatorio atualizado",
       message: "Ja existem evidencias suficientes para revisar o relatorio inicial.",
-      linkUrl: `/opportunities/${analysis.id}/report`
+      linkUrl: `/opportunities/${analysis.id}`
     });
 
     revalidatePath("/dashboard");

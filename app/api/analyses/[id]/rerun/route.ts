@@ -56,6 +56,7 @@ export async function POST(request: Request, { params }: Params) {
     await rerunAnalysis(user.id, id);
     const analysisPathPrefix =
       analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "/opportunities" : "/analyses";
+    const reportSuffix = analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "" : "/report";
 
     await createUserNotification({
       userId: user.id,
@@ -71,7 +72,7 @@ export async function POST(request: Request, { params }: Params) {
       type: "REPORT_READY",
       title: "Relatorio atualizado",
       message: "A nova versao do relatorio ja esta pronta para revisao.",
-      linkUrl: `${analysisPathPrefix}/${id}/report`
+      linkUrl: `${analysisPathPrefix}/${id}${reportSuffix}`
     });
 
     revalidatePath("/dashboard");

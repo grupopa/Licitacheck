@@ -22,6 +22,9 @@ type Params = {
   params: Promise<{
     id: string;
   }>;
+  searchParams: Promise<{
+    scrollToReport?: string;
+  }>;
 };
 
 function formatAnalysisStatusDescription(status?: string | null) {
@@ -40,8 +43,9 @@ function formatAnalysisStatusDescription(status?: string | null) {
   return "Análise preliminar concluída. Não foi possível identificar com segurança o edital principal entre os documentos disponíveis automaticamente. Para analisar habilitação, prazos de entrega, exigências especiais e termo de referência completo, envie o edital correto.";
 }
 
-export default async function OpportunityDetailPage({ params }: Params) {
+export default async function OpportunityDetailPage({ params, searchParams }: Params) {
   const { id } = await params;
+  const { scrollToReport } = await searchParams;
   const user = await requireCurrentUser();
   const detail = await getAnalysisDetail(user.id, id).catch(() => undefined);
 
@@ -105,6 +109,7 @@ export default async function OpportunityDetailPage({ params }: Params) {
         documentUnavailableMessage={documentUnavailableMessage}
         documentPreparationState={documentPreparationState}
         aiLabEnabled={serverEnv.AI_LAB_ENABLED}
+        scrollToReport={scrollToReport === "true"}
       />
     </WorkspacePage>
   );

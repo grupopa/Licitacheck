@@ -4084,7 +4084,7 @@ async function buildRadarAnalysisStatusResult(input: {
     reportSource,
     reportReady,
     pdfAvailable,
-    reportUrl: `/opportunities/${analysis.id}/report`,
+    reportUrl: `/opportunities/${analysis.id}`,
     pdfUrl: reportSource === "ai_lab" && pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
     decision,
     summary,
@@ -4448,7 +4448,7 @@ async function processRadarImportDocumentsInBackground(input: {
               type: "ANALYSIS_UPDATED",
               title: "Analise do edital concluida",
               message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
-              linkUrl: `/opportunities/${input.analysisId}/report`,
+              linkUrl: `/opportunities/${input.analysisId}`,
               metadata: {
                 popup: "analysis-ready",
                 analysisId: input.analysisId,
@@ -4563,7 +4563,7 @@ async function processRadarImportDocumentsInBackground(input: {
       type: "ANALYSIS_UPDATED",
       title: "Analise do edital concluida",
       message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
-      linkUrl: `/opportunities/${input.analysisId}/report`,
+      linkUrl: `/opportunities/${input.analysisId}`,
       metadata: {
         popup: "analysis-ready",
         analysisId: input.analysisId,

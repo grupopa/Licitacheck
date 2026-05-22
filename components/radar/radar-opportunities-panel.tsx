@@ -2150,37 +2150,6 @@ export function RadarOpportunitiesPanel() {
             </div>
           )}
 
-          {/* Active filter chips */}
-          {(() => {
-            const chips: Array<{ label: string; onRemove: () => void }> = [];
-            if (query.trim()) chips.push({ label: `"${query.trim()}"`, onRemove: () => { setQuery(""); fetchRadarData(1, { query: "" }); } });
-            if (uf) chips.push({ label: `UF: ${uf}`, onRemove: () => { setUf(""); setFilterMode("estado"); fetchRadarData(1, { uf: "", filterMode: "estado" }); } });
-            if (city) chips.push({ label: `Cidade: ${city}`, onRemove: () => { setCity(""); setFilterMode("estado"); fetchRadarData(1, { city: "", filterMode: "estado" }); } });
-            if (modality) chips.push({ label: modality, onRemove: () => { setModality(""); setFilterMode("estado"); fetchRadarData(1, { modality: "", filterMode: "estado" }); } });
-            if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) chips.push({ label: `${daysBack} dias`, onRemove: () => setDaysBack(String(RADAR_DEFAULT_DAYS_BACK)) });
-            if (minValue.replace(/\D/g, "")) chips.push({ label: `≥ R$ ${minValue}`, onRemove: () => setMinValue("") });
-            if (maxValue.replace(/\D/g, "")) chips.push({ label: `≤ R$ ${maxValue}`, onRemove: () => setMaxValue("") });
-            if (closingSoonFilter) chips.push({ label: "Encerra em 7 dias", onRemove: () => setClosingSoonFilter(false) });
-            if (selectedCatalog) chips.push({ label: `${selectedCatalog.type}: ${selectedCatalog.code}`, onRemove: clearSelectedCatalog });
-            if (chips.length === 0) return null;
-            return (
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-slate-500">Filtros ativos:</span>
-                {chips.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={chip.onRemove}
-                    className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/15"
-                  >
-                    {chip.label}
-                    <X className="h-3 w-3 text-slate-400" />
-                  </button>
-                ))}
-              </div>
-            );
-          })()}
-
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
               {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
