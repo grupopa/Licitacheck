@@ -58,8 +58,8 @@ const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 15;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
-const radarOpportunitiesRouteCacheScope = "radar-opportunities:v4";
-const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v4:";
+const radarOpportunitiesRouteCacheScope = "radar-opportunities:v5";
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v5:";
 
 type SelectedCatalogSearch = {
   type: "CATMAT" | "CATSER";
