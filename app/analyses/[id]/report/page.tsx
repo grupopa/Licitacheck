@@ -165,7 +165,7 @@ export default async function ReportPage({ params }: Params) {
   }
 
   if (analysis.kind === "OPPORTUNITY_SCOUT") {
-    redirect(`/opportunities/${analysis.id}/report`);
+    redirect(`/opportunities/${analysis.id}`);
   }
 
   const latestReport = analysis.generatedReports[0];

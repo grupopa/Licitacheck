@@ -4057,7 +4057,7 @@ export async function refreshReport(
       : `Relatório - ${detail.caseName}`;
   const reportPath =
     detail.kind === "OPPORTUNITY_SCOUT"
-      ? `/opportunities/${analysisId}/report`
+      ? `/opportunities/${analysisId}`
       : `/analyses/${analysisId}/report`;
 
   const existingReport = await prisma.generatedReport.findUnique({

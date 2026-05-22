@@ -248,7 +248,7 @@ export function OpportunityCard({
   const card = buildRadarOpportunityCardPresentation(item, userProfile);
   const primaryHref =
     pipelineState.status === "ANALYZED" && pipelineState.analysisId
-      ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
+      ? (`/opportunities/${pipelineState.analysisId}` as Route)
       : null;
   const decisionTone =
     card.decisionLabel === "Alta prioridade"

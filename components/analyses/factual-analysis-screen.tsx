@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -11,12 +12,17 @@ import {
   FileText,
   GaugeCircle,
   Info,
+  Printer,
   ShieldAlert
 } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
 import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
+import {
+  AiLabNarrativeReport,
+  hasAiLabNarrativeReport
+} from "@/components/report/ai-lab-narrative-report";
 import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
@@ -617,6 +623,21 @@ const DEAL_BREAKER_RISK_STYLE = {
   }
 } as const;
 
+const ACTION_CHECKLIST = [
+  "Conferir habilitação jurídica",
+  "Conferir certidões fiscais",
+  "Conferir regularidade trabalhista",
+  "Conferir atestados técnicos",
+  "Validar exigências técnicas",
+  "Confirmar estoque/fornecedor",
+  "Calcular impostos/frete/margem",
+  "Validar prazo de entrega/execução",
+  "Preparar proposta",
+  "Enviar esclarecimento, se necessário",
+  "Separar declarações exigidas",
+  "Revisar documentos antes do envio",
+] as const;
+
 const REQUIREMENT_CATEGORY_LABELS: Record<string, string> = {
   HABILITACAO_JURIDICA: "Jurídica",
   REGULARIDADE_FISCAL_TRABALHISTA: "Fiscal/Trabalhista",
@@ -743,14 +764,27 @@ export function FactualAnalysisScreen({
   analysis,
   documentUnavailableMessage,
   documentPreparationState,
-  aiLabEnabled = false
+  aiLabEnabled = false,
+  scrollToReport = false
 }: {
   analysis: AnalysisDetailView;
   documentUnavailableMessage?: string | null;
   documentPreparationState?: string | null;
   aiLabEnabled?: boolean;
+  scrollToReport?: boolean;
 }) {
   const opp = analysis.opportunityAssessment;
+
+  useEffect(() => {
+    if (scrollToReport) {
+      const el = document.getElementById("relatorio-completo");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [scrollToReport]);
+
   useRegisterAiLabContext({
     pageType: "opportunity_details",
     opportunity: {
@@ -914,7 +948,16 @@ export function FactualAnalysisScreen({
     aiInsight?.riskOutlook ??
     priorityBlockers[0] ??
     (displayAlerts[0] ? limitText(displayAlerts[0], 180) : "Sem risco impeditivo claro nesta leitura.");
-  const reportHref = `/opportunities/${analysis.id}/report`;
+  const fullReport = aiInsight?.fullReport?.trim() ?? "";
+  const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
+  const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
+
+  const scrollToFullReport = () => {
+    document.getElementById("relatorio-completo")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
@@ -955,14 +998,23 @@ export function FactualAnalysisScreen({
                 errorClassName="max-w-[260px] text-amber-200"
                 autoTrigger={aiLabEnabled && !aiInsight}
               />
-              <a
-                href={reportHref}
+              <button
+                type="button"
+                onClick={scrollToFullReport}
                 className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
               >
                 <FileText className="h-4 w-4" />
                 Ver relatório completo
                 <ArrowRight className="h-4 w-4" />
-              </a>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+              >
+                <Printer className="h-4 w-4" />
+                Imprimir / PDF
+              </button>
               <a
                 href={`/api/analyses/${analysis.id}/edital-download`}
                 target="_blank"
@@ -1045,13 +1097,14 @@ export function FactualAnalysisScreen({
                 </p>
               </div>
             </div>
-            <a
-              href={reportHref}
+            <button
+              type="button"
+              onClick={scrollToFullReport}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-rose-300/30 px-4 text-sm font-semibold text-rose-100 transition hover:bg-rose-300/10"
             >
               Ver detalhes
               <ArrowRight className="h-4 w-4" />
-            </a>
+            </button>
           </div>
           <ul className="mt-4 grid gap-3 lg:grid-cols-3">
             {priorityBlockers.map((item) => (
@@ -1159,6 +1212,181 @@ export function FactualAnalysisScreen({
         <RerunAnalysisButton analysisId={analysis.id} size="sm" variant="outline" />
         <ReextractDocumentButton analysisId={analysis.id} size="sm" variant="outline" />
       </div>
+
+      <section id="relatorio-completo" className="scroll-mt-24 space-y-6 pt-4">
+        <div className="border-b border-[#24324F] pb-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+            Relatório consultivo completo
+          </p>
+          <h2 className="mt-2 text-2xl font-bold text-slate-50">
+            Análise estruturada da licitação
+          </h2>
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            Leitura estruturada da licitação com base nos documentos oficiais analisados pelo AI Lab.
+          </p>
+        </div>
+
+        {hasAiNarrative && aiInsight ? (
+          <AiLabNarrativeReport aiInsight={aiInsight} fullReport={fullReport} />
+        ) : hasAiLabModelOnly ? (
+          <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[#FDE68A] bg-[#FFFBEB] p-8 text-center print:border-[#FDE68A] print:bg-white">
+            <FileText className="h-10 w-10 text-[#D97706]/60" />
+            <div>
+              <p className="text-sm font-semibold text-[#92400E]">Análise AI Lab incompleta</p>
+              <p className="mt-1 text-sm text-[#92400E]/80">
+                O AI Lab processou o edital mas não retornou a narrativa completa. Clique em Atualizar AI Lab para tentar novamente.
+              </p>
+            </div>
+            <GenerateAiReportButton
+              analysisId={analysis.id}
+              idleLabel="Atualizar AI Lab"
+              pendingLabel="Analisando edital..."
+              variant="default"
+              errorClassName="max-w-[260px]"
+            />
+          </div>
+        ) : null}
+
+        {analysis.extractedRequirements && analysis.extractedRequirements.length > 0 ? (
+          <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Exigências de habilitação</h3>
+            <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+              Requisitos extraídos dos documentos oficiais da licitação.
+            </p>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {(["HABILITACAO_JURIDICA", "REGULARIDADE_FISCAL_TRABALHISTA", "QUALIFICACAO_ECONOMICO_FINANCEIRA", "QUALIFICACAO_TECNICA", "DECLARACOES", "OUTROS"] as const).map((category) => {
+                const categoryRequirements = analysis.extractedRequirements.filter(
+                  (req) => req.category === category
+                );
+                if (categoryRequirements.length === 0) return null;
+                return (
+                  <div key={category} className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 print:text-[#64748B]">
+                      {REQUIREMENT_CATEGORY_LABELS[category] ?? category}
+                    </p>
+                    <ul className="mt-2 space-y-2">
+                      {categoryRequirements.map((req) => (
+                        <li key={req.id} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
+                          <span>{req.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+          <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Riscos identificados</h3>
+          <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+            Principais riscos documentais, técnicos, comerciais e operacionais da licitação.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            {opportunity?.impugnationPoints && opportunity.impugnationPoints.length > 0 ? (
+              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+                <p className="text-xs font-semibold uppercase tracking-wide text-rose-400 print:text-rose-600">
+                  Pontos críticos
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {opportunity.impugnationPoints.map((point) => (
+                    <li key={point.title} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                      <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${point.severity === "critical" ? "bg-rose-400" : "bg-amber-400"}`} />
+                      <div>
+                        <span className="font-semibold">{point.title}</span>
+                        {point.description ? (
+                          <p className="mt-0.5 text-xs text-slate-400 print:text-[#64748B]">{point.description}</p>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+                <p className="text-sm text-slate-400 print:text-[#64748B]">
+                  Nenhum risco estrutural identificado nos documentos analisados.
+                </p>
+              </div>
+            )}
+            {priorityBlockers.length > 0 ? (
+              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-400 print:text-amber-600">
+                  Pontos de atenção
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {priorityBlockers.map((item) => (
+                    <li key={item} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+        </section>
+
+        {opportunity?.clarificationPoints && opportunity.clarificationPoints.length > 0 ? (
+          <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Dúvidas para o pregoeiro</h3>
+            <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+              Pontos que merecem esclarecimento antes da participação.
+            </p>
+            <div className="mt-4 space-y-3">
+              {opportunity.clarificationPoints.map((point) => (
+                <div key={point.title} className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+                  <p className="text-sm font-semibold text-slate-200 print:text-[#0B0F1A]">{point.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-slate-400 print:text-[#64748B]">{point.description}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+
+        <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+          <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Checklist de ação</h3>
+          <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+            Conferência recomendada antes de preparar a proposta.
+          </p>
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {ACTION_CHECKLIST.map((item) => (
+              <div key={item} className="flex items-center gap-2 rounded-lg border border-[#24324F] bg-[#111C31] px-3 py-2 text-sm text-slate-300 print:border-[#E2E8F0] print:bg-white print:text-[#1E293B]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                <span>{item}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+              <CheckCircle2 className="h-5 w-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Recomendação final</h3>
+              <p className="mt-1 text-sm text-slate-300 print:text-[#1E293B]">
+                {decisionDisplay.label === "PARTICIPAR"
+                  ? "O edital está alinhado com sua atuação. Siga para cotação e conferência documental."
+                  : decisionDisplay.label === "DESCARTAR" || decisionDisplay.label === "NÃO PRIORIZAR"
+                    ? "Os sinais atuais pesam contra a participação. Só avance se os pontos críticos forem resolvidos."
+                    : "A licitação pede uma análise cuidadosa antes do compromisso. Confira os pontos de atenção e prepare-se com cautela."}
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+            <p className="text-sm font-semibold text-slate-200 print:text-[#0B0F1A]">
+              Decisão: {decisionDisplay.label}
+            </p>
+            <p className="mt-2 text-sm leading-6 text-slate-400 print:text-[#475467]">
+              {decisionSummaryText}
+            </p>
+          </div>
+        </section>
+      </section>
     </main>
   );
 }

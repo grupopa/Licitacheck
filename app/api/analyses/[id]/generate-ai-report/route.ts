@@ -94,6 +94,7 @@ export async function POST(request: Request, { params }: Params) {
     }
     const analysisPathPrefix =
       analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "/opportunities" : "/analyses";
+    const reportSuffix = analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "" : "/report";
 
     await createUserNotification({
       userId: user.id,
@@ -102,7 +103,7 @@ export async function POST(request: Request, { params }: Params) {
       message: degraded
         ? "O relatório foi gerado em modo de contingência. A IA externa estava indisponível no momento."
         : "A análise completa do edital está disponível para consulta.",
-      linkUrl: `${analysisPathPrefix}/${id}/report`
+      linkUrl: `${analysisPathPrefix}/${id}${reportSuffix}`
     });
 
     revalidatePath("/dashboard");

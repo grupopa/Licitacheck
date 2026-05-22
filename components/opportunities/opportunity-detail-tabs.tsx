@@ -192,7 +192,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   "Revise requisitos críticos, confirme habilitação e valide estratégia de preço."}
               </p>
               <Button asChild variant="outline" className="mt-3 w-full border-[#E5E7EB]">
-                <Link href={`/opportunities/${analysis.id}/report`} className="gap-2">
+                <Link href={`/opportunities/${analysis.id}#relatorio-completo`} className="gap-2">
                   Abrir relatório da licitação
                   <FileText className="h-4 w-4" />
                 </Link>

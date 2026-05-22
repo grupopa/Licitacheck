@@ -179,7 +179,7 @@ export function OpportunityCardCompact({
 
   const primaryHref =
     pipelineState.status === "ANALYZED" && pipelineState.analysisId
-      ? (`/opportunities/${pipelineState.analysisId}/report` as Route)
+      ? (`/opportunities/${pipelineState.analysisId}` as Route)
       : null;
 
   return (

@@ -1295,7 +1295,7 @@ function OpportunityDecisionPanel({
           <div className="flex flex-wrap gap-2">
             {analysisState.analysisId ? (
               <Button asChild size="sm" className="gap-2 bg-emerald-600 text-white hover:bg-emerald-500">
-                <a href={`/opportunities/${analysisState.analysisId}/report`}>
+                <a href={`/opportunities/${analysisState.analysisId}#relatorio-completo`}>
                   <FileText className="h-4 w-4" />
                   Abrir relatorio
                 </a>
