@@ -183,6 +183,7 @@ export function AdminAiOperationsConsole({
               onChange={(event) => setProvider(event.target.value as RuntimeProvider)}
             >
               <option value="openai">OpenRouter/OpenAI-compatible</option>
+              <option value="deepseek">DeepSeek</option>
               <option value="groq">Groq</option>
               <option value="gemini">Gemini</option>
               <option value="ollama">Ollama</option>
@@ -196,12 +197,13 @@ export function AdminAiOperationsConsole({
           </Button>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          OpenRouter usa o modo OpenAI-compatible. Groq, Gemini e Ollama dependem das credenciais e base
+          OpenRouter/OpenAI e DeepSeek usam modo OpenAI-compatible. Groq, Gemini e Ollama dependem das credenciais e base
           URL do ambiente para ficarem disponíveis em produção.
         </p>
 
         <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           <ProviderTag label="OpenRouter/OpenAI" ready={providerStatus.openai} />
+          <ProviderTag label="DeepSeek" ready={providerStatus.deepseek} />
           <ProviderTag label="Groq" ready={providerStatus.groq} />
           <ProviderTag label="Gemini" ready={providerStatus.gemini} />
           <ProviderTag label="Ollama" ready={providerStatus.ollama} />

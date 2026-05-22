@@ -1050,6 +1050,7 @@ export function AdminConsole({
                     }
                   >
                     <option value="openai">OpenAI-compatible (OpenRouter)</option>
+                    <option value="deepseek">DeepSeek</option>
                     <option value="groq">Groq</option>
                     <option value="gemini">Gemini</option>
                     <option value="ollama">Ollama</option>
@@ -2050,6 +2051,7 @@ function formatAiScopeLabel(scope: "report" | "chat" | "assistant") {
 function formatAiProviderLabel(provider: string) {
   const labels: Record<string, string> = {
     openai: "OpenAI",
+    deepseek: "DeepSeek",
     groq: "Groq",
     gemini: "Gemini",
     ollama: "Ollama"

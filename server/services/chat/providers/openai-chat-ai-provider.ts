@@ -50,6 +50,7 @@ function wait(ms: number) {
 }
 
 type OpenAiChatAiProviderOptions = {
+  provider?: "openai" | "deepseek";
   baseUrl: string;
   apiKey: string;
   model: string;
@@ -59,12 +60,13 @@ type OpenAiChatAiProviderOptions = {
 };
 
 export class OpenAiChatAiProvider implements ChatAiProvider {
-  readonly provider = "openai" as const;
+  readonly provider: "openai" | "deepseek";
 
   private readonly maxRetries: number;
   private readonly retryBackoffMs: number;
 
   constructor(private options: OpenAiChatAiProviderOptions) {
+    this.provider = options.provider ?? "openai";
     this.maxRetries = Math.min(Math.max(options.maxRetries, 0), 3);
     this.retryBackoffMs = Math.min(Math.max(options.retryBackoffMs, 150), 3000);
   }
@@ -111,7 +113,7 @@ export class OpenAiChatAiProvider implements ChatAiProvider {
         });
 
         return {
-          provider: "openai",
+          provider: this.provider,
           model: response.model,
           content: response.content,
           attempts: attempt,

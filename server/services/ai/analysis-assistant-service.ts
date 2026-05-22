@@ -651,7 +651,7 @@ function mapAiPayload(
   };
 }
 
-type AssistantAiProvider = "ollama" | "gemini" | "groq" | "openai";
+type AssistantAiProvider = "ollama" | "gemini" | "groq" | "deepseek" | "openai";
 
 function isModelNotFoundError(error: unknown) {
   if (
@@ -700,25 +700,30 @@ function isOpenAiRateLimitError(error: unknown) {
 async function generateAssistantAiResponseWithOpenAi(
   analysis: AnalysisDetail,
   question: string,
-  mode: AnalysisAssistantMode
+  mode: AnalysisAssistantMode,
+  provider: "openai" | "deepseek" = "openai"
 ): Promise<{
   provider: AssistantAiProvider;
   model: string;
   data: z.infer<typeof assistantPayloadSchema>;
 }> {
-  if (!serverEnv.openaiApiKey) {
+  const apiKey = provider === "deepseek" ? serverEnv.deepseekApiKey : serverEnv.openaiApiKey;
+  const baseUrl = provider === "deepseek" ? serverEnv.DEEPSEEK_BASE_URL : serverEnv.OPENAI_BASE_URL;
+  const model = provider === "deepseek" ? serverEnv.DEEPSEEK_MODEL : serverEnv.OPENAI_MODEL;
+
+  if (!apiKey) {
     throw new AppError({
-      message: "OPENAI_API_KEY ausente no ambiente.",
+      message: provider === "deepseek" ? "DEEPSEEK_API_KEY ausente no ambiente." : "OPENAI_API_KEY ausente no ambiente.",
       statusCode: 500,
-      code: "OPENAI_API_KEY_MISSING",
+      code: provider === "deepseek" ? "DEEPSEEK_API_KEY_MISSING" : "OPENAI_API_KEY_MISSING",
       exposeMessage: false
     });
   }
 
   const result = await generateOpenAiJson({
-    baseUrl: serverEnv.OPENAI_BASE_URL,
-    apiKey: serverEnv.openaiApiKey,
-    model: serverEnv.OPENAI_MODEL,
+    baseUrl,
+    apiKey,
+    model,
     system: buildAiSystemPrompt(mode),
     prompt: buildPrompt(analysis, question, mode),
     schema: assistantPayloadSchema,
@@ -731,7 +736,7 @@ async function generateAssistantAiResponseWithOpenAi(
   });
 
   return {
-    provider: "openai",
+    provider,
     model: result.model,
     data: result.data
   };
@@ -878,8 +883,8 @@ async function generateAssistantAiResponse(
   mode: AnalysisAssistantMode,
   provider: RuntimeAiProvider
 ) {
-  if (provider === "openai") {
-    return generateAssistantAiResponseWithOpenAi(analysis, question, mode);
+  if (provider === "openai" || provider === "deepseek") {
+    return generateAssistantAiResponseWithOpenAi(analysis, question, mode, provider);
   }
 
   if (provider === "gemini") {
@@ -898,6 +903,10 @@ function buildFallbackWarning(error: unknown) {
 
   if (error instanceof AppError && error.code === "OPENAI_API_KEY_MISSING") {
     return `OPENAI_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
+  }
+
+  if (error instanceof AppError && error.code === "DEEPSEEK_API_KEY_MISSING") {
+    return `DEEPSEEK_API_KEY nao configurada no ambiente. ${fallbackSuffix}`;
   }
 
   if (error instanceof AppError && error.code === "GEMINI_API_KEY_MISSING") {
@@ -1036,6 +1045,10 @@ function providerLabel(provider: RuntimeAiProvider) {
     return "OpenAI-compatible";
   }
 
+  if (provider === "deepseek") {
+    return "DeepSeek";
+  }
+
   if (provider === "gemini") {
     return "Gemini";
   }
@@ -1058,7 +1071,7 @@ function buildAssistantProviderOrder(activeProvider: RuntimeAiProvider) {
 function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
   const now = Date.now();
 
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     return Math.max(0, assistantOpenAiCooldownUntil - now);
   }
 
@@ -1074,7 +1087,7 @@ function getProviderCooldownRemainingMs(provider: RuntimeAiProvider) {
 }
 
 function clearProviderCooldown(provider: RuntimeAiProvider) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     assistantOpenAiCooldownUntil = 0;
     return;
   }
@@ -1093,7 +1106,7 @@ function clearProviderCooldown(provider: RuntimeAiProvider) {
 }
 
 function registerProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
-  if (provider === "openai") {
+  if (provider === "openai" || provider === "deepseek") {
     if (isAiTimeoutError(error)) {
       assistantOpenAiCooldownUntil = Date.now() + assistantOpenAiCooldownMs;
       return;
@@ -1136,8 +1149,8 @@ function registerProviderCooldown(provider: RuntimeAiProvider, error: unknown) {
 }
 
 function buildProviderAttemptWarning(provider: RuntimeAiProvider, error: unknown) {
-  if (provider === "openai" && isOpenAiRateLimitError(error)) {
-    return "OpenAI-compatible atingiu limite de quota; fallback automatico acionado.";
+  if ((provider === "openai" || provider === "deepseek") && isOpenAiRateLimitError(error)) {
+    return `${providerLabel(provider)} atingiu limite de quota; fallback automatico acionado.`;
   }
 
   if (provider === "gemini" && isGeminiRateLimitError(error)) {
@@ -1175,6 +1188,7 @@ function buildAssistantCacheKey(input: {
     providers: input.providerOrder,
     providerModels: {
       openai: serverEnv.OPENAI_MODEL,
+      deepseek: serverEnv.DEEPSEEK_MODEL,
       ollama: serverEnv.OLLAMA_MODEL,
       gemini: serverEnv.GEMINI_MODEL,
       groq: serverEnv.GROQ_MODEL

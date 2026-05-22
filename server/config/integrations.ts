@@ -73,6 +73,10 @@ export function isAiProviderConfigured(provider: RuntimeAiProvider) {
     return hasValue(serverEnv.groqApiKey);
   }
 
+  if (provider === "deepseek") {
+    return hasValue(serverEnv.deepseekApiKey);
+  }
+
   if (provider === "gemini") {
     return hasValue(serverEnv.geminiApiKey);
   }
@@ -196,7 +200,8 @@ export function getIntegrationsHealthSnapshot() {
       whatsapp: getMonitoringWhatsappStatus()
     },
     providers: {
-      openai: isAiProviderConfigured("openai")
+      openai: isAiProviderConfigured("openai"),
+      deepseek: isAiProviderConfigured("deepseek")
     },
     realProviders: {
       pncp: serverEnv.REAL_PNCP_PROVIDER_ENABLED,

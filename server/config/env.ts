@@ -184,7 +184,7 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
-  AI_PROVIDER: z.enum(["openai", "groq", "gemini", "ollama"]).default("openai"),
+  AI_PROVIDER: z.enum(["openai", "deepseek", "groq", "gemini", "ollama"]).default("openai"),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen3:8b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
@@ -202,6 +202,10 @@ const serverEnvSchema = z.object({
   GROQ_API_KEY: z.string().trim().optional(),
   GROQ_MODEL: z.string().trim().min(1).default("llama-3.3-70b-versatile"),
   GROQ_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
+  DEEPSEEK_BASE_URL: z.string().trim().min(1).default("https://api.deepseek.com/v1"),
+  DEEPSEEK_API_KEY: z.string().trim().optional(),
+  DEEPSEEK_MODEL: z.string().trim().min(1).default("deepseek-chat"),
+  DEEPSEEK_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   OPENAI_BASE_URL: z.string().trim().min(1).default("https://api.openai.com/v1"),
   OPENAI_API_KEY: z.string().trim().optional(),
   OPENAI_MODEL: z.string().trim().min(1).default("gpt-4o-mini"),
@@ -385,6 +389,10 @@ const parsed = serverEnvSchema.safeParse({
   GROQ_API_KEY: projectPreferredEnv("GROQ_API_KEY"),
   GROQ_MODEL: projectPreferredEnv("GROQ_MODEL"),
   GROQ_TIMEOUT_MS: projectPreferredEnv("GROQ_TIMEOUT_MS"),
+  DEEPSEEK_BASE_URL: projectPreferredEnv("DEEPSEEK_BASE_URL"),
+  DEEPSEEK_API_KEY: projectPreferredEnv("DEEPSEEK_API_KEY"),
+  DEEPSEEK_MODEL: projectPreferredEnv("DEEPSEEK_MODEL"),
+  DEEPSEEK_TIMEOUT_MS: projectPreferredEnv("DEEPSEEK_TIMEOUT_MS"),
   OPENAI_BASE_URL: projectPreferredEnv("OPENAI_BASE_URL"),
   OPENAI_API_KEY: projectPreferredEnv("OPENAI_API_KEY"),
   OPENAI_MODEL: projectPreferredEnv("OPENAI_MODEL"),
@@ -522,6 +530,7 @@ export const serverEnv = {
   stripePublishableKey: parsed.data.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || undefined,
   geminiApiKey: parsed.data.GEMINI_API_KEY || undefined,
   groqApiKey: parsed.data.GROQ_API_KEY || undefined,
+  deepseekApiKey: parsed.data.DEEPSEEK_API_KEY || undefined,
   openaiApiKey: parsed.data.OPENAI_API_KEY || undefined,
   cronSecret: parsed.data.CRON_SECRET || undefined,
   monitoringSecretKey: parsed.data.MONITORING_SECRET_KEY || undefined,
@@ -706,6 +715,18 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
       if (isProduction && isLocalhostLikeUrl(env.GROQ_BASE_URL)) {
         issues.push(
           "GROQ_BASE_URL points to localhost in production. Use a reachable Groq endpoint or disable AI."
+        );
+      }
+    }
+
+    if (env.AI_PROVIDER === "deepseek") {
+      if (isBlank(env.DEEPSEEK_API_KEY)) {
+        issues.push("DEEPSEEK_API_KEY is required when AI_PROVIDER=deepseek and AI_ANALYSIS_ENABLED=true.");
+      }
+
+      if (isProduction && isLocalhostLikeUrl(env.DEEPSEEK_BASE_URL)) {
+        issues.push(
+          "DEEPSEEK_BASE_URL points to localhost in production. Use a reachable DeepSeek endpoint or disable AI."
         );
       }
     }

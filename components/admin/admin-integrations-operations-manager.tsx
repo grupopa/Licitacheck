@@ -13,6 +13,7 @@ type IntegrationSnapshot = {
   groqConfigured: boolean;
   geminiConfigured: boolean;
   openaiConfigured: boolean;
+  deepseekConfigured: boolean;
   ollamaConfigured: boolean;
   monitoringEnabled: boolean;
   radarIndexTotalRows: number;
@@ -333,6 +334,7 @@ export function AdminIntegrationsOperationsManager({
         <AdminMetricCard label="Groq" value={snapshot.groqConfigured ? "Configurado" : "Sem chave"} />
         <AdminMetricCard label="Gemini" value={snapshot.geminiConfigured ? "Configurado" : "Sem chave"} />
         <AdminMetricCard label="OpenRouter/OpenAI" value={snapshot.openaiConfigured ? "Configurado" : "Sem chave"} />
+        <AdminMetricCard label="DeepSeek" value={snapshot.deepseekConfigured ? "Configurado" : "Sem chave"} />
         <AdminMetricCard label="Ollama" value={snapshot.ollamaConfigured ? "Configurado" : "Sem URL"} />
       </div>
 
@@ -484,4 +486,3 @@ export function AdminIntegrationsOperationsManager({
     </div>
   );
 }
-

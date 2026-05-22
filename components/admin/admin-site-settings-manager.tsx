@@ -162,6 +162,7 @@ export function AdminSiteSettingsManager({
               }
             >
               <option value="openai">OpenRouter/OpenAI-compatible</option>
+              <option value="deepseek">DeepSeek</option>
               <option value="groq">Groq</option>
               <option value="gemini">Gemini</option>
               <option value="ollama">Ollama</option>

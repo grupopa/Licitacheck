@@ -1,6 +1,6 @@
 import type { OpenAiChatMessage } from "@/server/services/ai/openai-client";
 
-export type ChatAiProviderName = "openai" | "groq";
+export type ChatAiProviderName = "openai" | "deepseek" | "groq";
 
 export type ChatAiProviderRequest = {
   systemPrompt: string;
