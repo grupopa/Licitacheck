@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bot,
+  Building2,
   CalendarClock,
   ChevronDown,
   ClipboardList,
@@ -238,12 +239,11 @@ const detailImportSteps: Array<{
 ];
 
 const aiLabSuggestions = [
-  "Posso participar?",
   "Quais documentos preciso?",
-  "Existem exigências restritivas?",
-  "Quais são os principais riscos?",
-  "O valor parece bom?",
-  "Qual o prazo de execução?",
+  "Existem exigencias restritivas?",
+  "Quais sao os principais riscos?",
+  "O valor parece compativel?",
+  "Qual o prazo de execucao?",
   "Gere um resumo executivo",
   "Gere uma proposta"
 ] as const;
@@ -985,43 +985,64 @@ export function RadarOpportunityDetailPage() {
   return (
     <div className="space-y-5">
       <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
-        <CardHeader className="border-b border-[#24324F] pb-5">
+        <CardHeader className="border-b border-white/10 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3" onClick={handleBack}>
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3 border-white/15 bg-white/8 text-white hover:bg-white/14" onClick={handleBack}>
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Voltar
               </Button>
-              <p className="panel-label mb-0">Detalhe da licitação</p>
+              {controlNumber ? (
+                <span className="text-xs text-slate-500">ID PNCP: {controlNumber}</span>
+              ) : null}
             </div>
-            {controlNumber ? (
-              <p className="min-w-0 truncate text-sm font-medium text-[#94A3B8]">ID PNCP: {controlNumber}</p>
+            {item ? (
+              <div className="flex items-center gap-2">
+                {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
+                  <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">Pendente de analise</span>
+                ) : analysisState.status === "PROCESSING" ? (
+                  <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-300">Analisando...</span>
+                ) : analysisState.status === "ANALYZED" ? (
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">Edital analisado</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
-          <CardTitle className="mt-2 text-3xl text-[#F8FAFC]">
-            {item ? formatRadarObjectTitle(item) : "Detalhe da licitação"}
+          <CardTitle className="mt-2 text-xl leading-snug text-[#F8FAFC] line-clamp-2">
+            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
           </CardTitle>
           {item ? (
-            <p className="mt-2 text-base text-[#94A3B8]">{item.modality ?? "Modalidade não informada"}</p>
-          ) : null}
-          {item ? (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <SourceMetaBadge>{formatOpportunitySource(item.source ?? "PNCP")}</SourceMetaBadge>
-              <SourceMetaBadge tone={(item.confidence ?? "HIGH") === "HIGH" ? "success" : item.confidence === "MEDIUM" ? "warning" : "danger"}>
-                {formatOpportunityConfidence(item.confidence ?? "HIGH")}
-              </SourceMetaBadge>
-              <SourceMetaBadge tone={item.editalAvailable !== false ? "success" : "warning"}>
-                {item.editalAvailable !== false ? "Edital disponível" : "Edital não encontrado"}
-              </SourceMetaBadge>
-              {item.duplicateCandidate ? (
-                <SourceMetaBadge tone="warning">Possível duplicidade</SourceMetaBadge>
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <Building2 className="h-3.5 w-3.5" />
+                {item.agency}
+              </span>
+              {(item.city || item.uf) ? (
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {[item.city, item.uf].filter(Boolean).join(", ")}
+                </span>
               ) : null}
-              <SourceMetaBadge tone={resolvePortalStatusTone(item.portalStatus)}>
-                {formatPortalEnrichmentStatus(item.portalStatus)}
-              </SourceMetaBadge>
-              <SourceMetaBadge tone={resolveProcessingStageTone(item.processingStage, item.portalStatus, analysisState.status)}>
-                {formatProcessingStage(item.processingStage, item.portalStatus, analysisState.status)}
-              </SourceMetaBadge>
+              {item.estimatedValue != null ? (
+                <span className="inline-flex items-center gap-1 font-medium text-slate-300">
+                  {formatCurrency(item.estimatedValue)}
+                </span>
+              ) : null}
+              {(item.closingAt || item.openingAt) ? (
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  {item.closingAt ? `Prazo: ${formatCompactDate(item.closingAt)}` : `Abertura: ${formatCompactDate(item.openingAt!)}`}
+                </span>
+              ) : null}
+              {item.modality ? (
+                <span className="text-slate-500">{item.modality}</span>
+              ) : null}
+              {item.editalAvailable === false ? (
+                <span className="inline-flex items-center gap-1 text-amber-400">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Edital nao encontrado
+                </span>
+              ) : null}
             </div>
           ) : null}
         </CardHeader>
@@ -1069,154 +1090,28 @@ export function RadarOpportunityDetailPage() {
                 onProposal={handleProposalAction}
               />
 
-              <RecommendationBanner item={item} analysisState={analysisState} />
-
-              {analysisStatusDetail?.status === "completed_preliminary" ? (
-                <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
-                        Relatório preliminar
-                      </p>
-                      <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
-                        Análise inicial disponível
-                      </h3>
-                      <p className="mt-2 text-sm leading-7 text-amber-50">
-                        Relatório preliminar disponível. A análise completa do AI Lab ainda está sendo finalizada.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {analysisStatusDetail.reportUrl ? (
-                        <Button asChild size="sm" className="gap-2 bg-amber-500 text-slate-950 hover:bg-amber-400">
-                          <a href={analysisStatusDetail.reportUrl}>Abrir relatório atual</a>
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </section>
-              ) : null}
-
-              {analysisState.status === "PROCESSING" && !analysisPollingTimedOut && !analysisPollingError && analysisStatusDetail?.status !== "completed_preliminary" ? (
-                <section className="rounded-2xl border border-blue-400/25 bg-blue-400/10 p-5">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
-                    Análise em andamento
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-[#F8FAFC]">
-                    {pollingElapsedSeconds < 20
-                      ? "Edital enviado. Aguardando início do processamento..."
-                      : pollingElapsedSeconds < 60
-                        ? "Baixando documentos do edital..."
-                        : pollingElapsedSeconds < 150
-                          ? "Lendo e processando os documentos..."
-                          : "Gerando análise detalhada com AI Lab..."}
-                  </p>
-                  <div className="mt-3">
-                    <Progress
-                      value={
-                        pollingElapsedSeconds < 20
-                          ? 8
-                          : pollingElapsedSeconds < 60
-                            ? 25
-                            : pollingElapsedSeconds < 150
-                              ? 55
-                              : Math.min(85, 55 + ((pollingElapsedSeconds - 150) / 200) * 30)
-                      }
-                      className="bg-blue-900/50"
-                      indicatorClassName="bg-blue-400"
-                    />
-                    <p className="mt-2 text-xs text-blue-300">
-                      {pollingElapsedSeconds < 60
-                        ? "Tempo estimado: 2–4 minutos"
-                        : `Processando há ${Math.floor(pollingElapsedSeconds / 60)}min${pollingElapsedSeconds % 60 > 0 ? ` ${pollingElapsedSeconds % 60}s` : ""}...`}
-                    </p>
-                  </div>
-                </section>
-              ) : null}
-
-              {analysisStatusDetail?.status === "completed" ? (
-                <section className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
-                        Relatório salvo
-                      </p>
-                      <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
-                        {analysisStatusDetail.decision ?? "Análise concluída"}
-                      </h3>
-                      <p className="mt-2 text-sm leading-7 text-[#CBD5E1]">
-                        {analysisStatusDetail.summary ?? "O relatório do AI Lab já está disponível para revisão."}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {analysisStatusDetail.reportUrl ? (
-                        <Button asChild size="sm" className="gap-2 bg-blue-600 text-white hover:bg-blue-500">
-                          <a href={analysisStatusDetail.reportUrl}>Abrir relatório completo</a>
-                        </Button>
-                      ) : null}
-                      {analysisStatusDetail.reportSource === "ai_lab" && analysisStatusDetail.pdfAvailable && analysisStatusDetail.pdfUrl ? (
-                        <Button asChild size="sm" variant="outline" className="gap-2">
-                          <a href={analysisStatusDetail.pdfUrl} target="_blank" rel="noreferrer">
-                            <Download className="h-3.5 w-3.5" />
-                            PDF
-                          </a>
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  {analysisDocumentBundle?.documents.length ? (
-                    <div className="mt-4 rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-                        Documentos analisados
-                      </p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {analysisDocumentBundle.documents
-                          .filter((document) => document.usedInAnalysis !== false)
-                          .map((document) => (
-                            <span
-                              key={document.id}
-                              className="rounded-full border border-[#2B3A55] bg-[#111C31] px-3 py-1 text-xs font-medium text-[#E2E8F0]"
-                            >
-                              {document.fileName}
-                            </span>
-                          ))}
-                      </div>
-                    </div>
-                  ) : null}
-                </section>
-              ) : null}
-
-              {analysisState.status === "PROCESSING" && (analysisPollingTimedOut || analysisPollingError) ? (
-                <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-4">
-                  <p className="text-sm font-semibold text-amber-100">
-                    {analysisPollingError ?? "A análise ainda está em processamento. Você pode aguardar ou verificar novamente em alguns instantes."}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="gap-2"
-                      onClick={() => {
-                        setAnalysisPollingTimedOut(false);
-                        setAnalysisPollingError(null);
-                        setAnalysisPollingGeneration((current) => current + 1);
-                      }}
-                    >
-                      Verificar novamente
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="gap-2 bg-blue-600 text-white hover:bg-blue-500"
-                      disabled={isImporting}
-                      onClick={() => handleImport({ reanalyze: true })}
-                    >
-                      Tentar novamente
-                    </Button>
-                  </div>
-                </section>
-              ) : null}
+              <OpportunityDecisionPanel
+                item={item}
+                analysisState={analysisState}
+                analysisStatusDetail={analysisStatusDetail}
+                analysisPollingTimedOut={analysisPollingTimedOut}
+                analysisPollingError={analysisPollingError}
+                pollingElapsedSeconds={pollingElapsedSeconds}
+                isImporting={isImporting}
+                onAnalyze={() =>
+                  handleImport({
+                    reanalyze: analysisState.status === "ANALYZED"
+                  })
+                }
+                onRetryPolling={() => {
+                  setAnalysisPollingTimedOut(false);
+                  setAnalysisPollingError(null);
+                  setAnalysisPollingGeneration((g) => g + 1);
+                }}
+                onRetryAnalysis={() =>
+                  handleImport({ reanalyze: true })
+                }
+              />
 
               <section className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
                 <ObjectSummaryCard item={item} analysisState={analysisState} />
@@ -1229,8 +1124,6 @@ export function RadarOpportunityDetailPage() {
                   onAsk={askAiLab}
                 />
               </section>
-
-              <PrimaryInformation item={item} analysisState={analysisState} />
 
               <DetailTabs
                 item={item}
@@ -1292,6 +1185,191 @@ export function RadarOpportunityDetailPage() {
   );
 }
 
+function OpportunityDecisionPanel({
+  item,
+  analysisState,
+  analysisStatusDetail,
+  analysisPollingTimedOut,
+  analysisPollingError,
+  pollingElapsedSeconds,
+  isImporting,
+  onAnalyze,
+  onRetryPolling,
+  onRetryAnalysis,
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+  analysisStatusDetail: AnalysisStatusResponse | null;
+  analysisPollingTimedOut: boolean;
+  analysisPollingError: string | null;
+  pollingElapsedSeconds: number;
+  isImporting: boolean;
+  onAnalyze: () => void;
+  onRetryPolling: () => void;
+  onRetryAnalysis: () => void;
+}) {
+  const isPreliminary = analysisStatusDetail?.status === "completed_preliminary";
+  const isProcessing = analysisState.status === "PROCESSING" && !analysisPollingTimedOut && !analysisPollingError && !isPreliminary;
+  const isTimedOutOrError = analysisState.status === "PROCESSING" && (analysisPollingTimedOut || Boolean(analysisPollingError));
+  const isCompleted = analysisState.status === "ANALYZED";
+
+  if (isProcessing) {
+    return (
+      <section className="rounded-2xl border border-blue-400/25 bg-blue-400/10 p-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-100">
+          Analise em andamento
+        </p>
+        <h3 className="mt-1 text-lg font-semibold text-white">
+          {pollingElapsedSeconds < 10
+            ? "Aguardando inicio da analise..."
+            : pollingElapsedSeconds < 45
+              ? "Baixando documentos do edital..."
+              : pollingElapsedSeconds < 120
+                ? "Lendo e processando o edital..."
+                : "Gerando analise detalhada..."}
+        </h3>
+        <p className="mt-1 text-sm text-blue-200/70">
+          Voce pode voltar ao Radar — a analise continua mesmo com a pagina fechada.
+        </p>
+        <div className="mt-3">
+          <Progress
+            value={
+              pollingElapsedSeconds < 10
+                ? 8
+                : pollingElapsedSeconds < 45
+                  ? 25
+                  : pollingElapsedSeconds < 120
+                    ? 55
+                    : Math.min(92, 25 + (pollingElapsedSeconds / ((5 * 60) / 100)) * 0.75)
+            }
+            className="h-2"
+          />
+          <p className="mt-1.5 text-xs text-blue-200/60">
+            Tempo decorrido: {Math.floor(pollingElapsedSeconds / 60)}min {pollingElapsedSeconds % 60}s
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  if (isPreliminary) {
+    return (
+      <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
+          Relatorio preliminar
+        </p>
+        <h3 className="mt-1 text-lg font-semibold text-white">
+          Analise inicial disponivel
+        </h3>
+        <p className="mt-1 text-sm text-amber-200/80">
+          A analise completa do AI Lab ainda esta sendo finalizada.
+        </p>
+        {analysisStatusDetail?.reportUrl ? (
+          <div className="mt-3">
+            <Button asChild size="sm" className="gap-2 bg-amber-500 text-slate-950 hover:bg-amber-400">
+              <a href={analysisStatusDetail.reportUrl}>Abrir relatorio atual</a>
+            </Button>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  if (isCompleted) {
+    return (
+      <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
+              Edital analisado
+            </p>
+            <h3 className="mt-1 text-lg font-semibold text-white">
+              {analysisStatusDetail?.decision ?? "Analise concluida"}
+            </h3>
+            {analysisStatusDetail?.summary ? (
+              <p className="mt-1 text-sm leading-relaxed text-emerald-100/80 line-clamp-3">
+                {analysisStatusDetail.summary}
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {analysisState.analysisId ? (
+              <Button asChild size="sm" className="gap-2 bg-emerald-600 text-white hover:bg-emerald-500">
+                <a href={`/opportunities/${analysisState.analysisId}/report`}>
+                  <FileText className="h-4 w-4" />
+                  Abrir relatorio
+                </a>
+              </Button>
+            ) : null}
+            {analysisStatusDetail?.reportSource === "ai_lab" && analysisStatusDetail?.pdfAvailable ? (
+              <Button asChild size="sm" variant="outline" className="gap-2">
+                <a href={analysisStatusDetail.pdfUrl ?? undefined}>
+                  <Download className="h-4 w-4" />
+                  Baixar PDF
+                </a>
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (isTimedOutOrError) {
+    return (
+      <section className="rounded-2xl border border-amber-300/30 bg-amber-400/10 p-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
+          {analysisPollingTimedOut ? "Verificacao demorada" : "Erro na verificacao"}
+        </p>
+        <h3 className="mt-1 text-lg font-semibold text-white">
+          {analysisPollingTimedOut
+            ? "A analise ainda nao foi concluida."
+            : "Nao foi possivel verificar o status."}
+        </h3>
+        <p className="mt-1 text-sm text-amber-200/80">
+          {analysisPollingTimedOut
+            ? "A analise pode estar em andamento nos servidores. Aguarde alguns minutos."
+            : (analysisPollingError ?? "Tente verificar novamente ou reenviar o edital.")}
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="outline" className="gap-2" onClick={onRetryPolling}>
+            Verificar novamente
+          </Button>
+          <Button type="button" size="sm" className="gap-2 bg-blue-600 text-white hover:bg-blue-500" onClick={onRetryAnalysis}>
+            Tentar novamente
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
+      <h3 className="text-lg font-semibold text-white">
+        Posso participar?
+      </h3>
+      <p className="mt-1 text-sm leading-relaxed text-slate-400">
+        {item.editalAvailable !== false
+          ? "O edital esta disponivel. Clique em Analisar edital para obter uma decisao preliminar, riscos, documentos exigidos e proximos passos."
+          : "O edital nao foi encontrado automaticamente. Voce pode fazer upload manual do edital ao clicar em Analisar edital."}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
+          type="button"
+          size="sm"
+          className="gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
+          disabled={isImporting}
+          onClick={onAnalyze}
+        >
+          {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+          {isImporting ? "Enviando..." : "Analisar edital"}
+        </Button>
+        <span className="text-xs text-slate-500">Recomendado como primeiro passo</span>
+      </div>
+    </section>
+  );
+}
+
 function ActionBar({
   item,
   safePncpUrl,
@@ -1331,19 +1409,18 @@ function ActionBar({
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#24324F] bg-[#0B1220] p-3">
-      {/* CTA principal */}
+    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-3">
       <Button
         type="button"
         size="sm"
-        className="gap-1.5 bg-blue-600 text-white hover:bg-blue-500"
+        className="gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
         disabled={isImporting || analysisState.status === "PROCESSING"}
         onClick={onAnalyze}
       >
         {isImporting || analysisState.status === "PROCESSING" ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2 className="h-4 w-4 animate-spin" />
         ) : (
-          <Sparkles className="h-3.5 w-3.5" />
+          <Sparkles className="h-4 w-4" />
         )}
         {isImporting || analysisState.status === "PROCESSING"
           ? "Analisando edital..."
@@ -1352,97 +1429,82 @@ function ActionBar({
             : "Analisar edital"}
       </Button>
 
-      {/* Minhas Licitações */}
-      {analysisState.analysisId ? (
-        <Button asChild type="button" size="sm" variant="outline" className="gap-1.5">
-          <a href={`/opportunities/${analysisState.analysisId}`}>
-            <PlusCircle className="h-3.5 w-3.5" />
-            Minhas Licitações
-          </a>
-        </Button>
-      ) : null}
+      <div className="flex-1" />
 
-      {/* Agenda */}
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="gap-1.5"
-        disabled={isAddingAgenda}
-        onClick={onAddAgenda}
-      >
-        {isAddingAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
-        Agenda
-      </Button>
-
-      {/* Gerar proposta */}
-      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onProposal}>
-        <ClipboardList className="h-3.5 w-3.5" />
-        Gerar proposta
-      </Button>
-
-      {/* Monitorar */}
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="gap-1.5"
-        disabled={isMonitoring}
-        onClick={onMonitor}
-      >
-        {isMonitoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
-        Monitorar
-      </Button>
-
-      {/* Links externos — dropdown */}
-      {externalLinks.length > 0 ? (
-        <div className="relative">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="gap-1.5"
-            onClick={() => setLinksOpen((v) => !v)}
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            Links externos
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${linksOpen ? "rotate-180" : ""}`} />
+      <div className="flex flex-wrap items-center gap-1.5">
+        {analysisState.analysisId ? (
+          <Button asChild type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white">
+            <a href={`/opportunities/${analysisState.analysisId}`}>
+              <PlusCircle className="h-3.5 w-3.5" />
+              Minhas Licitacoes
+            </a>
           </Button>
-          {linksOpen ? (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
-              <div className="absolute left-0 top-full z-50 mt-1.5 min-w-[190px] overflow-hidden rounded-xl border border-[#24324F] bg-[#0D1B2E] py-1 shadow-2xl">
-                {externalLinks.map((link) => (
-                  <a
-                    key={link.href}
-                    href={link.href}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-[#CBD5E1] hover:bg-[#1a2a44]"
-                    onClick={() => setLinksOpen(false)}
-                  >
-                    {link.label}
-                    <ExternalLink className="h-3 w-3 shrink-0 text-[#475569]" />
-                  </a>
-                ))}
-              </div>
-            </>
-          ) : null}
-        </div>
-      ) : null}
+        ) : null}
 
-      {/* Enriquecer portal — ação secundária, ícone apenas */}
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        className="ml-auto h-7 w-7 shrink-0 p-0 text-[#475569] hover:text-[#94A3B8]"
-        disabled={isEnrichingPortal || !item}
-        onClick={onEnrichPortal}
-        title="Enriquecer dados do portal"
-      >
-        {isEnrichingPortal ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
-      </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white"
+          disabled={isAddingAgenda}
+          onClick={onAddAgenda}
+        >
+          {isAddingAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
+          Agenda
+        </Button>
+
+        <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white" onClick={onProposal}>
+          <ClipboardList className="h-3.5 w-3.5" />
+          Proposta
+        </Button>
+
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white"
+          disabled={isMonitoring}
+          onClick={onMonitor}
+        >
+          {isMonitoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
+          Monitorar
+        </Button>
+
+        {externalLinks.length > 0 ? (
+          <div className="relative">
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="h-8 gap-1 rounded-xl px-2 text-xs text-slate-500 hover:bg-white/10 hover:text-slate-300"
+              onClick={() => setLinksOpen((v) => !v)}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <ChevronDown className={`h-3 w-3 transition-transform ${linksOpen ? "rotate-180" : ""}`} />
+            </Button>
+            {linksOpen ? (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
+                <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[190px] overflow-hidden rounded-xl border border-white/10 bg-[#0D1B2E] py-1 shadow-2xl">
+                  {externalLinks.map((link) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-slate-200 hover:bg-white/10"
+                      onClick={() => setLinksOpen(false)}
+                    >
+                      {link.label}
+                      <ExternalLink className="h-3 w-3 shrink-0 text-slate-500" />
+                    </a>
+                  ))}
+                </div>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
