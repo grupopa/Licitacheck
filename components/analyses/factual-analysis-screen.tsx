@@ -951,6 +951,16 @@ export function FactualAnalysisScreen({
   const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
   const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
 
+  const autoTriggerKey = `ai-lab-auto-fired-${analysis.id}`;
+  const autoTriggerEnabled = aiLabEnabled && !aiInsight;
+  const shouldAutoTrigger = (() => {
+    if (!autoTriggerEnabled) return false;
+    if (typeof window === "undefined") return true;
+    if (sessionStorage.getItem(autoTriggerKey)) return false;
+    sessionStorage.setItem(autoTriggerKey, "1");
+    return true;
+  })();
+
   const scrollToFullReport = () => {
     document.getElementById("relatorio-completo")?.scrollIntoView({
       behavior: "smooth",
@@ -995,7 +1005,7 @@ export function FactualAnalysisScreen({
                 variant="outline"
                 className="h-11 border-white/10 text-slate-100 hover:bg-white/10"
                 errorClassName="max-w-[260px] text-amber-200"
-                autoTrigger={aiLabEnabled && !aiInsight}
+                autoTrigger={shouldAutoTrigger}
               />
               <button
                 type="button"
