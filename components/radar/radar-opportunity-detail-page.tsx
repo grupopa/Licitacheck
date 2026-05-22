@@ -1410,28 +1410,7 @@ function ActionBar({
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-3">
-      <Button
-        type="button"
-        size="sm"
-        className="gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-500"
-        disabled={isImporting || analysisState.status === "PROCESSING"}
-        onClick={onAnalyze}
-      >
-        {isImporting || analysisState.status === "PROCESSING" ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Sparkles className="h-4 w-4" />
-        )}
-        {isImporting || analysisState.status === "PROCESSING"
-          ? "Analisando edital..."
-          : analysisState.status === "ANALYZED"
-            ? "Reanalisar edital"
-            : "Analisar edital"}
-      </Button>
-
-      <div className="flex-1" />
-
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 w-full">
         {analysisState.analysisId ? (
           <Button asChild type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white">
             <a href={`/opportunities/${analysisState.analysisId}`}>
