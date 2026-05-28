@@ -509,6 +509,10 @@ export async function duplicateProposalDraft(input: {
   });
 }
 
+// createFreeProposal, getFreeProposalWorkspace, importOpportunityDataToProposal
+// DISABLED until Proposal model supports type field and nullable opportunityId.
+// These functions reference schema fields not yet deployed to production.
+
 export async function generateProposalPdf(userId: string, opportunityId: string, input: ProposalSaveInput) {
   const [profile, workspace] = await Promise.all([
     prisma.proposalProfile.findUnique({ where: { userId } }),
@@ -913,7 +917,7 @@ async function renderCompleteProposalPdf({ profile, proposal, opportunity }: Pdf
   line("Optante pelo Simples Nacional", formatNullableBoolean(proposal.simplesNational ?? profile.simplesNational));
   line("Destaque de ICMS nos documentos fiscais", formatNullableBoolean(proposal.icmsHighlight ?? profile.icmsHighlight));
 
-  ensureSpace(compactLayout ? 92 : 130);
+  ensureSpace(compactLayout ? 160 : 190);
   const signatureDate = proposal.proposalDate ?? proposal.updatedAt;
   y -= compactLayout ? 12 : 20;
   y = drawWrapped(`${signerLocation ?? "Local"}, ${formatDateInWords(signatureDate)}.`, margin, y, width - margin * 2, 9);
