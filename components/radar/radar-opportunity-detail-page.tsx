@@ -28,6 +28,7 @@ import {
   Target
 } from "lucide-react";
 
+import { PriceIntelligenceCard } from "@/components/radar/price-intelligence-card";
 import { AnalysisProgressModal } from "@/components/shared/analysis-progress-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -984,7 +985,7 @@ export function RadarOpportunityDetailPage() {
 
   return (
     <div className="space-y-5">
-      <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+      <Card className="overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none">
         <CardHeader className="border-b border-white/10 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -1123,6 +1124,10 @@ export function RadarOpportunityDetailPage() {
                   onQuestionChange={setAiQuestion}
                   onAsk={askAiLab}
                 />
+              </section>
+
+              <section className="mt-4">
+                <PriceIntelligenceCard numeroControlePncp={item.numeroControlePncp} />
               </section>
 
               <DetailTabs
@@ -1409,7 +1414,7 @@ function ActionBar({
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-3">
+    <div className="flex flex-wrap items-center gap-2 border-y border-white/[0.04] bg-white/[0.03] p-3 shadow-none">
       <div className="flex flex-wrap items-center gap-1.5 w-full">
         {analysisState.analysisId ? (
           <Button asChild type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-slate-400 hover:bg-white/10 hover:text-white">

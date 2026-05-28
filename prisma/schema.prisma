@@ -2313,3 +2313,52 @@ model RadarSearchAlert {
 
   @@index([userId, active])
 }
+
+// ── Price Intelligence ──
+
+enum HistoricalPriceSource {
+  PNCP
+  COMPRAS_GOV
+  MANUAL
+  OTHER
+}
+
+model HistoricalPriceRecord {
+  id                     String                  @id @default(cuid())
+  source                 HistoricalPriceSource
+  sourceUrl              String?
+  procurementId          String?
+  pncpControlNumber      String?
+  agencyName             String?
+  agencyCnpj            String?
+  city                   String?
+  state                  String?
+  modality               String?
+  object                 String?
+  itemDescription        String?
+  normalizedItemDescription String?
+  catmatCode             String?
+  catserCode             String?
+  quantity               Decimal?                @db.Decimal(15, 4)
+  unit                   String?
+  estimatedUnitValue     Decimal?                @db.Decimal(15, 4)
+  homologatedUnitValue   Decimal?                @db.Decimal(15, 4)
+  totalValue             Decimal?                @db.Decimal(15, 2)
+  supplierName           String?
+  supplierCnpj          String?
+  resultDate             DateTime?
+  homologationDate       DateTime?
+  publicationDate        DateTime?
+  similarityScore        Decimal?                @db.Decimal(5, 4)
+  itemSignature          String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  @@index([itemSignature])
+  @@index([normalizedItemDescription])
+  @@index([agencyCnpj])
+  @@index([catmatCode])
+  @@index([catserCode])
+  @@index([source])
+  @@index([homologationDate])
+}
