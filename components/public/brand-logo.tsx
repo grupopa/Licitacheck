@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 const LICITACHECK_MARK_SRC = "/brand/licitacheck-mark.png";
 const LICITACHECK_BLUE = "#052B67";
+const LICITACHECK_MARK_SIZE = 40;
 
 type LicitacheckLogoProps = {
   className?: string;
@@ -30,10 +31,12 @@ export function LicitacheckMark({ className }: LicitacheckMarkProps) {
       <Image
         src={LICITACHECK_MARK_SRC}
         alt=""
-        width={1024}
-        height={1024}
+        width={LICITACHECK_MARK_SIZE}
+        height={LICITACHECK_MARK_SIZE}
+        quality={100}
+        unoptimized={true}
         className="h-full w-full object-contain"
-        sizes="80px"
+        sizes="40px"
       />
     </span>
   );
