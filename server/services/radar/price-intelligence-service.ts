@@ -1,0 +1,779 @@
+import { Prisma } from "@prisma/client";
+
+import { prisma } from "@/server/db";
+import { logger } from "@/server/logging/logger";
+import { fetchJson } from "@/server/providers/shared/http-client";
+import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
+import {
+  buildRadarPncpIntegratedSearchUrl,
+  buildPncpSearchItemUrl,
+  fetchRadarIntegratedSearchPage
+} from "@/server/services/radar/radar-pncp-client";
+import type {
+  PncpIntegratedSearchItem,
+  PncpIntegratedSearchResponse
+} from "@/server/services/radar/radar-server-types";
+
+const piLogger = logger.child({ scope: "price-intelligence" });
+
+const STOP_WORDS = new Set([
+  "para", "com", "dos", "das", "nos", "nas", "de", "da", "do", "em",
+  "por", "sem", "sob", "uma", "uns", "umas", "que", "a", "o", "e",
+  "nao", "se", "ou", "mais", "como", "cada", "entre", "ate", "pelo"
+]);
+
+export function normalizeItemDescription(text: string | null | undefined) {
+  const raw = String(text ?? "").trim();
+  if (!raw) return "";
+
+  return raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function extractTokens(text: string | null | undefined) {
+  const normalized = normalizeItemDescription(text);
+  if (!normalized) return [] as string[];
+
+  return normalized
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !STOP_WORDS.has(t));
+}
+
+export function tokenizeForCache(itemDescription: string, catmatCode?: string | null, catserCode?: string | null) {
+  const tokens = extractTokens(itemDescription).sort();
+  const codes = [catmatCode, catserCode].filter(Boolean).sort();
+  return [...tokens, ...codes].join("|").slice(0, 400) || null;
+}
+
+export type PriceIntelligenceSearchTerms = {
+  keywords: string[];
+  catmatCode?: string;
+  catserCode?: string;
+  agencyCnpj?: string;
+  uf?: string;
+  modality?: string;
+};
+
+export function extractSearchTermsFromOpportunity(opportunity: {
+  objetoCompra?: string | null;
+  modalidadeNome?: string | null;
+  agencyCnpj?: string | null;
+  uf?: string | null;
+  items?: Array<{
+    description?: string | null;
+    catmatCode?: string | null;
+    catserCode?: string | null;
+  }>;
+}) {
+  const terms: PriceIntelligenceSearchTerms = {
+    keywords: []
+  };
+
+  const objectTokens = extractTokens(opportunity.objetoCompra ?? "");
+
+  if (objectTokens.length > 0) {
+    terms.keywords.push(...objectTokens);
+  }
+
+  if (opportunity.modalidadeNome) {
+    terms.modality = opportunity.modalidadeNome;
+  }
+
+  if (opportunity.agencyCnpj) {
+    terms.agencyCnpj = opportunity.agencyCnpj;
+  }
+
+  if (opportunity.uf) {
+    terms.uf = opportunity.uf;
+  }
+
+  if (opportunity.items && opportunity.items.length > 0) {
+    const firstItem = opportunity.items[0];
+    if (firstItem.catmatCode) terms.catmatCode = firstItem.catmatCode;
+    if (firstItem.catserCode) terms.catserCode = firstItem.catserCode;
+
+    for (const item of opportunity.items) {
+      const itemTokens = extractTokens(item.description ?? "");
+      for (const token of itemTokens) {
+        if (!terms.keywords.includes(token) && token.length >= 3) {
+          terms.keywords.push(token);
+        }
+      }
+    }
+  }
+
+  terms.keywords = terms.keywords.slice(0, 12);
+
+  piLogger.info("Extracted price intelligence search terms.", {
+    keywordCount: terms.keywords.length,
+    keywords: terms.keywords,
+    hasCatmat: Boolean(terms.catmatCode),
+    hasCatser: Boolean(terms.catserCode),
+    uf: terms.uf
+  });
+
+  return terms;
+}
+
+export function calculateSimilarity(textA: string | null | undefined, textB: string | null | undefined) {
+  const normalizedA = normalizeItemDescription(textA);
+  const normalizedB = normalizeItemDescription(textB);
+
+  if (!normalizedA || !normalizedB) return 0;
+
+  const tokensA = new Set(normalizedA.split(/\s+/));
+  const tokensB = new Set(normalizedB.split(/\s+/));
+
+  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+
+  const intersection = new Set([...tokensA].filter((t) => tokensB.has(t)));
+  const union = new Set([...tokensA, ...tokensB]);
+
+  return intersection.size / union.size;
+}
+
+export function detectOutliers(values: number[]) {
+  if (values.length < 4) return { outliers: new Set<number>(), clean: values };
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const q1Index = Math.floor(sorted.length * 0.25);
+  const q3Index = Math.floor(sorted.length * 0.75);
+  const q1 = sorted[q1Index];
+  const q3 = sorted[q3Index];
+  const iqr = q3 - q1;
+  const lowerBound = q1 - 1.5 * iqr;
+  const upperBound = q3 + 1.5 * iqr;
+
+  const outliers = new Set<number>();
+  const clean: number[] = [];
+
+  for (const value of values) {
+    if (value < lowerBound || value > upperBound) {
+      outliers.add(value);
+    } else {
+      clean.push(value);
+    }
+  }
+
+  return { outliers, clean };
+}
+
+export type HistoricalPriceResult = {
+  id?: string;
+  source: string;
+  sourceUrl: string | null;
+  procurementId: string | null;
+  pncpControlNumber: string | null;
+  agencyName: string | null;
+  agencyCnpj: string | null;
+  city: string | null;
+  state: string | null;
+  modality: string | null;
+  object: string | null;
+  itemDescription: string | null;
+  catmatCode: string | null;
+  catserCode: string | null;
+  quantity: number | null;
+  unit: string | null;
+  estimatedUnitValue: number | null;
+  homologatedUnitValue: number | null;
+  totalValue: number | null;
+  supplierName: string | null;
+  supplierCnpj: string | null;
+  resultDate: string | null;
+  homologationDate: string | null;
+  publicationDate: string | null;
+  similarityScore: number;
+};
+
+export type PriceIntelligenceResult = {
+  status: "confidential" | "not_informed" | "has_estimate";
+  opportunityEstimatedValue: number | null;
+  probableUnitPrice: number | null;
+  probableTotalValue: number | null;
+  confidence: "ALTA" | "MEDIA" | "BAIXA" | "INSUFICIENTE";
+  recordCount: number;
+  medianPrice: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  p25: number | null;
+  p75: number | null;
+  lastSimilarPurchase: {
+    date: string | null;
+    agency: string | null;
+    price: number | null;
+    supplier: string | null;
+  } | null;
+  bestMatchingAgency: string | null;
+  bestSupplier: string | null;
+  records: HistoricalPriceResult[];
+  summary: string;
+  discardedOutliers: number;
+};
+
+export async function searchHistoricalPrices(
+  searchTerms: PriceIntelligenceSearchTerms,
+  opportunityQuantity?: number | null
+): Promise<PriceIntelligenceResult> {
+  const now = Date.now();
+  const cacheSignature = tokenizeForCache(searchTerms.keywords.join(" "), searchTerms.catmatCode, searchTerms.catserCode);
+
+  let cachedRecords: HistoricalPriceResult[] = [];
+
+  if (cacheSignature) {
+    const cached = await prisma.historicalPriceRecord.findMany({
+      where: { itemSignature: cacheSignature },
+      orderBy: { homologationDate: "desc" },
+      take: 200
+    });
+
+    if (cached.length >= 8) {
+      piLogger.info("Price intelligence cache hit.", { signature: cacheSignature, count: cached.length });
+      cachedRecords = cached.map(mapRecordToResult);
+      return buildPriceIntelligenceResult(cachedRecords, opportunityQuantity, searchTerms);
+    }
+
+    cachedRecords = cached.map(mapRecordToResult);
+  }
+
+  const [pncpResults] = await Promise.all([
+    searchPncpHistoricalPrices(searchTerms)
+  ]);
+
+  const mergedRecords = dedupeAndMergeRecords([...cachedRecords, ...pncpResults]);
+
+  if (mergedRecords.length > 0 && cacheSignature) {
+    await persistHistoricalPriceRecords(mergedRecords, cacheSignature).catch((error) => {
+      piLogger.warn("Failed to persist historical price records.", { error });
+    });
+  }
+
+  const elapsed = Date.now() - now;
+  piLogger.info("Price intelligence search completed.", {
+    signature: cacheSignature,
+    totalRecords: mergedRecords.length,
+    pncpRecords: pncpResults.length,
+    cachedRecords: cachedRecords.length,
+    elapsedMs: elapsed
+  });
+
+  return buildPriceIntelligenceResult(mergedRecords, opportunityQuantity, searchTerms);
+}
+
+async function searchPncpHistoricalPrices(
+  searchTerms: PriceIntelligenceSearchTerms
+): Promise<HistoricalPriceResult[]> {
+  const query = searchTerms.keywords.slice(0, 6).join(" ");
+  if (!query) return [];
+
+  piLogger.info("Searching PNCP historical prices.", { query, uf: searchTerms.uf });
+
+  const results: HistoricalPriceResult[] = [];
+  const maxPages = 5;
+
+  for (let page = 1; page <= maxPages; page++) {
+    try {
+      const response = await fetchRadarIntegratedSearchPage({
+        query,
+        somenteAbertas: false,
+        selectedUfs: searchTerms.uf ? [searchTerms.uf] : [],
+        selectedModalityIds: [],
+        page,
+        pageSize: 50
+      });
+
+      const items = response.items ?? [];
+      if (items.length === 0) break;
+
+      for (const item of items) {
+        const mapped = mapPncpIntegratedItemToHistoricalResult(item, searchTerms);
+        if (mapped) results.push(mapped);
+      }
+
+      if (items.length < 50) break;
+    } catch (error) {
+      piLogger.warn("PNCP historical price search page failed.", { page, error });
+      break;
+    }
+  }
+
+  piLogger.info("PNCP historical price search completed.", {
+    query,
+    totalFound: results.length,
+    pagesFetched: maxPages
+  });
+
+  return results;
+}
+
+function mapPncpIntegratedItemToHistoricalResult(
+  item: PncpIntegratedSearchItem,
+  searchTerms: PriceIntelligenceSearchTerms
+): HistoricalPriceResult | null {
+  const controlNumber = String(item.numero_controle_pncp ?? "").trim();
+  if (!controlNumber) return null;
+
+  const value = parseFloatLike(item.valor_global);
+
+  const similarity = calculateSimilarity(
+    item.description ?? "",
+    searchTerms.keywords.join(" ")
+  );
+
+  return {
+    source: "PNCP",
+    sourceUrl: buildPncpSearchItemUrl(item.item_url) ?? `https://pncp.gov.br/app/editais`,
+    procurementId: item.numero?.toString() ?? null,
+    pncpControlNumber: controlNumber,
+    agencyName: item.orgao_nome ?? null,
+    agencyCnpj: item.orgao_cnpj?.toString() ?? null,
+    city: item.municipio_nome ?? null,
+    state: item.uf ?? null,
+    modality: item.modalidade_licitacao_nome ?? null,
+    object: item.description ?? null,
+    itemDescription: item.description ?? null,
+    catmatCode: null,
+    catserCode: null,
+    quantity: null,
+    unit: null,
+    estimatedUnitValue: null,
+    homologatedUnitValue: null,
+    totalValue: value,
+    supplierName: null,
+    supplierCnpj: null,
+    resultDate: null,
+    homologationDate: item.data_atualizacao_pncp ?? null,
+    publicationDate: item.data_publicacao_pncp ?? null,
+    similarityScore: similarity
+  };
+}
+
+export function calculateProbableBudget(
+  records: HistoricalPriceResult[],
+  currentQuantity?: number | null
+): {
+  probableUnitPrice: number | null;
+  probableTotalValue: number | null;
+  medianPrice: number | null;
+  minPrice: number | null;
+  maxPrice: number | null;
+  p25: number | null;
+  p75: number | null;
+  confidence: "ALTA" | "MEDIA" | "BAIXA" | "INSUFICIENTE";
+  recordCount: number;
+  discardedOutliers: number;
+} {
+  if (records.length === 0) {
+    return {
+      probableUnitPrice: null,
+      probableTotalValue: null,
+      medianPrice: null,
+      minPrice: null,
+      maxPrice: null,
+      p25: null,
+      p75: null,
+      confidence: "INSUFICIENTE",
+      recordCount: 0,
+      discardedOutliers: 0
+    };
+  }
+
+  const withUnitPrice = records.filter(
+    (r) => typeof r.homologatedUnitValue === "number" && r.homologatedUnitValue > 0
+  );
+
+  if (withUnitPrice.length === 0) {
+    const withTotal = records.filter(
+      (r) => typeof r.totalValue === "number" && r.totalValue > 0
+    );
+
+    return {
+      probableUnitPrice: null,
+      probableTotalValue: withTotal.length > 0 ? calculateMedian(withTotal.map((r) => r.totalValue!)) : null,
+      medianPrice: null,
+      minPrice: null,
+      maxPrice: null,
+      p25: null,
+      p75: null,
+      confidence: "BAIXA",
+      recordCount: records.length,
+      discardedOutliers: 0
+    };
+  }
+
+  const values = withUnitPrice.map((r) => r.homologatedUnitValue!);
+  const { clean, outliers } = detectOutliers(values);
+
+  const effectiveValues = clean.length >= 3 ? clean : values;
+  const sorted = [...effectiveValues].sort((a, b) => a - b);
+  const median = calculateMedian(sorted);
+  const p25 = calculatePercentile(sorted, 25);
+  const p75 = calculatePercentile(sorted, 75);
+  const min = sorted[0];
+  const max = sorted[sorted.length - 1];
+
+  let confidence: "ALTA" | "MEDIA" | "BAIXA";
+  if (records.length >= 15 && clean.length >= 8) {
+    confidence = "ALTA";
+  } else if (records.length >= 6 && clean.length >= 4) {
+    confidence = "MEDIA";
+  } else {
+    confidence = "BAIXA";
+  }
+
+  const quantity = typeof currentQuantity === "number" && currentQuantity > 0 ? currentQuantity : 1;
+  const probableTotalValue = median != null ? median * quantity : null;
+
+  return {
+    probableUnitPrice: median,
+    probableTotalValue,
+    medianPrice: median,
+    minPrice: min,
+    maxPrice: max,
+    p25,
+    p75,
+    confidence,
+    recordCount: records.length,
+    discardedOutliers: outliers.size
+  };
+}
+
+function calculateMedian(sorted: number[]) {
+  if (sorted.length === 0) return null;
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  return sorted[mid];
+}
+
+function calculatePercentile(sorted: number[], percentile: number) {
+  if (sorted.length === 0) return null;
+  if (sorted.length === 1) return sorted[0];
+  const index = (percentile / 100) * (sorted.length - 1);
+  const lower = Math.floor(index);
+  const upper = Math.ceil(index);
+  if (lower === upper) return sorted[lower];
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+}
+
+export function generatePriceIntelligenceSummary(
+  result: PriceIntelligenceResult,
+  searchTerms: PriceIntelligenceSearchTerms
+) {
+  if (result.confidence === "INSUFICIENTE" || result.recordCount < 3) {
+    return "Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.";
+  }
+
+  const unitPrice = result.probableUnitPrice;
+  const totalPrice = result.probableTotalValue;
+  const min = result.minPrice;
+  const max = result.maxPrice;
+
+  const formatBRL = (value: number | null) => {
+    if (value == null) return "N/D";
+    return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+  };
+
+  const confidenceLabel =
+    result.confidence === "ALTA" ? "solida" :
+    result.confidence === "MEDIA" ? "razoavel" : "limitada";
+
+  const supplierMention = result.bestSupplier
+    ? ` O fornecedor vencedor no registro mais semelhante foi ${result.bestSupplier}.`
+    : "";
+
+  if (unitPrice && min && max) {
+    return (
+      `Orcamento nao divulgado pelo orgao. Com base em ${result.recordCount} compras publicas semelhantes, ` +
+      `o preco provavel por unidade esta entre ${formatBRL(min)} e ${formatBRL(max)}. ` +
+      `A mediana historica e ${formatBRL(unitPrice)}. ` +
+      `Para disputar com seguranca, recomenda-se simular proposta abaixo de ${formatBRL(unitPrice)}, ` +
+      `desde que preserve margem. Confianca da estimativa: ${confidenceLabel}.` +
+      supplierMention
+    );
+  }
+
+  return (
+    `Orcamento nao divulgado pelo orgao. Com base em ${result.recordCount} compras publicas semelhantes, ` +
+    `o valor total provavel e ${formatBRL(totalPrice)}. ` +
+    `Confianca da estimativa: ${confidenceLabel}.` +
+    supplierMention
+  );
+}
+
+function dedupeAndMergeRecords(records: HistoricalPriceResult[]) {
+  const map = new Map<string, HistoricalPriceResult>();
+
+  for (const record of records) {
+    const key = record.pncpControlNumber ? `pncp:${record.pncpControlNumber}` : record.id ?? JSON.stringify(record);
+
+    const existing = map.get(key);
+    if (!existing || (record.similarityScore > (existing.similarityScore ?? 0))) {
+      map.set(key, { ...existing, ...record });
+    }
+  }
+
+  return [...map.values()];
+}
+
+function rankRecords(records: HistoricalPriceResult[], searchTerms: PriceIntelligenceSearchTerms) {
+  const now = new Date();
+  const twoYearsAgo = new Date(now);
+  twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
+  const threeYearsAgo = new Date(now);
+  threeYearsAgo.setFullYear(threeYearsAgo.getFullYear() - 3);
+
+  return records
+    .map((record) => {
+      let score = 0;
+
+      if (searchTerms.catmatCode && record.catmatCode === searchTerms.catmatCode) {
+        score += 40;
+      }
+      if (searchTerms.catserCode && record.catserCode === searchTerms.catserCode) {
+        score += 40;
+      }
+
+      if (searchTerms.agencyCnpj && record.agencyCnpj === searchTerms.agencyCnpj) {
+        score += 30;
+      }
+
+      if (searchTerms.uf && record.state === searchTerms.uf) {
+        score += 15;
+      }
+
+      if (searchTerms.modality && record.modality === searchTerms.modality) {
+        score += 10;
+      }
+
+      score += Math.round((record.similarityScore ?? 0) * 60);
+
+      if (record.homologationDate) {
+        const date = new Date(record.homologationDate);
+        if (date >= twoYearsAgo) {
+          score += 25;
+        } else if (date >= threeYearsAgo) {
+          score += 10;
+        } else {
+          score -= 10;
+        }
+      }
+
+      if (typeof record.homologatedUnitValue === "number" && record.homologatedUnitValue > 0) {
+        score += 20;
+      }
+
+      record.similarityScore = score;
+      return record;
+    })
+    .sort((a, b) => (b.similarityScore ?? 0) - (a.similarityScore ?? 0));
+}
+
+function buildPriceIntelligenceResult(
+  records: HistoricalPriceResult[],
+  opportunityQuantity?: number | null,
+  searchTerms?: PriceIntelligenceSearchTerms
+): PriceIntelligenceResult {
+  if (records.length === 0) {
+    return {
+      status: "not_informed",
+      opportunityEstimatedValue: null,
+      probableUnitPrice: null,
+      probableTotalValue: null,
+      confidence: "INSUFICIENTE",
+      recordCount: 0,
+      medianPrice: null,
+      minPrice: null,
+      maxPrice: null,
+      p25: null,
+      p75: null,
+      lastSimilarPurchase: null,
+      bestMatchingAgency: null,
+      bestSupplier: null,
+      records: [],
+      summary: "Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.",
+      discardedOutliers: 0
+    };
+  }
+
+  const ranked = searchTerms ? rankRecords(records, searchTerms) : records;
+  const budget = calculateProbableBudget(ranked, opportunityQuantity);
+
+  const best = ranked[0];
+  const lastSimilarPurchase = best ? {
+    date: best.homologationDate,
+    agency: best.agencyName,
+    price: best.homologatedUnitValue ?? best.totalValue,
+    supplier: best.supplierName
+  } : null;
+
+  const agencyCounts = new Map<string, number>();
+  for (const record of ranked) {
+    if (record.agencyName) {
+      agencyCounts.set(record.agencyName, (agencyCounts.get(record.agencyName) ?? 0) + 1);
+    }
+  }
+  let bestMatchingAgency: string | null = null;
+  let maxCount = 0;
+  for (const [agency, count] of agencyCounts) {
+    if (count > maxCount) {
+      maxCount = count;
+      bestMatchingAgency = agency;
+    }
+  }
+
+  const withSupplier = ranked.filter((r) => r.supplierName);
+  const bestSupplier = withSupplier.length > 0
+    ? withSupplier.sort((a, b) => (b.similarityScore ?? 0) - (a.similarityScore ?? 0))[0].supplierName
+    : null;
+
+  const result: PriceIntelligenceResult = {
+    status: "not_informed",
+    opportunityEstimatedValue: null,
+    probableUnitPrice: budget.probableUnitPrice,
+    probableTotalValue: budget.probableTotalValue,
+    confidence: budget.confidence,
+    recordCount: budget.recordCount,
+    medianPrice: budget.medianPrice,
+    minPrice: budget.minPrice,
+    maxPrice: budget.maxPrice,
+    p25: budget.p25,
+    p75: budget.p75,
+    lastSimilarPurchase,
+    bestMatchingAgency,
+    bestSupplier,
+    records: ranked,
+    summary: "",
+    discardedOutliers: budget.discardedOutliers
+  };
+
+  result.summary = generatePriceIntelligenceSummary(result, searchTerms ?? { keywords: [] });
+
+  return result;
+}
+
+async function persistHistoricalPriceRecords(records: HistoricalPriceResult[], signature: string) {
+  const chunkSize = 40;
+
+  for (let index = 0; index < records.length; index += chunkSize) {
+    const chunk = records.slice(index, index + chunkSize);
+
+    await prisma.$transaction(
+      chunk.map((record) => {
+        const key = record.pncpControlNumber ?? record.procurementId ?? record.id ?? `${signature}:${index}`;
+        return prisma.historicalPriceRecord.upsert({
+          where: { id: key.slice(0, 25) },
+          update: {
+            source: record.source as any,
+            sourceUrl: record.sourceUrl,
+            procurementId: record.procurementId,
+            pncpControlNumber: record.pncpControlNumber,
+            agencyName: record.agencyName,
+            agencyCnpj: record.agencyCnpj,
+            city: record.city,
+            state: record.state,
+            modality: record.modality,
+            object: record.object,
+            itemDescription: record.itemDescription,
+            normalizedItemDescription: normalizeItemDescription(record.itemDescription),
+            catmatCode: record.catmatCode,
+            catserCode: record.catserCode,
+            quantity: record.quantity,
+            unit: record.unit,
+            estimatedUnitValue: record.estimatedUnitValue,
+            homologatedUnitValue: record.homologatedUnitValue,
+            totalValue: record.totalValue,
+            supplierName: record.supplierName,
+            supplierCnpj: record.supplierCnpj,
+            resultDate: record.resultDate ? new Date(record.resultDate) : undefined,
+            homologationDate: record.homologationDate ? new Date(record.homologationDate) : undefined,
+            publicationDate: record.publicationDate ? new Date(record.publicationDate) : undefined,
+            similarityScore: record.similarityScore,
+            itemSignature: signature
+          },
+          create: {
+            id: key.slice(0, 25),
+            source: record.source as any,
+            sourceUrl: record.sourceUrl,
+            procurementId: record.procurementId,
+            pncpControlNumber: record.pncpControlNumber,
+            agencyName: record.agencyName,
+            agencyCnpj: record.agencyCnpj,
+            city: record.city,
+            state: record.state,
+            modality: record.modality,
+            object: record.object,
+            itemDescription: record.itemDescription,
+            normalizedItemDescription: normalizeItemDescription(record.itemDescription),
+            catmatCode: record.catmatCode,
+            catserCode: record.catserCode,
+            quantity: record.quantity,
+            unit: record.unit,
+            estimatedUnitValue: record.estimatedUnitValue,
+            homologatedUnitValue: record.homologatedUnitValue,
+            totalValue: record.totalValue,
+            supplierName: record.supplierName,
+            supplierCnpj: record.supplierCnpj,
+            resultDate: record.resultDate ? new Date(record.resultDate) : null,
+            homologationDate: record.homologationDate ? new Date(record.homologationDate) : null,
+            publicationDate: record.publicationDate ? new Date(record.publicationDate) : null,
+            similarityScore: record.similarityScore,
+            itemSignature: signature
+          }
+        });
+      })
+    );
+  }
+}
+
+function parseFloatLike(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    return value;
+  }
+  if (typeof value === "string") {
+    const parsed = Number(value.replace(/[^\d.,]/g, "").replace(",", "."));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  if (typeof value === "bigint") {
+    return Number(value);
+  }
+  return null;
+}
+
+function mapRecordToResult(record: any): HistoricalPriceResult {
+  return {
+    id: record.id,
+    source: record.source,
+    sourceUrl: record.sourceUrl,
+    procurementId: record.procurementId,
+    pncpControlNumber: record.pncpControlNumber,
+    agencyName: record.agencyName,
+    agencyCnpj: record.agencyCnpj,
+    city: record.city,
+    state: record.state,
+    modality: record.modality,
+    object: record.object,
+    itemDescription: record.itemDescription,
+    catmatCode: record.catmatCode,
+    catserCode: record.catserCode,
+    quantity: record.quantity ? Number(record.quantity) : null,
+    unit: record.unit,
+    estimatedUnitValue: record.estimatedUnitValue ? Number(record.estimatedUnitValue) : null,
+    homologatedUnitValue: record.homologatedUnitValue ? Number(record.homologatedUnitValue) : null,
+    totalValue: record.totalValue ? Number(record.totalValue) : null,
+    supplierName: record.supplierName,
+    supplierCnpj: record.supplierCnpj,
+    resultDate: record.resultDate ? new Date(record.resultDate).toISOString() : null,
+    homologationDate: record.homologationDate ? new Date(record.homologationDate).toISOString() : null,
+    publicationDate: record.publicationDate ? new Date(record.publicationDate).toISOString() : null,
+    similarityScore: record.similarityScore ? Number(record.similarityScore) : 0
+  };
+}
