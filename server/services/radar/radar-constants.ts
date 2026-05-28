@@ -1,0 +1,76 @@
+/**
+ * Shared constants for the radar opportunity service modules.
+ */
+
+// PNCP API fetch settings
+export const radarPageFetchSize = 50;
+export const radarRetryPageSize = 20;
+export const radarRequestTimeoutMs = 8_000;
+export const radarRateLimitRetryAttempts = 2;
+export const radarRateLimitBackoffMs = 1_500;
+export const radarRateLimitBackoffMaxMs = 6_000;
+export const radarRequestBatchSize = 3;
+
+// Search scope settings
+export const radarPagesPerScopeOpenDefault = 3;
+export const radarPagesPerScopeOpenFocused = 6;
+export const radarPagesPerScopeOpenWithKeyword = 8;
+export const radarPagesPerScopePublishedDefault = 2;
+export const radarPagesPerScopePublishedFocused = 4;
+export const radarPagesPerScopePublishedWithKeyword = 6;
+export const radarMaxUfScopesWithExpandedPages = 3;
+
+// In-memory cache settings
+export const radarSearchCacheTtlMs = 180_000;
+export const radarSearchCacheMaxEntries = 120;
+export const radarDetailCacheTtlMs = 1000 * 60 * 4;
+export const radarDetailCacheMaxEntries = 120;
+export const radarItemResultsCacheTtlMs = 1000 * 60 * 30;
+export const radarItemResultsCacheMaxEntries = 400;
+
+// Persistent (DB) cache settings
+export const radarPersistentCacheOpenTtlMs = 1000 * 60 * 20;
+export const radarPersistentCachePublishedTtlMs = 1000 * 60 * 60 * 24;
+export const radarPersistentCacheVersion = "v6";
+
+// Prefetch settings
+export const radarPrefetchCacheTtlMs = 1000 * 60 * 60 * 6;
+export const radarPrefetchCacheMaxEntries = 80;
+export const radarPrefetchMaxDocuments = 4;
+export const radarImportMaxDocumentsWhenPrefetched = 6;
+
+// Detail page settings
+export const radarDetailMaxItemResultsLookups = 6;
+export const radarDetailItemResultsBatchSize = 4;
+export const radarDetailItemsTimeoutMs = 3_500;
+export const radarDetailFilesTimeoutMs = 3_500;
+export const radarDetailItemResultsTimeoutMs = 2_000;
+
+// Index sync settings
+export const radarIndexSyncStateKey = "pncp-opportunities-open";
+export const radarIndexSyncPageSize = 50;
+export const radarIndexSyncMaxPagesDefault = 400;
+export const radarIndexSyncBatchSizeDefault = 4;
+export const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
+export const radarOpenLookaheadDaysDefault = 365;
+
+// Supplement / primary search settings
+export const radarPncpSearchSupplementEnabledDefault = true;
+export const radarPncpSearchSupplementMaxPagesDefault = 2;
+export const radarPncpSearchSupplementPageSizeDefault = 50;
+export const radarPncpSearchPrimaryMaxPages = 20;
+
+// Document download settings
+export const maxDocumentsToDownload = 20;
+export const maxExtractedFilesPerArchive = 40;
+export const maxRemoteDownloadBytes = 12 * 1024 * 1024;
+export const maxExtractedArchiveBytes = 18 * 1024 * 1024;
+export const maxExtractedFileBytes = 8 * 1024 * 1024;
+export const remoteDownloadTimeoutMs = 12_000;
+export const archiveExtractionTimeoutMs = 25_000;
+
+// Analysis processing
+export const radarAnalysisProcessingFreshWindowMs = 30 * 60 * 1000;
+
+// Default modality IDs
+export const defaultModalityIds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
