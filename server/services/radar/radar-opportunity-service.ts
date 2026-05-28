@@ -320,8 +320,18 @@ export async function searchRadarOpportunities(
 
   const hasIdUsuarioFilter =
     Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
+
+  const hasKeywordQuery = Boolean((input.query ?? "").trim());
+  const hasUnsupportedAdvancedFiltersForSearch =
+    advancedFilters.idUsuario != null || advancedFilters.codigoModoDisputa != null;
+  const bypassIndexForKeywordSearch =
+    hasKeywordQuery &&
+    somenteAbertas &&
+    !hasUnsupportedAdvancedFiltersForSearch &&
+    pncpSearchSupplementEnabled;
+
   const indexStatus = await getRadarIndexStatusCached();
-  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0) {
+  if (!bypassIndexForKeywordSearch && !hasIdUsuarioFilter && indexStatus.totalRows > 0) {
     const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
       selectedModalityIds
     });
