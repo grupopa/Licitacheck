@@ -1110,6 +1110,11 @@ model RadarOpportunityItem {
   requirementFlags      Json
   itemDataQuality       OpportunityItemDataQuality
   rawMetadata           Json
+  catmatCode            String?
+  catserCode            String?
+  catalogCodeSource     String?
+  catalogCodeConfidence String?
+  catalogCodeUpdatedAt  DateTime?
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   opportunity           RadarOpportunityIndex      @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
@@ -1117,6 +1122,8 @@ model RadarOpportunityItem {
   @@unique([opportunityId, source, sourceItemId])
   @@index([opportunityId, source])
   @@index([itemDataQuality])
+  @@index([catmatCode])
+  @@index([catserCode])
 }
 
 model RadarSyncState {

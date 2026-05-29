@@ -27,6 +27,7 @@ const MIGRATIONS_DIR = path.join(process.cwd(), "prisma", "manual-migrations");
 const PENDING = [
   "014_radar_index_meta.sql",
   "001_gin_trgm_radar_search.sql",
+  "015_radar_item_catalog_indexes.sql",
 ];
 
 async function main() {

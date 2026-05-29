@@ -10,6 +10,7 @@ import {
   Bell,
   Bookmark,
   Building2,
+  CalendarDays,
   ChevronDown,
   Clock,
   Download,
@@ -33,21 +34,13 @@ import { toast } from "sonner";
 import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
-import {
-  resolveRadarAnalysisPipelineStatus,
-  type RadarAnalysisPipelineStatus
-} from "@/lib/radar-analysis";
-import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { cn } from "@/lib/utils";
 import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import type {
-  OpportunityScoreFeedbackAction,
   OpportunityScoreUserProfile
 } from "@/src/lib/opportunities/scoring";
 import {
-  OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY,
-  buildOpportunityScoreUserProfile,
-  createOpportunityScoreFeedbackEvent
+  buildOpportunityScoreUserProfile
 } from "@/src/lib/opportunities/scoring";
 
 import type {
@@ -55,7 +48,6 @@ import type {
   AnalysisPipelineStatus,
   CatalogSuggestion,
   FilterMode,
-  ImportExperienceStage,
   PersistedRadarResponseCache,
   PersistedRadarSearchState,
   RadarBusinessProfile,
@@ -73,20 +65,17 @@ import type {
 import {
   defaultPreferences,
   defaultRadarState,
-  FAVORITES_STORAGE_KEY,
   PREFERENCES_STORAGE_KEY,
   RADAR_DEFAULT_DAYS_BACK,
   RADAR_SEARCH_PAGE_SIZE,
   radarModalityOptions,
   radarSortOptions,
-  REJECTED_STORAGE_KEY,
   SEARCH_RESPONSE_STORAGE_KEY,
   SEARCH_STATE_STORAGE_KEY,
   VIEW_MODE_MOBILE_STORAGE_KEY,
   VIEW_MODE_STORAGE_KEY,
 } from "./radar-types";
 import {
-  buildRadarOpportunityCardPresentation,
   createRadarSearchCacheKey,
   dedupeRadarOpportunities,
   formatCurrency,
@@ -101,8 +90,6 @@ import {
   formatPortalEnrichmentStatus,
   formatProcessingStage,
   formatRadarCardObject,
-  formatRadarEditalReference,
-  formatStartAnalysisError,
   getFilterModeLabel,
   isFreshRadarResponseCache,
   matchQuickPreset,
@@ -121,21 +108,17 @@ import {
   shouldPreserveApiRelevanceOrder,
   sortRadarItems,
   summarizeRadarAiFeedback,
-  getReferenceTimestamp,
 } from "./radar-utils";
 import { RadarSearchBar } from "./radar-search-bar";
 import { RadarLocationBanner } from "./radar-location-banner";
+import { RadarStatsBar, RadarCategoryBreakdown } from "./radar-stats-bar";
+import { RadarTimelineView } from "./radar-timeline-view";
+import { FilterSelect, RadarPaginationControls } from "./radar-filter-controls";
+import { useRadarFavorites } from "./use-radar-favorites";
+import { useRadarImport } from "./use-radar-import";
 
 type SavedProfile = { name: string; q: string; u: string; c: string; m: string; d: string; min: string; max: string; };
 const RADAR_PROFILES_KEY = "lc_radar_profiles";
-
-type AnalysisStartResponse = {
-  editalId: string;
-  analysisId: string | null;
-  status?: string;
-  pipelineStatus?: RadarAnalysisPipelineStatus;
-  message?: string;
-};
 
 function splitPreferenceTerms(values: Array<string | null | undefined>) {
   const seen = new Set<string>();
@@ -190,15 +173,15 @@ export function RadarOpportunitiesPanel() {
   const [page, setPage] = useState(1);
   const [filterMode, setFilterMode] = useState<FilterMode>("estado");
   const [sortBy, setSortBy] = useState<RadarSortOption>("relevance");
-  const [viewMode, setViewMode] = useState<RadarViewMode>(() => {
-    if (typeof window === "undefined") return "grid";
-    return window.innerWidth < 768 ? "list" : "grid";
-  });
+  const [viewMode, setViewMode] = useState<RadarViewMode>("grid");
   const [resultScope, setResultScope] = useState<RadarResultScope>("all");
   const [quickPreset, setQuickPreset] = useState<RadarQuickPreset>("all");
   const [response, setResponse] = useState<RadarSearchResponse>(defaultRadarState);
-  const [favorites, setFavorites] = useState<Record<string, RadarOpportunity>>({});
-  const [rejected, setRejected] = useState<Record<string, RadarOpportunity>>({});
+  const {
+    favorites, rejected, favoriteItems, rejectedItems,
+    setScoreProfile, recordScoreFeedback,
+    toggleFavorite, isFavorite, toggleRejected, isRejected, initFromStorage: initFavoritesFromStorage
+  } = useRadarFavorites();
   const [preferences, setPreferences] = useState<RadarPreferences>(defaultPreferences);
   const [businessProfile, setBusinessProfile] = useState<RadarBusinessProfile | null>(null);
   const [magicCnpj, setMagicCnpj] = useState("");
@@ -207,18 +190,13 @@ export function RadarOpportunitiesPanel() {
   const [error, setError] = useState<string | null>(null);
   const [aiSearchSummary, setAiSearchSummary] = useState<string | null>(null);
   const [aiSearchSignals, setAiSearchSignals] = useState<string[]>([]);
-  const [importError, setImportError] = useState<string | null>(null);
-  const [importingControls, setImportingControls] = useState<Record<string, true>>({});
 
-  const [analysisPipelineState, setAnalysisPipelineState] = useState<
-    Record<string, AnalysisPipelineState>
-  >({});
+  const {
+    importError, setImportError, importingControls,
+    analysisPipelineState, setAnalysisPipelineState,
+    importExperience, setImportExperience, handleImport
+  } = useRadarImport({ recordScoreFeedback });
 
-  const [importExperience, setImportExperience] = useState<{
-    control: string;
-    title: string;
-    stage: ImportExperienceStage;
-  } | null>(null);
   const [rotationOffset, setRotationOffset] = useState(() => Math.floor(Math.random() * 10_000));
   const [bootstrapSearchCompleted, setBootstrapSearchCompleted] = useState(false);
   const [restoredSearchState, setRestoredSearchState] = useState<PersistedRadarSearchState | null>(
@@ -235,6 +213,7 @@ export function RadarOpportunitiesPanel() {
   const [selectedCatalog, setSelectedCatalog] = useState<CatalogSuggestion | null>(null);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [filtersCollapsed, setFiltersCollapsed] = useState(false);
   const [refineQuery, setRefineQuery] = useState("");
   const [allFetchedItems, setAllFetchedItems] = useState<RadarOpportunity[]>([]);
@@ -249,21 +228,6 @@ export function RadarOpportunitiesPanel() {
   const [alertFrequency, setAlertFrequency] = useState<"IMMEDIATE" | "DAILY" | "WEEKLY">("DAILY");
   const [alertChannel, setAlertChannel] = useState<"EMAIL" | "WHATSAPP">("EMAIL");
   const [isSavingAlert, setIsSavingAlert] = useState(false);
-
-  const favoriteItems = useMemo(
-    () =>
-      Object.values(favorites).sort((left, right) =>
-        left.caseName.localeCompare(right.caseName, "pt-BR")
-      ),
-    [favorites]
-  );
-  const rejectedItems = useMemo(
-    () =>
-      Object.values(rejected).sort(
-        (left, right) => getReferenceTimestamp(right) - getReferenceTimestamp(left)
-      ),
-    [rejected]
-  );
 
   const isTop50Mode = filterMode === "top50";
   const responseItems = useMemo(() => dedupeRadarOpportunities(response.items), [response.items]);
@@ -281,6 +245,11 @@ export function RadarOpportunitiesPanel() {
   );
   const visibleItems =
     resultScope === "saved" ? savedItems : resultScope === "rejected" ? rejectedItems : allItems;
+  const categoryFilteredItems = selectedCategory
+    ? visibleItems.filter(
+        (item) => (item.objectCategory || item.modality || "Outros") === selectedCategory
+      )
+    : visibleItems;
   const quickScoreProfile = useMemo<OpportunityScoreUserProfile>(() => {
     const profileSegments = splitPreferenceTerms([
       businessProfile?.primaryCnaeDescription,
@@ -312,11 +281,12 @@ export function RadarOpportunitiesPanel() {
       canHandleRecurringContracts: true
     });
   }, [businessProfile, preferences]);
+  setScoreProfile(quickScoreProfile);
   const parsedMinValue = minValue.replace(/\D/g, "") ? Number(minValue.replace(/\D/g, "")) : null;
   const parsedMaxValue = maxValue.replace(/\D/g, "") ? Number(maxValue.replace(/\D/g, "")) : null;
   const sevenDaysFromNow = useMemo(() => Date.now() + 7 * 24 * 60 * 60 * 1000, []);
   const quickFilteredItems = useMemo(() => {
-    return visibleItems.filter((item) => {
+    return categoryFilteredItems.filter((item) => {
       if (!matchQuickPreset(item, quickPreset, quickScoreProfile)) return false;
       const v = item.estimatedValue;
       if (parsedMinValue !== null && (v === null || v < parsedMinValue)) return false;
@@ -328,7 +298,7 @@ export function RadarOpportunitiesPanel() {
       }
       return true;
     });
-  }, [quickPreset, quickScoreProfile, visibleItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
+  }, [quickPreset, quickScoreProfile, categoryFilteredItems, parsedMinValue, parsedMaxValue, closingSoonFilter, sevenDaysFromNow]);
   const allItemsTotal =
     filterMode === "favoritos" ? savedItems.length : isTop50Mode ? allItems.length : response.total;
   const visibleTotal =
@@ -411,7 +381,7 @@ export function RadarOpportunitiesPanel() {
   );
   const quickPresetCounts = useMemo(() => {
     const counts = {
-      all: visibleItems.length,
+      all: categoryFilteredItems.length,
       open: 0,
       critical: 0,
       high_value: 0,
@@ -422,7 +392,7 @@ export function RadarOpportunitiesPanel() {
       monitor_ai: 0,
       high_confidence_ai: 0
     };
-    for (const item of visibleItems) {
+    for (const item of categoryFilteredItems) {
       if (matchQuickPreset(item, "open")) counts.open++;
       if (matchQuickPreset(item, "critical")) counts.critical++;
       if (matchQuickPreset(item, "high_value")) counts.high_value++;
@@ -434,7 +404,7 @@ export function RadarOpportunitiesPanel() {
       if (matchQuickPreset(item, "high_confidence_ai", quickScoreProfile)) counts.high_confidence_ai++;
     }
     return counts;
-  }, [quickScoreProfile, visibleItems]);
+  }, [quickScoreProfile, categoryFilteredItems]);
   const canPaginateResults =
     resultScope === "all" &&
     filterMode !== "favoritos" &&
@@ -554,15 +524,7 @@ export function RadarOpportunitiesPanel() {
         setPreferences(normalizeRadarPreferences(parsed));
       }
 
-      const rawFavorites = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
-      if (rawFavorites) {
-        setFavorites(JSON.parse(rawFavorites) as Record<string, RadarOpportunity>);
-      }
-
-      const rawRejected = window.localStorage.getItem(REJECTED_STORAGE_KEY);
-      if (rawRejected) {
-        setRejected(JSON.parse(rawRejected) as Record<string, RadarOpportunity>);
-      }
+      initFavoritesFromStorage();
 
       const isMobileViewport = window.innerWidth < 768;
       const viewModeKey = isMobileViewport ? VIEW_MODE_MOBILE_STORAGE_KEY : VIEW_MODE_STORAGE_KEY;
@@ -810,53 +772,96 @@ export function RadarOpportunitiesPanel() {
     } catch { /* ignore */ }
   }
 
+  const debounceCatalogRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const abortCatalogRef = useRef<AbortController | null>(null);
+
   async function fetchCatalogSuggestions(term: string) {
     const trimmedTerm = term.trim();
     setCatalogTerm(term);
     setCatalogError(null);
 
+    if (debounceCatalogRef.current) clearTimeout(debounceCatalogRef.current);
+
     if (trimmedTerm.length < 2) {
       setCatalogSuggestions([]);
+      setIsLoadingCatalog(false);
       return;
     }
 
+    setCatalogSuggestions([]);
     setIsLoadingCatalog(true);
-    try {
-      const params = new URLSearchParams({ q: trimmedTerm, limit: "8" });
-      const result = await fetch(`/api/catalogo/search?${params.toString()}`, {
-        method: "GET",
-      });
 
-      if (!result.ok) {
-        const payload = (await result.json().catch(() => null)) as { error?: string } | null;
-        setCatalogError(payload?.error ?? "Não foi possível buscar CATMAT/CATSER.");
-        setCatalogSuggestions([]);
-        return;
+    debounceCatalogRef.current = setTimeout(async () => {
+      abortCatalogRef.current?.abort();
+      const controller = new AbortController();
+      abortCatalogRef.current = controller;
+
+      try {
+        const params = new URLSearchParams({ q: trimmedTerm, limit: "8" });
+        const result = await fetch(`/api/catalogo/search?${params.toString()}`, {
+          method: "GET",
+          signal: controller.signal,
+        });
+
+        if (!result.ok) {
+          const payload = (await result.json().catch(() => null)) as { error?: string } | null;
+          setCatalogError(payload?.error ?? "Não foi possível buscar CATMAT/CATSER.");
+          setCatalogSuggestions([]);
+          return;
+        }
+
+        const payload = (await result.json()) as { suggestions?: CatalogSuggestion[] };
+        setCatalogSuggestions(payload.suggestions ?? []);
+      } catch (err) {
+        if ((err as Error)?.name !== "AbortError") {
+          setCatalogError("Falha de comunicação com o catálogo.");
+          setCatalogSuggestions([]);
+        }
+      } finally {
+        setIsLoadingCatalog(false);
       }
-
-      const payload = (await result.json()) as { suggestions?: CatalogSuggestion[] };
-      setCatalogSuggestions(payload.suggestions ?? []);
-    } catch {
-      setCatalogError("Falha de comunicação com o catálogo.");
-      setCatalogSuggestions([]);
-    } finally {
-      setIsLoadingCatalog(false);
-    }
+    }, 300);
   }
 
   function selectCatalogSuggestion(suggestion: CatalogSuggestion) {
+    const nextMode: FilterMode =
+      filterMode === "favoritos" || filterMode === "preferencias" ? "estado" : filterMode;
+
+    if (debounceCatalogRef.current) {
+      clearTimeout(debounceCatalogRef.current);
+      debounceCatalogRef.current = null;
+    }
+    abortCatalogRef.current?.abort();
+
     setSelectedCatalog(suggestion);
     setCatalogTerm(`${suggestion.type} ${suggestion.code}`);
     setCatalogSuggestions([]);
+    setIsLoadingCatalog(false);
     setFiltersCollapsed(false);
+    setQuickPreset("all");
+    setResultScope("all");
+    if (nextMode !== filterMode) {
+      setFilterMode(nextMode);
+    }
     setPage(1);
+    fetchRadarData(1, {
+      filterMode: nextMode,
+      selectedCatalog: suggestion
+    });
   }
 
   function clearSelectedCatalog() {
+    if (debounceCatalogRef.current) {
+      clearTimeout(debounceCatalogRef.current);
+      debounceCatalogRef.current = null;
+    }
+    abortCatalogRef.current?.abort();
+
     setSelectedCatalog(null);
     setCatalogTerm("");
     setCatalogSuggestions([]);
     setCatalogError(null);
+    setIsLoadingCatalog(false);
   }
 
   function exportToCsv() {
@@ -1351,101 +1356,6 @@ export function RadarOpportunitiesPanel() {
     toast.success(`Perfil "${p.name}" aplicado.`);
   }
 
-  function updateFavorites(next: Record<string, RadarOpportunity>) {
-    setFavorites(next);
-
-    try {
-      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage failures
-    }
-  }
-
-  function updateRejected(next: Record<string, RadarOpportunity>) {
-    setRejected(next);
-
-    try {
-      window.localStorage.setItem(REJECTED_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore storage failures
-    }
-  }
-
-  function recordScoreFeedback(
-    item: RadarOpportunity,
-    action: OpportunityScoreFeedbackAction,
-    reason?: string | null
-  ) {
-    try {
-      const card = buildRadarOpportunityCardPresentation(item, quickScoreProfile);
-      const event = createOpportunityScoreFeedbackEvent({
-        opportunityId: item.numeroControlePncp,
-        action,
-        score: card.quickScore,
-        reason
-      });
-      const raw = window.localStorage.getItem(OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY);
-      const current = raw ? JSON.parse(raw) : [];
-      const next = Array.isArray(current) ? [...current, event].slice(-250) : [event];
-      window.localStorage.setItem(OPPORTUNITY_SCORE_FEEDBACK_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // feedback is advisory and must never block card actions
-    }
-  }
-
-  function toggleFavorite(item: RadarOpportunity) {
-    if (rejected[item.numeroControlePncp]) {
-      return;
-    }
-
-    const next = { ...favorites };
-    const wasFavorite = Boolean(next[item.numeroControlePncp]);
-
-    if (wasFavorite) {
-      delete next[item.numeroControlePncp];
-    } else {
-      next[item.numeroControlePncp] = item;
-    }
-
-    updateFavorites(next);
-    recordScoreFeedback(
-      item,
-      wasFavorite ? "REMOVED_INTERESTING" : "SAVED_AS_INTERESTING",
-      wasFavorite ? "Removido dos itens interessantes" : "Marcado como interessante"
-    );
-  }
-
-  function isFavorite(control: string) {
-    return Boolean(favorites[control]);
-  }
-
-  function toggleRejected(item: RadarOpportunity) {
-    const next = { ...rejected };
-    const wasRejected = Boolean(next[item.numeroControlePncp]);
-
-    if (wasRejected) {
-      delete next[item.numeroControlePncp];
-      updateRejected(next);
-      recordScoreFeedback(item, "REMOVED_OUT_OF_PROFILE", "Removida a marcação fora do perfil");
-      return;
-    }
-
-    next[item.numeroControlePncp] = item;
-    updateRejected(next);
-    recordScoreFeedback(item, "MARKED_OUT_OF_PROFILE", "Usuário marcou como fora do perfil");
-
-    if (favorites[item.numeroControlePncp]) {
-      const nextFavorites = { ...favorites };
-      delete nextFavorites[item.numeroControlePncp];
-      updateFavorites(nextFavorites);
-      recordScoreFeedback(item, "REMOVED_INTERESTING", "Saiu dos interessantes ao marcar fora do perfil");
-    }
-  }
-
-  function isRejected(control: string) {
-    return Boolean(rejected[control]);
-  }
-
   function handleSelectMode(mode: FilterMode) {
     setImportError(null);
     setError(null);
@@ -1608,102 +1518,6 @@ export function RadarOpportunitiesPanel() {
     });
   }
 
-  function showToast(message: string) {
-    toast.success(message);
-  }
-
-  function handleImport(item: RadarOpportunity, options?: { reanalyze?: boolean }) {
-    const control = item.numeroControlePncp;
-    if (importingControls[control]) {
-      return;
-    }
-
-    recordScoreFeedback(
-      item,
-      "ANALYZE_CLICKED",
-      options?.reanalyze ? "Reanálise solicitada pelo card" : "Análise completa solicitada pelo card"
-    );
-    setImportError(null);
-    setImportExperience({
-      control,
-      title: formatRadarEditalReference(item),
-      stage: "importing"
-    });
-    setImportingControls((current) => ({
-      ...current,
-      [control]: true
-    }));
-
-    (async () => {
-      try {
-        const result = await fetch("/api/analysis/start", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            editalId: control,
-            reanalyze: Boolean(options?.reanalyze)
-          })
-        });
-
-        if (!result.ok) {
-          const payload = (await result.json().catch(() => null)) as
-            | { error?: string; details?: unknown }
-            | null;
-          const message = formatStartAnalysisError(payload);
-          setImportError(message);
-          showToast(message);
-          setImportExperience((current) =>
-            current?.control === control ? { ...current, stage: "error" } : current
-          );
-          window.setTimeout(() => {
-            setImportExperience((current) => (current?.control === control ? null : current));
-          }, 1700);
-          return;
-        }
-
-        const payload = (await result.json()) as AnalysisStartResponse;
-        const pipelineStatus = resolveRadarAnalysisPipelineStatus(payload);
-        setAnalysisPipelineState((current) => ({
-          ...current,
-          [control]: {
-            status: pipelineStatus,
-            analysisId: payload.analysisId
-          }
-        }));
-        setImportExperience((current) =>
-          current?.control === control ? { ...current, stage: "success" } : current
-        );
-        showToast(payload.message ?? "Edital enviado para análise");
-        await pause(240);
-        window.setTimeout(() => {
-          setImportExperience((current) => (current?.control === control ? null : current));
-        }, 900);
-      } catch {
-        const message = "Falha de comunicação ao enviar edital para análise.";
-        setImportError(message);
-        showToast(message);
-        setImportExperience((current) =>
-          current?.control === control ? { ...current, stage: "error" } : current
-        );
-        window.setTimeout(() => {
-          setImportExperience((current) => (current?.control === control ? null : current));
-        }, 1700);
-      } finally {
-        setImportingControls((current) => {
-          if (!current[control]) {
-            return current;
-          }
-
-          const next = { ...current };
-          delete next[control];
-          return next;
-        });
-      }
-    })();
-  }
-
   const resultScopeTabs: Array<{
     key: RadarResultScope;
     label: string;
@@ -1781,7 +1595,7 @@ export function RadarOpportunitiesPanel() {
       monitor: 0
     };
 
-    for (const item of visibleItems) {
+    for (const item of categoryFilteredItems) {
       const status = resolveOpportunityCardStatus(item, quickScoreProfile);
 
       if (status.label === "Alta prioridade") {
@@ -1796,7 +1610,7 @@ export function RadarOpportunitiesPanel() {
     }
 
     return counts;
-  }, [quickScoreProfile, visibleItems]);
+  }, [quickScoreProfile, categoryFilteredItems]);
   const potentialCount = statusCounts.good + statusCounts.analyze;
   const dashboardTabs = [
     {
@@ -1870,18 +1684,18 @@ export function RadarOpportunitiesPanel() {
 
   return (
     <>
-      <div className="min-h-screen rounded-none bg-[#07111F] p-4 text-white shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
+      <div className="min-h-screen rounded-none bg-background p-4 text-foreground shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-white">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-foreground">
                 L
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
                   Radar de Oportunidades
                 </h1>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-muted-foreground">
                   Encontre licitacoes proximas, compativeis com seu segmento, produto ou servico.
                 </p>
               </div>
@@ -1890,13 +1704,13 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+                className="h-9 rounded-2xl border-white/15 bg-white/8 text-foreground hover:bg-white/14"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
-              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8]">
+              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-foreground hover:bg-[#1D4ED8]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
             </div>
@@ -1937,282 +1751,204 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-2xl border-white/15 bg-white/8 text-white hover:bg-white/14"
+                className="h-9 rounded-2xl border-white/15 bg-white/8 text-foreground hover:bg-white/14"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
-              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8]">
+              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-foreground hover:bg-[#1D4ED8]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
             </div>
           </div>
         </header>
 
-        <section className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06]">
-          {/* ── Barra colapsada ─────────────────────────────────────────── */}
-          {filtersCollapsed && (() => {
-            const chips: Array<{ label: string; onRemove: () => void }> = [];
-            if (query.trim()) chips.push({ label: `"${query.trim()}"`, onRemove: () => { setQuery(""); fetchRadarData(1, { query: "" }); } });
-            if (uf) chips.push({ label: `UF: ${uf}`, onRemove: () => { setUf(""); setFilterMode("estado"); fetchRadarData(1, { uf: "", filterMode: "estado" }); } });
-            if (city) chips.push({ label: `Cidade: ${city}`, onRemove: () => { setCity(""); setFilterMode("estado"); fetchRadarData(1, { city: "", filterMode: "estado" }); } });
-            if (modality) chips.push({ label: modality, onRemove: () => { setModality(""); setFilterMode("estado"); fetchRadarData(1, { modality: "", filterMode: "estado" }); } });
-            if (daysBack !== String(RADAR_DEFAULT_DAYS_BACK)) chips.push({ label: `${daysBack} dias`, onRemove: () => setDaysBack(String(RADAR_DEFAULT_DAYS_BACK)) });
-            if (minValue.replace(/\D/g, "")) chips.push({ label: `≥ R$ ${minValue}`, onRemove: () => setMinValue("") });
-            if (maxValue.replace(/\D/g, "")) chips.push({ label: `≤ R$ ${maxValue}`, onRemove: () => setMaxValue("") });
-            if (closingSoonFilter) chips.push({ label: "Encerra em 7 dias", onRemove: () => setClosingSoonFilter(false) });
-            if (selectedCatalog) chips.push({ label: `${selectedCatalog.type}: ${selectedCatalog.code}`, onRemove: clearSelectedCatalog });
-            return (
-              <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-                <button
-                  type="button"
-                  onClick={() => setFiltersCollapsed(false)}
-                  className="flex shrink-0 items-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/12 hover:text-white"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
-                  Filtros
-                  <ChevronDown className="h-3 w-3" />
-                </button>
-                {chips.length === 0 && (
-                  <span className="text-xs text-slate-500">Sem filtros ativos</span>
-                )}
-                {chips.map((chip) => (
-                  <button
-                    key={chip.label}
-                    type="button"
-                    onClick={chip.onRemove}
-                    className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-medium text-slate-200 transition hover:border-white/30 hover:bg-white/15"
-                  >
-                    {chip.label}
-                    <X className="h-3 w-3 text-slate-400" />
-                  </button>
-                ))}
-                {allFetchedItems.length > 0 && (
-                  <div className="relative ml-auto min-w-48 max-w-xs flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-                    <Input
-                      className="h-8 rounded-2xl border-white/10 bg-slate-950/40 pl-8 pr-24 text-sm text-white placeholder:text-slate-600"
-                      placeholder="Refinar…"
-                      value={refineQuery}
-                      onChange={(e) => setRefineQuery(e.target.value)}
-                    />
-                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-600">
-                      {bgFetchProgress ? `${bgFetchProgress.loaded}/${bgFetchProgress.total}` : `${allFetchedItems.length}`}
-                    </span>
-                    {refineQuery && (
-                      <button type="button" onClick={() => setRefineQuery("")} className="absolute right-16 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white">
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+        <RadarStatsBar
+          response={response}
+          visibleItems={categoryFilteredItems}
+          className="mt-5"
+        />
 
-          {/* ── Painel expandido ─────────────────────────────────────────── */}
-          {!filtersCollapsed && <div className="p-4">
-          <div className="flex flex-wrap items-end gap-3">
-            <FilterSelect
-              label="Modalidade"
-              value={modality}
-              onChange={(value) => {
-                setFilterMode("modalidade");
-                setModality(value);
-              }}
-              options={[{ value: "", label: "Todas" }, ...radarModalityOptions.map((option) => ({ value: option, label: option }))]}
-            />
-            <FilterSelect
-              label="Localização"
-              value={uf}
-              onChange={(value) => {
-                setFilterMode(city ? "cidade" : "estado");
-                setUf(value);
-              }}
-              options={[{ value: "", label: "Todos" }, ...states.map((state) => ({ value: state.uf, label: state.uf }))]}
-            />
-            <div className="min-w-40 flex-1">
-              <label className="text-xs font-medium text-slate-400">Cidade</label>
-              <Input
-                className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
-                placeholder="Todas"
-                value={city}
-                onChange={(event) => {
-                  setFilterMode("cidade");
-                  setCity(event.target.value);
+        <RadarCategoryBreakdown
+          items={visibleItems}
+          selectedCategory={selectedCategory}
+          className="mt-4"
+          onSelectCategory={(categoryName) => {
+            setSelectedCategory((prev) => (prev === categoryName ? null : categoryName));
+          }}
+        />
+
+        {showAdvancedControls && (
+          <div className="mt-5 rounded-3xl border border-white/10 bg-white/[0.06] p-4">
+            <div className="flex flex-wrap items-end gap-3">
+              <FilterSelect
+                label="Modalidade"
+                value={modality}
+                onChange={(value) => {
+                  setFilterMode("modalidade");
+                  setModality(value);
                 }}
+                options={[{ value: "", label: "Todas" }, ...radarModalityOptions.map((option) => ({ value: option, label: option }))]}
               />
-            </div>
-            <div className="flex gap-2">
-              <div className="min-w-28">
-                <label className="text-xs font-medium text-slate-400">Valor mín. (R$)</label>
+              <FilterSelect
+                label="Localização"
+                value={uf}
+                onChange={(value) => {
+                  setFilterMode(city ? "cidade" : "estado");
+                  setUf(value);
+                }}
+                options={[{ value: "", label: "Todos" }, ...states.map((state) => ({ value: state.uf, label: state.uf }))]}
+              />
+              <div className="min-w-40 flex-1">
+                <label className="text-xs font-medium text-muted-foreground">Cidade</label>
                 <Input
-                  className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
-                  placeholder="Ex: 10000"
-                  value={minValue}
-                  onChange={(e) => setMinValue(e.target.value)}
+                  className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-foreground placeholder:text-muted-foreground"
+                  placeholder="Todas"
+                  value={city}
+                  onChange={(event) => {
+                    setFilterMode("cidade");
+                    setCity(event.target.value);
+                  }}
                 />
               </div>
-              <div className="min-w-28">
-                <label className="text-xs font-medium text-slate-400">Valor máx. (R$)</label>
-                <Input
-                  className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-white placeholder:text-slate-500"
-                  placeholder="Ex: 500000"
-                  value={maxValue}
-                  onChange={(e) => setMaxValue(e.target.value)}
-                />
+              <div className="flex gap-2">
+                <div className="min-w-28">
+                  <label className="text-xs font-medium text-muted-foreground">Valor mín. (R$)</label>
+                  <Input
+                    className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-foreground placeholder:text-muted-foreground"
+                    placeholder="Ex: 10000"
+                    value={minValue}
+                    onChange={(e) => setMinValue(e.target.value)}
+                  />
+                </div>
+                <div className="min-w-28">
+                  <label className="text-xs font-medium text-muted-foreground">Valor máx. (R$)</label>
+                  <Input
+                    className="mt-1 h-10 rounded-2xl border-white/10 bg-slate-950/40 text-foreground placeholder:text-muted-foreground"
+                    placeholder="Ex: 500000"
+                    value={maxValue}
+                    onChange={(e) => setMaxValue(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Período</p>
+                <div className="flex gap-1.5">
+                  {(["7", "15", "30", "60", "90"] as const).map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setDaysBack(d)}
+                      className={cn(
+                        "h-10 rounded-2xl border px-3 text-xs font-medium transition",
+                        daysBack === d
+                          ? "border-[#3B82F6]/50 bg-[#2563EB]/20 text-blue-300"
+                          : "border-white/10 bg-slate-950/40 text-muted-foreground hover:border-white/20 hover:text-foreground"
+                      )}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
-            <div>
-              <p className="mb-2 text-xs font-medium text-slate-400">Período</p>
-              <div className="flex gap-1.5">
-                {(["7", "15", "30", "60", "90"] as const).map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => setDaysBack(d)}
-                    className={cn(
-                      "h-10 rounded-2xl border px-3 text-xs font-medium transition",
-                      daysBack === d
-                        ? "border-[#3B82F6]/50 bg-[#2563EB]/20 text-blue-300"
-                        : "border-white/10 bg-slate-950/40 text-slate-400 hover:border-white/20 hover:text-white"
-                    )}
-                  >
-                    {d}d
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-          {showAdvancedControls ? (
+
             <RadarAdvancedFilters
               sortBy={sortBy}
               quickPreset={quickPreset}
               onSortByChange={setSortBy}
               onQuickPresetChange={setQuickPreset}
             />
-          ) : null}
 
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setClosingSoonFilter((v) => !v)}
+                className={cn(
+                  "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                  closingSoonFilter
+                    ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
+                    : "border-white/15 bg-white/[0.06] text-muted-foreground hover:bg-white/12 hover:text-foreground"
+                )}
+              >
+                <Clock className="h-3 w-3" />
+                Encerra em 7 dias
+              </button>
+            </div>
 
-
-          {/* Quick toggles row */}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setClosingSoonFilter((v) => !v)}
-              className={cn(
-                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                closingSoonFilter
-                  ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
-                  : "border-white/15 bg-white/[0.06] text-slate-300 hover:bg-white/12 hover:text-white"
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
+                {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
+                Buscar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="rounded-2xl text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                onClick={clearRadarFilters}
+              >
+                Limpar filtros
+              </Button>
+              <button
+                type="button"
+                onClick={() => setShowProfileSave((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+                Salvar perfil
+              </button>
+              {savedProfiles.length > 0 && (
+                <select
+                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  value=""
+                  onChange={(e) => {
+                    const p = savedProfiles.find((x) => x.name === e.target.value);
+                    if (p) applyProfile(p);
+                  }}
+                >
+                  <option value="">Perfis ({savedProfiles.length})</option>
+                  {savedProfiles.map((p) => (
+                    <option key={p.name} value={p.name}>{p.name}</option>
+                  ))}
+                </select>
               )}
-            >
-              <Clock className="h-3 w-3" />
-              Encerra em 7 dias
-            </button>
-          </div>
-
-
-          {/* Campo refinar — filtra em todos os resultados pré-carregados */}
-          {allFetchedItems.length > 0 && (
-            <div className="mt-3 relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
-              <Input
-                className="h-9 rounded-2xl border-white/10 bg-slate-950/40 pl-8 pr-32 text-sm text-white placeholder:text-slate-600"
-                placeholder="Refinar resultados…"
-                value={refineQuery}
-                onChange={(e) => setRefineQuery(e.target.value)}
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-600">
-                {bgFetchProgress
-                  ? `carregando ${bgFetchProgress.loaded}/${bgFetchProgress.total}…`
-                  : `${allFetchedItems.length} itens`}
-              </span>
-              {refineQuery && (
+            </div>
+            {showProfileSave && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && profileName.trim()) saveCurrentProfile(profileName.trim());
+                    if (e.key === "Escape") { setShowProfileSave(false); setProfileName(""); }
+                  }}
+                  placeholder="Nome do perfil (ex: Papel SP 30 dias)"
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                  className="h-8 min-w-[200px] flex-1 rounded-2xl border border-white/20 bg-[#0B1220] px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-[#3B82F6]/60"
+                />
                 <button
                   type="button"
-                  onClick={() => setRefineQuery("")}
-                  className="absolute right-20 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white"
+                  disabled={!profileName.trim()}
+                  onClick={() => { if (profileName.trim()) saveCurrentProfile(profileName.trim()); }}
+                  className="rounded-2xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-foreground transition hover:bg-[#1D4ED8] disabled:opacity-40"
                 >
-                  <X className="h-3.5 w-3.5" />
+                  Salvar
                 </button>
-              )}
-            </div>
-          )}
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" className="rounded-2xl" onClick={submitRadarSearch} disabled={isPending}>
-              {isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
-              Buscar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="rounded-2xl text-slate-300 hover:bg-white/10 hover:text-white"
-              onClick={clearRadarFilters}
-            >
-              Limpar filtros
-            </Button>
-            <button
-              type="button"
-              onClick={() => setShowProfileSave((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
-            >
-              <Bookmark className="h-3.5 w-3.5" />
-              Salvar perfil
-            </button>
-            {savedProfiles.length > 0 && (
-              <select
-                className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-white outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
-                value=""
-                onChange={(e) => {
-                  const p = savedProfiles.find((x) => x.name === e.target.value);
-                  if (p) applyProfile(p);
-                }}
-              >
-                <option value="">Perfis ({savedProfiles.length})</option>
-                {savedProfiles.map((p) => (
-                  <option key={p.name} value={p.name}>{p.name}</option>
-                ))}
-              </select>
+                <button
+                  type="button"
+                  onClick={() => { setShowProfileSave(false); setProfileName(""); }}
+                  className="rounded-2xl border border-white/15 px-3 py-1.5 text-xs text-muted-foreground transition hover:text-foreground"
+                >
+                  Cancelar
+                </button>
+              </div>
             )}
           </div>
-          {showProfileSave && (
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              <input
-                type="text"
-                value={profileName}
-                onChange={(e) => setProfileName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && profileName.trim()) saveCurrentProfile(profileName.trim());
-                  if (e.key === "Escape") { setShowProfileSave(false); setProfileName(""); }
-                }}
-                placeholder="Nome do perfil (ex: Papel SP 30 dias)"
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-                className="h-8 min-w-[200px] flex-1 rounded-2xl border border-white/20 bg-[#0B1220] px-3 text-sm text-white placeholder:text-slate-500 outline-none focus:border-[#3B82F6]/60"
-              />
-              <button
-                type="button"
-                disabled={!profileName.trim()}
-                onClick={() => { if (profileName.trim()) saveCurrentProfile(profileName.trim()); }}
-                className="rounded-2xl bg-[#2563EB] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1D4ED8] disabled:opacity-40"
-              >
-                Salvar
-              </button>
-              <button
-                type="button"
-                onClick={() => { setShowProfileSave(false); setProfileName(""); }}
-                className="rounded-2xl border border-white/15 px-3 py-1.5 text-xs text-slate-400 transition hover:text-white"
-              >
-                Cancelar
-              </button>
-            </div>
-          )}
-          </div>}
-        </section>
+        )}
 
         <section className="mt-5">
           <div className="min-w-0">
@@ -2221,12 +1957,12 @@ export function RadarOpportunitiesPanel() {
               className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 lg:flex-row lg:items-center lg:justify-between"
             >
               <div className="min-w-0">
-                <p className="px-1 text-sm font-semibold text-white">
+                <p className="px-1 text-sm font-semibold text-foreground">
                   {renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades
-                  {potentialCount > 0 ? <span className="font-normal text-slate-400"> · {potentialCount} com potencial</span> : null}
-                  {query.trim() ? <span className="font-normal text-slate-400"> · <span className="text-blue-300">&quot;{query.trim()}&quot;</span></span> : null}
-                  {uf ? <span className="font-normal text-slate-400"> · {uf}</span> : null}
-                  {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-slate-400"> · {daysBack} dias</span> : null}
+                  {potentialCount > 0 ? <span className="font-normal text-muted-foreground"> · {potentialCount} com potencial</span> : null}
+                  {query.trim() ? <span className="font-normal text-muted-foreground"> · <span className="text-blue-300">&quot;{query.trim()}&quot;</span></span> : null}
+                  {uf ? <span className="font-normal text-muted-foreground"> · {uf}</span> : null}
+                  {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-muted-foreground"> · {daysBack} dias</span> : null}
                 </p>
                 <div className="mt-2 flex gap-2 overflow-x-auto">
                 {dashboardTabs.map((tab) => (
@@ -2236,10 +1972,10 @@ export function RadarOpportunitiesPanel() {
                     onClick={tab.onClick}
                     className={cn(
                       "whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium transition",
-                      tab.active ? "bg-[#2563EB] text-white shadow-[0_10px_30px_-18px_rgba(37,99,235,0.9)]" : "text-slate-300 hover:bg-white/10 hover:text-white"
+                      tab.active ? "bg-[#2563EB] text-foreground shadow-[0_10px_30px_-18px_rgba(37,99,235,0.9)]" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
                     )}
                   >
-                    {tab.label} <span className={cn("ml-1", tab.active ? "text-blue-100" : "text-slate-500")}>({tab.countLabel})</span>
+                    {tab.label} <span className={cn("ml-1", tab.active ? "text-blue-100" : "text-muted-foreground")}>({tab.countLabel})</span>
                   </button>
                 ))}
                 </div>
@@ -2248,7 +1984,7 @@ export function RadarOpportunitiesPanel() {
                 {/* Sort — always visible */}
                 <select
                   aria-label="Ordenar resultados"
-                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-white outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
                   value={sortBy}
                   onChange={(e) => { setSortBy(e.target.value as RadarSortOption); syncToUrl({ sortBy: e.target.value as RadarSortOption }); }}
                 >
@@ -2264,7 +2000,7 @@ export function RadarOpportunitiesPanel() {
                   type="button"
                   aria-label="Copiar URL com filtros ativos"
                   title="Compartilhar busca"
-                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
                   onClick={() => {
                     navigator.clipboard.writeText(window.location.href)
                       .then(() => toast.success("Link copiado! Compartilhe com sua equipe."))
@@ -2279,7 +2015,7 @@ export function RadarOpportunitiesPanel() {
                     type="button"
                     aria-label="Exportar resultados em CSV"
                     title="Exportar CSV"
-                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                    className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
                     onClick={exportToCsv}
                   >
                     <Download className="h-4 w-4" />
@@ -2290,7 +2026,7 @@ export function RadarOpportunitiesPanel() {
                   type="button"
                   aria-label="Criar alerta desta busca"
                   title="Criar alerta"
-                  className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2.5 text-xs font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                  className="flex h-8 items-center gap-1.5 rounded-xl border border-white/10 px-2.5 text-xs font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
                   onClick={() => setShowAlertModal(true)}
                 >
                   <Bell className="h-3.5 w-3.5" />
@@ -2307,7 +2043,7 @@ export function RadarOpportunitiesPanel() {
                 <button
                   type="button"
                   aria-label="Ver em grade"
-                  className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-slate-950" : "text-slate-300 hover:bg-white/10")}
+                  className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
                   onClick={() => { handleChangeViewMode("grid"); syncToUrl({ viewMode: "grid" }); }}
                 >
                   <LayoutGrid className="h-4 w-4" />
@@ -2315,10 +2051,18 @@ export function RadarOpportunitiesPanel() {
                 <button
                   type="button"
                   aria-label="Ver em lista"
-                  className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-slate-950" : "text-slate-300 hover:bg-white/10")}
+                  className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
                   onClick={() => { handleChangeViewMode("list"); syncToUrl({ viewMode: "list" }); }}
                 >
                   <Rows3 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Ver em linha do tempo"
+                  className={cn("rounded-xl p-2 transition", viewMode === "timeline" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                  onClick={() => { handleChangeViewMode("timeline"); syncToUrl({ viewMode: "timeline" }); }}
+                >
+                  <CalendarDays className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -2332,28 +2076,32 @@ export function RadarOpportunitiesPanel() {
             ) : renderItems.length === 0 ? (
               <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-10 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-                  <Search className="h-5 w-5 text-slate-300" />
+                  <Search className="h-5 w-5 text-muted-foreground" />
                 </div>
-                <h2 className="mt-4 text-xl font-semibold text-white">
+                <h2 className="mt-4 text-xl font-semibold text-foreground">
                   {refineQuery.trim()
                     ? `Nenhum resultado para "${refineQuery.trim()}"`
                     : query.trim()
-                      ? `Nenhum resultado para "${query.trim()}"`
+                      ? selectedCatalog
+                        ? `Nenhuma oportunidade encontrada com ${selectedCatalog.type} ${selectedCatalog.code}`
+                        : `Nenhum resultado para "${query.trim()}"`
                       : "Nenhuma oportunidade encontrada"}
                 </h2>
-                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-400">
+                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
                   {refineQuery.trim()
                     ? `Nenhum dos ${allFetchedItems.length} resultados carregados contém este termo.`
-                    : query.trim()
-                      ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
-                      : uf || modality
-                        ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
-                        : "Amplie o período ou tente outra palavra-chave."}
+                    : selectedCatalog
+                      ? `O código ${selectedCatalog.type} ${selectedCatalog.code} ("${selectedCatalog.description.slice(0, 80)}") não foi encontrado em nenhuma licitação ativa no período. Tente ampliar o período ou verificar se o código está correto.`
+                      : query.trim()
+                        ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                        : uf || modality
+                          ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                          : "Amplie o período ou tente outra palavra-chave."}
                 </p>
                 {refineQuery.trim() ? (
                   <button
                     type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
                     onClick={() => setRefineQuery("")}
                   >
                     Limpar refinamento
@@ -2361,13 +2109,15 @@ export function RadarOpportunitiesPanel() {
                 ) : (
                   <button
                     type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
                     onClick={clearRadarFilters}
                   >
                     Limpar todos os filtros
                   </button>
                 )}
               </div>
+            ) : viewMode === "timeline" ? (
+              <RadarTimelineView items={renderItems} searchQuery={query} />
             ) : (
               <>
                 <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
@@ -2420,15 +2170,15 @@ export function RadarOpportunitiesPanel() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white">Criar alerta desta busca</h2>
-              <button type="button" onClick={() => setShowAlertModal(false)} className="rounded-xl p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white">
+              <h2 className="text-lg font-bold text-foreground">Criar alerta desta busca</h2>
+              <button type="button" onClick={() => setShowAlertModal(false)} className="rounded-xl p-1.5 text-muted-foreground transition hover:bg-white/10 hover:text-foreground">
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Filtros ativos</p>
-              <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-slate-300">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Filtros ativos</p>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
                 {query.trim() && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Busca: {query.trim()}</span>}
                 {uf && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">UF: {uf}</span>}
                 {city && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">Cidade: {city}</span>}
@@ -2437,16 +2187,16 @@ export function RadarOpportunitiesPanel() {
                 {minValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&ge; R$ {minValue}</span>}
                 {maxValue.replace(/\D/g, "") && <span className="rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5">&le; R$ {maxValue}</span>}
                 {!query.trim() && !uf && !city && !modality && minValue.replace(/\D/g, "") === "" && maxValue.replace(/\D/g, "") === "" && (
-                  <span className="text-slate-500">Nenhum filtro específico (busca geral)</span>
+                  <span className="text-muted-foreground">Nenhum filtro específico (busca geral)</span>
                 )}
               </div>
             </div>
 
             <div className="mt-4 space-y-3">
               <div>
-                <label className="text-xs font-medium text-slate-400">Frequência</label>
+                <label className="text-xs font-medium text-muted-foreground">Frequência</label>
                 <select
-                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
                   value={alertFrequency}
                   onChange={(e) => setAlertFrequency(e.target.value as "IMMEDIATE" | "DAILY" | "WEEKLY")}
                 >
@@ -2456,9 +2206,9 @@ export function RadarOpportunitiesPanel() {
                 </select>
               </div>
               <div>
-                <label className="text-xs font-medium text-slate-400">Canal de notificação</label>
+                <label className="text-xs font-medium text-muted-foreground">Canal de notificação</label>
                 <select
-                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
                   value={alertChannel}
                   onChange={(e) => setAlertChannel(e.target.value as "EMAIL" | "WHATSAPP")}
                 >
@@ -2471,7 +2221,7 @@ export function RadarOpportunitiesPanel() {
             <div className="mt-5 flex gap-2">
               <Button
                 type="button"
-                className="flex-1 h-10 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                className="flex-1 h-10 rounded-2xl bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]"
                 disabled={isSavingAlert}
                 onClick={saveSearchAlert}
               >
@@ -2481,7 +2231,7 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-slate-300 hover:bg-white/10"
+                className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10"
                 onClick={() => setShowAlertModal(false)}
               >
                 Cancelar
@@ -2514,105 +2264,3 @@ export const opportunityCardRenderStyle: CSSProperties = {
   contentVisibility: "auto",
   containIntrinsicSize: "280px",
 };
-
-export function FilterSelect({
-  label,
-  value,
-  onChange,
-  options,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: Array<{ value: string; label: string }>;
-}) {
-  return (
-    <label className="min-w-36 flex-1 text-xs font-medium text-slate-400">
-      {label}
-      <select
-        className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-white outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map((option) => (
-          <option key={`${label}-${option.value}`} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function getVisiblePaginationPages(totalPages: number, currentPage: number) {
-  const pages = new Set([1, totalPages]);
-  for (let p = currentPage - 2; p <= currentPage + 2; p += 1) {
-    if (p >= 1 && p <= totalPages) pages.add(p);
-  }
-  return Array.from(pages).sort((a, b) => a - b);
-}
-
-export function RadarPaginationControls({
-  currentPage,
-  totalPages,
-  isPending,
-  onPageChange,
-  showPageNumbers = false,
-  className,
-}: {
-  currentPage: number;
-  totalPages: number;
-  isPending: boolean;
-  onPageChange: (page: number) => void;
-  showPageNumbers?: boolean;
-  className?: string;
-}) {
-  const pageNumbers = showPageNumbers ? getVisiblePaginationPages(totalPages, currentPage) : [];
-
-  return (
-    <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
-      <div className="inline-flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1 text-slate-200">
-        <Button
-          type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-          disabled={currentPage <= 1 || isPending}
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-        >
-          Anterior
-        </Button>
-        <span className="px-2 text-xs font-semibold text-slate-300">
-          Página {currentPage} de {totalPages}
-        </span>
-        <Button
-          type="button" variant="ghost" size="sm"
-          className="h-8 rounded-xl px-3 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
-          disabled={currentPage >= totalPages || isPending}
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-        >
-          Próxima
-        </Button>
-      </div>
-      {showPageNumbers ? (
-        <div className="flex max-w-full gap-1 overflow-x-auto rounded-2xl border border-white/10 bg-slate-950/25 p-1">
-          {pageNumbers.map((pageNumber) => (
-            <Button
-              key={pageNumber} type="button"
-              variant={currentPage === pageNumber ? "default" : "ghost"}
-              size="sm"
-              className={cn(
-                "h-8 min-w-8 rounded-xl px-2 text-xs",
-                currentPage === pageNumber
-                  ? "bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-                  : "text-slate-300 hover:bg-white/10 hover:text-white"
-              )}
-              disabled={isPending}
-              onClick={() => onPageChange(pageNumber)}
-            >
-              {pageNumber}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}

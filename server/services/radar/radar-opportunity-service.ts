@@ -951,7 +951,7 @@ function buildScopeToken(values: string[], normalizer: (value: string) => string
   return normalized.join(",");
 }
 
-function resolveModalityIdsForRadarSearch(input: RadarSearchInput) {
+function resolveModalityIdsForRadarSearch(input: Pick<RadarSearchInput, "modality" | "modalities">) {
   const selectedModalities = [
     ...(input.modalities ?? []),
     ...(input.modality ? [input.modality] : [])
@@ -983,6 +983,19 @@ function resolveModalityIdsForRadarSearch(input: RadarSearchInput) {
   }
 
   return [...resolved].sort((left, right) => left - right);
+}
+
+export function resolveModalityIdsFromText(text: string | null | undefined): number[] {
+  if (!text?.trim()) {
+    return [];
+  }
+  const normalized = normalizeLooseText(text);
+  for (const matcher of pncpModalityMatchers) {
+    if (matcher.tokens.some((token) => normalized.includes(token))) {
+      return [...matcher.modalityIds];
+    }
+  }
+  return [];
 }
 
 function resolveRadarOnlyOpenFlag(input: RadarSearchInput) {
@@ -1276,6 +1289,193 @@ function mapPncpIntegratedSearchItemToRadarSearchItem(
       nomeUnidade: sanitizeShortText(item.unidade_nome ?? null, 240) ?? undefined
     }
   };
+}
+
+/**
+ * Searches RadarOpportunityItem for exact CATMAT/CATSER code matches
+ * and returns the opportunity control numbers that contain matching items.
+ * Used as a primary search path when the user selects a catalog code.
+ */
+export async function searchRadarItemsByCatalogCode(params: {
+  catalogCode: string;
+  catalogType: "CATMAT" | "CATSER";
+  somenteAbertas: boolean;
+  selectedUfs: string[];
+  selectedModalityIds: number[];
+  daysBack: number;
+  limit: number;
+}): Promise<string[]> {
+  const codeField = params.catalogType === "CATMAT" ? "catmatCode" : "catserCode";
+  const now = new Date();
+  const daysBackStart = new Date(now);
+  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
+
+  try {
+    const matches = await prisma.radarOpportunityItem.findMany({
+      where: {
+        [codeField]: params.catalogCode,
+        opportunity: {
+          ...(params.somenteAbertas
+            ? {
+                OR: [
+                  { dataEncerramentoProposta: { gte: now } },
+                  {
+                    AND: [
+                      { dataEncerramentoProposta: null },
+                      { dataAberturaProposta: { gte: now } }
+                    ]
+                  },
+                  {
+                    AND: [
+                      { dataEncerramentoProposta: null },
+                      { dataAberturaProposta: null }
+                    ]
+                  }
+                ]
+              }
+            : {}),
+          ...(params.selectedUfs.length > 0 ? { uf: { in: params.selectedUfs } } : {}),
+          ...(params.selectedModalityIds.length > 0
+            ? { modalidadeId: { in: params.selectedModalityIds } }
+            : {}),
+          OR: [
+            { dataPublicacaoPncp: { gte: daysBackStart } },
+            { dataAberturaProposta: { gte: daysBackStart } },
+            { dataEncerramentoProposta: { gte: daysBackStart } }
+          ]
+        }
+      },
+      select: {
+        opportunityId: true
+      },
+      distinct: ["opportunityId"],
+      take: params.limit
+    });
+
+    radarLogger.info("radar_item_catalog_search_results", {
+      catalogCode: params.catalogCode,
+      catalogType: params.catalogType,
+      matchCount: matches.length
+    });
+
+    return matches.map((m) => m.opportunityId);
+  } catch (error) {
+    radarLogger.warn("radar_item_catalog_search_failed", {
+      catalogCode: params.catalogCode,
+      catalogType: params.catalogType,
+      error
+    });
+    return [];
+  }
+}
+
+/**
+ * Fetches RadarOpportunityIndex rows by a list of control numbers.
+ */
+export async function fetchRadarIndexByControlNumbers(
+  controlNumbers: string[]
+): Promise<Array<Prisma.RadarOpportunityIndexGetPayload<Record<string, never>>>> {
+  if (controlNumbers.length === 0) {
+    return [];
+  }
+
+  try {
+    return await prisma.radarOpportunityIndex.findMany({
+      where: {
+        numeroControlePncp: { in: controlNumbers }
+      }
+    });
+  } catch (error) {
+    radarLogger.warn("radar_fetch_by_control_numbers_failed", {
+      count: controlNumbers.length,
+      error
+    });
+    return [];
+  }
+}
+
+/**
+ * Searches RadarOpportunityItem by keyword tokens in item descriptions.
+ * Returns opportunity control numbers that have matching items.
+ * Used as a fallback when the main object-level search returns few results.
+ */
+export async function searchRadarItemsByKeywords(params: {
+  tokens: string[];
+  somenteAbertas: boolean;
+  selectedUfs: string[];
+  selectedModalityIds: number[];
+  daysBack: number;
+  limit: number;
+}): Promise<string[]> {
+  const filteredTokens = params.tokens.filter((t) => t.length >= 3);
+  if (filteredTokens.length === 0) {
+    return [];
+  }
+
+  const now = new Date();
+  const daysBackStart = new Date(now);
+  daysBackStart.setDate(daysBackStart.getDate() - params.daysBack);
+
+  try {
+    // Build AND conditions: each token must appear in normalizedDescription
+    const descriptionConditions = filteredTokens.map((token) => ({
+      normalizedDescription: { contains: token }
+    }));
+
+    const matches = await prisma.radarOpportunityItem.findMany({
+      where: {
+        AND: descriptionConditions,
+        opportunity: {
+          ...(params.somenteAbertas
+            ? {
+                OR: [
+                  { dataEncerramentoProposta: { gte: now } },
+                  {
+                    AND: [
+                      { dataEncerramentoProposta: null },
+                      { dataAberturaProposta: { gte: now } }
+                    ]
+                  },
+                  {
+                    AND: [
+                      { dataEncerramentoProposta: null },
+                      { dataAberturaProposta: null }
+                    ]
+                  }
+                ]
+              }
+            : {}),
+          ...(params.selectedUfs.length > 0 ? { uf: { in: params.selectedUfs } } : {}),
+          ...(params.selectedModalityIds.length > 0
+            ? { modalidadeId: { in: params.selectedModalityIds } }
+            : {}),
+          OR: [
+            { dataPublicacaoPncp: { gte: daysBackStart } },
+            { dataAberturaProposta: { gte: daysBackStart } },
+            { dataEncerramentoProposta: { gte: daysBackStart } }
+          ]
+        }
+      },
+      select: {
+        opportunityId: true
+      },
+      distinct: ["opportunityId"],
+      take: params.limit
+    });
+
+    radarLogger.info("radar_item_keyword_search_results", {
+      tokens: filteredTokens,
+      matchCount: matches.length
+    });
+
+    return matches.map((m) => m.opportunityId);
+  } catch (error) {
+    radarLogger.warn("radar_item_keyword_search_failed", {
+      tokens: filteredTokens,
+      error
+    });
+    return [];
+  }
 }
 
 function parseIntegerLike(value: string | number | null | undefined) {
