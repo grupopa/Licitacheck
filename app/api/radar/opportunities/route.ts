@@ -26,13 +26,22 @@ import {
 } from "@/server/services/radar/radar-opportunity-fit-service";
 import { createRadarSearchLog } from "@/server/services/radar/radar-search-log-service";
 import {
+  fetchPncpPurchaseItems,
   prefetchTopRadarOpportunities,
   resolveRadarAnalysisStatesForControls,
   searchRadarOpportunities,
+  searchRadarItemsByCatalogCode,
+  searchRadarItemsByKeywords,
+  fetchRadarIndexByControlNumbers,
+  resolveModalityIdsFromText,
   type RadarSearchSource
 } from "@/server/services/radar/radar-opportunity-service";
+import { parseNumeroControlePncp } from "@/server/services/radar/radar-search-helpers";
+import { mapIndexedOpportunityToRadarCard } from "@/server/services/radar/radar-card-mapping";
+import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { computeProfileVectorFitScores } from "@/server/services/embeddings/profile-embedding-pipeline";
+import { searchCatalogSuggestions } from "@/server/services/catalog/catalog-service";
 
 function parseBooleanQuery(value: string | null) {
   if (value == null) {
@@ -58,8 +67,8 @@ const radarOpportunitiesPersistentCacheTtlMs = 1000 * 60 * 15;
 const radarOpportunitiesRouteCache = createRouteMemoryCache<unknown>({
   maxEntries: 160
 });
-const radarOpportunitiesRouteCacheScope = "radar-opportunities:v5";
-const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v5:";
+const radarOpportunitiesRouteCacheScope = "radar-opportunities:v7";
+const radarOpportunitiesPersistentCachePrefix = "route:radar-opportunities:v7:";
 
 type SelectedCatalogSearch = {
   type: "CATMAT" | "CATSER";
@@ -105,6 +114,102 @@ function extractDeterministicRankingTerms(query: string | null | undefined) {
   ].slice(0, 20);
 }
 
+const genericCatalogTerms = new Set([
+  "aquisicao",
+  "contratacao",
+  "execucao",
+  "fornecimento",
+  "prestacao",
+  "servico",
+  "servicos",
+  "material",
+  "materiais",
+  "obra",
+  "obras",
+  "civil",
+  "civis",
+  "engenharia",
+  "especializada",
+  "empresa",
+  "item",
+  "grupo",
+  "unidade",
+  "publica",
+  "publico"
+]);
+
+function extractDistinctiveCatalogTerms(value: string | null | undefined) {
+  return extractDeterministicRankingTerms(value).filter(
+    (term) => term.length >= 4 && !genericCatalogTerms.has(term)
+  );
+}
+
+function normalizeCatalogCodeQuery(value: string | null | undefined) {
+  const normalized = String(value ?? "").trim();
+  return /^\d{3,12}$/.test(normalized) ? normalized : null;
+}
+
+async function resolveSelectedCatalogFromQuery(query: string | null | undefined) {
+  const code = normalizeCatalogCodeQuery(query);
+  if (!code) {
+    return null;
+  }
+
+  const suggestions = await searchCatalogSuggestions(code, 8);
+  const exactMatches = suggestions.filter((suggestion) => String(suggestion.code) === code);
+
+  if (exactMatches.length === 0) {
+    return null;
+  }
+
+  exactMatches.sort((left, right) => right.score - left.score);
+  const bestMatch = exactMatches[0];
+
+  return {
+    type: bestMatch.type,
+    code: bestMatch.code,
+    description: bestMatch.description,
+    equivalentTerms: bestMatch.equivalentTerms ?? []
+  } satisfies SelectedCatalogSearch;
+}
+
+function hasCatalogTextEvidence(text: string, value: string | null | undefined) {
+  const distinctiveTerms = extractDistinctiveCatalogTerms(value);
+  if (distinctiveTerms.length === 0) {
+    return { matched: false, hits: 0 };
+  }
+
+  const hits = distinctiveTerms.filter((term) => text.includes(term)).length;
+  const requiredHits = distinctiveTerms.length === 1 ? 1 : Math.min(2, distinctiveTerms.length);
+  return {
+    matched: hits >= requiredHits,
+    hits
+  };
+}
+
+function hasExactToken(text: string, token: string) {
+  if (!token) {
+    return false;
+  }
+
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^0-9])${escaped}([^0-9]|$)`).test(text);
+}
+
+function hasCatalogCodeContext(text: string, catalog: SelectedCatalogSearch) {
+  const code = String(catalog.code);
+  if (!hasExactToken(text, code)) {
+    return false;
+  }
+
+  const type = catalog.type.toLowerCase();
+  const escapedCode = code.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return (
+    new RegExp(`\\b(${type}|catmat|catser|catalogo|codigo)\\b\\s.{0,24}\\b${escapedCode}\\b`).test(text) ||
+    new RegExp(`\\b${escapedCode}\\b\\s.{0,24}\\b(${type}|catmat|catser|catalogo|codigo)\\b`).test(text)
+  );
+}
+
 function buildCatalogExpandedQuery(
   query: string | null | undefined,
   catalog: SelectedCatalogSearch | null
@@ -124,6 +229,13 @@ function buildCatalogExpandedQuery(
 
   return [...new Set(groups)].join(", ");
 }
+
+type CatalogEvidence = {
+  catalogMatchSource: "CATMAT" | "CATSER" | "KEYWORD" | null;
+  catalogMatchCode: string | null;
+  catalogMatchReason: string | null;
+  catalogEvidenceScore: number;
+};
 
 function scoreCatalogEvidence(
   item: {
@@ -152,7 +264,7 @@ function scoreCatalogEvidence(
 
   if (catalog) {
     const code = String(catalog.code);
-    if (code && text.includes(code)) {
+    if (code && hasCatalogCodeContext(text, catalog)) {
       return {
         catalogMatchSource: catalog.type,
         catalogMatchCode: code,
@@ -161,19 +273,18 @@ function scoreCatalogEvidence(
       };
     }
 
-    const descriptionTerms = extractDeterministicRankingTerms(catalog.description);
-    const descriptionHits = descriptionTerms.filter((term) => text.includes(term)).length;
-    if (descriptionTerms.length > 0 && descriptionHits >= Math.min(2, descriptionTerms.length)) {
+    const descriptionEvidence = hasCatalogTextEvidence(text, catalog.description);
+    if (descriptionEvidence.matched) {
       return {
         catalogMatchSource: catalog.type,
         catalogMatchCode: code,
         catalogMatchReason: "descricao oficial",
-        catalogEvidenceScore: 80 + descriptionHits
+        catalogEvidenceScore: 80 + descriptionEvidence.hits
       };
     }
 
     const equivalentTerms = catalog.equivalentTerms
-      .flatMap((term) => extractDeterministicRankingTerms(term))
+      .flatMap((term) => extractDistinctiveCatalogTerms(term))
       .slice(0, 20);
     const equivalentHits = equivalentTerms.filter((term) => text.includes(term)).length;
     if (equivalentHits > 0) {
@@ -184,6 +295,13 @@ function scoreCatalogEvidence(
         catalogEvidenceScore: 60 + equivalentHits
       };
     }
+
+    return {
+      catalogMatchSource: null,
+      catalogMatchCode: null,
+      catalogMatchReason: null,
+      catalogEvidenceScore: 0
+    };
   }
 
   const keywordHits = extractDeterministicRankingTerms(originalQuery).filter((term) =>
@@ -204,6 +322,198 @@ function scoreCatalogEvidence(
     catalogMatchReason: null,
     catalogEvidenceScore: 0
   };
+}
+
+function readCatalogCandidateValues(record: unknown) {
+  if (!record || typeof record !== "object" || Array.isArray(record)) {
+    return [] as string[];
+  }
+
+  const raw = record as Record<string, unknown>;
+  const directKeys = [
+    "catalogCode",
+    "codigoCatalogo",
+    "codigoItemCatalogo",
+    "codigoMaterialServico",
+    "codigoMaterial",
+    "codigoServico",
+    "catmat",
+    "catser"
+  ];
+
+  const values: string[] = [];
+  for (const key of directKeys) {
+    const value = raw[key];
+    if (typeof value === "string" || typeof value === "number") {
+      values.push(String(value));
+    }
+  }
+
+  for (const value of Object.values(raw)) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      continue;
+    }
+
+    values.push(...readCatalogCandidateValues(value));
+  }
+
+  return values;
+}
+
+function scoreCatalogEvidenceFromPncpItems(
+  items: unknown[],
+  catalog: SelectedCatalogSearch
+): CatalogEvidence {
+  const code = String(catalog.code);
+
+  for (const item of items) {
+    const candidateValues = readCatalogCandidateValues(item)
+      .map((value) => value.replace(/\D/g, ""))
+      .filter(Boolean);
+
+    if (candidateValues.some((value) => value === code)) {
+      return {
+        catalogMatchSource: catalog.type,
+        catalogMatchCode: code,
+        catalogMatchReason: "codigo do item PNCP",
+        catalogEvidenceScore: 120
+      };
+    }
+  }
+
+  const itemsText = normalizeListSearchText(
+    items
+      .map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) {
+          return "";
+        }
+
+        const record = item as Record<string, unknown>;
+        return [
+          record.descricao,
+          record.informacaoComplementar,
+          record.nomeMaterial,
+          record.nomeServico,
+          record.descricaoItem,
+          record.descricaoMaterialServico
+        ]
+          .filter((value) => typeof value === "string" || typeof value === "number")
+          .join(" ");
+      })
+      .join(" ")
+  );
+
+  const descriptionEvidence = hasCatalogTextEvidence(itemsText, catalog.description);
+  if (descriptionEvidence.matched) {
+    return {
+      catalogMatchSource: catalog.type,
+      catalogMatchCode: code,
+      catalogMatchReason: "descricao em item PNCP",
+      catalogEvidenceScore: 90 + descriptionEvidence.hits
+    };
+  }
+
+  const equivalentTerms = catalog.equivalentTerms
+    .flatMap((term) => extractDistinctiveCatalogTerms(term))
+    .slice(0, 20);
+  const equivalentHits = equivalentTerms.filter((term) => itemsText.includes(term)).length;
+  if (equivalentHits > 0) {
+    return {
+      catalogMatchSource: catalog.type,
+      catalogMatchCode: code,
+      catalogMatchReason: "termo equivalente em item PNCP",
+      catalogEvidenceScore: 70 + equivalentHits
+    };
+  }
+
+  return {
+    catalogMatchSource: null,
+    catalogMatchCode: null,
+    catalogMatchReason: null,
+    catalogEvidenceScore: 0
+  };
+}
+
+async function resolveCatalogEvidenceWithPncpItems(
+  item: {
+    numeroControlePncp: string;
+  },
+  catalog: SelectedCatalogSearch,
+  fallback: CatalogEvidence
+) {
+  if (fallback.catalogEvidenceScore >= 100) {
+    return fallback;
+  }
+
+  const parsedControl = parseNumeroControlePncp(item.numeroControlePncp);
+  if (!parsedControl) {
+    return fallback;
+  }
+
+  const pncpItems = await fetchPncpPurchaseItems(parsedControl);
+  if (pncpItems.length === 0) {
+    return fallback;
+  }
+
+  const itemEvidence = scoreCatalogEvidenceFromPncpItems(pncpItems, catalog);
+
+  // Persist PNCP items to RadarOpportunityItem so future catalog searches
+  // can find them without re-fetching from PNCP. Only persist if we found
+  // a catalog code match (score > 0) and items are not already stored.
+  if (itemEvidence.catalogEvidenceScore > 0) {
+    const existingCount = await prisma.radarOpportunityItem.count({
+      where: { opportunityId: item.numeroControlePncp, source: "PNCP" }
+    }).catch(() => 1); // on error, skip to avoid duplicate key
+    if (existingCount === 0) {
+      const rows = pncpItems
+        .map((raw) => {
+          const desc = (raw.descricao ?? "").trim();
+          if (!desc) return null;
+          const norm = normalizeSearchText(desc);
+          const itemNum = raw.numeroItem != null ? String(raw.numeroItem) : null;
+          const sourceItemId = itemNum ?? `pncp-${String(raw.numeroItem ?? Math.random().toString(36).slice(2, 10))}`;
+          const qty = typeof raw.quantidade === "number" ? raw.quantidade
+            : typeof raw.quantidade === "string" ? Number(raw.quantidade) || null : null;
+          const unitVal = typeof raw.valorUnitarioEstimado === "number" ? raw.valorUnitarioEstimado
+            : typeof raw.valorUnitarioEstimado === "string" ? Number(raw.valorUnitarioEstimado) || null : null;
+          const totalVal = typeof raw.valorTotal === "number" ? raw.valorTotal
+            : typeof raw.valorTotal === "string" ? Number(raw.valorTotal) || null : null;
+          return {
+            opportunityId: item.numeroControlePncp,
+            source: "PNCP" as const,
+            sourceItemId,
+            itemNumber: itemNum,
+            loteNumber: null as string | null,
+            description: desc.slice(0, 2000),
+            originalDescription: desc.slice(0, 2000),
+            normalizedDescription: norm.slice(0, 2000),
+            unit: (raw.unidadeMedida ?? "").trim().slice(0, 60) || null,
+            quantity: qty != null && Number.isFinite(qty) ? qty : null,
+            estimatedUnitValue: unitVal != null && Number.isFinite(unitVal) ? unitVal : null,
+            estimatedTotalValue: totalVal != null && Number.isFinite(totalVal) ? totalVal : null,
+            requirementFlags: {},
+            itemDataQuality: "MEDIUM" as const,
+            rawMetadata: JSON.parse(JSON.stringify(raw)) as Prisma.InputJsonValue
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+      if (rows.length > 0) {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          await (prisma as any).radarOpportunityItem.createMany({
+            data: rows,
+            skipDuplicates: true
+          });
+        } catch {
+          // Non-critical: item persistence is a best-effort optimization.
+        }
+      }
+    }
+  }
+
+  return itemEvidence.catalogEvidenceScore > fallback.catalogEvidenceScore
+    ? itemEvidence
+    : fallback;
 }
 
 function scoreRadarOpportunityDeterministically<T extends {
@@ -704,7 +1014,7 @@ export async function GET(request: Request) {
       page: searchParams.get("page") ?? undefined,
       pageSize: searchParams.get("pageSize") ?? undefined
     });
-    const selectedCatalog: SelectedCatalogSearch | null =
+    const selectedCatalogFromParams: SelectedCatalogSearch | null =
       payload.catalogCode && payload.catalogType && payload.catalogDescription
         ? {
             type: payload.catalogType,
@@ -715,14 +1025,33 @@ export async function GET(request: Request) {
         : null;
     timer.mark("parse");
 
+    const selectedCatalogFromQuery = selectedCatalogFromParams
+      ? null
+      : await resolveSelectedCatalogFromQuery(payload.query);
+    const selectedCatalog = selectedCatalogFromParams ?? selectedCatalogFromQuery;
+
     const personalizationRequested = isExplicitRadarPersonalizationRequested(searchParams);
     const deterministicRerankRequested = isExplicitDeterministicRerankRequested(searchParams);
     const semanticRerankRequested = isSemanticRerankRequested(searchParams);
     payloadForLog = payload;
+    const cacheRequestUrl = selectedCatalog
+      ? (() => {
+          const cachedUrl = new URL(request.url);
+          cachedUrl.searchParams.set("catalogType", selectedCatalog.type);
+          cachedUrl.searchParams.set("catalogCode", String(selectedCatalog.code));
+          cachedUrl.searchParams.set("catalogDescription", selectedCatalog.description);
+          for (const term of selectedCatalog.equivalentTerms.slice(0, 12)) {
+            cachedUrl.searchParams.append("catalogTerms", term);
+          }
+          cachedUrl.searchParams.set("deterministicRerank", "1");
+          return cachedUrl.toString();
+        })()
+      : request.url;
+
     const routeCacheKey = createRequestCacheKey({
       scope: radarOpportunitiesRouteCacheScope,
       userId: user.id,
-      url: request.url
+      url: cacheRequestUrl
     });
     const persistentRouteCacheKey = `${radarOpportunitiesPersistentCachePrefix}${routeCacheKey}`;
     const [cachedResponse, persistentCachedResponse] = await Promise.all([
@@ -858,6 +1187,129 @@ export async function GET(request: Request) {
     });
     timer.mark("search");
 
+    // ── Item-based catalog search integration ──────────────────────────
+    // When the user selected a CATMAT/CATSER code, also query
+    // RadarOpportunityItem directly. This finds opportunities where a
+    // catalog code appears only inside items — a scenario the primary
+    // object-level keyword/index search cannot cover.
+    let itemSearchMergeMeta: {
+      searched: boolean;
+      extraFound: number;
+      extraMerged: number;
+    } = { searched: false, extraFound: 0, extraMerged: 0 };
+    if (selectedCatalog) {
+      const effectiveUfs = effectivePayload.ufs?.length
+        ? effectivePayload.ufs
+        : effectivePayload.uf
+          ? [effectivePayload.uf]
+          : [];
+      const modalityToken = effectivePayload.modality ?? effectivePayload.modalities?.[0];
+      const effectiveModalityIds = modalityToken
+        ? resolveModalityIdsFromText(modalityToken)
+        : [];
+      try {
+        const itemControlNumbers = await searchRadarItemsByCatalogCode({
+          catalogCode: String(selectedCatalog.code),
+          catalogType: selectedCatalog.type,
+          somenteAbertas: effectivePayload.somenteAbertas !== false,
+          selectedUfs: effectiveUfs,
+          selectedModalityIds: effectiveModalityIds,
+          daysBack: effectivePayload.daysBack,
+          limit: 200
+        });
+        itemSearchMergeMeta = {
+          searched: true,
+          extraFound: itemControlNumbers.length,
+          extraMerged: 0
+        };
+        const existingControls = new Set(
+          result.items.map((i) => i.numeroControlePncp)
+        );
+        const missingControls = itemControlNumbers.filter(
+          (ctrl) => !existingControls.has(ctrl)
+        );
+        if (missingControls.length > 0) {
+          const extraRows = await fetchRadarIndexByControlNumbers(missingControls);
+          const extraCards = extraRows.map((row) =>
+            mapIndexedOpportunityToRadarCard(row)
+          );
+          result.items = [...result.items, ...extraCards];
+          result.total = result.total + extraCards.length;
+          itemSearchMergeMeta.extraMerged = extraCards.length;
+        }
+      } catch {
+        // Non-fatal: keep original results only.
+      }
+    }
+
+    // ── Keyword fallback to RadarOpportunityItem ─────────────────────
+    // When the primary index/PNCP search returns 0 or very few results
+    // AND the user typed a keyword query, also search item descriptions
+    // directly. This catches opportunities where the keyword appears only
+    // inside items (e.g. "scanner", "notebook", "nobreak", "licenca").
+    const KEYWORD_FALLBACK_THRESHOLD = 5;
+    let itemKeywordSearchMeta: {
+      searched: boolean;
+      extraFound: number;
+      extraMerged: number;
+    } = { searched: false, extraFound: 0, extraMerged: 0 };
+    if (
+      !selectedCatalog &&
+      result.total < KEYWORD_FALLBACK_THRESHOLD &&
+      (payload.query ?? effectivePayload.query)
+    ) {
+      const keywordTokens = (payload.query ?? effectivePayload.query ?? "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 3)
+        .slice(0, 10);
+      if (keywordTokens.length > 0) {
+        const effectiveUfs = effectivePayload.ufs?.length
+          ? effectivePayload.ufs
+          : effectivePayload.uf
+            ? [effectivePayload.uf]
+            : [];
+        const modalityToken = effectivePayload.modality ?? effectivePayload.modalities?.[0];
+        const effectiveModalityIds = modalityToken
+          ? resolveModalityIdsFromText(modalityToken)
+          : [];
+        try {
+          const itemControlNumbers = await searchRadarItemsByKeywords({
+            tokens: keywordTokens,
+            somenteAbertas: effectivePayload.somenteAbertas !== false,
+            selectedUfs: effectiveUfs,
+            selectedModalityIds: effectiveModalityIds,
+            daysBack: effectivePayload.daysBack,
+            limit: 200
+          });
+          itemKeywordSearchMeta = {
+            searched: true,
+            extraFound: itemControlNumbers.length,
+            extraMerged: 0
+          };
+          const existingControls = new Set(
+            result.items.map((i) => i.numeroControlePncp)
+          );
+          const missingControls = itemControlNumbers.filter(
+            (ctrl) => !existingControls.has(ctrl)
+          );
+          if (missingControls.length > 0) {
+            const extraRows = await fetchRadarIndexByControlNumbers(missingControls);
+            const extraCards = extraRows.map((row) =>
+              mapIndexedOpportunityToRadarCard(row)
+            );
+            result.items = [...result.items, ...extraCards];
+            result.total = result.total + extraCards.length;
+            itemKeywordSearchMeta.extraMerged = extraCards.length;
+          }
+        } catch {
+          // Non-fatal.
+        }
+      }
+    }
+
     const activeQuery = effectivePayload.query ?? payload.query ?? null;
     const resultControlNumbers = result.items.map((item) => item.numeroControlePncp);
 
@@ -914,7 +1366,7 @@ export async function GET(request: Request) {
     const responseItems = personalizationContext
       ? applyRadarPersonalizationToOpportunities(rankedItems, personalizationContext)
       : rankedItems;
-    const enrichedResponseItems = responseItems.map((item) => {
+    const enrichedResponseItems = await Promise.all(responseItems.map(async (item) => {
       const rawAiRelevanceScore = rerankResult.scoreById[item.numeroControlePncp];
       const aiRelevanceScore =
         typeof rawAiRelevanceScore === "number" && Number.isFinite(rawAiRelevanceScore)
@@ -956,7 +1408,14 @@ export async function GET(request: Request) {
         profileFitScore: blendedFitScore
       });
 
-      const catalogEvidence = scoreCatalogEvidence(item, selectedCatalog, payload.query);
+      const baseCatalogEvidence = scoreCatalogEvidence(item, selectedCatalog, payload.query);
+      const catalogEvidenceResult = selectedCatalog
+        ? await runOptionalRadarListStep(
+            () => resolveCatalogEvidenceWithPncpItems(item, selectedCatalog, baseCatalogEvidence),
+            baseCatalogEvidence
+          )
+        : { value: baseCatalogEvidence };
+      const catalogEvidence = catalogEvidenceResult.value;
 
       return {
         ...item,
@@ -972,13 +1431,16 @@ export async function GET(request: Request) {
         catalogEvidenceScore: catalogEvidence.catalogEvidenceScore,
         ...enrichment
       };
-    });
+    }));
     const shouldPrioritizePersonalization =
       Boolean(personalizationContext?.fitContext.hasSignals) &&
       !effectivePayload.query &&
       !payload.query;
+    const catalogFilteredResponseItems = selectedCatalog
+      ? enrichedResponseItems.filter((item) => (readOptionalNumberField(item, "catalogEvidenceScore") ?? 0) > 0)
+      : enrichedResponseItems;
     const orderedResponseItems = selectedCatalog
-      ? [...enrichedResponseItems].sort((left, right) => {
+      ? [...catalogFilteredResponseItems].sort((left, right) => {
           const byCatalog = compareNullableNumberDesc(
             readOptionalNumberField(left, "catalogEvidenceScore"),
             readOptionalNumberField(right, "catalogEvidenceScore")
@@ -1054,6 +1516,7 @@ export async function GET(request: Request) {
         : null;
     const responsePayload = {
       ...result,
+      total: selectedCatalog ? responseItemsWithAnalysisState.length : result.total,
       items: responseItemsWithAnalysisState,
       selectedCatalog: selectedCatalog
         ? {
@@ -1072,7 +1535,7 @@ export async function GET(request: Request) {
       personalization: personalizationContext
         ? buildRadarPersonalizationSummary(personalizationContext)
         : null,
-      ai: {
+        ai: {
         interpretation: null,
         rerank: rerankResult.applied
           ? {
@@ -1097,7 +1560,12 @@ export async function GET(request: Request) {
           historyEnabled: personalizationContext?.historyContext.hasSignals ?? false,
           historySampleSize: personalizationContext?.historyContext.sampleSize ?? 0,
           layerAverages: decisionSummary.layerAverages
-        }
+        },
+        itemSearch: selectedCatalog
+          ? itemSearchMergeMeta
+          : itemKeywordSearchMeta.searched
+            ? itemKeywordSearchMeta
+            : null
       }
     };
 

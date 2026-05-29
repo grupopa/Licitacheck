@@ -205,6 +205,47 @@ export async function saveNormalizedOpportunityItems(input: {
         normalizedItemsQuality: summary.overallQuality
       }
     });
+
+    // Enrich the searchable index field with item descriptions and
+    // catalog codes so keyword/catalog searches can find opportunities
+    // even when the matching text only appears inside items.
+    const itemSearchText = normalized
+      .map((item) => {
+        const parts = [item.normalizedDescription];
+        if (item.catalogCode) {
+          parts.push(item.catalogCode);
+        }
+        return parts.filter(Boolean).join(" ");
+      })
+      .filter(Boolean)
+      .join(" ");
+
+    if (itemSearchText) {
+      const current = await tx.radarOpportunityIndex.findUnique({
+        where: { numeroControlePncp: input.opportunityId },
+        select: { queryTextNormalized: true }
+      });
+
+      const existingText = current?.queryTextNormalized ?? "";
+      // Avoid duplicating tokens that are already present in the main index.
+      const existingTokens = new Set(existingText.split(/\s+/).filter(Boolean));
+      const newTokens = itemSearchText
+        .split(/\s+/)
+        .filter(Boolean)
+        .filter((token) => !existingTokens.has(token));
+
+      if (newTokens.length > 0) {
+        await tx.radarOpportunityIndex.update({
+          where: { numeroControlePncp: input.opportunityId },
+          data: {
+            queryTextNormalized: [existingText, ...newTokens]
+              .filter(Boolean)
+              .join(" ")
+              .slice(0, 8000)
+          }
+        });
+      }
+    }
   });
 
   itemLogger.info("Normalized opportunity items saved.", {
