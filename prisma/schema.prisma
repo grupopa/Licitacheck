@@ -1,5 +1,5 @@
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
   engineType = "library"
 }
 
@@ -422,73 +422,75 @@ enum ProposalStatus {
 }
 
 model User {
-  id                        String                      @id @default(cuid())
-  name                      String
-  email                     String                      @unique
-  passwordHash              String?
-  phone                     String?
-  whatsappNumber            String?
-  whatsappOptIn             Boolean                     @default(true)
-  companyName               String?
-  jobTitle                  String?
-  billingEmail              String?
-  billingDocument           String?
-  billingAddress            String?
-  role                      UserRole                    @default(CUSTOMER)
-  emailVerifiedAt           DateTime?
-  createdAt                 DateTime                    @default(now())
-  updatedAt                 DateTime                    @updatedAt
-  analyses                  Analysis[]
-  oauthAccounts             OAuthAccount[]
-  sessions                  UserSession[]
-  subscriptions             UserSubscription[]
-  checkoutSessions          BillingCheckoutSession[]
-  billingWebhookEvents      BillingWebhookEvent[]
-  radarPreference           RadarPreference?
-  businessProfile           UserBusinessProfile?
-  radarDigestLogs           RadarOpportunityDigestLog[]
-  opportunityEmailDeliveries OpportunityEmailDelivery[]
-  opportunityAgendaItems     OpportunityAgendaItem[]
+  id                            String                         @id @default(cuid())
+  name                          String
+  email                         String                         @unique
+  passwordHash                  String?
+  phone                         String?
+  whatsappNumber                String?
+  whatsappOptIn                 Boolean                        @default(true)
+  companyName                   String?
+  jobTitle                      String?
+  billingEmail                  String?
+  billingDocument               String?
+  billingAddress                String?
+  role                          UserRole                       @default(CUSTOMER)
+  emailVerifiedAt               DateTime?
+  createdAt                     DateTime                       @default(now())
+  updatedAt                     DateTime                       @updatedAt
+  analyses                      Analysis[]
+  oauthAccounts                 OAuthAccount[]
+  sessions                      UserSession[]
+  subscriptions                 UserSubscription[]
+  checkoutSessions              BillingCheckoutSession[]
+  billingWebhookEvents          BillingWebhookEvent[]
+  radarPreference               RadarPreference?
+  businessProfile               UserBusinessProfile?
+  radarDigestLogs               RadarOpportunityDigestLog[]
+  opportunityEmailDeliveries    OpportunityEmailDelivery[]
+  opportunityAgendaItems        OpportunityAgendaItem[]
   opportunityAgendaReminderLogs OpportunityAgendaReminderLog[]
-  tenderDecisionFeedbacks    TenderDecisionFeedback[]
-  opportunityEmailJobRuns    OpportunityEmailJobRun[]
-  emailVerificationTokens   EmailVerificationToken[]
-  passwordResetTokens       PasswordResetToken[]
-  assistantMessages         AnalysisAssistantMessage[]
-  notifications             UserNotification[]
-  chatSessions              ChatSession[]
-  chatMessages              ChatMessage[]
-  monitoringConnections     MonitoringConnection[]
-  monitoringItems           MonitoringItem[]
-  monitoringEvents          MonitoringEvent[]
-  monitoringAlertDeliveries MonitoringAlertDelivery[]
-  monitoringRunLogs         MonitoringRunLog[]
+  tenderDecisionFeedbacks       TenderDecisionFeedback[]
+  opportunityEmailJobRuns       OpportunityEmailJobRun[]
+  emailVerificationTokens       EmailVerificationToken[]
+  adminMfaTokens                AdminMfaToken[]
+  passwordResetTokens           PasswordResetToken[]
+  assistantMessages             AnalysisAssistantMessage[]
+  notifications                 UserNotification[]
+  chatSessions                  ChatSession[]
+  chatMessages                  ChatMessage[]
+  monitoringConnections         MonitoringConnection[]
+  monitoringItems               MonitoringItem[]
+  monitoringEvents              MonitoringEvent[]
+  monitoringAlertDeliveries     MonitoringAlertDelivery[]
+  monitoringRunLogs             MonitoringRunLog[]
   companyQualificationDocuments CompanyQualificationDocument[]
-  adminPermissionGrants     AdminPermissionGrant[]
-  adminAuditLogs            AdminAuditLog[]
-  opportunityBidProfiles    OpportunityBidProfile[]
-  documentIngestionJobs     DocumentIngestionJob[]
-  editalItems               EditalItem[]
-  pricingJobs               PricingJob[]
-  priceReferences           PriceReference[]
-  priceSuggestionGroups     PriceSuggestionGroup[]
-  productMatches            ProductMatch[]
-  supplierQuotes            SupplierQuote[]
-  bidPricingScenarios       BidPricingScenario[]
-  costProfile               UserCostProfile?
-  proposalProfile           ProposalProfile?
-  proposals                 Proposal[]
-  privacyConsents           UserPrivacyConsent[]
-  privacyConsentLogs        UserPrivacyConsentLog[]
-  dataSubjectRequests       DataSubjectRequest[]        @relation("DataSubjectRequestOwner")
-  closedDataSubjectRequests DataSubjectRequest[]        @relation("DataSubjectRequestClosedBy")
-  createdPrivacyIncidents   PrivacyIncident[]           @relation("PrivacyIncidentCreatedBy")
-  closedPrivacyIncidents    PrivacyIncident[]           @relation("PrivacyIncidentClosedBy")
-  aiLabApiKey               String?                     // API key do AI Lab (gerada no cadastro, usada internamente)
-   agentPairingTokens        AgentPairingToken[]
-  agentDevices              AgentDevice[]
-  monitoredMessages         MonitoredMessage[]
-  radarSearchAlerts         RadarSearchAlert[]
+  adminPermissionGrants         AdminPermissionGrant[]
+  adminAuditLogs                AdminAuditLog[]
+  opportunityBidProfiles        OpportunityBidProfile[]
+  documentIngestionJobs         DocumentIngestionJob[]
+  editalItems                   EditalItem[]
+  pricingJobs                   PricingJob[]
+  priceReferences               PriceReference[]
+  priceSuggestionGroups         PriceSuggestionGroup[]
+  productMatches                ProductMatch[]
+  supplierQuotes                SupplierQuote[]
+  bidPricingScenarios           BidPricingScenario[]
+  costProfile                   UserCostProfile?
+  proposalProfile               ProposalProfile?
+  proposals                     Proposal[]
+  privacyConsents               UserPrivacyConsent[]
+  privacyConsentLogs            UserPrivacyConsentLog[]
+  dataSubjectRequests           DataSubjectRequest[]           @relation("DataSubjectRequestOwner")
+  closedDataSubjectRequests     DataSubjectRequest[]           @relation("DataSubjectRequestClosedBy")
+  createdPrivacyIncidents       PrivacyIncident[]              @relation("PrivacyIncidentCreatedBy")
+  closedPrivacyIncidents        PrivacyIncident[]              @relation("PrivacyIncidentClosedBy")
+  aiLabApiKey                   String? // API key do AI Lab (gerada no cadastro, usada internamente)
+  agentPairingTokens            AgentPairingToken[]
+  agentDevices                  AgentDevice[]
+  monitoredMessages             MonitoredMessage[]
+  radarSearchAlerts             RadarSearchAlert[]
+  officialGazetteMonitors       OfficialGazetteMonitor[]
 }
 
 model OAuthAccount {
@@ -507,21 +509,21 @@ model OAuthAccount {
 }
 
 model TenderDecisionFeedback {
-  id              String               @id @default(cuid())
-  userId          String
-  analysisId      String?
-  objectSummary   String
-  agency          String?
-  participated    Boolean
-  result          TenderFeedbackResult
+  id                String               @id @default(cuid())
+  userId            String
+  analysisId        String?
+  objectSummary     String
+  agency            String?
+  participated      Boolean
+  result            TenderFeedbackResult
   verdictAtDecision String?
-  scoreAtDecision Float?
-  reason          String?
-  feedbackAt      DateTime             @default(now())
-  createdAt       DateTime             @default(now())
-  updatedAt       DateTime             @updatedAt
-  user            User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis        Analysis?            @relation(fields: [analysisId], references: [id], onDelete: SetNull)
+  scoreAtDecision   Float?
+  reason            String?
+  feedbackAt        DateTime             @default(now())
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+  user              User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis          Analysis?            @relation(fields: [analysisId], references: [id], onDelete: SetNull)
 
   @@index([userId, feedbackAt])
   @@index([userId, agency])
@@ -588,25 +590,25 @@ model Plan {
 }
 
 model UserSubscription {
-  id                 String             @id @default(cuid())
-  userId             String
-  planId             String
-  status             SubscriptionStatus @default(ACTIVE)
-  currentPeriodStart DateTime
-  currentPeriodEnd   DateTime
-  cancelAtPeriodEnd  Boolean            @default(false)
-  provider           PaymentProvider?
-  billingCycle       String?
-  paymentMethod      String?
-  providerCustomerId String?
-  providerPaymentId  String?
+  id                     String             @id @default(cuid())
+  userId                 String
+  planId                 String
+  status                 SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart     DateTime
+  currentPeriodEnd       DateTime
+  cancelAtPeriodEnd      Boolean            @default(false)
+  provider               PaymentProvider?
+  billingCycle           String?
+  paymentMethod          String?
+  providerCustomerId     String?
+  providerPaymentId      String?
   providerSubscriptionId String?
-  providerInvoiceUrl String?
-  amountCents        Int?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  user               User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  plan               Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  providerInvoiceUrl     String?
+  amountCents            Int?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  user                   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan                   Plan               @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([userId, status])
   @@index([userId, currentPeriodEnd])
@@ -644,8 +646,8 @@ model RadarSearchCache {
 }
 
 model CatalogMaterial {
-  id                   String   @id @default(cuid())
-  code                 Int      @unique
+  id                   String    @id @default(cuid())
+  code                 Int       @unique
   description          String
   groupCode            Int?
   groupName            String?
@@ -658,10 +660,10 @@ model CatalogMaterial {
   ncmCode              String?
   ncmDescription       String?
   normalizedSearchText String
-  rawData              Json     @default("{}")
+  rawData              Json      @default("{}")
   sourceUpdatedAt      DateTime?
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   @@index([code])
   @@index([groupCode])
@@ -672,8 +674,8 @@ model CatalogMaterial {
 }
 
 model CatalogServiceItem {
-  id                    String   @id @default(cuid())
-  code                  Int      @unique
+  id                    String    @id @default(cuid())
+  code                  Int       @unique
   name                  String
   sectionCode           Int?
   sectionName           String?
@@ -689,10 +691,10 @@ model CatalogServiceItem {
   centralPurchasingOnly Boolean?
   status                Boolean?
   normalizedSearchText  String
-  rawData               Json     @default("{}")
+  rawData               Json      @default("{}")
   sourceUpdatedAt       DateTime?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   @@index([code])
   @@index([groupCode])
@@ -748,52 +750,52 @@ model RadarSearchLog {
 }
 
 model UserBusinessProfile {
-  id                        String                      @id @default(cuid())
-  userId                    String                      @unique
-  cnpj                      String
-  additionalCnpjs           String[]                    @default([])
-  companyName               String?
-  tradeName                 String?
-  primaryCnaeCode           String?
-  primaryCnaeDescription    String?
-  secondaryCnaeCodes        String[]                    @default([])
-  secondaryCnaeDescriptions String[]                    @default([])
-  keywordHints              String[]                    @default([])
-  areasOfExpertise          String[]                    @default([])
-  averageTicketValueCents   Int?
-  minimumMarginPercent      Float?
-  operationalCapacity       String                      @default("media")
-  preferredAgencies         String[]                    @default([])
-  restrictedAgencies        String[]                    @default([])
-  avoidedKeywords           String[]                    @default([])
-  opportunityDigestEnabled  Boolean                     @default(true)
-  opportunityDigestEmail    String?
-  immediateOpportunityAlertsEnabled Boolean              @default(true)
-  dailyOpportunityDigestEnabled     Boolean              @default(false)
-  weeklyOpportunityDigestEnabled    Boolean              @default(true)
-  lastDigestAttemptAt       DateTime?
-  lastCnpjSyncAt            DateTime?
-  lastDigestSentAt          DateTime?
-  lastDigestFailureAt       DateTime?
-  lastDigestErrorCode       String?
-  lastDigestErrorMessage    String?
-  lastDigestRecipient       String?
-  lastDigestWeekKey         String?
-  lastDigestItemCount       Int?
-  profileEmbedding          Unsupported("vector(1536)")?
-  profileEmbeddingUpdatedAt DateTime?
-  createdAt                 DateTime                    @default(now())
-  updatedAt                 DateTime                    @updatedAt
-  user                      User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  digestLogs                RadarOpportunityDigestLog[]
-  opportunityEmailDeliveries OpportunityEmailDelivery[]
+  id                                String                       @id @default(cuid())
+  userId                            String                       @unique
+  cnpj                              String
+  additionalCnpjs                   String[]                     @default([])
+  companyName                       String?
+  tradeName                         String?
+  primaryCnaeCode                   String?
+  primaryCnaeDescription            String?
+  secondaryCnaeCodes                String[]                     @default([])
+  secondaryCnaeDescriptions         String[]                     @default([])
+  keywordHints                      String[]                     @default([])
+  areasOfExpertise                  String[]                     @default([])
+  averageTicketValueCents           Int?
+  minimumMarginPercent              Float?
+  operationalCapacity               String                       @default("media")
+  preferredAgencies                 String[]                     @default([])
+  restrictedAgencies                String[]                     @default([])
+  avoidedKeywords                   String[]                     @default([])
+  opportunityDigestEnabled          Boolean                      @default(true)
+  opportunityDigestEmail            String?
+  immediateOpportunityAlertsEnabled Boolean                      @default(true)
+  dailyOpportunityDigestEnabled     Boolean                      @default(false)
+  weeklyOpportunityDigestEnabled    Boolean                      @default(true)
+  lastDigestAttemptAt               DateTime?
+  lastCnpjSyncAt                    DateTime?
+  lastDigestSentAt                  DateTime?
+  lastDigestFailureAt               DateTime?
+  lastDigestErrorCode               String?
+  lastDigestErrorMessage            String?
+  lastDigestRecipient               String?
+  lastDigestWeekKey                 String?
+  lastDigestItemCount               Int?
+  profileEmbedding                  Unsupported("vector(1536)")?
+  profileEmbeddingUpdatedAt         DateTime?
+  createdAt                         DateTime                     @default(now())
+  updatedAt                         DateTime                     @updatedAt
+  user                              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  digestLogs                        RadarOpportunityDigestLog[]
+  opportunityEmailDeliveries        OpportunityEmailDelivery[]
 
   @@index([cnpj])
   @@index([opportunityDigestEnabled, lastDigestSentAt])
 }
 
 model CertidaoEmpresa {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   cnpj        String
   empresaNome String?
   tipo        String
@@ -806,8 +808,8 @@ model CertidaoEmpresa {
   fonte       String?
   mensagem    String?
   metadata    Json?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   @@unique([cnpj, tipo])
   @@index([cnpj])
@@ -817,7 +819,7 @@ model CertidaoEmpresa {
 }
 
 model CompanyQualificationDocument {
-  id               String   @id @default(cuid())
+  id               String           @id @default(cuid())
   userId           String
   category         DocumentCategory
   originalName     String
@@ -826,14 +828,14 @@ model CompanyQualificationDocument {
   extractedText    String?
   issueDate        DateTime?
   expiryDate       DateTime?
-  validationStatus String   @default("PENDENTE")
+  validationStatus String           @default("PENDENTE")
   internalNote     String?
   notes            String?
   fileSizeBytes    Int
-  uploadedAt       DateTime @default(now())
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  uploadedAt       DateTime         @default(now())
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, uploadedAt])
   @@index([userId, category])
@@ -908,21 +910,21 @@ model OpportunityEmailDelivery {
 }
 
 model OpportunityEmailJobRun {
-  id             String    @id @default(cuid())
-  userId         String?
-  jobType        String
-  windowKey      String
-  lockKey        String    @unique
-  status         String
-  startedAt      DateTime  @default(now())
-  finishedAt     DateTime?
-  lockedUntil    DateTime?
-  summaryJson    Json?
-  errorCode      String?
-  errorMessage   String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id           String    @id @default(cuid())
+  userId       String?
+  jobType      String
+  windowKey    String
+  lockKey      String    @unique
+  status       String
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  lockedUntil  DateTime?
+  summaryJson  Json?
+  errorCode    String?
+  errorMessage String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  user         User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([jobType, windowKey, status])
   @@index([status, lockedUntil])
@@ -930,24 +932,24 @@ model OpportunityEmailJobRun {
 }
 
 model OpportunityAgendaItem {
-  id                 String                  @id @default(cuid())
-  userId             String
-  opportunityId      String
-  status             OpportunityAgendaStatus @default(PLANNED)
-  eventDate          DateTime
-  title              String
-  agency             String?
-  modality           String?
-  location           String?
-  estimatedValue     Float?
-  radarUrl           String?
-  officialUrl        String?
-  notes              String?
-  createdFrom        String                  @default("manual")
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  opportunity        RadarOpportunityIndex   @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
+  id             String                  @id @default(cuid())
+  userId         String
+  opportunityId  String
+  status         OpportunityAgendaStatus @default(PLANNED)
+  eventDate      DateTime
+  title          String
+  agency         String?
+  modality       String?
+  location       String?
+  estimatedValue Float?
+  radarUrl       String?
+  officialUrl    String?
+  notes          String?
+  createdFrom    String                  @default("manual")
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  user           User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity    RadarOpportunityIndex   @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
 
   @@unique([userId, opportunityId])
   @@index([userId, eventDate])
@@ -955,17 +957,17 @@ model OpportunityAgendaItem {
 }
 
 model OpportunityAgendaReminderLog {
-  id           String   @id @default(cuid())
-  userId       String
-  agendaItemId String
-  reminderKey  String
+  id             String    @id @default(cuid())
+  userId         String
+  agendaItemId   String
+  reminderKey    String
   recipientEmail String
-  status       String
-  sentAt       DateTime?
-  failureReason String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status         String
+  sentAt         DateTime?
+  failureReason  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, agendaItemId, reminderKey])
   @@index([reminderKey, status, createdAt])
@@ -973,87 +975,87 @@ model OpportunityAgendaReminderLog {
 }
 
 model RadarOpportunityIndex {
-  id                          String    @id @default(cuid())
-  numeroControlePncp          String    @unique
-  embedding                   Unsupported("vector(1536)")?
-  source                      OpportunitySource @default(PNCP)
-  confidence                  OpportunityConfidence @default(HIGH)
-  anoCompra                   Int?
-  sequencialCompra            Int?
-  procurementNumber           String?
-  publicBiddingLabel          String?
-  publicBiddingNumber         String?
-  publicBiddingYear           String?
-  publicBiddingModality       String?
-  publicBiddingType           String?
-  publicBiddingIdentitySource String?
-  publicBiddingIdentityConfidence String?
-  pncpControlNumber           String?
-  pncpVisibleTitle            String?
-  pncpEstimatedValue          Decimal?
-  pncpProposalStartAt         DateTime?
-  pncpProposalEndAt           DateTime?
-  pncpDisputeMode             String?
-  pncpPriceRegistration       Boolean?
-  pncpBuyerName               String?
-  pncpBuyerUnit               String?
-  pncpLocation                String?
-  pncpRawData                 Json?
-  processo                    String?
-  sourceUrl                   String?
-  sourceRawText               String?
-  externalProcessNumber       String?
-  externalPortalName          String?
-  editalAvailable             Boolean   @default(true)
-  possibleDuplicateOf         String?
-  duplicateCandidate          Boolean   @default(false)
-  duplicateReason             String?
-  duplicateScore              Float?
-  portalStatus                PortalEnrichmentStatus @default(NONE)
-  portalSourceName            String?
-  portalSourceUrl             String?
-  portalRawMetadata           Json?
-  portalEnrichedAt            DateTime?
-  enrichmentCandidate         Json?
-  enrichmentError             String?
-  normalizedItemCount         Int       @default(0)
+  id                                 String                       @id @default(cuid())
+  numeroControlePncp                 String                       @unique
+  embedding                          Unsupported("vector(1536)")?
+  source                             OpportunitySource            @default(PNCP)
+  confidence                         OpportunityConfidence        @default(HIGH)
+  anoCompra                          Int?
+  sequencialCompra                   Int?
+  procurementNumber                  String?
+  publicBiddingLabel                 String?
+  publicBiddingNumber                String?
+  publicBiddingYear                  String?
+  publicBiddingModality              String?
+  publicBiddingType                  String?
+  publicBiddingIdentitySource        String?
+  publicBiddingIdentityConfidence    String?
+  pncpControlNumber                  String?
+  pncpVisibleTitle                   String?
+  pncpEstimatedValue                 Decimal?
+  pncpProposalStartAt                DateTime?
+  pncpProposalEndAt                  DateTime?
+  pncpDisputeMode                    String?
+  pncpPriceRegistration              Boolean?
+  pncpBuyerName                      String?
+  pncpBuyerUnit                      String?
+  pncpLocation                       String?
+  pncpRawData                        Json?
+  processo                           String?
+  sourceUrl                          String?
+  sourceRawText                      String?
+  externalProcessNumber              String?
+  externalPortalName                 String?
+  editalAvailable                    Boolean                      @default(true)
+  possibleDuplicateOf                String?
+  duplicateCandidate                 Boolean                      @default(false)
+  duplicateReason                    String?
+  duplicateScore                     Float?
+  portalStatus                       PortalEnrichmentStatus       @default(NONE)
+  portalSourceName                   String?
+  portalSourceUrl                    String?
+  portalRawMetadata                  Json?
+  portalEnrichedAt                   DateTime?
+  enrichmentCandidate                Json?
+  enrichmentError                    String?
+  normalizedItemCount                Int                          @default(0)
   normalizedItemsEstimatedTotalValue Float?
-  normalizedItemsQuality      OpportunityItemDataQuality?
-  processingStage             OpportunityProcessingStage @default(BASIC)
-  lastProcessedAt             DateTime?
-  enrichmentAttemptCount      Int       @default(0)
-  nextEnrichmentAttemptAt     DateTime?
-  lastEnrichmentDurationMs    Int?
-  objetoCompra                String?
-  queryTextNormalized         String?
-  agency                      String?
-  agencyNormalized            String?
-  cnpj                        String?
-  uf                          String?
-  city                        String?
-  cityNormalized              String?
-  codigoIbge                  String?
-  codigoUnidadeAdministrativa String?
-  modalidadeNome              String?
-  modalidadeNormalized        String?
-  modalidadeId                Int?
-  modoDisputaNome             String?
-  modoDisputaId               Int?
-  situacaoCompraNome          String?
-  situacaoNormalized          String?
-  valorTotalEstimado          Float?
-  dataPublicacaoPncp          DateTime?
-  dataAberturaProposta        DateTime?
-  dataEncerramentoProposta    DateTime?
-  linkSistemaOrigem           String?
-  linkProcessoEletronico      String?
-  sourceKind                  String?
-  sourceUpdatedAt             DateTime?
-  sourceCapturedAt            DateTime  @default(now())
-  indexedAt                   DateTime  @updatedAt
-  createdAt                   DateTime  @default(now())
-  normalizedItems             RadarOpportunityItem[]
-  agendaItems                 OpportunityAgendaItem[]
+  normalizedItemsQuality             OpportunityItemDataQuality?
+  processingStage                    OpportunityProcessingStage   @default(BASIC)
+  lastProcessedAt                    DateTime?
+  enrichmentAttemptCount             Int                          @default(0)
+  nextEnrichmentAttemptAt            DateTime?
+  lastEnrichmentDurationMs           Int?
+  objetoCompra                       String?
+  queryTextNormalized                String?
+  agency                             String?
+  agencyNormalized                   String?
+  cnpj                               String?
+  uf                                 String?
+  city                               String?
+  cityNormalized                     String?
+  codigoIbge                         String?
+  codigoUnidadeAdministrativa        String?
+  modalidadeNome                     String?
+  modalidadeNormalized               String?
+  modalidadeId                       Int?
+  modoDisputaNome                    String?
+  modoDisputaId                      Int?
+  situacaoCompraNome                 String?
+  situacaoNormalized                 String?
+  valorTotalEstimado                 Float?
+  dataPublicacaoPncp                 DateTime?
+  dataAberturaProposta               DateTime?
+  dataEncerramentoProposta           DateTime?
+  linkSistemaOrigem                  String?
+  linkProcessoEletronico             String?
+  sourceKind                         String?
+  sourceUpdatedAt                    DateTime?
+  sourceCapturedAt                   DateTime                     @default(now())
+  indexedAt                          DateTime                     @updatedAt
+  createdAt                          DateTime                     @default(now())
+  normalizedItems                    RadarOpportunityItem[]
+  agendaItems                        OpportunityAgendaItem[]
 
   @@index([uf, dataPublicacaoPncp])
   @@index([uf, dataEncerramentoProposta, dataPublicacaoPncp])
@@ -1092,25 +1094,25 @@ model RadarOpportunityIndex {
 }
 
 model RadarOpportunityItem {
-  id                       String                     @id @default(cuid())
-  opportunityId            String
-  source                   OpportunitySource
-  sourceItemId             String?
-  itemNumber               String?
-  loteNumber               String?
-  description              String
-  originalDescription      String
-  normalizedDescription    String
-  unit                     String?
-  quantity                 Float?
-  estimatedUnitValue       Float?
-  estimatedTotalValue      Float?
-  requirementFlags         Json
-  itemDataQuality          OpportunityItemDataQuality
-  rawMetadata              Json
-  createdAt                DateTime                   @default(now())
-  updatedAt                DateTime                   @updatedAt
-  opportunity              RadarOpportunityIndex      @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
+  id                    String                     @id @default(cuid())
+  opportunityId         String
+  source                OpportunitySource
+  sourceItemId          String?
+  itemNumber            String?
+  loteNumber            String?
+  description           String
+  originalDescription   String
+  normalizedDescription String
+  unit                  String?
+  quantity              Float?
+  estimatedUnitValue    Float?
+  estimatedTotalValue   Float?
+  requirementFlags      Json
+  itemDataQuality       OpportunityItemDataQuality
+  rawMetadata           Json
+  createdAt             DateTime                   @default(now())
+  updatedAt             DateTime                   @updatedAt
+  opportunity           RadarOpportunityIndex      @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
 
   @@unique([opportunityId, source, sourceItemId])
   @@index([opportunityId, source])
@@ -1139,66 +1141,66 @@ model RadarIndexMeta {
 }
 
 model Analysis {
-  id                       String                     @id @default(cuid())
-  userId                   String
-  kind                     AnalysisKind               @default(COMPETITOR_REVIEW)
-  caseName                 String
-  agency                   String
-  editalNumber             String
-  publicBiddingLabel       String?
-  publicBiddingNumber      String?
-  publicBiddingYear        String?
-  publicBiddingModality    String?
-  publicBiddingType        String?
-  publicBiddingIdentitySource String?
+  id                              String                     @id @default(cuid())
+  userId                          String
+  kind                            AnalysisKind               @default(COMPETITOR_REVIEW)
+  caseName                        String
+  agency                          String
+  editalNumber                    String
+  publicBiddingLabel              String?
+  publicBiddingNumber             String?
+  publicBiddingYear               String?
+  publicBiddingModality           String?
+  publicBiddingType               String?
+  publicBiddingIdentitySource     String?
   publicBiddingIdentityConfidence String?
-  pncpControlNumber        String?
-  pncpVisibleTitle         String?
-  pncpEstimatedValue       Decimal?
-  pncpProposalStartAt      DateTime?
-  pncpProposalEndAt        DateTime?
-  pncpDisputeMode          String?
-  pncpPriceRegistration    Boolean?
-  pncpBuyerName            String?
-  pncpBuyerUnit            String?
-  pncpLocation             String?
-  pncpRawData              Json?
-  sessionDate              DateTime
-  opportunityPipelineStage OpportunityPipelineStage?
-  opportunityRejectedAt    DateTime?
-  competitorCnpj           String?
-  notes                    String?
-  sourceReferences         Json?
-  status                   AnalysisStatus             @default(OPEN)
-  overallRisk              OverallRisk                @default(MEDIUM)
-  createdAt                DateTime                   @default(now())
-  updatedAt                DateTime                   @updatedAt
-  user                     User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  companyCheck             CompanyCheck?
-  opportunityAssessment    OpportunityAssessment?
-  publicSourceChecks       PublicSourceCheck[]
-  uploadedDocuments        UploadedDocument[]
-  documentIngestionJobs    DocumentIngestionJob[]
-  extractedRequirements    ExtractedRequirement[]
-  requirementMatches       RequirementMatch[]
-  generatedReports         GeneratedReport[]
-  assistantMessages        AnalysisAssistantMessage[]
-  chatSessions             ChatSession[]
-  chatMessages             ChatMessage[]
-  documentChunks           DocumentChunk[]
-  bidProfile               OpportunityBidProfile?
-  editalFiles              EditalFile[]
-  editalRawExtractions     EditalRawExtraction[]
-  editalParsedDocuments    EditalParsedDocument[]
-  editalAnalysisRuns       EditalAnalysisRun[]
-  tenderDecisionFeedbacks  TenderDecisionFeedback[]
-  editalItems              EditalItem[]
-  pricingJobs              PricingJob[]
-  priceReferences          PriceReference[]
-  priceSuggestionGroups    PriceSuggestionGroup[]
-  supplierQuotes           SupplierQuote[]
-  bidPricingScenarios      BidPricingScenario[]
-  proposals                Proposal[]
+  pncpControlNumber               String?
+  pncpVisibleTitle                String?
+  pncpEstimatedValue              Decimal?
+  pncpProposalStartAt             DateTime?
+  pncpProposalEndAt               DateTime?
+  pncpDisputeMode                 String?
+  pncpPriceRegistration           Boolean?
+  pncpBuyerName                   String?
+  pncpBuyerUnit                   String?
+  pncpLocation                    String?
+  pncpRawData                     Json?
+  sessionDate                     DateTime
+  opportunityPipelineStage        OpportunityPipelineStage?
+  opportunityRejectedAt           DateTime?
+  competitorCnpj                  String?
+  notes                           String?
+  sourceReferences                Json?
+  status                          AnalysisStatus             @default(OPEN)
+  overallRisk                     OverallRisk                @default(MEDIUM)
+  createdAt                       DateTime                   @default(now())
+  updatedAt                       DateTime                   @updatedAt
+  user                            User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  companyCheck                    CompanyCheck?
+  opportunityAssessment           OpportunityAssessment?
+  publicSourceChecks              PublicSourceCheck[]
+  uploadedDocuments               UploadedDocument[]
+  documentIngestionJobs           DocumentIngestionJob[]
+  extractedRequirements           ExtractedRequirement[]
+  requirementMatches              RequirementMatch[]
+  generatedReports                GeneratedReport[]
+  assistantMessages               AnalysisAssistantMessage[]
+  chatSessions                    ChatSession[]
+  chatMessages                    ChatMessage[]
+  documentChunks                  DocumentChunk[]
+  bidProfile                      OpportunityBidProfile?
+  editalFiles                     EditalFile[]
+  editalRawExtractions            EditalRawExtraction[]
+  editalParsedDocuments           EditalParsedDocument[]
+  editalAnalysisRuns              EditalAnalysisRun[]
+  tenderDecisionFeedbacks         TenderDecisionFeedback[]
+  editalItems                     EditalItem[]
+  pricingJobs                     PricingJob[]
+  priceReferences                 PriceReference[]
+  priceSuggestionGroups           PriceSuggestionGroup[]
+  supplierQuotes                  SupplierQuote[]
+  bidPricingScenarios             BidPricingScenario[]
+  proposals                       Proposal[]
 
   @@index([userId, createdAt])
   @@index([competitorCnpj])
@@ -1241,45 +1243,45 @@ model ProposalProfile {
 }
 
 model Proposal {
-  id               String         @id @default(cuid())
-  opportunityId    String
-  userId           String
-  proposalNumber   String
-  status           ProposalStatus @default(DRAFT)
-  variantName      String?
-  baseProposalId   String?
-  strategyNotes    String?
-  editalCompatibilityMode Boolean @default(false)
-  template         String         @default("COMPLETE")
-  proposalDate     DateTime?
-  biddingIdentityLabel String?
-  biddingModality  String?
-  buyingUnit       String?
-  location         String?
-  pncpControlNumber String?
-  administrativeProcess String?
-  proposalDeadline DateTime?
-  disputeMode      String?
-  priceRegistration Boolean?
-  estimatedValue   Decimal?
-  freight          String?
-  deliveryLocation String?
-  contractContact  String?
-  customDeclarations Json?
-  simplesNational  Boolean?
-  icmsHighlight    Boolean?
-  validity         String
-  deliveryDeadline String
-  warranty         String
-  paymentTerms     String
-  observations     String?
-  totalValue        Int            @default(0)
-  pdfUrl            String?
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @updatedAt
-  opportunity       Analysis       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-  user              User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items             ProposalItem[]
+  id                      String         @id @default(cuid())
+  opportunityId           String
+  userId                  String
+  proposalNumber          String
+  status                  ProposalStatus @default(DRAFT)
+  variantName             String?
+  baseProposalId          String?
+  strategyNotes           String?
+  editalCompatibilityMode Boolean        @default(false)
+  template                String         @default("COMPLETE")
+  proposalDate            DateTime?
+  biddingIdentityLabel    String?
+  biddingModality         String?
+  buyingUnit              String?
+  location                String?
+  pncpControlNumber       String?
+  administrativeProcess   String?
+  proposalDeadline        DateTime?
+  disputeMode             String?
+  priceRegistration       Boolean?
+  estimatedValue          Decimal?
+  freight                 String?
+  deliveryLocation        String?
+  contractContact         String?
+  customDeclarations      Json?
+  simplesNational         Boolean?
+  icmsHighlight           Boolean?
+  validity                String
+  deliveryDeadline        String
+  warranty                String
+  paymentTerms            String
+  observations            String?
+  totalValue              Int            @default(0)
+  pdfUrl                  String?
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  opportunity             Analysis       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  user                    User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                   ProposalItem[]
 
   @@unique([userId, proposalNumber])
   @@index([opportunityId, createdAt])
@@ -1287,25 +1289,25 @@ model Proposal {
 }
 
 model ProposalItem {
-  id             String    @id @default(cuid())
-  proposalId     String
-  sourceItemId   String?
-  itemNumber     String?
-  description    String
+  id                  String      @id @default(cuid())
+  proposalId          String
+  sourceItemId        String?
+  itemNumber          String?
+  description         String
   originalDescription String?
-  unit           String?
-  quantity       Float     @default(1)
-  brand          String?
-  model          String?
-  unitPrice      Int       @default(0)
-  totalPrice     Int       @default(0)
-  technicalNotes String?
+  unit                String?
+  quantity            Float       @default(1)
+  brand               String?
+  model               String?
+  unitPrice           Int         @default(0)
+  totalPrice          Int         @default(0)
+  technicalNotes      String?
   technicalComplement String?
-  isService      Boolean   @default(false)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  proposal       Proposal  @relation(fields: [proposalId], references: [id], onDelete: Cascade)
-  sourceItem     EditalItem? @relation(fields: [sourceItemId], references: [id], onDelete: SetNull)
+  isService           Boolean     @default(false)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+  proposal            Proposal    @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  sourceItem          EditalItem? @relation(fields: [sourceItemId], references: [id], onDelete: SetNull)
 
   @@index([proposalId])
   @@index([sourceItemId])
@@ -1401,24 +1403,24 @@ model PublicSourceCheck {
 }
 
 model UploadedDocument {
-  id                       String           @id @default(cuid())
+  id                       String                 @id @default(cuid())
   analysisId               String
   originalName             String
   storagePath              String
   mimeType                 String
   bucket                   DocumentBucket
-  category                 DocumentCategory @default(UNKNOWN)
-  extractionStatus         ExtractionStatus @default(PENDING)
-  classificationConfidence Float            @default(0)
+  category                 DocumentCategory       @default(UNKNOWN)
+  extractionStatus         ExtractionStatus       @default(PENDING)
+  classificationConfidence Float                  @default(0)
   extractedText            String?
   parsedIssueDate          DateTime?
   parsedExpiryDate         DateTime?
-  unreadable               Boolean          @default(false)
+  unreadable               Boolean                @default(false)
   fileSizeBytes            Int
   notes                    String?
-  uploadedAt               DateTime         @default(now())
-  updatedAt                DateTime         @updatedAt
-  analysis                 Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedAt               DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  analysis                 Analysis               @relation(fields: [analysisId], references: [id], onDelete: Cascade)
   documentChunks           DocumentChunk[]
   ingestionJob             DocumentIngestionJob?
   editalFile               EditalFile?
@@ -1446,16 +1448,16 @@ model EditalFile {
 }
 
 model EditalRawExtraction {
-  id                 String           @id @default(cuid())
+  id                 String                 @id @default(cuid())
   analysisId         String
   uploadedDocumentId String
   provider           String
   providerRequestId  String?
   durationMs         Int?
   rawResponse        Json
-  createdAt          DateTime         @default(now())
-  analysis           Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  createdAt          DateTime               @default(now())
+  analysis           Analysis               @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument       @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
   parsedDocuments    EditalParsedDocument[]
 
   @@index([analysisId, createdAt])
@@ -1487,41 +1489,41 @@ model EditalParsedDocument {
 }
 
 model EditalAnalysisRun {
-  id               String                @id @default(cuid())
+  id               String               @id @default(cuid())
   analysisId       String
   parsedDocumentId String
   runKind          String
   llmProvider      String?
   llmModel         String?
   decisionOutput   Json?
-  startedAt        DateTime              @default(now())
+  startedAt        DateTime             @default(now())
   finishedAt       DateTime?
   durationMs       Int?
-  createdAt        DateTime              @default(now())
-  analysis         Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  parsedDocument   EditalParsedDocument  @relation(fields: [parsedDocumentId], references: [id], onDelete: Cascade)
+  createdAt        DateTime             @default(now())
+  analysis         Analysis             @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  parsedDocument   EditalParsedDocument @relation(fields: [parsedDocumentId], references: [id], onDelete: Cascade)
 
   @@index([analysisId, createdAt])
   @@index([parsedDocumentId, createdAt])
 }
 
 model DocumentIngestionJob {
-  id               String                     @id @default(cuid())
-  userId           String
-  analysisId       String
-  uploadedDocumentId String                   @unique
-  status           DocumentIngestionJobStatus @default(QUEUED)
-  attemptCount     Int                        @default(0)
-  maxAttempts      Int                        @default(3)
-  nextAttemptAt    DateTime                   @default(now())
-  startedAt        DateTime?
-  finishedAt       DateTime?
-  lastError        String?
-  createdAt        DateTime                   @default(now())
-  updatedAt        DateTime                   @updatedAt
-  user             User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis         Analysis                   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  uploadedDocument UploadedDocument           @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  id                 String                     @id @default(cuid())
+  userId             String
+  analysisId         String
+  uploadedDocumentId String                     @unique
+  status             DocumentIngestionJobStatus @default(QUEUED)
+  attemptCount       Int                        @default(0)
+  maxAttempts        Int                        @default(3)
+  nextAttemptAt      DateTime                   @default(now())
+  startedAt          DateTime?
+  finishedAt         DateTime?
+  lastError          String?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis           Analysis                   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument           @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
 
   @@index([status, nextAttemptAt, createdAt])
   @@index([analysisId, status])
@@ -1529,7 +1531,7 @@ model DocumentIngestionJob {
 }
 
 model EditalItem {
-  id                       String                @id @default(cuid())
+  id                       String                 @id @default(cuid())
   userId                   String
   analysisId               String
   pncpCompraId             String?
@@ -1550,10 +1552,10 @@ model EditalItem {
   disputeDate              DateTime?
   proposalDeadline         DateTime?
   rawPayload               Json?
-  createdAt                DateTime              @default(now())
-  updatedAt                DateTime              @updatedAt
-  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis                 Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  user                     User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis                 Analysis               @relation(fields: [analysisId], references: [id], onDelete: Cascade)
   priceReferences          PriceReference[]
   priceSuggestionGroups    PriceSuggestionGroup[]
   productMatches           ProductMatch[]
@@ -1644,27 +1646,27 @@ model ProductMatch {
 }
 
 model PriceSuggestionGroup {
-  id                   String           @id @default(cuid())
-  userId               String
-  analysisId           String
-  editalItemId         String
-  sourceGroup          PriceSourceGroup
-  lowestPriceCents     Int?
-  highestPriceCents    Int?
-  averagePriceCents    Int?
-  medianPriceCents     Int?
+  id                    String               @id @default(cuid())
+  userId                String
+  analysisId            String
+  editalItemId          String
+  sourceGroup           PriceSourceGroup
+  lowestPriceCents      Int?
+  highestPriceCents     Int?
+  averagePriceCents     Int?
+  medianPriceCents      Int?
   recommendedPriceCents Int?
-  confidence           Float
-  purpose              String?
-  limitations          String?
-  referencesCount      Int              @default(0)
-  metadata             Json?
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
-  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis             Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  editalItem           EditalItem       @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
-  pricingScenarios     BidPricingScenario[]
+  confidence            Float
+  purpose               String?
+  limitations           String?
+  referencesCount       Int                  @default(0)
+  metadata              Json?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis              Analysis             @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem            EditalItem           @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  pricingScenarios      BidPricingScenario[]
 
   @@unique([editalItemId, sourceGroup])
   @@index([analysisId, sourceGroup])
@@ -1672,22 +1674,22 @@ model PriceSuggestionGroup {
 }
 
 model SupplierQuote {
-  id                  String      @id @default(cuid())
-  userId              String
-  analysisId          String
-  editalItemId        String
-  supplierName        String
-  quoteTitle          String?
+  id                   String     @id @default(cuid())
+  userId               String
+  analysisId           String
+  editalItemId         String
+  supplierName         String
+  quoteTitle           String?
   quotedUnitPriceCents Int
-  quantity            Float?
-  url                 String?
-  notes               String?
-  validUntil          DateTime?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
-  user                User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis            Analysis    @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  editalItem          EditalItem  @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  quantity             Float?
+  url                  String?
+  notes                String?
+  validUntil           DateTime?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  user                 User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis             Analysis   @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem           EditalItem @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
 
   @@index([editalItemId, createdAt])
   @@index([analysisId, createdAt])
@@ -1695,30 +1697,30 @@ model SupplierQuote {
 }
 
 model BidPricingScenario {
-  id                       String                @id @default(cuid())
-  userId                   String
-  analysisId               String
-  editalItemId             String
-  sourceGroup              PriceSourceGroup
-  decisionStatus           PricingDecisionStatus
-  confidence               Float
-  costBasisCents           Int?
-  referencePriceCents      Int?
-  totalCostCents           Int?
-  minimumViablePriceCents  Int?
-  targetPriceCents         Int?
-  competitivePriceCents    Int?
-  chosenPriceCents         Int?
-  estimatedMarginPercent   Float?
-  summary                  String?
-  limitations              String?
-  metadata                 Json?
-  createdAt                DateTime              @default(now())
-  updatedAt                DateTime              @updatedAt
-  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  analysis                 Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  editalItem               EditalItem            @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
-  suggestionGroup          PriceSuggestionGroup? @relation(fields: [editalItemId, sourceGroup], references: [editalItemId, sourceGroup], onDelete: Cascade)
+  id                      String                @id @default(cuid())
+  userId                  String
+  analysisId              String
+  editalItemId            String
+  sourceGroup             PriceSourceGroup
+  decisionStatus          PricingDecisionStatus
+  confidence              Float
+  costBasisCents          Int?
+  referencePriceCents     Int?
+  totalCostCents          Int?
+  minimumViablePriceCents Int?
+  targetPriceCents        Int?
+  competitivePriceCents   Int?
+  chosenPriceCents        Int?
+  estimatedMarginPercent  Float?
+  summary                 String?
+  limitations             String?
+  metadata                Json?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  user                    User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analysis                Analysis              @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  editalItem              EditalItem            @relation(fields: [editalItemId], references: [id], onDelete: Cascade)
+  suggestionGroup         PriceSuggestionGroup? @relation(fields: [editalItemId, sourceGroup], references: [editalItemId, sourceGroup], onDelete: Cascade)
 
   @@unique([editalItemId, sourceGroup])
   @@index([analysisId, decisionStatus])
@@ -1726,17 +1728,17 @@ model BidPricingScenario {
 }
 
 model UserCostProfile {
-  id                        String           @id @default(cuid())
-  userId                    String           @unique
-  defaultFreightCents       Int              @default(0)
-  defaultTaxPercent         Float            @default(0)
-  defaultOperationalPercent Float            @default(0)
-  minimumMarginPercent      Float            @default(8)
-  targetMarginPercent       Float            @default(18)
+  id                        String            @id @default(cuid())
+  userId                    String            @unique
+  defaultFreightCents       Int               @default(0)
+  defaultTaxPercent         Float             @default(0)
+  defaultOperationalPercent Float             @default(0)
+  minimumMarginPercent      Float             @default(8)
+  targetMarginPercent       Float             @default(18)
   preferredSourceGroup      PriceSourceGroup?
-  createdAt                 DateTime         @default(now())
-  updatedAt                 DateTime         @updatedAt
-  user                      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt                 DateTime          @default(now())
+  updatedAt                 DateTime          @updatedAt
+  user                      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ExtractedRequirement {
@@ -1876,7 +1878,7 @@ model ChatMessage {
 }
 
 model DocumentChunk {
-  id                 String           @id @default(cuid())
+  id                 String                       @id @default(cuid())
   analysisId         String
   uploadedDocumentId String
   chunkIndex         Int
@@ -1885,10 +1887,10 @@ model DocumentChunk {
   tokenCount         Int
   embedding          Unsupported("vector(1536)")?
   section            String?
-  createdAt          DateTime         @default(now())
-  updatedAt          DateTime         @updatedAt
-  analysis           Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
-  uploadedDocument   UploadedDocument @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
+  createdAt          DateTime                     @default(now())
+  updatedAt          DateTime                     @updatedAt
+  analysis           Analysis                     @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  uploadedDocument   UploadedDocument             @relation(fields: [uploadedDocumentId], references: [id], onDelete: Cascade)
 
   @@unique([uploadedDocumentId, chunkIndex])
   @@index([analysisId, createdAt])
@@ -2054,27 +2056,27 @@ model BillingWebhookEvent {
 }
 
 model MonitoringConnection {
-  id              String                      @id @default(cuid())
-  userId          String
-  portal          String
-  provider        MonitoringConnectionProvider
-  status          MonitoringConnectionStatus  @default(ACTIVE)
-  displayName     String?
-  sessionEncrypted String?
-  tokenEncrypted  String?
-  cookieJarJson   Json?
+  id                String                       @id @default(cuid())
+  userId            String
+  portal            String
+  provider          MonitoringConnectionProvider
+  status            MonitoringConnectionStatus   @default(ACTIVE)
+  displayName       String?
+  sessionEncrypted  String?
+  tokenEncrypted    String?
+  cookieJarJson     Json?
   loginMetadataJson Json?
-  capabilitiesJson Json?
-  lastValidatedAt DateTime?
-  expiresAt       DateTime?
-  configEncrypted String?
-  renewalCount    Int                         @default(0)
-  lastSyncAt      DateTime?
-  lastError       String?
-  createdAt       DateTime                    @default(now())
-  updatedAt       DateTime                    @updatedAt
-  user            User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  items           MonitoringItem[]
+  capabilitiesJson  Json?
+  lastValidatedAt   DateTime?
+  expiresAt         DateTime?
+  configEncrypted   String?
+  renewalCount      Int                          @default(0)
+  lastSyncAt        DateTime?
+  lastError         String?
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
+  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items             MonitoringItem[]
 
   @@unique([userId, portal, provider])
   @@index([userId, provider, status])
@@ -2082,37 +2084,37 @@ model MonitoringConnection {
 }
 
 model MonitoringItem {
-  id                    String               @id @default(cuid())
-  userId                String
-  portal                String
-  portalConnectionId    String
-  sourceUrl             String
-  normalizedExternalId  String?
-  normalizedProcessId   String?
-  normalizedBatchId     String?
-  title                 String?
-  description           String?
-  status                MonitoringItemStatus @default(ACTIVE)
-  severity              MonitoringSeverity   @default(MEDIUM)
-  priority              MonitoringItemPriority @default(MEDIUM)
-  monitoringMode        String               @default("hybrid")
-  alertChannels         MonitoringAlertChannel[] @default([INAPP])
-  lastEventAt           DateTime?
-  lastCheckedAt         DateTime?
-  lastSuccessAt         DateTime?
-  nextPollAt            DateTime?
-  failureCount          Int                  @default(0)
-  noChangeCycles        Int                  @default(0)
-  renewalRequired       Boolean              @default(false)
-  lastCursor            String?
-  fingerprint           String?
-  metadataJson          Json?
-  createdAt             DateTime             @default(now())
-  updatedAt             DateTime             @updatedAt
-  user                  User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
-  portalConnection      MonitoringConnection @relation(fields: [portalConnectionId], references: [id], onDelete: Cascade)
-  events                MonitoringEvent[]
-  runs                  MonitoringRunLog[]
+  id                   String                   @id @default(cuid())
+  userId               String
+  portal               String
+  portalConnectionId   String
+  sourceUrl            String
+  normalizedExternalId String?
+  normalizedProcessId  String?
+  normalizedBatchId    String?
+  title                String?
+  description          String?
+  status               MonitoringItemStatus     @default(ACTIVE)
+  severity             MonitoringSeverity       @default(MEDIUM)
+  priority             MonitoringItemPriority   @default(MEDIUM)
+  monitoringMode       String                   @default("hybrid")
+  alertChannels        MonitoringAlertChannel[] @default([INAPP])
+  lastEventAt          DateTime?
+  lastCheckedAt        DateTime?
+  lastSuccessAt        DateTime?
+  nextPollAt           DateTime?
+  failureCount         Int                      @default(0)
+  noChangeCycles       Int                      @default(0)
+  renewalRequired      Boolean                  @default(false)
+  lastCursor           String?
+  fingerprint          String?
+  metadataJson         Json?
+  createdAt            DateTime                 @default(now())
+  updatedAt            DateTime                 @updatedAt
+  user                 User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  portalConnection     MonitoringConnection     @relation(fields: [portalConnectionId], references: [id], onDelete: Cascade)
+  events               MonitoringEvent[]
+  runs                 MonitoringRunLog[]
 
   @@index([userId, status, portal])
   @@index([portalConnectionId, status])
@@ -2121,7 +2123,7 @@ model MonitoringItem {
 }
 
 model MonitoringEvent {
-  id                 String                  @id @default(cuid())
+  id                 String                    @id @default(cuid())
   userId             String
   monitoringItemId   String?
   source             MonitoringEventSource
@@ -2133,24 +2135,24 @@ model MonitoringEvent {
   normalizedMessage  String
   messageHash        String
   dedupHash          String?
-  detectedCompany    Boolean                 @default(false)
-  detectedBy         MonitoringDetectionType @default(UNKNOWN)
-  severity           MonitoringSeverity      @default(MEDIUM)
+  detectedCompany    Boolean                   @default(false)
+  detectedBy         MonitoringDetectionType   @default(UNKNOWN)
+  severity           MonitoringSeverity        @default(MEDIUM)
   processId          String?
   item               String?
   sourceUrl          String?
   externalEventId    String?
   eventTimestamp     DateTime
-  detectedAt         DateTime               @default(now())
+  detectedAt         DateTime                  @default(now())
   providerEventId    String?
   rawData            Json?
   whatsappSentAt     DateTime?
   notificationSentAt DateTime?
   readAt             DateTime?
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  monitoringItem     MonitoringItem?         @relation(fields: [monitoringItemId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  user               User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monitoringItem     MonitoringItem?           @relation(fields: [monitoringItemId], references: [id], onDelete: SetNull)
   deliveries         MonitoringAlertDelivery[]
 
   @@index([userId, eventTimestamp])
@@ -2163,21 +2165,21 @@ model MonitoringEvent {
 }
 
 model MonitoringAlertDelivery {
-  id               String                         @id @default(cuid())
-  userId           String
+  id                String                        @id @default(cuid())
+  userId            String
   monitoringEventId String
-  channel          MonitoringAlertChannel
-  status           MonitoringAlertDeliveryStatus  @default(QUEUED)
-  provider         String?
-  responseJson     Json?
-  sentAt           DateTime?
-  createdAt        DateTime                       @default(now())
-  updatedAt        DateTime                       @updatedAt
-  user             User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  monitoringEvent  MonitoringEvent                @relation(fields: [monitoringEventId], references: [id], onDelete: Cascade)
+  channel           MonitoringAlertChannel
+  status            MonitoringAlertDeliveryStatus @default(QUEUED)
+  provider          String?
+  responseJson      Json?
+  sentAt            DateTime?
+  createdAt         DateTime                      @default(now())
+  updatedAt         DateTime                      @updatedAt
+  user              User                          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monitoringEvent   MonitoringEvent               @relation(fields: [monitoringEventId], references: [id], onDelete: Cascade)
 
-  @@index([userId, channel, createdAt])
   @@unique([monitoringEventId, channel])
+  @@index([userId, channel, createdAt])
 }
 
 model MonitoringRunLog {
@@ -2205,14 +2207,14 @@ model MonitoringRunLog {
 // ─── Agent Monitor Pairing ────────────────────────────────────────────────────
 
 model AgentPairingToken {
-  id              String    @id @default(cuid())
-  userId          String
-  tokenHash       String    @unique
-  expiresAt       DateTime
-  usedAt          DateTime?
-  status          AgentPairingTokenStatus @default(PENDING)
-  createdAt       DateTime  @default(now())
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id        String                  @id @default(cuid())
+  userId    String
+  tokenHash String                  @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  status    AgentPairingTokenStatus @default(PENDING)
+  createdAt DateTime                @default(now())
+  user      User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
   @@index([expiresAt])
@@ -2226,21 +2228,21 @@ enum AgentPairingTokenStatus {
 }
 
 model AgentDevice {
-  id              String    @id @default(cuid())
-  userId          String
-  deviceName      String
-  machineId       String
-  os              String
-  appVersion      String
-  deviceTokenHash String    @unique
-  status          AgentDeviceStatus @default(ACTIVE)
-  lastSeenAt      DateTime?
-  currentPhase    String?
-  portalsStatus   Json?
-  lastCycleSummary Json?
-  createdAt       DateTime  @default(now())
-  revokedAt       DateTime?
-  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                String             @id @default(cuid())
+  userId            String
+  deviceName        String
+  machineId         String
+  os                String
+  appVersion        String
+  deviceTokenHash   String             @unique
+  status            AgentDeviceStatus  @default(ACTIVE)
+  lastSeenAt        DateTime?
+  currentPhase      String?
+  portalsStatus     Json?
+  lastCycleSummary  Json?
+  createdAt         DateTime           @default(now())
+  revokedAt         DateTime?
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   monitoredMessages MonitoredMessage[]
 
   @@index([userId, status])
@@ -2255,29 +2257,29 @@ enum AgentDeviceStatus {
 // ─── Agent Monitored Messages ─────────────────────────────────────────────────
 
 model MonitoredMessage {
-  id                  String    @id @default(cuid())
-  userId              String
-  deviceId            String
-  portal              String
-  jobId               String?
-  cnpj                String
-  compraId            String
-  sourceUrl           String?
-  fingerprint         String
-  sender              String
-  text                String
-  rawDate             String?
-  parsedDate          DateTime?
-  isHighPriority      Boolean   @default(false)
-  highPriorityReason  String?
-  matchedClientCnpj   String?
-  matchedClientName   String?
-  readAt              DateTime?
-  collectedAt         DateTime?
-  createdAt           DateTime  @default(now())
-  rawJson             Json?
-  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  device              AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  id                 String      @id @default(cuid())
+  userId             String
+  deviceId           String
+  portal             String
+  jobId              String?
+  cnpj               String
+  compraId           String
+  sourceUrl          String?
+  fingerprint        String
+  sender             String
+  text               String
+  rawDate            String?
+  parsedDate         DateTime?
+  isHighPriority     Boolean     @default(false)
+  highPriorityReason String?
+  matchedClientCnpj  String?
+  matchedClientName  String?
+  readAt             DateTime?
+  collectedAt        DateTime?
+  createdAt          DateTime    @default(now())
+  rawJson            Json?
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device             AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@unique([userId, portal, fingerprint])
   @@index([userId, createdAt])
@@ -2300,17 +2302,17 @@ enum RadarAlertChannel {
 }
 
 model RadarSearchAlert {
-  id          String               @id @default(cuid())
+  id          String              @id @default(cuid())
   userId      String
   name        String?
   filtersJson Json
-  frequency   RadarAlertFrequency  @default(DAILY)
-  channel     RadarAlertChannel    @default(EMAIL)
-  active      Boolean              @default(true)
+  frequency   RadarAlertFrequency @default(DAILY)
+  channel     RadarAlertChannel   @default(EMAIL)
+  active      Boolean             @default(true)
   lastSentAt  DateTime?
-  createdAt   DateTime             @default(now())
-  updatedAt   DateTime             @updatedAt
-  user        User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, active])
 }
@@ -2325,35 +2327,35 @@ enum HistoricalPriceSource {
 }
 
 model HistoricalPriceRecord {
-  id                     String                  @id @default(cuid())
-  source                 HistoricalPriceSource
-  sourceUrl              String?
-  procurementId          String?
-  pncpControlNumber      String?
-  agencyName             String?
-  agencyCnpj            String?
-  city                   String?
-  state                  String?
-  modality               String?
-  object                 String?
-  itemDescription        String?
+  id                        String                @id @default(cuid())
+  source                    HistoricalPriceSource
+  sourceUrl                 String?
+  procurementId             String?
+  pncpControlNumber         String?
+  agencyName                String?
+  agencyCnpj                String?
+  city                      String?
+  state                     String?
+  modality                  String?
+  object                    String?
+  itemDescription           String?
   normalizedItemDescription String?
-  catmatCode             String?
-  catserCode             String?
-  quantity               Decimal?                @db.Decimal(15, 4)
-  unit                   String?
-  estimatedUnitValue     Decimal?                @db.Decimal(15, 4)
-  homologatedUnitValue   Decimal?                @db.Decimal(15, 4)
-  totalValue             Decimal?                @db.Decimal(15, 2)
-  supplierName           String?
-  supplierCnpj          String?
-  resultDate             DateTime?
-  homologationDate       DateTime?
-  publicationDate        DateTime?
-  similarityScore        Decimal?                @db.Decimal(5, 4)
-  itemSignature          String?
-  createdAt              DateTime                @default(now())
-  updatedAt              DateTime                @updatedAt
+  catmatCode                String?
+  catserCode                String?
+  quantity                  Decimal?              @db.Decimal(15, 4)
+  unit                      String?
+  estimatedUnitValue        Decimal?              @db.Decimal(15, 4)
+  homologatedUnitValue      Decimal?              @db.Decimal(15, 4)
+  totalValue                Decimal?              @db.Decimal(15, 2)
+  supplierName              String?
+  supplierCnpj              String?
+  resultDate                DateTime?
+  homologationDate          DateTime?
+  publicationDate           DateTime?
+  similarityScore           Decimal?              @db.Decimal(5, 4)
+  itemSignature             String?
+  createdAt                 DateTime              @default(now())
+  updatedAt                 DateTime              @updatedAt
 
   @@index([itemSignature])
   @@index([normalizedItemDescription])
@@ -2362,4 +2364,95 @@ model HistoricalPriceRecord {
   @@index([catserCode])
   @@index([source])
   @@index([homologationDate])
+}
+
+model AdminMfaToken {
+  id        String   @id @default(cuid())
+  userId    String
+  code      String // A 6-digit code or short token (can be hashed)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+// ── Official Gazette Clipping ──
+
+enum OfficialGazetteClippingSource {
+  QUERIDO_DIARIO
+  DOU_INLABS
+  OTHER
+}
+
+enum OfficialGazetteAlertStatus {
+  NEW
+  SEEN
+  DISMISSED
+}
+
+model OfficialGazetteMonitor {
+  id               String                          @id @default(cuid())
+  userId           String?
+  name             String
+  source           OfficialGazetteClippingSource   @default(QUERIDO_DIARIO)
+  terms            Json
+  territoryIds     Json?
+  publicationTypes Json?
+  startDate        String?
+  endDate          String?
+  isActive         Boolean                         @default(true)
+  lastRunAt        DateTime?
+  createdAt        DateTime                        @default(now())
+  updatedAt        DateTime                        @updatedAt
+  user             User?                           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  alerts           OfficialGazetteAlert[]
+
+  @@index([userId, isActive])
+  @@index([source, isActive])
+}
+
+model OfficialGazettePublication {
+  id                 String                        @id @default(cuid())
+  source             OfficialGazetteClippingSource
+  sourceRawId        String?
+  sourceUrl          String?
+  publicationDate    String?
+  diaryName          String?
+  city               String?
+  state              String?
+  title              String?
+  text               String
+  publicationType    String                        @default("OTHER")
+  matchedTerms       Json
+  relatedCnpjs       Json?
+  relatedCompanyNames Json?
+  rawPayload         Json?
+  contentHash        String
+  createdAt          DateTime                      @default(now())
+  updatedAt          DateTime                      @updatedAt
+  alerts             OfficialGazetteAlert[]
+
+  @@unique([source, contentHash])
+  @@index([source, publicationDate])
+  @@index([publicationType])
+  @@index([contentHash])
+}
+
+model OfficialGazetteAlert {
+  id              String                        @id @default(cuid())
+  monitorId       String
+  publicationId   String
+  userId          String?
+  matchedTerm     String
+  publicationType String                        @default("OTHER")
+  status          OfficialGazetteAlertStatus    @default(NEW)
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+  monitor         OfficialGazetteMonitor        @relation(fields: [monitorId], references: [id], onDelete: Cascade)
+  publication     OfficialGazettePublication    @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@unique([monitorId, publicationId, matchedTerm])
+  @@index([userId, status])
+  @@index([monitorId, status])
 }
