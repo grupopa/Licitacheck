@@ -1,11 +1,330 @@
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
+import { logger } from "@/server/logging/logger";
+import { fetchJson } from "@/server/providers/shared/http-client";
 import {
   type OfficialGazetteConnector,
   type OfficialGazetteOpportunityMetadata
 } from "@/server/services/radar/official-gazette-connector";
 
+const qdLogger = logger.child({ scope: "querido-diario-connector" });
+
+const QD_BASE_URL = "https://queridodiario.ok.org.br/api";
+
+type QdApiGazette = {
+  territory_id?: string;
+  territory_name?: string;
+  state_code?: string;
+  date?: string;
+  url?: string;
+  txt_url?: string;
+  excerpts?: string[];
+  edition?: string;
+  is_extra_edition?: boolean;
+  crawled_at?: string;
+};
+
+type QdApiResponse = {
+  gazettes?: QdApiGazette[];
+  total_gazettes?: number;
+  total_matched_terms?: Record<string, number>;
+};
+
 type QueridoDiarioEntry = {
+  source: "QUERIDO_DIARIO";
+  territoryId: string;
+  territoryName: string;
+  state: string;
+  date: string;
+  rawText: string;
+  sourceUrl: string | null;
+  rawPayload: QdApiGazette;
+  publicationType: PublicationType;
+};
+
+type QueridoDiarioMetadata = OfficialGazetteOpportunityMetadata & {
+  source: "QUERIDO_DIARIO";
+  territoryName?: string;
+  state?: string;
+  publicationType?: PublicationType;
+};
+
+export type PublicationType =
+  | "BIDDING_NOTICE"
+  | "CONTRACT_EXTRACT"
+  | "HOMOLOGATION"
+  | "ADJUDICATION"
+  | "SUSPENSION"
+  | "REOPENING"
+  | "RECTIFICATION"
+  | "OTHER";
+
+export type QueridoDiarioSearchParams = {
+  query: string;
+  state?: string;
+  city?: string;
+  territoryIds?: string[];
+  startDate?: string;
+  endDate?: string;
+  limit?: number;
+  offset?: number;
+};
+
+export type QueridoDiarioSearchResult = {
+  connectorEnabled: boolean;
+  query: QueridoDiarioSearchParams;
+  totalFound: number;
+  publications: QueridoDiarioPublication[];
+  byType: Record<PublicationType, number>;
+  executionMs: number;
+  warnings?: string[];
+  error?: string;
+};
+
+export type QueridoDiarioPublication = {
+  id: string;
+  source: "QUERIDO_DIARIO";
+  sourceRawId: string;
+  sourceUrl: string | null;
+  publicationDate: string | null;
+  diaryName: string | null;
+  city: string | null;
+  state: string | null;
+  title: string | null;
+  text: string;
+  matchedTerms: string[];
+  relatedCnpj: string | null;
+  relatedCompanyName: string | null;
+  publicationType: PublicationType;
+  rawPayload: unknown;
+};
+
+const BIDDING_PATTERNS = [
+  /aviso\s+(de\s+)?licita[cç][aã]o/i,
+  /preg[aã]o\s+eletr[ôo]nico/i,
+  /concorr[eê]ncia\s+p[úu]blica/i,
+  /concorr[eê]ncia\s+(n[ºo]|eletr[ôo]nica)/i,
+  /tomada\s+de\s+pre[cç]os/i,
+  /dispensa\s+(de\s+)?(licita[cç][aã]o|eletr[ôo]nica)/i,
+  /contrata[cç][aã]o\s+direta/i,
+  /edital\s+(de\s+)?(licita[cç][aã]o|concorr[eê]ncia|preg[aã]o)/i,
+  /chamamento\s+p[úu]blico/i,
+  /credenciamento/i
+];
+
+const CONTRACT_PATTERNS = [
+  /extrato\s+(de\s+)?(contrato|do\s+contrato)/i,
+  /contrato\s+n[ºo]\s*\d/i,
+  /termo\s+(de\s+)?contrato/i,
+  /termo\s+aditivo/i
+];
+
+const HOMOLOGATION_PATTERNS = [
+  /homologa[cç][aã]o/i,
+  /homolog(ou|o|ado|ar)/i,
+  /foi\s+homologad/i
+];
+
+const ADJUDICATION_PATTERNS = [
+  /adjudica[cç][aã]o/i,
+  /adjudic(ou|o|ado|ar)/i,
+  /foi\s+adjudicad/i
+];
+
+const SUSPENSION_PATTERNS = [
+  /suspens[aã]o/i,
+  /suspenso/i,
+  /fica(m?)\s+suspens/i,
+  /tornar\s+sem\s+efeito/i
+];
+
+const REOPENING_PATTERNS = [
+  /reabertura/i,
+  /republica[cç][aã]o/i,
+  /nova\s+data/i,
+  /retomada\s+do\s+(certame|preg[aã]o|processo)/i
+];
+
+const RECTIFICATION_PATTERNS = [
+  /retifica[cç][aã]o/i,
+  /errata/i,
+  /altera[cç][aã]o\s+de\s+edital/i,
+  /ratifica[cç][aã]o/i
+];
+
+export function classifyPublicationType(title: string | null, text: string): PublicationType {
+  const combined = [title ?? "", text].join(" ").toLowerCase();
+
+  for (const pattern of RECTIFICATION_PATTERNS) {
+    if (pattern.test(combined)) return "RECTIFICATION";
+  }
+  for (const pattern of REOPENING_PATTERNS) {
+    if (pattern.test(combined)) return "REOPENING";
+  }
+  for (const pattern of SUSPENSION_PATTERNS) {
+    if (pattern.test(combined)) return "SUSPENSION";
+  }
+  for (const pattern of ADJUDICATION_PATTERNS) {
+    if (pattern.test(combined)) return "ADJUDICATION";
+  }
+  for (const pattern of HOMOLOGATION_PATTERNS) {
+    if (pattern.test(combined)) return "HOMOLOGATION";
+  }
+  for (const pattern of CONTRACT_PATTERNS) {
+    if (pattern.test(combined)) return "CONTRACT_EXTRACT";
+  }
+  for (const pattern of BIDDING_PATTERNS) {
+    if (pattern.test(combined)) return "BIDDING_NOTICE";
+  }
+
+  return "OTHER";
+}
+
+function extractCnpj(text: string): string | null {
+  const match = text.match(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/);
+  return match ? match[0].replace(/[./-]/g, "") : null;
+}
+
+export async function searchQueridoDiario(
+  params: QueridoDiarioSearchParams
+): Promise<QueridoDiarioSearchResult> {
+  const startTime = Date.now();
+  const warnings: string[] = [];
+
+  if (!serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR) {
+    return {
+      connectorEnabled: false,
+      query: params,
+      totalFound: 0,
+      publications: [],
+      byType: {} as Record<PublicationType, number>,
+      executionMs: Date.now() - startTime,
+      warnings: ["Querido Diario connector is disabled via ENABLE_QUERIDO_DIARIO_CONNECTOR."]
+    };
+  }
+
+  const query = params.query.trim();
+  if (!query || query.length < 3) {
+    return {
+      connectorEnabled: true,
+      query: params,
+      totalFound: 0,
+      publications: [],
+      byType: {} as Record<PublicationType, number>,
+      executionMs: Date.now() - startTime,
+      warnings: ["Query muito curta (minimo 3 caracteres)."]
+    };
+  }
+
+  qdLogger.info("Querido Diario search started.", { query, state: params.state });
+
+  try {
+    const searchUrl = new URL(`${QD_BASE_URL}/gazettes`);
+    searchUrl.searchParams.set("querystring", query.slice(0, 200));
+    searchUrl.searchParams.set("size", String(Math.min(params.limit ?? 20, 50)));
+
+    if (params.territoryIds && params.territoryIds.length > 0) {
+      searchUrl.searchParams.set("territory_ids", params.territoryIds.join(","));
+    }
+
+    if (params.startDate) {
+      searchUrl.searchParams.set("published_since", params.startDate);
+    }
+    if (params.endDate) {
+      searchUrl.searchParams.set("published_until", params.endDate);
+    }
+
+    const response = await fetchJson<QdApiResponse>(searchUrl.toString(), {
+      provider: "querido-diario",
+      timeoutMs: 15_000
+    });
+
+    const gazettes = response.gazettes ?? [];
+    const publications: QueridoDiarioPublication[] = [];
+    const byType: Record<PublicationType, number> = {
+      BIDDING_NOTICE: 0,
+      CONTRACT_EXTRACT: 0,
+      HOMOLOGATION: 0,
+      ADJUDICATION: 0,
+      SUSPENSION: 0,
+      REOPENING: 0,
+      RECTIFICATION: 0,
+      OTHER: 0
+    };
+
+    const matchedTerms = Object.keys(response.total_matched_terms ?? {});
+
+    for (const gazette of gazettes) {
+      const excerpts = gazette.excerpts ?? [];
+      const text = excerpts.join(" \n");
+      const pubType = classifyPublicationType(null, text);
+      const cnpj = extractCnpj(text);
+
+      byType[pubType]++;
+
+      publications.push({
+        id: `qd:${gazette.territory_id}:${gazette.date}:${gazette.edition ?? "0"}`,
+        source: "QUERIDO_DIARIO",
+        sourceRawId: gazette.url ?? `${gazette.territory_id}:${gazette.date}`,
+        sourceUrl: gazette.url ?? null,
+        publicationDate: gazette.date ?? null,
+        diaryName: gazette.territory_name ?? null,
+        city: gazette.territory_name ?? null,
+        state: gazette.state_code ?? null,
+        title: excerpts[0]?.slice(0, 200) ?? null,
+        text,
+        matchedTerms,
+        relatedCnpj: cnpj,
+        relatedCompanyName: null,
+        publicationType: pubType,
+        rawPayload: gazette
+      });
+    }
+
+    qdLogger.info("Querido Diario search completed.", {
+      query,
+      totalFound: publications.length,
+      byType
+    });
+
+    return {
+      connectorEnabled: true,
+      query: params,
+      totalFound: publications.length,
+      publications,
+      byType,
+      executionMs: Date.now() - startTime,
+      warnings: warnings.length > 0 ? warnings : undefined
+    };
+  } catch (error) {
+    qdLogger.warn("Querido Diario search failed.", { query, error });
+
+    return {
+      connectorEnabled: true,
+      query: params,
+      totalFound: 0,
+      publications: [],
+      byType: {} as Record<PublicationType, number>,
+      executionMs: Date.now() - startTime,
+      error: error instanceof Error ? error.message : "Falha ao consultar Querido Diario.",
+      warnings
+    };
+  }
+}
+
+export function getQueridoDiarioConnectorHealth() {
+  return {
+    source: "QUERIDO_DIARIO",
+    enabled: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR,
+    status: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR ? "active" : "disabled",
+    type: "OfficialGazetteConnector",
+    featureFlag: "ENABLE_QUERIDO_DIARIO_CONNECTOR",
+    apiBaseUrl: QD_BASE_URL,
+    requiresCredentials: false
+  };
+}
+
+type GazetteConnectorEntry = {
   source: "QUERIDO_DIARIO";
   territoryId: string;
   date: string;
@@ -13,15 +332,15 @@ type QueridoDiarioEntry = {
   rawPayload: unknown;
 };
 
-type QueridoDiarioMetadata = OfficialGazetteOpportunityMetadata & {
+type GazetteConnectorMetadata = OfficialGazetteOpportunityMetadata & {
   source: "QUERIDO_DIARIO";
   territoryName?: string;
   state?: string;
 };
 
 export const queridoDiarioGazetteConnector: OfficialGazetteConnector<
-  QueridoDiarioEntry,
-  QueridoDiarioMetadata
+  GazetteConnectorEntry,
+  GazetteConnectorMetadata
 > = {
   source: "QUERIDO_DIARIO",
   priority: 30,
@@ -38,8 +357,8 @@ export const queridoDiarioGazetteConnector: OfficialGazetteConnector<
     return {
       entries: [],
       warnings: [
-        "Querido Diario connector is enabled but the API integration is not yet implemented. " +
-        "Configure territory IDs and implement municipal gazette fetching via https://queridodiario.ok.org.br/api."
+        "Querido Diario connector fetching is available via searchQueridoDiario() for manual/admin queries. " +
+        "Automatic radar ingestion is not yet enabled."
       ]
     };
   },
@@ -52,8 +371,8 @@ export const queridoDiarioGazetteConnector: OfficialGazetteConnector<
 
   extractMetadata() {
     throw new AppError({
-      message: "Conector Querido Diario ainda nao possui extracao de metadados implementada.",
-      code: "QUERIDO_DIARIO_CONNECTOR_NOT_IMPLEMENTED",
+      message: "Conector Querido Diario: use searchQueridoDiario() para busca manual/admin.",
+      code: "QUERIDO_DIARIO_MANUAL_SEARCH_ONLY",
       statusCode: 501,
       exposeMessage: true
     });
@@ -61,8 +380,8 @@ export const queridoDiarioGazetteConnector: OfficialGazetteConnector<
 
   async saveOpportunity() {
     throw new AppError({
-      message: "Conector Querido Diario ainda nao persiste oportunidades.",
-      code: "QUERIDO_DIARIO_CONNECTOR_NOT_IMPLEMENTED",
+      message: "Conector Querido Diario ainda nao persiste oportunidades no radar.",
+      code: "QUERIDO_DIARIO_NO_RADAR_PERSIST",
       statusCode: 501,
       exposeMessage: true
     });
