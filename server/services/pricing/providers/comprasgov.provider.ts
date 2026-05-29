@@ -85,7 +85,7 @@ async function resolveCatalogItemCode(input: PricingProviderSearchInput, timeout
 
   const params = new URLSearchParams({
     pagina: "1",
-    tamanhoPagina: "8",
+    tamanhoPagina: "10",
     termo: input.query.slice(0, 120)
   });
   const response = await fetchComprasGovList<MaterialCatalogRow>(
@@ -96,18 +96,40 @@ async function resolveCatalogItemCode(input: PricingProviderSearchInput, timeout
   const rows = parseRows<MaterialCatalogRow>(response);
   const normalizedNeedle = normalizeItemDescription(input.query);
 
-  const best = rows
-    .map((row) => ({
-      code: row.codigoItem ?? null,
-      description: row.descricaoItem ?? "",
-      score:
-        normalizeItemDescription(row.descricaoItem ?? "") === normalizedNeedle
-          ? 100
-          : normalizeItemDescription(row.descricaoItem ?? "").includes(normalizedNeedle)
-            ? 70
-            : 0
-    }))
-    .sort((left, right) => right.score - left.score)[0];
+  if (!normalizedNeedle || normalizedNeedle.length < 3) {
+    return null;
+  }
+
+  const needleTokens = new Set(normalizedNeedle.split(/\s+/).filter((t: string) => t.length >= 2));
+
+  const scored = rows
+    .map((row) => {
+      const desc = normalizeItemDescription(row.descripcioItem ?? "");
+      if (!desc) return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score: 0 };
+
+      const descTokens = new Set(desc.split(/\s+/));
+      if (descTokens.size === 0) return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score: 0 };
+
+      let score = 0;
+
+      if (desc === normalizedNeedle) {
+        score = 100;
+      } else if (desc.includes(normalizedNeedle)) {
+        score = 70;
+      } else {
+        const intersection = [...needleTokens].filter((t) => descTokens.has(t));
+        const union = new Set([...needleTokens, ...descTokens]);
+        score = union.size > 0
+          ? Math.round((intersection.length / union.size) * 60)
+          : 0;
+      }
+
+      return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score };
+    })
+    .filter((item) => item.score >= 30)
+    .sort((left, right) => right.score - left.score);
+
+  const best = scored[0];
 
   return typeof best?.code === "number" ? best.code : null;
 }
