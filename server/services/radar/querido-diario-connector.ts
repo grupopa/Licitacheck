@@ -9,7 +9,9 @@ import {
 
 const qdLogger = logger.child({ scope: "querido-diario-connector" });
 
-const QD_BASE_URL = "https://queridodiario.ok.org.br/api";
+function getQdBaseUrl() {
+  return (serverEnv.QUERIDO_DIARIO_API_URL ?? "https://queridodiario.ok.org.br/api").replace(/\/+$/, "");
+}
 
 type QdApiGazette = {
   territory_id?: string;
@@ -219,7 +221,7 @@ export async function searchQueridoDiario(
   qdLogger.info("Querido Diario search started.", { query, state: params.state });
 
   try {
-    const searchUrl = new URL(`${QD_BASE_URL}/gazettes`);
+    const searchUrl = new URL(`${getQdBaseUrl()}/gazettes`);
     searchUrl.searchParams.set("querystring", query.slice(0, 200));
     searchUrl.searchParams.set("size", String(Math.min(params.limit ?? 20, 50)));
 
@@ -319,7 +321,7 @@ export function getQueridoDiarioConnectorHealth() {
     status: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR ? "active" : "disabled",
     type: "OfficialGazetteConnector",
     featureFlag: "ENABLE_QUERIDO_DIARIO_CONNECTOR",
-    apiBaseUrl: QD_BASE_URL,
+    apiBaseUrl: getQdBaseUrl(),
     requiresCredentials: false
   };
 }
