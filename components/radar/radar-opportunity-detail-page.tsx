@@ -1114,6 +1114,27 @@ export function RadarOpportunityDetailPage() {
                 }
               />
 
+              <div className="flex flex-wrap items-center gap-2 text-xs mt-2">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                  PNCP
+                </span>
+                {item.source && item.source !== "PNCP" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-violet-50 text-violet-700 border border-violet-200">
+                    {item.source}
+                  </span>
+                )}
+                {item.portalStatus === "ENRICHED" && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Dados complementares
+                  </span>
+                )}
+                {item.estimatedValue == null && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                    Orcamento nao informado
+                  </span>
+                )}
+              </div>
+
               <section className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
                 <ObjectSummaryCard item={item} analysisState={analysisState} />
                 <AiLabCard

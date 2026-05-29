@@ -188,9 +188,30 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
           </div>
           <div className="flex items-center gap-2">
             <Hash className="w-4 h-4 text-muted-foreground shrink-0" />
-            <span className="text-muted-foreground">Compras similares:</span>
-            <span className="font-medium">{result.recordCount}</span>
+            <span className="text-muted-foreground">Base historica:</span>
+            <span className="font-medium">
+              {result.totalRecordsFound} registros
+              {result.hasMixedSources && (
+                <span className="text-xs text-muted-foreground ml-1">
+                  ({Object.entries(result.sourceBreakdown).map(([source, stats]) =>
+                    `${source}: ${stats.total}`
+                  ).join(", ")})
+                </span>
+              )}
+            </span>
           </div>
+          {result.totalRecordsUsed > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Usados:</span>
+              <span className="font-medium text-emerald-600">{result.totalRecordsUsed}</span>
+            </div>
+          )}
+          {result.totalRecordsRejected > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Descartados:</span>
+              <span className="font-medium text-amber-600">{result.totalRecordsRejected}</span>
+            </div>
+          )}
           <div className="flex items-center gap-2">
             <span className="text-muted-foreground">Min:</span>
             <span className="font-medium text-sm">{formatBRL(result.minPrice)}</span>
@@ -269,35 +290,46 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
         <thead>
           <tr className="bg-muted/50 text-left">
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Data</th>
+            <th className="p-2.5 font-medium text-muted-foreground">Fonte</th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Orgao</th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">UF</th>
             <th className="p-2.5 font-medium text-muted-foreground">Item</th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Qtd</th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor unit.</th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor total</th>
             <th className="p-2.5 font-medium text-muted-foreground">Fornecedor</th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-center">Sim.</th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Fonte</th>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-center">Usado</th>
+            <th className="p-2.5 font-medium text-muted-foreground">Motivo</th>
+            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Link</th>
           </tr>
         </thead>
         <tbody>
           {records.map((record, index) => (
             <tr
               key={record.id ?? record.pncpControlNumber ?? index}
-              className="border-b border-border hover:bg-muted/30 transition-colors"
+              className={cn(
+                "border-b border-border transition-colors",
+                record.usedInCalculation === false ? "bg-amber-50/30" : "hover:bg-muted/30"
+              )}
             >
               <td className="p-2.5 whitespace-nowrap text-muted-foreground">
                 {formatDate(record.homologationDate ?? record.publicationDate)}
               </td>
-              <td className="p-2.5 max-w-[160px] truncate" title={record.agencyName ?? undefined}>
+              <td className="p-2.5 whitespace-nowrap">
+                <span className={cn(
+                  "text-xs font-medium px-1.5 py-0.5 rounded",
+                  record.source === "PNCP" ? "text-blue-600 bg-blue-50" :
+                  record.source === "COMPRAS_GOV" ? "text-emerald-600 bg-emerald-50" :
+                  "text-muted-foreground bg-muted"
+                )}>
+                  {record.source === "COMPRAS_GOV" ? "ComprasGov" : record.source}
+                </span>
+              </td>
+              <td className="p-2.5 max-w-[140px] truncate" title={record.agencyName ?? undefined}>
                 {record.agencyName ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap">{record.state ?? "-"}</td>
-              <td className="p-2.5 max-w-[200px] truncate" title={record.itemDescription ?? undefined}>
+              <td className="p-2.5 max-w-[180px] truncate" title={record.itemDescription ?? undefined}>
                 {record.itemDescription ?? "-"}
-              </td>
-              <td className="p-2.5 whitespace-nowrap text-right">
-                {record.quantity != null ? record.quantity : "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap text-right font-medium">
                 {formatBRL(record.homologatedUnitValue)}
@@ -305,18 +337,20 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
               <td className="p-2.5 whitespace-nowrap text-right">
                 {formatBRL(record.totalValue)}
               </td>
-              <td className="p-2.5 max-w-[140px] truncate" title={record.supplierName ?? undefined}>
+              <td className="p-2.5 max-w-[120px] truncate" title={record.supplierName ?? undefined}>
                 {record.supplierName ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap text-center">
-                <span className={cn(
-                  "text-xs font-medium px-1.5 py-0.5 rounded",
-                  (record.similarityScore ?? 0) >= 80 ? "text-emerald-600 bg-emerald-50" :
-                  (record.similarityScore ?? 0) >= 50 ? "text-amber-600 bg-amber-50" :
-                  "text-muted-foreground bg-muted"
-                )}>
-                  {record.similarityScore != null ? `${Math.round(record.similarityScore)}%` : "-"}
-                </span>
+                {record.usedInCalculation === true ? (
+                  <span className="text-emerald-600 text-xs font-medium">Sim</span>
+                ) : record.usedInCalculation === false ? (
+                  <span className="text-amber-600 text-xs font-medium">Nao</span>
+                ) : (
+                  <span className="text-muted-foreground text-xs">-</span>
+                )}
+              </td>
+              <td className="p-2.5 max-w-[160px] text-xs text-muted-foreground">
+                {record.rejectionReason ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap">
                 {record.sourceUrl ? (
@@ -326,11 +360,10 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700"
                   >
-                    {record.source}
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 ) : (
-                  <span className="text-muted-foreground">{record.source}</span>
+                  <span className="text-muted-foreground">-</span>
                 )}
               </td>
             </tr>
