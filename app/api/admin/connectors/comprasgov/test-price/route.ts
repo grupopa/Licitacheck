@@ -15,6 +15,7 @@ import type {
   HistoricalPriceResult
 } from "@/server/services/radar/price-intelligence-service";
 import { detectOutliers } from "@/server/services/radar/price-intelligence-service";
+import { findCatmatSeed } from "@/server/services/catalog/catmat-test-seeds";
 
 const routeLogger = logger.child({ scope: "comprasgov-admin-test" });
 
@@ -25,7 +26,8 @@ const testSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   minSimilarity: z.coerce.number().min(0).max(1).default(0.03),
   includeRejected: z.coerce.boolean().default(true),
-  persist: z.coerce.boolean().default(false)
+  persist: z.coerce.boolean().default(false),
+  debugCatalog: z.coerce.boolean().default(false)
 });
 
 export async function GET(request: NextRequest) {
@@ -203,6 +205,34 @@ export async function GET(request: NextRequest) {
         minSimilarity: params.minSimilarity
       }
     };
+
+    if (params.debugCatalog || !params.catmat) {
+      const seed = findCatmatSeed(params.q);
+      const hasExplicitCode = Boolean(params.catmat || params.catser);
+
+      let catalogConfidence: "HIGH" | "MEDIUM" | "LOW" | "NONE" = "NONE";
+      if (hasExplicitCode) {
+        catalogConfidence = "HIGH";
+      } else if (seed && !seed.needsVerification && seed.confidence === "HIGH") {
+        catalogConfidence = "HIGH";
+      } else if (seed) {
+        catalogConfidence = seed.confidence;
+      }
+
+      (response as any).catalogInfo = {
+        catalogConfidence,
+        seedMatch: seed
+          ? { label: seed.label, confidence: seed.confidence, notes: seed.notes, needsVerification: seed.needsVerification }
+          : null,
+        recommendation: !hasExplicitCode
+          ? catalogConfidence === "HIGH"
+            ? "CATMAT/CATSER confiavel. Use este codigo para buscas de preco."
+            : catalogConfidence === "MEDIUM" || catalogConfidence === "LOW"
+              ? "CATMAT/CATSER com confianca baixa/media. Use como referencia, nao como valor primario."
+              : "Nenhum CATMAT/CATSER confiavel encontrado. Apenas busca textual foi utilizada."
+          : "CATMAT/CATSER informado manualmente. Confianca: ALTA."
+      };
+    }
 
     routeLogger.info("ComprasGov admin test completed.", {
       ...response.metrics,

@@ -104,11 +104,11 @@ async function resolveCatalogItemCode(input: PricingProviderSearchInput, timeout
 
   const scored = rows
     .map((row) => {
-      const desc = normalizeItemDescription(row.descripcioItem ?? "");
-      if (!desc) return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score: 0 };
+      const desc = normalizeItemDescription(row.descricaoItem ?? "");
+      if (!desc) return { code: row.codigoItem ?? null, description: row.descricaoItem ?? "", score: 0 };
 
       const descTokens = new Set(desc.split(/\s+/));
-      if (descTokens.size === 0) return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score: 0 };
+      if (descTokens.size === 0) return { code: row.codigoItem ?? null, description: row.descricaoItem ?? "", score: 0 };
 
       let score = 0;
 
@@ -124,7 +124,7 @@ async function resolveCatalogItemCode(input: PricingProviderSearchInput, timeout
           : 0;
       }
 
-      return { code: row.codigoItem ?? null, description: row.descripcioItem ?? "", score };
+      return { code: row.codigoItem ?? null, description: row.descricaoItem ?? "", score };
     })
     .filter((item) => item.score >= 30)
     .sort((left, right) => right.score - left.score);

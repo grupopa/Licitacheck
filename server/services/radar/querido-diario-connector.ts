@@ -1,7 +1,6 @@
 import { AppError } from "@/server/errors/app-error";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
-import { fetchJson } from "@/server/providers/shared/http-client";
 import {
   type OfficialGazetteConnector,
   type OfficialGazetteOpportunityMetadata
@@ -218,10 +217,11 @@ export async function searchQueridoDiario(
     };
   }
 
-  qdLogger.info("Querido Diario search started.", { query, state: params.state });
+  qdLogger.info("Querido Diario search started.", { query, state: params.state, baseUrl: getQdBaseUrl() });
 
   try {
-    const searchUrl = new URL(`${getQdBaseUrl()}/gazettes`);
+    const baseUrl = getQdBaseUrl();
+    const searchUrl = new URL(`${baseUrl}/gazettes`);
     searchUrl.searchParams.set("querystring", query.slice(0, 200));
     searchUrl.searchParams.set("size", String(Math.min(params.limit ?? 20, 50)));
 
@@ -236,10 +236,51 @@ export async function searchQueridoDiario(
       searchUrl.searchParams.set("published_until", params.endDate);
     }
 
-    const response = await fetchJson<QdApiResponse>(searchUrl.toString(), {
-      provider: "querido-diario",
-      timeoutMs: 15_000
+    const rawResponse = await fetch(searchUrl.toString(), {
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(15_000)
     });
+
+    const contentType = rawResponse.headers.get("content-type") ?? "";
+
+    if (contentType.includes("text/html") || contentType.includes("javascript")) {
+      qdLogger.warn("Querido Diario API returned HTML instead of JSON.", {
+        url: searchUrl.toString(),
+        contentType,
+        baseUrl
+      });
+
+      return {
+        connectorEnabled: true,
+        query: params,
+        totalFound: 0,
+        publications: [],
+        byType: {} as Record<PublicationType, number>,
+        executionMs: Date.now() - startTime,
+        error: `Querido Diario API returned HTML (content-type: ${contentType}). Check QUERIDO_DIARIO_API_URL. Expected JSON API base URL: https://api.queridodiario.ok.org.br`,
+        warnings: ["API returned HTML. Verify QUERIDO_DIARIO_API_URL points to the correct REST API."]
+      };
+    }
+
+    if (!rawResponse.ok) {
+      qdLogger.warn("Querido Diario API returned non-200 status.", {
+        status: rawResponse.status,
+        url: searchUrl.toString()
+      });
+
+      return {
+        connectorEnabled: true,
+        query: params,
+        totalFound: 0,
+        publications: [],
+        byType: {} as Record<PublicationType, number>,
+        executionMs: Date.now() - startTime,
+        error: `API returned status ${rawResponse.status}`,
+        warnings
+      };
+    }
+
+    const response: QdApiResponse = await rawResponse.json();
 
     const gazettes = response.gazettes ?? [];
     const publications: QueridoDiarioPublication[] = [];
@@ -315,15 +356,53 @@ export async function searchQueridoDiario(
 }
 
 export function getQueridoDiarioConnectorHealth() {
+  const baseUrl = getQdBaseUrl();
   return {
     source: "QUERIDO_DIARIO",
     enabled: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR,
     status: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR ? "active" : "disabled",
     type: "OfficialGazetteConnector",
     featureFlag: "ENABLE_QUERIDO_DIARIO_CONNECTOR",
-    apiBaseUrl: getQdBaseUrl(),
+    apiBaseUrl: baseUrl,
     requiresCredentials: false
   };
+}
+
+export async function checkQueridoDiarioHealth() {
+  const baseUrl = getQdBaseUrl();
+  try {
+    const resp = await fetch(`${baseUrl}/health`, {
+      headers: { "Accept": "application/json" },
+      signal: AbortSignal.timeout(10_000)
+    });
+    const contentType = resp.headers.get("content-type") ?? "";
+    const isJson = contentType.includes("application/json");
+
+    if (!isJson) {
+      return {
+        ok: false,
+        status: resp.status,
+        contentType,
+        error: `API returned ${contentType} instead of JSON. Verify QUERIDO_DIARIO_API_URL.`,
+        baseUrl
+      };
+    }
+
+    const body = await resp.json();
+    return {
+      ok: resp.ok && body?.status === "healthy",
+      status: resp.status,
+      body,
+      contentType,
+      baseUrl
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Health check failed.",
+      baseUrl
+    };
+  }
 }
 
 type GazetteConnectorEntry = {
