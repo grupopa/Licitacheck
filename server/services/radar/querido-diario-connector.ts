@@ -355,6 +355,131 @@ export async function searchQueridoDiario(
   }
 }
 
+export type MonitorTermsParams = {
+  terms: string[];
+  startDate?: string;
+  endDate?: string;
+  territoryIds?: string[];
+  limitPerTerm?: number;
+  publicationTypes?: string[];
+};
+
+export type MonitorTermsResult = {
+  terms: string[];
+  startDate?: string;
+  endDate?: string;
+  publications: QueridoDiarioPublication[];
+  byTerm: Record<string, number>;
+  byType: Record<PublicationType, number>;
+  totalFetched: number;
+  errors: string[];
+  executionMs: number;
+};
+
+export async function monitorTerms(
+  params: MonitorTermsParams
+): Promise<MonitorTermsResult> {
+  const startTime = Date.now();
+  const errors: string[] = [];
+  const allPublications: QueridoDiarioPublication[] = [];
+  const byTerm: Record<string, number> = {};
+  const byType: Record<PublicationType, number> = {
+    BIDDING_NOTICE: 0,
+    CONTRACT_EXTRACT: 0,
+    HOMOLOGATION: 0,
+    ADJUDICATION: 0,
+    SUSPENSION: 0,
+    REOPENING: 0,
+    RECTIFICATION: 0,
+    OTHER: 0
+  };
+
+  qdLogger.info("Querido Diario monitorTerms started.", {
+    termCount: params.terms.length,
+    terms: params.terms,
+    startDate: params.startDate,
+    endDate: params.endDate
+  });
+
+  for (const term of params.terms) {
+    if (!term.trim()) continue;
+
+    try {
+      const result = await searchQueridoDiario({
+        query: term,
+        startDate: params.startDate,
+        endDate: params.endDate,
+        territoryIds: params.territoryIds,
+        limit: params.limitPerTerm ?? 10
+      });
+
+      byTerm[term] = result.totalFound;
+
+      for (const pub of result.publications) {
+        pub.matchedTerms = [term];
+        allPublications.push(pub);
+        byType[pub.publicationType] = (byType[pub.publicationType] ?? 0) + 1;
+      }
+
+      if (result.error) {
+        errors.push(`Term "${term}": ${result.error}`);
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      errors.push(`Term "${term}": ${msg}`);
+      byTerm[term] = 0;
+    }
+  }
+
+  const deduped = dedupeBySourceAndHash(allPublications);
+
+  qdLogger.info("Querido Diario monitorTerms completed.", {
+    termCount: params.terms.length,
+    totalFetched: allPublications.length,
+    deduped: deduped.length,
+    byType,
+    executionMs: Date.now() - startTime
+  });
+
+  return {
+    terms: params.terms,
+    startDate: params.startDate,
+    endDate: params.endDate,
+    publications: deduped,
+    byTerm,
+    byType,
+    totalFetched: deduped.length,
+    errors,
+    executionMs: Date.now() - startTime
+  };
+}
+
+function dedupeBySourceAndHash(pubs: QueridoDiarioPublication[]): QueridoDiarioPublication[] {
+  const seen = new Set<string>();
+  const result: QueridoDiarioPublication[] = [];
+
+  for (const pub of pubs) {
+    const key = `${pub.source}:${pub.sourceRawId ?? ""}:${pub.publicationDate ?? ""}:${(pub.title ?? "").slice(0, 80)}`;
+    const hash = simpleHash(key);
+    if (!seen.has(hash)) {
+      seen.add(hash);
+      result.push(pub);
+    }
+  }
+
+  return result;
+}
+
+export function simpleHash(input: string): string {
+  let hash = 0;
+  for (let i = 0; i < input.length; i++) {
+    const chr = input.charCodeAt(i);
+    hash = ((hash << 5) - hash) + chr;
+    hash |= 0;
+  }
+  return Math.abs(hash).toString(16).padStart(8, "0");
+}
+
 export function getQueridoDiarioConnectorHealth() {
   const baseUrl = getQdBaseUrl();
   return {
