@@ -7,7 +7,7 @@ import { logger } from "@/server/logging/logger";
 import {
   searchQueridoDiario,
   getQueridoDiarioConnectorHealth,
-  type PublicationType,
+  checkQueridoDiarioHealth,
   type QueridoDiarioSearchParams
 } from "@/server/services/radar/querido-diario-connector";
 
@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
     );
 
     const health = getQueridoDiarioConnectorHealth();
+    const healthCheck = await checkQueridoDiarioHealth();
 
     if (!health.enabled && !params.forceTest) {
       return NextResponse.json({
@@ -75,6 +76,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       ok: true,
       connectorHealth: health,
+      apiHealth: healthCheck,
       result
     }, {
       headers: { "Cache-Control": "no-store" }

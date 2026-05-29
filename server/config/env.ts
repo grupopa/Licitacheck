@@ -138,7 +138,7 @@ const serverEnvSchema = z.object({
 
   ENABLE_COMPRASGOV_CONNECTOR: parseBooleanEnv(true),
   ENABLE_QUERIDO_DIARIO_CONNECTOR: parseBooleanEnv(false),
-  QUERIDO_DIARIO_API_URL: z.string().url().default("https://queridodiario.ok.org.br/api"),
+  QUERIDO_DIARIO_API_URL: z.string().url().default("https://api.queridodiario.ok.org.br"),
   ENABLE_PRODEMGE_CONNECTOR: parseBooleanEnv(false),
   ENABLE_TCE_MG_CONNECTOR: parseBooleanEnv(false),
 
