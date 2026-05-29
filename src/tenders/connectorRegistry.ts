@@ -79,7 +79,11 @@ const ALL_CONNECTORS: TenderSourceConnector[] = [
   new StubConnector("rr", "SELC Roraima", "RR", "hybrid", "https://selc.rr.gov.br/"),
   new StubConnector("sp", "BEC-SP / Compras SP", "SP", "browser", "https://www.bec.sp.gov.br/"),
   new StubConnector("se", "ComprasNet Sergipe", "SE", "hybrid", "https://www.comprasnet.se.gov.br/"),
-  new StubConnector("to", "Portal de Compras Tocantins", "TO", "hybrid", "https://portaldecompras.to.gov.br/")
+  new StubConnector("to", "Portal de Compras Tocantins", "TO", "hybrid", "https://portaldecompras.to.gov.br/"),
+
+  // MG-specific connectors (experimental, disabled by default)
+  new StubConnector("prodemge", "Prodemge Compras MG", "MG", "api", "https://dadosabertos.mg.gov.br/"),
+  new StubConnector("tcemg", "TCE-MG Dados Abertos", "MG", "api", "https://dadosabertos.tce.mg.gov.br/")
 ];
 
 // ---------------------------------------------------------------------------

@@ -10,16 +10,30 @@ if (!process.env.DATABASE_URL && process.env.NODE_ENV !== "production") {
 const allowBuildWithoutDatabaseUrl = process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true";
 const buildDatabaseUrlPlaceholder = "postgresql://build:build@localhost:5432/build?schema=public";
 
-const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
-const defaultLocalStorageDir = railwayVolumeMountPath
-  ? `${railwayVolumeMountPath}/uploads`
-  : "./storage/uploads";
-const defaultOcrCacheDir = railwayVolumeMountPath
-  ? `${railwayVolumeMountPath}/ocr-cache`
-  : "./storage/ocr-cache";
-const defaultEmailFileDir = railwayVolumeMountPath
-  ? `${railwayVolumeMountPath}/emails`
-  : "./storage/emails";
+if (allowBuildWithoutDatabaseUrl && !process.env.DATABASE_URL) {
+  process.env.DATABASE_URL = buildDatabaseUrlPlaceholder;
+}
+
+if (allowBuildWithoutDatabaseUrl && !process.env.PRISMA_CLIENT_ENGINE_TYPE) {
+  process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
+}
+
+const cloudStorageMountPath = process.env.CLOUD_STORAGE_MOUNT_PATH?.trim() || "/data";
+const defaultLocalStorageDir =
+  process.env.LOCAL_STORAGE_DIR ||
+  (process.env.RAILWAY_VOLUME_MOUNT_PATH
+    ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/uploads`
+    : `${cloudStorageMountPath}/uploads`);
+const defaultOcrCacheDir =
+  process.env.OCR_CACHE_DIR ||
+  (process.env.RAILWAY_VOLUME_MOUNT_PATH
+    ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/ocr-cache`
+    : `${cloudStorageMountPath}/ocr-cache`);
+const defaultEmailFileDir =
+  process.env.EMAIL_FILE_DIR ||
+  (process.env.RAILWAY_VOLUME_MOUNT_PATH
+    ? `${process.env.RAILWAY_VOLUME_MOUNT_PATH}/emails`
+    : `${cloudStorageMountPath}/emails`);
 
 const truthyBooleanValues = new Set(["true", "1", "yes", "y", "on"]);
 const falsyBooleanValues = new Set(["false", "0", "no", "n", "off", ""]);
@@ -82,6 +96,7 @@ const serverEnvSchema = z.object({
   UPSTASH_REDIS_REST_URL: optionalUrlEnv,
   UPSTASH_REDIS_REST_TOKEN: z.string().trim().optional(),
   REDIS_URL: optionalUrlEnv,
+  CLOUD_STORAGE_MOUNT_PATH: z.string().trim().optional(),
   RAILWAY_VOLUME_MOUNT_PATH: z.string().trim().optional(),
   LOCAL_STORAGE_DIR: z
     .string()
@@ -120,6 +135,12 @@ const serverEnvSchema = z.object({
   REAL_TCU_PROVIDER_ENABLED: parseBooleanEnv(true),
   REAL_TRANSPARENCIA_PROVIDER_ENABLED: parseBooleanEnv(false),
   TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
+
+  ENABLE_COMPRASGOV_CONNECTOR: parseBooleanEnv(true),
+  ENABLE_QUERIDO_DIARIO_CONNECTOR: parseBooleanEnv(false),
+  ENABLE_PRODEMGE_CONNECTOR: parseBooleanEnv(false),
+  ENABLE_TCE_MG_CONNECTOR: parseBooleanEnv(false),
+
   PROCUREMENT_HTTP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   AUTH_SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(180).default(30),
   AUTH_COOKIE_DOMAIN: z.string().trim().optional(),
@@ -184,7 +205,7 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().trim().optional(),
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: z.string().trim().optional(),
   AI_ANALYSIS_ENABLED: parseBooleanEnv(false),
-  AI_PROVIDER: z.enum(["openai", "deepseek", "groq", "gemini", "ollama"]).default("openai"),
+  AI_PROVIDER: z.enum(["openai", "deepseek", "groq", "gemini", "ollama"]).default("deepseek"),
   OLLAMA_BASE_URL: z.string().trim().min(1).default("http://127.0.0.1:11434/api"),
   OLLAMA_MODEL: z.string().trim().min(1).default("qwen3:8b"),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(45000),
@@ -323,6 +344,7 @@ const parsed = serverEnvSchema.safeParse({
   UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
   UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
   REDIS_URL: process.env.REDIS_URL,
+  CLOUD_STORAGE_MOUNT_PATH: process.env.CLOUD_STORAGE_MOUNT_PATH,
   RAILWAY_VOLUME_MOUNT_PATH: process.env.RAILWAY_VOLUME_MOUNT_PATH,
   LOCAL_STORAGE_DIR: process.env.LOCAL_STORAGE_DIR,
   STORAGE_DRIVER: process.env.STORAGE_DRIVER,
@@ -335,6 +357,10 @@ const parsed = serverEnvSchema.safeParse({
   REAL_TCU_PROVIDER_ENABLED: process.env.REAL_TCU_PROVIDER_ENABLED,
   REAL_TRANSPARENCIA_PROVIDER_ENABLED: process.env.REAL_TRANSPARENCIA_PROVIDER_ENABLED,
   TRANSPARENCIA_API_TOKEN: process.env.TRANSPARENCIA_API_TOKEN,
+  ENABLE_COMPRASGOV_CONNECTOR: process.env.ENABLE_COMPRASGOV_CONNECTOR,
+  ENABLE_QUERIDO_DIARIO_CONNECTOR: process.env.ENABLE_QUERIDO_DIARIO_CONNECTOR,
+  ENABLE_PRODEMGE_CONNECTOR: process.env.ENABLE_PRODEMGE_CONNECTOR,
+  ENABLE_TCE_MG_CONNECTOR: process.env.ENABLE_TCE_MG_CONNECTOR,
   PROCUREMENT_HTTP_TIMEOUT_MS: process.env.PROCUREMENT_HTTP_TIMEOUT_MS,
   AUTH_SESSION_TTL_DAYS: process.env.AUTH_SESSION_TTL_DAYS,
   AUTH_COOKIE_DOMAIN: process.env.AUTH_COOKIE_DOMAIN,
@@ -486,7 +512,7 @@ type ParsedServerEnv = z.infer<typeof serverEnvSchema>;
 
 const runtimeGuardIssues = collectRuntimeGuardIssues(parsed.data);
 
-if (runtimeGuardIssues.length > 0) {
+if (!allowBuildWithoutDatabaseUrl && runtimeGuardIssues.length > 0) {
   console.warn(
     `[env] Runtime integration guard warnings (feature may be degraded but app will boot): ${runtimeGuardIssues.join(
       "; "

@@ -2,7 +2,7 @@ import type { OpportunityConfidence, OpportunitySource } from "@prisma/client";
 
 import type { OpportunityDuplicateMatch } from "@/server/services/radar/opportunity-normalization";
 
-export type OfficialGazetteSource = Extract<OpportunitySource, "DOU" | "DOE_SP" | "DOE_MG">;
+export type OfficialGazetteSource = Extract<OpportunitySource, "DOU" | "DOE_SP" | "DOE_MG" | "QUERIDO_DIARIO">;
 
 export type OfficialGazetteConnectorInput = {
   date?: string;
@@ -50,10 +50,11 @@ export type OfficialGazetteConnector<Entry, Metadata extends OfficialGazetteOppo
 export const officialGazetteSourcePriority: Record<OpportunitySource, number> = {
   PNCP: 1,
   DOU: 2,
-  DOE_SP: 3,
-  DOE_MG: 4,
-  LICITANET: 5,
-  PORTAL: 6
+  QUERIDO_DIARIO: 3,
+  DOE_SP: 4,
+  DOE_MG: 5,
+  LICITANET: 6,
+  PORTAL: 7
 };
 
 export function isOfficialGazetteSourceEnabled(source: OfficialGazetteSource) {
