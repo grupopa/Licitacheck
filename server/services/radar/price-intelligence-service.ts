@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
+import { serverEnv } from "@/server/config/env";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import {
   buildRadarPncpIntegratedSearchUrl,
@@ -241,11 +242,12 @@ export async function searchHistoricalPrices(
     cachedRecords = cached.map(mapRecordToResult);
   }
 
-  const [pncpResults] = await Promise.all([
-    searchPncpHistoricalPrices(searchTerms)
+  const [pncpResults, comprasGovResults] = await Promise.all([
+    searchPncpHistoricalPrices(searchTerms),
+    searchComprasGovHistoricalPrices(searchTerms)
   ]);
 
-  const mergedRecords = dedupeAndMergeRecords([...cachedRecords, ...pncpResults]);
+  const mergedRecords = dedupeAndMergeRecords([...cachedRecords, ...pncpResults, ...comprasGovResults]);
 
   if (mergedRecords.length > 0 && cacheSignature) {
     await persistHistoricalPriceRecords(mergedRecords, cacheSignature).catch((error) => {
@@ -258,6 +260,7 @@ export async function searchHistoricalPrices(
     signature: cacheSignature,
     totalRecords: mergedRecords.length,
     pncpRecords: pncpResults.length,
+    comprasGovRecords: comprasGovResults.length,
     cachedRecords: cachedRecords.length,
     elapsedMs: elapsed
   });
@@ -307,6 +310,104 @@ async function searchPncpHistoricalPrices(
     totalFound: results.length,
     pagesFetched: maxPages
   });
+
+  return results;
+}
+
+async function searchComprasGovHistoricalPrices(
+  searchTerms: PriceIntelligenceSearchTerms
+): Promise<HistoricalPriceResult[]> {
+  if (!serverEnv.ENABLE_COMPRASGOV_CONNECTOR) {
+    return [];
+  }
+
+  const query = searchTerms.keywords.slice(0, 6).join(" ");
+  if (!query && !searchTerms.catmatCode && !searchTerms.catserCode) return [];
+
+  piLogger.info("Searching ComprasGov historical prices.", {
+    query,
+    catmat: searchTerms.catmatCode,
+    catser: searchTerms.catserCode
+  });
+
+  const results: HistoricalPriceResult[] = [];
+
+  try {
+    const { ComprasGovProvider } = await import(
+      "@/server/services/pricing/providers/comprasgov.provider"
+    );
+
+    const provider = new ComprasGovProvider();
+    const providerResults = await provider.searchPrices(
+      {
+        userId: "price-intelligence",
+        analysisId: "price-intelligence",
+        editalItemId: "price-intelligence",
+        query,
+        normalizedDescription: query,
+        catmat: searchTerms.catmatCode ?? undefined,
+        catser: searchTerms.catserCode ?? undefined,
+        extractedAttributes: {
+          category: null,
+          brand: null,
+          model: null,
+          processor: null,
+          ram: null,
+          storage: null,
+          screenSize: null,
+          voltage: null,
+          capacity: null,
+          speed: null,
+          interface: null
+        },
+        bannedTerms: [],
+        requiredTerms: []
+      },
+      { timeoutMs: 12_000 }
+    );
+
+    for (const ref of providerResults) {
+      const meta = ref.metadata as Record<string, unknown> | undefined;
+      const similarity = calculateSimilarity(
+        ref.normalizedTitle ?? ref.title ?? "",
+        searchTerms.keywords.join(" ")
+      );
+
+      results.push({
+        source: "COMPRAS_GOV",
+        sourceUrl: null,
+        procurementId: (meta?.purchaseId as string) ?? null,
+        pncpControlNumber: null,
+        agencyName: (meta?.agency as string) ?? null,
+        agencyCnpj: null,
+        city: (meta?.city as string) ?? null,
+        state: (meta?.state as string) ?? null,
+        modality: null,
+        object: ref.title ?? query,
+        itemDescription: ref.title ?? query,
+        catmatCode: meta?.catmat ? String(meta.catmat) : null,
+        catserCode: null,
+        quantity: null,
+        unit: null,
+        estimatedUnitValue: null,
+        homologatedUnitValue: ref.priceCents != null ? ref.priceCents / 100 : null,
+        totalValue: null,
+        supplierName: ref.seller ?? null,
+        supplierCnpj: (meta?.supplierDocument as string) ?? null,
+        resultDate: ref.capturedAt instanceof Date ? ref.capturedAt.toISOString() : null,
+        homologationDate: ref.capturedAt instanceof Date ? ref.capturedAt.toISOString() : null,
+        publicationDate: null,
+        similarityScore: similarity
+      });
+    }
+
+    piLogger.info("ComprasGov historical price search completed.", {
+      query,
+      totalFound: results.length
+    });
+  } catch (error) {
+    piLogger.warn("ComprasGov historical price search failed.", { error });
+  }
 
   return results;
 }

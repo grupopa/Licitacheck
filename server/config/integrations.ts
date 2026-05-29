@@ -207,6 +207,46 @@ export function getIntegrationsHealthSnapshot() {
       pncp: serverEnv.REAL_PNCP_PROVIDER_ENABLED,
       tcu: serverEnv.REAL_TCU_PROVIDER_ENABLED,
       transparencia: serverEnv.REAL_TRANSPARENCIA_PROVIDER_ENABLED
+    },
+    connectors: {
+      comprasgov: {
+        enabled: serverEnv.ENABLE_COMPRASGOV_CONNECTOR,
+        configured: true,
+        status: serverEnv.ENABLE_COMPRASGOV_CONNECTOR ? "active" : "disabled"
+      },
+      queridoDiario: {
+        enabled: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR,
+        configured: true,
+        status: serverEnv.ENABLE_QUERIDO_DIARIO_CONNECTOR ? "experimental" : "disabled"
+      },
+      prodemge: {
+        enabled: serverEnv.ENABLE_PRODEMGE_CONNECTOR,
+        configured: true,
+        status: serverEnv.ENABLE_PRODEMGE_CONNECTOR ? "experimental" : "disabled"
+      },
+      tceMg: {
+        enabled: serverEnv.ENABLE_TCE_MG_CONNECTOR,
+        configured: true,
+        status: serverEnv.ENABLE_TCE_MG_CONNECTOR ? "experimental" : "disabled"
+      },
+      douInlabs: {
+        enabled: process.env.OFFICIAL_GAZETTE_INGEST_ENABLED !== "false",
+        configured: hasValue(process.env.INLABS_EMAIL) && hasValue(process.env.INLABS_PASSWORD),
+        status: process.env.OFFICIAL_GAZETTE_INGEST_ENABLED === "false"
+          ? "disabled"
+          : hasValue(process.env.INLABS_EMAIL) && hasValue(process.env.INLABS_PASSWORD)
+            ? "active"
+            : "needs_credentials"
+      },
+      ceisCnep: {
+        enabled: serverEnv.REAL_TRANSPARENCIA_PROVIDER_ENABLED,
+        configured: hasValue(serverEnv.TRANSPARENCIA_API_TOKEN),
+        status: !serverEnv.REAL_TRANSPARENCIA_PROVIDER_ENABLED
+          ? "disabled"
+          : hasValue(serverEnv.TRANSPARENCIA_API_TOKEN)
+            ? "active"
+            : "needs_api_key"
+      }
     }
   };
 }
