@@ -190,7 +190,15 @@ export type HistoricalPriceResult = {
   homologationDate: string | null;
   publicationDate: string | null;
   similarityScore: number;
+  usedInCalculation?: boolean;
+  rejectionReason?: string | null;
 };
+
+export type SourceBreakdown = Record<string, {
+  total: number;
+  usedForCalculation: number;
+  rejected: number;
+}>;
 
 export type PriceIntelligenceResult = {
   status: "confidential" | "not_informed" | "has_estimate";
@@ -215,6 +223,12 @@ export type PriceIntelligenceResult = {
   records: HistoricalPriceResult[];
   summary: string;
   discardedOutliers: number;
+  sourceBreakdown: SourceBreakdown;
+  totalRecordsFound: number;
+  totalRecordsUsed: number;
+  totalRecordsRejected: number;
+  calculationSources: string[];
+  hasMixedSources: boolean;
 };
 
 export async function searchHistoricalPrices(
@@ -318,11 +332,15 @@ async function searchComprasGovHistoricalPrices(
   searchTerms: PriceIntelligenceSearchTerms
 ): Promise<HistoricalPriceResult[]> {
   if (!serverEnv.ENABLE_COMPRASGOV_CONNECTOR) {
+    piLogger.info("ComprasGov connector is disabled.", { flag: "ENABLE_COMPRASGOV_CONNECTOR" });
     return [];
   }
 
   const query = searchTerms.keywords.slice(0, 6).join(" ");
-  if (!query && !searchTerms.catmatCode && !searchTerms.catserCode) return [];
+  if (!query && !searchTerms.catmatCode && !searchTerms.catserCode) {
+    piLogger.info("ComprasGov search skipped: no query terms or catalog codes.", { searchTerms });
+    return [];
+  }
 
   piLogger.info("Searching ComprasGov historical prices.", {
     query,
@@ -331,6 +349,9 @@ async function searchComprasGovHistoricalPrices(
   });
 
   const results: HistoricalPriceResult[] = [];
+  let rawRecords = 0;
+  let acceptedRecords = 0;
+  let rejectedRecords = 0;
 
   try {
     const { ComprasGovProvider } = await import(
@@ -366,6 +387,8 @@ async function searchComprasGovHistoricalPrices(
       { timeoutMs: 12_000 }
     );
 
+    rawRecords = providerResults.length;
+
     for (const ref of providerResults) {
       const meta = ref.metadata as Record<string, unknown> | undefined;
       const similarity = calculateSimilarity(
@@ -373,7 +396,23 @@ async function searchComprasGovHistoricalPrices(
         searchTerms.keywords.join(" ")
       );
 
-      results.push({
+      const unitValue = ref.priceCents != null ? ref.priceCents / 100 : null;
+      const description = ref.title ?? query;
+      let rejectionReason: string | null = null;
+      let valid = true;
+
+      if (!description || description.trim().length < 5) {
+        rejectionReason = "Sem descricao valida do item";
+        valid = false;
+      } else if (unitValue == null || unitValue <= 0) {
+        rejectionReason = "Sem valor unitario homologado valido";
+        valid = false;
+      } else if (similarity < 0.05 && searchTerms.keywords.length >= 3) {
+        rejectionReason = "Baixa similaridade textual";
+        valid = false;
+      }
+
+      const record: HistoricalPriceResult = {
         source: "COMPRAS_GOV",
         sourceUrl: null,
         procurementId: (meta?.purchaseId as string) ?? null,
@@ -383,27 +422,40 @@ async function searchComprasGovHistoricalPrices(
         city: (meta?.city as string) ?? null,
         state: (meta?.state as string) ?? null,
         modality: null,
-        object: ref.title ?? query,
-        itemDescription: ref.title ?? query,
+        object: description,
+        itemDescription: description,
         catmatCode: meta?.catmat ? String(meta.catmat) : null,
         catserCode: null,
         quantity: null,
         unit: null,
         estimatedUnitValue: null,
-        homologatedUnitValue: ref.priceCents != null ? ref.priceCents / 100 : null,
+        homologatedUnitValue: unitValue,
         totalValue: null,
         supplierName: ref.seller ?? null,
         supplierCnpj: (meta?.supplierDocument as string) ?? null,
         resultDate: ref.capturedAt instanceof Date ? ref.capturedAt.toISOString() : null,
         homologationDate: ref.capturedAt instanceof Date ? ref.capturedAt.toISOString() : null,
         publicationDate: null,
-        similarityScore: similarity
-      });
+        similarityScore: similarity,
+        usedInCalculation: valid,
+        rejectionReason
+      };
+
+      if (valid) {
+        acceptedRecords++;
+      } else {
+        rejectedRecords++;
+      }
+
+      results.push(record);
     }
 
     piLogger.info("ComprasGov historical price search completed.", {
       query,
-      totalFound: results.length
+      rawRecords,
+      acceptedRecords,
+      rejectedRecords,
+      reasons: results.filter(r => r.rejectionReason).map(r => r.rejectionReason)
     });
   } catch (error) {
     piLogger.warn("ComprasGov historical price search failed.", { error });
@@ -469,6 +521,11 @@ export function calculateProbableBudget(
   recordCount: number;
   discardedOutliers: number;
 } {
+  for (const record of records) {
+    record.usedInCalculation = false;
+    record.rejectionReason = null;
+  }
+
   if (records.length === 0) {
     return {
       probableUnitPrice: null,
@@ -484,31 +541,59 @@ export function calculateProbableBudget(
     };
   }
 
-  const withUnitPrice = records.filter(
-    (r) => typeof r.homologatedUnitValue === "number" && r.homologatedUnitValue > 0
-  );
+  const withValidPrice = records.filter((r) => {
+    const hasUnitPrice = typeof r.homologatedUnitValue === "number" && r.homologatedUnitValue > 0;
+    const hasCalculablePrice = typeof r.totalValue === "number" && r.totalValue > 0 && typeof r.quantity === "number" && r.quantity > 0;
 
-  if (withUnitPrice.length === 0) {
-    const withTotal = records.filter(
-      (r) => typeof r.totalValue === "number" && r.totalValue > 0
-    );
+    if (!hasUnitPrice && !hasCalculablePrice) {
+      r.rejectionReason = "Sem valor unitario ou total/quantidade para calculo";
+      return false;
+    }
 
+    if (!(r.itemDescription || r.object) || ((r.itemDescription ?? r.object ?? "").trim().length < 5)) {
+      r.rejectionReason = "Sem descricao valida do item";
+      return false;
+    }
+
+    if (r.similarityScore != null && r.similarityScore < 0.03) {
+      r.rejectionReason = "Baixa similaridade textual";
+      return false;
+    }
+
+    r.usedInCalculation = true;
+
+    if (!hasUnitPrice && hasCalculablePrice) {
+      r.homologatedUnitValue = (r.totalValue as number) / (r.quantity as number);
+      r.rejectionReason = null;
+    }
+
+    return true;
+  });
+
+  if (withValidPrice.length === 0) {
     return {
       probableUnitPrice: null,
-      probableTotalValue: withTotal.length > 0 ? calculateMedian(withTotal.map((r) => r.totalValue!)) : null,
+      probableTotalValue: null,
       medianPrice: null,
       minPrice: null,
       maxPrice: null,
       p25: null,
       p75: null,
-      confidence: "BAIXA",
+      confidence: "INSUFICIENTE",
       recordCount: records.length,
       discardedOutliers: 0
     };
   }
 
-  const values = withUnitPrice.map((r) => r.homologatedUnitValue!);
+  const values = withValidPrice.map((r) => r.homologatedUnitValue!);
   const { clean, outliers } = detectOutliers(values);
+
+  for (const record of withValidPrice) {
+    if (record.homologatedUnitValue && outliers.has(record.homologatedUnitValue)) {
+      record.usedInCalculation = false;
+      record.rejectionReason = "Outlier estatistico (IQR)";
+    }
+  }
 
   const effectiveValues = clean.length >= 3 ? clean : values;
   const sorted = [...effectiveValues].sort((a, b) => a - b);
@@ -589,21 +674,33 @@ export function generatePriceIntelligenceSummary(
     ? ` O fornecedor vencedor no registro mais semelhante foi ${result.bestSupplier}.`
     : "";
 
+  const sourceInfo = result.hasMixedSources
+    ? ` Fonte: registros PNCP e ComprasGov.`
+    : result.calculationSources.length > 0
+      ? ` Fonte: registros ${result.calculationSources.join(", ")}.`
+      : "";
+
+  const usageInfo = result.totalRecordsRejected > 0
+    ? ` ${result.totalRecordsUsed} registros usados no calculo (${result.totalRecordsRejected} descartados).`
+    : "";
+
   if (unitPrice && min && max) {
     return (
-      `Orcamento nao divulgado pelo orgao. Com base em ${result.recordCount} compras publicas semelhantes, ` +
+      `Orcamento nao divulgado pelo orgao. Com base em ${result.totalRecordsFound} compras publicas semelhantes, ` +
       `o preco provavel por unidade esta entre ${formatBRL(min)} e ${formatBRL(max)}. ` +
       `A mediana historica e ${formatBRL(unitPrice)}. ` +
       `Para disputar com seguranca, recomenda-se simular proposta abaixo de ${formatBRL(unitPrice)}, ` +
       `desde que preserve margem. Confianca da estimativa: ${confidenceLabel}.` +
+      sourceInfo + usageInfo +
       supplierMention
     );
   }
 
   return (
-    `Orcamento nao divulgado pelo orgao. Com base em ${result.recordCount} compras publicas semelhantes, ` +
+    `Orcamento nao divulgado pelo orgao. Com base em ${result.totalRecordsFound} compras publicas semelhantes, ` +
     `o valor total provavel e ${formatBRL(totalPrice)}. ` +
     `Confianca da estimativa: ${confidenceLabel}.` +
+    sourceInfo + usageInfo +
     supplierMention
   );
 }
@@ -681,6 +778,8 @@ function buildPriceIntelligenceResult(
   opportunityQuantity?: number | null,
   searchTerms?: PriceIntelligenceSearchTerms
 ): PriceIntelligenceResult {
+  const emptyBreakdown: SourceBreakdown = {};
+
   if (records.length === 0) {
     return {
       status: "not_informed",
@@ -699,7 +798,13 @@ function buildPriceIntelligenceResult(
       bestSupplier: null,
       records: [],
       summary: "Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.",
-      discardedOutliers: 0
+      discardedOutliers: 0,
+      sourceBreakdown: emptyBreakdown,
+      totalRecordsFound: 0,
+      totalRecordsUsed: 0,
+      totalRecordsRejected: 0,
+      calculationSources: [],
+      hasMixedSources: false
     };
   }
 
@@ -734,6 +839,32 @@ function buildPriceIntelligenceResult(
     ? withSupplier.sort((a, b) => (b.similarityScore ?? 0) - (a.similarityScore ?? 0))[0].supplierName
     : null;
 
+  const sourceBreakdown: SourceBreakdown = {};
+  let totalUsed = 0;
+  let totalRejected = 0;
+
+  for (const record of ranked) {
+    const source = record.source || "DESCONHECIDO";
+    if (!sourceBreakdown[source]) {
+      sourceBreakdown[source] = { total: 0, usedForCalculation: 0, rejected: 0 };
+    }
+    sourceBreakdown[source].total++;
+
+    if (record.usedInCalculation === true) {
+      sourceBreakdown[source].usedForCalculation++;
+      totalUsed++;
+    } else {
+      sourceBreakdown[source].rejected++;
+      totalRejected++;
+    }
+  }
+
+  const calculationSources = Object.entries(sourceBreakdown)
+    .filter(([, stats]) => stats.usedForCalculation > 0)
+    .map(([source]) => source);
+
+  const hasMixedSources = calculationSources.length > 1;
+
   const result: PriceIntelligenceResult = {
     status: "not_informed",
     opportunityEstimatedValue: null,
@@ -751,7 +882,13 @@ function buildPriceIntelligenceResult(
     bestSupplier,
     records: ranked,
     summary: "",
-    discardedOutliers: budget.discardedOutliers
+    discardedOutliers: budget.discardedOutliers,
+    sourceBreakdown,
+    totalRecordsFound: ranked.length,
+    totalRecordsUsed: totalUsed,
+    totalRecordsRejected: totalRejected,
+    calculationSources,
+    hasMixedSources
   };
 
   result.summary = generatePriceIntelligenceSummary(result, searchTerms ?? { keywords: [] });
