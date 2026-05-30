@@ -59,6 +59,7 @@ export const aiReportInsightSchema = z.object({
     .array(
       z.object({
         section: z.string().min(1),
+        status: z.enum(["OK", "ATENCAO", "RISCO", "INSUFICIENTE"]).optional(),
         confidence: z.number().min(0).max(1),
         summary: z.string().min(1),
         evidence: z.array(z.string())
@@ -130,6 +131,7 @@ const opportunityObjectDiagnosticsSchema = z.object({
 
 const opportunitySectionAnalysisSchema = z.object({
   section: z.string().min(1),
+  status: z.enum(["OK", "ATENCAO", "RISCO", "INSUFICIENTE"]).optional(),
   confidence: z.number().min(0).max(1),
   summary: z.string().min(1),
   evidence: z.array(z.string().min(1)).max(8)

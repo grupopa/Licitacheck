@@ -220,7 +220,7 @@ export function AdminAiOperationsConsole({
         <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
           <table className="w-full border-collapse">
             <thead className="bg-slate-50/90">
-              <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+              <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                 <th className="px-4 py-3">Caso</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Cliente</th>
@@ -242,17 +242,17 @@ export function AdminAiOperationsConsole({
                       ? (`/opportunities/${report.analysisId}` as Route)
                       : (`/analyses/${report.analysisId}` as Route);
                   return (
-                    <tr key={report.id} className="border-t border-[#EEF2F7]">
+                    <tr key={report.id} className="border-t border-border">
                       <td className="px-4 py-3">
-                        <p className="text-sm font-semibold text-slate-900">{report.caseName}</p>
+                        <p className="text-sm font-semibold text-card-foreground">{report.caseName}</p>
                         <p className="text-xs text-muted-foreground">{report.agency}</p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">{report.status}</td>
+                      <td className="px-4 py-3 text-sm text-muted-foreground">{report.status}</td>
                       <td className="px-4 py-3">
-                        <p className="text-sm text-slate-900">{report.userName}</p>
+                        <p className="text-sm text-card-foreground">{report.userName}</p>
                         <p className="text-xs text-muted-foreground">{report.userEmail}</p>
                       </td>
-                      <td className="px-4 py-3 text-sm text-slate-700">
+                      <td className="px-4 py-3 text-sm text-muted-foreground">
                         {formatDateTime(report.updatedAt)}
                       </td>
                       <td className="px-4 py-3">

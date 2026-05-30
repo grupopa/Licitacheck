@@ -47,7 +47,10 @@ function HighlightText({ text, query }: { text: string; query: string }) {
     <>
       {parts.map((part, i) =>
         words.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
-          <mark key={i} className="bg-blue-500/25 text-blue-200 rounded px-0.5 not-italic font-semibold">
+          <mark
+            key={i}
+            className="rounded px-0.5 not-italic font-semibold bg-blue-100 text-blue-900 dark:bg-blue-500/25 dark:text-blue-200"
+          >
             {part}
           </mark>
         ) : (
@@ -132,7 +135,7 @@ function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => vo
     <Link
       href={href}
       onClick={onClick}
-      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-secondary/50 dark:text-muted-foreground"
     >
       {children}
     </Link>
@@ -142,7 +145,7 @@ function MenuLink({ href, onClick, children }: { href: Route; onClick?: () => vo
 function MenuExternalLink({ href, children }: { href: string | null; children: React.ReactNode }) {
   if (!href) {
     return (
-      <span className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-500 opacity-50">
+      <span className="flex cursor-not-allowed items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground opacity-50">
         <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         {children}
       </span>
@@ -153,7 +156,7 @@ function MenuExternalLink({ href, children }: { href: string | null; children: R
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+      className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground transition hover:bg-secondary/50 dark:text-muted-foreground"
     >
       {children}
     </a>
@@ -182,7 +185,7 @@ function OpportunityCardMenu({
   return (
     <details className="group relative shrink-0">
       <summary
-        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border/70 bg-white text-slate-500 transition hover:bg-secondary/40 dark:bg-[#111C31] dark:text-slate-300"
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full border border-border/70 bg-white text-muted-foreground transition hover:bg-secondary/40 dark:bg-[#111C31] dark:text-muted-foreground"
         aria-label="Mais ações"
       >
         <MoreHorizontal className="h-4 w-4" />
@@ -193,7 +196,7 @@ function OpportunityCardMenu({
         <MenuExternalLink href={processUrl}>Processo</MenuExternalLink>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-muted-foreground"
           onClick={(e) => { e.preventDefault(); onToggleFavorite(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
           disabled={isRejected}
         >
@@ -202,7 +205,7 @@ function OpportunityCardMenu({
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-slate-700 transition hover:bg-secondary/50 dark:text-slate-200"
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-muted-foreground transition hover:bg-secondary/50 dark:text-muted-foreground"
           onClick={(e) => { e.preventDefault(); onToggleRejected(); e.currentTarget.closest("details")?.removeAttribute("open"); }}
         >
           <X className="h-3.5 w-3.5" />
@@ -254,7 +257,7 @@ export function OpportunityCard({
     card.decisionLabel === "Alta prioridade"
       ? "border-emerald-300/30 bg-emerald-400/10 text-emerald-50"
       : card.decisionLabel === "Fora do perfil"
-        ? "border-slate-400/20 bg-slate-500/10 text-slate-100"
+        ? "border-slate-400/20 bg-slate-500/10 text-muted-foreground"
         : card.decisionLabel === "Monitorar"
           ? "border-sky-300/25 bg-sky-400/10 text-sky-50"
           : "border-amber-300/35 bg-amber-400/12 text-amber-100";
@@ -262,7 +265,7 @@ export function OpportunityCard({
     card.decisionLabel === "Alta prioridade"
       ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
       : card.decisionLabel === "Fora do perfil"
-        ? "bg-slate-500/20 text-slate-300 border-slate-500/30"
+        ? "bg-slate-500/20 text-muted-foreground border-slate-500/30"
         : card.decisionLabel === "Monitorar"
           ? "bg-sky-500/20 text-sky-300 border-sky-500/30"
           : "bg-amber-500/20 text-amber-300 border-amber-500/30";
@@ -302,13 +305,13 @@ export function OpportunityCard({
           </span>
           <div className="flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
             {card.metadataBadges.slice(0, 1).map((badge) => (
-              <span key={badge} className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+              <span key={badge} className="shrink-0 rounded-full border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 {badge}
               </span>
             ))}
             {catalogMatchBadge ? (
               <span
-                className="shrink-0 rounded-full border border-blue-400/30 bg-blue-400/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-200"
+                className="shrink-0 rounded-full border border-blue-300 bg-blue-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-blue-900 dark:border-blue-400/30 dark:bg-blue-400/10 dark:text-blue-200"
                 title={item.catalogMatchReason ?? undefined}
               >
                 {catalogMatchBadge}
@@ -337,13 +340,13 @@ export function OpportunityCard({
               disabled={isRejected}
               className={cn(
                 "flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 transition",
-                isFavorite ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
+                isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
               )}
               onClick={onToggleFavorite}
             >
               <Star className={cn("h-3 w-3", isFavorite && "fill-amber-300")} />
             </button>
-            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-white/[0.03] px-2.5 text-xs text-slate-100 hover:bg-white/10">
+            <Button asChild variant="outline" className="h-7 rounded-lg border-white/15 bg-white/[0.03] px-2.5 text-xs text-muted-foreground hover:bg-white/10">
               <Link href={detailHref} onClick={handleOpenDetail}>Ver</Link>
             </Button>
             <div className="hidden sm:block">
@@ -368,22 +371,22 @@ export function OpportunityCard({
           onClick={handleOpenDetail}
           title={item.objectSummary || item.caseName || card.displayTitle}
         >
-          <span className="block text-sm font-semibold leading-snug text-white line-clamp-2 transition group-hover:text-[#BFDBFE]">
+          <span className="block text-sm font-semibold leading-snug text-foreground line-clamp-4 transition group-hover:text-[#BFDBFE]">
             <HighlightText text={card.displayTitle} query={searchQuery} />
           </span>
         </Link>
 
         {/* Row 3: agency + value + deadline */}
         <div className="mt-1.5 flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate text-xs text-slate-400">
+          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {card.agencyLabel}
-            {card.locationLabel ? <span className="text-slate-500"> · {card.locationLabel}</span> : null}
+            {card.locationLabel ? <span className="text-muted-foreground"> · {card.locationLabel}</span> : null}
           </p>
           <div className="shrink-0 flex items-center gap-1.5">
-            <span className="text-xs font-bold text-[#93C5FD]">{formatCurrency(card.estimatedValue)}</span>
+            <span className="text-xs font-bold text-blue-400 dark:text-blue-300">{formatCurrency(card.estimatedValue)}</span>
             {(countdownLabel ?? card.deadlineLabel) ? (
               <>
-                <span className="text-[10px] text-slate-600">·</span>
+                <span className="text-[10px] text-muted-foreground">·</span>
                 <span className={cn("text-[10px] font-medium", deadlineColorClass)}>
                   {deadlineUrgency === "critical" && (
                     <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 align-middle animate-pulse" />
@@ -407,13 +410,13 @@ export function OpportunityCard({
         <div className="min-w-0" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
           <div className="flex flex-wrap gap-1.5">
             {card.metadataBadges.map((badge) => (
-              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
+              <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 {badge}
               </span>
             ))}
             {catalogMatchBadge ? (
               <span
-                className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-200"
+                className="rounded-full border border-blue-300 bg-blue-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-900 dark:border-blue-400/30 dark:bg-blue-400/10 dark:text-blue-200"
                 title={item.catalogMatchReason ?? undefined}
               >
                 {catalogMatchBadge}
@@ -436,7 +439,7 @@ export function OpportunityCard({
             )}
           </div>
           {card.lastSyncLabel !== "Atualização não informada" ? (
-            <p className="mt-1 text-[11px] font-medium text-slate-500">{card.lastSyncLabel}</p>
+            <p className="mt-1 text-[11px] font-medium text-muted-foreground">{card.lastSyncLabel}</p>
           ) : null}
         </div>
         <div className="flex items-center gap-1">
@@ -446,7 +449,7 @@ export function OpportunityCard({
             disabled={isRejected}
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 transition",
-              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-slate-400 hover:bg-white/10 hover:text-white"
+              isFavorite ? "bg-amber-300/15 text-amber-300" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
             )}
             onClick={onToggleFavorite}
           >
@@ -465,20 +468,20 @@ export function OpportunityCard({
         </div>
       </div>
 
-      <p className="mt-4 line-clamp-1 text-sm font-semibold text-slate-300" title={card.agencyLabel}>
+      <p className="mt-4 line-clamp-1 text-sm font-semibold text-muted-foreground" title={card.agencyLabel}>
         {card.agencyLabel}
       </p>
       <Link
         href={detailHref}
-        className="mt-1 block min-h-[76px] text-white transition hover:text-[#BFDBFE]"
+        className="mt-1 block min-h-[76px] text-foreground transition hover:text-[#BFDBFE]"
         onClick={handleOpenDetail}
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
-        <span className="block line-clamp-3 text-[15px] font-semibold leading-5">
+        <span className="block line-clamp-5 text-[15px] font-semibold leading-5">
           <HighlightText text={card.displayTitle} query={searchQuery} />
         </span>
         {card.displaySubtitle ? (
-          <span className="mt-1 block line-clamp-1 text-xs font-medium leading-4 text-slate-400">
+          <span className="mt-1 block line-clamp-1 text-xs font-medium leading-4 text-muted-foreground">
             {card.displaySubtitle}
           </span>
         ) : null}
@@ -486,15 +489,15 @@ export function OpportunityCard({
 
       <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 min-[390px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">Valor estimado</p>
-          <p className="mt-1 truncate text-[17px] font-bold leading-none tracking-tight text-[#93C5FD] tabular-nums min-[390px]:text-[18px]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
+          <p className="mt-1 truncate text-[17px] font-bold leading-none tracking-tight text-blue-400 dark:text-blue-300 tabular-nums min-[390px]:text-[18px]">
             {formatCurrency(card.estimatedValue)}
           </p>
-          <p className="mt-1 line-clamp-1 text-xs text-slate-400">{card.locationLabel}</p>
+          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{card.locationLabel}</p>
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{card.deadlineTypeLabel}</p>
-          <p className="mt-1 text-[13px] font-semibold leading-tight text-white">{card.deadlineExactLabel}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{card.deadlineTypeLabel}</p>
+          <p className="mt-1 text-[13px] font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
           <p className={cn("mt-1 flex min-w-0 items-center gap-1 text-xs font-medium leading-tight", deadlineColorClass)}>
             {deadlineUrgency === "critical" && (
               <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400 animate-pulse" />
@@ -519,13 +522,13 @@ export function OpportunityCard({
           <span className={cn("font-semibold", confidenceTone)} title={card.confidenceReason}>
             {card.confidenceLabel}
           </span>
-          <span className="text-white/30">•</span>
+          <span className="text-foreground/30">•</span>
           <span title={card.editalAnalysisNotice}>{card.editalStatusLabel}</span>
         </div>
       </div>
 
       <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-400">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
           <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
           Pontos de atenção
         </div>
@@ -541,7 +544,7 @@ export function OpportunityCard({
                     ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
                     : flag.severity === "medium"
                       ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
-                      : "border-slate-300/15 bg-white/[0.05] text-slate-200"
+                      : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
                 )}
               >
                 {flag.label}
@@ -549,9 +552,9 @@ export function OpportunityCard({
             ))}
           </div>
         ) : (
-          <p className="mt-2 text-sm text-slate-300">Sem restrição crítica detectada nos metadados.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Sem restrição crítica detectada nos metadados.</p>
         )}
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-400" title={card.editalAnalysisNotice}>
+        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" title={card.editalAnalysisNotice}>
           <FileText className="h-3.5 w-3.5" aria-hidden="true" />
           {card.editalAnalysisNotice}
         </p>
@@ -560,8 +563,8 @@ export function OpportunityCard({
       <div className="mt-3 grid grid-cols-3 gap-2" title={card.scoreBreakdownTooltip}>
         {card.scoreBreakdownItems.slice(0, 3).map((item) => (
           <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-2">
-            <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">{item.label}</p>
-            <p className="mt-1 text-sm font-bold text-slate-100">
+            <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{item.label}</p>
+            <p className="mt-1 text-sm font-bold text-muted-foreground">
               {item.status === "pending" ? "Pendente" : item.value}
             </p>
           </div>
@@ -570,21 +573,21 @@ export function OpportunityCard({
 
       <div className="mt-auto grid gap-2 pt-5">
         {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
-          <Button type="button" disabled className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white opacity-80">
+          <Button type="button" disabled className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-foreground opacity-80">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             Em análise...
           </Button>
         ) : primaryHref ? (
-          <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]">
+          <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]">
             <Link href={primaryHref}>{card.primaryActionLabel}</Link>
           </Button>
         ) : (
-          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-white hover:bg-[#1D4ED8]" onClick={primaryCardAction}>
+          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]" onClick={primaryCardAction}>
             {card.primaryActionLabel === "Monitorar" ? <Star className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
             {card.primaryActionLabel}
           </Button>
         )}
-        <Button asChild variant="outline" className="h-10 w-full rounded-2xl border-white/15 bg-white/[0.03] text-slate-100 hover:bg-white/10">
+        <Button asChild variant="outline" className="h-10 w-full rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10">
           <Link href={detailHref} onClick={handleOpenDetail}>
             {card.secondaryActionLabel}
           </Link>

@@ -28,7 +28,7 @@ function JsonBlock({ value, title }: { value: unknown; title?: string }) {
           {title}
         </summary>
       ) : null}
-      <pre className="max-h-[520px] overflow-auto border-t border-border bg-slate-950 p-3 text-xs leading-relaxed text-slate-100">
+      <pre className="max-h-[520px] overflow-auto border-t border-border bg-slate-950 p-3 text-xs leading-relaxed text-muted-foreground">
         {JSON.stringify(value, null, 2)}
       </pre>
     </details>
@@ -40,7 +40,7 @@ function Badge({ tone, children }: { tone: "good" | "bad" | "warn" | "neutral"; 
     good: "border-emerald-200 bg-emerald-50 text-emerald-700",
     bad: "border-red-200 bg-red-50 text-red-700",
     warn: "border-amber-200 bg-amber-50 text-amber-700",
-    neutral: "border-slate-200 bg-slate-50 text-slate-700"
+    neutral: "border-slate-200 bg-slate-50 text-muted-foreground"
   };
 
   return (
@@ -63,7 +63,7 @@ function highlightText(text: string) {
 
   return parts.map((part, index) =>
     pattern.test(part) ? (
-      <mark key={`${part}-${index}`} className="rounded bg-amber-200 px-0.5 text-slate-950">
+      <mark key={`${part}-${index}`} className="rounded bg-amber-200 px-0.5 text-foreground">
         {part}
       </mark>
     ) : (
@@ -356,9 +356,9 @@ export function ManualEditalDebugConsole() {
                     Página {page.pageNumber} · {page.charCount} chars
                   </summary>
                   <div className="grid gap-3 border-t border-border p-3 lg:grid-cols-3">
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-slate-100">{highlightText(page.nativeText ?? "")}</pre>
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-slate-100">{page.ocrText ? highlightText(page.ocrText) : "OCR não usado nesta página."}</pre>
-                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-slate-100">{highlightText(page.finalText ?? "")}</pre>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{highlightText(page.nativeText ?? "")}</pre>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{page.ocrText ? highlightText(page.ocrText) : "OCR não usado nesta página."}</pre>
+                    <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-3 text-xs text-muted-foreground">{highlightText(page.finalText ?? "")}</pre>
                   </div>
                 </details>
               ))}

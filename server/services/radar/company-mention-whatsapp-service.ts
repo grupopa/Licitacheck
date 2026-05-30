@@ -11,7 +11,7 @@
  * - Concorrente do CNPJ venceu uma licitação que o usuário acompanhava
  */
 
-import { prisma } from "@/server/db/prisma-client";
+import { prisma } from "@/server/db";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
 
@@ -50,7 +50,7 @@ type MentionAlertResult = {
 };
 
 function isWhatsappEnabled(): boolean {
-  return serverEnv.monitoringWhatsappEnabled === true;
+  return serverEnv.MONITORING_WHATSAPP_ENABLED === true;
 }
 
 function formatCurrency(value: number | null | undefined): string {

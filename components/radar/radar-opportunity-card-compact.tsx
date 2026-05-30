@@ -45,14 +45,14 @@ function getDeadlineColor(
   openingAt: string | null
 ): string {
   const date = closingAt ?? openingAt;
-  if (!date) return "text-slate-400";
+  if (!date) return "text-muted-foreground";
   const target = new Date(date);
-  if (isNaN(target.getTime())) return "text-slate-400";
+  if (isNaN(target.getTime())) return "text-muted-foreground";
   const diffMs = target.getTime() - Date.now();
   if (diffMs <= 0) return "text-red-400";
   if (diffMs < 24 * 60 * 60 * 1000) return "text-red-400 font-semibold";
   if (diffMs < 72 * 60 * 60 * 1000) return "text-amber-400 font-semibold";
-  return "text-slate-300";
+  return "text-muted-foreground";
 }
 
 function getDeadlineLabel(
@@ -105,7 +105,7 @@ function getAdherenceLabel(item: RadarOpportunity): {
   if (item.decisionAction === "ANALISAR")
     return { label: "Media aderencia", color: "text-amber-400" };
   if (item.decisionAction === "MONITORAR")
-    return { label: "Baixa aderencia", color: "text-slate-400" };
+    return { label: "Baixa aderencia", color: "text-muted-foreground" };
   return null;
 }
 
@@ -138,7 +138,10 @@ function highlightText(text: string, query: string): ReactNode {
     <>
       {parts.map((part, i) =>
         words.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
-          <mark key={i} className="bg-blue-500/25 text-blue-200 rounded px-0.5 font-semibold">
+          <mark
+            key={i}
+            className="rounded px-0.5 font-semibold bg-blue-100 text-blue-900 dark:bg-blue-500/25 dark:text-blue-200"
+          >
             {part}
           </mark>
         ) : (
@@ -184,21 +187,21 @@ export function OpportunityCardCompact({
 
   return (
     <article
-      className="group relative flex flex-col rounded-2xl border border-white/10 bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]"
+      className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#0B1728] p-4 transition hover:border-blue-500/30 hover:bg-[#0E1C31]"
       style={cardStyle}
     >
       {/* Top row: match reason + adherence */}
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-start gap-2">
         {matchReason && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-300">
-            <Search className="h-3 w-3" />
-            {matchReason}
+          <span className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-blue-500/25 bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-300">
+            <Search className="h-3 w-3 shrink-0" />
+            <span className="truncate">{matchReason}</span>
           </span>
         )}
         {adherence && (
           <span
             className={cn(
-              "ml-auto text-[11px] font-semibold",
+              "text-[11px] font-semibold sm:ml-auto",
               adherence.color
             )}
           >
@@ -211,46 +214,46 @@ export function OpportunityCardCompact({
       <Link
         href={detailHref}
         onClick={handleOpenDetail}
-        className="mb-2.5 block text-sm font-semibold leading-snug text-white line-clamp-2 transition hover:text-blue-300"
+        className="mb-2.5 block text-sm font-semibold leading-snug text-foreground line-clamp-4 transition hover:text-blue-300"
       >
         {highlightText(card.displayTitle || card.shortObject || item.caseName, searchQuery)}
       </Link>
 
       {/* Agency + Location */}
-      <div className="mb-3 flex items-center gap-3 text-xs text-slate-400">
-        <span className="inline-flex items-center gap-1 truncate">
+      <div className="mb-3 flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-3">
+        <span className="inline-flex min-w-0 items-center gap-1">
           <Building2 className="h-3 w-3 shrink-0" />
           <span className="truncate">{item.agency}</span>
         </span>
         {(item.city || item.uf) && (
-          <span className="inline-flex shrink-0 items-center gap-1">
+          <span className="inline-flex min-w-0 items-center gap-1">
             <MapPin className="h-3 w-3 shrink-0" />
-            {[item.city, item.uf].filter(Boolean).join(", ")}
+            <span className="truncate">{[item.city, item.uf].filter(Boolean).join(", ")}</span>
           </span>
         )}
       </div>
 
       {/* Value + Deadline row */}
-      <div className="mt-auto flex items-center justify-between pt-2 border-t border-white/5">
-        <div className="flex items-center gap-1.5 text-xs text-slate-300">
-          <DollarSign className="h-3.5 w-3.5 text-slate-500" />
-          <span>{formatValue(item.estimatedValue)}</span>
+      <div className="mt-auto flex flex-col gap-2 border-t border-white/5 pt-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="truncate">{formatValue(item.estimatedValue)}</span>
         </div>
         {deadlineLabel && (
-          <div className={cn("flex items-center gap-1 text-xs", deadlineColor)}>
-            <CalendarClock className="h-3.5 w-3.5" />
-            <span>{deadlineLabel}</span>
+          <div className={cn("flex min-w-0 items-center gap-1 text-xs", deadlineColor)}>
+            <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">{deadlineLabel}</span>
           </div>
         )}
       </div>
 
       {/* Actions row */}
-      <div className="mt-3 flex items-center gap-2">
+      <div className="mt-3 grid grid-cols-[minmax(0,1fr)_40px_40px] items-center gap-2">
         <Button
           size="sm"
           onClick={onStartAnalysis}
           disabled={isStartingAnalysis}
-          className="h-8 flex-1 rounded-xl bg-blue-600 text-xs font-medium text-white hover:bg-blue-500"
+          className="h-8 min-w-0 rounded-xl bg-blue-600 px-3 text-xs font-medium text-foreground hover:bg-blue-500"
         >
           {isStartingAnalysis ? (
             <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
@@ -262,7 +265,7 @@ export function OpportunityCardCompact({
         <Link
           href={detailHref}
           onClick={handleOpenDetail}
-          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/15 px-3 text-xs text-slate-300 transition hover:border-white/30 hover:bg-white/10"
+          className="inline-flex h-8 items-center justify-center rounded-xl border border-white/15 px-3 text-xs text-muted-foreground transition hover:border-white/30 hover:bg-white/10"
         >
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
@@ -273,7 +276,7 @@ export function OpportunityCardCompact({
             "inline-flex h-8 w-8 items-center justify-center rounded-xl border transition",
             isFavorite
               ? "border-amber-500/40 bg-amber-500/15 text-amber-400"
-              : "border-white/10 text-slate-500 hover:border-white/20 hover:text-amber-400"
+              : "border-white/10 text-muted-foreground hover:border-white/20 hover:text-amber-400"
           )}
           aria-label={isFavorite ? "Remover dos favoritos" : "Adicionar aos favoritos"}
         >

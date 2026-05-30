@@ -86,7 +86,7 @@ export function NewOpportunityWizard() {
 
   return (
     <div className="space-y-6">
-      <Card className="overflow-hidden rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+      <Card className="overflow-hidden rounded-3xl border border-border bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
@@ -99,12 +99,12 @@ export function NewOpportunityWizard() {
                 merecem atenção para você decidir mais rápido.
               </p>
             </div>
-            <div className="grid gap-3 rounded-2xl border border-[#24324F] bg-[#111C31] p-4 text-sm text-[#CBD5E1] lg:w-[340px]">
-              <div className="flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#0B1220] px-4 py-3">
+            <div className="grid gap-3 rounded-2xl border border-border bg-[#111C31] p-4 text-sm text-[#CBD5E1] lg:w-[340px]">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-[#0B1220] px-4 py-3">
                 <Sparkles className="mt-0.5 h-4 w-4 text-primary" />
                 <span>A análise já abre focada em decisão.</span>
               </div>
-              <div className="flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#0B1220] px-4 py-3">
+              <div className="flex items-start gap-3 rounded-xl border border-border bg-[#0B1220] px-4 py-3">
                 <FileText className="mt-0.5 h-4 w-4 text-primary" />
                 <span>Campos manuais são opcionais. Use só se quiser ajustar algo.</span>
               </div>
@@ -130,7 +130,7 @@ export function NewOpportunityWizard() {
             />
           </div>
 
-          <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+          <div className="rounded-2xl border border-border bg-[#111C31] p-5">
             <button
               type="button"
               className="flex w-full items-center justify-between gap-4 text-left"
@@ -143,7 +143,7 @@ export function NewOpportunityWizard() {
                   Se você não preencher nada, vamos usar o que aparecer no edital.
                 </p>
               </div>
-              <span className="rounded-full border border-[#24324F] px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
+              <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
                 {showAdvanced ? "Ocultar" : "Mostrar"}
               </span>
             </button>
@@ -202,18 +202,18 @@ export function NewOpportunityWizard() {
           ) : null}
 
           {isPending ? (
-            <div className="rounded-2xl border border-blue-400/25 bg-blue-400/10 px-5 py-4">
-              <div className="flex items-center gap-3 text-sm font-semibold text-blue-100">
+            <div className="rounded-2xl border border-blue-300 bg-blue-100 px-5 py-4 dark:border-blue-400/25 dark:bg-blue-400/10">
+              <div className="flex items-center gap-3 text-sm font-semibold text-blue-900 dark:text-blue-100">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Analisando o edital...
               </div>
-              <p className="mt-2 text-sm text-blue-100/80">
+              <p className="mt-2 text-sm text-blue-800 dark:text-blue-100/80">
                 Identificando pontos importantes para sua decisão.
               </p>
             </div>
           ) : null}
 
-          <div className="flex flex-col gap-3 rounded-2xl border border-[#24324F] bg-[#111C31] px-5 py-5 md:flex-row md:items-center md:justify-between">
+          <div className="flex flex-col gap-3 rounded-2xl border border-border bg-[#111C31] px-5 py-5 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="panel-label">Resumo da entrada</p>
               <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
@@ -261,8 +261,8 @@ function UploadIntakeZone({
     <div
       className={`rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
-          ? "border-[#60A5FA] bg-blue-400/10 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)]"
-          : "border-[#24324F] bg-[#111C31]"
+          ? "border-blue-300 bg-blue-100 shadow-[0_22px_70px_-48px_rgba(37,99,235,0.95)] dark:border-[#60A5FA] dark:bg-blue-400/10"
+          : "border-border bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -277,14 +277,14 @@ function UploadIntakeZone({
     >
       <div className="space-y-4">
         <div className="flex items-start gap-4">
-          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-400/25 bg-blue-400/10">
+          <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-blue-300 bg-blue-100 dark:border-blue-400/25 dark:bg-blue-400/10">
             <UploadCloud className="h-5 w-5 text-primary" />
           </div>
           <div className="flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <p className="panel-label">Upload</p>
               {recommended ? (
-                <span className="rounded-full border border-blue-400/25 bg-blue-400/10 px-3 py-1 text-xs font-semibold text-blue-200">
+                <span className="rounded-full border border-blue-300 bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-900 dark:border-blue-400/25 dark:bg-blue-400/10 dark:text-blue-200">
                   Recomendado
                 </span>
               ) : null}
@@ -311,13 +311,13 @@ function UploadIntakeZone({
         />
 
         {files.length > 0 ? (
-          <div className="rounded-2xl border border-[#24324F] bg-[#0B1220] px-4 py-4">
+          <div className="rounded-2xl border border-border bg-[#0B1220] px-4 py-4">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#94A3B8]">
               Arquivos selecionados
             </p>
             <div className="mt-3 space-y-2 text-sm text-[#CBD5E1]">
               {files.map((file) => (
-                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-[#24324F] bg-[#111C31] px-3 py-2">
+                <div key={`${file.name}-${file.size}`} className="rounded-xl border border-border bg-[#111C31] px-3 py-2">
                   {file.name}
                 </div>
               ))}

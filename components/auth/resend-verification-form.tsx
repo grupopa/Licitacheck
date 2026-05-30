@@ -73,17 +73,17 @@ export function ResendVerificationForm({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Ativação
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
           Reenviar link de ativação
         </h2>
-        <p className="text-sm leading-6 text-slate-600">
+        <p className="text-sm leading-6 text-muted-foreground">
           Informe seu e-mail para receber um novo link, se a conta ainda estiver pendente.
         </p>
       </div>
       <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-800">E-mail</Label>
+            <Label className="text-sm font-medium text-foreground">E-mail</Label>
             <Input
               type="email"
               placeholder="voce@empresa.com.br"

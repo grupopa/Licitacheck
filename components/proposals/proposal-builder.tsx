@@ -410,7 +410,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   };
 
   return (
-    <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-slate-100 sm:px-6">
+    <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-muted-foreground sm:px-6">
       <div className="mx-auto max-w-[1500px] space-y-5">
         <Header
           opportunity={initialData.opportunity}
@@ -426,7 +426,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
               key={item.id}
               type="button"
               onClick={() => setStep(item.id)}
-              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-white" : "text-slate-400 hover:bg-white/[0.05] hover:text-white")}
+              className={cn("flex h-12 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors", step === item.id ? "bg-blue-600 text-foreground" : "text-muted-foreground hover:bg-white/[0.05] hover:text-foreground")}
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs">{index + 1}</span>
               {item.label}
@@ -435,7 +435,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
         </nav>
 
         <PncpStatusNotice workspace={initialData} />
-        {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-slate-200">{message}</div> : null}
+        {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-muted-foreground">{message}</div> : null}
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
@@ -464,28 +464,28 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
   return (
     <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">Assistente estratégico de proposta</h1>
-        <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-400">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Assistente estratégico de proposta</h1>
+        <p className="mt-1 max-w-4xl text-sm leading-6 text-muted-foreground">
           {opportunity.pncpBuyerName ?? opportunity.agency} | {biddingLabel} | Sessão {displaySessionDate}
         </p>
-        {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-slate-500">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
+        {opportunity.pncpControlNumber ? <p className="mt-1 text-xs text-muted-foreground">ID PNCP: {opportunity.pncpControlNumber}</p> : null}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+        <Button asChild variant="outline" className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
           <Link href="/opportunities" className="gap-2">
             <ArrowLeft className="h-4 w-4" />
             Voltar
           </Link>
         </Button>
-        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+        <Button type="button" variant="outline" onClick={onEditCompany} className="h-10 rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
           <Pencil className="mr-2 h-4 w-4" />
           Editar dados da empresa
         </Button>
-        <Button type="button" disabled={saving === "draft"} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-white hover:bg-slate-600">
+        <Button type="button" disabled={saving === "draft"} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
           {saving === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           Salvar como rascunho
         </Button>
-        <Button type="button" disabled={saving === "pdf"} onClick={onGeneratePdf} className="h-10 rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+        <Button type="button" disabled={saving === "pdf"} onClick={onGeneratePdf} className="h-10 rounded-xl bg-blue-600 text-foreground hover:bg-blue-500">
           {saving === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
           Gerar PDF
         </Button>
@@ -501,9 +501,9 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Empresa</p>
-          <h2 className="mt-2 text-xl font-semibold text-white">Dados para propostas</h2>
+          <h2 className="mt-2 text-xl font-semibold text-foreground">Dados para propostas</h2>
         </div>
-        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]">
+        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
           <Upload className="mr-2 h-4 w-4" />
           Logo
         </Button>
@@ -544,7 +544,7 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
         <Field label="Chave Pix" value={profile.pixKey ?? ""} onChange={(value) => setField("pixKey", value)} />
       </div>
       <div className="mt-5 flex justify-end">
-        <Button type="button" disabled={saving} onClick={onSave} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+        <Button type="button" disabled={saving} onClick={onSave} className="rounded-xl bg-blue-600 text-foreground hover:bg-blue-500">
           {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
           Salvar empresa
         </Button>
@@ -565,24 +565,24 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Itens</p>
-          <h2 className="mt-2 text-xl font-semibold text-white">Itens, marcas e preços</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">Itens</p>
+          <h2 className="mt-2 text-xl font-semibold text-foreground">Itens, marcas e preços</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           {sourceItems.length > 0 ? (
-            <Button type="button" onClick={() => onChange(buildItemsFromSourceItems(sourceItems))} className="rounded-xl border border-blue-400/30 bg-blue-500/10 text-blue-100 hover:bg-blue-500/20">
+            <Button type="button" onClick={() => onChange(buildItemsFromSourceItems(sourceItems))} className="rounded-xl border border-blue-300 bg-blue-100 text-blue-900 hover:bg-blue-200 dark:border-blue-400/30 dark:bg-blue-500/10 dark:text-blue-100 dark:hover:bg-blue-500/20">
               <FileText className="mr-2 h-4 w-4" />
               Usar itens do PNCP
             </Button>
           ) : null}
-          <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500">
+          <Button type="button" onClick={() => onChange([...items, { itemNumber: String(items.length + 1), description: "", originalDescription: "", unit: "UN", quantity: 1, brand: "", model: "", unitPrice: 0, totalPrice: 0, technicalNotes: "", technicalComplement: "", isService: false }])} className="rounded-xl bg-blue-600 text-foreground hover:bg-blue-500">
             <Plus className="mr-2 h-4 w-4" />
             Adicionar item
           </Button>
         </div>
       </div>
       {editalCompatibilityMode ? (
-        <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm leading-6 text-blue-100">
+        <div className="rounded-2xl border border-blue-300 bg-blue-100 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-100">
           A descrição do edital será preservada para reduzir risco de divergência na proposta.
         </div>
       ) : null}
@@ -592,7 +592,7 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
         </div>
       ) : null}
       {items.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
+        <div className="rounded-2xl border border-dashed border-white/10 bg-[#0B1220] p-8 text-center text-sm text-muted-foreground">
           {sourceItems.length > 0 ? "Itens estruturados do PNCP encontrados. Clique em Usar itens do PNCP para preencher a proposta." : importDiagnostics?.message ?? "Nenhum item estruturado foi encontrado no PNCP. Adicione manualmente os itens da proposta."}
         </div>
       ) : null}
@@ -602,11 +602,11 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
         return (
           <div key={`${item.sourceItemId ?? "manual"}-${index}`} className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="rounded-full bg-white/10 px-2 py-1">Participação {participation}%</span>
-                {item.isService ? <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-200">Serviço</span> : <span className="rounded-full bg-blue-500/15 px-2 py-1 text-blue-200">Produto</span>}
+                {item.isService ? <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-emerald-200">Serviço</span> : <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-900 dark:bg-blue-500/15 dark:text-blue-200">Produto</span>}
               </div>
-              <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
+              <label className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                 <input type="checkbox" checked={Boolean(item.isService)} onChange={(event) => updateItem(index, { isService: event.target.checked })} />
                 Item de serviço
               </label>
@@ -621,10 +621,10 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
               <Field label="Modelo" value={item.model ?? ""} onChange={(value) => updateItem(index, { model: value })} />
               <MoneyField label="Unitário" value={item.unitPrice} onChange={(value) => updateItem(index, { unitPrice: value })} />
               <div>
-                <p className="mb-2 text-xs font-semibold text-slate-400">Total</p>
-                <div className="flex h-10 items-center rounded-xl border border-white/10 bg-black/20 px-3 text-sm font-semibold text-white">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</div>
+                <p className="mb-2 text-xs font-semibold text-muted-foreground">Total</p>
+                <div className="flex h-10 items-center rounded-xl border border-white/10 bg-black/20 px-3 text-sm font-semibold text-foreground">{formatCurrencyBRL(computeTotal(item.quantity, item.unitPrice))}</div>
               </div>
-              <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-slate-400 hover:bg-rose-500/10 hover:text-rose-200" aria-label="Remover item">
+              <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-200" aria-label="Remover item">
                 <Trash2 className="h-4 w-4" />
               </button>
             </div>
@@ -650,7 +650,7 @@ function SuggestionBox({ suggestion, onApply }: { suggestion: Suggestion; onAppl
             {suggestion.proposalNumber} | Marca: {suggestion.brand ?? "-"} | Modelo: {suggestion.model ?? "-"} | Unitário: {formatCurrencyBRL(suggestion.unitPrice ?? 0)}
           </p>
         </div>
-        <Button type="button" onClick={onApply} className="h-9 rounded-xl bg-emerald-600 text-white hover:bg-emerald-500">Aplicar sugestão</Button>
+        <Button type="button" onClick={onApply} className="h-9 rounded-xl bg-emerald-600 text-foreground hover:bg-emerald-500">Aplicar sugestão</Button>
       </div>
     </div>
   );
@@ -675,28 +675,28 @@ function ConditionsStep(props: {
     <section className="space-y-4">
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Estratégia da proposta</p>
-        <h2 className="mt-2 text-xl font-semibold text-white">Versões e posicionamento</h2>
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Versões e posicionamento</h2>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <label>
-            <span className="mb-2 block text-xs font-semibold text-slate-400">Nome da versão</span>
-            <select value={props.variantName} onChange={(event) => props.onVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+            <span className="mb-2 block text-xs font-semibold text-muted-foreground">Nome da versão</span>
+            <select value={props.variantName} onChange={(event) => props.onVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none focus:border-blue-400/60">
               {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-[#0B1220]">{option}</option>)}
             </select>
           </label>
           <label>
-            <span className="mb-2 block text-xs font-semibold text-slate-400">Duplicar como</span>
-            <select value={props.duplicateVariantName} onChange={(event) => props.onDuplicateVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+            <span className="mb-2 block text-xs font-semibold text-muted-foreground">Duplicar como</span>
+            <select value={props.duplicateVariantName} onChange={(event) => props.onDuplicateVariantChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none focus:border-blue-400/60">
               {VARIANT_OPTIONS.map((option) => <option key={option} value={option} className="bg-[#0B1220]">{option}</option>)}
             </select>
           </label>
           <Field label="Observações estratégicas" value={props.strategyNotes} onChange={props.onStrategyNotesChange} wide textarea placeholder="Ex.: Versão segura com margem preservada." />
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-black/20 p-3">
-          <label className="flex items-center gap-3 text-sm font-semibold text-white">
+          <label className="flex items-center gap-3 text-sm font-semibold text-foreground">
             <input type="checkbox" checked={props.editalCompatibilityMode} onChange={(event) => props.onCompatibilityChange(event.target.checked)} />
             Usar descrição conforme edital
           </label>
-          <Button type="button" disabled={props.savingDuplicate} onClick={props.onDuplicate} className="rounded-xl bg-slate-700 text-white hover:bg-slate-600">
+          <Button type="button" disabled={props.savingDuplicate} onClick={props.onDuplicate} className="rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
             {props.savingDuplicate ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Copy className="mr-2 h-4 w-4" />}
             Duplicar proposta
           </Button>
@@ -706,8 +706,8 @@ function ConditionsStep(props: {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Condições comerciais</p>
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2">
-            <span className="block text-xs font-semibold text-slate-400">Modelo da proposta</span>
-            <p className="mt-1 text-sm font-semibold text-white">Completo/Padrão Licitação</p>
+            <span className="block text-xs font-semibold text-muted-foreground">Modelo da proposta</span>
+            <p className="mt-1 text-sm font-semibold text-foreground">Completo/Padrão Licitação</p>
           </div>
           <Field label="Data da proposta" value={props.conditions.proposalDate} onChange={(value) => setField("proposalDate", value)} />
           <Field label="Licitação" value={props.conditions.biddingIdentityLabel} onChange={(value) => setField("biddingIdentityLabel", value)} />
@@ -744,7 +744,7 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
     <section className="space-y-4">
       <ReadinessPanel validation={props.validation} />
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
-        <div className="rounded-xl bg-white p-6 text-slate-950">
+        <div className="rounded-xl bg-white p-6 text-foreground">
           <div className="flex items-start justify-between gap-5 border-b border-slate-200 pb-5">
             <div className="flex items-start gap-4">
               {props.profile.logoUrl ? (
@@ -756,32 +756,32 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
                   className="h-14 w-24 rounded object-contain"
                   unoptimized
                 />
-              ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-slate-100 text-slate-400"><Building2 className="h-6 w-6" /></div>}
+              ) : <div className="flex h-14 w-24 items-center justify-center rounded bg-slate-100 text-muted-foreground"><Building2 className="h-6 w-6" /></div>}
               <div>
                 <h2 className="text-lg font-bold">{props.profile.legalName || "Empresa"}</h2>
-                <p className="mt-1 text-sm text-slate-600">{props.profile.cnpj}</p>
-                <p className="text-sm text-slate-600">{props.profile.address}</p>
+                <p className="mt-1 text-sm text-muted-foreground">{props.profile.cnpj}</p>
+                <p className="text-sm text-muted-foreground">{props.profile.address}</p>
               </div>
             </div>
-            <div className="text-right text-sm text-slate-600">
-              <p className="font-semibold text-slate-900">{props.proposalNumber ?? "Rascunho"}</p>
+            <div className="text-right text-sm text-muted-foreground">
+              <p className="font-semibold text-card-foreground">{props.proposalNumber ?? "Rascunho"}</p>
               <p>{props.variantName}</p>
               <p>Modelo Completo/Padrão Licitação</p>
             </div>
           </div>
           <h1 className="mt-6 text-xl font-bold">Proposta comercial</h1>
-          <p className="mt-2 text-sm leading-6 text-slate-700">{props.conditions.biddingIdentityLabel || props.opportunity.publicBiddingLabel || "Número público não identificado"} | {props.opportunity.pncpBuyerName ?? props.opportunity.agency}</p>
-          <p className="mt-2 text-sm leading-6 text-slate-700">{props.opportunityObject}</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{props.conditions.biddingIdentityLabel || props.opportunity.publicBiddingLabel || "Número público não identificado"} | {props.opportunity.pncpBuyerName ?? props.opportunity.agency}</p>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{props.opportunityObject}</p>
           <div className="mt-5 overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
-              <thead><tr className="bg-slate-900 text-left text-white">{["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
+              <thead><tr className="bg-slate-900 text-left text-foreground">{["Item", "Descrição", "Qtd.", "Un.", "Marca", "Modelo", "Unitário", "Total"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead>
               <tbody>
                 {props.items.map((item, index) => (
                   <tr key={index} className="border-b border-slate-200 align-top">
                     <td className="px-3 py-2">{item.itemNumber}</td>
                     <td className="px-3 py-2">
                       <p>{props.editalCompatibilityMode ? item.originalDescription || item.description : item.description}</p>
-                      {item.technicalComplement ? <p className="mt-1 text-xs text-slate-500">{item.technicalComplement}</p> : null}
+                      {item.technicalComplement ? <p className="mt-1 text-xs text-muted-foreground">{item.technicalComplement}</p> : null}
                     </td>
                     <td className="px-3 py-2">{item.quantity}</td>
                     <td className="px-3 py-2">{item.unit}</td>
@@ -808,16 +808,16 @@ function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, o
       <ReadinessPanel validation={validation} />
       <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-8 text-center">
         <FileText className="mx-auto h-10 w-10 text-blue-300" />
-        <h2 className="mt-4 text-xl font-semibold text-white">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
-        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-slate-400">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{pdfReady ? "PDF pronto" : "PDF ainda não gerado"}</h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-muted-foreground">{pdfReady ? `A proposta ${proposalNumber ?? ""} foi salva e pode ser baixada novamente a qualquer momento.` : "Gere o PDF profissional somente depois que a proposta estiver pronta."}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Button type="button" disabled={saving || !ready} onClick={onGenerate} className="rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-50">
+          <Button type="button" disabled={saving || !ready} onClick={onGenerate} className="rounded-xl bg-blue-600 text-foreground hover:bg-blue-500 disabled:opacity-50">
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
-          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
-          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Link></Button> : null}
-          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
+          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
+          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Link></Button> : null}
+          {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
         </div>
       </div>
     </section>
@@ -828,7 +828,7 @@ function StrategySummary({ proposalNumber, variantName, profileSaved, pdfReady, 
   return (
     <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Resumo</p>
-      <h2 className="mt-2 text-lg font-semibold text-white">{proposalNumber ?? "Nova proposta"}</h2>
+      <h2 className="mt-2 text-lg font-semibold text-foreground">{proposalNumber ?? "Nova proposta"}</h2>
       <div className="mt-4 space-y-3 text-sm">
         <SummaryLine label="Versão" value={variantName || "Sem versão"} />
         <SummaryLine label="Itens" value={String(itemCount)} />
@@ -852,15 +852,15 @@ function ReadinessPanel({ validation }: { validation: ValidationGroups }) {
     <section className={cn("rounded-2xl border p-4", ready ? "border-emerald-400/25 bg-emerald-500/10" : "border-amber-400/25 bg-amber-500/10")}>
       <div className="flex items-center gap-2">
         {ready ? <ShieldCheck className="h-5 w-5 text-emerald-300" /> : <AlertCircle className="h-5 w-5 text-amber-300" />}
-        <h3 className="font-semibold text-white">{ready ? "Pronto para gerar PDF" : "Corrija antes de gerar"}</h3>
+        <h3 className="font-semibold text-foreground">{ready ? "Pronto para gerar PDF" : "Corrija antes de gerar"}</h3>
       </div>
       {!ready ? <p className="mt-2 text-sm text-amber-100">A proposta ainda não pode ser gerada.</p> : null}
       {!ready ? (
         <div className="mt-4 space-y-3">
           {groups.filter(([, issues]) => issues.length > 0).map(([label, issues]) => (
             <div key={label}>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">{label}</p>
-              <ul className="mt-2 space-y-1 text-sm text-slate-100">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">{label}</p>
+              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {issues.map((issue) => <li key={issue}>- {issue}</li>)}
               </ul>
             </div>
@@ -903,8 +903,8 @@ function ItemAlerts({ item, participation }: { item: ProposalItem; participation
 function Field({ label, value, onChange, wide = false, textarea = false, disabled = false, icon: Icon, placeholder }: { label: string; value: string; onChange: (value: string) => void; wide?: boolean; textarea?: boolean; disabled?: boolean; icon?: typeof Lock; placeholder?: string }) {
   return (
     <label className={cn("block", wide && "md:col-span-2")}>
-      <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-slate-400">{Icon ? <Icon className="h-3.5 w-3.5" /> : null}{label}</span>
-      {textarea ? <textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" /> : <input value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" />}
+      <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">{Icon ? <Icon className="h-3.5 w-3.5" /> : null}{label}</span>
+      {textarea ? <textarea value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} rows={3} className="w-full rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" /> : <input value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled} placeholder={placeholder} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground focus:border-blue-400/60 disabled:cursor-not-allowed disabled:opacity-70" />}
     </label>
   );
 }
@@ -913,14 +913,14 @@ function PncpStatusNotice({ workspace }: { workspace: Workspace }) {
   const hasPncpItems = workspace.sourceItems.some((item) => item.source === "pncp" || item.source === "portal");
   const modality = workspace.opportunity.publicBiddingType ?? workspace.opportunity.publicBiddingModality;
   return (
-    <div className="rounded-2xl border border-blue-400/20 bg-blue-500/10 px-4 py-3 text-sm leading-6 text-blue-50">
+    <div className="rounded-2xl border border-blue-300 bg-blue-100 px-4 py-3 text-sm leading-6 text-blue-900 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-50">
       {hasPncpItems
         ? "Itens e dados da licitação carregados automaticamente do PNCP. Revise os valores ofertados, marca e modelo antes de gerar a proposta."
         : "Não encontramos itens estruturados no PNCP para esta contratação. Você pode preencher manualmente ou tentar importar dos anexos."}
       {!workspace.opportunity.publicBiddingLabel ? (
-        <span className="block text-blue-100/80">Número público da licitação não identificado. O ID PNCP foi mantido como referência.</span>
+        <span className="block text-blue-800 dark:text-blue-100/80">Número público da licitação não identificado. O ID PNCP foi mantido como referência.</span>
       ) : null}
-      {modality ? <span className="block text-blue-100/80">Modalidade identificada: {modality}</span> : null}
+      {modality ? <span className="block text-blue-800 dark:text-blue-100/80">Modalidade identificada: {modality}</span> : null}
     </div>
   );
 }
@@ -928,8 +928,8 @@ function PncpStatusNotice({ workspace }: { workspace: Workspace }) {
 function TriStateField({ label, value, onChange }: { label: string; value: "sim" | "nao" | ""; onChange: (value: string) => void }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60">
+      <span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span>
+      <select value={value} onChange={(event) => onChange(event.target.value)} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none focus:border-blue-400/60">
         <option value="" className="bg-[#0B1220]">Não informado</option>
         <option value="sim" className="bg-[#0B1220]">Sim</option>
         <option value="nao" className="bg-[#0B1220]">Não</option>
@@ -939,7 +939,7 @@ function TriStateField({ label, value, onChange }: { label: string; value: "sim"
 }
 
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return <label className="block"><span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60" /></label>;
+  return <label className="block"><span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span><input type="number" min="0" step="0.01" value={value} onChange={(event) => onChange(Number(event.target.value))} className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none focus:border-blue-400/60" /></label>;
 }
 
 function MoneyField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
@@ -949,7 +949,7 @@ function MoneyField({ label, value, onChange }: { label: string; value: number; 
 
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-semibold text-slate-400">{label}</span>
+      <span className="mb-2 block text-xs font-semibold text-muted-foreground">{label}</span>
       <input
         type="text"
         inputMode="decimal"
@@ -967,18 +967,18 @@ function MoneyField({ label, value, onChange }: { label: string; value: number; 
           onChange(parseCurrencyInput(event.target.value));
         }}
         placeholder="0,00"
-        className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-white outline-none focus:border-blue-400/60"
+        className="h-10 w-full rounded-xl border border-white/10 bg-black/20 px-3 text-sm text-foreground outline-none focus:border-blue-400/60"
       />
     </label>
   );
 }
 
 function SummaryLine({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-3"><span className="text-slate-400">{label}</span><span className="text-right font-semibold text-white">{value}</span></div>;
+  return <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{label}</span><span className="text-right font-semibold text-foreground">{value}</span></div>;
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
-  return <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm"><span className="text-slate-400">{label}</span><span className="font-semibold text-white">{value}</span></div>;
+  return <div className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-sm"><span className="text-muted-foreground">{label}</span><span className="font-semibold text-foreground">{value}</span></div>;
 }
 
 function buildInitialItems(initialData: Workspace) {

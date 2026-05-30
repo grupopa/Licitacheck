@@ -45,7 +45,7 @@ interface AiLabJobResponse {
   jobId: string;
   status: "queued" | "active" | "completed" | "failed" | "delayed" | "waiting";
   progress?: { stage?: string; percent?: number; message?: string };
-  result?: any;
+  result?: Record<string, unknown>;
   error?: string;
   createdAt?: number;
 }
@@ -410,28 +410,32 @@ export async function getOrProvisionAiLabKey(input: {
   plan: string;
   currentKey: string | null;
 }): Promise<string | null> {
-  if (input.currentKey) return input.currentKey;
-
-  const serverToServerKey = resolveAiLabServerApiKey();
+  const serverToServerKey = AI_LAB_API_KEY.trim();
 
   if (serverToServerKey) {
     if (!hasLoggedProvisioningDisabledWarning) {
       aiLabLogger.warn(
-        "Provisionamento automático por usuário está desativado: /api/keys ainda não existe no AI LAB. Usando chave server-to-server.",
+        "Provisionamento automático por usuário está desativado: usando chave server-to-server em vez de chave salva no usuário.",
         {
           userId: input.userId,
-          keySource: AI_LAB_API_KEY ? "AI_LAB_API_KEY" : "AI_LAB_ADMIN_KEY",
+          keySource: "AI_LAB_API_KEY",
+          ignoredUserKey: Boolean(input.currentKey),
         }
       );
       hasLoggedProvisioningDisabledWarning = true;
     }
 
     // Futuro: reativar provisionamento por usuário quando o AI LAB expuser /api/keys.
+    // Por enquanto, chaves antigas salvas no usuário podem ter sido revogadas e
+    // causam "Erro ao validar API key" no AI Lab. A chave global é a fonte válida.
     return serverToServerKey;
   }
 
-  aiLabLogger.warn("Nenhuma chave server-to-server do AI LAB configurada.", {
+  if (input.currentKey) return input.currentKey;
+
+  aiLabLogger.warn("Nenhuma chave de análise do AI LAB configurada.", {
     userId: input.userId,
+    hasAdminKey: Boolean(AI_LAB_ADMIN_KEY),
   });
 
   return null;
@@ -513,6 +517,7 @@ function prepareAiLabDocumentUpload(input: {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
   const AdmZip = require("adm-zip") as new () => {
     addFile(name: string, data: Buffer): void;
     toBuffer(): Buffer;
@@ -592,10 +597,14 @@ export async function analyzeEditalWithAiLab(input: {
       return null;
     }
 
+    const uploadArrayBuffer = preparedUpload.buffer.buffer.slice(
+      preparedUpload.buffer.byteOffset,
+      preparedUpload.buffer.byteOffset + preparedUpload.buffer.byteLength
+    ) as ArrayBuffer;
     const formData = new FormData();
     formData.append(
       "edital",
-      new Blob([preparedUpload.buffer], { type: preparedUpload.mimeType }),
+      new Blob([uploadArrayBuffer], { type: preparedUpload.mimeType }),
       preparedUpload.filename
     );
     formData.append("documentManifest", JSON.stringify(preparedUpload.manifest));
@@ -831,6 +840,7 @@ export interface AiLabChatPayload {
   message: string;
   quickActionId?: string | null;
   analysisMode: "quick" | "deep";
+  apiKey?: string | null;
   context: {
     sourceApp: string;
     currentRoute: string;
@@ -860,7 +870,7 @@ export interface AiLabChatRawResponse {
  * Retorna null se o serviço estiver indisponível ou não configurado.
  */
 export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabChatRawResponse | null> {
-  const apiKey = resolveAiLabServerApiKey();
+  const apiKey = payload.apiKey?.trim() || resolveAiLabServerApiKey();
 
   if (!apiKey) {
     aiLabLogger.warn("Chave server-to-server do AI LAB não configurada — chat externo indisponível.", {
@@ -899,6 +909,14 @@ export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabCha
     }
 
     const data = (await response.json()) as AiLabChatRawResponse;
+    if (!data || typeof data.answer !== "string" || data.answer.trim().length === 0) {
+      aiLabLogger.warn("AI Lab chat retornou payload sem resposta utilizável.", {
+        userId: payload.userId,
+        provider: data?.provider,
+      });
+      return null;
+    }
+
     aiLabLogger.info("AI Lab chat respondido.", {
       userId: payload.userId,
       confidence: data.confidence,
@@ -909,6 +927,10 @@ export async function chatWithAiLab(payload: AiLabChatPayload): Promise<AiLabCha
     aiLabLogger.error("Erro ao chamar AI Lab para chat.", { userId: payload.userId, err });
     return null;
   }
+}
+
+function isPdfBuffer(buffer: Buffer) {
+  return buffer.length > 4 && buffer.subarray(0, 4).toString("utf8") === "%PDF";
 }
 
 // ---------------------------------------------------------------------------
@@ -1027,10 +1049,19 @@ export async function downloadAiLabEditalReportPdf(input: {
 
       if (response.ok) {
         const arrayBuffer = await response.arrayBuffer();
-        return {
-          filename,
-          content: Buffer.from(arrayBuffer),
-        };
+        const content = Buffer.from(arrayBuffer);
+        if (!isPdfBuffer(content)) {
+          aiLabLogger.warn("AI Lab GET de PDF por runId retornou conteúdo que não é PDF; tentando fallback por payload.", {
+            analysisId: input.analysisId,
+            analysisRunId: input.analysisRunId,
+            contentType: response.headers.get("content-type")
+          });
+        } else {
+          return {
+            filename,
+            content,
+          };
+        }
       }
 
       const body = await response.text().catch(() => "");
@@ -1100,9 +1131,18 @@ export async function downloadAiLabEditalReportPdf(input: {
     }
 
     const arrayBuffer = await response.arrayBuffer();
+    const content = Buffer.from(arrayBuffer);
+    if (!isPdfBuffer(content)) {
+      aiLabLogger.error("AI Lab POST de PDF por payload retornou conteúdo que não é PDF.", {
+        analysisId: input.analysisId,
+        contentType: response.headers.get("content-type")
+      });
+      return null;
+    }
+
     return {
       filename,
-      content: Buffer.from(arrayBuffer),
+      content,
     };
   } catch (err) {
     aiLabLogger.error("Erro ao baixar PDF de relatório do AI Lab.", {
@@ -1179,7 +1219,7 @@ export function adaptAiLabToReportInsight(
         "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
       aiLabAnalysisRunId: result.analysisRunId ?? null,
       aiLabPdfAvailable: result.pdfAvailable ?? false,
-      aiLabDocumentSelection: result.documentSelection,
+      aiLabDocumentSelection: result.documentSelection as unknown as Record<string, unknown> | undefined,
       aiLabProfessionalReport: result.professionalReport,
       aiLabRawResponse: result as Record<string, unknown>,
     };
@@ -1347,7 +1387,7 @@ export function adaptAiLabToReportInsight(
     },
     aiLabAnalysisRunId: result.analysisRunId ?? null,
     aiLabPdfAvailable: result.pdfAvailable ?? false,
-    aiLabDocumentSelection: result.documentSelection,
+    aiLabDocumentSelection: result.documentSelection as unknown as Record<string, unknown> | undefined,
     aiLabProfessionalReport: result.professionalReport,
     aiLabRawResponse: result as Record<string, unknown>,
   };
@@ -1375,10 +1415,39 @@ function buildNarrativeFromProfessionalReport(report: AiLabProfessionalReport | 
     return t && t !== "O edital não informa expressamente" && t !== "Não informado" && t !== "null" ? t : "";
   }
 
+  function labelize(key: string): string {
+    return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+
+  function valueToText(val: unknown): string {
+    const primitive = cleanVal(val);
+    if (primitive) return primitive;
+
+    if (Array.isArray(val)) {
+      return val
+        .map((item) => valueToText(item))
+        .filter(Boolean)
+        .join("; ");
+    }
+
+    if (val && typeof val === "object") {
+      return Object.entries(val as Record<string, unknown>)
+        .map(([k, v]) => {
+          const value = valueToText(v);
+          return value ? `${labelize(k)}: ${value}` : null;
+        })
+        .filter(Boolean)
+        .join(" | ");
+    }
+
+    return "";
+  }
+
+  let sectionCounter = 1;
   function addSection(title: string, body: string) {
     const bodyClean = body.trim();
     if (!bodyClean) return;
-    lines.push(title);
+    lines.push(`${sectionCounter++}. ${title}`);
     lines.push(bodyClean);
     lines.push("");
   }
@@ -1387,8 +1456,8 @@ function buildNarrativeFromProfessionalReport(report: AiLabProfessionalReport | 
     if (!obj || typeof obj !== "object" || Array.isArray(obj)) return "";
     return Object.entries(obj as Record<string, unknown>)
       .map(([k, v]) => {
-        const label = k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-        const value = cleanVal(v);
+        const label = labelize(k);
+        const value = valueToText(v);
         return value ? `${label}: ${value}` : null;
       })
       .filter(Boolean)
@@ -1399,7 +1468,7 @@ function buildNarrativeFromProfessionalReport(report: AiLabProfessionalReport | 
     if (!Array.isArray(arr) || arr.length === 0) return "";
     return arr
       .map((item) => {
-        const t = cleanVal(typeof item === "string" ? item : txt(item));
+        const t = valueToText(item);
         return t ? `- ${t}` : null;
       })
       .filter(Boolean)
@@ -1536,6 +1605,15 @@ export function adaptAiLabProfessionalReportToReportInsight(
     : null;
 
   const executiveSummary =
+    readNestedString(
+      report,
+      ["conclusao_executiva", "resumo"],
+      ["conclusao_executiva", "recomendacao"],
+      ["conclusaoExecutiva", "resumo"],
+      ["conclusaoExecutiva", "recomendacao"],
+      ["conclusao_final", "resumo"],
+      ["conclusao_final", "recomendacao"]
+    ) ??
     readRecordString(report, "conclusaoExecutiva", "conclusao_executiva", "resumo_executivo") ??
     readRecordString(report, "parecerFinal", "parecer_final", "recomendacao_final") ??
     "Análise profissional do AI Lab concluída para apoiar a decisão sobre participação.";
@@ -1546,7 +1624,10 @@ export function adaptAiLabProfessionalReportToReportInsight(
       ["decisaoFinal", "decisao"],
       ["decisao_final", "decisao"],
       ["recomendacaoFinal", "decisao"],
-      ["recomendacao_final", "decisao"]
+      ["recomendacao_final", "decisao"],
+      ["conclusao_final", "decisao"],
+      ["conclusao_final", "recomendacao"],
+      ["conclusao_executiva", "recomendacao"]
     ) ??
     readRecordString(report, "recomendacaoFinal", "recomendacao_final");
   const executiveStatus = inferExecutiveStatusFromTexts([
@@ -1605,20 +1686,33 @@ export function adaptAiLabProfessionalReportToReportInsight(
       favorPoints,
       attentionPoints,
       basicInfo: {
-        objeto: readRecordString(report, "objeto") ?? null,
-        orgao: readRecordString(report, "orgao") ?? null,
-        dataSessao: readRecordString(report, "dataSessao", "data_sessao") ?? null,
-        valorEstimado: readRecordString(report, "valorEstimado", "valor_estimado") ?? null,
+        objeto:
+          readNestedString(report, ["objeto_escopo_tecnico", "objeto"], ["dados_principais", "objeto"]) ??
+          readRecordString(report, "objeto") ??
+          null,
+        orgao:
+          readNestedString(report, ["dados_principais", "orgao"], ["cabecalho", "orgao"]) ??
+          readRecordString(report, "orgao") ??
+          null,
+        dataSessao:
+          readNestedString(report, ["dados_principais", "data_sessao"], ["dados_principais", "dataSessao"]) ??
+          readRecordString(report, "dataSessao", "data_sessao") ??
+          null,
+        valorEstimado:
+          readNestedString(report, ["dados_principais", "valor_estimado"], ["dados_principais", "valorEstimado"]) ??
+          readRecordString(report, "valorEstimado", "valor_estimado") ??
+          null,
       },
       sourceVersion: "v2",
     },
     aiLabAnalysisRunId: result.analysisRunId ?? null,
     aiLabPdfAvailable: result.pdfAvailable ?? false,
-    aiLabDocumentSelection: result.documentSelection,
+    aiLabDocumentSelection: result.documentSelection as unknown as Record<string, unknown> | undefined,
     aiLabProfessionalReport: reportRecord ?? undefined,
     aiLabRawResponse: result as Record<string, unknown>,
     extractedSignals: {
       objectSummary:
+        readNestedString(report, ["objeto_escopo_tecnico", "objeto"], ["dados_principais", "objeto"]) ??
         readRecordString(report, "objeto") ??
         readRecordString(report, "resumo_objeto") ??
         "Objeto não identificado pelo AI Lab.",
@@ -1798,6 +1892,24 @@ function readStringList(record: Record<string, unknown>, ...keys: string[]) {
         );
         if (summarized) {
           items.push(summarized);
+          continue;
+        }
+
+        const fallbackSummary = Object.entries(asRecord)
+          .map(([key, value]) => {
+            const cleaned =
+              typeof value === "string" || typeof value === "number" || typeof value === "boolean"
+                ? cleanAiLabText(String(value))
+                : null;
+
+            return cleaned ? `${key.replace(/_/g, " ")}: ${cleaned}` : null;
+          })
+          .filter((value): value is string => Boolean(value))
+          .slice(0, 6)
+          .join(" | ");
+
+        if (fallbackSummary) {
+          items.push(fallbackSummary);
         }
       }
     }
@@ -2165,7 +2277,7 @@ export interface AiLabCnpjData {
   uf: string;
   cep: string;
   capital_social: number;
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -2235,8 +2347,8 @@ export async function getAiLabUsageMetrics(input: {
 
 export interface AiLabDeepHealth {
   status: "ok" | "degraded";
-  services: Record<string, any>;
-  queues: Record<string, any>;
+  services: Record<string, unknown>;
+  queues: Record<string, unknown>;
   scheduler: Array<{ name: string; schedule: string; lastRun?: string }>;
   uptime: number;
 }
@@ -2284,6 +2396,10 @@ export interface AiLabPncpAnalysisResult {
 export async function analyzePncpDirectly(input: {
   apiKey: string;
   numeroControlePNCP: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+  sequencialArquivo?: number;
   analysisId?: string;
   /** Override the polling max-wait. Use a value < Railway HTTP timeout when called
    *  from a synchronous HTTP request handler. Default: AI_LAB_JOB_MAX_WAIT_MS. */
@@ -2297,7 +2413,13 @@ export async function analyzePncpDirectly(input: {
         "X-API-Key": input.apiKey,
       },
       signal: AbortSignal.timeout(60_000), // 60s para download + enqueue
-      body: JSON.stringify({ numeroControlePNCP: input.numeroControlePNCP }),
+      body: JSON.stringify({
+        numeroControlePNCP: input.numeroControlePNCP,
+        pncpId: input.pncpId,
+        ano: input.ano,
+        sequencialCompra: input.sequencialCompra,
+        sequencialArquivo: input.sequencialArquivo,
+      }),
     });
 
     if (!response.ok) {

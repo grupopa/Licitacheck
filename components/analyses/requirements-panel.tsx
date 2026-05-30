@@ -74,7 +74,7 @@ function RequirementCard({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
             <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
-            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-slate-700">
+            <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-muted-foreground">
               {REQUIREMENT_CATEGORY_LABELS[requirement.category]}
             </span>
             {requirement.manualEdited ? (
@@ -85,7 +85,7 @@ function RequirementCard({
           </div>
 
           <div>
-            <h3 className="text-lg font-semibold text-slate-950">{requirement.title}</h3>
+            <h3 className="text-lg font-semibold text-foreground">{requirement.title}</h3>
             <p className="mt-2 text-sm leading-7 text-muted-foreground">
               {requirement.description}
             </p>

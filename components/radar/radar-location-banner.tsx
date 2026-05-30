@@ -45,12 +45,12 @@ export function RadarLocationBanner({
   return (
     <div
       className={cn(
-        "flex items-center gap-2 rounded-2xl border border-blue-500/20 bg-blue-500/8 px-4 py-2.5",
+        "flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50/95 px-4 py-2.5 text-sky-950 shadow-sm shadow-sky-100/60 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-50 dark:shadow-none",
         className
       )}
     >
-      <MapPin className="h-4 w-4 shrink-0 text-blue-400" />
-      <span className="text-sm text-blue-200">
+      <MapPin className="h-4 w-4 shrink-0 text-sky-600 dark:text-blue-300" />
+      <span className="min-w-0 text-sm font-medium text-current">
         {hasBusinessLocation && !preferencesCity.trim() ? (
           <>
             Exibindo oportunidades proximas a cidade vinculada ao seu CNPJ
@@ -67,7 +67,7 @@ export function RadarLocationBanner({
         <button
           type="button"
           onClick={onClearLocation}
-          className="ml-auto shrink-0 rounded-full p-1 text-blue-400 transition hover:bg-blue-500/20 hover:text-blue-200"
+          className="ml-auto shrink-0 rounded-full p-1 text-sky-600 transition hover:bg-sky-100 hover:text-sky-900 dark:text-blue-300 dark:hover:bg-blue-500/20 dark:hover:text-blue-100"
           aria-label="Limpar localizacao"
         >
           <X className="h-3.5 w-3.5" />

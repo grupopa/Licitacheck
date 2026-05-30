@@ -35,7 +35,7 @@ export default async function AdminFinanceiroPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Receita e cobrança</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Financeiro</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Financeiro</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Indicadores de cobrança, aprovação e transações recentes.
         </p>

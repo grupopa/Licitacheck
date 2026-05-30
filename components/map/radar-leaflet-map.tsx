@@ -152,7 +152,7 @@ export function RadarLeafletMap({
             }}
           >
             <Tooltip direction="top" offset={[0, -10]} opacity={1}>
-              <span className="text-xs font-semibold text-slate-900">
+              <span className="text-xs font-semibold text-card-foreground">
                 Raio tatico de {tacticalRadius.radiusKm} km
               </span>
             </Tooltip>
@@ -168,7 +168,7 @@ export function RadarLeafletMap({
             }}
           >
             <Tooltip direction="top" offset={[0, -8]} opacity={1}>
-              <span className="text-xs font-semibold text-slate-900">Centro do raio</span>
+              <span className="text-xs font-semibold text-card-foreground">Centro do raio</span>
             </Tooltip>
           </CircleMarker>
         </>
@@ -209,21 +209,21 @@ export function RadarLeafletMap({
           >
             <Tooltip direction="top" offset={[0, -8]} sticky opacity={1}>
               <div className="max-w-[300px] space-y-1">
-                <p className="text-xs font-semibold text-slate-900">
+                <p className="text-xs font-semibold text-card-foreground">
                   {cityPoint.city}/{cityPoint.uf}
                 </p>
-                <p className="text-[11px] text-slate-700">
+                <p className="text-[11px] text-muted-foreground">
                   {cityPoint.count} licitacoes - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
                 </p>
                 {cityPoint.sampleAgency ? (
-                  <p className="text-[11px] text-slate-600 break-words">{cityPoint.sampleAgency}</p>
+                  <p className="text-[11px] text-muted-foreground break-words">{cityPoint.sampleAgency}</p>
                 ) : null}
                 {cityPoint.sampleObject ? (
-                  <p className="text-[11px] leading-4 text-slate-700 break-words">
+                  <p className="text-[11px] leading-4 text-muted-foreground break-words">
                     {truncateText(cityPoint.sampleObject, 120)}
                   </p>
                 ) : (
-                  <p className="text-[11px] text-slate-700 break-all">
+                  <p className="text-[11px] text-muted-foreground break-all">
                     Controle: {cityPoint.sampleControl}
                   </p>
                 )}

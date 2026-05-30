@@ -15,6 +15,7 @@ import {
   resolveOpportunityMarketFamily,
   shareOpportunityFamily
 } from "@/server/services/opportunity/opportunity-market-normalizer";
+import { parseNumeroControlePncp } from "@/server/services/radar/radar-utils";
 
 type PncpContractRecord = {
   numeroControlePNCP: string;
@@ -155,18 +156,19 @@ function calculateRange(values: number[]) {
   };
 }
 
-function buildFallbackContractUrl(contract: CandidateContract) {
-  return `https://pncp.gov.br/app/editais/${contract.orgaoEntidade.cnpj}/${contract.numeroControlePNCP.match(/-(\d+)-/)?.[1] ?? contract.modalidadeId}/${contract.numeroControlePNCP.match(/\/(\d+)$/)?.[1] ?? ""}`;
-}
-
 function buildContractAppUrl(contract: CandidateContract) {
-  const match = contract.numeroControlePNCP.match(/^(\d+)-1-(\d+)\/(\d{4})$/);
+  if (!contract.numeroControlePNCP) return "https://pncp.gov.br/app/editais";
+  const match = contract.numeroControlePNCP.match(/^(\d+)-(\d+)-(\d+)\/(\d{4})$/);
 
   if (!match) {
-    return buildFallbackContractUrl(contract);
+    const parsed = parseNumeroControlePncp(contract.numeroControlePNCP);
+    if (!parsed) {
+      return "https://pncp.gov.br/app/editais";
+    }
+    return `https://pncp.gov.br/app/editais/${parsed.cnpj}/${parsed.ano}/${parsed.sequencial}`;
   }
 
-  const [, cnpj, sequencialCompra, anoCompra] = match;
+  const [, cnpj, , sequencialCompra, anoCompra] = match;
 
   return `https://pncp.gov.br/app/editais/${cnpj}/${anoCompra}/${Number(sequencialCompra)}`;
 }
@@ -391,7 +393,7 @@ async function fetchRecentAtas() {
 }
 
 async function fetchContractItems(contract: CandidateContract) {
-  const match = contract.numeroControlePNCP.match(/^(\d+)-1-(\d+)\/(\d{4})$/);
+  const match = contract.numeroControlePNCP.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
 
   if (!match) {
     return [];
@@ -452,7 +454,7 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
     procurementObject: string;
     items: OpportunityItemInput[];
   }): Promise<PricingInsightResult[]> {
-    const preparedItems: PreparedInputItem[] = input.items.map((item) => ({
+    const preparedItems: PreparedInputItem[] = (input.items ?? []).map((item) => ({
       ...item,
       family: resolveOpportunityMarketFamily({
         title: item.title,
@@ -648,7 +650,8 @@ export class RealOpportunityIntelligenceProvider implements OpportunityIntellige
             }).format(reference.unitPriceCents / 100)}`
           : "preco unitario nao publicado";
 
-        return `${publishedDate} - ${sourceLabel} - ${homologationLabel} - ${truncate(reference.contract.orgaoEntidade.razaoSocial, 48)} - ${truncate(reference.item.descricao, 72)} - ${priceLabel}`;
+        const orgaoName = reference.contract.orgaoEntidade?.razaoSocial ?? "orgao nao informado";
+        return `${publishedDate} - ${sourceLabel} - ${homologationLabel} - ${truncate(orgaoName, 48)} - ${truncate(reference.item.descricao ?? "", 72)} - ${priceLabel}`;
       });
 
       const confidence = Math.min(

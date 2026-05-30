@@ -36,7 +36,7 @@ export default async function TermsOfUsePage() {
 
   if (managedPageHtml) {
     return (
-      <div className="min-h-screen bg-[#F7F4EE]">
+      <div className="min-h-screen bg-background">
         <SiteHeader isAuthenticated={Boolean(currentUser)} />
         <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />
@@ -143,7 +143,7 @@ export default async function TermsOfUsePage() {
         </p>
         <p>
           Dúvidas sobre estes termos podem ser enviadas para{" "}
-          <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .

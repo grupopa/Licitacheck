@@ -147,13 +147,13 @@ export function OpportunityBidAutomationStatus({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+      <section className="rounded-xl border border-border bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-[#94A3B8]">
               Automacao de lances
             </p>
-            <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">
+            <p className="mt-1 text-sm text-muted-foreground dark:text-[#94A3B8]">
               Execute uma rodada agora e acompanhe o status dos perfis automaticos.
             </p>
           </div>
@@ -195,7 +195,7 @@ export function OpportunityBidAutomationStatus({
         ) : null}
 
         {runResult ? (
-          <div className="mt-3 rounded-lg border border-[#D0D5DD] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475467] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]">
+          <div className="mt-3 rounded-lg border border-[#D0D5DD] bg-background px-3 py-2 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#94A3B8]">
             Processados: {runResult.processedProfiles} · Simulados: {runResult.simulatedProfiles} ·
             Ja simulados hoje: {runResult.skippedAlreadySimulated} · Bloqueio guardrail live:{" "}
             {runResult.skippedLiveGuardrails} · Falhas: {runResult.failedProfiles}
@@ -204,19 +204,19 @@ export function OpportunityBidAutomationStatus({
       </section>
 
       {summary.items.length > 0 ? (
-        <section className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+        <section className="rounded-xl border border-border bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-[#94A3B8]">
             Perfis monitorados
           </p>
           <div className="mt-3 space-y-2">
             {summary.items.map((item) => (
               <div
                 key={item.analysisId}
-                className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 dark:border-[#2B3A55] dark:bg-[#111C31]"
+                className="rounded-lg border border-border bg-background px-3 py-2 dark:border-[#2B3A55] dark:bg-[#111C31]"
               >
-                <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{item.caseName}</p>
+                <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">{item.caseName}</p>
                 <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">{item.agency}</p>
-                <p className="mt-1 text-xs text-[#475467] dark:text-[#94A3B8]">
+                <p className="mt-1 text-xs text-muted-foreground dark:text-[#94A3B8]">
                   Modo: {modeLabel(item.mode)} ·{" "}
                   {item.isEnabled ? "Ativo" : "Inativo"} · Ultima rodada:{" "}
                   {item.lastSimulatedAt ? formatDateTime(item.lastSimulatedAt) : "nunca"}
@@ -237,11 +237,11 @@ export function OpportunityBidAutomationStatus({
 
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 dark:border-[#2B3A55] dark:bg-[#111C31]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF] dark:text-[#94A3B8]">
+    <div className="rounded-lg border border-border bg-background px-3 py-2 dark:border-[#2B3A55] dark:bg-[#111C31]">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
         {label}
       </p>
-      <p className="mt-1 text-lg font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{value}</p>
+      <p className="mt-1 text-lg font-semibold text-foreground dark:text-[#E2E8F0]">{value}</p>
     </div>
   );
 }

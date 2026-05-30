@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 
 import "@/app/globals.css";
 import { AppShell } from "@/components/layout/app-shell";
+import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
 import { CookieConsentBanner } from "@/components/public/cookie-consent-banner";
 import { Toaster } from "@/components/ui/sonner";
@@ -46,6 +47,23 @@ export const metadata: Metadata = {
     title: APP_NAME,
     description: SITE_DESCRIPTION,
     images: [SITE_OG_IMAGE_PATH]
+  },
+  icons: {
+    icon: [
+      { url: "/icon.png", sizes: "512x512", type: "image/png" },
+      { url: "/icon.png", sizes: "192x192", type: "image/png" }
+    ],
+    apple: { url: "/apple-icon.png", sizes: "180x180", type: "image/png" }
+  },
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: APP_NAME,
+    statusBarStyle: "black-translucent"
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+    "apple-mobile-web-app-capable": "yes"
   }
 };
 
@@ -54,6 +72,10 @@ export const viewport: Viewport = {
   initialScale: 1,
   minimumScale: 1,
   viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#07111F" },
+    { media: "(prefers-color-scheme: light)", color: "#FFFFFF" }
+  ]
 };
 
 export default async function RootLayout({
@@ -64,10 +86,24 @@ export default async function RootLayout({
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang="pt-BR">
-      <body className={inter.variable}>
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+              gtag('config', 'G-BE8Q575TZ1');
+            `
+          }}
+        />
+      </head>
+      <body className={inter.variable} suppressHydrationWarning>
         <PostHogProvider nonce={nonce}>
           <AppShell>{children}</AppShell>
+          <ServiceWorkerRegister />
           <CookieConsentBanner />
           <Toaster richColors position="bottom-right" />
         </PostHogProvider>

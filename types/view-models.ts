@@ -105,6 +105,7 @@ export type GeneratedReportView = {
     nextSteps: string[];
     sectionAnalyses?: Array<{
       section: string;
+      status?: "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE";
       confidence: number;
       summary: string;
       evidence: string[];
@@ -148,7 +149,7 @@ export type EditalStructuredAnalysisView = {
 };
 
 export type FinalDecisionV2View = {
-  decision: "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
+  decision: "PARTICIPAR" | "PARTICIPAR_COM_ATENCAO" | "ANALISAR_MANUALMENTE" | "NAO_PRIORIZAR" | "NAO_PARTICIPAR";
   summary: string;
   favorPoints: string[];
   attentionPoints: string[];

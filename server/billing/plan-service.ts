@@ -21,7 +21,7 @@ const ACTIVE_SUBSCRIPTION_STATUSES: SubscriptionStatus[] = ["ACTIVE", "TRIALING"
 const FREE_TRIAL_PLAN_KEY: PlanKey = "FREE_TRIAL";
 const FREE_TRIAL_PERIOD_DAYS = 7;
 const DEFAULT_PAID_PERIOD_DAYS = 30;
-const PLAN_CATALOG_VERSION = "2026-04-29-essential-professional-enterprise";
+const PLAN_CATALOG_VERSION = "2026-05-28-pricing-7990-12990-enterprise-sob-consulta";
 const PLAN_CATALOG_VERSION_SETTING_KEY = "billing.planCatalogVersion";
 
 export type UserSubscriptionWithPlan = UserSubscription & {
@@ -108,6 +108,17 @@ export async function ensureBasePlansAndSettings() {
 }
 
 export async function listPlans() {
+  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+    return PLAN_CATALOG.map((plan, index) => ({
+      id: `fallback-${plan.key}`,
+      displayOrder: index,
+      isActive: true,
+      ...plan,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }));
+  }
+
   await ensureBasePlansAndSettings();
 
   return prisma.plan.findMany({
@@ -131,6 +142,10 @@ export async function getAllPlansForAdmin() {
 }
 
 export async function getSiteSettings() {
+  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+    return DEFAULT_SITE_SETTINGS as unknown as Record<string, SiteSetting["value"]>;
+  }
+
   await ensureBasePlansAndSettings();
 
   const settings = await prisma.siteSetting.findMany({

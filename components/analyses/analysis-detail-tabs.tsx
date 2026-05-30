@@ -20,7 +20,7 @@ import type { AnalysisDetailView } from "@/types/view-models";
 
 const AnalysisChatPanel = dynamic(
   () => import("@/components/analyses/analysis-chat-panel").then((mod) => mod.AnalysisChatPanel),
-  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-[#E5E7EB] bg-white" /> }
+  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-border bg-white" /> }
 );
 
 export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
@@ -104,8 +104,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </div>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Resumo do caso</h3>
+          <section className="rounded-lg border border-border bg-white p-4">
+            <h3 className="text-base font-semibold text-foreground">Resumo do caso</h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
               <InfoRow label="Caso" value={analysis.caseName} />
               <InfoRow label="Órgão" value={analysis.agency} />
@@ -146,8 +146,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           </section>
 
           <div className="space-y-4">
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades imediatas</h3>
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Prioridades imediatas</h3>
               <div className="mt-3 space-y-2">
                 <InfoRow label="Alertas em fontes publicas" value={String(publicAlerts)} />
                 <InfoRow label="Documentos com ressalva" value={String(extractionPending)} />
@@ -155,20 +155,20 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
               </div>
             </section>
 
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Ultimo relatorio</h3>
-              <p className="mt-2 text-sm leading-6 text-[#475467]">
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Ultimo relatorio</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {latestReport?.summary ?? "Ainda sem consolidação de relatório para este caso."}
               </p>
               {latestAiInsight ? (
-                <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
+                <div className="mt-3 rounded-md border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
                     Assistente
                   </p>
-                  <p className="mt-1 text-sm text-[#1D4ED8]">{latestAiInsight.executiveSummary}</p>
+                  <p className="mt-1 text-sm text-blue-600 dark:text-blue-400">{latestAiInsight.executiveSummary}</p>
                 </div>
               ) : null}
-              <Button asChild variant="outline" className="mt-3 w-full border-[#E5E7EB]">
+              <Button asChild variant="outline" className="mt-3 w-full border-border">
                 <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
                   Abrir relatorio
                   <FileText className="h-4 w-4" />
@@ -185,10 +185,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           description="Checklist automático do edital com consulta cadastral e evidências públicas no mesmo fluxo."
         />
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Dossie automatico do edital</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Dossie automatico do edital</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Checklist acionavel com prontidao, pendencias criticas e proximos passos.
             </p>
           </div>
@@ -196,8 +196,8 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </section>
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,0.8fr)]">
-          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">
+          <section className="rounded-lg border border-border bg-white p-4">
+            <h3 className="text-base font-semibold text-foreground">
               {isOpportunity ? "Perfil da empresa e fontes" : "Consulta cadastral e fontes"}
             </h3>
             <div className="mt-3 grid gap-2 md:grid-cols-2">
@@ -242,14 +242,14 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             </div>
           </section>
 
-          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Red flags</h3>
+          <section className="rounded-lg border border-border bg-white p-4">
+            <h3 className="text-base font-semibold text-foreground">Red flags</h3>
             {analysis.companyCheck?.redFlags.length ? (
               <div className="mt-3 space-y-2">
                 {analysis.companyCheck.redFlags.map((flag) => (
                   <div
                     key={flag}
-                    className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]"
+                    className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-amber-700 dark:text-amber-300"
                   >
                     {flag}
                   </div>
@@ -268,11 +268,11 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             {analysis.publicSourceChecks.map((source) => {
               const sourceConfig = getPublicSourceConfig(source.source);
               return (
-                <article key={source.id} className="rounded-lg border border-[#E5E7EB] bg-white p-4">
+                <article key={source.id} className="rounded-lg border border-border bg-white p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <p className="text-base font-semibold text-[#0B0F1A]">{source.source}</p>
-                      <p className="mt-1 text-sm text-[#475467]">{source.summary}</p>
+                      <p className="text-base font-semibold text-foreground">{source.source}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{source.summary}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <SourceModeBadge mode={sourceConfig.mode} />
@@ -285,7 +285,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                       {source.findings.map((finding) => (
                         <div
                           key={finding}
-                          className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                          className="rounded-md border border-border bg-background px-3 py-2 text-sm text-muted-foreground"
                         >
                           {finding}
                         </div>
@@ -293,12 +293,12 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     </div>
                   ) : null}
 
-                  <div className="mt-3 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+                  <div className="mt-3 rounded-md border border-border bg-background px-3 py-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                       Uso da fonte
                     </p>
-                    <p className="mt-1 text-sm text-[#475467]">{sourceConfig.queryHint}</p>
-                    <p className="mt-1 text-sm text-[#475467]">{sourceConfig.evidenceHint}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{sourceConfig.queryHint}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{sourceConfig.evidenceHint}</p>
                   </div>
 
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -317,7 +317,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
                     ))}
                   </div>
 
-                  <p className="mt-3 text-xs text-[#9CA3AF]">
+                  <p className="mt-3 text-xs text-muted-foreground">
                     Consultado em {formatDateTime(source.checkedAt)}
                   </p>
                 </article>
@@ -340,30 +340,30 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           <StatTile label="Revisão manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Documentos do caso</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Documentos do caso</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Upload, classificação e evidências usadas na auditoria.
             </p>
           </div>
           <DocumentsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos identificados</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Requisitos identificados</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Checklist estruturado para revisar exigências e aderência documental.
             </p>
           </div>
           <RequirementsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Matriz de conformidade</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Matriz de conformidade</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Comparação direta entre exigências e documentos do caso.
             </p>
           </div>
@@ -378,36 +378,36 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         />
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Leitura do relatorio</h3>
-            <p className="mt-2 text-sm leading-6 text-[#475467]">
+          <section className="rounded-lg border border-border bg-white p-4">
+            <h3 className="text-base font-semibold text-foreground">Leitura do relatorio</h3>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {latestReport?.summary ?? "Relatório ainda não consolidado para este caso."}
             </p>
             {latestAiInsight ? (
-              <div className="mt-3 rounded-md border border-[#DBEAFE] bg-[#EFF6FF] px-3 py-2">
+              <div className="mt-3 rounded-md border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
                   Assistente local
                 </p>
-                <p className="mt-1 text-sm text-[#1D4ED8]">{latestAiInsight.executiveSummary}</p>
+                <p className="mt-1 text-sm text-blue-600 dark:text-blue-400">{latestAiInsight.executiveSummary}</p>
                 <p className="mt-1 text-xs text-[#2563EB]">Modelo {latestAiInsight.model}</p>
               </div>
             ) : null}
           </section>
 
-          <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Prioridades de revisão</h3>
+          <section className="rounded-lg border border-border bg-white p-4">
+            <h3 className="text-base font-semibold text-foreground">Prioridades de revisão</h3>
             {priorityRequirements.length > 0 ? (
               <div className="mt-3 space-y-2">
                 {priorityRequirements.map((requirement) => (
                   <article
                     key={requirement.id}
-                    className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                    className="rounded-md border border-border bg-background p-3"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-semibold text-[#0B0F1A]">{requirement.title}</p>
+                      <p className="text-sm font-semibold text-foreground">{requirement.title}</p>
                       <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
                     </div>
-                    <p className="mt-2 text-sm text-[#475467]">
+                    <p className="mt-2 text-sm text-muted-foreground">
                       {requirement.requirementMatch?.explanation ??
                         "Aguardando nova comparação documental."}
                     </p>
@@ -425,17 +425,17 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           </section>
         </div>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Assistente</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Chat com contexto dos documentos enviados e resposta orientada para decisao.
             </p>
           </div>
           <AnalysisChatPanel analysisId={analysis.id} />
         </section>
 
-        <Button asChild variant="outline" className="border-[#E5E7EB]">
+        <Button asChild variant="outline" className="border-border">
           <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
             Abrir versão imprimível
             <FileText className="h-4 w-4" />
@@ -446,7 +446,7 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
           <DownloadAiLabReportButton
             analysisId={analysis.id}
             variant="outline"
-            className="border-[#E5E7EB]"
+            className="border-border"
           />
         ) : null}
       </TabsContent>
@@ -462,9 +462,9 @@ function TabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
-      <p className="text-lg font-semibold text-[#0B0F1A]">{title}</p>
-      <p className="mt-1 text-sm text-[#475467]">{description}</p>
+    <div className="rounded-lg border border-border bg-white px-4 py-3">
+      <p className="text-lg font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -477,9 +477,9 @@ function StatTile({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="rounded-lg border border-border bg-white px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -492,9 +492,9 @@ function InfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">{label}</p>
-      <p className="mt-1 text-sm text-[#0B0F1A]">{value}</p>
+    <div className="rounded-md border border-border bg-background px-3 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm text-foreground">{value}</p>
     </div>
   );
 }
@@ -507,16 +507,16 @@ function TextCard({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-[#475467]">{value}</p>
+    <div className="rounded-md border border-border bg-background px-3 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">{value}</p>
     </div>
   );
 }
 
 function EmptyPanel({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-background px-3 py-3 text-sm text-muted-foreground">
       {text}
     </div>
   );

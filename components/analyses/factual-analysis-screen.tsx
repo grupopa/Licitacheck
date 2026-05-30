@@ -47,7 +47,7 @@ type FieldAuditView = {
   selectedCandidate?: AuditCandidateView | null;
 };
 
-type DecisionLabel = "PARTICIPAR" | "ANALISAR" | "DESCARTAR";
+type DecisionLabel = "PARTICIPAR" | "PARTICIPAR_COM_ATENCAO" | "ANALISAR_MANUALMENTE" | "NAO_PRIORIZAR" | "NAO_PARTICIPAR" | "ANALISAR" | "DESCARTAR";
 
 const FIELD_LABELS: Record<string, string> = {
   organ: "órgão",
@@ -289,26 +289,26 @@ function trustExplanation(
 function decisionTone(decision: DecisionLabel) {
   if (decision === "PARTICIPAR") {
     return {
-      wrap: "border-emerald-400/25 bg-emerald-400/10",
-      text: "text-emerald-300",
-      pill: "bg-emerald-600 text-white",
+      wrap: "border-emerald-300/70 bg-emerald-50 dark:border-emerald-400/25 dark:bg-emerald-400/10",
+      text: "text-emerald-800 dark:text-emerald-300",
+      pill: "bg-emerald-600 text-foreground",
       icon: CheckCircle2
     };
   }
 
-  if (decision === "ANALISAR") {
+  if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR" || decision === "ANALISAR_MANUALMENTE") {
     return {
-      wrap: "border-amber-400/25 bg-amber-400/10",
-      text: "text-amber-200",
-      pill: "bg-amber-500 text-slate-950",
+      wrap: "border-amber-300/70 bg-amber-50/80 dark:border-amber-400/25 dark:bg-amber-400/10",
+      text: "text-amber-900 dark:text-amber-200",
+      pill: "bg-amber-500 text-foreground",
       icon: Info
     };
   }
 
   return {
-    wrap: "border-rose-400/25 bg-rose-400/10",
-    text: "text-rose-200",
-    pill: "bg-rose-600 text-white",
+    wrap: "border-rose-300/70 bg-rose-50 dark:border-rose-400/25 dark:bg-rose-400/10",
+    text: "text-rose-800 dark:text-rose-200",
+    pill: "bg-rose-600 text-foreground",
     icon: ShieldAlert
   };
 }
@@ -318,8 +318,12 @@ function decisionSummary(decision: DecisionLabel) {
     return "Vale a pena participar. O edital está bem alinhado com sua atuação.";
   }
 
-  if (decision === "ANALISAR") {
+  if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR") {
     return "Vale analisar com cautela. Há sinais para avaliar antes de decidir.";
+  }
+
+  if (decision === "ANALISAR_MANUALMENTE") {
+    return "Dados insuficientes para recomendação automatizada. Revisão manual necessária.";
   }
 
   return "Não priorizar sem uma conferência final dos pontos de atenção.";
@@ -345,7 +349,7 @@ function formatDecisionDisplay(input: {
     };
   }
 
-  if (input.decision === "ANALISAR" && input.hasParsedDocument) {
+  if ((input.decision === "ANALISAR" || input.decision === "ANALISAR_MANUALMENTE") && input.hasParsedDocument) {
     return {
       label: "ANALISAR COM CAUTELA",
       summary: !input.summary
@@ -354,7 +358,7 @@ function formatDecisionDisplay(input: {
     };
   }
 
-  if (input.decision === "DESCARTAR") {
+  if (input.decision === "NAO_PARTICIPAR" || input.decision === "DESCARTAR" || input.decision === "NAO_PRIORIZAR") {
     return {
       label: "NÃO PRIORIZAR",
       summary:
@@ -653,13 +657,13 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
   const hasBlocker = impeditivos.length > 0;
 
   return (
-    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
             Pontos de atenção — Habilitação
           </p>
-          <h2 className="mt-1 text-lg font-bold text-slate-50">
+          <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">
             {hasBlocker
               ? `${impeditivos.length} exigência${impeditivos.length > 1 ? "s" : ""} potencialmente impeditiva${impeditivos.length > 1 ? "s" : ""}`
               : `${atencoes.length} ponto${atencoes.length > 1 ? "s" : ""} de verificação`}
@@ -680,18 +684,18 @@ function DealBreakersPanel({ flags }: { flags: DealBreakerFlagView[] }) {
           return (
             <div
               key={flag.requirementId}
-              className="rounded-xl border border-white/5 bg-white/[0.03] p-4"
+              className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/5 dark:bg-white/[0.03]"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${style.badge}`}>
                   {style.icon} {style.label}
                 </span>
-                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-muted-foreground dark:bg-slate-800 dark:text-muted-foreground">
                   {categoryLabel}
                 </span>
               </div>
-              <p className="mt-2 text-sm font-semibold text-slate-200">{flag.title}</p>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">{flag.reason}</p>
+              <p className="mt-2 text-sm font-semibold text-card-foreground dark:text-muted-foreground">{flag.title}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground dark:text-muted-foreground">{flag.reason}</p>
             </div>
           );
         })}
@@ -719,16 +723,16 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
   const dimensions = (["objetoAderencia", "riscoHabilitacao", "viabilidadePrazo", "competitividade", "saudeContrato"] as const);
 
   return (
-    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
             Score Go/No-Go
           </p>
-          <h2 className="mt-2 text-lg font-bold text-slate-50">Avaliação multidimensional</h2>
+          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Avaliação multidimensional</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-3xl font-bold text-slate-50">{score.total}<span className="text-base font-normal text-slate-400">/100</span></span>
+          <span className="text-3xl font-bold text-foreground dark:text-muted-foreground">{score.total}<span className="text-base font-normal text-muted-foreground dark:text-muted-foreground">/100</span></span>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wide ${tierStyle.badge}`}>
             {score.tier === "alto" ? "Favorável" : score.tier === "medio" ? "Moderado" : "Desfavorável"}
           </span>
@@ -742,16 +746,16 @@ function GoNoGoScorePanel({ score }: { score: GoNoGoScoreView }) {
           return (
             <div key={key}>
               <div className="flex items-center justify-between text-sm">
-                <span className="font-medium text-slate-200">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
-                <span className="text-slate-400">{dim.score}/20</span>
+                <span className="font-medium text-foreground dark:text-muted-foreground">{GO_NO_GO_DIMENSION_LABELS[key]}</span>
+                <span className="text-muted-foreground dark:text-muted-foreground">{dim.score}/20</span>
               </div>
-              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1E2D45]">
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-[#1E2D45]">
                 <div
                   className={`h-full rounded-full ${GO_NO_GO_TIER_STYLE[dimTier].bar}`}
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <p className="mt-1 text-xs text-slate-400">{dim.reason}</p>
+              <p className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground">{dim.reason}</p>
             </div>
           );
         })}
@@ -812,21 +816,21 @@ export function FactualAnalysisScreen({
         <section className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-6 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500 text-foreground">
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div>
-                <div className="inline-flex rounded-full border border-amber-300/40 bg-amber-300/15 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-100">
+                <div className="inline-flex rounded-full border border-amber-300/60 bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-900 dark:border-amber-300/40 dark:bg-amber-300/15 dark:text-amber-100">
                   {isPreparingFromAttachments
                     ? "Documentos encontrados"
                     : "Edital principal não identificado"}
                 </div>
-                <h1 className="mt-3 text-2xl font-bold text-slate-50">
+                <h1 className="mt-3 text-2xl font-bold text-card-foreground dark:text-muted-foreground">
                   {isPreparingFromAttachments
                     ? "Preparando documentos oficiais."
                     : "Análise preliminar concluída."}
                 </h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-100/85">
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-amber-900/90 dark:text-amber-100/85">
                   {documentUnavailableMessage}
                 </p>
               </div>
@@ -835,13 +839,13 @@ export function FactualAnalysisScreen({
               analysisId={analysis.id}
               size="sm"
               variant="outline"
-              className="border-amber-300/50 text-amber-100 hover:bg-amber-300/10"
+              className="border-amber-300/70 text-amber-900 hover:bg-amber-100 dark:border-amber-300/50 dark:text-amber-100 dark:hover:bg-amber-300/10"
               idleLabel="Reprocessar documentos"
               pendingLabel="Reprocessando..."
             />
             <CorrectEditalUploadButton
               analysisId={analysis.id}
-              className="border-amber-300/50 text-amber-100 hover:bg-amber-300/10"
+              className="border-amber-300/70 text-amber-900 hover:bg-amber-100 dark:border-amber-300/50 dark:text-amber-100 dark:hover:bg-amber-300/10"
             />
           </div>
         </section>
@@ -855,7 +859,7 @@ export function FactualAnalysisScreen({
   const latestReport = analysis.generatedReports[0] ?? null;
   const aiInsight = latestReport?.aiInsight ?? null;
   const finalDecision = aiInsight?.finalDecision ?? opportunity?.finalDecision;
-  const decision = finalDecision?.decision ?? "ANALISAR";
+  const decision = finalDecision?.decision ?? "NAO_PARTICIPAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;
   const hasParsedDocument = Boolean(analysis.parsedDocument);
@@ -978,10 +982,10 @@ export function FactualAnalysisScreen({
                 <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${tone.pill}`}>
                   <Icon className="h-5 w-5" />
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-slate-200">
+                <span className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
                   {aiInsight ? "Parecer AI Lab" : validationStatusLabel}
                 </span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
+                <span className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
                   {validationSource}
                 </span>
               </div>
@@ -989,10 +993,10 @@ export function FactualAnalysisScreen({
               <p className={`mt-6 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>
                 {decisionDisplay.label}
               </p>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-slate-200 sm:text-lg">
+              <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground dark:text-muted-foreground sm:text-lg">
                 {limitText(decisionSummaryText, 560)}
               </p>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-400">
+              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
                 {validationCopy.description}
               </p>
             </div>
@@ -1003,14 +1007,14 @@ export function FactualAnalysisScreen({
                 idleLabel={aiInsight ? "Atualizar AI Lab" : "Gerar com AI Lab"}
                 pendingLabel="Analisando edital..."
                 variant="outline"
-                className="h-11 border-white/10 text-slate-100 hover:bg-white/10"
-                errorClassName="max-w-[260px] text-amber-200"
+                className="h-11 border-slate-300 text-muted-foreground hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
+                errorClassName="max-w-[260px]"
                 autoTrigger={shouldAutoTrigger}
               />
               <button
                 type="button"
                 onClick={scrollToFullReport}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-foreground transition hover:bg-emerald-300"
               >
                 <FileText className="h-4 w-4" />
                 Ver relatório completo
@@ -1019,7 +1023,7 @@ export function FactualAnalysisScreen({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
               >
                 <Printer className="h-4 w-4" />
                 Imprimir / PDF
@@ -1028,7 +1032,7 @@ export function FactualAnalysisScreen({
                 href={`/api/analyses/${analysis.id}/edital-download`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
               >
                 <Download className="h-4 w-4" />
                 Baixar edital
@@ -1038,7 +1042,7 @@ export function FactualAnalysisScreen({
                   href={accessLinks.pncpUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
                 >
                   <ExternalLink className="h-4 w-4" />
                   Página oficial
@@ -1096,12 +1100,12 @@ export function FactualAnalysisScreen({
         <section className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-5 shadow-sm">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-foreground">
                 <ShieldAlert className="h-5 w-5" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-rose-100">Ponto que pode travar a participação</h2>
-                <p className="mt-1 text-sm text-rose-200/80">
+                <h2 className="text-lg font-bold text-rose-800 dark:text-rose-100">Ponto que pode travar a participação</h2>
+                <p className="mt-1 text-sm text-rose-700/90 dark:text-rose-200/80">
                   Esses itens merecem conferência antes de comprometer proposta, preço ou equipe.
                 </p>
               </div>
@@ -1109,7 +1113,7 @@ export function FactualAnalysisScreen({
             <button
               type="button"
               onClick={scrollToFullReport}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-rose-300/30 px-4 text-sm font-semibold text-rose-100 transition hover:bg-rose-300/10"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-rose-300/60 px-4 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 dark:border-rose-300/30 dark:text-rose-100 dark:hover:bg-rose-300/10"
             >
               Ver detalhes
               <ArrowRight className="h-4 w-4" />
@@ -1117,7 +1121,7 @@ export function FactualAnalysisScreen({
           </div>
           <ul className="mt-4 grid gap-3 lg:grid-cols-3">
             {priorityBlockers.map((item) => (
-              <li key={item} className="rounded-xl border border-rose-400/25 bg-[#111C31] p-4 text-sm leading-6 text-rose-100">
+              <li key={item} className="rounded-xl border border-rose-300/40 bg-rose-50 p-4 text-sm leading-6 text-rose-900 dark:border-rose-400/25 dark:bg-[#111C31] dark:text-rose-100">
                 {item}
               </li>
             ))}
@@ -1134,16 +1138,16 @@ export function FactualAnalysisScreen({
       ) : null}
 
       <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+        <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
                 Dados essenciais
               </p>
-              <h2 className="mt-2 text-lg font-bold text-slate-50">O necessário para decidir agora</h2>
+              <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">O necessário para decidir agora</h2>
             </div>
             {latestReport?.generatedAt ? (
-              <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
+              <span className="rounded-full border border-[#CBD5E1] bg-background px-3 py-1 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
                 Atualizado em {formatOfficialSessionDateTime(latestReport.generatedAt)}
               </span>
             ) : null}
@@ -1167,12 +1171,12 @@ export function FactualAnalysisScreen({
           </div>
         </div>
 
-        <div className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+        <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
             Fontes oficiais
           </p>
-          <h2 className="mt-2 text-lg font-bold text-slate-50">Documentos e página da licitação</h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
+          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Documentos e página da licitação</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
             {validationCopy.title} {validationCopy.description}
           </p>
           <div className="mt-4 flex flex-col gap-2">
@@ -1180,7 +1184,7 @@ export function FactualAnalysisScreen({
               href={`/api/analyses/${analysis.id}/edital-download`}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-slate-950 transition hover:bg-emerald-300"
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-foreground transition hover:bg-emerald-300"
             >
               <Download className="h-4 w-4" />
               Baixar edital
@@ -1190,7 +1194,7 @@ export function FactualAnalysisScreen({
                 href={accessLinks.processUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-white/10 px-4 text-sm font-semibold text-slate-100 transition hover:bg-white/10"
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
               >
                 <ExternalLink className="h-4 w-4" />
                 Processo
@@ -1204,7 +1208,7 @@ export function FactualAnalysisScreen({
                     href={document.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#111C31] px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10"
+                    className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground dark:hover:bg-white/10"
                     title={document.fileName}
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1223,14 +1227,14 @@ export function FactualAnalysisScreen({
       </div>
 
       <section id="relatorio-completo" className="scroll-mt-24 space-y-6 pt-4">
-        <div className="border-b border-[#24324F] pb-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">
+        <div className="border-b border-border pb-4 dark:border-border">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
             Relatório consultivo completo
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-slate-50">
+          <h2 className="mt-2 text-2xl font-bold text-foreground dark:text-muted-foreground">
             Análise estruturada da licitação
           </h2>
-          <p className="mt-2 text-sm leading-6 text-slate-400">
+          <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
             Leitura estruturada da licitação com base nos documentos oficiais analisados pelo AI Lab.
           </p>
         </div>
@@ -1241,8 +1245,8 @@ export function FactualAnalysisScreen({
           <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[#FDE68A] bg-[#FFFBEB] p-8 text-center print:border-[#FDE68A] print:bg-white">
             <FileText className="h-10 w-10 text-[#D97706]/60" />
             <div>
-              <p className="text-sm font-semibold text-[#92400E]">Análise AI Lab incompleta</p>
-              <p className="mt-1 text-sm text-[#92400E]/80">
+              <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Análise AI Lab incompleta</p>
+              <p className="mt-1 text-sm text-amber-700 dark:text-amber-300/80">
                 O AI Lab processou o edital mas não retornou a narrativa completa. Clique em Atualizar AI Lab para tentar novamente.
               </p>
             </div>
@@ -1256,10 +1260,14 @@ export function FactualAnalysisScreen({
           </div>
         ) : null}
 
+        {aiInsight?.sectionAnalyses && aiInsight.sectionAnalyses.length > 0 && (
+          <TenSectionAnalysis sections={aiInsight.sectionAnalyses} />
+        )}
+
         {analysis.extractedRequirements && analysis.extractedRequirements.length > 0 ? (
-          <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Exigências de habilitação</h3>
-            <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Exigências de habilitação</h3>
+            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
               Requisitos extraídos dos documentos oficiais da licitação.
             </p>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -1269,13 +1277,13 @@ export function FactualAnalysisScreen({
                 );
                 if (categoryRequirements.length === 0) return null;
                 return (
-                  <div key={category} className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-400 print:text-[#64748B]">
+                  <div key={category} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
                       {REQUIREMENT_CATEGORY_LABELS[category] ?? category}
                     </p>
                     <ul className="mt-2 space-y-2">
                       {categoryRequirements.map((req) => (
-                        <li key={req.id} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                        <li key={req.id} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
                           <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
                           <span>{req.title}</span>
                         </li>
@@ -1288,25 +1296,25 @@ export function FactualAnalysisScreen({
           </section>
         ) : null}
 
-        <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-          <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Riscos identificados</h3>
-          <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+          <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Riscos identificados</h3>
+          <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
             Principais riscos documentais, técnicos, comerciais e operacionais da licitação.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {opportunity?.impugnationPoints && opportunity.impugnationPoints.length > 0 ? (
-              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
                 <p className="text-xs font-semibold uppercase tracking-wide text-rose-400 print:text-rose-600">
                   Pontos críticos
                 </p>
                 <ul className="mt-2 space-y-2">
                   {opportunity.impugnationPoints.map((point) => (
-                    <li key={point.title} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                    <li key={point.title} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
                       <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${point.severity === "critical" ? "bg-rose-400" : "bg-amber-400"}`} />
                       <div>
                         <span className="font-semibold">{point.title}</span>
                         {point.description ? (
-                          <p className="mt-0.5 text-xs text-slate-400 print:text-[#64748B]">{point.description}</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">{point.description}</p>
                         ) : null}
                       </div>
                     </li>
@@ -1314,20 +1322,20 @@ export function FactualAnalysisScreen({
                 </ul>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
-                <p className="text-sm text-slate-400 print:text-[#64748B]">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
+                <p className="text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
                   Nenhum risco estrutural identificado nos documentos analisados.
                 </p>
               </div>
             )}
             {priorityBlockers.length > 0 ? (
-              <div className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
                 <p className="text-xs font-semibold uppercase tracking-wide text-amber-400 print:text-amber-600">
                   Pontos de atenção
                 </p>
                 <ul className="mt-2 space-y-2">
                   {priorityBlockers.map((item) => (
-                    <li key={item} className="flex gap-2 text-sm leading-6 text-slate-300 print:text-[#1E293B]">
+                    <li key={item} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
                       <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
                       <span>{item}</span>
                     </li>
@@ -1339,30 +1347,30 @@ export function FactualAnalysisScreen({
         </section>
 
         {opportunity?.clarificationPoints && opportunity.clarificationPoints.length > 0 ? (
-          <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Dúvidas para o pregoeiro</h3>
-            <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Dúvidas para o pregoeiro</h3>
+            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
               Pontos que merecem esclarecimento antes da participação.
             </p>
             <div className="mt-4 space-y-3">
               {opportunity.clarificationPoints.map((point) => (
-                <div key={point.title} className="rounded-xl border border-[#24324F] bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
-                  <p className="text-sm font-semibold text-slate-200 print:text-[#0B0F1A]">{point.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-400 print:text-[#64748B]">{point.description}</p>
+                <div key={point.title} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
+                  <p className="text-sm font-semibold text-card-foreground dark:text-muted-foreground print:text-foreground">{point.title}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">{point.description}</p>
                 </div>
               ))}
             </div>
           </section>
         ) : null}
 
-        <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-          <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Checklist de ação</h3>
-          <p className="mt-1 text-sm text-slate-400 print:text-[#475467]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+          <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Checklist de ação</h3>
+          <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
             Conferência recomendada antes de preparar a proposta.
           </p>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             {ACTION_CHECKLIST.map((item) => (
-              <div key={item} className="flex items-center gap-2 rounded-lg border border-[#24324F] bg-[#111C31] px-3 py-2 text-sm text-slate-300 print:border-[#E2E8F0] print:bg-white print:text-[#1E293B]">
+              <div key={item} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-muted-foreground dark:border-border dark:bg-[#111C31] dark:text-muted-foreground print:border-[#E2E8F0] print:bg-white print:text-[#1E293B]">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
                 <span>{item}</span>
               </div>
@@ -1372,12 +1380,12 @@ export function FactualAnalysisScreen({
 
         <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-foreground">
               <CheckCircle2 className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="text-lg font-bold text-slate-50 print:text-[#0B0F1A]">Recomendação final</h3>
-              <p className="mt-1 text-sm text-slate-300 print:text-[#1E293B]">
+              <h3 className="text-lg font-bold text-emerald-900 dark:text-muted-foreground print:text-foreground">Recomendação final</h3>
+              <p className="mt-1 text-sm text-emerald-900/90 dark:text-muted-foreground print:text-[#1E293B]">
                 {decisionDisplay.label === "PARTICIPAR"
                   ? "O edital está alinhado com sua atuação. Siga para cotação e conferência documental."
                   : decisionDisplay.label === "DESCARTAR" || decisionDisplay.label === "NÃO PRIORIZAR"
@@ -1386,11 +1394,11 @@ export function FactualAnalysisScreen({
               </p>
             </div>
           </div>
-          <div className="mt-4 rounded-xl border border-white/10 bg-[#111C31] p-4 print:border-[#E2E8F0] print:bg-white">
-            <p className="text-sm font-semibold text-slate-200 print:text-[#0B0F1A]">
+          <div className="mt-4 rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 dark:border-white/10 dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
+            <p className="text-sm font-semibold text-emerald-900 dark:text-muted-foreground print:text-foreground">
               Decisão: {decisionDisplay.label}
             </p>
-            <p className="mt-2 text-sm leading-6 text-slate-400 print:text-[#475467]">
+            <p className="mt-2 text-sm leading-6 text-emerald-800 dark:text-muted-foreground print:text-muted-foreground">
               {decisionSummaryText}
             </p>
           </div>
@@ -1412,17 +1420,17 @@ function ExecutiveMetric({
   detail: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-[#0F172A]/80 p-4 shadow-sm">
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-[#0F172A]/80">
       <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10 text-slate-100">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-muted-foreground dark:bg-white/10 dark:text-muted-foreground">
           {icon}
         </div>
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">{label}</p>
-          <p className="mt-1 truncate text-base font-bold text-slate-50">{value}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-muted-foreground">{label}</p>
+          <p className="mt-1 truncate text-base font-bold text-foreground dark:text-muted-foreground">{value}</p>
         </div>
       </div>
-      <p className="mt-3 text-xs leading-5 text-slate-400">{detail}</p>
+      <p className="mt-3 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -1443,19 +1451,19 @@ function DecisionInsightPanel({
   const ListTag = ordered ? "ol" : "ul";
 
   return (
-    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
       <div className="flex items-center gap-3">
         {icon}
-        <h2 className="text-lg font-bold text-slate-50">{title}</h2>
+        <h2 className="text-lg font-bold text-foreground dark:text-muted-foreground">{title}</h2>
       </div>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm leading-6 text-slate-400">{empty}</p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">{empty}</p>
       ) : (
         <ListTag className="mt-4 space-y-3">
           {items.map((item, index) => (
-            <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-slate-300">
+            <li key={`${title}-${item}`} className="flex gap-3 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
               {ordered ? (
-                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/5 text-xs font-semibold text-slate-200">
+                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
                   {index + 1}
                 </span>
               ) : (
@@ -1482,17 +1490,17 @@ function DecisionSection({
   empty: string;
 }) {
   return (
-    <section className="rounded-2xl border border-[#24324F] bg-[#0F172A] p-6 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A]">
       <div className="flex items-center gap-3">
         {icon}
-        <h2 className="text-xl font-bold text-slate-50">{title}</h2>
+        <h2 className="text-xl font-bold text-foreground dark:text-muted-foreground">{title}</h2>
       </div>
       {items.length === 0 ? (
-        <p className="mt-4 text-sm leading-6 text-slate-400">{empty}</p>
+        <p className="mt-4 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">{empty}</p>
       ) : (
         <ul className="mt-5 space-y-3">
           {items.map((item) => (
-            <li key={item} className="flex gap-3 text-sm leading-6 text-slate-300">
+            <li key={item} className="flex gap-3 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
               <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
               <span>{item}</span>
             </li>
@@ -1515,10 +1523,85 @@ function BasicInfo({
   className?: string;
 }) {
   return (
-    <div className={`rounded-xl border border-[#24324F] bg-[#111C31] p-4 ${className ?? ""}`}>
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</p>
-      <p className="mt-1 text-sm font-semibold text-slate-50">{value}</p>
-      {note ? <p className="mt-1 text-xs leading-5 text-slate-400">{note}</p> : null}
+    <div className={`rounded-xl border border-slate-200 bg-white p-4 dark:border-border dark:bg-[#111C31] ${className ?? ""}`}>
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground dark:text-muted-foreground">{label}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground dark:text-muted-foreground">{value}</p>
+      {note ? <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{note}</p> : null}
     </div>
+  );
+}
+
+type SectionStatus = "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE";
+
+type SectionAnalysisItem = {
+  section: string;
+  status?: SectionStatus;
+  confidence: number;
+  summary: string;
+  evidence: string[];
+};
+
+function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
+  const statusLabel: Record<SectionStatus, { label: string; color: string }> = {
+    OK: { label: "OK", color: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-400/10 dark:text-emerald-300 dark:border-emerald-400/20" },
+    ATENCAO: { label: "Atenção", color: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-400/10 dark:text-amber-300 dark:border-amber-400/20" },
+    RISCO: { label: "Risco", color: "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-400/10 dark:text-rose-300 dark:border-rose-400/20" },
+    INSUFICIENTE: { label: "Insuficiente", color: "bg-slate-100 text-muted-foreground border-slate-200 dark:bg-slate-400/10 dark:text-muted-foreground dark:border-slate-400/20" },
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+      <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">
+        Análise por seções
+      </h3>
+      <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
+        Leitura estruturada em 10 seções com base nos documentos oficiais.
+      </p>
+      <div className="mt-4 grid gap-4">
+        {sections.map((item, index) => {
+          const st = item.status ? statusLabel[item.status] : statusLabel.INSUFICIENTE;
+          return (
+            <div
+              key={item.section}
+              className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 dark:border-border dark:bg-[#111C31]/50 print:border print:border-[#E2E8F0] print:bg-white"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-muted-foreground dark:bg-slate-700 dark:text-muted-foreground">
+                    {index + 1}
+                  </span>
+                  <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">
+                    {item.section}
+                  </h4>
+                </div>
+                <div className="flex items-center gap-2">
+                  {item.status && (
+                    <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${st.color}`}>
+                      {st.label}
+                    </span>
+                  )}
+                  <span className="text-xs text-muted-foreground">
+                    {Math.round(item.confidence * 100)}%
+                  </span>
+                </div>
+              </div>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
+                {item.summary}
+              </p>
+              {item.evidence.length > 0 && (
+                <ul className="mt-2 space-y-1">
+                  {item.evidence.map((evidence, j) => (
+                    <li key={j} className="flex gap-2 text-xs text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-slate-400" />
+                      {evidence}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

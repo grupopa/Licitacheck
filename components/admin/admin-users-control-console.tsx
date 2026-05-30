@@ -25,6 +25,7 @@ type ManagedUserRow = {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
   role: UserRole;
   createdAt: string;
   companyName: string | null;
@@ -46,6 +47,15 @@ type UsersSummary = {
 
 const PAGE_SIZE = 20;
 
+function toWhatsAppNumber(phone: string | null) {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  if (!digits) return null;
+
+  // Default to Brazil country code when user stored only local number.
+  return digits.startsWith("55") ? digits : `55${digits}`;
+}
+
 function statusLabel(status: SubscriptionStatus) {
   if (status === "ACTIVE") return "Ativa";
   if (status === "TRIALING") return "Trial";
@@ -58,7 +68,7 @@ function statusClass(status: SubscriptionStatus) {
   if (status === "ACTIVE") return `${base} border-emerald-300/70 bg-emerald-50 text-emerald-700`;
   if (status === "TRIALING") return `${base} border-sky-300/70 bg-sky-50 text-sky-700`;
   if (status === "PAST_DUE") return `${base} border-amber-300/70 bg-amber-50 text-amber-700`;
-  return `${base} border-slate-300/70 bg-slate-50 text-slate-700`;
+  return `${base} border-slate-300/70 bg-slate-50 text-muted-foreground`;
 }
 
 export function AdminUsersControlConsole({
@@ -98,6 +108,7 @@ export function AdminUsersControlConsole({
       return (
         user.name.toLowerCase().includes(normalized) ||
         user.email.toLowerCase().includes(normalized) ||
+        (user.phone ?? "").toLowerCase().includes(normalized) ||
         (user.companyName ?? "").toLowerCase().includes(normalized) ||
         (user.companyCnpj ?? "").includes(normalized)
       );
@@ -304,6 +315,7 @@ export function AdminUsersControlConsole({
               currentRows.map((user) => {
                 const isCurrentUser = user.id === currentAdminId;
                 const rowLoading = actionLoading?.endsWith(`:${user.id}`) || actionLoading === `ACCESS:${user.id}`;
+                const whatsappNumber = toWhatsAppNumber(user.phone);
 
                 return (
                   <TableRow key={user.id}>
@@ -319,12 +331,13 @@ export function AdminUsersControlConsole({
                       />
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm font-semibold text-slate-900">{user.name}</p>
+                      <p className="text-sm font-semibold text-card-foreground">{user.name}</p>
                       <p className="text-xs text-muted-foreground">{user.email}</p>
+                      <p className="text-xs text-muted-foreground">{user.phone ?? "Sem telefone"}</p>
                       <p className="text-xs text-muted-foreground">Criado em {formatDateTime(user.createdAt)}</p>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-slate-900">{user.companyName ?? "-"}</p>
+                      <p className="text-sm text-card-foreground">{user.companyName ?? "-"}</p>
                       <p className="text-xs text-muted-foreground">{formatCompanyIdentifier(user.companyCnpj)}</p>
                     </TableCell>
                     <TableCell>
@@ -356,13 +369,13 @@ export function AdminUsersControlConsole({
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm text-slate-900">{user.analysesCount} análises</p>
+                      <p className="text-sm text-card-foreground">{user.analysesCount} análises</p>
                       <p className="text-xs text-muted-foreground">{user.activeSessions} sessão(ões)</p>
                       <p className="text-xs text-muted-foreground">{user.lastSessionAt ? formatDateTime(user.lastSessionAt) : "Sem login"}</p>
                     </TableCell>
                     <TableCell>
                       <div className="space-y-1">
-                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">Sem assinatura</span>}
+                        {user.plan ? <span className={statusClass(user.plan.status)}>{statusLabel(user.plan.status)}</span> : <span className="inline-flex rounded-full border border-slate-300/70 bg-slate-50 px-2 py-0.5 text-[11px] text-muted-foreground">Sem assinatura</span>}
                         <p className={user.isBlocked ? "text-xs font-semibold text-rose-600" : "text-xs font-semibold text-emerald-600"}>
                           {user.isBlocked ? "Bloqueado" : "Ativo"}
                         </p>
@@ -370,6 +383,17 @@ export function AdminUsersControlConsole({
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
+                        {whatsappNumber ? (
+                          <Button size="sm" variant="outline" asChild>
+                            <a
+                              href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Olá, ${user.name}! Aqui é do time LicitaCheck. Passando para saber se ficou alguma dúvida e se podemos te ajudar em algo.`)}`}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              WhatsApp
+                            </a>
+                          </Button>
+                        ) : null}
                         <Button size="sm" variant="outline" disabled={Boolean(rowLoading)} onClick={() => runLifecycle(user.id, user.isBlocked ? "UNBLOCK" : "BLOCK")}>
                           {user.isBlocked ? "Desbloquear" : "Bloquear"}
                         </Button>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const finalDecisionV2Schema = z.object({
-  decision: z.enum(["PARTICIPAR", "ANALISAR", "DESCARTAR"]),
+  decision: z.enum(["PARTICIPAR", "PARTICIPAR_COM_ATENCAO", "ANALISAR_MANUALMENTE", "NAO_PRIORIZAR", "NAO_PARTICIPAR"]),
   summary: z.string().min(1),
   favorPoints: z.array(z.string()),
   attentionPoints: z.array(z.string()),
@@ -26,6 +26,8 @@ type OpportunityDecisionAssessment = {
   strategyActions?: unknown;
   clarificationPoints?: unknown;
   impugnationPoints?: unknown;
+  dealBreakerFlags?: unknown;
+  goNoGoScore?: unknown;
   procurementObject?: string | null;
   estimatedTotalValueCents?: number | null;
 };
@@ -56,6 +58,41 @@ function readFindingTitles(value: unknown) {
     .filter(Boolean);
 }
 
+function readDealBreakerReasons(value: unknown) {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value
+    .map((item) => {
+      if (!item || typeof item !== "object") {
+        return null;
+      }
+
+      const record = item as Record<string, unknown>;
+      const risk = String(record.risk ?? "").toUpperCase();
+
+      if (risk !== "IMPEDITIVO") {
+        return null;
+      }
+
+      const title = typeof record.title === "string" ? record.title.trim() : "";
+      const reason = typeof record.reason === "string" ? record.reason.trim() : "";
+
+      return reason || title || "Existe exigência potencialmente impeditiva na habilitação.";
+    })
+    .filter((item): item is string => Boolean(item));
+}
+
+function readGoNoGoTier(value: unknown) {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const tier = (value as Record<string, unknown>).tier;
+  return typeof tier === "string" ? tier.toLowerCase() : null;
+}
+
 function isInternalDecisionMarker(value: string) {
   const normalized = value.trim().toLowerCase();
   return normalized.startsWith("analysis_stage:") || normalized.startsWith("source:");
@@ -82,10 +119,14 @@ export function executiveStatusToFinalDecision(
   }
 
   if (status === "ENTRAR_COM_CAUTELA") {
-    return "ANALISAR";
+    return "PARTICIPAR_COM_ATENCAO";
   }
 
-  return "DESCARTAR";
+  if (status === "NAO_PRIORIZAR") {
+    return "NAO_PRIORIZAR";
+  }
+
+  return "NAO_PARTICIPAR";
 }
 
 export function buildCanonicalFinalDecisionFromAssessment(
@@ -98,19 +139,35 @@ export function buildCanonicalFinalDecisionFromAssessment(
     additionalAttentionPoints?: Array<string | null | undefined>;
   }
 ): FinalDecisionV2 {
-  const decision = assessment
+  const baseDecision = assessment
     ? executiveStatusToFinalDecision(assessment.executiveStatus)
-    : "ANALISAR";
+    : "NAO_PARTICIPAR";
+  const dealBreakerReasons = readDealBreakerReasons(assessment?.dealBreakerFlags);
+  const goNoGoTier = readGoNoGoTier(assessment?.goNoGoScore);
+  const decision =
+    dealBreakerReasons.length > 0
+      ? "NAO_PARTICIPAR"
+      : goNoGoTier === "baixo" && baseDecision === "PARTICIPAR"
+        ? "NAO_PRIORIZAR"
+        : baseDecision;
+
+  const summaryByDecision: Record<string, string> = {
+    PARTICIPAR: "Edital recomendado para participação, mantendo conferência dos pontos de atenção antes da proposta.",
+    PARTICIPAR_COM_ATENCAO: "Edital com restrições que exigem validação antes de avançar. Recomenda-se conferir riscos e documentação.",
+    ANALISAR_MANUALMENTE: "Dados insuficientes para recomendação automatizada. Revisão manual necessária antes da decisão.",
+    NAO_PRIORIZAR: "Edital não priorizado pelas restrições e pelo balanço comercial atual.",
+    NAO_PARTICIPAR: "Edital não recomendado para participação nas condições atuais."
+  };
+  const forcedSummary =
+    dealBreakerReasons.length > 0
+      ? "Não participar sem resolver a exigência impeditiva identificada na habilitação."
+      : goNoGoTier === "baixo" && baseDecision === "PARTICIPAR"
+        ? "Não priorizar: o score Go/No-Go está desfavorável apesar de sinais comerciais positivos."
+        : null;
 
   return {
     decision,
-    summary:
-      assessment?.commercialRecommendation ??
-      (decision === "PARTICIPAR"
-        ? "Edital recomendado para participação com base na leitura comercial atual."
-        : decision === "ANALISAR"
-          ? "Vale analisar antes de decidir. Confira os pontos pendentes no edital."
-          : "Edital não recomendado para participação nas condições atuais."),
+    summary: forcedSummary ?? assessment?.commercialRecommendation ?? summaryByDecision[decision],
     favorPoints: uniqueDecisionItems(
       [
         assessment?.competitionSummary,
@@ -122,6 +179,8 @@ export function buildCanonicalFinalDecisionFromAssessment(
     ),
     attentionPoints: uniqueDecisionItems(
       [
+        ...dealBreakerReasons,
+        goNoGoTier === "baixo" ? "Score Go/No-Go desfavorável para avanço automático." : null,
         ...(input?.additionalAttentionPoints ?? []),
         ...readStringItems(assessment?.requiredDocumentHighlights),
         ...readFindingTitles(assessment?.clarificationPoints),

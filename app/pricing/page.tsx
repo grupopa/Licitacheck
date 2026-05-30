@@ -67,10 +67,10 @@ export default async function PricingPage() {
       <main className="mx-auto max-w-[1240px] space-y-8 px-4 pb-12 pt-8 sm:px-6 lg:px-8">
         <section className="hero-panel px-5 py-7 sm:px-7 sm:py-8">
           <p className="panel-label">Preços</p>
-          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-slate-950 sm:text-5xl">
+          <h1 className="mt-3 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
             Planos do LicitaCheck
           </h1>
-          <p className="mt-4 max-w-3xl text-lg leading-8 text-slate-600">
+          <p className="mt-4 max-w-3xl text-lg leading-8 text-muted-foreground">
             Comece no teste grátis de 7 dias, valide valor real na sua rotina e depois escolha o
             plano ideal para o seu momento operacional.
           </p>
@@ -79,11 +79,11 @@ export default async function PricingPage() {
         <section className="grid gap-4 lg:grid-cols-3">
           {planGuides.map((guide) => (
             <article key={guide.title} className="surface-strong rounded-[24px] p-5">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                 {guide.title}
               </p>
-              <p className="mt-3 text-base font-semibold text-slate-900">{guide.profile}</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">{guide.outcome}</p>
+              <p className="mt-3 text-base font-semibold text-card-foreground">{guide.profile}</p>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{guide.outcome}</p>
             </article>
           ))}
         </section>
@@ -104,7 +104,7 @@ export default async function PricingPage() {
           currentPlanKey={currentUser?.subscription.plan.key ?? null}
         />
 
-        <div className="surface-strong rounded-[28px] p-6 text-sm leading-7 text-slate-600">
+        <div className="surface-strong rounded-[28px] p-6 text-sm leading-7 text-muted-foreground">
           {pricingFootnote}
         </div>
       </main>

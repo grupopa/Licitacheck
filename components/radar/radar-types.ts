@@ -225,7 +225,7 @@ export type RadarSortOption =
   | "lowest_value"
   | "agency_az";
 
-export type RadarViewMode = "grid" | "list";
+export type RadarViewMode = "grid" | "list" | "timeline";
 export type RadarResultScope = "all" | "saved" | "rejected";
 export type RadarQuickPreset =
   | "all"
@@ -272,7 +272,7 @@ export type ImportExperienceStage = "importing" | "success" | "error";
 
 export const RADAR_DEFAULT_DAYS_BACK = 7;
 export const RADAR_SEARCH_CACHE_TTL_MS = 1000 * 60 * 5;
-export const RADAR_SEARCH_PAGE_SIZE = 48;
+export const RADAR_SEARCH_PAGE_SIZE = 60;
 
 export const FAVORITES_STORAGE_KEY = "licitacheck-radar-favorites";
 export const REJECTED_STORAGE_KEY = "licitacheck-radar-rejected";

@@ -218,6 +218,12 @@ function buildAiFailureMessage(error: unknown, provider: RuntimeAiProvider) {
 }
 
 const decisionEnumSchema = z.enum(["PARTICIPAR", "ANALISAR", "DESCARTAR"]);
+
+function normalizeAiDecisionToV2(decision: z.infer<typeof decisionEnumSchema>): "PARTICIPAR" | "PARTICIPAR_COM_ATENCAO" | "ANALISAR_MANUALMENTE" | "NAO_PRIORIZAR" | "NAO_PARTICIPAR" {
+  if (decision === "PARTICIPAR") return "PARTICIPAR";
+  if (decision === "ANALISAR") return "ANALISAR_MANUALMENTE";
+  return "NAO_PARTICIPAR";
+}
 const impactEnumSchema = z.enum(["low", "medium", "high"]);
 const opportunityLevelEnumSchema = z.enum(["high", "medium", "low"]);
 
@@ -494,8 +500,10 @@ function mapOpportunityLevelLabel(level: z.infer<typeof opportunityLevelEnumSche
   return "baixo";
 }
 
+type ClassifyScoreDecision = z.infer<typeof decisionEnumSchema> | "PARTICIPAR_COM_ATENCAO" | "ANALISAR_MANUALMENTE" | "NAO_PRIORIZAR" | "NAO_PARTICIPAR";
+
 function classifyScore(input: {
-  decision: z.infer<typeof decisionEnumSchema>;
+  decision: ClassifyScoreDecision;
   opportunity: {
     margin: z.infer<typeof opportunityLevelEnumSchema>;
     competition: z.infer<typeof opportunityLevelEnumSchema>;
@@ -504,9 +512,13 @@ function classifyScore(input: {
   highImpactFactors: number;
   criticalRisks: number;
 }) {
-  const baseByDecision: Record<z.infer<typeof decisionEnumSchema>, number> = {
+  const baseByDecision: Record<string, number> = {
     PARTICIPAR: 82,
+    PARTICIPAR_COM_ATENCAO: 68,
+    ANALISAR_MANUALMENTE: 55,
     ANALISAR: 55,
+    NAO_PRIORIZAR: 38,
+    NAO_PARTICIPAR: 28,
     DESCARTAR: 28
   };
 
@@ -1279,12 +1291,13 @@ function buildDecisionPrompt(input: {
     "Precision is more important than completeness.",
     "All user-facing fields MUST be in Brazilian Portuguese (pt-BR). English output is invalid.",
     "Do not invent legal grounds.",
-    "If uncertain or extraction is incomplete, choose ANALISAR, not DESCARTAR.",
-    "Choose DESCARTAR only with explicit strong evidence: object outside the company segment, blocking technical/documentary requirement, incompatible value, impossible deadline, or poor probability backed by enough evidence.",
+    "The final business answer must be binary: PARTICIPAR or DESCARTAR. Do not leave the user with ANALISAR as the final decision.",
+    "Use PARTICIPAR when the opportunity is viable but requires caution; put the caution in critical_risks and next steps.",
+    "Use DESCARTAR when the evidence is insufficient for a responsible bid, the object is outside the company segment, there is a blocking requirement, incompatible value, impossible deadline, or poor probability.",
     "",
     "Return valid JSON only with this exact shape:",
     "{",
-    '  "decision": "PARTICIPAR | ANALISAR | DESCARTAR",',
+    '  "decision": "PARTICIPAR | DESCARTAR",',
     '  "main_reason": "string, max 300 chars",',
     '  "key_factors": [',
     '    {',
@@ -1308,7 +1321,7 @@ function buildDecisionPrompt(input: {
       ? `- The decision field MUST be exactly "${canonicalFinalDecision.decision}". Do not override, downgrade, upgrade, reinterpret, or contradict the canonical final decision.`
       : "- If missing canonical decision, use conservative deterministic-style reasoning.",
     "- Never use generic phrases. Every item must cite a concrete edital datum, risk, deadline, requirement or missing field from Decision context JSON.",
-    "- Missing fields, low confidence, or partial conflict must produce ANALISAR with a critical risk, never automatic DESCARTAR.",
+    "- Missing fields, low confidence, or partial conflict must produce DESCARTAR with a critical risk explaining what must be resolved before reconsidering.",
     "- Do not treat proposal start as session date. Use session date first; if absent, use proposal end only as a deadline fallback.",
     "- key_factors max 5.",
     "- No repeated points.",
@@ -1639,7 +1652,7 @@ export async function generateAiReportInsight(input: {
   }
 
   const activeAiProvider = await getRuntimeAiProvider();
-  const providerCandidates: RuntimeAiProvider[] = [activeAiProvider, "openai"];
+  const providerCandidates: RuntimeAiProvider[] = ["deepseek", activeAiProvider, "openai"];
   const providerOrder = providerCandidates
     .filter((provider, index, list) => list.indexOf(provider) === index)
     .filter((provider) => isRuntimeAiProviderRunnable(provider));
@@ -1648,7 +1661,7 @@ export async function generateAiReportInsight(input: {
     if (input.throwOnFailure) {
       throw new AppError({
         message:
-          "Nenhum provedor de IA disponivel. Configure OPENAI_API_KEY para usar OpenRouter/OpenAI-compatible.",
+          "Nenhum provedor de IA disponivel. Configure DEEPSEEK_API_KEY ou OPENAI_API_KEY.",
         code: "AI_REPORT_UNAVAILABLE",
         statusCode: 503,
         exposeMessage: true
@@ -1729,11 +1742,13 @@ export async function generateAiReportInsight(input: {
         }
 
         const canonicalFinalDecision = readCanonicalFinalDecision(input.snapshot);
+        const aiPayload = normalizeDecisionPayload(generated.data, extractedSignals);
+        const aiDecision = aiPayload.decision;
         const normalizedPayload = {
-          ...normalizeDecisionPayload(generated.data, extractedSignals),
+          ...aiPayload,
           ...(canonicalFinalDecision ? { decision: canonicalFinalDecision.decision } : {})
         };
-        const quality = validateDecisionPayload(normalizedPayload);
+        const quality = validateDecisionPayload(aiPayload);
 
         if (!quality.valid) {
           reportAiLogger.warn("AI decision payload failed quality validation.", {
@@ -1755,12 +1770,12 @@ export async function generateAiReportInsight(input: {
           continue;
         }
 
-        const decisionSuggested = mapDecisionLabel(normalizedPayload.decision);
-        const highImpactFactors = normalizedPayload.key_factors.filter(
+        const decisionSuggested = mapDecisionLabel(aiDecision);
+        const highImpactFactors = aiPayload.key_factors.filter(
           (factor) => factor.impact === "high"
         ).length;
         const scoreMeta = classifyScore({
-          decision: normalizedPayload.decision,
+          decision: aiDecision,
           opportunity: normalizedPayload.opportunity,
           highImpactFactors,
           criticalRisks: normalizedPayload.critical_risks.length
@@ -1804,7 +1819,7 @@ export async function generateAiReportInsight(input: {
         );
         const finalDecision: FinalDecisionV2 =
           canonicalFinalDecision ?? {
-            decision: normalizedPayload.decision,
+            decision: normalizeAiDecisionToV2(aiDecision),
             summary: normalizedPayload.final_summary,
             favorPoints,
             attentionPoints: dedupeByMeaning([...criticalAlerts, ...pointsOfAttention], 8, 220),

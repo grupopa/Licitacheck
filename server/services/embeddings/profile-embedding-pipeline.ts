@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { embeddingToSql, generateEmbedding } from "./embedding-service";
@@ -38,10 +39,6 @@ function buildProfileEmbeddingText(profile: ProfileEmbeddingInput): string {
   return parts.join(". ").trim();
 }
 
-/**
- * Generates and persists a vector embedding for the user's business profile.
- * Runs asynchronously — safe to call fire-and-forget: never throws.
- */
 export async function generateProfileEmbedding(userId: string): Promise<void> {
   try {
     const profile = await prisma.userBusinessProfile.findUnique({
@@ -72,13 +69,11 @@ export async function generateProfileEmbedding(userId: string): Promise<void> {
 
     const vectorLiteral = embeddingToSql(embedding);
 
-    await prisma.$executeRawUnsafe(
-      `UPDATE "UserBusinessProfile"
-       SET "profileEmbedding" = $1::vector,
+    await prisma.$executeRaw(
+      Prisma.sql`UPDATE "UserBusinessProfile"
+       SET "profileEmbedding" = ${vectorLiteral}::vector,
            "profileEmbeddingUpdatedAt" = NOW()
-       WHERE "userId" = $2`,
-      vectorLiteral,
-      userId
+       WHERE "userId" = ${userId}`
     );
 
     pipelineLogger.info("Profile embedding generated.", { userId });
@@ -87,16 +82,6 @@ export async function generateProfileEmbedding(userId: string): Promise<void> {
   }
 }
 
-/**
- * Computes cosine similarity between the user's profile embedding and a batch
- * of radar opportunity embeddings.
- *
- * Returns a map of { numeroControlePncp -> score (0–100) } for opportunities
- * that have an embedding. Items without embeddings are omitted from the result.
- *
- * Returns an empty object when pgvector is unavailable or the profile has no
- * embedding yet. Never throws.
- */
 export async function computeProfileVectorFitScores(
   userId: string,
   numerosControlePncp: string[]
@@ -106,19 +91,17 @@ export async function computeProfileVectorFitScores(
   }
 
   try {
-    const rows = await prisma.$queryRawUnsafe<
+    const rows = await prisma.$queryRaw<
       Array<{ numeroControlePncp: string; similarity: number }>
     >(
-      `SELECT roi."numeroControlePncp",
+      Prisma.sql`SELECT roi."numeroControlePncp",
               1 - (roi."embedding" <=> ubp."profileEmbedding") AS similarity
        FROM "RadarOpportunityIndex" roi
        CROSS JOIN "UserBusinessProfile" ubp
-       WHERE ubp."userId" = $1
-         AND roi."numeroControlePncp" = ANY($2)
+       WHERE ubp."userId" = ${userId}
+         AND roi."numeroControlePncp" = ANY(${numerosControlePncp})
          AND roi."embedding" IS NOT NULL
-         AND ubp."profileEmbedding" IS NOT NULL`,
-      userId,
-      numerosControlePncp
+         AND ubp."profileEmbedding" IS NOT NULL`
     );
 
     if (rows.length === 0) {
@@ -127,7 +110,6 @@ export async function computeProfileVectorFitScores(
 
     const result: Record<string, number> = {};
     for (const row of rows) {
-      // cosine similarity is in [-1, 1] — clamp and scale to 0–100
       const clamped = Math.max(0, Math.min(1, Number(row.similarity)));
       result[row.numeroControlePncp] = Math.round(clamped * 100);
     }

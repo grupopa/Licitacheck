@@ -29,8 +29,10 @@ export type SendEmailResult = {
 };
 
 function resolveInsideEmailRoot(...segments: string[]) {
-  const emailRoot = path.resolve(process.cwd(), serverEnv.emailFileRoot);
-  const candidate = path.resolve(emailRoot, ...segments);
+  const emailRoot = path.normalize(
+    path.join(/*turbopackIgnore: true*/ process.cwd(), serverEnv.emailFileRoot)
+  );
+  const candidate = path.normalize(path.join(emailRoot, ...segments));
 
   if (candidate !== emailRoot && !candidate.startsWith(`${emailRoot}${path.sep}`)) {
     throw new AppError({

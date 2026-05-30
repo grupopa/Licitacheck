@@ -80,10 +80,10 @@ describe("canonical final decision", () => {
     expect(decision.attentionPoints).not.toContain("analysis_stage:failed_enrichment");
   });
 
-  it("uses ANALISAR instead of AI or implicit DESCARTAR when no assessment exists", () => {
+  it("uses NAO_PARTICIPAR instead of leaving an implicit analysis limbo when no assessment exists", () => {
     const decision = buildCanonicalFinalDecisionFromAssessment(null);
 
-    expect(decision.decision).toBe("ANALISAR");
+    expect(decision.decision).toBe("NAO_PARTICIPAR");
   });
 
   it("keeps the OpportunityAssessment decision in report snapshots during partial document enrichment", () => {
@@ -102,6 +102,6 @@ describe("canonical final decision", () => {
       })
     );
 
-    expect(snapshot.opportunity?.finalDecision?.decision).toBe("ANALISAR");
+    expect(snapshot.opportunity?.finalDecision?.decision).toBe("NAO_PARTICIPAR");
   });
 });

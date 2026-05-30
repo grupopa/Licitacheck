@@ -1,3 +1,0 @@
-System.InvalidOperationException: The node must be of type 'JsonArray'.
-   at System.Text.Json.Nodes.JsonNode.AsArray()
-   at Licitacheck_Robot.Form1.CoreWebView2_WebMessageReceived(Object sender, CoreWebView2WebMessageReceivedEventArgs e) in D:\buscacnpj\Licitacheck_Robot\Form1.cs:line 768

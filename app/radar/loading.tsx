@@ -11,7 +11,7 @@ export default function RadarLoading() {
       </div>
       <div className="grid gap-4 lg:grid-cols-3">
         {Array.from({ length: 9 }).map((_, index) => (
-          <div key={index} className="h-44 animate-pulse rounded-2xl border border-white/10 bg-[#111827]" />
+          <div key={index} className="h-44 animate-pulse rounded-2xl border border-white/10 bg-card" />
         ))}
       </div>
     </div>

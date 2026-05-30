@@ -108,6 +108,22 @@ function digitsOnly(value: string | undefined) {
   return digits.length > 0 ? digits : undefined;
 }
 
+function normalizeAsaasPhone(value: string | undefined) {
+  const digits = digitsOnly(value);
+  if (!digits) {
+    return undefined;
+  }
+
+  const withoutCountryCode =
+    digits.startsWith("55") && (digits.length === 12 || digits.length === 13)
+      ? digits.slice(2)
+      : digits;
+
+  return withoutCountryCode.length === 10 || withoutCountryCode.length === 11
+    ? withoutCountryCode
+    : undefined;
+}
+
 function centsToDecimal(cents: number) {
   return Number((cents / 100).toFixed(2));
 }
@@ -156,6 +172,22 @@ function readAsaasError(payload: Record<string, unknown>) {
       asTrimmedString(payload.message) ??
       asTrimmedString(payload.error_description)
   };
+}
+
+function isAsaasInvalidPhoneError(error: unknown) {
+  if (!(error instanceof AppError) || error.code !== "ASAAS_API_ERROR" || !isRecord(error.details)) {
+    return false;
+  }
+
+  const errorCode = asTrimmedString(error.details.errorCode)?.toLowerCase();
+  const rawMessage = asTrimmedString(error.details.rawMessage)?.toLowerCase() ?? "";
+
+  return (
+    errorCode === "invalid_phone" ||
+    errorCode === "invalid_mobilephone" ||
+    rawMessage.includes("telefone informado") ||
+    rawMessage.includes("celular informado")
+  );
 }
 
 async function fetchAsaasJson<TResponse>(input: {
@@ -307,15 +339,20 @@ async function findPreviousAsaasCustomerId(userId: string) {
 }
 
 async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
-  const customerPhone = digitsOnly(input.customer.phone);
+  const customerPhone = normalizeAsaasPhone(input.customer.phone);
   const customerCpfCnpj = digitsOnly(input.customer.cpfCnpj);
-  const body = {
+  const baseBody: Record<string, unknown> = {
     name: input.customer.name,
     email: input.customer.email,
-    cpfCnpj: customerCpfCnpj,
-    phone: customerPhone,
-    mobilePhone: customerPhone
+    cpfCnpj: customerCpfCnpj
   };
+  const bodyWithPhone: Record<string, unknown> = customerPhone
+    ? {
+      ...baseBody,
+      phone: customerPhone,
+      mobilePhone: customerPhone
+    }
+    : baseBody;
   const context = {
     provider: "asaas" as const,
     asaasEnv: serverEnv.ASAAS_ENV,
@@ -330,9 +367,24 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
     const updated = await fetchAsaasJson<AsaasCustomerResponse>({
       path: `/customers/${encodeURIComponent(previousCustomerId)}`,
       method: "PUT",
-      body,
+      body: bodyWithPhone,
       context
-    }).catch(() => null);
+    }).catch(async (error) => {
+      if (!customerPhone || !isAsaasInvalidPhoneError(error)) {
+        return null;
+      }
+
+      asaasLogger.warn("Retrying Asaas customer update without phone.", context);
+      return fetchAsaasJson<AsaasCustomerResponse>({
+        path: `/customers/${encodeURIComponent(previousCustomerId)}`,
+        method: "PUT",
+        body: baseBody,
+        context: {
+          ...context,
+          customerHasPhone: false
+        }
+      }).catch(() => null);
+    });
 
     if (updated?.id) {
       return updated.id;
@@ -342,8 +394,23 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
   const created = await fetchAsaasJson<AsaasCustomerResponse>({
     path: "/customers",
     method: "POST",
-    body,
+    body: bodyWithPhone,
     context
+  }).catch(async (error) => {
+    if (!customerPhone || !isAsaasInvalidPhoneError(error)) {
+      throw error;
+    }
+
+    asaasLogger.warn("Retrying Asaas customer creation without phone.", context);
+    return fetchAsaasJson<AsaasCustomerResponse>({
+      path: "/customers",
+      method: "POST",
+      body: baseBody,
+      context: {
+        ...context,
+        customerHasPhone: false
+      }
+    });
   });
 
   if (!created.id) {
@@ -359,7 +426,9 @@ async function createOrUpdateAsaasCustomer(input: CreateCheckoutInput) {
 }
 
 function canAttachCustomerToCheckout(input: CreateCheckoutInput) {
-  return Boolean(digitsOnly(input.customer.phone));
+  // Current checkout flow does not collect address fields required by Asaas
+  // for attached customer checkouts in production.
+  return false;
 }
 
 function extractCheckoutUrl(payload: AsaasCheckoutResponse) {
@@ -750,7 +819,10 @@ export class AsaasBillingProvider implements BillingProvider {
     });
 
     try {
-      const asaasCustomerId = await createOrUpdateAsaasCustomer(input);
+      const shouldAttachCustomer = canAttachCustomerToCheckout(input);
+      const asaasCustomerId = shouldAttachCustomer
+        ? await createOrUpdateAsaasCustomer(input)
+        : null;
       const chargeConfig = getCheckoutChargeConfig({
         billingCycle,
         paymentMethod,
@@ -760,7 +832,6 @@ export class AsaasBillingProvider implements BillingProvider {
         billingCycle === "annual" && paymentMethod === "credit_card"
           ? getAnnualInstallmentLimit(input.planKey)
           : null;
-      const shouldAttachCustomer = canAttachCustomerToCheckout(input);
       if (!shouldAttachCustomer) {
         asaasLogger.warn("Asaas checkout will collect missing customer phone.", {
           provider: "asaas",
@@ -830,7 +901,7 @@ export class AsaasBillingProvider implements BillingProvider {
           customerHasName: Boolean(input.customer.name.trim()),
           customerHasEmail: Boolean(input.customer.email.trim()),
           customerHasCpfCnpj: Boolean(digitsOnly(input.customer.cpfCnpj)),
-          customerHasPhone: Boolean(digitsOnly(input.customer.phone))
+          customerHasPhone: Boolean(normalizeAsaasPhone(input.customer.phone))
         }
       });
       const asaasCheckoutId = asTrimmedString(asaasCheckout.id);

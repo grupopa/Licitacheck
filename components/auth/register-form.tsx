@@ -94,10 +94,10 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           LicitaCheck
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">
           Criar sua conta no LicitaCheck
         </h2>
-        <p className="text-sm leading-6 text-slate-600">
+        <p className="text-sm leading-6 text-muted-foreground">
           Comece a organizar oportunidades, análises e documentos de licitação com mais controle.
         </p>
       </div>
@@ -107,7 +107,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
           <>
             <SocialAuthButtons mode="register" enabledProviders={enabledOAuthProviders} />
 
-            <p className="text-center text-xs leading-5 text-slate-500">
+            <p className="text-center text-xs leading-5 text-muted-foreground">
               Ao continuar com uma conta social, você concorda com os{" "}
               <Link href={"/termos-de-uso" as Route} className="font-semibold text-primary">
                 Termos de Uso
@@ -127,7 +127,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
                 <span className="w-full border-t border-slate-200" />
               </div>
               <div className="relative flex justify-center">
-                <span className="bg-white px-3 text-xs font-medium text-slate-500">
+                <span className="bg-white px-3 text-xs font-medium text-muted-foreground">
                   ou cadastre-se com e-mail
                 </span>
               </div>
@@ -198,7 +198,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
           </Field>
 
           <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-            <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
+            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
                 className="mt-1 h-4 w-4 rounded border border-slate-300"
@@ -217,7 +217,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
               <p className="text-sm text-red-700">{form.formState.errors.acceptTerms.message}</p>
             ) : null}
 
-            <label className="flex items-start gap-3 text-sm leading-6 text-slate-700">
+            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
               <input
                 type="checkbox"
                 className="mt-1 h-4 w-4 rounded border border-slate-300"
@@ -265,7 +265,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             )}
           </Button>
 
-          <p className="text-center text-sm text-slate-600">
+          <p className="text-center text-sm text-muted-foreground">
             Já possui acesso?{" "}
             <Link href="/login" className="font-semibold text-primary">
               Entrar
@@ -299,7 +299,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <Label className="text-sm font-medium text-slate-800">{label}</Label>
+      <Label className="text-sm font-medium text-foreground">{label}</Label>
       {children}
       {error ? <p className="text-sm text-red-700">{error}</p> : null}
     </div>

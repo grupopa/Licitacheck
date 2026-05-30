@@ -173,7 +173,7 @@ export function AdminSubscriptionsManager({
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Cliente</th>
               <th className="px-4 py-3">Plano</th>
               <th className="px-4 py-3">Status</th>
@@ -190,9 +190,9 @@ export function AdminSubscriptionsManager({
               </tr>
             ) : (
               filteredRows.map((row) => (
-                <tr key={row.id} className="border-t border-[#EEF2F7]">
+                <tr key={row.id} className="border-t border-border">
                   <td className="px-4 py-3">
-                    <p className="text-sm font-semibold text-slate-900">{row.user.name}</p>
+                    <p className="text-sm font-semibold text-card-foreground">{row.user.name}</p>
                     <p className="text-xs text-muted-foreground">{row.user.email}</p>
                   </td>
                   <td className="px-4 py-3">

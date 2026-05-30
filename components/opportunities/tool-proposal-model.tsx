@@ -80,6 +80,46 @@ type ProposalDraft = {
 type StoredDrafts = Record<string, ProposalDraft>;
 
 const STORAGE_KEY = "licitacheck:proposal-editor:v1";
+const PROPOSAL_TOUR_STORAGE_KEY = "licitacheck:proposal-editor:tour:v1";
+
+type ProposalTourStep = {
+  id: string;
+  title: string;
+  description: string;
+};
+
+const PROPOSAL_TOUR_STEPS: ProposalTourStep[] = [
+  {
+    id: "mode",
+    title: "Escolha o tipo de proposta",
+    description:
+      "Use Livre para começar do zero ou Vinculada para puxar dados de uma licitação analisada."
+  },
+  {
+    id: "general-data",
+    title: "Preencha os dados do processo",
+    description:
+      "Aqui ficam edital, processo, órgão, objeto e condições comerciais da proposta."
+  },
+  {
+    id: "items",
+    title: "Monte os itens e preços",
+    description:
+      "Adicione itens, ajuste quantidade, valor unitário e descrição. O total é calculado automaticamente."
+  },
+  {
+    id: "preview",
+    title: "Revise a prévia final",
+    description:
+      "Confira o texto consolidado antes de salvar e exportar para envio ao cliente/órgão."
+  },
+  {
+    id: "actions",
+    title: "Salvar e exportar",
+    description:
+      "Salve o rascunho para continuar depois e baixe em TXT para uso imediato."
+  }
+];
 
 const defaultDeclarations = [
   "Declaramos que nos precos propostos estao inclusos todos os custos, tributos, encargos, despesas diretas e indiretas necessarias ao fornecimento.",
@@ -94,6 +134,8 @@ export function ToolProposalModel({
 }) {
   const initialAnalysisId = opportunities[0]?.analysisId ?? "";
   const [analysisId, setAnalysisId] = useState(initialAnalysisId);
+  const [mode, setMode] = useState<"bound" | "free">(opportunities.length > 0 ? "bound" : "free");
+  const [importingOpportunity, setImportingOpportunity] = useState(false);
   const selected = useMemo(
     () => opportunities.find((item) => item.analysisId === analysisId) ?? null,
     [analysisId, opportunities]
@@ -103,10 +145,21 @@ export function ToolProposalModel({
   );
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
+  const [tourHighlightRect, setTourHighlightRect] = useState<{
+    top: number;
+    left: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const initialSelectionRef = useRef({
     analysisId: initialAnalysisId,
     opportunities
   });
+
+  const activeTourStep = PROPOSAL_TOUR_STEPS[tourStepIndex] ?? null;
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -127,6 +180,53 @@ export function ToolProposalModel({
     return () => window.clearTimeout(timeoutId);
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+
+    const alreadyViewed = window.localStorage.getItem(PROPOSAL_TOUR_STORAGE_KEY) === "done";
+    if (!alreadyViewed) {
+      setTourOpen(true);
+      setTourStepIndex(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!tourOpen || !activeTourStep) {
+      setTourHighlightRect(null);
+      return;
+    }
+
+    const updateRect = () => {
+      const element = document.querySelector<HTMLElement>(
+        `[data-proposal-tour="${activeTourStep.id}"]`
+      );
+
+      if (!element) {
+        setTourHighlightRect(null);
+        return;
+      }
+
+      const rect = element.getBoundingClientRect();
+      setTourHighlightRect({
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        height: rect.height
+      });
+    };
+
+    updateRect();
+    window.addEventListener("resize", updateRect);
+    window.addEventListener("scroll", updateRect, true);
+
+    return () => {
+      window.removeEventListener("resize", updateRect);
+      window.removeEventListener("scroll", updateRect, true);
+    };
+  }, [tourOpen, activeTourStep]);
+
   const totals = useMemo(() => calculateTotals(draft), [draft]);
   const preview = useMemo(
     () =>
@@ -143,6 +243,28 @@ export function ToolProposalModel({
   function feedback(tone: "success" | "error", text: string) {
     setMessageTone(tone);
     setMessage(text);
+  }
+
+  function completeTour() {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(PROPOSAL_TOUR_STORAGE_KEY, "done");
+    }
+    setTourOpen(false);
+    setTourStepIndex(0);
+  }
+
+  function restartTour() {
+    setTourOpen(true);
+    setTourStepIndex(0);
+  }
+
+  function goToNextTourStep() {
+    if (tourStepIndex >= PROPOSAL_TOUR_STEPS.length - 1) {
+      completeTour();
+      return;
+    }
+
+    setTourStepIndex((current) => current + 1);
   }
 
   function updateDraft<K extends keyof ProposalDraft>(key: K, value: ProposalDraft[K]) {
@@ -205,20 +327,17 @@ export function ToolProposalModel({
   }
 
   function saveDraft() {
-    if (!selected) {
-      feedback("error", "Selecione uma licitação para salvar a proposta.");
-      return;
-    }
+    const storageKey = mode === "bound" && selected ? selected.analysisId : "free";
 
     const nextDraft = {
       ...draft,
       updatedAt: new Date().toISOString()
     };
     const stored = readStoredDrafts();
-    stored[selected.analysisId] = nextDraft;
+    stored[storageKey] = nextDraft;
     writeStoredDrafts(stored);
     setDraft(nextDraft);
-    feedback("success", "Proposta salva nesta licitação.");
+    feedback("success", "Proposta salva.");
   }
 
   function resetFromOpportunity() {
@@ -244,19 +363,26 @@ export function ToolProposalModel({
     }
   }
 
+  function importOpportunityData(opportunity: ProposalOpportunityOption) {
+    setDraft(buildDefaultDraft(opportunity));
+    setImportingOpportunity(false);
+    feedback("success", "Dados da licitação importados.");
+  }
+
   function downloadTextFile() {
-    if (!preview || !selected) {
+    if (!preview) {
       feedback("error", "Não há proposta para baixar.");
       return;
     }
 
+    const nameBase = selected?.caseName || draft.proposalNumber || "proposta";
     const blob = new Blob([preview], {
       type: "text/plain;charset=utf-8"
     });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${toFileSlug(draft.proposalNumber || selected.caseName)}.txt`;
+    anchor.download = `${toFileSlug(draft.proposalNumber || selected?.caseName || "proposta")}.txt`;
     document.body.append(anchor);
     anchor.click();
     anchor.remove();
@@ -264,18 +390,95 @@ export function ToolProposalModel({
     feedback("success", "Arquivo de proposta gerado.");
   }
 
-  if (opportunities.length === 0) {
-    return (
-      <div className="surface-strong px-6 py-6">
-        <p className="panel-label">Editor de propostas</p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Nenhuma licitacao disponivel para montar proposta.
-        </p>
-        <Button asChild className="mt-4">
-          <Link href="/opportunities/new">Nova licitacao</Link>
-        </Button>
-      </div>
-    );
+  function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.match('image.*')) {
+      feedback("error", "Por favor, selecione uma imagem PNG ou JPEG.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const result = e.target?.result as string;
+      setLogoUrl(result);
+      updateDraft("companyLogo", result);
+      feedback("success", "Logo adicionado com sucesso.");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  async function generatePdf() {
+    if (!preview) {
+      feedback("error", "Não há proposta para gerar PDF.");
+      return;
+    }
+
+    try {
+      const response = await fetch('/api/proposals/generate-pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          proposalNumber: draft.proposalNumber || `PROP-${Date.now()}`,
+          companyName: draft.companyName,
+          companyCnpj: draft.companyCnpj,
+          companyAddress: draft.companyAddress,
+          contactName: draft.contactName,
+          contactRole: draft.contactRole,
+          contactEmail: draft.contactEmail,
+          contactPhone: draft.contactPhone,
+          recipient: draft.recipient,
+          editalNumber: draft.editalNumber,
+          processNumber: draft.processNumber,
+          modality: draft.modality,
+          object: draft.object,
+          validityDays: draft.validityDays,
+          deliveryTerm: draft.deliveryTerm,
+          paymentTerms: draft.paymentTerms,
+          warranty: draft.warranty,
+          freightTerms: draft.freightTerms,
+          globalDiscountPercent: draft.globalDiscountPercent,
+          declarations: draft.declarations,
+          notes: draft.notes,
+          logoUrl: logoUrl,
+          items: draft.items.map(item => ({
+            label: item.label,
+            description: item.description,
+            quantity: item.quantity,
+            unit: item.unit,
+            unitPrice: item.unitPrice,
+            brandModel: item.brandModel,
+            notes: item.notes
+          }))
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error('Falha ao gerar PDF');
+      }
+
+      const data = await response.json();
+
+      // Baixar o PDF
+      const blob = new Blob([Buffer.from(data.pdfUrl.split(',')[1], 'base64')], {
+        type: 'application/pdf'
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${toFileSlug(draft.proposalNumber || selected?.caseName || 'proposta')}.pdf`;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+
+      feedback("success", "PDF gerado com sucesso!");
+    } catch (error) {
+      feedback("error", "Não foi possível gerar o PDF.");
+    }
   }
 
   return (
@@ -287,15 +490,34 @@ export function ToolProposalModel({
             <h2 className="mt-2 text-xl font-semibold text-foreground">
               Campos comerciais da proposta
             </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Selecione a licitacao, revise os itens e ajuste os dados que entram na proposta.
-            </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" onClick={resetFromOpportunity}>
-              <RotateCcw className="h-4 w-4" />
-              Restaurar edital
+            <Button type="button" variant="outline" onClick={restartTour}>
+              Tour guiado
             </Button>
+            {mode === "bound" && selected ? (
+              <Button type="button" variant="outline" onClick={resetFromOpportunity}>
+                <RotateCcw className="h-4 w-4" />
+                Restaurar edital
+              </Button>
+            ) : null}
+            {mode === "free" && opportunities.length > 0 ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={importingOpportunity}
+                onClick={() => {
+                  if (opportunities.length === 1) {
+                    importOpportunityData(opportunities[0]);
+                  } else {
+                    setImportingOpportunity(true);
+                  }
+                }}
+              >
+                <Download className="h-4 w-4" />
+                {importingOpportunity ? "Importando..." : "Importar dados de licitação"}
+              </Button>
+            ) : null}
             <Button type="button" onClick={saveDraft}>
               <Save className="h-4 w-4" />
               Salvar proposta
@@ -303,6 +525,74 @@ export function ToolProposalModel({
           </div>
         </div>
 
+        <div
+          className="mt-5 flex items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3"
+          data-proposal-tour="mode"
+        >
+          <span className="text-xs font-semibold text-muted-foreground">Tipo de proposta:</span>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+            <input
+              type="radio"
+              name="proposalMode"
+              value="free"
+              checked={mode === "free"}
+              onChange={() => {
+                setMode("free");
+                setDraft(buildEmptyDraft());
+              }}
+              className="accent-blue-500"
+            />
+            Livre
+          </label>
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
+            <input
+              type="radio"
+              name="proposalMode"
+              value="bound"
+              checked={mode === "bound"}
+              disabled={opportunities.length === 0}
+              onChange={() => {
+                setMode("bound");
+                if (selected) setDraft(buildDefaultDraft(selected));
+                else setDraft(buildEmptyDraft());
+              }}
+              className="accent-blue-500"
+            />
+            Vinculada
+          </label>
+        </div>
+
+        {importingOpportunity && mode === "free" ? (
+          <div className="mt-4 rounded-xl border border-white/10 bg-[#0B1220] p-4">
+            <p className="mb-3 text-xs font-semibold text-muted-foreground">Selecione a licitação para importar dados:</p>
+            <div className="max-h-48 space-y-1 overflow-y-auto">
+              {opportunities.map((item) => (
+                <button
+                  key={item.analysisId}
+                  type="button"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-white/[0.06]"
+                  onClick={() => importOpportunityData(item)}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{item.caseName}</p>
+                    <p className="truncate text-xs text-muted-foreground">{item.agency}</p>
+                  </div>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="mt-2 text-xs text-muted-foreground hover:text-foreground"
+              onClick={() => setImportingOpportunity(false)}
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : null}
+
+        {mode === "bound" ? (
+        <>
         <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(220px,0.5fr)]">
           <Field label="Licitação">
             <select
@@ -339,6 +629,8 @@ export function ToolProposalModel({
             <span>{formatDateLabel(selected.sessionDate)}</span>
           </div>
         ) : null}
+        </>
+        ) : null}
       </section>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -348,7 +640,7 @@ export function ToolProposalModel({
         <MiniStat label="Total proposta" value={formatCurrency(totals.total)} tone="primary" />
       </div>
 
-      <section className="surface">
+      <section className="surface" data-proposal-tour="general-data">
         <EditorSectionHeader
           title="Dados gerais"
           subtitle="Identificação do edital, objeto e condições comerciais."
@@ -434,7 +726,7 @@ export function ToolProposalModel({
 
       <section className="surface">
         <EditorSectionHeader
-          title="Empresa e assinatura"
+          title="Empresa e logo"
           subtitle="Dados que fecham o papel timbrado e a assinatura da proposta."
         />
         <div className="grid gap-3 px-6 py-5 md:grid-cols-2 xl:grid-cols-4">
@@ -481,10 +773,36 @@ export function ToolProposalModel({
               onChange={(event) => updateDraft("contactEmail", event.target.value)}
             />
           </Field>
+          <Field label="Logo da empresa">
+            <div className="flex flex-col gap-2">
+              <Input
+                type="file"
+                accept="image/png,image/jpeg,image/jpg"
+                onChange={handleLogoUpload}
+                disabled={logoUrl ? true : false}
+              />
+              {logoUrl && (
+                <div className="flex items-center gap-2">
+                  <img src={logoUrl} alt="Logo" className="h-10 w-20 object-contain" />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setLogoUrl(null);
+                      updateDraft("companyLogo", null);
+                    }}
+                  >
+                    Remover
+                  </Button>
+                </div>
+              )}
+            </div>
+          </Field>
         </div>
       </section>
 
-      <section className="surface">
+      <section className="surface" data-proposal-tour="items">
         <EditorSectionHeader
           title="Itens da proposta"
           subtitle="Descrição, marca, quantidade e preço por item."
@@ -505,7 +823,7 @@ export function ToolProposalModel({
               return (
                 <article
                   key={item.id}
-                  className="rounded-2xl border border-border/75 bg-card px-4 py-4 dark:border-[#24324F] dark:bg-[#111C31]"
+                  className="rounded-2xl border border-border/75 bg-card px-4 py-4 dark:border-border dark:bg-[#111C31]"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -612,12 +930,12 @@ export function ToolProposalModel({
         </div>
       </section>
 
-      <section className="surface">
+      <section className="surface" data-proposal-tour="preview">
         <EditorSectionHeader
           title="Previa da proposta"
           subtitle="Texto consolidado com os campos editados."
           actions={
-            <>
+            <div className="flex flex-wrap gap-2" data-proposal-tour="actions">
               <Button type="button" variant="outline" size="sm" onClick={copyPreview}>
                 <Clipboard className="h-4 w-4" />
                 Copiar
@@ -625,6 +943,10 @@ export function ToolProposalModel({
               <Button type="button" variant="outline" size="sm" onClick={downloadTextFile}>
                 <Download className="h-4 w-4" />
                 Baixar TXT
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={generatePdf}>
+                <FileText className="h-4 w-4" />
+                Gerar PDF
               </Button>
               {analysisId ? (
                 <Button asChild variant="outline" size="sm">
@@ -634,11 +956,11 @@ export function ToolProposalModel({
                   </Link>
                 </Button>
               ) : null}
-            </>
+            </div>
           }
         />
         <div className="px-6 py-5">
-          <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-[#24324F] dark:bg-[#111C31]">
+          <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-[#111C31]">
             {preview || "Selecione uma licitação para visualizar a proposta."}
           </pre>
         </div>
@@ -654,6 +976,52 @@ export function ToolProposalModel({
         >
           {messageTone === "success" ? <CheckCircle2 className="h-4 w-4" /> : null}
           {message}
+        </div>
+      ) : null}
+
+      {tourOpen && activeTourStep ? (
+        <div className="pointer-events-none fixed inset-0 z-[120]">
+          <div className="absolute inset-0 bg-slate-950/75" />
+          {tourHighlightRect ? (
+            <div
+              className="absolute rounded-xl border-2 border-blue-400 shadow-[0_0_0_9999px_rgba(2,6,23,0.72)] transition-all"
+              style={{
+                top: Math.max(tourHighlightRect.top - 6, 0),
+                left: Math.max(tourHighlightRect.left - 6, 0),
+                width: tourHighlightRect.width + 12,
+                height: tourHighlightRect.height + 12
+              }}
+            />
+          ) : null}
+          <aside className="pointer-events-auto absolute bottom-4 right-4 w-[min(420px,calc(100vw-2rem))] rounded-2xl border border-blue-300/30 bg-[#0B1728] p-4 shadow-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-200">
+              Tour do editor de propostas
+            </p>
+            <h3 className="mt-2 text-base font-semibold text-foreground">{activeTourStep.title}</h3>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{activeTourStep.description}</p>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                Etapa {tourStepIndex + 1} de {PROPOSAL_TOUR_STEPS.length}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button type="button" variant="ghost" size="sm" onClick={completeTour}>
+                  Pular
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={tourStepIndex === 0}
+                  onClick={() => setTourStepIndex((current) => Math.max(current - 1, 0))}
+                >
+                  Voltar
+                </Button>
+                <Button type="button" size="sm" onClick={goToNextTourStep}>
+                  {tourStepIndex === PROPOSAL_TOUR_STEPS.length - 1 ? "Concluir" : "Próximo"}
+                </Button>
+              </div>
+            </div>
+          </aside>
         </div>
       ) : null}
     </div>
@@ -872,7 +1240,7 @@ function Field({
 }) {
   return (
     <label className={`space-y-1 ${className ?? ""}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] dark:text-[#94A3B8]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground dark:text-[#94A3B8]">
         {label}
       </span>
       {children}

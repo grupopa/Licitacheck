@@ -349,7 +349,7 @@ function riskClass(value: RiskSeverity) {
     return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534]";
   }
 
-  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300";
 }
 
 function modeLabel(mode: CanonicalChatMode) {
@@ -406,10 +406,10 @@ function processStatusClass(status: ChatContextAnalysisView["status"]) {
   }
 
   if (status === "PENDING_REVIEW") {
-    return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+    return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300";
   }
 
-  return "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]";
+  return "border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400";
 }
 
 function processRiskLabel(risk: ChatContextAnalysisView["overallRisk"]) {
@@ -433,7 +433,7 @@ function processRiskClass(risk: ChatContextAnalysisView["overallRisk"]) {
     return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]";
   }
 
-  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300";
 }
 
 function bucketLabel(bucket: ChatContextDocumentView["bucket"]) {
@@ -453,8 +453,8 @@ function extractionStatusLabel(status: ChatContextDocumentView["extractionStatus
 function extractionStatusClass(status: ChatContextDocumentView["extractionStatus"]) {
   if (status === "EXTRACTED") return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534]";
   if (status === "FAILED") return "border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]";
-  if (status === "MANUAL_REVIEW") return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
-  return "border-[#DBEAFE] bg-[#EFF6FF] text-[#1D4ED8]";
+  if (status === "MANUAL_REVIEW") return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300";
+  return "border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400";
 }
 
 function providerLabel(provider: string) {
@@ -484,7 +484,7 @@ function providerClass(provider: string) {
   ) {
     return "border-[#BBF7D0] bg-[#ECFDF3] text-[#166534]";
   }
-  return "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]";
+  return "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300";
 }
 
 function ErrorBanner({
@@ -511,7 +511,7 @@ function SessionsLoadingSkeleton() {
       {Array.from({ length: 4 }).map((_, index) => (
         <div
           key={`session-skeleton-${index}`}
-          className="animate-pulse rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3"
+          className="animate-pulse rounded-lg border border-border bg-background px-3 py-3"
         >
           <div className="h-3 w-4/5 rounded bg-[#E5E7EB]" />
           <div className="mt-2 h-2 w-1/2 rounded bg-[#E5E7EB]" />
@@ -528,7 +528,7 @@ function MessagesLoadingSkeleton() {
       {Array.from({ length: 3 }).map((_, index) => (
         <div
           key={`message-skeleton-${index}`}
-          className="animate-pulse rounded-lg border border-[#E5E7EB] bg-white px-3 py-3"
+          className="animate-pulse rounded-lg border border-border bg-white px-3 py-3"
         >
           <div className="h-3 w-1/4 rounded bg-[#E5E7EB]" />
           <div className="mt-3 h-2 w-full rounded bg-[#E5E7EB]" />
@@ -543,12 +543,12 @@ function MessagesLoadingSkeleton() {
 function ContextLoadingSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="animate-pulse rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+      <div className="animate-pulse rounded-lg border border-border bg-background p-3">
         <div className="h-3 w-1/2 rounded bg-[#E5E7EB]" />
         <div className="mt-2 h-2 w-full rounded bg-[#E5E7EB]" />
         <div className="mt-2 h-2 w-3/4 rounded bg-[#E5E7EB]" />
       </div>
-      <div className="animate-pulse rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+      <div className="animate-pulse rounded-lg border border-border bg-background p-3">
         <div className="h-3 w-1/3 rounded bg-[#E5E7EB]" />
         <div className="mt-2 h-2 w-full rounded bg-[#E5E7EB]" />
         <div className="mt-2 h-2 w-4/5 rounded bg-[#E5E7EB]" />
@@ -564,20 +564,20 @@ function ListBlock({
   title: string;
   items: string[];
 }) {
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
-    <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">{title}</p>
-      {items.length > 0 ? (
-        <div className="mt-2 space-y-1.5">
-          {items.map((item, index) => (
-            <p key={`${title}-${index}-${item}`} className="text-sm leading-6 text-[#0B0F1A]">
-              - {item}
-            </p>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-2 text-sm text-[#667085]">Sem itens nesta secao.</p>
-      )}
+    <section className="rounded-lg border border-border bg-white p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
+      <div className="mt-2 space-y-1.5">
+        {items.map((item, index) => (
+          <p key={`${title}-${index}-${item}`} className="text-sm leading-6 text-foreground">
+            - {item}
+          </p>
+        ))}
+      </div>
     </section>
   );
 }
@@ -591,23 +591,23 @@ function CollapsibleListSection({
   items: string[];
   defaultOpen?: boolean;
 }) {
+  if (items.length === 0) {
+    return null;
+  }
+
   return (
-    <details open={defaultOpen} className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2">
+    <details open={defaultOpen} className="rounded-lg border border-border bg-white px-3 py-2">
       <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em] text-[#667085]">
         {title}
       </summary>
       <div className="mt-2">
-        {items.length > 0 ? (
-          <div className="space-y-1.5">
-            {items.map((item, index) => (
-              <p key={`${title}-${index}-${item}`} className="text-sm leading-6 text-[#0B0F1A]">
-                - {item}
-              </p>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-[#667085]">Sem itens nesta secao.</p>
-        )}
+        <div className="space-y-1.5">
+          {items.map((item, index) => (
+            <p key={`${title}-${index}-${item}`} className="text-sm leading-6 text-foreground">
+              - {item}
+            </p>
+          ))}
+        </div>
       </div>
     </details>
   );
@@ -616,26 +616,26 @@ function CollapsibleListSection({
 function SummaryModeView({ payload }: { payload: ExecutiveSummaryPayload }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Resumo do objeto
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.object_summary}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.object_summary}</p>
       </section>
 
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Modalidade
           </p>
-          <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.modality}</p>
+          <p className="mt-2 text-sm font-semibold text-foreground">{payload.modality}</p>
         </section>
 
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Recomendacao inicial
           </p>
-          <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.initial_recommendation}</p>
+          <p className="mt-2 text-sm leading-6 text-foreground">{payload.initial_recommendation}</p>
         </section>
       </div>
 
@@ -655,13 +655,13 @@ function ParticipationDecisionModeView({
 }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
+      <section className="rounded-lg border border-border bg-white p-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-xs font-semibold text-[#1D4ED8]">
+          <span className="rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
             {toRecommendationLabel(payload.recommendation)}
           </span>
         </div>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.rationale}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.rationale}</p>
       </section>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -702,16 +702,16 @@ function RisksModeView({ payload }: { payload: RisksPayload }) {
   return (
     <div className="space-y-2">
       {payload.risks.map((risk, index) => (
-        <article key={`${risk.title}-${index}`} className="rounded-lg border border-[#E5E7EB] bg-white p-3">
+        <article key={`${risk.title}-${index}`} className="rounded-lg border border-border bg-white p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-[#0B0F1A]">{risk.title}</p>
+            <p className="text-sm font-semibold text-foreground">{risk.title}</p>
             <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${riskClass(risk.severity)}`}>
               {risk.severity}
             </span>
           </div>
-          <p className="mt-2 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Motivo:</span> {risk.reason}</p>
-          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Impacto:</span> {risk.impact}</p>
-          <p className="mt-1 text-sm text-[#475467]"><span className="font-semibold text-[#0B0F1A]">Acao recomendada:</span> {risk.recommended_action}</p>
+          <p className="mt-2 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Motivo:</span> {risk.reason}</p>
+          <p className="mt-1 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Impacto:</span> {risk.impact}</p>
+          <p className="mt-1 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Acao recomendada:</span> {risk.recommended_action}</p>
         </article>
       ))}
     </div>
@@ -721,20 +721,20 @@ function RisksModeView({ payload }: { payload: RisksPayload }) {
 function QualificationModeView({ payload }: { payload: QualificationAnalysisPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Visao de conformidade
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.compliance_overview}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.compliance_overview}</p>
       </section>
       <ListBlock title="Documentos ausentes" items={payload.missing_documents} />
       <ListBlock title="Documentos duvidosos" items={payload.doubtful_documents} />
       <ListBlock title="Não conformidades críticas" items={payload.critical_noncompliance} />
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Recomendacao
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.recommendation}</p>
       </section>
     </div>
   );
@@ -743,16 +743,16 @@ function QualificationModeView({ payload }: { payload: QualificationAnalysisPayl
 function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload }) {
   return (
     <div className="space-y-3">
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Tese principal
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.main_thesis}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.main_thesis}</p>
       </section>
       <div className="grid gap-3 md:grid-cols-2">
         <ListBlock title="Irregularidades potenciais" items={payload.potential_irregularities} />
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Força de cada ponto
           </p>
           <div className="mt-2 space-y-2">
@@ -760,11 +760,11 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
               <p className="text-sm text-[#667085]">Sem pontos estruturados.</p>
             ) : (
               payload.strength_of_each_point.map((item, index) => (
-                <div key={`${item.point}-${index}`} className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-2">
-                  <p className="text-sm font-semibold text-[#0B0F1A]">
+                <div key={`${item.point}-${index}`} className="rounded-md border border-border bg-background px-2 py-2">
+                  <p className="text-sm font-semibold text-foreground">
                     {item.point} [{item.strength}]
                   </p>
-                  <p className="mt-1 text-xs leading-5 text-[#475467]">{item.rationale}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">{item.rationale}</p>
                 </div>
               ))
             )}
@@ -772,17 +772,17 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
         </section>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Fundamentacao
           </p>
-          <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.rationale}</p>
+          <p className="mt-2 text-sm leading-6 text-foreground">{payload.rationale}</p>
         </section>
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Recomendacao
           </p>
-          <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
+          <p className="mt-2 text-sm leading-6 text-foreground">{payload.recommendation}</p>
         </section>
       </div>
     </div>
@@ -792,20 +792,20 @@ function CompetitorModeView({ payload }: { payload: CompetitorAnalysisPayload })
 function AppealModeView({ payload }: { payload: AppealAnalysisPayload }) {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Viabilidade de recurso
         </p>
-        <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.appeal_viability}</p>
+        <p className="mt-2 text-sm font-semibold text-foreground">{payload.appeal_viability}</p>
       </section>
       <ListBlock title="Pontos de sustentação" items={payload.supporting_points} />
       <ListBlock title="Fragilidades" items={payload.fragilities} />
       <ListBlock title="Lacunas de evidência" items={payload.evidence_gaps} />
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3 md:col-span-2 xl:col-span-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+      <section className="rounded-lg border border-border bg-white p-3 md:col-span-2 xl:col-span-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Recomendação
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.recommendation}</p>
+        <p className="mt-2 text-sm leading-6 text-foreground">{payload.recommendation}</p>
         <div className="mt-2">
           <ListBlock title="Próximas ações" items={payload.next_actions} />
         </div>
@@ -818,22 +818,22 @@ function DraftModeView({ payload }: { payload: DraftGenerationPayload }) {
   return (
     <div className="space-y-3">
       <div className="grid gap-3 md:grid-cols-2">
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Tipo de minuta
           </p>
-          <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{payload.draft_type}</p>
+          <p className="mt-2 text-sm font-semibold text-foreground">{payload.draft_type}</p>
         </section>
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+        <section className="rounded-lg border border-border bg-white p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Assunto
           </p>
-          <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">{payload.subject}</p>
+          <p className="mt-2 text-sm leading-6 text-foreground">{payload.subject}</p>
         </section>
       </div>
-      <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">Corpo</p>
-        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0B0F1A]">{payload.body}</p>
+      <section className="rounded-lg border border-border bg-white p-3">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Corpo</p>
+        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">{payload.body}</p>
       </section>
       <div className="grid gap-3 md:grid-cols-3">
         <ListBlock title="Argumentos-chave" items={payload.key_arguments} />
@@ -1118,14 +1118,14 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
 
   return (
     <div className="grid gap-4 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
-      <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-white shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Sessoes</p>
           <CardTitle className="text-base">Conversas desta analise</CardTitle>
           <Button
             type="button"
             variant="outline"
-            className="justify-start gap-2 border-[#E5E7EB]"
+            className="justify-start gap-2 border-border"
             onClick={() => void createSession("Nova conversa")}
             disabled={isCreatingSession || isSending}
           >
@@ -1141,7 +1141,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
           {isLoadingSessions ? (
             <SessionsLoadingSkeleton />
           ) : sessions.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+            <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-background px-3 py-3 text-sm text-muted-foreground">
               Nenhuma sessao criada ainda.
             </p>
           ) : (
@@ -1155,11 +1155,11 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                     onClick={() => setSelectedSessionId(session.id)}
                     className={`w-full rounded-lg border px-3 py-3 text-left transition ${
                       isActive
-                        ? "border-[#2563EB] bg-[#EFF6FF]"
-                        : "border-[#E5E7EB] bg-white hover:bg-[#F8FAFC]"
+                        ? "border-[#2563EB] bg-blue-50 dark:bg-blue-950/30"
+                        : "border-border bg-white hover:bg-background"
                     }`}
                   >
-                    <p className="text-sm font-semibold text-[#0B0F1A]">
+                    <p className="text-sm font-semibold text-foreground">
                       {session.title?.trim() || "Sessão sem título"}
                     </p>
                     <p className="mt-1 text-xs text-[#667085]">{session.messageCount} mensagem(ns)</p>
@@ -1174,7 +1174,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-white shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Assistente de decisao</p>
           <CardTitle className="text-base">
@@ -1182,12 +1182,12 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
           </CardTitle>
 
           {analysisContext ? (
-            <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3">
+            <div className="rounded-lg border border-border bg-background px-3 py-3">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#667085]">
                 Processo ativo
               </p>
-              <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">{analysisContext.caseName}</p>
-              <p className="mt-1 text-xs text-[#475467]">
+              <p className="mt-1 text-sm font-semibold text-foreground">{analysisContext.caseName}</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {analysisContext.agency} • Edital/Pregão: {analysisContext.editalNumber} • Sessao{" "}
                 {formatOfficialSessionDateTime(analysisContext.sessionDate)}
               </p>
@@ -1215,7 +1215,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 type="button"
                 size="sm"
                 variant={item.mode === mode ? "default" : "outline"}
-                className={item.mode === mode ? "" : "border-[#E5E7EB]"}
+                className={item.mode === mode ? "" : "border-border"}
                 onClick={() => setMode(item.mode)}
                 disabled={isSending}
               >
@@ -1231,7 +1231,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="border-[#E5E7EB]"
+                className="border-border"
                 disabled={isSending}
                 onClick={() => {
                   setMessage(action.prompt);
@@ -1248,7 +1248,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         </CardHeader>
 
         <CardContent className="space-y-4">
-          <div className="h-[520px] overflow-y-auto rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+          <div className="h-[520px] overflow-y-auto rounded-lg border border-border bg-background p-3">
             {isLoadingMessages ? (
               <MessagesLoadingSkeleton />
             ) : messages.length === 0 ? (
@@ -1269,8 +1269,8 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                       key={item.id}
                       className={`rounded-lg border px-3 py-3 ${
                         isUser
-                          ? "border-[#DBEAFE] bg-[#EFF6FF]"
-                          : "border-[#E5E7EB] bg-white"
+                          ? "border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30"
+                          : "border-border bg-white"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-3">
@@ -1286,30 +1286,30 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                       </div>
 
                       {isUser ? (
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0B0F1A]">
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
                           {item.content}
                         </p>
                       ) : item.structured ? (
                         <div className="mt-2 space-y-3">
-                          <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                          <div className="rounded-lg border border-border bg-background p-3">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2 py-0.5 text-xs font-semibold text-[#1D4ED8]">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-xs font-semibold text-blue-600 dark:text-blue-400">
                                 <FileText className="h-3.5 w-3.5" />
                                 {modeLabel(structuredMode)}
                               </span>
-                              <span className="inline-flex items-center gap-1 rounded-full border border-[#D1FAE5] bg-[#ECFDF3] px-2 py-0.5 text-xs font-semibold text-[#065F46]">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-[#ECFDF3] px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 {toDecisionLabel(item.structured.participationDecision)}
                               </span>
                             </div>
 
-                            <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">
+                            <p className="mt-2 text-sm font-semibold text-foreground">
                               {item.structured.headline}
                             </p>
-                            <p className="mt-1 text-sm leading-6 text-[#475467]">
+                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
                               {item.structured.executiveSummary}
                             </p>
-                            <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">
+                            <p className="mt-2 text-sm leading-6 text-foreground">
                               <span className="font-semibold">Fundamentacao:</span> {item.structured.decisionRationale}
                             </p>
                           </div>
@@ -1330,20 +1330,20 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                               title="Pontos sem evidência"
                               items={item.structured.unknowns}
                             />
-                            <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-                              <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+                            <section className="rounded-lg border border-border bg-white p-3">
+                              <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                                 <ShieldAlert className="h-3.5 w-3.5" />
                                 Nota de confiança
                               </p>
-                              <p className="mt-2 text-sm leading-6 text-[#0B0F1A]">
+                              <p className="mt-2 text-sm leading-6 text-foreground">
                                 {item.structured.confidenceNote}
                               </p>
                             </section>
                           </div>
 
                           {item.structured.riskAnalysis.length > 0 ? (
-                            <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-                              <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+                            <section className="rounded-lg border border-border bg-white p-3">
+                              <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                                 <AlertTriangle className="h-3.5 w-3.5" />
                                 Riscos em destaque
                               </p>
@@ -1360,26 +1360,26 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                             </section>
                           ) : null}
 
-                          <details className="rounded-md border border-[#E5E7EB] bg-white px-2 py-2">
-                            <summary className="cursor-pointer text-xs font-semibold text-[#475467]">
+                          <details className="rounded-md border border-border bg-white px-2 py-2">
+                            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
                               JSON estruturado
                             </summary>
-                            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-5 text-[#0B0F1A]">
+                            <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-5 text-foreground">
 {JSON.stringify(item.structured, null, 2)}
                             </pre>
                           </details>
 
-                          <details className="rounded-md border border-[#E5E7EB] bg-white px-2 py-2">
-                            <summary className="cursor-pointer text-xs font-semibold text-[#475467]">
+                          <details className="rounded-md border border-border bg-white px-2 py-2">
+                            <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">
                               Texto completo da resposta
                             </summary>
-                            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0B0F1A]">
+                            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
                               {item.content}
                             </p>
                           </details>
                         </div>
                       ) : (
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-[#0B0F1A]">
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-foreground">
                           {item.content}
                         </p>
                       )}
@@ -1391,13 +1391,13 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
           </div>
 
           {warning ? (
-            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-[#92400E]">
+            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
               {warning}
             </div>
           ) : null}
 
           {lastMeta ? (
-            <div className="rounded-lg border border-[#E5E7EB] bg-white px-3 py-2">
+            <div className="rounded-lg border border-border bg-white px-3 py-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span
                   className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${providerClass(lastMeta.provider)}`}
@@ -1405,16 +1405,16 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                   Provedor: {providerLabel(lastMeta.provider)}
                 </span>
                 {lastMeta.model ? (
-                  <span className="rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-0.5 text-xs text-[#475467]">
+                  <span className="rounded-full border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
                     Modelo: {lastMeta.model}
                   </span>
                 ) : null}
                 {typeof lastMeta.latencyMs === "number" ? (
-                  <span className="rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-0.5 text-xs text-[#475467]">
+                  <span className="rounded-full border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
                     Latencia: {lastMeta.latencyMs}ms
                   </span>
                 ) : null}
-                <span className="rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-0.5 text-xs text-[#475467]">
+                <span className="rounded-full border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground">
                   Contexto: {lastMeta.retrievedChunks} trechos
                 </span>
               </div>
@@ -1442,7 +1442,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
               <Button
                 type="button"
                 variant="outline"
-                className="gap-2 border-[#E5E7EB]"
+                className="gap-2 border-border"
                 onClick={() => void createSession(message.slice(0, 80))}
                 disabled={isCreatingSession || isSending}
               >
@@ -1472,7 +1472,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
         </CardContent>
       </Card>
 
-      <Card className="rounded-xl border border-[#E5E7EB] bg-white shadow-none">
+      <Card className="rounded-xl border border-border bg-white shadow-none">
         <CardHeader className="space-y-3">
           <p className="panel-label">Contexto operacional</p>
           <CardTitle className="text-base">Processo e documentos da analise</CardTitle>
@@ -1484,15 +1484,15 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
             <ErrorBanner title="Falha ao carregar contexto" message={contextError} />
           ) : analysisContext ? (
             <>
-              <section className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+              <section className="rounded-lg border border-border bg-background p-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                   Processo ativo
                 </p>
-                <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{analysisContext.caseName}</p>
-                <p className="mt-1 text-xs leading-5 text-[#475467]">
+                <p className="mt-2 text-sm font-semibold text-foreground">{analysisContext.caseName}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
                   {analysisContext.agency}
                 </p>
-                <p className="mt-1 text-xs text-[#475467]">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Edital/Pregão: {analysisContext.editalNumber} • Sessao{" "}
                   {formatOfficialSessionDateTime(analysisContext.sessionDate)}
                 </p>
@@ -1510,13 +1510,13 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 </div>
               </section>
 
-              <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-                <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+              <section className="rounded-lg border border-border bg-white p-3">
+                <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                   <UploadCloud className="h-3.5 w-3.5" />
                   Documentos enviados
                 </p>
                 {uploadedDocuments.length === 0 ? (
-                  <p className="mt-2 rounded-md border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-2 py-2 text-sm text-[#667085]">
+                  <p className="mt-2 rounded-md border border-dashed border-[#D0D5DD] bg-background px-2 py-2 text-sm text-[#667085]">
                     Nenhum documento anexado para esta analise.
                   </p>
                 ) : (
@@ -1524,15 +1524,15 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                     {uploadedDocuments.map((document) => (
                       <article
                         key={document.id}
-                        className="rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-2 py-2"
+                        className="rounded-md border border-border bg-background px-2 py-2"
                       >
-                        <p className="line-clamp-2 text-sm font-semibold text-[#0B0F1A]">
+                        <p className="line-clamp-2 text-sm font-semibold text-foreground">
                           {document.originalName}
                         </p>
-                        <p className="mt-1 text-xs text-[#475467]">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {bucketLabel(document.bucket)} • {formatFileSize(document.fileSizeBytes)}
                         </p>
-                        <p className="mt-1 text-xs text-[#475467]">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           Upload {formatDateTime(document.uploadedAt)}
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -1542,7 +1542,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                             {extractionStatusLabel(document.extractionStatus)}
                           </span>
                           {document.unreadable ? (
-                            <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                            <span className="rounded-full border border-[#FDE68A] bg-[#FFFBEB] px-2 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
                               OCR/revisao necessaria
                             </span>
                           ) : null}
@@ -1553,8 +1553,8 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                 )}
               </section>
 
-              <section className="rounded-lg border border-[#E5E7EB] bg-white p-3">
-                <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B7280]">
+              <section className="rounded-lg border border-border bg-white p-3">
+                <p className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                   <Sparkles className="h-3.5 w-3.5" />
                   Atalhos de analise
                 </p>
@@ -1565,7 +1565,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="w-full justify-start border-[#E5E7EB] text-left"
+                      className="w-full justify-start border-border text-left"
                       disabled={isSending}
                       onClick={() => {
                         setMessage(action.prompt);
@@ -1582,7 +1582,7 @@ export function AnalysisChatPanel({ analysisId }: { analysisId: string }) {
               </section>
             </>
           ) : (
-            <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#667085]">
+            <p className="rounded-lg border border-dashed border-[#D0D5DD] bg-background px-3 py-3 text-sm text-[#667085]">
               Contexto da analise indisponivel no momento.
             </p>
           )}

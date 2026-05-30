@@ -377,11 +377,11 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                   onClick={() => switchPage(page)}
                   className={
                     isActive
-                      ? "rounded-xl border border-[#2563EB] bg-[#EFF6FF] px-4 py-3 text-left"
-                      : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-[#F8FAFC]"
+                      ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
+                      : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-background"
                   }
                 >
-                  <p className="text-sm font-semibold text-slate-900">{PAGE_KEY_LABELS[page.key]}</p>
+                  <p className="text-sm font-semibold text-card-foreground">{PAGE_KEY_LABELS[page.key]}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{page.path}</p>
                   <p className="mt-2 text-xs">
                     <span
@@ -400,19 +400,19 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
           {activePage ? (
             <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-white p-4">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{activePage.title}</p>
+                <p className="text-sm font-semibold text-card-foreground">{activePage.title}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{activePage.description}</p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex rounded-full border border-[#D7DEEA] bg-[#F8FAFC] p-1">
+                <div className="inline-flex rounded-full border border-[#D7DEEA] bg-background p-1">
                   <button
                     type="button"
                     onClick={() => setEditorMode("visual")}
                     className={
                       editorMode === "visual"
-                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm"
-                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-slate-600"
+                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
+                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
                     }
                   >
                     <Eye className="h-4 w-4" />
@@ -426,8 +426,8 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                     }}
                     className={
                       editorMode === "html"
-                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-slate-950 shadow-sm"
-                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-slate-600"
+                        ? "inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-foreground shadow-sm"
+                        : "inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-muted-foreground"
                     }
                   >
                     <Code2 className="h-4 w-4" />
@@ -485,7 +485,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                 <Label>{editorMode === "visual" ? "Página" : "HTML da página"}</Label>
                 {editorMode === "visual" ? (
                   <div className="space-y-2">
-                    <div className="rounded-xl border border-[#D7DEEA] bg-[#F8FAFC] px-3 py-2 text-xs text-slate-600">
+                    <div className="rounded-xl border border-[#D7DEEA] bg-background px-3 py-2 text-xs text-muted-foreground">
                       {selectedElementLabel}
                     </div>
                     <div
@@ -498,7 +498,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                       onDragStart={handleDragStart}
                       onDragOver={(event) => event.preventDefault()}
                       onDrop={handleDrop}
-                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-[#D7DEEA] bg-white p-5 text-slate-800 outline-none focus:border-[#2563EB]"
+                      className="admin-visual-page-editor min-h-[520px] overflow-auto rounded-2xl border border-[#D7DEEA] bg-white p-5 text-foreground outline-none focus:border-[#2563EB]"
                     />
                   </div>
                 ) : (
@@ -511,7 +511,7 @@ export function AdminPagesConsole({ initialPages }: { initialPages: ManagedPage[
                 )}
               </div>
 
-              <label className="flex items-center gap-2 text-sm text-slate-700">
+              <label className="flex items-center gap-2 text-sm text-muted-foreground">
                 <input
                   type="checkbox"
                   className="h-4 w-4 accent-slate-900"

@@ -13,7 +13,7 @@ export default async function AdminMonetizationPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Revenue control</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Monetização SaaS</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Monetização SaaS</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           MRR, funil de pagamentos e desempenho de conversão no mês.
         </p>
@@ -28,8 +28,8 @@ export default async function AdminMonetizationPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
-          <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+          <thead className="bg-muted/50">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Plano</th>
               <th className="px-4 py-3">Vendas no mês</th>
               <th className="px-4 py-3">Receita</th>
@@ -44,10 +44,10 @@ export default async function AdminMonetizationPage() {
               </tr>
             ) : (
               monetization.billing.topPlansThisMonth.map((entry) => (
-                <tr key={entry.planKey} className="border-t border-[#EEF2F7]">
-                  <td className="px-4 py-3 text-sm font-semibold text-slate-900">{entry.planKey}</td>
-                  <td className="px-4 py-3 text-sm text-slate-700">{entry.count}</td>
-                  <td className="px-4 py-3 text-sm text-slate-700">{formatCurrencyBRL(entry.amountCents)}</td>
+                <tr key={entry.planKey} className="border-t border-border">
+                  <td className="px-4 py-3 text-sm font-semibold text-foreground">{entry.planKey}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">{entry.count}</td>
+                  <td className="px-4 py-3 text-sm text-muted-foreground">{formatCurrencyBRL(entry.amountCents)}</td>
                 </tr>
               ))
             )}

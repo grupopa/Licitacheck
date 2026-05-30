@@ -1185,7 +1185,9 @@ html:not(.dark) [data-app-workspace] [class*="bg-[#050A14]"],
 html:not(.dark) [data-app-workspace] [class*="bg-[#080D18]"],
 html:not(.dark) [data-app-workspace] [class*="bg-[#111827]"],
 html:not(.dark) [data-app-workspace] [class*="bg-[#141F33]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#13213A]"] {
+html:not(.dark) [data-app-workspace] [class*="bg-[#13213A]"],
+html:not(.dark) [data-app-workspace] [class*="bg-[#0B1220]"],
+html:not(.dark) [data-app-workspace] [class*="bg-[#0D1629]"] {
   background-color: #ffffff !important;
 }
 

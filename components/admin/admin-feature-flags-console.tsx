@@ -103,7 +103,7 @@ export function AdminFeatureFlagsConsole({ initialStore }: { initialStore: Featu
     <div className="admin-page">
       <div className="admin-panel">
         <p className="panel-label">Governança de release</p>
-        <h2 className="mt-2 text-xl font-semibold text-slate-950">Feature flags</h2>
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Feature flags</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Ative/desative funcionalidades por escopo global, por usuário ou por empresa.
         </p>
@@ -204,18 +204,18 @@ function FlagsBlock({
 }) {
   return (
     <div className="admin-panel">
-      <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
+      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-2">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map((entry) => (
-            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+            <div key={`${entry.target}-${entry.key}`} className="flex items-center justify-between rounded-xl border border-[#E2E8F0] bg-background px-3 py-2">
               <div>
-                <p className="text-sm font-semibold text-slate-900">{entry.key}</p>
+                <p className="text-sm font-semibold text-card-foreground">{entry.key}</p>
                 <p className="text-xs text-muted-foreground">{entry.value ? "Habilitada" : "Desabilitada"}</p>
               </div>
               <Button size="sm" variant="outline" onClick={() => onRemove(entry)}>
@@ -242,20 +242,20 @@ function ScopedFlagsBlock({
 }) {
   return (
     <div className="admin-panel">
-      <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
+      <h3 className="text-lg font-semibold text-foreground">{title}</h3>
       <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
       <div className="mt-3 space-y-3">
         {rows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-3 py-3 text-sm text-muted-foreground">
             Sem flags neste escopo.
           </p>
         ) : (
           rows.map(([scopeKey, map]) => (
-            <div key={scopeKey} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#64748B]">{scopeKey}</p>
+            <div key={scopeKey} className="rounded-xl border border-[#E2E8F0] bg-background p-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{scopeKey}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {Object.entries(map).map(([flagName, enabled]) => (
-                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs text-slate-700">
+                  <div key={`${scopeKey}-${flagName}`} className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-white px-3 py-1 text-xs text-muted-foreground">
                     <span>{flagName}</span>
                     <span className={enabled ? "font-semibold text-emerald-700" : "font-semibold text-rose-700"}>
                       {enabled ? "ON" : "OFF"}
@@ -263,7 +263,7 @@ function ScopedFlagsBlock({
                     <button
                       type="button"
                       onClick={() => onRemove(scopeKey, flagName)}
-                      className="text-[#64748B] hover:text-rose-600"
+                      className="text-muted-foreground hover:text-rose-600"
                     >
                       ×
                     </button>

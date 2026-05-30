@@ -2,10 +2,12 @@
 
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { Search } from "lucide-react";
 
 import type { OpportunityPipelineBoardItem } from "@/components/opportunities/opportunity-pipeline-board";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Button } from "@/components/ui/button";
 
 const OpportunityPipelineBoard = dynamic(
   () =>
@@ -35,6 +37,19 @@ export function OpportunityPipelineWorkspace({
           icon={Search}
           title="Nenhuma licitação ativa em Minhas Licitações"
           description="Quando uma licitação for selecionada no Radar ou enviada para análise, ela entra aqui para decisão, proposta e monitoramento."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Button asChild size="sm">
+                <Link href="/radar">Buscar no Radar</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/opportunities/new">Analisar novo edital</Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/radar">Importar oportunidade</Link>
+              </Button>
+            </div>
+          }
         />
       ) : (
         <OpportunityPipelineBoard initialItems={filteredItems} />
@@ -51,7 +66,7 @@ function PipelineBoardSkeleton() {
           <div className="h-4 w-28 animate-pulse rounded bg-white/10" />
           <div className="mt-4 space-y-3">
             {Array.from({ length: 3 }).map((__, cardIndex) => (
-              <div key={cardIndex} className="rounded-2xl border border-white/10 bg-[#111827]/80 p-3">
+              <div key={cardIndex} className="rounded-2xl border border-white/10 bg-card/80 p-3">
                 <div className="h-3 w-16 animate-pulse rounded bg-white/10" />
                 <div className="mt-3 h-4 w-11/12 animate-pulse rounded bg-white/10" />
                 <div className="mt-2 h-4 w-8/12 animate-pulse rounded bg-white/10" />

@@ -7,6 +7,14 @@ const PLAN_TIER_SCORE: Record<AppPlanKey, number> = {
   ENTERPRISE: 3
 };
 
+type ToolSuiteFeatureDefinition = {
+  key: string;
+  label: string;
+  shortLabel: string;
+  requiredPlanKey: AppPlanKey;
+  comingSoon?: boolean;
+};
+
 export const TOOL_SUITE_FEATURE_CATALOG = [
   {
     key: "QUALIFICATION_CENTER",
@@ -34,17 +42,19 @@ export const TOOL_SUITE_FEATURE_CATALOG = [
   },
   {
     key: "BID_AUTOMATION",
-    label: "Maquina de lance (robo de lances)",
-    shortLabel: "Robo de lances",
-    requiredPlanKey: "PRO"
+    label: "Automacao de disputa (em breve)",
+    shortLabel: "Em breve",
+    requiredPlanKey: "ENTERPRISE",
+    comingSoon: true
   },
   {
     key: "CHAT_MONITORING",
-    label: "Acompanhamento do chat do pregoeiro",
-    shortLabel: "Chat do pregoeiro",
-    requiredPlanKey: "ENTERPRISE"
+    label: "Monitoramento do chat (em breve)",
+    shortLabel: "Em breve",
+    requiredPlanKey: "ENTERPRISE",
+    comingSoon: true
   }
-] as const;
+] as const satisfies readonly ToolSuiteFeatureDefinition[];
 
 export type ToolSuiteFeature = (typeof TOOL_SUITE_FEATURE_CATALOG)[number];
 export type ToolSuiteFeatureKey = ToolSuiteFeature["key"];
@@ -115,6 +125,10 @@ export function canAccessToolSuiteFeature(
   const feature = getToolSuiteFeatureDefinition(featureKey);
 
   if (!feature) {
+    return false;
+  }
+
+  if ("comingSoon" in feature && feature.comingSoon) {
     return false;
   }
 

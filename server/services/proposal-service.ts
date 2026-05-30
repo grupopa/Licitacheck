@@ -14,6 +14,105 @@ import { isValidProposalItem } from "@/server/services/proposal-item-validation"
 
 const proposalLogger = logger.child({ scope: "proposal-assistant" });
 
+export type ProposalMetadata = {
+  orgao: string;
+  orgaoCnpj: string | null;
+  modalidade: string;
+  numeroContratacao: string | null;
+  numeroControlePncp: string | null;
+  objeto: string;
+  itens: ProposalItemInput[];
+  quantidade: number | null;
+  unidade: string | null;
+  valorEstimado: number | null;
+  dataSessao: string | null;
+  local: string | null;
+  criterioJulgamento: string | null;
+  fonte: "pncp_estruturado" | "banco_dados" | "item_estruturado" | "edital_extraido" | "fallback";
+};
+
+export function resolveProposalMetadata(opportunity: {
+  agency?: string | null;
+  buyerCnpj?: string | null;
+  pncpControlNumber?: string | null;
+  publicBiddingModality?: string | null;
+  publicBiddingType?: string | null;
+  editalNumber?: string | null;
+  caseName?: string | null;
+  opportunityAssessment?: {
+    procurementObject?: string | null;
+    estimatedTotalValueCents?: number | null;
+  } | null;
+  sessionDate?: string | Date | null;
+  location?: string | null;
+  pncpBuyerUnit?: string | null;
+  pncpDisputeMode?: string | null;
+  sourceReferences?: unknown;
+}, items: Array<{
+  description?: string | null;
+  quantity?: number | null;
+  unit?: string | null;
+  estimatedUnitValue?: number | null;
+  estimatedTotalValue?: number | null;
+}>): ProposalMetadata {
+  const identity = resolvePublicBiddingIdentityFromAnalysis(opportunity);
+
+  const orgao = opportunity.agency?.trim() || "Não identificado na fonte oficial";
+  const orgaoCnpj = null;
+  const modalidade = identity.publicBiddingType || identity.publicBiddingModality || opportunity.publicBiddingModality || "Não identificado na fonte oficial";
+  const numeroContratacao = identity.publicBiddingLabel || opportunity.editalNumber || null;
+  const numeroControlePncp = identity.pncpControlNumber || opportunity.pncpControlNumber || null;
+  const objeto = opportunity.opportunityAssessment?.procurementObject || opportunity.caseName || "Não identificado na fonte oficial";
+  const valorEstimado = opportunity.opportunityAssessment?.estimatedTotalValueCents != null
+    ? opportunity.opportunityAssessment.estimatedTotalValueCents / 100
+    : null;
+  const dataSessao = opportunity.sessionDate
+    ? (typeof opportunity.sessionDate === "string" ? opportunity.sessionDate : opportunity.sessionDate.toISOString())
+    : null;
+  const local = opportunity.location || null;
+  const criterioJulgamento = identity.disputeMode || null;
+
+  const mappedItems: ProposalItemInput[] = items
+    .filter(item => item.description && item.description.trim().length > 0)
+    .map((item, index) => ({
+      sourceItemId: null,
+      itemNumber: String(index + 1),
+      description: item.description || "",
+      originalDescription: item.description || "",
+      unit: item.unit || undefined,
+      quantity: item.quantity ?? 1,
+      unitPrice: 0,
+      totalPrice: 0,
+      isService: false,
+    }));
+
+  const hasPncpIdentity = Boolean(
+    opportunity.pncpControlNumber || identity.pncpControlNumber || identity.publicBiddingLabel
+  );
+  const fonte: ProposalMetadata["fonte"] = hasPncpIdentity
+    ? "pncp_estruturado"
+    : items.length > 0
+      ? "item_estruturado"
+      : "edital_extraido";
+
+  return {
+    orgao,
+    orgaoCnpj,
+    modalidade,
+    numeroContratacao,
+    numeroControlePncp,
+    objeto,
+    itens: mappedItems,
+    quantidade: items.length > 0 ? items.reduce((sum, i) => sum + (i.quantity ?? 0), 0) : null,
+    unidade: items[0]?.unit || null,
+    valorEstimado,
+    dataSessao,
+    local,
+    criterioJulgamento,
+    fonte,
+  };
+}
+
 export type ProposalProfileInput = {
   legalName: string;
   cnpj: string;
@@ -589,16 +688,20 @@ export async function getProposalSuggestions(userId: string, opportunityId: stri
 
 function validateProposalForGeneration(profile: ProposalProfile | null, input: ProposalSaveInput) {
   const issues = {
+    bidding: [] as string[],
     company: [] as string[],
     items: [] as string[],
     conditions: [] as string[],
     values: [] as string[]
   };
 
+  if (!input.biddingModality?.trim()) issues.bidding.push("Informe a modalidade da licitação.");
+  if (!input.buyingUnit?.trim() && !input.location?.trim()) issues.bidding.push("Informe o órgão/unidade compradora.");
+  if (input.items.length === 0) issues.items.push("Adicione ao menos um item à proposta.");
+
   if (!profile) issues.company.push("Cadastre os dados da empresa.");
   if (!profile?.legalName?.trim()) issues.company.push("Informe a razão social da empresa.");
   if (!profile?.cnpj?.trim()) issues.company.push("Informe o CNPJ da empresa.");
-  if (input.items.length === 0) issues.items.push("Adicione ao menos um item à proposta.");
 
   input.items.forEach((item, index) => {
     const label = item.itemNumber || String(index + 1);

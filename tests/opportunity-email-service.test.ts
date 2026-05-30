@@ -132,7 +132,7 @@ describe("opportunity email service", () => {
     expect(email.text).toContain("Data-chave: Ver edital");
     expect(email.text).toContain("Recomendacao: Priorizar");
     expect(email.html).toContain("Prefeitura Municipal de Teste");
-    expect(email.html).toContain("antes que o dia operacional comece");
+    expect(email.html).toContain("antes do início das sessões");
   });
 
   it("builds the weekly agenda grouped by business day", () => {
@@ -177,9 +177,9 @@ describe("opportunity email service", () => {
 
     expect(email.subject).toContain("LicitaCheck | Oportunidades da semana");
     expect(email.text).toContain("Segunda-feira");
-    expect(email.text).toContain("Terca-feira");
+    expect(email.text).toContain("Terça-feira");
     expect(email.text).toContain("pauta comercial");
-    expect(email.html).toContain("Oportunidades da semana");
+    expect(email.html).toContain("Agenda da semana");
   });
 
   it("keeps a small operational fallback selection for manual digest dispatch", () => {

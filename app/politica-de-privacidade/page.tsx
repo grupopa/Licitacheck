@@ -36,7 +36,7 @@ export default async function PrivacyPolicyPage() {
 
   if (managedPageHtml) {
     return (
-      <div className="min-h-screen bg-[#F7F4EE]">
+      <div className="min-h-screen bg-background">
         <SiteHeader isAuthenticated={Boolean(currentUser)} />
         <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />
@@ -85,7 +85,7 @@ export default async function PrivacyPolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Base legal (LGPD)</th>
@@ -140,7 +140,7 @@ export default async function PrivacyPolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Categoria de dado</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Prazo de retenção</th>
@@ -194,7 +194,7 @@ export default async function PrivacyPolicyPage() {
           funcionamento da plataforma. Cookies não essenciais — como os de análise (PostHog) e
           de funcionalidade — são utilizados apenas com a escolha registrada pelo usuário no
           banner de consentimento. Veja nossa{" "}
-          <a className="font-semibold text-[#1D4ED8]" href="/politica-de-cookies">
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href="/politica-de-cookies">
             Política de Cookies
           </a>{" "}
           para lista completa e detalhes de cada categoria.
@@ -208,7 +208,7 @@ export default async function PrivacyPolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Terceiro</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
@@ -334,7 +334,7 @@ export default async function PrivacyPolicyPage() {
         />
         <p>
           Para comunicar suspeita de incidente ou vulnerabilidade, entre em contato com:{" "}
-          <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .
@@ -352,13 +352,13 @@ export default async function PrivacyPolicyPage() {
         </p>
         <p>
           E-mail:{" "}
-          <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
         </p>
         <p>
           Canal de solicitações LGPD:{" "}
-          <a className="font-semibold text-[#1D4ED8]" href="/account/privacy">
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href="/account/privacy">
             Centro de Privacidade (usuários autenticados)
           </a>
         </p>

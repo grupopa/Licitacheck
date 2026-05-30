@@ -175,6 +175,10 @@ export async function updateManagedPage(input: {
 }
 
 export async function getPublishedManagedPageHtml(pageKey: ManagedPageKey) {
+  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+    return null;
+  }
+
   const setting = await prisma.siteSetting.findUnique({
     where: {
       key: getSettingKey(pageKey)

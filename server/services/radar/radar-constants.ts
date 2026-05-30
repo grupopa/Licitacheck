@@ -5,7 +5,7 @@
 // PNCP API fetch settings
 export const radarPageFetchSize = 50;
 export const radarRetryPageSize = 20;
-export const radarRequestTimeoutMs = 8_000;
+export const radarRequestTimeoutMs = 20_000;
 export const radarRateLimitRetryAttempts = 2;
 export const radarRateLimitBackoffMs = 1_500;
 export const radarRateLimitBackoffMaxMs = 6_000;
@@ -42,9 +42,9 @@ export const radarImportMaxDocumentsWhenPrefetched = 6;
 // Detail page settings
 export const radarDetailMaxItemResultsLookups = 6;
 export const radarDetailItemResultsBatchSize = 4;
-export const radarDetailItemsTimeoutMs = 3_500;
-export const radarDetailFilesTimeoutMs = 3_500;
-export const radarDetailItemResultsTimeoutMs = 2_000;
+export const radarDetailItemsTimeoutMs = 15_000;
+export const radarDetailFilesTimeoutMs = 15_000;
+export const radarDetailItemResultsTimeoutMs = 10_000;
 
 // Index sync settings
 export const radarIndexSyncStateKey = "pncp-opportunities-open";

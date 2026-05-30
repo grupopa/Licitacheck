@@ -10,6 +10,22 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/**/*.test.ts"]
+    include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov"],
+      include: ["server/**/*.ts", "lib/**/*.ts"],
+      exclude: [
+        "server/restate/**",
+        "**/*.d.ts",
+        "**/node_modules/**"
+      ],
+      thresholds: {
+        statements: 25,
+        branches: 20,
+        functions: 25,
+        lines: 25
+      }
+    }
   }
 });

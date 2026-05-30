@@ -111,7 +111,7 @@ const RadarLeafletMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[560px] items-center justify-center rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] text-sm text-[#64748B]">
+      <div className="flex h-[560px] items-center justify-center rounded-xl border border-border bg-background text-sm text-muted-foreground">
         Carregando mapa...
       </div>
     )
@@ -653,7 +653,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       radiusKm === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
+                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/30"
                     )}
                     onClick={() => {
                       setRadiusKm(option);
@@ -679,7 +679,7 @@ export function RadarMapPanel() {
                       "rounded-lg border px-2 py-1.5 text-xs transition",
                       daysBack === option
                         ? "border-primary/50 bg-primary/10 text-primary"
-                        : "border-border/70 bg-white text-slate-700 hover:bg-secondary/30"
+                        : "border-border/70 bg-white text-muted-foreground hover:bg-secondary/30"
                     )}
                     onClick={() => {
                       setDaysBack(option);
@@ -701,7 +701,7 @@ export function RadarMapPanel() {
                 checked={somenteAbertas}
                 onChange={(event) => setSomenteAbertas(event.target.checked)}
               />
-              <span className="text-sm text-slate-700">
+              <span className="text-sm text-muted-foreground">
                 Apenas licitacoes em janela aberta.
               </span>
             </label>
@@ -758,7 +758,7 @@ export function RadarMapPanel() {
           />
         </div>
 
-        <section className="rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <section className="rounded-xl border border-border bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
           <div className="px-5 py-5">
           {isPending ? (
             <div className="workspace-note flex items-center gap-2">
@@ -776,7 +776,7 @@ export function RadarMapPanel() {
           ) : (
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1.25fr)_360px]">
               <div className="space-y-3">
-                <div className="relative h-[560px] overflow-hidden rounded-xl border border-[#E5E7EB] bg-[#F8FAFC]">
+                <div className="relative h-[560px] overflow-hidden rounded-xl border border-border bg-background">
                   <RadarLeafletMap
                     cities={visibleCities as RadarLeafletCityPoint[]}
                     selectedCityKey={selectedCityKey}
@@ -791,7 +791,7 @@ export function RadarMapPanel() {
                         : null
                     }
                   />
-                  <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 shadow-sm">
+                  <div className="absolute left-3 top-3 z-[500] rounded-lg border border-white/80 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground shadow-sm">
                     {visibleCities.length} pontos exibidos
                   </div>
                 </div>
@@ -804,24 +804,24 @@ export function RadarMapPanel() {
               </div>
 
               <div className="space-y-3">
-                <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                <div className="rounded-xl border border-border bg-background p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Cidade em foco
                   </p>
                   {selectedCity ? (
                     <div className="mt-2 space-y-2">
-                      <p className="text-base font-semibold text-[#0B0F1A]">
+                      <p className="text-base font-semibold text-foreground">
                         {selectedCity.city}/{selectedCity.uf}
                       </p>
-                      <p className="text-sm text-[#475467]">
+                      <p className="text-sm text-muted-foreground">
                         {selectedCity.count} licitacoes - {formatCurrencyCompact(selectedCity.totalEstimatedValue)}
                       </p>
-                      <p className="text-xs text-[#64748B]">
+                      <p className="text-xs text-muted-foreground">
                         Proxima janela: {formatDeadline(selectedCity.nextDeadline)}
                       </p>
 
-                      <div className="rounded-lg border border-[#E5E7EB] bg-white p-2.5">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#64748B]">
+                      <div className="rounded-lg border border-border bg-white p-2.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                           Licitacoes na cidade
                         </p>
                         <div className="mt-2 max-h-[230px] space-y-1.5 overflow-y-auto pr-1">
@@ -829,24 +829,24 @@ export function RadarMapPanel() {
                             <Link
                               key={entry.control}
                               href={`/radar/detalhe?controle=${encodeURIComponent(entry.control)}`}
-                              className="block rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 transition hover:bg-white"
+                              className="block rounded-lg border border-border bg-background px-2.5 py-2 transition hover:bg-white"
                             >
-                              <p className="text-xs font-medium leading-5 text-[#0B0F1A] break-words">
+                              <p className="text-xs font-medium leading-5 text-foreground break-words">
                                 {entry.object ? truncateText(entry.object, 120) : `Controle ${entry.control}`}
                               </p>
-                              <p className="mt-1 text-[11px] text-[#64748B]">
+                              <p className="mt-1 text-[11px] text-muted-foreground">
                                 {formatDeadline(entry.closingDate ?? entry.openingDate)} - {formatCurrencyCompact(entry.estimatedValue)}
                               </p>
                             </Link>
                           ))}
                         </div>
                         {loadingCityDetailsKey === selectedCity.key ? (
-                          <p className="mt-2 text-[11px] text-[#64748B]">
+                          <p className="mt-2 text-[11px] text-muted-foreground">
                             Carregando mais licitacoes desta cidade...
                           </p>
                         ) : null}
                         {selectedCityTotal > selectedCityOpportunities.length ? (
-                          <p className="mt-2 text-[11px] text-[#64748B]">
+                          <p className="mt-2 text-[11px] text-muted-foreground">
                             Mostrando {selectedCityOpportunities.length} de {selectedCityTotal} licitacoes desta cidade.
                           </p>
                         ) : null}
@@ -875,15 +875,15 @@ export function RadarMapPanel() {
                       </div>
                     </div>
                   ) : (
-                    <p className="mt-2 text-sm text-[#475467]">
+                    <p className="mt-2 text-sm text-muted-foreground">
                       Clique em um ponto para abrir detalhes operacionais.
                     </p>
                   )}
                 </div>
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-white">
-                  <div className="border-b border-[#E5E7EB] px-3 py-2">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                <div className="rounded-xl border border-border bg-white">
+                  <div className="border-b border-border px-3 py-2">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                       Top cidades
                     </p>
                   </div>
@@ -896,28 +896,28 @@ export function RadarMapPanel() {
                           "w-full rounded-lg border px-2.5 py-2 text-left transition",
                           selectedCityKey === cityPoint.key
                             ? "border-primary/40 bg-primary/5"
-                            : "border-[#E5E7EB] bg-[#F8FAFC] hover:bg-white"
+                            : "border-border bg-background hover:bg-white"
                         )}
                         onClick={() => setSelectedCityKey(cityPoint.key)}
                       >
-                        <p className="text-sm font-semibold text-[#0B0F1A]">
+                        <p className="text-sm font-semibold text-foreground">
                           {cityPoint.city}/{cityPoint.uf}
                         </p>
-                        <p className="mt-0.5 text-xs text-[#475467]">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {cityPoint.count} licitacoes - {formatCurrencyCompact(cityPoint.totalEstimatedValue)}
                         </p>
                       </button>
                     ))}
                     {payload.topCities.length === 0 ? (
-                      <p className="px-2 py-2 text-sm text-[#64748B]">
+                      <p className="px-2 py-2 text-sm text-muted-foreground">
                         Nenhuma cidade encontrada com os filtros atuais.
                       </p>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5E7EB] bg-white p-3">
-                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#9CA3AF]">
+                <div className="rounded-xl border border-border bg-white p-3">
+                  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     UFs com maior volume
                   </p>
                   <div className="mt-2 space-y-1.5">
@@ -925,14 +925,14 @@ export function RadarMapPanel() {
                       <button
                         key={statePoint.uf}
                         type="button"
-                        className="flex w-full items-center justify-between rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2 text-left hover:bg-white"
+                        className="flex w-full items-center justify-between rounded-lg border border-border bg-background px-2.5 py-2 text-left hover:bg-white"
                         onClick={() => handleFocusUf(statePoint.uf)}
                       >
-                        <span className="flex items-center gap-2 text-sm text-[#0B0F1A]">
+                        <span className="flex items-center gap-2 text-sm text-foreground">
                           <Target className="h-3.5 w-3.5 text-[#2563EB]" />
                           {statePoint.uf}
                         </span>
-                        <span className="text-xs font-semibold text-[#475467]">
+                        <span className="text-xs font-semibold text-muted-foreground">
                           {statePoint.count} itens
                         </span>
                       </button>
@@ -1102,7 +1102,7 @@ function LegendItem({
   label: string;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-2.5 py-1 text-xs text-[#475467]">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-white px-2.5 py-1 text-xs text-muted-foreground">
       <span className={cn("inline-flex h-2.5 w-2.5 rounded-full", tone)} />
       {label}
     </span>

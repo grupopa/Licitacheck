@@ -111,7 +111,7 @@ export function calculatePricingScenario(input: {
   let decisionStatus: PricingDecisionStatus = "COMPETITIVE_WITH_CAUTION";
   let summary =
     "Há margem positiva, mas a decisão ainda merece conferência operacional antes do envio da proposta.";
-  let limitations = input.selectedGroup.limitations;
+  const limitations = input.selectedGroup.limitations;
   let confidence = cappedConfidence((input.selectedGroup.confidence + (input.costBasisGroup?.confidence ?? 0.45)) / 2);
 
   if (

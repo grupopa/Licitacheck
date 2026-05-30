@@ -104,7 +104,7 @@ export function AdminSiteSettingsManager({
     <div className="admin-page">
       <div className="admin-panel">
         <p className="panel-label">Parâmetros editáveis</p>
-        <h2 className="mt-2 text-xl font-semibold text-slate-950">Configuração comercial e IA</h2>
+        <h2 className="mt-2 text-xl font-semibold text-foreground">Configuração comercial e IA</h2>
         <p className="mt-2 text-sm text-muted-foreground">
           Atualize copy da landing, destaque comercial e provedor padrão sem editar código.
         </p>
@@ -201,7 +201,7 @@ export function AdminSiteSettingsManager({
         <div className="mt-3 max-h-[520px] overflow-auto rounded-xl border border-[#E2E8F0]">
           <table className="w-full border-collapse">
             <thead className="bg-slate-50/90">
-              <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+              <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
                 <th className="px-4 py-3">Chave</th>
                 <th className="px-4 py-3">Valor</th>
                 <th className="px-4 py-3">Atualizado</th>
@@ -216,12 +216,12 @@ export function AdminSiteSettingsManager({
                 </tr>
               ) : (
                 filteredRows.map((setting) => (
-                  <tr key={setting.id} className="border-t border-[#EEF2F7]">
-                    <td className="px-4 py-3 text-sm font-semibold text-slate-900">{setting.key}</td>
-                    <td className="max-w-[620px] truncate px-4 py-3 text-sm text-slate-700">
+                  <tr key={setting.id} className="border-t border-border">
+                    <td className="px-4 py-3 text-sm font-semibold text-card-foreground">{setting.key}</td>
+                    <td className="max-w-[620px] truncate px-4 py-3 text-sm text-muted-foreground">
                       {stringifySetting(setting.value)}
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-700">
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
                       {formatDateTime(setting.updatedAt)}
                     </td>
                   </tr>

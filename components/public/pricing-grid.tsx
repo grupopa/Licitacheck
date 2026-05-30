@@ -61,7 +61,7 @@ function getPlanCtaLabel(planKey: PricingPlan["key"]) {
     return "Começar com Profissional";
   }
 
-  return "Começar com Empresa";
+  return "Falar com comercial";
 }
 
 function getPlanFeatures(plan: PricingPlan) {
@@ -83,7 +83,6 @@ function getPlanFeatures(plan: PricingPlan) {
 
   const baseFeatures = [
     `${plan.analysesPerMonth} análises por mês`,
-    `${plan.teamSeats} assento(s)`,
     `${linkedCnpjLimit} CNPJ(s) vinculado(s) por conta`,
     plan.aiEnabled ? "Relatórios executivos e recursos avançados" : "Triagem objetiva e checklist operacional",
     plan.exportEnabled ? "Exportação e relatório imprimível" : "Sem exportação",
@@ -106,7 +105,7 @@ function getPlanFeatures(plan: PricingPlan) {
   if (plan.key === "ENTERPRISE") {
     baseFeatures.push(
       `Mais de ${MAX_SELF_SERVICE_LINKED_CNPJS} CNPJs mediante validação comercial`,
-      "Chat do pregoeiro e monitoramento premium completo"
+      "Automação de disputa e monitoramento: em breve"
     );
   }
 
@@ -136,6 +135,16 @@ function getPlanDisplayPrice(plan: PricingPlan, billingCycle: BillingCycle) {
     };
   }
 
+  if (plan.key === "ENTERPRISE") {
+    return {
+      priceCents: null,
+      periodLabel: "condições comerciais",
+      monthlyEquivalentCents: null,
+      annualSavingsCents: null,
+      customPriceLabel: "Sob consulta"
+    };
+  }
+
   if (billingCycle === "annual") {
     const annualPriceCents = getPlanAnnualPriceCents(plan);
 
@@ -143,7 +152,8 @@ function getPlanDisplayPrice(plan: PricingPlan, billingCycle: BillingCycle) {
       priceCents: annualPriceCents,
       periodLabel: "por ano",
       monthlyEquivalentCents: Math.round(annualPriceCents / 12),
-      annualSavingsCents: plan.priceMonthlyCents * 12 - annualPriceCents
+      annualSavingsCents: plan.priceMonthlyCents * 12 - annualPriceCents,
+      customPriceLabel: null
     };
   }
 
@@ -151,7 +161,8 @@ function getPlanDisplayPrice(plan: PricingPlan, billingCycle: BillingCycle) {
     priceCents: plan.priceMonthlyCents,
     periodLabel: "por mês",
     monthlyEquivalentCents: null,
-    annualSavingsCents: null
+    annualSavingsCents: null,
+    customPriceLabel: null
   };
 }
 
@@ -192,10 +203,10 @@ export function PricingGrid({
                     isActive
                       ? isDark
                         ? "bg-white text-[#0B1220] shadow-sm"
-                        : "bg-slate-950 text-white shadow-sm"
+                        : "bg-slate-950 text-foreground shadow-sm"
                       : isDark
                         ? "text-[#CBD5E1] hover:bg-white/5"
-                        : "text-slate-600 hover:bg-slate-100"
+                        : "text-muted-foreground hover:bg-slate-100"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -208,8 +219,8 @@ export function PricingGrid({
             <span
               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
                 isDark
-                  ? "bg-[#F59E0B] text-[#111827]"
-                  : "bg-[#FEF3C7] text-[#92400E]"
+                  ? "bg-amber-500 hover:bg-amber-600 text-foreground"
+                  : "bg-[#FEF3C7] text-amber-700 dark:text-amber-300"
               }`}
             >
               Economize 2 meses
@@ -227,11 +238,11 @@ export function PricingGrid({
           const displayPrice = getPlanDisplayPrice(plan, billingCycle);
           const cardClassName = isFeatured
             ? isDark
-              ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-white shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
-              : "border-slate-900 bg-slate-950 text-white shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
+              ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-foreground shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
+              : "border-slate-900 bg-slate-950 text-foreground shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
             : isDark
               ? "border-[#23324A] bg-[#0A1428] text-[#E2E8F0] shadow-[0_24px_60px_-42px_rgba(2,6,23,0.95)]"
-              : "surface-strong text-slate-900";
+              : "surface-strong text-card-foreground";
 
           return (
             <Card
@@ -244,7 +255,7 @@ export function PricingGrid({
                   className={`gap-1 rounded-full px-3 py-1 ${
                     isDark
                       ? "bg-[#1E3A8A]/45 text-[#DBEAFE]"
-                      : "bg-white/10 text-white"
+                      : "bg-white/10 text-foreground"
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -259,8 +270,8 @@ export function PricingGrid({
                   className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
                     isFeatured
                       ? isDark
-                        ? "text-[#93C5FD]"
-                        : "text-slate-400"
+                        ? "text-blue-400 dark:text-blue-300"
+                        : "text-muted-foreground"
                       : isDark
                         ? "text-[#94A3B8]"
                         : "text-muted-foreground"
@@ -271,10 +282,10 @@ export function PricingGrid({
                 <CardTitle
                   className={`mt-2 text-[2.05rem] leading-[1.08] tracking-tight ${
                     isFeatured
-                      ? "text-white"
+                      ? "text-foreground"
                       : isDark
                         ? "text-[#E2E8F0]"
-                        : "text-slate-900"
+                        : "text-card-foreground"
                   }`}
                 >
                   {plan.name}
@@ -284,10 +295,10 @@ export function PricingGrid({
                     isFeatured
                       ? isDark
                         ? "text-[#BFDBFE]"
-                        : "text-slate-300"
+                        : "text-muted-foreground"
                       : isDark
                         ? "text-[#94A3B8]"
-                        : "text-slate-500"
+                        : "text-muted-foreground"
                   }`}
                 >
                   {getPlanIdealProfile(plan.key)}
@@ -297,20 +308,20 @@ export function PricingGrid({
                 <p
                   className={`text-[2.05rem] font-semibold leading-none tracking-tight sm:text-[2.45rem] ${
                     isFeatured
-                      ? "text-white"
+                      ? "text-foreground"
                       : isDark
                         ? "text-[#E2E8F0]"
-                        : "text-slate-950"
+                        : "text-foreground"
                   }`}
                 >
-                  {formatCurrencyBRL(displayPrice.priceCents)}
+                  {displayPrice.customPriceLabel ?? formatCurrencyBRL(displayPrice.priceCents ?? 0)}
                 </p>
                 <p
                   className={`mt-2 text-[13px] font-medium uppercase tracking-[0.14em] ${
                     isFeatured
                       ? isDark
                         ? "text-[#BFDBFE]"
-                        : "text-slate-300"
+                        : "text-muted-foreground"
                       : isDark
                         ? "text-[#94A3B8]"
                         : "text-muted-foreground"
@@ -318,7 +329,7 @@ export function PricingGrid({
                 >
                   {displayPrice.periodLabel}
                 </p>
-                {billingCycle === "annual" && plan.key !== "FREE_TRIAL" ? (
+                {billingCycle === "annual" && plan.key !== "FREE_TRIAL" && plan.key !== "ENTERPRISE" ? (
                   <div className="mt-4 space-y-2">
                     {displayPrice.monthlyEquivalentCents ? (
                       <p
@@ -326,10 +337,10 @@ export function PricingGrid({
                           isFeatured
                             ? isDark
                               ? "text-[#BFDBFE]"
-                              : "text-slate-300"
+                              : "text-muted-foreground"
                             : isDark
                               ? "text-[#94A3B8]"
-                              : "text-slate-600"
+                              : "text-muted-foreground"
                         }`}
                       >
                         equivale a {formatCurrencyBRL(displayPrice.monthlyEquivalentCents)}/mês
@@ -339,10 +350,10 @@ export function PricingGrid({
                       <p
                         className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
                           isFeatured
-                            ? "bg-[#F59E0B] text-[#111827]"
+                            ? "bg-amber-500 hover:bg-amber-600 text-foreground"
                             : isDark
-                              ? "bg-[#F59E0B] text-[#111827]"
-                              : "bg-[#FEF3C7] text-[#92400E]"
+                              ? "bg-amber-500 hover:bg-amber-600 text-foreground"
+                              : "bg-[#FEF3C7] text-amber-700 dark:text-amber-300"
                         }`}
                       >
                         Economize {formatCurrencyBRL(displayPrice.annualSavingsCents)} por ano
@@ -354,10 +365,10 @@ export function PricingGrid({
                           isFeatured
                             ? isDark
                               ? "text-[#BFDBFE]"
-                              : "text-slate-300"
+                              : "text-muted-foreground"
                             : isDark
                               ? "text-[#94A3B8]"
-                              : "text-slate-500"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {getAnnualPaymentLabel(plan.key)}
@@ -371,10 +382,10 @@ export function PricingGrid({
                   isFeatured
                     ? isDark
                       ? "text-[#DBEAFE]"
-                      : "text-slate-300"
+                      : "text-muted-foreground"
                     : isDark
                       ? "text-[#CBD5E1]"
-                      : "text-slate-700"
+                      : "text-muted-foreground"
                 }`}
               >
                 {plan.description}
@@ -390,10 +401,10 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "bg-[#0E1D3A] text-[#E2E8F0]"
-                          : "bg-white/5 text-slate-200"
+                          : "bg-white/5 text-muted-foreground"
                         : isDark
                           ? "bg-[#0F1D39] text-[#CBD5E1]"
-                          : "bg-secondary/35 text-slate-700"
+                          : "bg-secondary/35 text-muted-foreground"
                     }`}
                   >
                     <CheckCircle2
@@ -419,7 +430,7 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "border-[#3B82F6]/35 bg-[#0E1D3A] text-[#DBEAFE]"
-                          : "border-white/10 bg-white/5 text-slate-200"
+                          : "border-white/10 bg-white/5 text-muted-foreground"
                         : isDark
                           ? "border-[#166534]/40 bg-[#052E16] text-[#86EFAC]"
                           : "border-success/30 bg-success/10 text-success"
@@ -428,20 +439,24 @@ export function PricingGrid({
                     Plano atual
                   </div>
                 ) : currentPlanKey ? (
-                  isPaidPlan ? (
+                  isPaidPlan && plan.key !== "ENTERPRISE" ? (
                     <SubscribePlanButton
                       planKey={plan.key as "STARTER" | "PRO" | "ENTERPRISE"}
                       label={ctaLabel}
                       billingCycle={billingCycle}
                       planName={plan.name}
-                      amountCents={displayPrice.priceCents}
+                      amountCents={displayPrice.priceCents ?? undefined}
                     />
+                  ) : plan.key === "ENTERPRISE" ? (
+                    <Button asChild variant="outline" className="w-full">
+                      <a href="/contato?assunto=plano-empresa">{ctaLabel}</a>
+                    </Button>
                   ) : (
                     <div
                       className={`rounded-[20px] border px-4 py-3 text-sm ${
                         isDark
                           ? "border-[#334155] bg-[#0E1A30] text-[#CBD5E1]"
-                          : "border-border/70 bg-secondary/30 text-slate-700"
+                          : "border-border/70 bg-secondary/30 text-muted-foreground"
                       }`}
                     >
                       Disponivel para novos cadastros.
@@ -455,11 +470,11 @@ export function PricingGrid({
                       isDark
                         ? isFeatured
                           ? "bg-white text-[#0B1220] hover:bg-[#E2E8F0]"
-                          : "border-[#3B82F6] bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:text-white"
+                          : "border-[#3B82F6] bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF] hover:text-foreground"
                         : ""
                     }`}
                   >
-                    <a href={`/register?plan=${plan.key}&billingCycle=${billingCycle}`}>
+                    <a href={plan.key === "ENTERPRISE" ? "/contato?assunto=plano-empresa" : `/register?plan=${plan.key}&billingCycle=${billingCycle}`}>
                       {ctaLabel}
                     </a>
                   </Button>

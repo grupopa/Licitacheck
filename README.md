@@ -157,6 +157,7 @@ Create `.env` from `.env.example`.
 | `MONITORING_V2_ENABLED` | No | `true` | Enables monitoring module |
 | `MONITORING_SECRET_KEY` | No | empty | Encrypts monitoring connection credentials |
 | `MONITORING_WEBHOOK_SECRET` | No | empty | Shared secret for `/api/monitoring-v2/webhook` ingestion |
+| `RESTATE_IDENTITY_KEYS` | No | empty | Comma-separated Restate request identity public keys for `/api/restate` signature validation |
 | `MONITORING_ORCHESTRATOR_MAX_EVENTS` | No | `200` | Max events processed per orchestrator execution |
 | `MONITORING_ORCHESTRATOR_SCHEDULER_ENABLED` | No | `false` | Enables periodic monitoring sweep in worker startup |
 | `MONITORING_ORCHESTRATOR_RUN_ON_START` | No | `false` | Runs one sweep at worker startup |

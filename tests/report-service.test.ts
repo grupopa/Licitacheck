@@ -214,7 +214,7 @@ describe("buildReportSnapshot", () => {
     expect(snapshot.opportunity?.commercialRecommendation).toContain("Entrada viavel");
     expect(snapshot.opportunity?.marketSourceSummary).toContain("PNCP");
     expect(snapshot.opportunity?.objectDiagnostics?.clarityScore).toBeGreaterThan(50);
-    expect(snapshot.opportunity?.sectionAnalyses?.some((item) => item.section === "Objeto")).toBe(
+    expect(snapshot.opportunity?.sectionAnalyses?.some((item) => item.section === "Decisão executiva")).toBe(
       true
     );
     expect(snapshot.criticalFindings).toContain("Exigencia potencialmente restritiva");

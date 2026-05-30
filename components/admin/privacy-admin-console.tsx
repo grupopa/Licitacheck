@@ -362,10 +362,10 @@ export function PrivacyAdminConsole({
 
   return (
     <div className="space-y-6">
-      <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">LGPD</p>
-        <h1 className="mt-2 text-2xl font-semibold text-[#0B0F1A]">Governanca de privacidade</h1>
-        <p className="mt-2 text-sm text-[#475467]">
+      <section className="rounded-xl border border-border bg-white p-6">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">LGPD</p>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Governanca de privacidade</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
           Painel para atender solicitacoes do titular e registrar incidentes com trilha de auditoria.
         </p>
 
@@ -382,11 +382,11 @@ export function PrivacyAdminConsole({
         ) : null}
       </section>
 
-      <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
+      <section className="rounded-xl border border-border bg-white p-6">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-[#0B0F1A]">Solicitacoes do titular</h2>
-            <p className="text-sm text-[#475467]">
+            <h2 className="text-lg font-semibold text-foreground">Solicitacoes do titular</h2>
+            <p className="text-sm text-muted-foreground">
               {requestsState.total} solicitacoes registradas.
             </p>
           </div>
@@ -397,23 +397,23 @@ export function PrivacyAdminConsole({
 
         <div className="mt-4 space-y-3">
           {requestsState.items.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-[#E5E7EB] px-3 py-4 text-sm text-[#64748B]">
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
               Nenhuma solicitacao encontrada.
             </p>
           ) : (
             requestsState.items.map((item) => (
-              <div key={item.id} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+              <div key={item.id} className="rounded-lg border border-border bg-background p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={getRequestStatusBadge(item.status)}>
                     {REQUEST_STATUS_LABELS[item.status]}
                   </Badge>
                   <span className="text-sm font-medium text-[#334155]">{item.type}</span>
                   <span className="text-xs text-[#94A3B8]">{formatDateTime(item.requestedAt)}</span>
-                  <span className="text-xs text-[#64748B]">
+                  <span className="text-xs text-muted-foreground">
                     {item.user.name} ({item.user.email})
                   </span>
                 </div>
-                <p className="mt-2 text-sm text-[#0B0F1A]">{item.requestText}</p>
+                <p className="mt-2 text-sm text-foreground">{item.requestText}</p>
                 <div className="mt-3 grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)_140px]">
                   <select
                     className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
@@ -451,9 +451,9 @@ export function PrivacyAdminConsole({
         </div>
       </section>
 
-      <section className="rounded-xl border border-[#E5E7EB] bg-white p-6">
-        <h2 className="text-lg font-semibold text-[#0B0F1A]">Registro de incidentes de privacidade</h2>
-        <p className="mt-1 text-sm text-[#475467]">
+      <section className="rounded-xl border border-border bg-white p-6">
+        <h2 className="text-lg font-semibold text-foreground">Registro de incidentes de privacidade</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
           Registre eventos relevantes e acompanhe o status de tratamento.
         </p>
 
@@ -528,18 +528,18 @@ export function PrivacyAdminConsole({
 
         <div className="mt-4 space-y-3">
           {incidentsState.items.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-[#E5E7EB] px-3 py-4 text-sm text-[#64748B]">
+            <p className="rounded-lg border border-dashed border-border px-3 py-4 text-sm text-muted-foreground">
               Nenhum incidente registrado.
             </p>
           ) : (
             incidentsState.items.map((incident) => (
-              <div key={incident.id} className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+              <div key={incident.id} className="rounded-lg border border-border bg-background p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={getIncidentSeverityBadge(incident.severity)}>
                     {incident.severity}
                   </Badge>
                   <Badge variant="outline">{INCIDENT_STATUS_LABELS[incident.status]}</Badge>
-                  <span className="text-sm font-semibold text-[#0B0F1A]">{incident.title}</span>
+                  <span className="text-sm font-semibold text-foreground">{incident.title}</span>
                   <span className="text-xs text-[#94A3B8]">
                     {formatDateTime(incident.detectedAt)}
                   </span>

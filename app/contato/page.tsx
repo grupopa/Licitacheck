@@ -28,20 +28,20 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
   const failed = params.error === "1";
 
   return (
-    <div className="min-h-screen bg-[#F7F4EE] text-[#111827]">
+    <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
 
       <main>
-        <section className="bg-[#07111F] px-4 py-16 text-white sm:px-6 lg:px-8">
+        <section className="bg-background px-4 py-16 text-foreground sm:px-6 lg:px-8">
           <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.88fr_1fr] lg:items-center">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FCD34D]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-400 dark:text-amber-300">
                 Contato LicitaCheck
               </p>
               <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl">
                 Fale com a nossa equipe
               </h1>
-              <p className="mt-5 max-w-xl text-lg leading-8 text-[#D6DEE8]">
+              <p className="mt-5 max-w-xl text-lg leading-8 text-muted-foreground">
                 Tire dúvidas, converse sobre planos, solicite suporte ou entenda como encaixar o LicitaCheck na sua rotina de licitações.
               </p>
 
@@ -60,31 +60,31 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                   href={`mailto:${publicContactEmail}`}
                 />
                 <div className="rounded-[10px] border border-white/10 bg-white/[0.05] p-4">
-                  <p className="font-semibold text-white">{publicCompanyName}</p>
-                  <p className="mt-1 text-sm text-[#D6DEE8]">CNPJ {publicCompanyCnpj}</p>
+                  <p className="font-semibold text-foreground">{publicCompanyName}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">CNPJ {publicCompanyCnpj}</p>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-[14px] border border-[#E7DED0] bg-white p-5 text-[#111827] shadow-[0_28px_70px_-48px_rgba(17,24,39,0.9)] sm:p-6">
+            <div className="rounded-[14px] border border-border bg-white p-5 text-foreground shadow-[0_28px_70px_-48px_rgba(17,24,39,0.9)] sm:p-6">
               <div className="mb-6">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B45309]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-400">
                   Formulário
                 </p>
                 <h2 className="mt-2 text-2xl font-semibold">Envie sua mensagem</h2>
-                <p className="mt-2 text-sm leading-6 text-[#4B5563]">
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">
                   Responderemos pelo e-mail ou telefone informado.
                 </p>
               </div>
 
               {sent ? (
-                <div className="mb-5 rounded-[10px] border border-[#BBF7D0] bg-[#ECFDF5] px-4 py-3 text-sm font-medium text-[#166534]">
+                <div className="mb-5 rounded-[10px] border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300">
                   Mensagem enviada. Em breve entraremos em contato.
                 </div>
               ) : null}
 
               {failed ? (
-                <div className="mb-5 rounded-[10px] border border-[#FED7AA] bg-[#FFF7ED] px-4 py-3 text-sm font-medium text-[#9A3412]">
+                <div className="mb-5 rounded-[10px] border border-amber-200 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-sm font-medium text-amber-700 dark:text-amber-300">
                   Não foi possível enviar agora. Você também pode chamar pelo WhatsApp.
                 </div>
               ) : null}
@@ -125,14 +125,14 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
                 </label>
 
                 <div className="flex flex-col gap-3 sm:flex-row">
-                  <Button type="submit" className="h-12 bg-[#B45309] px-7 text-white hover:bg-[#92400E]">
+                  <Button type="submit" className="h-12 bg-amber-600 px-7 text-foreground hover:bg-amber-700">
                     Enviar mensagem
                   </Button>
                   <Button
                     asChild
                     type="button"
                     variant="outline"
-                    className="h-12 border-[#D6C8B6] bg-white px-7"
+                    className="h-12 border-border bg-card px-7"
                   >
                     <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                       Chamar no WhatsApp
@@ -151,9 +151,9 @@ export default async function ContactPage({ searchParams }: ContactPageProps) {
               "Venda consultiva para equipes de licitação",
               "Suporte para contas e uso da plataforma"
             ].map((item) => (
-              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-[#E7DED0] bg-white p-4 shadow-sm">
-                <ShieldCheck className="h-5 w-5 shrink-0 text-[#047857]" />
-                <span className="text-sm font-medium text-[#374151]">{item}</span>
+              <div key={item} className="flex items-center gap-3 rounded-[10px] border border-border bg-white p-4 shadow-sm">
+                <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="text-sm font-medium text-muted-foreground">{item}</span>
               </div>
             ))}
           </div>
@@ -185,12 +185,12 @@ function ContactOption({
       rel={external ? "noreferrer" : undefined}
       className="flex items-center gap-3 rounded-[10px] border border-white/10 bg-white/[0.05] p-4 transition hover:bg-white/[0.08]"
     >
-      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#F59E0B] text-[#111827]">
+      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-500 hover:bg-amber-600 text-foreground">
         <Icon className="h-5 w-5" />
       </div>
       <div>
-        <p className="font-semibold text-white">{title}</p>
-        <p className="mt-1 text-sm text-[#D6DEE8]">{detail}</p>
+        <p className="font-semibold text-foreground">{title}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{detail}</p>
       </div>
     </a>
   );

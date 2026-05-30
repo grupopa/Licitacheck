@@ -1,6 +1,7 @@
 import type { Browser, Page } from "puppeteer-core";
 import puppeteerExtra from "puppeteer-extra";
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const StealthPlugin = require("puppeteer-extra-plugin-stealth");
 puppeteerExtra.use(StealthPlugin());
 

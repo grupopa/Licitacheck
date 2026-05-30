@@ -1,1 +1,0 @@
-{"timestamp":"2026-04-15T12:52:48.784+00:00","status":403,"error":"Forbidden","message":"Access Denied","path":"/comprasnet-fase-externa/v1/compras/participacoes"}

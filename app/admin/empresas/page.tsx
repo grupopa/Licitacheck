@@ -29,7 +29,7 @@ export default async function AdminCompaniesPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Base de clientes</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Empresas</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Empresas</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Gestão de CNPJ, CNAE e vínculo operacional por usuário responsável.
         </p>

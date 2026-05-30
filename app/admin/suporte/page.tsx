@@ -12,7 +12,7 @@ export default async function AdminSupportPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Atendimento</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Suporte operacional</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Suporte operacional</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Gestão de tickets com trilha de resposta, prioridade e status.
         </p>

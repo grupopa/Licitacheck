@@ -97,8 +97,10 @@ export function createFileStorage(): FileStorage {
 export const fileStorage = createFileStorage();
 
 function resolveInsideStorageRoot(...segments: string[]) {
-  const storageRoot = path.resolve(process.cwd(), serverEnv.localStorageRoot);
-  const candidate = path.resolve(storageRoot, ...segments);
+  const storageRoot = path.normalize(
+    path.join(/*turbopackIgnore: true*/ process.cwd(), serverEnv.localStorageRoot)
+  );
+  const candidate = path.normalize(path.join(storageRoot, ...segments));
 
   if (candidate !== storageRoot && !candidate.startsWith(`${storageRoot}${path.sep}`)) {
     throw new AppError({

@@ -3,6 +3,7 @@ import { DatabaseUnavailableState } from "@/components/shared/database-unavailab
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
+import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
@@ -22,6 +23,9 @@ export default async function OpportunitiesPage() {
 
   const boardItems = analyses.map((analysis) => {
     const publicIdentity = resolvePublicBiddingIdentityFromAnalysis(analysis);
+    const latestAiInsight = analysis.generatedReports[0]?.contentSnapshot
+      ? readAiInsightFromSnapshot(analysis.generatedReports[0].contentSnapshot)
+      : null;
 
     return {
     id: analysis.id,
@@ -48,6 +52,7 @@ export default async function OpportunitiesPage() {
         analysis.opportunityAssessment?.estimatedTotalValueCents ?? null,
       executiveStatus: analysis.opportunityAssessment?.executiveStatus ?? null
     },
+    aiFinalDecision: latestAiInsight?.finalDecision?.decision ?? null,
     isProcessing: !analysis.opportunityAssessment
     };
   });

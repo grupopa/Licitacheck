@@ -155,6 +155,7 @@ function isAllowedAdminPortalPath(pathname: string) {
 }
 
 const CRON_PROTECTED_API_PATHS = new Set([
+  "/api/agenda/immediate-reminders",
   "/api/agenda/reminders",
   "/api/opportunities/bidding/automation",
   "/api/opportunities/cleanup",
@@ -194,6 +195,15 @@ function buildHostRedirectUrl(base: URL, pathname: string, search: string) {
 function collectAllowedOrigins(request: NextRequest) {
   const origins = new Set<string>();
 
+  if (PUBLIC_SITE_BASE) {
+    origins.add(PUBLIC_SITE_BASE.origin);
+  }
+
+  // Permite acesso via domínios customizados (como o principal app.licitacheck.com.br)
+  origins.add("https://app.licitacheck.com.br");
+  origins.add("https://www.licitacheck.com.br");
+  origins.add("https://licitacheck.com.br");
+
   origins.add(request.nextUrl.origin);
 
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -221,6 +231,18 @@ function collectAllowedOrigins(request: NextRequest) {
 }
 
 export function proxy(request: NextRequest) {
+  const forwardedProto = request.headers.get("x-forwarded-proto") || request.nextUrl.protocol.replace(":", "");
+  
+  if (isProduction && forwardedProto === "http") {
+    const httpsUrl = new URL(request.url);
+    httpsUrl.protocol = "https:";
+    const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    if (host) {
+      httpsUrl.host = host;
+    }
+    return applySecurityHeaders(NextResponse.redirect(httpsUrl, 301));
+  }
+
   const pathname = normalizePathname(request.nextUrl.pathname);
   const search = request.nextUrl.search;
   const requestHostname = getRequestHostname(request);

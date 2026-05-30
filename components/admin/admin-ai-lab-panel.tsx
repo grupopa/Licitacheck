@@ -41,7 +41,7 @@ const DECISION_LABELS: Record<string, { label: string; color: string }> = {
   NAO_PARTICIPAR: { label: "Não participar", color: "text-rose-400" },
   PEDIR_ESCLARECIMENTO: { label: "Esclarecimento", color: "text-blue-400" },
   IMPUGNAR: { label: "Impugnar", color: "text-orange-400" },
-  ANALISE_INSUFICIENTE: { label: "Insuficiente", color: "text-slate-400" },
+  ANALISE_INSUFICIENTE: { label: "Insuficiente", color: "text-muted-foreground" },
 };
 
 export function AdminAiLabPanel() {
@@ -132,7 +132,7 @@ export function AdminAiLabPanel() {
               "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
               activeTab === id
                 ? "bg-blue-500/15 text-blue-300"
-                : "text-slate-400 hover:bg-white/[0.04] hover:text-slate-200"
+                : "text-muted-foreground hover:bg-white/[0.04] hover:text-muted-foreground"
             )}
           >
             <Icon className="h-4 w-4" />
@@ -144,14 +144,14 @@ export function AdminAiLabPanel() {
       {activeTab === "status" ? (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-300">Status do AI Lab</p>
+            <p className="text-sm font-medium text-muted-foreground">Status do AI Lab</p>
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={statsLoading}
               onClick={() => void fetchStats()}
-              className="h-8 gap-2 border-white/10 bg-white/[0.03] text-xs text-slate-300 hover:bg-white/[0.08]"
+              className="h-8 gap-2 border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", statsLoading && "animate-spin")} />
               Atualizar
@@ -159,7 +159,7 @@ export function AdminAiLabPanel() {
           </div>
 
           {statsLoading ? (
-            <div className="flex items-center gap-2 text-sm text-slate-400">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Verificando...
             </div>
@@ -172,7 +172,7 @@ export function AdminAiLabPanel() {
                   <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-white">
+                  <p className="text-sm font-semibold text-foreground">
                     {stats.health ? "AI Lab online" : "AI Lab indisponível"}
                   </p>
                   {stats.message ? (
@@ -201,8 +201,8 @@ export function AdminAiLabPanel() {
                       className="rounded-xl border border-white/10 bg-[#0B1220] px-3 py-3 text-center"
                     >
                       <Icon className="mx-auto h-4 w-4 text-blue-400" />
-                      <p className="mt-2 text-lg font-semibold text-white">{value.toLocaleString("pt-BR")}</p>
-                      <p className="text-xs text-slate-500">{label}</p>
+                      <p className="mt-2 text-lg font-semibold text-foreground">{value.toLocaleString("pt-BR")}</p>
+                      <p className="text-xs text-muted-foreground">{label}</p>
                     </div>
                   ))}
                 </div>
@@ -215,14 +215,14 @@ export function AdminAiLabPanel() {
       {activeTab === "historico" ? (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-medium text-slate-300">Últimas análises</p>
+            <p className="text-sm font-medium text-muted-foreground">Últimas análises</p>
             <Button
               type="button"
               variant="outline"
               size="sm"
               disabled={historyLoading}
               onClick={() => void fetchHistory()}
-              className="h-8 gap-2 border-white/10 bg-white/[0.03] text-xs text-slate-300 hover:bg-white/[0.08]"
+              className="h-8 gap-2 border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
             >
               <RefreshCw className={cn("h-3.5 w-3.5", historyLoading && "animate-spin")} />
               Atualizar
@@ -230,30 +230,30 @@ export function AdminAiLabPanel() {
           </div>
 
           {historyLoading ? (
-            <div className="flex items-center gap-2 text-sm text-slate-400">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />
               Carregando...
             </div>
           ) : history.length === 0 ? (
-            <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-slate-500">
+            <p className="rounded-xl border border-dashed border-white/10 px-4 py-6 text-center text-sm text-muted-foreground">
               Nenhuma análise registrada no AI Lab.
             </p>
           ) : (
             <div className="space-y-2">
               {history.slice(0, 20).map((entry, index) => {
-                const decisionInfo = entry.decision ? (DECISION_LABELS[entry.decision] ?? { label: entry.decision, color: "text-slate-400" }) : null;
+                const decisionInfo = entry.decision ? (DECISION_LABELS[entry.decision] ?? { label: entry.decision, color: "text-muted-foreground" }) : null;
                 return (
                   <div
                     key={entry.id ?? index}
                     className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0B1220] px-4 py-3"
                   >
-                    <Clock className="h-4 w-4 shrink-0 text-slate-500" />
+                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-white">
+                      <p className="truncate text-sm text-foreground">
                         {entry.filename ?? "Documento analisado"}
                       </p>
                       {entry.createdAt ? (
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {new Date(entry.createdAt).toLocaleString("pt-BR")}
                         </p>
                       ) : null}
@@ -264,7 +264,7 @@ export function AdminAiLabPanel() {
                       </span>
                     ) : null}
                     {typeof entry.confidence === "number" ? (
-                      <span className="shrink-0 text-xs text-slate-500">
+                      <span className="shrink-0 text-xs text-muted-foreground">
                         {Math.round(entry.confidence * 100)}%
                       </span>
                     ) : null}
@@ -278,8 +278,8 @@ export function AdminAiLabPanel() {
 
       {activeTab === "base" ? (
         <div className="space-y-4">
-          <p className="text-sm font-medium text-slate-300">Upload para base jurídica</p>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm font-medium text-muted-foreground">Upload para base jurídica</p>
+          <p className="text-xs text-muted-foreground">
             Envie PDFs, DOCXs ou TXTs com leis, acórdãos do TCU, modelos ou jurisprudência.
             O AI Lab processa automaticamente e adiciona à base de busca semântica.
           </p>
@@ -300,11 +300,11 @@ export function AdminAiLabPanel() {
               htmlFor="ai-lab-upload"
               className="flex cursor-pointer flex-col items-center gap-2 text-center"
             >
-              <FileUp className="h-8 w-8 text-slate-500" />
-              <span className="text-sm text-slate-400">
+              <FileUp className="h-8 w-8 text-muted-foreground" />
+              <span className="text-sm text-muted-foreground">
                 {uploadFile ? uploadFile.name : "Clique para selecionar um arquivo"}
               </span>
-              <span className="text-xs text-slate-600">PDF, DOCX, TXT, HTML — máx. 20 MB</span>
+              <span className="text-xs text-muted-foreground">PDF, DOCX, TXT, HTML — máx. 20 MB</span>
             </label>
           </div>
 

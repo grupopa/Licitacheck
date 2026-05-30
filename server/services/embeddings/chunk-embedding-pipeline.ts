@@ -1,24 +1,19 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { embeddingToSql, generateEmbedding } from "./embedding-service";
 
 const pipelineLogger = logger.child({ scope: "chunk-embedding-pipeline" });
 
-/**
- * Generates and persists embeddings for all chunks of a given document.
- * Runs after upsertDocumentChunks — does not block chunk creation.
- * Safe to call fire-and-forget: never throws.
- */
 export async function generateChunkEmbeddings(input: {
   analysisId: string;
   uploadedDocumentId: string;
 }): Promise<void> {
-  const chunks = await prisma.$queryRawUnsafe<Array<{ id: string; content: string }>>(
-    `SELECT "id", "content" FROM "DocumentChunk"
-     WHERE "uploadedDocumentId" = $1
+  const chunks = await prisma.$queryRaw<Array<{ id: string; content: string }>>(
+    Prisma.sql`SELECT "id", "content" FROM "DocumentChunk"
+     WHERE "uploadedDocumentId" = ${input.uploadedDocumentId}
        AND "embedding" IS NULL
-     LIMIT 300`,
-    input.uploadedDocumentId
+     LIMIT 300`
   );
 
   if (chunks.length === 0) {
@@ -37,10 +32,8 @@ export async function generateChunkEmbeddings(input: {
 
       const vectorLiteral = embeddingToSql(embedding);
 
-      await prisma.$executeRawUnsafe(
-        `UPDATE "DocumentChunk" SET "embedding" = $1::vector WHERE "id" = $2`,
-        vectorLiteral,
-        chunk.id
+      await prisma.$executeRaw(
+        Prisma.sql`UPDATE "DocumentChunk" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${chunk.id}`
       );
 
       success++;
@@ -60,11 +53,6 @@ export async function generateChunkEmbeddings(input: {
   });
 }
 
-/**
- * Vector similarity search over DocumentChunk for a given analysis.
- * Returns chunks ordered by cosine distance to the query embedding.
- * Falls back to empty array if pgvector is unavailable.
- */
 export async function vectorSearchDocumentChunks(input: {
   analysisId: string;
   query: string;
@@ -89,7 +77,7 @@ export async function vectorSearchDocumentChunks(input: {
   const vectorLiteral = embeddingToSql(embedding);
 
   try {
-    const rows = await prisma.$queryRawUnsafe<
+    const rows = await prisma.$queryRaw<
       Array<{
         id: string;
         uploadedDocumentId: string;
@@ -99,21 +87,18 @@ export async function vectorSearchDocumentChunks(input: {
         similarity: number;
       }>
     >(
-      `SELECT
+      Prisma.sql`SELECT
          "id",
          "uploadedDocumentId",
          "chunkIndex",
          "content",
          "section",
-         1 - ("embedding" <=> $1::vector) AS "similarity"
+         1 - ("embedding" <=> ${vectorLiteral}::vector) AS "similarity"
        FROM "DocumentChunk"
-       WHERE "analysisId" = $2
+       WHERE "analysisId" = ${input.analysisId}
          AND "embedding" IS NOT NULL
-       ORDER BY "embedding" <=> $1::vector
-       LIMIT $3`,
-      vectorLiteral,
-      input.analysisId,
-      limit
+       ORDER BY "embedding" <=> ${vectorLiteral}::vector
+       LIMIT ${limit}`
     );
 
     return rows;

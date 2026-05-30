@@ -1,0 +1,7 @@
+{
+  "to": "admin@licitacheck.local",
+  "subject": "Novo acesso à sua conta LicitaCheck",
+  "text": "Olá, Administrador LicitaCheck.\n\nDetectamos um novo acesso à sua conta LicitaCheck.\nData/hora: 26/05/2026, 13:39\nIP: ::1\nDispositivo: Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.121.0 Chrome/142.0.7444.265 Electron/39.8.8 Safari/537.36\nSessão válida até: 25/06/2026, 13:39\n\nSe foi você, nenhuma ação é necessária.\nSe não reconhece este acesso, altere sua senha e encerre sessões em http://localhost:3000/account.",
+  "html": "\n      <div style=\"font-family:Arial,sans-serif;color:#0f172a;line-height:1.6\">\n        <h2 style=\"margin-bottom:8px\">Novo acesso detectado</h2>\n        <p>Olá, Administrador LicitaCheck.</p>\n        <p>Detectamos um novo acesso à sua conta LicitaCheck.</p>\n        <p><strong>Data/hora:</strong> 26/05/2026, 13:39<br/>\n        <strong>IP:</strong> ::1<br/>\n        <strong>Dispositivo:</strong> Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.121.0 Chrome/142.0.7444.265 Electron/39.8.8 Safari/537.36<br/>\n        <strong>Sessão válida até:</strong> 25/06/2026, 13:39</p>\n        <p>Se foi você, nenhuma ação é necessária.</p>\n        <p>Se não reconhece este acesso, altere sua senha e encerre sessões ativas:</p>\n        <p><a href=\"http://localhost:3000/account\" style=\"color:#2563eb\">http://localhost:3000/account</a></p>\n      </div>\n    ",
+  "generatedAt": "2026-05-26T16:39:56.883Z"
+}
