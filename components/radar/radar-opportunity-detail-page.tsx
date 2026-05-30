@@ -592,7 +592,7 @@ export function RadarOpportunityDetailPage() {
   }
 
   useEffect(() => {
-    if (!analysisState.analysisId) {
+    if (!analysisState.analysisId || analysisState.status === "ANALYZED") {
       setAnalysisStatusDetail(null);
       setAnalysisPollingError(null);
       setAnalysisPollingTimedOut(false);
