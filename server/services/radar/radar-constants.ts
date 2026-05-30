@@ -39,6 +39,21 @@ export const radarPrefetchCacheMaxEntries = 80;
 export const radarPrefetchMaxDocuments = 4;
 export const radarImportMaxDocumentsWhenPrefetched = 6;
 
+// Detail page settings
+export const radarDetailMaxItemResultsLookups = 6;
+export const radarDetailItemResultsBatchSize = 4;
+export const radarDetailItemsTimeoutMs = 15_000;
+export const radarDetailFilesTimeoutMs = 15_000;
+export const radarDetailItemResultsTimeoutMs = 10_000;
+
+// Index sync settings
+export const radarIndexSyncStateKey = "pncp-opportunities-open";
+export const radarIndexSyncPageSize = 50;
+export const radarIndexSyncMaxPagesDefault = 400;
+export const radarIndexSyncBatchSizeDefault = 4;
+export const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
+export const radarOpenLookaheadDaysDefault = 365;
+
 // Supplement / primary search settings
 export const radarPncpSearchSupplementEnabledDefault = true;
 export const radarPncpSearchSupplementMaxPagesDefault = 10;
