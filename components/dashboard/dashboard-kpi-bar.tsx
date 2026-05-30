@@ -92,8 +92,8 @@ function KpiCard({ metric }: { metric: ExecutiveDashboardMetric }) {
       <p className="mt-4 text-3xl font-semibold tracking-tight text-foreground tabular-nums">
         {metric.value}
       </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{metric.label}</p>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">{metric.hint}</p>
+      <p className="mt-1 truncate text-sm font-semibold text-foreground">{metric.label}</p>
+      <p className="mt-2 truncate text-xs leading-5 text-muted-foreground">{metric.hint}</p>
     </article>
   );
 

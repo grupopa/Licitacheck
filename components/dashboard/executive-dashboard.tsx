@@ -101,7 +101,7 @@ export function ExecutiveDashboard({
               Oportunidades, ações prioritárias, prazos e alertas para decidir o próximo passo rapidamente.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <Button asChild className="gap-2">
               <Link href={"/radar" as Route}>
                 <SearchCheck className="h-4 w-4" />
@@ -249,8 +249,8 @@ function DashboardMetricCard({ metric }: { metric: ExecutiveDashboardMetric }) {
       <p className="mt-4 text-3xl font-semibold tracking-tight text-foreground tabular-nums">
         {metric.value}
       </p>
-      <p className="mt-1 text-sm font-semibold text-foreground">{metric.label}</p>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">{metric.hint}</p>
+      <p className="mt-1 truncate text-sm font-semibold text-foreground">{metric.label}</p>
+      <p className="mt-2 truncate text-xs leading-5 text-muted-foreground">{metric.hint}</p>
     </article>
   );
 
@@ -280,7 +280,7 @@ function DashboardSection({
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="panel-label">{eyebrow}</p>
-          <h2 className="mt-1 text-lg font-semibold text-foreground">{title}</h2>
+          <h2 className="mt-1 truncate text-lg font-semibold text-foreground">{title}</h2>
           {description ? (
             <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p>
           ) : null}
@@ -320,8 +320,8 @@ function PriorityItem({ priority }: { priority: ExecutiveDashboardPriority }) {
         <h3 className="mt-2 line-clamp-2 text-base font-semibold text-foreground">
           {priority.title}
         </h3>
-        <p className="mt-1 text-sm text-muted-foreground">{priority.agency}</p>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        <p className="truncate text-sm text-muted-foreground">{priority.agency}</p>
+        <p className="mt-2 truncate text-sm leading-6 text-muted-foreground">
           <span className="font-semibold text-foreground">Ação recomendada:</span>{" "}
           {priority.recommendedAction}
         </p>
@@ -358,7 +358,7 @@ function RecommendedOpportunityCard({
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
         <div>
           <dt className="panel-label">Valor estimado</dt>
-          <dd className="mt-1 font-semibold text-foreground">
+          <dd className="mt-1 truncate font-semibold text-foreground tabular-nums">
             {opportunity.estimatedValue == null
               ? "Não informado"
               : formatCurrencyBRL(Math.round(opportunity.estimatedValue * 100))}
@@ -366,7 +366,7 @@ function RecommendedOpportunityCard({
         </div>
         <div>
           <dt className="panel-label">Abertura</dt>
-          <dd className="mt-1 font-semibold text-foreground">
+          <dd className="mt-1 truncate font-semibold text-foreground">
             {opportunity.openingAt ? formatDateTime(opportunity.openingAt) : "Não informada"}
           </dd>
         </div>
@@ -400,7 +400,7 @@ function AgendaEventCard({ event }: { event: ExecutiveDashboardAgendaEvent }) {
             {event.title}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">{event.agency}</p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-sm font-semibold text-foreground">
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 truncate text-sm font-semibold text-foreground">
             {formatDateTime(event.eventDate)}
             <span className={cn(
               "text-xs font-medium",
