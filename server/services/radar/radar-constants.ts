@@ -12,12 +12,12 @@ export const radarRateLimitBackoffMaxMs = 6_000;
 export const radarRequestBatchSize = 3;
 
 // Search scope settings
-export const radarPagesPerScopeOpenDefault = 3;
-export const radarPagesPerScopeOpenFocused = 6;
-export const radarPagesPerScopeOpenWithKeyword = 8;
-export const radarPagesPerScopePublishedDefault = 2;
-export const radarPagesPerScopePublishedFocused = 4;
-export const radarPagesPerScopePublishedWithKeyword = 6;
+export const radarPagesPerScopeOpenDefault = 5;
+export const radarPagesPerScopeOpenFocused = 12;
+export const radarPagesPerScopeOpenWithKeyword = 20;
+export const radarPagesPerScopePublishedDefault = 3;
+export const radarPagesPerScopePublishedFocused = 8;
+export const radarPagesPerScopePublishedWithKeyword = 15;
 export const radarMaxUfScopesWithExpandedPages = 3;
 
 // In-memory cache settings
@@ -39,26 +39,11 @@ export const radarPrefetchCacheMaxEntries = 80;
 export const radarPrefetchMaxDocuments = 4;
 export const radarImportMaxDocumentsWhenPrefetched = 6;
 
-// Detail page settings
-export const radarDetailMaxItemResultsLookups = 6;
-export const radarDetailItemResultsBatchSize = 4;
-export const radarDetailItemsTimeoutMs = 15_000;
-export const radarDetailFilesTimeoutMs = 15_000;
-export const radarDetailItemResultsTimeoutMs = 10_000;
-
-// Index sync settings
-export const radarIndexSyncStateKey = "pncp-opportunities-open";
-export const radarIndexSyncPageSize = 50;
-export const radarIndexSyncMaxPagesDefault = 400;
-export const radarIndexSyncBatchSizeDefault = 4;
-export const radarIndexFreshnessMsDefault = 1000 * 60 * 45;
-export const radarOpenLookaheadDaysDefault = 365;
-
 // Supplement / primary search settings
 export const radarPncpSearchSupplementEnabledDefault = true;
-export const radarPncpSearchSupplementMaxPagesDefault = 2;
+export const radarPncpSearchSupplementMaxPagesDefault = 10;
 export const radarPncpSearchSupplementPageSizeDefault = 50;
-export const radarPncpSearchPrimaryMaxPages = 20;
+export const radarPncpSearchPrimaryMaxPages = 40;
 
 // Document download settings
 export const maxDocumentsToDownload = 20;
