@@ -23,7 +23,7 @@ export async function GET(request: Request) {
       { query, suggestions },
       {
         headers: {
-          "Cache-Control": "private, max-age=300, stale-while-revalidate=600",
+          "Cache-Control": "no-store",
         },
       }
     );

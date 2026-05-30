@@ -5,24 +5,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-xl text-sm font-semibold tracking-tight transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 active:translate-y-px",
+  "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground shadow-[0_16px_32px_-20px_hsl(var(--primary))] hover:bg-primary/95 hover:shadow-[0_20px_40px_-22px_hsl(var(--primary))]",
+          "bg-primary-600 text-white hover:bg-primary-700 active:translate-y-0.5 shadow-sm hover:shadow-md",
         secondary:
-          "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/85",
+          "bg-gray-100 text-gray-900 hover:bg-gray-200 active:translate-y-0.5 shadow-sm",
         outline:
-          "border border-border/80 bg-card/90 text-foreground shadow-sm hover:border-primary/35 hover:bg-card dark:border-border dark:bg-card dark:shadow-none dark:hover:border-primary/40 dark:hover:bg-background",
-        ghost: "text-foreground hover:bg-muted/80",
+          "border border-gray-300 text-gray-700 hover:bg-gray-50 active:translate-y-0.5 shadow-sm",
+        ghost: "text-gray-600 hover:bg-gray-100 active:translate-y-0.5",
         destructive:
-          "bg-destructive text-destructive-foreground shadow-[0_14px_28px_-18px_rgba(220,38,38,0.6)] hover:bg-destructive/92"
+          "bg-danger-600 text-white hover:bg-danger-700 active:translate-y-0.5 shadow-sm hover:shadow-md",
+        success:
+          "bg-success-600 text-white hover:bg-success-700 active:translate-y-0.5 shadow-sm hover:shadow-md",
+        warning:
+          "bg-warning-500 text-white hover:bg-warning-600 active:translate-y-0.5 shadow-sm hover:shadow-md"
       },
       size: {
-        default: "h-11 px-5",
-        sm: "h-9 px-3.5 text-xs",
-        lg: "h-12 px-6 text-[15px]",
+        default: "h-10 px-4 py-2 text-sm",
+        sm: "h-8 px-3 text-xs",
+        lg: "h-12 px-6 text-base",
         icon: "h-10 w-10 p-0"
       }
     },

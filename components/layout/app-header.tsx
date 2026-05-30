@@ -1,3 +1,4 @@
+import { useEffect, useState, memo } from "react";
 import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun } from "lucide-react";
 
 import { NotificationsBellButton } from "@/components/layout/notifications-bell-button";
@@ -5,7 +6,7 @@ import { UserAccountMenu } from "@/components/layout/user-account-menu";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export function AppHeader({
+export const AppHeader = memo(function AppHeader({
   userName,
   planKey,
   isAdmin,
@@ -36,12 +37,19 @@ export function AppHeader({
 }) {
   const hasPageHeading = Boolean(pageTitle || pageEyebrow || pageDescription);
 
-  const today = new Date().toLocaleDateString("pt-BR", {
-    weekday: "short",
-    day: "2-digit",
-    month: "short",
-    year: "numeric"
-  });
+  const [today, setToday] = useState("");
+
+  useEffect(() => {
+    const formattedToday = new Intl.DateTimeFormat("pt-BR", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      timeZone: "America/Sao_Paulo"
+    }).format(new Date());
+
+    setToday(formattedToday);
+  }, []);
 
   return (
     <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-sm print:hidden">
@@ -91,6 +99,11 @@ export function AppHeader({
               <h1 className="truncate text-lg font-semibold text-foreground">
                 {pageTitle ?? "Workspace"}
               </h1>
+              {pageDescription && (
+                <p className="hidden truncate text-sm text-muted-foreground sm:block">
+                  {pageDescription}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -99,7 +112,7 @@ export function AppHeader({
         <div className="flex shrink-0 items-center gap-2">
           {/* Date */}
           <div className="hidden items-center gap-2 rounded-lg border border-border bg-muted px-3 py-1.5 text-sm text-muted-foreground sm:flex">
-            <span className="capitalize">{today}</span>
+            <span className="capitalize">{today || "Carregando data"}</span>
           </div>
 
           {/* Theme toggle */}
@@ -119,12 +132,12 @@ export function AppHeader({
           </Button>
 
           {/* Notifications */}
-          <NotificationsBellButton theme={theme} />
+          <NotificationsBellButton />
 
           {/* User avatar */}
-          <UserAccountMenu userName={userName} isAdmin={isAdmin} theme={theme} />
+          <UserAccountMenu userName={userName} isAdmin={isAdmin} />
         </div>
       </div>
     </header>
   );
-}
+});

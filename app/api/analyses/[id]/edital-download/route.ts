@@ -34,7 +34,7 @@ async function fetchPncpAttachmentList(cnpj: string, ano: number, sequencial: nu
   const listUrl = `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`;
   const response = await fetch(listUrl, {
     headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(8000)
+    signal: AbortSignal.timeout(20000)
   });
   if (!response.ok) return null;
   return response.json() as Promise<PncpFileEntry[]>;

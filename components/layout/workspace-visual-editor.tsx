@@ -334,21 +334,21 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
         <div className="w-[360px] rounded-2xl border border-[#CBD5E1] bg-white p-4 text-[#0F172A] shadow-2xl">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#64748B]">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Editor visual
               </p>
               <p className="mt-1 text-sm font-semibold">{pathname}</p>
             </div>
             <button
               type="button"
-              className="rounded-full p-2 text-[#64748B] hover:bg-[#F1F5F9]"
+              className="rounded-full p-2 text-muted-foreground hover:bg-[#F1F5F9]"
               onClick={() => setIsEditing(false)}
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
-          <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#475569]">
+          <div className="mt-4 rounded-xl border border-[#E2E8F0] bg-background px-3 py-2 text-xs text-[#475569]">
             {selectedLabel}
           </div>
 

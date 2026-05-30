@@ -156,7 +156,7 @@ export function AccountProfileForm({
 
         if (payload?.requiresEmailVerification && payload.redirectTo) {
           // Validar que é um path relativo antes de navegar
-          const safePath = payload.redirectTo.startsWith("/") ? payload.redirectTo : "/dashboard";
+          const safePath = payload.redirectTo.startsWith("/") ? payload.redirectTo : "/inicio";
           window.location.href = safePath;
           return;
         }

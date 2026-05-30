@@ -116,7 +116,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
         description={`${analysis.agency} | Edital/Pregão: ${analysis.editalNumber} | Sessão ${displaySessionDate}`}
         actions={
           <>
-            <Button asChild variant="outline" className="border-[#E5E7EB]">
+            <Button asChild variant="outline" className="border-border">
               <Link href={"/analyses" as Route} className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Voltar para análises
@@ -219,7 +219,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
           >
             <div className="space-y-5">
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[#0B0F1A]">Red flags</p>
+                <p className="text-sm font-semibold text-foreground">Red flags</p>
 
                 {company?.redFlags.length ? (
                   <ul className="space-y-2">
@@ -233,17 +233,17 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     ))}
                   </ul>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-sm text-[#475467]">
+                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-background px-4 py-3 text-sm text-muted-foreground">
                     Nenhum red flag adicional registrado até agora.
                   </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-semibold text-[#0B0F1A]">Fontes públicas consultadas</p>
+                <p className="text-sm font-semibold text-foreground">Fontes públicas consultadas</p>
 
                 {analysis.publicSourceChecks.length === 0 ? (
-                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-4 py-3 text-sm text-[#475467]">
+                  <p className="rounded-xl border border-dashed border-[#D0D5DD] bg-background px-4 py-3 text-sm text-muted-foreground">
                     Nenhuma fonte consolidada nesta rodada.
                   </p>
                 ) : (
@@ -251,14 +251,14 @@ export default async function AnalysisDetailPage({ params }: Params) {
                     {analysis.publicSourceChecks.map((source) => (
                       <article
                         key={source.id}
-                        className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4"
+                        className="rounded-xl border border-border bg-white px-4 py-4"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-[#0B0F1A]">
+                            <p className="text-sm font-semibold text-foreground">
                               {source.source}
                             </p>
-                            <p className="mt-1 text-sm leading-6 text-[#475467]">
+                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
                               {source.summary}
                             </p>
                           </div>
@@ -303,7 +303,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
             subtitle="Encaminhamento operacional do caso."
           >
             <div className="space-y-3">
-              <p className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4 text-sm leading-6 text-[#475467]">
+              <p className="rounded-xl border border-border bg-background px-4 py-4 text-sm leading-6 text-muted-foreground">
                 {decisionSummary.nextAction}
               </p>
 
@@ -316,7 +316,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 />
               ) : null}
 
-              <Button asChild variant="outline" className="w-full border-[#E5E7EB]">
+              <Button asChild variant="outline" className="w-full border-border">
                 <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
                   Abrir relatório executivo
                   <ArrowRight className="h-4 w-4" />
@@ -380,7 +380,7 @@ function DecisionPanel({
     tone === "good"
       ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
       : tone === "warn"
-        ? "border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]"
+        ? "border-[#FDE68A] bg-[#FFFBEB] text-amber-700 dark:text-amber-300"
         : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]";
 
   return (
@@ -406,14 +406,14 @@ function InfoBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4">
-      <div className="flex items-center gap-2 text-[#475467]">
+    <div className="rounded-xl border border-border bg-white px-4 py-4">
+      <div className="flex items-center gap-2 text-muted-foreground">
         <Icon className="h-4 w-4 text-[#2563EB]" />
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
           {label}
         </p>
       </div>
-      <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">{value}</p>
+      <p className="mt-2 text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -426,11 +426,11 @@ function TextBlock({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-4 py-4">
+    <div className="rounded-xl border border-border bg-background px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
         {title}
       </p>
-      <p className="mt-2 text-sm leading-6 text-[#475467]">{value}</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{value}</p>
     </div>
   );
 }
@@ -449,10 +449,10 @@ function KpiTile({
       ? "text-[#DC2626]"
       : tone === "warn"
         ? "text-[#D97706]"
-        : "text-[#0B0F1A]";
+        : "text-foreground";
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-4">
+    <div className="rounded-xl border border-border bg-white px-4 py-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#98A2B3]">
         {label}
       </p>
@@ -469,11 +469,11 @@ function QuickMetric({
   value: string;
 }) {
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white px-4 py-3">
+    <div className="rounded-xl border border-border bg-white px-4 py-3">
       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#98A2B3]">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-[#0B0F1A]">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }

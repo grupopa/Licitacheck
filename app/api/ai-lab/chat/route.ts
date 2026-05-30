@@ -67,6 +67,7 @@ export async function POST(request: Request) {
 
     // --- Primary path: external AI LAB Railway service ---
     const externalResult = aiLabApiKey ? await chatWithAiLab({
+      apiKey: aiLabApiKey,
       message: payload.message,
       quickActionId: payload.quickActionId,
       analysisMode: payload.analysisMode,
@@ -176,15 +177,16 @@ export async function POST(request: Request) {
 
 function toInternalFallbackResponse(result: AnalysisAssistantResult): AiLabChatResponse {
   const r = result.response;
+  const requestedSections = resolveRequestedAssistantSections(result.question);
   const sections: string[] = [
     `### ${r.headline}`,
     r.summary,
-    listSection("Documentos e habilitação", r.requiredDocuments),
-    listSection("Pontos pendentes", r.missingOrUnclear),
-    listSection("Prazos relevantes", r.deadlines),
-    listSection("Riscos", r.risks),
+    requestedSections.documents ? listSection("Documentos e habilitação", r.requiredDocuments) : null,
+    requestedSections.documents ? listSection("Pontos pendentes", r.missingOrUnclear) : null,
+    requestedSections.deadlines ? listSection("Prazos relevantes", r.deadlines) : null,
+    requestedSections.risks ? listSection("Riscos", r.risks) : null,
     listSection("Ações recomendadas", r.recommendedActions),
-    r.proposalDraft ? `### Minuta\n${r.proposalDraft}` : null,
+    requestedSections.proposal && r.proposalDraft ? `### Minuta\n${r.proposalDraft}` : null,
     r.confidenceNote ? `_${r.confidenceNote}_` : null,
   ].filter((s): s is string => Boolean(s));
 
@@ -202,6 +204,27 @@ function toInternalFallbackResponse(result: AnalysisAssistantResult): AiLabChatR
   };
 }
 
+function resolveRequestedAssistantSections(question: string) {
+  const normalized = question
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  const asksProposal = /\b(proposta|orcamento|orçamento|preco|preço|valor|cotacao|cotação)\b/.test(normalized);
+  const asksDocuments = /\b(document|habilit|certidao|certidão|atestado|qualificacao|qualificação)\b/.test(normalized);
+  const asksDeadlines = /\b(prazo|data|sessao|sessão|venc|encerr|abertura|impugn|esclarec)\b/.test(normalized);
+  const asksRisks = /\b(risco|restritiv|impugn|recurso|problema|atencao|atenção|irregular|direcion)\b/.test(normalized);
+  const hasSpecificIntent = asksProposal || asksDocuments || asksDeadlines || asksRisks;
+
+  return {
+    proposal: asksProposal,
+    documents: hasSpecificIntent ? asksDocuments : true,
+    deadlines: hasSpecificIntent ? asksDeadlines : true,
+    risks: hasSpecificIntent ? asksRisks : true
+  };
+}
+
 function buildContextualFallback(
   payload: z.infer<typeof chatRequestSchema>
 ): AiLabChatResponse {
@@ -212,6 +235,14 @@ function buildContextualFallback(
       "Para respostas detalhadas, acesse uma licitação específica no Radar ou em Minhas Licitações.",
     radar:
       "Abra uma licitação no Radar para análise completa — objeto, habilitação, riscos e prazos.",
+    opportunity_details:
+      "Nesta licitação, posso apoiar a decisão sobre aderência, documentos, riscos, prazos e próximos passos. Gere ou atualize a análise do edital para ampliar a precisão.",
+    proposal:
+      "Na proposta, posso ajudar a organizar escopo, riscos e pendências a partir da análise da licitação já processada.",
+    monitoring:
+      "No monitoramento, posso orientar sobre mensagens e eventos quando estiverem vinculados a uma licitação específica.",
+    ai_lab_workspace:
+      "Selecione uma licitação ou relatório para que eu responda com base no contexto oficial já processado.",
     organization:
       "Selecione uma licitação para análise. Posso ajudar com habilitação, riscos, proposta e recursos.",
     calendar:

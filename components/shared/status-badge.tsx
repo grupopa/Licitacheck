@@ -21,12 +21,12 @@ const config: Record<
 > = {
   OPEN: {
     label: "Em andamento",
-    className: "bg-[#EFF6FF] text-[#2563EB] border-[#DBEAFE]",
+    className: "bg-blue-50 dark:bg-blue-950/30 text-[#2563EB] border-[#DBEAFE]",
     icon: Clock
   },
   PENDING_REVIEW: {
     label: "Revisão pendente",
-    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    className: "bg-[#FFFBEB] text-amber-600 dark:text-amber-400 border-[#FDE68A]",
     icon: AlertTriangle
   },
   COMPLETED: {
@@ -41,7 +41,7 @@ const config: Record<
   },
   PARTIALLY_COMPLIANT: {
     label: "Parcial",
-    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    className: "bg-[#FFFBEB] text-amber-600 dark:text-amber-400 border-[#FDE68A]",
     icon: ShieldAlert
   },
   NON_COMPLIANT: {
@@ -51,7 +51,7 @@ const config: Record<
   },
   MANUAL_REVIEW: {
     label: "Revisão manual",
-    className: "bg-[#F5F7FA] text-[#475467] border-[#E5E7EB]",
+    className: "bg-[#F5F7FA] text-muted-foreground border-border",
     icon: AlertTriangle
   },
   LOW: {
@@ -61,7 +61,7 @@ const config: Record<
   },
   MEDIUM: {
     label: "Vale analisar",
-    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    className: "bg-[#FFFBEB] text-amber-600 dark:text-amber-400 border-[#FDE68A]",
     icon: AlertTriangle
   },
   HIGH: {
@@ -76,7 +76,7 @@ const config: Record<
   },
   ALERT: {
     label: "Vale analisar",
-    className: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
+    className: "bg-[#FFFBEB] text-amber-600 dark:text-amber-400 border-[#FDE68A]",
     icon: AlertTriangle
   },
   RESTRICTED: {
@@ -86,7 +86,7 @@ const config: Record<
   },
   NOT_FOUND: {
     label: "Sem dados",
-    className: "bg-[#F5F7FA] text-[#98A2B3] border-[#E5E7EB]",
+    className: "bg-[#F5F7FA] text-[#98A2B3] border-border",
     icon: MinusCircle
   }
 };

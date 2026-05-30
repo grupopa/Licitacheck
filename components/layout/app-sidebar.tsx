@@ -6,35 +6,43 @@ import { usePathname, useRouter } from "next/navigation";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
+  BriefcaseBusiness,
   CalendarDays,
-  ClipboardList,
   Compass,
-  FileCheck2,
-  FileSearch,
-  Gavel,
-  LayoutDashboard,
-  Lightbulb,
+  FileText,
+  FolderOpen,
+  Home,
+  Search,
   Settings,
   ShieldCheck,
-  Target,
   TriangleAlert,
-  WalletCards,
-  X
+  WalletCards
 } from "lucide-react";
 
 import { APP_NAME } from "@/lib/constants";
 import { LicitacheckLogo, LicitacheckMark } from "@/components/public/brand-logo";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
 type NavItem = {
   href: string;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof Home;
   match?: (pathname: string) => boolean;
   shortcut?: string;
   clearOnNav?: string;
 };
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
 export const AppSidebar = memo(function AppSidebar({
   isAdmin,
@@ -68,9 +76,9 @@ export const AppSidebar = memo(function AppSidebar({
     let lastKey = "";
     let resetTimer: ReturnType<typeof setTimeout>;
     const shortcuts: Record<string, string> = {
-      h: "/dashboard", r: "/radar", l: "/opportunities",
-      a: "/agenda", p: "/ferramentas/propostas", b: "/ferramentas/habilitacao",
-      m: "/monitoring", d: "/opportunities/bidding", i: "/analyses", t: "/ferramentas"
+      h: "/inicio", r: "/radar", l: "/opportunities",
+      a: "/agenda", p: "/ferramentas/propostas",
+      m: "/monitoring", i: "/analyses", d: "/ferramentas"
     };
     function onKeyDown(e: KeyboardEvent) {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
@@ -90,96 +98,75 @@ export const AppSidebar = memo(function AppSidebar({
     return () => { document.removeEventListener("keydown", onKeyDown); clearTimeout(resetTimer); };
   }, []);
 
-  const primaryItems = useMemo<NavItem[]>(() => {
-    const items = ([
-      {
-        href: "/dashboard",
-        label: "Início",
-        icon: LayoutDashboard,
-        shortcut: "G H",
-        match: (value: string) => value === "/dashboard" || value === "/home"
-      },
-      {
-        href: "/radar",
-        label: "Radar de Oportunidades",
-        icon: Compass,
-        shortcut: "G R",
-        match: (value: string) => value === "/radar" || value.startsWith("/radar/"),
-        clearOnNav: "lck:radar:clear-on-mount"
-      },
-      {
-        href: "/opportunities",
-        label: "Minhas Licitações",
-        icon: Target,
-        shortcut: "G L",
-        match: (value: string) =>
-          value === "/opportunities" ||
-          (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
-      },
-      {
-        href: "/agenda",
-        label: "Agenda",
-        icon: CalendarDays,
-        shortcut: "G A",
-        match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
-      },
-      {
-        href: "/ferramentas/propostas",
-        label: "Propostas",
-        icon: ClipboardList,
-        shortcut: "G P",
-        match: (value: string) =>
-          value === "/ferramentas/propostas" ||
-          value.startsWith("/ferramentas/propostas/")
-      },
-      {
-        href: "/ferramentas/habilitacao",
-        label: "Habilitação",
-        icon: FileCheck2,
-        shortcut: "G B",
-        match: (value: string) =>
-          value === "/ferramentas/habilitacao" ||
-          value.startsWith("/ferramentas/habilitacao/")
-      },
-      {
-        href: "/monitoring",
-        label: "Monitoramento",
-        icon: Activity,
-        shortcut: "G M",
-        match: (value: string) =>
-          value === "/monitoring" || value.startsWith("/monitoring/")
-      },
-      {
-        href: "/opportunities/bidding",
-        label: "Lances",
-        icon: Gavel,
-        shortcut: "G D",
-        match: (value: string) =>
-          value === "/opportunities/bidding" ||
-          value.startsWith("/opportunities/bidding/")
-      },
-      {
-        href: "/analyses",
-        label: "Inteligência",
-        icon: FileSearch,
-        shortcut: "G I",
-        match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
-      },
-      {
-        href: "/ferramentas",
-        label: "Ferramentas",
-        icon: Lightbulb,
-        shortcut: "G T",
-        match: (value: string) =>
-          value === "/ferramentas" ||
-          (value.startsWith("/ferramentas/") &&
-            !value.startsWith("/ferramentas/propostas") &&
-            !value.startsWith("/ferramentas/habilitacao"))
-      },
-    ] as Array<NavItem | null>).filter((item): item is NavItem => item != null);
+  const coreItems = useMemo<NavItem[]>(() => [
+    {
+      href: "/inicio",
+      label: "Início",
+      icon: Home,
+      shortcut: "G H",
+      match: (value: string) => value === "/inicio" || value === "/dashboard" || value === "/home"
+    },
+    {
+      href: "/radar",
+      label: "Oportunidades",
+      icon: Compass,
+      shortcut: "G R",
+      match: (value: string) => value === "/radar" || value.startsWith("/radar/"),
+      clearOnNav: "lck:radar:clear-on-mount"
+    },
+    {
+      href: "/opportunities",
+      label: "Minhas Licitações",
+      icon: BriefcaseBusiness,
+      shortcut: "G L",
+      match: (value: string) =>
+        value === "/opportunities" ||
+        (value.startsWith("/opportunities/") && !value.startsWith("/opportunities/bidding"))
+    },
+    {
+      href: "/agenda",
+      label: "Agenda",
+      icon: CalendarDays,
+      shortcut: "G A",
+      match: (value: string) => value === "/agenda" || value.startsWith("/agenda/")
+    },
+  ], []);
 
-    return items;
-  }, []);
+  const moduleItems = useMemo<NavItem[]>(() => [
+    {
+      href: "/ferramentas/propostas",
+      label: "Propostas",
+      icon: FileText,
+      shortcut: "G P",
+      match: (value: string) =>
+        value === "/ferramentas/propostas" ||
+        value.startsWith("/ferramentas/propostas/")
+    },
+    {
+      href: "/monitoring",
+      label: "Monitoramento",
+      icon: Activity,
+      shortcut: "G M",
+      match: (value: string) =>
+        value === "/monitoring" || value.startsWith("/monitoring/")
+    },
+    {
+      href: "/analyses",
+      label: "Análises",
+      icon: Search,
+      shortcut: "G I",
+      match: (value: string) => value === "/analyses" || value.startsWith("/analyses/")
+    },
+    {
+      href: "/ferramentas",
+      label: "Documentos",
+      icon: FolderOpen,
+      shortcut: "G D",
+      match: (value: string) =>
+        value === "/ferramentas" ||
+        value.startsWith("/ferramentas/")
+    },
+  ], []);
 
   const secondaryItems = useMemo<NavItem[]>(() => {
     const items: NavItem[] = [
@@ -223,7 +210,7 @@ export const AppSidebar = memo(function AppSidebar({
         )}
       >
         <Link
-          href={"/dashboard" as Route}
+          href={"/inicio" as Route}
           className="flex items-center gap-3"
           title={desktopCollapsed ? APP_NAME : undefined}
           onClick={onCloseMobile}
@@ -238,17 +225,6 @@ export const AppSidebar = memo(function AppSidebar({
             />
           )}
         </Link>
-
-        {onCloseMobile && !desktopCollapsed && (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            className="ml-auto inline-flex h-8 w-8 items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white lg:hidden"
-            title="Fechar menu"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
       </div>
 
       {/* Nav */}
@@ -259,10 +235,29 @@ export const AppSidebar = memo(function AppSidebar({
         )}
       >
         <SidebarGroup
-          label={copy.operationLabel}
+          label="Operação"
           collapsed={desktopCollapsed}
         >
-          {primaryItems.map((item) => (
+          {coreItems.map((item) => (
+            <SidebarLink
+              key={item.href + item.label}
+              item={item}
+              pathname={pathname}
+              collapsed={desktopCollapsed}
+              onClick={onCloseMobile}
+            />
+          ))}
+        </SidebarGroup>
+
+        {!desktopCollapsed && (
+          <div className="mx-4 mb-5 h-px bg-gradient-to-r from-transparent via-gray-400/20 to-transparent" />
+        )}
+
+        <SidebarGroup
+          label="Módulos"
+          collapsed={desktopCollapsed}
+        >
+          {moduleItems.map((item) => (
             <SidebarLink
               key={item.href + item.label}
               item={item}
@@ -274,7 +269,7 @@ export const AppSidebar = memo(function AppSidebar({
         </SidebarGroup>
 
         <SidebarGroup
-          label={copy.accountLabel}
+          label="Configurações"
           collapsed={desktopCollapsed}
         >
           {secondaryItems.map((item) => (
@@ -294,23 +289,25 @@ export const AppSidebar = memo(function AppSidebar({
         <div className="border-t border-white/10 px-4 py-4 space-y-3">
           {copy.showFooter && (
             <div className="rounded-xl bg-white/10 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-widest text-white/50">
+              <p className="text-[11px] font-semibold uppercase tracking-widest text-foreground/50">
                 {copy.footerTitle}
               </p>
-              <p className="mt-1.5 text-xs leading-5 text-white/70">
+              <p className="mt-1.5 text-xs leading-5 text-foreground/70">
                 {copy.footerText}
               </p>
             </div>
           )}
           <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2563EB] text-xs font-semibold text-white">
-              {userName ? userName.trim().charAt(0).toUpperCase() : "?"}
-            </div>
+            <Avatar className="h-8 w-8 ring-1 ring-white/20">
+              <AvatarFallback className="text-xs bg-primary/80 text-primary-foreground">
+                {userName ? getInitials(userName) : "?"}
+              </AvatarFallback>
+            </Avatar>
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium text-white">
+              <p className="truncate text-sm font-medium text-foreground">
                 {userName || planName}
               </p>
-              <p className="truncate text-xs text-white/50">
+              <p className="truncate text-xs text-foreground/50">
                 {planName}
               </p>
             </div>
@@ -324,6 +321,8 @@ export const AppSidebar = memo(function AppSidebar({
     <>
       {/* Desktop sidebar */}
       <aside
+        data-sidebar
+        aria-label="Navegação principal"
         onMouseEnter={() => {
           if (collapsed) setHoverExpanded(true);
         }}
@@ -336,26 +335,12 @@ export const AppSidebar = memo(function AppSidebar({
         {sidebarContent}
       </aside>
 
-      {/* Mobile overlay */}
-      <div
-        className={cn(
-          "fixed inset-0 z-40 bg-black/60 backdrop-blur-[2px] transition-opacity lg:hidden",
-          mobileOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0"
-        )}
-        onClick={onCloseMobile}
-      />
-
-      {/* Mobile drawer */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 flex w-[88vw] max-w-[320px] flex-col bg-[#0A2540] shadow-2xl transition-transform lg:hidden",
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        {sidebarContent}
-      </aside>
+      {/* Mobile sheet */}
+      <Sheet open={mobileOpen} onOpenChange={(open) => { if (!open) onCloseMobile?.(); }}>
+        <SheetContent side="left" className="w-[88vw] max-w-[320px] bg-[#0A2540] p-0 [&>button]:text-white/70 [&>button]:hover:text-white">
+          {sidebarContent}
+        </SheetContent>
+      </Sheet>
     </>
   );
 });
@@ -372,7 +357,7 @@ function SidebarGroup({
   return (
     <section className="mb-6">
       {!collapsed && (
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/40">
+        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground/40">
           {label}
         </p>
       )}
@@ -381,7 +366,7 @@ function SidebarGroup({
   );
 }
 
-function SidebarLink({
+const SidebarLink = memo(function SidebarLink({
   item,
   pathname,
   collapsed,
@@ -407,14 +392,15 @@ function SidebarLink({
   return (
     <Link
       href={item.href as Route}
+      data-active={isActive ? "true" : "false"}
       title={collapsed ? item.label : undefined}
       onClick={handleClick}
       className={cn(
         "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
-          ? "bg-[#2563EB] text-white shadow-sm"
-          : "text-white/60 hover:bg-white/10 hover:text-white"
+          ? "bg-[#2563EB] text-foreground shadow-sm"
+          : "text-foreground/60 hover:bg-white/10 hover:text-foreground"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
@@ -424,7 +410,7 @@ function SidebarLink({
           {item.shortcut && (
             <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
               {item.shortcut.split(" ").map((k, i) => (
-                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-white/70">
+                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-foreground/70">
                   {k}
                 </kbd>
               ))}
@@ -434,4 +420,4 @@ function SidebarLink({
       )}
     </Link>
   );
-}
+});

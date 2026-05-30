@@ -23,6 +23,49 @@ type Params = {
   }>;
 };
 
+function resolveAiDegradedWarning(error: unknown, aiConfigured: boolean): string {
+  if (isAppError(error) && error.code === "AI_REPORT_SOURCE_REQUIRED") {
+    return "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
+  }
+
+  if (!aiConfigured) {
+    return "AI Lab não está ativo neste ambiente. Configure AI_LAB_ENABLED=true e AI_LAB_API_KEY no Railway para ativar.";
+  }
+
+  const technicalReason = isAppError(error) ? error.message?.trim() : "";
+  const normalizedReason = technicalReason.toLowerCase();
+
+  if (!normalizedReason) {
+    return "IA indisponível no momento. Tente novamente em instantes.";
+  }
+
+  if (normalizedReason.includes("nenhum provedor de ia disponivel")) {
+    return "IA indisponível no momento. Motivo provável: nenhum provedor de IA configurado para este ambiente.";
+  }
+
+  if (
+    normalizedReason.includes("api_key") ||
+    normalizedReason.includes("chave") ||
+    normalizedReason.includes("sem permissao")
+  ) {
+    return "IA indisponível no momento. Motivo provável: credenciais do provedor de IA ausentes, inválidas ou sem permissão.";
+  }
+
+  if (normalizedReason.includes("limite") || normalizedReason.includes("429")) {
+    return "IA indisponível no momento. Motivo provável: limite de uso do provedor atingido.";
+  }
+
+  if (normalizedReason.includes("timeout") || normalizedReason.includes("tempo limite")) {
+    return "IA indisponível no momento. Motivo provável: tempo limite excedido no provedor de IA.";
+  }
+
+  if (normalizedReason.includes("documento") || normalizedReason.includes("storage")) {
+    return "IA indisponível no momento. Motivo provável: falha ao acessar os documentos oficiais para análise.";
+  }
+
+  return `IA indisponível no momento. Motivo provável: ${technicalReason}`;
+}
+
 export async function POST(request: Request, { params }: Params) {
   const { id } = await params;
   const routeId = "POST /api/analyses/[id]/generate-ai-report";
@@ -81,13 +124,7 @@ export async function POST(request: Request, { params }: Params) {
           });
         }
         degraded = true;
-        if (error.code === "AI_REPORT_SOURCE_REQUIRED") {
-          warning = "Geramos um relatório em modo de contingência com os dados consolidados disponíveis.";
-        } else if (aiConfigured) {
-          warning = "IA indisponível no momento. Tente novamente em instantes.";
-        } else {
-          warning = "AI Lab não está ativo neste ambiente. Configure AI_LAB_ENABLED=true e AI_LAB_API_KEY no Railway para ativar.";
-        }
+        warning = resolveAiDegradedWarning(error, aiConfigured);
       } else {
         throw error;
       }

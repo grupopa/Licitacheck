@@ -71,13 +71,13 @@ export function MetricCard({
   const toneClasses: Record<string, string> = {
     neutral: "text-foreground",
     success: "text-success",
-    warning: "text-[#D97706] dark:text-[#FBBF24]",
+    warning: "text-warning-foreground",
     danger: "text-destructive",
     info: "text-primary"
   };
 
   return (
-    <div className="surface px-5 py-4">
+    <div className="rounded-xl border border-border bg-card px-5 py-4 shadow-sm">
       <p className="panel-label">
         {label}
       </p>
@@ -123,23 +123,23 @@ export function RiskIndicator({
 }) {
   const config = {
     LOW: {
-      text: label ?? "Boa oportunidade",
-      className: "border-[#A7F3D0] bg-[#D1FAE5] text-[#166534]",
+      text: label ?? "Baixo risco",
+      className: "border-success/30 bg-success/10 text-success",
       icon: CheckCircle2
     },
     MEDIUM: {
-      text: label ?? "Vale analisar",
-      className: "border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]",
+      text: label ?? "Atenção",
+      className: "border-warning/30 bg-warning/10 text-warning-foreground",
       icon: AlertTriangle
     },
     HIGH: {
       text: label ?? "Risco alto",
-      className: "border-[#FECACA] bg-[#FEE2E2] text-[#991B1B]",
+      className: "border-destructive/30 bg-destructive/10 text-destructive",
       icon: ShieldAlert
     },
     NEUTRAL: {
       text: label ?? "Sem classificação",
-      className: "border-border/80 bg-muted/60 text-muted-foreground dark:bg-[#111C31]",
+      className: "border-border bg-muted/40 text-muted-foreground",
       icon: MinusCircle
     }
   } as const;
@@ -161,9 +161,9 @@ export function RiskIndicator({
 
 export function AdminMetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="surface px-4 py-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+    <div className="rounded-xl border border-border bg-card px-4 py-4 shadow-sm">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
     </div>
   );
 }

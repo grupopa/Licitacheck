@@ -20,7 +20,7 @@ export default function AnalysesLoading() {
         <div className="h-5 w-40 animate-pulse rounded bg-white/10" />
         <div className="mt-4 space-y-3">
           {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className="h-24 animate-pulse rounded-2xl border border-white/10 bg-[#111827]" />
+            <div key={index} className="h-24 animate-pulse rounded-2xl border border-white/10 bg-card" />
           ))}
         </div>
       </div>

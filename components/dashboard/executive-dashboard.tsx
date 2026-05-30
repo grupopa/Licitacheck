@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { AddRecommendedOpportunityButton } from "@/components/dashboard/recommended-opportunity-actions";
+import { DashboardKpiBar } from "@/components/dashboard/dashboard-kpi-bar";
 import { Button } from "@/components/ui/button";
 import { WorkspacePage } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL, formatDateTime } from "@/lib/format";
@@ -89,7 +90,7 @@ export function ExecutiveDashboard({
 
   return (
     <WorkspacePage className="max-w-[1500px]">
-      <section className="rounded-2xl border border-border/80 bg-card px-5 py-5 shadow-[0_24px_80px_-46px_rgba(15,23,42,0.7)] sm:px-6 sm:py-6">
+      <section className="rounded-2xl border border-border bg-card px-5 py-5 shadow-sm sm:px-6 sm:py-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="panel-label">Início</p>
@@ -97,8 +98,7 @@ export function ExecutiveDashboard({
               {greeting}, {firstName}. Aqui está o resumo das suas licitações hoje.
             </h1>
             <p className="mt-3 max-w-3xl text-sm leading-7 text-muted-foreground">
-              Veja prioridades, prazos, propostas e alertas para decidir o próximo passo sem
-              procurar informação tela por tela.
+              Oportunidades, ações prioritárias, prazos e alertas para decidir o próximo passo rapidamente.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -111,7 +111,7 @@ export function ExecutiveDashboard({
             <Button asChild variant="outline" className="gap-2">
               <Link href={"/opportunities" as Route}>
                 <Target className="h-4 w-4" />
-                Abrir Minhas Licitações
+                Minhas Licitações
               </Link>
             </Button>
           </div>
@@ -122,7 +122,7 @@ export function ExecutiveDashboard({
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div className="min-w-0">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                  Ação recomendada agora
+                  Ação recomendada
                 </p>
                 <p className="mt-1 line-clamp-1 text-sm font-semibold text-foreground">
                   {nextPriority.title}
@@ -142,16 +142,12 @@ export function ExecutiveDashboard({
         ) : null}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
-        {snapshot.metrics.map((metric) => (
-          <DashboardMetricCard key={metric.key} metric={metric} />
-        ))}
-      </section>
+      <DashboardKpiBar snapshot={snapshot} />
 
       <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
         <div className="space-y-5">
           <DashboardSection
-            eyebrow="Rotina operacional"
+            eyebrow="Ações Prioritárias"
             title="Prioridades de hoje"
             description="Itens que exigem decisão, revisão ou acompanhamento imediato."
             actionHref="/agenda"
@@ -173,7 +169,7 @@ export function ExecutiveDashboard({
           </DashboardSection>
 
           <DashboardSection
-            eyebrow="Radar"
+            eyebrow="Radar de Oportunidades"
             title="Novas oportunidades recomendadas"
             description="Licitações recentes para avaliar aderência e levar para análise quando fizer sentido."
             actionHref="/radar"
@@ -217,7 +213,7 @@ export function ExecutiveDashboard({
             )}
           </DashboardSection>
 
-          <DashboardSection eyebrow="Sinais" title="Alertas importantes">
+          <DashboardSection eyebrow="Alertas Oficiais" title="Alertas importantes">
             <div className="space-y-3">
               {snapshot.alerts.map((alert) => (
                 <AlertCard key={alert.id} alert={alert} />
@@ -236,18 +232,17 @@ function DashboardMetricCard({ metric }: { metric: ExecutiveDashboardMetric }) {
 
   const inner = (
     <article className={cn(
-      "surface px-4 py-4",
-      href && "transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md"
+      "rounded-xl border border-border bg-card px-4 py-4 shadow-sm",
+      href && "transition hover:border-primary/30 hover:shadow-md"
     )}>
       <div className="flex items-start justify-between gap-3">
         <span className={cn(
           "icon-tile",
-          metricToneClass(metric.tone),
-          metric.tone === "danger" && "animate-pulse"
+          metricToneClass(metric.tone)
         )}>
           <Icon className="h-4 w-4" />
         </span>
-        <span className="rounded-full border border-border/80 bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
+        <span className="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
           Hoje
         </span>
       </div>
@@ -457,7 +452,7 @@ function EmptyPanel({
   description: string;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-border/80 bg-muted/35 px-5 py-8 text-center">
+    <div className="rounded-xl border border-dashed border-border bg-muted/20 px-5 py-8 text-center">
       <span className="icon-tile mx-auto">
         <Icon className="h-5 w-5" />
       </span>
@@ -478,10 +473,10 @@ function ToneBadge({
     <span
       className={cn(
         "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold",
-        tone === "danger" && "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300",
-        tone === "warning" && "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300",
-        tone === "info" && "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-300",
-        tone === "success" && "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300"
+        tone === "danger" && "border-destructive/20 bg-destructive/10 text-destructive",
+        tone === "warning" && "border-warning/20 bg-warning/10 text-warning-foreground",
+        tone === "info" && "border-primary/20 bg-primary/10 text-primary",
+        tone === "success" && "border-success/20 bg-success/10 text-success"
       )}
     >
       {children}
@@ -491,19 +486,19 @@ function ToneBadge({
 
 function metricToneClass(tone: ExecutiveDashboardMetric["tone"] | ExecutiveDashboardAlert["tone"]) {
   if (tone === "danger") {
-    return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-300";
+    return "border-destructive/20 bg-destructive/10 text-destructive";
   }
 
   if (tone === "warning") {
-    return "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-300";
+    return "border-warning/20 bg-warning/10 text-warning-foreground";
   }
 
   if (tone === "success") {
-    return "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-300";
+    return "border-success/20 bg-success/10 text-success";
   }
 
   if (tone === "info") {
-    return "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-400/20 dark:bg-blue-500/10 dark:text-blue-300";
+    return "border-primary/20 bg-primary/10 text-primary";
   }
 
   return "";

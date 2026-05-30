@@ -141,17 +141,17 @@ export function AccountSecuritySessions() {
   }
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white">
-      <div className="border-b border-[#E5E7EB] px-6 py-4">
+    <div className="rounded-xl border border-border bg-white">
+      <div className="border-b border-border px-6 py-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               SEGURANÇA
             </p>
-            <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">
+            <h3 className="mt-2 text-lg font-semibold text-foreground">
               Sessões ativas da conta
             </h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <p className="mt-1 text-sm text-muted-foreground">
               Revogue acessos antigos para proteger os dados do cliente.
             </p>
           </div>
@@ -180,32 +180,32 @@ export function AccountSecuritySessions() {
           </div>
         ) : null}
         {isLoading ? (
-          <p className="text-sm text-[#475467]">Carregando sessões...</p>
+          <p className="text-sm text-muted-foreground">Carregando sessões...</p>
         ) : sessions.length === 0 ? (
-          <p className="text-sm text-[#475467]">Nenhuma sessão ativa encontrada.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma sessão ativa encontrada.</p>
         ) : (
           <div className="space-y-2">
             {sessions.map((session) => (
               <div
                 key={session.id}
-                className="rounded-lg border border-[#E5E7EB] bg-white p-3"
+                className="rounded-lg border border-border bg-white p-3"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#0B0F1A]">
+                    <p className="text-sm font-semibold text-foreground">
                       {session.userAgent?.trim() || "Dispositivo não identificado"}
                     </p>
-                    <p className="text-xs text-[#475467]">
+                    <p className="text-xs text-muted-foreground">
                       IP: {session.ipAddress || "não informado"}
                     </p>
-                    <p className="text-xs text-[#64748B]">
+                    <p className="text-xs text-muted-foreground">
                       Início: {formatDateTime(session.createdAt)} | Expira:{" "}
                       {formatDateTime(session.expiresAt)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {session.isCurrent ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1D4ED8]">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
                         <ShieldCheck className="h-3.5 w-3.5" />
                         Atual
                       </span>
@@ -228,7 +228,7 @@ export function AccountSecuritySessions() {
           </div>
         )}
         {currentSession ? (
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-muted-foreground">
             Sessão atual iniciada em {formatDateTime(currentSession.createdAt)}.
           </p>
         ) : null}

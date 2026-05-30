@@ -25,7 +25,17 @@ const config: Config = {
 
         primary: {
           DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))"
+          foreground: "hsl(var(--primary-foreground))",
+          50: "hsl(221 83% 97%)",
+          100: "hsl(221 83% 93%)",
+          200: "hsl(221 83% 88%)",
+          300: "hsl(221 83% 74%)",
+          400: "hsl(221 83% 60%)",
+          500: "hsl(221 83% 53%)",
+          600: "hsl(221 83% 46%)",
+          700: "hsl(221 83% 36%)",
+          800: "hsl(221 83% 28%)",
+          900: "hsl(221 83% 21%)"
         },
 
         secondary: {
@@ -60,17 +70,73 @@ const config: Config = {
 
         success: {
           DEFAULT: "hsl(var(--success))",
-          foreground: "hsl(var(--success-foreground))"
+          foreground: "hsl(var(--success-foreground))",
+          50: "hsl(142 76% 97%)",
+          100: "hsl(142 76% 90%)",
+          200: "hsl(142 76% 80%)",
+          300: "hsl(142 76% 65%)",
+          400: "hsl(142 76% 48%)",
+          500: "hsl(142 76% 36%)",
+          600: "hsl(142 76% 28%)",
+          700: "hsl(142 76% 21%)",
+          800: "hsl(142 76% 16%)",
+          900: "hsl(142 76% 12%)"
         },
 
         warning: {
           DEFAULT: "hsl(var(--warning))",
-          foreground: "hsl(var(--warning-foreground))"
+          foreground: "hsl(var(--warning-foreground))",
+          50: "hsl(38 92% 97%)",
+          100: "hsl(38 92% 90%)",
+          200: "hsl(38 92% 80%)",
+          300: "hsl(38 92% 65%)",
+          400: "hsl(38 92% 52%)",
+          500: "hsl(38 92% 40%)",
+          600: "hsl(38 92% 32%)",
+          700: "hsl(38 92% 24%)",
+          800: "hsl(38 92% 18%)",
+          900: "hsl(38 92% 14%)"
         },
 
         danger: {
-          DEFAULT: "#EF4444",
-          foreground: "#FFFFFF"
+          DEFAULT: "hsl(var(--destructive))",
+          foreground: "hsl(var(--destructive-foreground))",
+          50: "hsl(0 72% 97%)",
+          100: "hsl(0 72% 93%)",
+          200: "hsl(0 72% 88%)",
+          300: "hsl(0 72% 74%)",
+          400: "hsl(0 72% 60%)",
+          500: "hsl(0 72% 51%)",
+          600: "hsl(0 72% 42%)",
+          700: "hsl(0 72% 32%)",
+          800: "hsl(0 72% 24%)",
+          900: "hsl(0 72% 18%)"
+        },
+
+        gray: {
+          50: "#F9FAFB",
+          100: "#F3F4F6",
+          200: "#E5E7EB",
+          300: "#D1D5DB",
+          400: "#9CA3AF",
+          500: "#6B7280",
+          600: "#4B5563",
+          700: "#374151",
+          800: "#1F2937",
+          900: "#111827"
+        },
+
+        slate: {
+          50: "#F8FAFC",
+          100: "#F1F5F9",
+          200: "#E2E8F0",
+          300: "#CBD5E1",
+          400: "#94A3B8",
+          500: "#64748B",
+          600: "#475569",
+          700: "#334155",
+          800: "#1E293B",
+          900: "#0F172A"
         }
       },
 
