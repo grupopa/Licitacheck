@@ -1205,21 +1205,35 @@ export function adaptAiLabToReportInsight(
   const legacyResult = extractLegacyEditalAnalysisPayload(result);
 
   if (!legacyResult) {
+    const rawText = result.fullReport?.trim() || result.professionalReport?.trim() || result.rawResponse?.toString() || "";
     return {
       provider: "openai",
       model: "ai-lab",
       generatedAt: new Date().toISOString(),
       executiveSummary:
-        "A análise foi concluída, mas o retorno não trouxe os campos esperados para renderização detalhada.",
-      criticalFindings: [],
-      manualReviewFocus: ["Confirmar o relatório bruto no AI LAB antes de decidir pela participação."],
+        result.summary?.trim() || result.executiveSummary?.trim() ||
+        "A análise foi concluída, mas o retorno não trouxe os campos estruturados esperados.",
+      fullReport: rawText.length > 0 ? rawText : undefined,
+      finalDecision: {
+        decision: "ANALISAR_MANUALMENTE",
+        summary: result.summary?.trim() || "Análise concluída. Revise os dados brutos no relatório completo.",
+        favorPoints: [],
+        attentionPoints: result.attentionPoints?.length ? result.attentionPoints : [],
+        basicInfo: result.basicInfo ?? { objeto: "Ver relatório completo", orgao: "", dataSessao: "", valorEstimado: "" },
+        sourceVersion: "v2" as const,
+      },
+      evidenceHighlights: result.evidenceHighlights?.length ? result.evidenceHighlights : [],
+      criticalAlerts: result.criticalAlerts?.length ? result.criticalAlerts : [],
+      riskOutlook: result.riskOutlook?.trim() || "",
+      criticalFindings: result.criticalFindings?.length ? result.criticalFindings : [],
+      manualReviewFocus: result.manualReviewFocus?.length ? result.manualReviewFocus : ["Confirmar dados no edital oficial antes de decidir."],
       appealSupportPoints: [],
-      nextSteps: ["Reprocessar a análise para reconstruir o relatório estruturado."],
+      nextSteps: result.nextSteps?.length ? result.nextSteps : ["Reprocessar a análise para gerar relatório estruturado."],
       cautionNote:
+        result.cautionNote?.trim() ||
         "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
       aiLabAnalysisRunId: result.analysisRunId ?? null,
       aiLabPdfAvailable: result.pdfAvailable ?? false,
-      aiLabDocumentSelection: result.documentSelection as unknown as Record<string, unknown> | undefined,
       aiLabProfessionalReport: result.professionalReport,
       aiLabRawResponse: result as Record<string, unknown>,
     };
