@@ -174,7 +174,7 @@ export function TcuBatchPanel() {
           <button
             onClick={runBatch}
             disabled={loading}
-            className="ml-auto flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+            className="ml-auto flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-indigo-600 text-foreground hover:bg-indigo-700 disabled:opacity-50 transition-colors"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {loading ? "Consultando..." : "Consultar em Massa"}

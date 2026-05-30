@@ -24,6 +24,7 @@ import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { PricingGrid } from "@/components/public/pricing-grid";
 import { SiteFooter } from "@/components/public/site-footer";
 import { SiteHeader } from "@/components/public/site-header";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   publicCompanyName,
@@ -53,6 +54,17 @@ export const metadata: Metadata = {
 
 const getLandingPlans = unstable_cache(
   async () => {
+    if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+      return PLAN_CATALOG.map((plan, index) => ({
+        id: `fallback-${plan.key}`,
+        displayOrder: index,
+        isActive: true,
+        ...plan,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      }));
+    }
+
     const plans = await prisma.plan
       .findMany({ where: { isActive: true }, orderBy: { displayOrder: "asc" } })
       .catch(() => []);
@@ -77,6 +89,10 @@ const getLandingPlans = unstable_cache(
 
 const getLandingSiteSettings = unstable_cache(
   async () => {
+    if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+      return { pricingFootnote: DEFAULT_SITE_SETTINGS.pricingFootnote };
+    }
+
     const pricingFootnote = await prisma.siteSetting
       .findUnique({ where: { key: "pricingFootnote" }, select: { value: true } })
       .catch(() => null);
@@ -255,7 +271,7 @@ export default async function LandingPage() {
 
   if (managedPageHtml) {
     return (
-      <div className="min-h-screen bg-[#050C1D] text-[#E2E8F0]">
+      <div className="min-h-screen bg-background text-muted-foreground">
         <SiteHeader />
         <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
           <ManagedHtmlContent html={managedPageHtml} />
@@ -266,22 +282,21 @@ export default async function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F4EE] text-[#111827]">
+    <div className="min-h-screen bg-background text-foreground">
       <SiteHeader />
 
       <main>
         {/* ── 1. HERO ── */}
-        <section className="relative overflow-hidden bg-[#07111F] px-4 pb-16 pt-14 text-white sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
-          <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#F59E0B] to-transparent" />
+        <section className="relative overflow-hidden bg-background px-4 pb-16 pt-14 text-foreground sm:px-6 lg:px-8 lg:pb-20 lg:pt-20">
           <div className="mx-auto grid max-w-6xl gap-10 md:grid-cols-2 md:items-center lg:grid-cols-[1fr_0.92fr]">
             <div>
-              <p className="inline-flex items-center rounded-full border border-[#D97706]/35 bg-[#451A03]/45 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FDE68A]">
+              <p className="text-sm font-medium text-primary">
                 Para empresas que vendem para o governo
               </p>
-              <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-[3.25rem]">
+              <h1 className="mt-6 max-w-3xl text-4xl font-semibold leading-[1.05] tracking-tight text-foreground sm:text-5xl lg:text-[3.25rem]">
                 Decida em minutos se uma licitação merece sua atenção.
               </h1>
-              <p className="mt-5 max-w-2xl text-lg leading-8 text-[#D6DEE8]">
+              <p className="mt-5 max-w-2xl text-lg leading-8 text-muted-foreground">
                 O LicitaCheck ajuda empresas que vendem para o governo a encontrar
                 oportunidades, analisar editais, identificar riscos e organizar prazos
                 em um só lugar.
@@ -291,7 +306,7 @@ export default async function LandingPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="h-12 gap-2 bg-[#F59E0B] px-7 text-[#111827] hover:bg-[#FBBF24]"
+                  className="h-12 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
                 >
                   <Link href={primaryCtaHref}>
                     {primaryCtaLabel}
@@ -302,13 +317,13 @@ export default async function LandingPage() {
                   asChild
                   size="lg"
                   variant="outline"
-                  className="h-12 border-white/25 bg-white/5 px-7 text-white hover:bg-white/10 hover:text-white"
+                  className="h-12 border-border bg-background/50 text-foreground hover:bg-background/80 hover:text-foreground"
                 >
                   <Link href="#fluxo">Ver como funciona</Link>
                 </Button>
               </div>
 
-              <p className="mt-4 text-sm leading-6 text-[#AEBBCC]">
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">
                 Teste grátis por 7 dias. Sem compromisso.
               </p>
             </div>
@@ -335,7 +350,7 @@ export default async function LandingPage() {
         </section>
 
         {/* ── 3. SOLUÇÃO — fluxo de módulos ── */}
-        <section className="border-y border-[#E7DED0] bg-[#FFFDF8] px-4 py-16 sm:px-6 lg:px-8">
+        <section id="produto" className="px-4 py-16 sm:px-6 lg:px-8 bg-white">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
               eyebrow="Do edital à decisão"
@@ -352,16 +367,16 @@ export default async function LandingPage() {
         </section>
 
         {/* ── 4. DEMONSTRAÇÃO ── */}
-        <section className="bg-[#15110B] px-4 py-16 text-white sm:px-6 lg:px-8">
+        <section className="bg-card px-4 py-16 text-foreground sm:px-6 lg:px-8">
           <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2 md:items-center lg:grid-cols-[0.72fr_1fr]">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#FCD34D]">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
                 Exemplo de análise
               </p>
               <h2 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
                 Veja o que o LicitaCheck entrega em cada oportunidade.
               </h2>
-              <p className="mt-4 text-base leading-8 text-[#E8DCC8]">
+              <p className="mt-4 text-base leading-8 text-muted-foreground">
                 Objeto resumido, valor estimado, prazo, aderência, riscos, habilitação
                 e próximos passos — tudo sem precisar ler o edital do zero.
               </p>
@@ -389,7 +404,7 @@ export default async function LandingPage() {
         </section>
 
         {/* ── 6. BENEFÍCIOS ── */}
-        <section className="border-y border-[#E7DED0] bg-white px-4 py-16 sm:px-6 lg:px-8">
+        <section className="border-y border-border bg-card px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <div className="grid gap-10 md:grid-cols-2 md:items-center">
               <SectionHeading
@@ -402,9 +417,9 @@ export default async function LandingPage() {
                 {benefits.map((benefit) => (
                   <li
                     key={benefit}
-                    className="flex items-start gap-2.5 rounded-[10px] border border-[#E7DED0] bg-[#FAFAF8] px-4 py-3 text-sm text-[#374151]"
+                    className="flex items-start gap-2.5 rounded-[10px] border border-border bg-card px-4 py-3 text-sm text-muted-foreground"
                   >
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     {benefit}
                   </li>
                 ))}
@@ -414,7 +429,7 @@ export default async function LandingPage() {
         </section>
 
         {/* ── 7. PLANOS ── */}
-        <section id="precos" className="border-y border-[#D8E0D4] bg-[#ECF5EA] px-4 py-16 sm:px-6 lg:px-8">
+        <section id="precos" className="border-y border-border bg-muted px-4 py-16 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-6xl">
             <SectionHeading
               eyebrow="Planos"
@@ -441,7 +456,7 @@ export default async function LandingPage() {
             </div>
 
             {pricingFootnote && (
-              <p className="mt-4 text-sm leading-6 text-[#4B5563]">{pricingFootnote}</p>
+              <p className="mt-4 text-sm leading-6 text-muted-foreground">{pricingFootnote}</p>
             )}
           </div>
         </section>
@@ -459,13 +474,13 @@ export default async function LandingPage() {
               {faqs.map((faq) => (
                 <div
                   key={faq.question}
-                  className="rounded-[10px] border border-[#E7DED0] bg-white p-5 shadow-sm"
+                  className="rounded-[10px] border border-border bg-white p-5 shadow-sm"
                 >
-                  <p className="flex items-start gap-2 text-base font-semibold text-[#111827]">
-                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#B45309]" />
+                  <p className="flex items-start gap-2 text-base font-semibold text-foreground">
+                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                     {faq.question}
                   </p>
-                  <p className="mt-3 text-sm leading-7 text-[#4B5563]">{faq.answer}</p>
+                  <p className="mt-3 text-sm leading-7 text-muted-foreground">{faq.answer}</p>
                 </div>
               ))}
             </div>
@@ -474,11 +489,11 @@ export default async function LandingPage() {
 
         {/* ── 9. CTA FINAL ── */}
         <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-5xl rounded-[14px] border border-[#F59E0B]/35 bg-[#07111F] px-6 py-12 text-center text-white shadow-[0_28px_70px_-42px_rgba(17,24,39,0.9)] sm:px-10">
+          <div className="mx-auto max-w-5xl rounded-[14px] border border-primary/20 bg-card px-6 py-12 text-center text-foreground shadow-sm sm:px-10">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
               Comece a analisar editais com mais velocidade e menos risco.
             </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-[#D6DEE8]">
+            <p className="mx-auto mt-4 max-w-2xl text-lg leading-8 text-muted-foreground">
               Organize sua rotina de licitações e priorize as oportunidades que realmente
               merecem atenção.
             </p>
@@ -486,7 +501,7 @@ export default async function LandingPage() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 gap-2 bg-[#F59E0B] px-8 text-[#111827] hover:bg-[#FBBF24]"
+                className="h-12 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
@@ -497,15 +512,15 @@ export default async function LandingPage() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 border-white/25 bg-white/5 px-8 text-white hover:bg-white/10 hover:text-white"
+                className="h-12 border-border bg-background/50 text-foreground hover:bg-background/80 hover:text-foreground"
               >
                 <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                   Falar no WhatsApp {publicWhatsappDisplay}
                 </a>
               </Button>
             </div>
-            <p className="mt-4 text-sm text-[#AEBBCC]">Teste grátis por 7 dias. Sem compromisso.</p>
-            <p className="mt-3 text-xs text-[#64748B]">{publicCompanyName}</p>
+            <p className="mt-4 text-sm text-muted-foreground">Teste grátis por 7 dias. Sem compromisso.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{publicCompanyName}</p>
           </div>
         </section>
       </main>
@@ -530,13 +545,13 @@ function SectionHeading({
 }) {
   return (
     <div className="max-w-3xl">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#B45309]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
         {eyebrow}
       </p>
-      <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#111827] sm:text-4xl">
+      <h2 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
         {title}
       </h2>
-      <p className="mt-4 text-base leading-8 text-[#4B5563]">{description}</p>
+      <p className="mt-4 text-base leading-8 text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -553,15 +568,15 @@ function PainSolutionCard({
   solution: string;
 }) {
   return (
-    <article className="rounded-[10px] border border-[#E7DED0] bg-white p-5 shadow-sm">
-      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#FFF7ED] text-[#B45309]">
+    <article className="rounded-[10px] border border-border bg-white p-5 shadow-sm">
+      <div className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-amber-50 dark:bg-amber-950/30 text-amber-600 dark:text-amber-400">
         <Icon className="h-5 w-5" />
       </div>
-      <h3 className="mt-4 text-base font-semibold text-[#111827]">{title}</h3>
-      <p className="mt-2 text-sm leading-6 text-[#6B7280]">{description}</p>
-      <div className="mt-4 flex items-start gap-2 rounded-[8px] bg-[#ECFDF5] px-3 py-2.5">
-        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
-        <p className="text-sm font-medium text-[#065F46]">{solution}</p>
+      <h3 className="mt-4 text-base font-semibold text-foreground">{title}</h3>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{description}</p>
+      <div className="mt-4 flex items-start gap-2 rounded-[8px] bg-emerald-50 dark:bg-emerald-950/30 px-3 py-2.5">
+        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{solution}</p>
       </div>
     </article>
   );
@@ -577,13 +592,13 @@ function ModuleCard({
   description: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-[10px] border border-[#E7DED0] bg-white p-4 shadow-sm">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-[#EFF6FF] text-[#1D4ED8]">
+    <div className="flex items-start gap-3 rounded-[10px] border border-border bg-white p-4 shadow-sm">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] bg-blue-50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400">
         <Icon className="h-4 w-4" />
       </div>
       <div>
-        <p className="text-sm font-semibold text-[#111827]">{label}</p>
-        <p className="mt-1 text-xs leading-5 text-[#6B7280]">{description}</p>
+        <p className="text-sm font-semibold text-foreground">{label}</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
       </div>
     </div>
   );
@@ -596,21 +611,19 @@ function DemoPanel({ opportunity }: { opportunity: LandingFeaturedOpportunity })
     <div className="rounded-[14px] border border-white/12 bg-white/[0.06] p-4 shadow-[0_28px_80px_-48px_rgba(0,0,0,0.95)] backdrop-blur sm:p-5">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#FDE68A]">
+          <Badge variant="warning" className="mb-1">
             {opportunity.badge}
-          </p>
-          <p className="mt-1 text-sm text-[#D6DEE8]">
+          </Badge>
+          <p className="mt-1 text-sm text-muted-foreground">
             {isReal ? "Dados públicos capturados do radar" : "Exemplo visual, sem dados reais"}
           </p>
         </div>
-        <span className="rounded-full bg-[#ECFDF5] px-3 py-1 text-[11px] font-semibold text-[#047857]">
-          {opportunity.status}
-        </span>
+        <Badge variant="success">{opportunity.status}</Badge>
       </div>
 
-      <div className="mt-4 rounded-[10px] bg-[#F8FAFC] p-4 text-[#111827]">
+      <div className="mt-4 rounded-[10px] bg-background p-4 text-foreground">
         <p className="text-sm font-semibold">{opportunity.title}</p>
-        <p className="mt-1 line-clamp-3 text-xs leading-5 text-[#6B7280]">
+        <p className="mt-1 line-clamp-3 text-xs leading-5 text-muted-foreground">
           {opportunity.objectSummary}
         </p>
 
@@ -635,37 +648,37 @@ function DemoPanel({ opportunity }: { opportunity: LandingFeaturedOpportunity })
         </div>
 
         {isReal ? (
-          <div className="mt-4 rounded-[8px] border border-[#BFDBFE] bg-[#EFF6FF] p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#1D4ED8]">
+          <div className="mt-4 rounded-[8px] border border-blue-200 bg-blue-50 dark:bg-blue-950/30 p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-600 dark:text-blue-400">
               Próxima etapa
             </p>
-            <p className="mt-1 text-sm font-medium text-[#111827]">
+            <p className="mt-1 text-sm font-medium text-foreground">
               Analisar edital e conferir a origem oficial antes de participar.
             </p>
             {opportunity.officialUrl ? (
               <Button
                 asChild
                 size="sm"
-                className="mt-3 h-9 bg-[#111827] text-white hover:bg-[#1F2937]"
+                className="mt-3 h-9 bg-card text-foreground hover:bg-muted"
               >
                 <a href={opportunity.officialUrl} target="_blank" rel="noreferrer">
                   Ver origem oficial
                 </a>
               </Button>
             ) : null}
-            <p className="mt-3 text-xs leading-5 text-[#475569]">
+            <p className="mt-3 text-xs leading-5 text-muted-foreground">
               Dados públicos. Consulte sempre a origem oficial antes de participar.
             </p>
           </div>
         ) : (
-          <div className="mt-4 rounded-[8px] border border-[#FED7AA] bg-[#FFF7ED] p-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#B45309]">
+          <div className="mt-4 rounded-[8px] border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-400">
               Habilitação
             </p>
-            <p className="mt-1 text-sm font-medium text-[#111827]">
+            <p className="mt-1 text-sm font-medium text-foreground">
               {opportunity.qualification}
             </p>
-            <p className="mt-3 text-xs leading-5 text-[#92400E]">
+            <p className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">
               Exemplo visual. Não representa uma oportunidade real.
             </p>
           </div>
@@ -686,14 +699,14 @@ function MiniMetric({
 }) {
   const valueClassName =
     tone === "green"
-      ? "text-[#047857]"
+      ? "text-emerald-600 dark:text-emerald-400"
       : tone === "amber"
-        ? "text-[#B45309]"
-        : "text-[#111827]";
+        ? "text-amber-600 dark:text-amber-400"
+        : "text-foreground";
 
   return (
-    <div className="rounded-[8px] border border-[#E5E7EB] bg-white px-3 py-2">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B7280]">
+    <div className="rounded-[8px] border border-border bg-white px-3 py-2">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
       <p className={`mt-1 text-sm font-semibold ${valueClassName}`}>{value}</p>
@@ -704,15 +717,15 @@ function MiniMetric({
 function AnalysisExample() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-      <div className="rounded-[14px] border border-white/10 bg-[#F8FAFC] p-5 text-[#111827]">
+      <div className="rounded-[14px] border border-white/10 bg-background p-5 text-foreground">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B45309]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-400">
               Exemplo de análise
             </p>
             <h3 className="mt-2 text-xl font-semibold">Pregão Eletrônico — Equipamentos de TI</h3>
           </div>
-          <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-[11px] font-semibold text-[#166534]">
+          <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/30 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
             ANÁLISE PRONTA
           </span>
         </div>
@@ -728,28 +741,28 @@ function AnalysisExample() {
       </div>
 
       <div className="grid gap-4">
-        <div className="rounded-[14px] border border-white/10 bg-[#FFF7ED] p-5 text-[#111827]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B45309]">
+        <div className="rounded-[14px] border border-white/10 bg-amber-50 dark:bg-amber-950/30 p-5 text-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-400">
             Riscos encontrados
           </p>
-          <ul className="mt-4 space-y-3 text-sm font-medium text-[#374151]">
+          <ul className="mt-4 space-y-3 text-sm font-medium text-muted-foreground">
             <li className="flex gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               Atestado de capacidade técnica exigido
             </li>
             <li className="flex gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               Prazo de entrega curto — 15 dias corridos
             </li>
             <li className="flex gap-2">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#B45309]" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
               Conferir validade das certidões antes da sessão
             </li>
           </ul>
         </div>
 
-        <div className="rounded-[14px] border border-white/10 bg-[#ECFDF5] p-5 text-[#111827]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#047857]">
+        <div className="rounded-[14px] border border-white/10 bg-emerald-50 dark:bg-emerald-950/30 p-5 text-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600 dark:text-emerald-400">
             Próxima ação
           </p>
           <p className="mt-3 text-base font-semibold leading-7">
@@ -771,12 +784,12 @@ function StepCard({
   description: string;
 }) {
   return (
-    <article className="rounded-[12px] border border-[#E7DED0] bg-white p-6 shadow-sm">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#B45309]">
+    <article className="rounded-[12px] border border-border bg-white p-6 shadow-sm">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">
         Passo {number}
       </p>
-      <h3 className="mt-4 text-xl font-semibold text-[#111827]">{title}</h3>
-      <p className="mt-3 text-sm leading-7 text-[#4B5563]">{description}</p>
+      <h3 className="mt-4 text-xl font-semibold text-foreground">{title}</h3>
+      <p className="mt-3 text-sm leading-7 text-muted-foreground">{description}</p>
     </article>
   );
 }

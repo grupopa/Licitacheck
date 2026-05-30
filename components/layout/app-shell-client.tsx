@@ -6,13 +6,14 @@ import { usePathname } from "next/navigation";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
+import { SkipToContent } from "@/components/shared/skip-to-content";
 import { AiLabContextProvider } from "@/contexts/ai-lab-context";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
 const AdminControlShell = dynamic(
   () => import("@/components/admin/admin-control-shell").then((mod) => mod.AdminControlShell),
-  { ssr: false, loading: () => <div className="min-h-screen bg-[#F8FAFC]" /> }
+  { ssr: false, loading: () => <div className="min-h-screen bg-background" /> }
 );
 const NotificationPopupHost = dynamic(
   () => import("@/components/layout/notification-popup-host").then((mod) => mod.NotificationPopupHost),
@@ -20,6 +21,10 @@ const NotificationPopupHost = dynamic(
 );
 const WorkspaceVisualEditor = dynamic(
   () => import("@/components/layout/workspace-visual-editor").then((mod) => mod.WorkspaceVisualEditor),
+  { ssr: false }
+);
+const CommandPalette = dynamic(
+  () => import("@/components/layout/command-palette").then((mod) => mod.CommandPalette),
   { ssr: false }
 );
 const GlobalAiLabHost = dynamic(
@@ -56,34 +61,32 @@ type PageHeaderMeta = {
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/home") return { title: "Início" };
-  if (pathname === "/dashboard") return { title: "Início" };
+  if (pathname === "/inicio") return { title: "Início", description: "Visão executiva das suas licitações" };
+  if (pathname === "/dashboard") return { title: "Início", description: "Visão executiva das suas licitações" };
   if (pathname === "/radar") {
-    return { title: "Radar de Oportunidades" };
+    return { title: "Oportunidades", description: "Buscar e descobrir novas licitações" };
   }
   if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
   if (pathname === "/mapa") return { title: "Mapa de licitações" };
-  if (pathname === "/monitoring") return { title: "Monitoramento" };
-  if (pathname === "/analyses") return { title: "Inteligência" };
-  if (pathname === "/analyses/new") return { title: "Concorrentes" };
-  if (pathname.startsWith("/analyses/")) return { title: "Análise de concorrente" };
+  if (pathname === "/monitoring") return { title: "Monitoramento", description: "Acompanhar disputas e portais" };
+  if (pathname === "/analyses") return { title: "Análises", description: "Inteligência e análises de editais" };
+  if (pathname === "/analyses/new") return { title: "Nova análise" };
+  if (pathname.startsWith("/analyses/")) return { title: "Análise do edital" };
   if (pathname === "/opportunities/new") return { title: "Analisar edital" };
   if (pathname === "/opportunities/bidding" || pathname.startsWith("/opportunities/bidding/")) {
     return { title: "Lances automáticos" };
   }
-  if (pathname === "/opportunities") return { title: "Minhas Licitações" };
-  if (pathname.startsWith("/opportunities/")) return { title: "Análise da licitação" };
+  if (pathname === "/opportunities") return { title: "Minhas Licitações", description: "Pipeline e kanban de licitações" };
+  if (pathname.startsWith("/opportunities/")) return { title: "Detalhes da licitação" };
   if (pathname === "/ferramentas/propostas" || pathname.startsWith("/ferramentas/propostas/")) {
-    return { title: "Propostas" };
-  }
-  if (pathname === "/ferramentas/habilitacao" || pathname.startsWith("/ferramentas/habilitacao/")) {
-    return { title: "Habilitação" };
+    return { title: "Propostas", description: "Criar e gerenciar propostas comerciais" };
   }
   if (pathname === "/ferramentas" || pathname.startsWith("/ferramentas/")) {
-    return { title: "Ferramentas" };
+    return { title: "Documentos", description: "Habilitação e certidões" };
   }
   if (pathname === "/reports") return { title: "Relatórios" };
   if (pathname === "/notifications") return { title: "Notificações" };
-  if (pathname === "/account") return { title: "Configurações" };
+  if (pathname === "/account") return { title: "Configurações", description: "Gerir conta e preferências" };
   if (pathname === "/admin") return { title: "Admin" };
   if (pathname.startsWith("/admin/")) return { title: "Admin" };
   return { title: "Workspace" };
@@ -111,16 +114,8 @@ export function AppShellClient({
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
-  const [theme, setTheme] = useState<WorkspaceTheme>(() => {
-    if (typeof window === "undefined") return "light";
-    const persisted = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
-    return persisted === "dark" ? "dark" : "light";
-  });
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY) === "true"
-  );
+  const [theme, setTheme] = useState<WorkspaceTheme>("light");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isCompactDesktopViewport, setIsCompactDesktopViewport] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -164,6 +159,18 @@ export function AppShellClient({
       mobileMedia.removeListener(syncViewport);
       compactDesktopMedia.removeListener(syncViewport);
     };
+  }, [isPublic]);
+
+  useEffect(() => {
+    if (isPublic) {
+      return;
+    }
+
+    const persistedTheme = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
+    const persistedSidebar = window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY);
+
+    setTheme(persistedTheme === "dark" ? "dark" : "light");
+    setSidebarCollapsed(persistedSidebar === "true");
   }, [isPublic]);
 
   useEffect(() => {
@@ -227,7 +234,8 @@ export function AppShellClient({
 
   return (
     <AiLabContextProvider>
-    <div className="min-h-screen bg-background text-foreground">
+    <SkipToContent />
+    <div data-app-workspace className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
         <AppSidebar
           isAdmin={user.isAdmin}
@@ -262,12 +270,15 @@ export function AppShellClient({
               setMobileMenuOpen((current) => !current);
             }}
           />
-          <main className="flex-1 overflow-x-hidden bg-[#F6F9FC] print:p-0 dark:bg-background">
-            {children}
+          <main id="main-content" className="flex-1 overflow-x-auto bg-gray-50 print:p-0 dark:bg-background">
+            <div className="page-shell">
+              {children}
+            </div>
           </main>
           <NotificationPopupHost />
           <GlobalAiLabHost />
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
+          <CommandPalette isAdmin={user.isAdmin} />
         </div>
       </div>
     </div>

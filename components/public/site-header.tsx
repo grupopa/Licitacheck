@@ -10,16 +10,14 @@ export function SiteHeader({
 }: {
   isAuthenticated?: boolean;
 }) {
-  const dashboardUrl = buildAppAuthUrl("/dashboard");
+  const dashboardUrl = buildAppAuthUrl("/inicio");
 
   return (
-    <header className="sticky top-0 z-50 w-full overflow-hidden border-b border-[#1F2A44] bg-[#050C1D]/95 shadow-[0_1px_0_rgba(2,6,23,0.6)] backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:px-6 lg:px-8">
-        
-        {/* Logo */}
+    <header className="sticky top-0 z-50 w-full border-b border-border/10 bg-[#0A1929]/95 backdrop-blur-md supports-[backdrop-filter]:bg-[#0A1929]/80">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex min-w-0 shrink items-center rounded-xl border border-[#243248] bg-[#0B1427] px-2 py-1 shadow-sm"
+          className="flex min-w-0 shrink-0 items-center rounded-xl px-2 py-1 transition-opacity hover:opacity-90"
         >
           <LicitacheckLogo
             tone="light"
@@ -29,32 +27,27 @@ export function SiteHeader({
           />
         </Link>
 
-        {/* Navigation */}
-        <nav className="hidden items-center gap-6 text-sm font-medium text-[#CBD5E1] lg:flex">
-          <Link href="/#produto" className="transition-colors hover:text-[#93C5FD]">
-            Produto
-          </Link>
-          <Link href="/#fluxo" className="transition-colors hover:text-[#93C5FD]">
-            Como funciona
-          </Link>
-          <Link href="/#precos" className="transition-colors hover:text-[#93C5FD]">
-            Planos
-          </Link>
-          <Link href={"/contato" as Route} className="transition-colors hover:text-[#93C5FD]">
-            Contato
-          </Link>
-          <Link href="/#faq" className="transition-colors hover:text-[#93C5FD]">
-            FAQ
-          </Link>
+        <nav className="hidden items-center gap-1 text-sm font-medium lg:flex">
+          {[
+            { href: "/#produto", label: "Produto" },
+            { href: "/#fluxo", label: "Como funciona" },
+            { href: "/#precos", label: "Planos" },
+            { href: "/contato", label: "Contato" },
+            { href: "/#faq", label: "FAQ" },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href as Route}
+              className="rounded-lg px-3 py-2 text-slate-300 transition-colors hover:bg-white/5 hover:text-white"
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* Actions */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {isAuthenticated ? (
-            <Button
-              asChild
-              className="bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
-            >
+            <Button asChild>
               <a href={dashboardUrl}>Abrir painel</a>
             </Button>
           ) : (
@@ -62,15 +55,11 @@ export function SiteHeader({
               <Button
                 asChild
                 variant="ghost"
-                className="h-10 px-3 text-[#CBD5E1] hover:bg-[#111C36] hover:text-[#93C5FD] sm:h-11 sm:px-5"
+                className="h-10 px-3 text-slate-300 hover:bg-white/5 hover:text-white sm:h-11 sm:px-5"
               >
                 <Link href="/login">Entrar</Link>
               </Button>
-
-              <Button
-                asChild
-                className="h-10 max-w-[7.75rem] px-3 text-white bg-[#2563EB] hover:bg-[#1D4ED8] sm:h-11 sm:max-w-none sm:px-5"
-              >
+              <Button asChild className="h-10 px-4 sm:h-11 sm:px-5">
                 <Link href="/register" className="leading-tight">
                   <span className="sm:hidden">Começar</span>
                   <span className="hidden sm:inline">Começar agora</span>

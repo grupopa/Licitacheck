@@ -24,6 +24,10 @@ export async function POST(request: Request) {
       ipAddress: metadata.ipAddress
     });
 
+    if (!result || !result.session) {
+       throw new Error("Sessão não foi criada. Tente novamente.");
+    }
+
     await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
 
     const redirectPath = await resolveAuthenticatedAppEntryPath(result.user.id).catch((error) => {

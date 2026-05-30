@@ -81,11 +81,11 @@ export function AccountSecurityPassword() {
   });
 
   return (
-    <div className="rounded-xl border border-[#E5E7EB] bg-white">
-      <div className="border-b border-[#E5E7EB] px-6 py-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">SEGURANCA</p>
-        <h3 className="mt-2 text-lg font-semibold text-[#0B0F1A]">Alterar senha da conta</h3>
-        <p className="mt-1 text-sm text-[#475467]">
+    <div className="rounded-xl border border-border bg-white">
+      <div className="border-b border-border px-6 py-4">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">SEGURANCA</p>
+        <h3 className="mt-2 text-lg font-semibold text-foreground">Alterar senha da conta</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
           Atualize a senha periodicamente e mantenha o acesso protegido.
         </p>
       </div>
@@ -120,7 +120,7 @@ export function AccountSecurityPassword() {
             {form.formState.errors.newPassword?.message ? (
               <p className="text-sm text-destructive">{form.formState.errors.newPassword.message}</p>
             ) : (
-              <p className="text-xs text-[#64748B]">{PASSWORD_POLICY_HINT}</p>
+              <p className="text-xs text-muted-foreground">{PASSWORD_POLICY_HINT}</p>
             )}
           </div>
 

@@ -188,15 +188,16 @@ async function resolveAnalysisId(input: {
 
 function toAiLabPayload(result: AnalysisAssistantResult): AiLabPayload {
   const response = result.response;
+  const requestedSections = resolveRequestedAssistantSections(result.question);
   const sections = [
     `### ${response.headline}`,
     response.summary,
-    listSection("Documentos e habilitação", response.requiredDocuments),
-    listSection("Pontos pendentes", response.missingOrUnclear),
-    listSection("Prazos relevantes", response.deadlines),
-    listSection("Riscos", response.risks),
+    requestedSections.documents ? listSection("Documentos e habilitação", response.requiredDocuments) : null,
+    requestedSections.documents ? listSection("Pontos pendentes", response.missingOrUnclear) : null,
+    requestedSections.deadlines ? listSection("Prazos relevantes", response.deadlines) : null,
+    requestedSections.risks ? listSection("Riscos", response.risks) : null,
     listSection("Ações recomendadas", response.recommendedActions),
-    response.proposalDraft ? `### Minuta de proposta\n${response.proposalDraft}` : null,
+    requestedSections.proposal && response.proposalDraft ? `### Minuta de proposta\n${response.proposalDraft}` : null,
     response.confidenceNote ? `### Observação\n${response.confidenceNote}` : null
   ].filter((section): section is string => Boolean(section));
 
@@ -209,6 +210,22 @@ function toAiLabPayload(result: AnalysisAssistantResult): AiLabPayload {
       response.evidence.length > 0 ? "Evidências extraídas" : null,
       result.provider === "deterministic" ? "Resposta assistida" : "IA contextual"
     ].filter((source): source is string => Boolean(source))
+  };
+}
+
+function resolveRequestedAssistantSections(question: string) {
+  const normalized = normalizeComparableText(question);
+  const asksProposal = /\b(proposta|orcamento|orçamento|preco|preço|valor|cotacao|cotação)\b/.test(normalized);
+  const asksDocuments = /\b(document|habilit|certidao|certidão|atestado|qualificacao|qualificação)\b/.test(normalized);
+  const asksDeadlines = /\b(prazo|data|sessao|sessão|venc|encerr|abertura|impugn|esclarec)\b/.test(normalized);
+  const asksRisks = /\b(risco|restritiv|impugn|recurso|problema|atencao|atenção|irregular|direcion)\b/.test(normalized);
+  const hasSpecificIntent = asksProposal || asksDocuments || asksDeadlines || asksRisks;
+
+  return {
+    proposal: asksProposal,
+    documents: hasSpecificIntent ? asksDocuments : true,
+    deadlines: hasSpecificIntent ? asksDeadlines : true,
+    risks: hasSpecificIntent ? asksRisks : true
   };
 }
 

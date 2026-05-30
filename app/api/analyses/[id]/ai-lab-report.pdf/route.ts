@@ -110,7 +110,12 @@ export async function GET(request: Request, { params }: Params) {
       });
     }
 
-    return new NextResponse(pdf.content, {
+    const content = pdf.content.buffer.slice(
+      pdf.content.byteOffset,
+      pdf.content.byteOffset + pdf.content.byteLength
+    ) as ArrayBuffer;
+
+    return new NextResponse(content, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",

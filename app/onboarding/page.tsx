@@ -44,15 +44,11 @@ export default async function OnboardingPage() {
     user.subscription.plan.key,
     "COMPETITOR_ANALYSIS"
   );
-  const canAccessMonitoring = canAccessToolSuiteFeature(
-    user.subscription.plan.key,
-    "CHAT_MONITORING"
-  );
   const internalContent = await getInternalContent();
   const onboardingCopy = internalContent.onboarding;
   const isEssentialView = !competitorRequirement.allowed;
   const linkedCnpjLimit = getPlanLinkedCnpjLimit(user.subscription.plan.key);
-  const [businessProfile, radarPreference, analysesCount, reportsCount, monitoringConnections, monitoringItems, documentValidity] =
+  const [businessProfile, radarPreference, analysesCount, reportsCount, documentValidity] =
     await Promise.all([
       prisma.userBusinessProfile.findUnique({
         where: {
@@ -93,20 +89,6 @@ export default async function OnboardingPage() {
               userId: user.id
             }
           }
-        }
-      }),
-      prisma.monitoringConnection.count({
-        where: {
-          userId: user.id,
-          status: {
-            in: ["ACTIVE", "ERROR", "ATTENTION_REQUIRED"]
-          }
-        }
-      }),
-      prisma.monitoringItem.count({
-        where: {
-          userId: user.id,
-          status: "ACTIVE"
         }
       }),
       getUserDocumentValiditySummary({
@@ -150,28 +132,18 @@ export default async function OnboardingPage() {
       description:
         "Consolide checklist, riscos e recomendação final em um relatório executivo reutilizável.",
       done: reportsCount > 0,
-      href: "/dashboard",
+      href: "/inicio",
       cta: "Abrir Início"
     },
-    canAccessMonitoring
-      ? {
-          id: "monitoring",
-          title: "Ativar monitoramento contínuo",
-          description:
-            "Configure conexão e itens monitorados para receber alertas operacionais em tempo real.",
-          done: monitoringConnections > 0 && monitoringItems > 0,
-          href: "/monitoring",
-          cta: "Configurar monitoramento"
-        }
-      : {
-          id: "monitoring-upgrade",
-          title: "Destravar monitoramento premium",
-          description:
-            "O chat do pregoeiro em tempo real está disponível no plano Empresa.",
-          done: false,
-          href: "/pricing",
-          cta: "Ver upgrade"
-        }
+    {
+      id: "execution-coming-soon",
+      title: "Automação de disputa e monitoramento",
+      description:
+        "Esses módulos estão em estabilização e serão liberados em breve.",
+      done: false,
+      href: "/ferramentas",
+      cta: "Acompanhar novidades"
+    }
   ];
 
   if (analysesCount > 0) {
@@ -181,7 +153,7 @@ export default async function OnboardingPage() {
       description:
         "Revise certidões vencidas ou próximas do vencimento para evitar desclassificação por documentação.",
       done: documentValidity.totalAlerts === 0,
-      href: "/dashboard",
+      href: "/inicio",
       cta: "Revisar validade"
     });
   }
@@ -293,7 +265,7 @@ export default async function OnboardingPage() {
           </div>
 
           {canAddMoreCnpjs ? (
-            <div className="rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] px-4 py-3 text-sm text-[#1E3A8A]">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-sm text-[#1E3A8A]">
               Seu plano permite mais 1 CNPJ. Vincule no perfil para ampliar a personalizacao do
               Radar por CNAE.
             </div>
@@ -312,7 +284,7 @@ export default async function OnboardingPage() {
             {visibleOnboardingSteps.map((step) => (
               <div
                 key={step.id}
-                className="flex flex-col gap-3 rounded-xl border border-[#E5E7EB] bg-white p-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 md:flex-row md:items-center md:justify-between"
               >
                 <div className="flex items-start gap-3">
                   {step.done ? (
@@ -321,8 +293,8 @@ export default async function OnboardingPage() {
                     <Circle className="mt-0.5 h-5 w-5 text-[#94A3B8]" />
                   )}
                   <div>
-                    <p className="text-sm font-semibold text-[#0B0F1A]">{step.title}</p>
-                    <p className="mt-1 text-sm text-[#475467]">{step.description}</p>
+                    <p className="text-sm font-semibold text-foreground">{step.title}</p>
+                    <p className="mt-1 text-sm text-muted-foreground">{step.description}</p>
                   </div>
                 </div>
 
@@ -348,7 +320,7 @@ export default async function OnboardingPage() {
         subtitle={onboardingCopy.nextActionSubtitle}
       >
         <div className="flex flex-col items-center justify-center gap-4 py-6">
-          <p className="text-sm text-[#475467] text-center max-w-md">
+          <p className="text-sm text-muted-foreground text-center max-w-md">
             {nextPendingStep
               ? `Próximo passo recomendado: ${nextPendingStep.title}.`
               : "Checklist concluído. Você já pode operar com fluxo completo na plataforma."}

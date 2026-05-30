@@ -29,7 +29,7 @@ export default async function AnalysesPage() {
   const canAccessCompetitor = competitorRequirement.allowed;
   const analyses = canAccessCompetitor
     ? await listCompetitorAnalyses(user.id).catch(() => undefined)
-    : [];
+    : undefined;
 
   if (canAccessCompetitor && analyses === undefined) {
     return <DatabaseUnavailableState />;
@@ -77,11 +77,11 @@ export default async function AnalysesPage() {
     );
   }
 
-  const analysesList = analyses ?? [];
-  const total = analysesList.length;
-  const highRisk = analysesList.filter((analysis) => analysis.overallRisk === "HIGH").length;
+  const analysesList = analyses?.items ?? [];
+  const total = analyses?.total ?? 0;
+  const highRisk = analyses?.highRiskCount ?? 0;
   const withReports = analysesList.filter((analysis) => analysis.generatedReports.length > 0).length;
-  const pending = analysesList.filter((analysis) => analysis.status === "PENDING_REVIEW").length;
+  const pending = analyses?.pendingCount ?? 0;
 
   return (
     <WorkspacePage>

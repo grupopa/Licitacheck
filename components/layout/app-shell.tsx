@@ -25,7 +25,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
 
     return (
       <AppShellClient
-        appClientUrl={buildAppAuthUrl("/dashboard")}
+        appClientUrl={buildAppAuthUrl("/inicio")}
         internalContent={internalContent}
         user={
           currentUser
@@ -48,7 +48,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   } catch {
     return (
       <AppShellClient
-        appClientUrl={buildAppAuthUrl("/dashboard")}
+        appClientUrl={buildAppAuthUrl("/inicio")}
         internalContent={DEFAULT_INTERNAL_CONTENT}
         user={null}
       >

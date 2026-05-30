@@ -27,18 +27,19 @@ import { getReportsIndex } from "@/server/services/analysis-service";
 
 export const dynamic = "force-dynamic";
 
-type ReportItem = Awaited<ReturnType<typeof getReportsIndex>>[number];
+type ReportsResult = Awaited<ReturnType<typeof getReportsIndex>>;
+type ReportItem = ReportsResult["items"][number];
 
 export default async function ReportsPage() {
   const user = await requireCurrentUser();
-  const reports = await getReportsIndex(user.id).catch(() => undefined);
+  const result = await getReportsIndex(user.id).catch(() => undefined);
   const reportsRequirement = getWorkspaceModuleRequirement(user.subscription.plan.key, "REPORTS");
   const canAccessCompetitor = canAccessWorkspaceModule(
     user.subscription.plan.key,
     "COMPETITOR_ANALYSIS"
   );
 
-  if (reports === undefined) {
+  if (result === undefined) {
     return <DatabaseUnavailableState />;
   }
 
@@ -84,9 +85,10 @@ export default async function ReportsPage() {
     );
   }
 
-  const totalReports = reports.length;
-  const highRiskReports = reports.filter((report) => report.analysis.overallRisk === "HIGH").length;
-  const opportunityReports = reports.filter((report) => report.analysis.kind === "OPPORTUNITY_SCOUT").length;
+  const reports = result.items;
+  const totalReports = result.total;
+  const highRiskReports = result.highRiskCount;
+  const opportunityReports = result.opportunityCount;
 
   return (
     <WorkspacePage>
@@ -139,6 +141,11 @@ export default async function ReportsPage() {
             {reports.map((report) => (
               <ReportCard key={report.id} report={report} />
             ))}
+            {result.totalPages > 1 && (
+              <p className="pt-2 text-center text-xs text-muted-foreground">
+                Página {result.page} de {result.totalPages} ({result.total} relatórios)
+              </p>
+            )}
           </div>
         )}
       </SectionCard>

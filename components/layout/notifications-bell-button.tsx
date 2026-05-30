@@ -64,7 +64,7 @@ function formatNotificationMessage(item: UserNotificationItem) {
   );
 }
 
-export function NotificationsBellButton({ theme = "light" }: { theme?: "light" | "dark" }) {
+export function NotificationsBellButton() {
   const router = useRouter();
   const pathname = usePathname();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -87,7 +87,6 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
   const [markingAll, setMarkingAll] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
-  const isDark = theme === "dark";
 
   const loadUnreadCount = useCallback(async (isBackground = false) => {
     if (!isBackground) setLoading(true);
@@ -359,8 +358,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
           setOpen((current) => !current);
         }}
         className={cn(
-          "relative h-10 rounded-[16px] px-3 shadow-none",
-          isDark ? "border-[#2B3A55] bg-[#0F172A] text-[#E2E8F0] hover:bg-[#111C31]" : null
+          "relative h-10 rounded-[16px] px-3 shadow-none"
         )}
       >
         {loading && !initialLoaded ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bell className="h-4 w-4" />}
@@ -377,12 +375,11 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
           role="dialog"
           aria-label="Notificações"
           className={cn(
-            "fixed right-3 top-[72px] z-[110] w-[calc(100vw-1.5rem)] max-w-[420px] overflow-hidden rounded-[16px] border bg-card text-card-foreground shadow-2xl",
-            "sm:absolute sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[420px]",
-            isDark ? "border-[#263852] bg-[#071321] shadow-black/40" : "border-border"
+            "fixed right-3 top-[72px] z-[110] w-[calc(100vw-1.5rem)] max-w-[420px] overflow-hidden rounded-[16px] border border-border bg-card text-card-foreground shadow-2xl",
+            "sm:absolute sm:right-0 sm:top-[calc(100%+0.5rem)] sm:w-[420px]"
           )}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3 dark:border-[#263852]">
+          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Central rápida
@@ -522,7 +519,7 @@ export function NotificationsBellButton({ theme = "light" }: { theme?: "light" |
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3 dark:border-[#263852]">
+          <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
             <p className="text-xs text-muted-foreground">
               {panelPayload.hasMore ? "Mostrando as mais recentes" : "Atualizado agora"}
             </p>

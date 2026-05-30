@@ -43,12 +43,12 @@ export function AnalysisProgressModal({
   return (
     <div className={cn("fixed inset-0 flex items-center justify-center bg-slate-950/45 p-4", zIndexClassName)}>
       <div className="w-full max-w-md overflow-hidden rounded-2xl border border-[#1E3A8A]/40 bg-white shadow-2xl">
-        <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-white">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">
+        <div className="bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#0EA5E9] px-5 py-4 text-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/80">
             {eyebrow}
           </p>
           <h3 className="mt-1 text-lg font-semibold">{title}</h3>
-          {subtitle ? <p className="mt-1 line-clamp-2 text-sm text-white/90">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 line-clamp-2 text-sm text-foreground/90">{subtitle}</p> : null}
         </div>
 
         <div className="space-y-3 p-5">
@@ -78,7 +78,7 @@ export function AnalysisProgressModal({
                   key={`${step}-${index}`}
                   className={cn(
                     "flex items-center gap-2 text-sm",
-                    isDone ? "text-emerald-700" : isCurrent ? "text-primary" : "text-[#64748B]"
+                    isDone ? "text-emerald-700" : isCurrent ? "text-primary" : "text-muted-foreground"
                   )}
                 >
                   {isDone ? (

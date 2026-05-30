@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
+import { randomInt } from "node:crypto";
 
 import { loginSchema } from "@/lib/validators";
-import { getAdminPermissionSet } from "@/server/admin/admin-permission-service";
-import { resolveAdminPortalHomePath } from "@/server/auth/admin-portal";
 import { authenticateUser } from "@/server/auth/auth-service";
 import { AppError } from "@/server/errors/app-error";
 import { handleApiRouteError } from "@/server/http/api-response";
-import {
-  getRequestMetadata,
-  setCurrentSessionCookie
-} from "@/server/auth/session";
+import { getRequestMetadata } from "@/server/auth/session";
+import { prisma } from "@/server/db";
+import { sendEmail } from "@/server/notifications/email/email-service";
 
 export async function POST(request: Request) {
   try {
@@ -18,8 +16,17 @@ export async function POST(request: Request) {
     const result = await authenticateUser({
       ...payload,
       userAgent: metadata.userAgent,
-      ipAddress: metadata.ipAddress
+      ipAddress: metadata.ipAddress,
+      skipSessionCreation: true
     });
+
+    if (!result) {
+      throw new AppError({
+        message: "Falha na autenticação.",
+        code: "AUTH_FAILED",
+        statusCode: 401
+      });
+    }
 
     if (result.user.role !== "ADMIN") {
       throw new AppError({
@@ -30,14 +37,47 @@ export async function POST(request: Request) {
       });
     }
 
-    await setCurrentSessionCookie(result.session.token, result.session.expiresAt);
-    const permissionSet = await getAdminPermissionSet(result.user.id);
-    const redirectPath = resolveAdminPortalHomePath(permissionSet);
+    // Generate a 6-digit MFA code
+    const code = randomInt(100000, 999999).toString();
+    
+    // Create highly temporary admin mfa token
+    const mfaToken = await prisma.adminMfaToken.create({
+      data: {
+        userId: result.user.id,
+        code,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000) // 10 minutes
+      }
+    });
+
+    try {
+      await sendEmail({
+        to: result.user.email,
+        subject: "LicitaCheck: Código de Acesso Administrativo",
+        text: `Seu código de acesso administrativo é: ${code}\nEle expira em 10 minutos.`,
+        html: `
+          <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; color: #333;">
+            <p>Olá,</p>
+            <p>Seu código de acesso de segurança para a área administrativa do LicitaCheck é:</p>
+            <div style="font-size: 32px; font-weight: bold; background: #f4f4f4; padding: 24px; text-align: center; border-radius: 8px; letter-spacing: 4px; margin: 24px 0;">
+              ${code}
+            </div>
+            <p>Este código expira em 10 minutos. Se você não solicitou este acesso, por favor ignore este email (ou redefina sua senha).</p>
+          </div>
+        `
+      });
+    } catch (err) {
+      throw new AppError({
+        message: "Falha ao enviar e-mail com o código de acesso.",
+        code: "MFA_EMAIL_FAILED",
+        statusCode: 500,
+        exposeMessage: true
+      });
+    }
 
     return NextResponse.json(
       {
         ok: true,
-        redirectTo: redirectPath
+        redirectTo: `/admin-login/mfa?token=${mfaToken.id}` // direct client to MFA page
       },
       {
         headers: {

@@ -211,17 +211,17 @@ export function NotificationPopupHost() {
     <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-sm print:hidden">
       <div className="overflow-hidden rounded-2xl border border-[#1E3A8A]/30 bg-white shadow-2xl">
         <div className="flex items-start gap-3 p-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF]">
-            <BellRing className="h-4 w-4 text-[#1D4ED8]" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/30">
+            <BellRing className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#64748B]">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
               Análise concluída
             </p>
-            <p className="mt-0.5 text-sm font-semibold text-[#0B0F1A]">
+            <p className="mt-0.5 text-sm font-semibold text-foreground">
               Relatório AI Lab pronto
             </p>
-            <p className="mt-1 text-xs leading-5 text-[#64748B]">
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
               A análise completa do edital está disponível para consulta.
             </p>
           </div>

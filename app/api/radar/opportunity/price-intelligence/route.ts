@@ -7,6 +7,7 @@ import {
   searchHistoricalPrices
 } from "@/server/services/radar/price-intelligence-service";
 import { getRadarOpportunityByControl } from "@/server/services/radar/radar-detail-service";
+import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 
 const routeLogger = logger.child({ scope: "price-intelligence-route" });
@@ -36,6 +37,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Read items with selected CATMAT/CATSER codes from rawMetadata
+    const dbItems = await prisma.radarOpportunityItem.findMany({
+      where: { opportunityId: control, source: "PORTAL" },
+      select: { id: true, description: true, rawMetadata: true },
+    });
+
     const pncpEstimatedValue = (opportunity as any).valorTotalEstimado ?? (opportunity as any).pncpEstimatedValue;
     const hasEstimate = typeof pncpEstimatedValue === "number" && pncpEstimatedValue > 0;
     const status = hasEstimate ? "has_estimate" as const : "not_informed" as const;
@@ -45,11 +52,22 @@ export async function GET(request: NextRequest) {
       modalidadeNome: (opportunity as any).modalidadeNome ?? null,
       agencyCnpj: (opportunity as any).orgaoEntidade?.cnpj ?? null,
       uf: (opportunity as any).unidadeOrgao?.ufSigla ?? null,
-      items: ((opportunity as any).items ?? []).map((item: any) => ({
-        description: item.description ?? item.descricao ?? null,
-        catmatCode: item.catmat ?? null,
-        catserCode: item.catser ?? null
-      }))
+      items: dbItems.length > 0
+        ? dbItems.map((item) => {
+            const rawMeta = item.rawMetadata as Record<string, unknown> | null;
+            const selectedCatmat = (rawMeta?.selectedCatmatCode as string | null) ?? null;
+            const selectedCatser = (rawMeta?.selectedCatserCode as string | null) ?? null;
+            return {
+              description: item.description,
+              catmatCode: selectedCatmat,
+              catserCode: selectedCatser,
+            };
+          })
+        : ((opportunity as any).items ?? []).map((item: any) => ({
+            description: item.description ?? item.descricao ?? null,
+            catmatCode: item.catmat ?? item.catmatCode ?? null,
+            catserCode: item.catser ?? item.catserCode ?? null,
+          })),
     });
 
     const items = (opportunity as any).items ?? [];
@@ -70,6 +88,8 @@ export async function GET(request: NextRequest) {
       status: result.status,
       confidence: result.confidence,
       recordCount: result.recordCount,
+      hasSelectedCatmat: Boolean(searchTerms.catmatCode),
+      hasSelectedCatser: Boolean(searchTerms.catserCode),
       userId: user.id
     });
 
