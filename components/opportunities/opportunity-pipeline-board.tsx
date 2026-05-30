@@ -440,8 +440,8 @@ export function OpportunityPipelineBoard({
     <div className="min-h-full bg-[#070B14] px-4 pb-5 pt-7 text-slate-100 sm:px-5 sm:pt-8 lg:px-6">
       <div
         className={cn(
-          "mx-auto grid max-w-[1600px] gap-4",
-          viewport.showRightPanel
+          "mx-auto grid w-full max-w-[1700px] gap-4",
+          viewport.showRightPanel && panelVisible && selectedSummary
             ? "xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]"
             : "grid-cols-1"
         )}

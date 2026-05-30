@@ -52,7 +52,7 @@ function resolveViewportLayout(width: number, height: number): ViewportLayout {
       isCompact: false,
       showRightPanel: true,
       sidebarMode: "expanded",
-      columnWidth: 250,
+      columnWidth: 330,
       width,
       height
     };
@@ -64,7 +64,7 @@ function resolveViewportLayout(width: number, height: number): ViewportLayout {
       isCompact: false,
       showRightPanel: true,
       sidebarMode: "expanded",
-      columnWidth: 272,
+      columnWidth: 370,
       width,
       height
     };
@@ -75,7 +75,7 @@ function resolveViewportLayout(width: number, height: number): ViewportLayout {
     isCompact: false,
     showRightPanel: true,
     sidebarMode: "expanded",
-    columnWidth: 292,
+    columnWidth: 400,
     width,
     height
   };
