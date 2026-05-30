@@ -331,7 +331,7 @@ export async function searchRadarOpportunities(
     pncpSearchSupplementEnabled;
 
   const indexStatus = await getRadarIndexStatusCached();
-  if (!bypassIndexForKeywordSearch && !hasIdUsuarioFilter && indexStatus.totalRows > 0) {
+  if (!hasIdUsuarioFilter && indexStatus.totalRows > 0) {
     const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
       selectedModalityIds
     });
