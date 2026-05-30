@@ -203,6 +203,7 @@ type Conditions = {
   warranty: string;
   paymentTerms: string;
   observations: string;
+  discountPercent: string;
 };
 
 type ValidationGroups = {
@@ -291,7 +292,8 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
     deliveryDeadline: initialData.proposal?.deliveryDeadline ?? initialData.suggestions?.lastConditions?.deliveryDeadline ?? profile.defaultDeliveryDeadline,
     warranty: initialData.proposal?.warranty ?? initialData.suggestions?.lastConditions?.warranty ?? profile.defaultWarranty,
     paymentTerms: initialData.proposal?.paymentTerms ?? initialData.suggestions?.lastConditions?.paymentTerms ?? profile.defaultPaymentTerms,
-    observations: initialData.proposal?.observations ?? ""
+    observations: initialData.proposal?.observations ?? "",
+    discountPercent: ""
   });
   const [saving, setSaving] = useState<"profile" | "draft" | "pdf" | "duplicate" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -443,7 +445,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
             {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} onMessage={setMessage} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
-            {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} /> : null}
+            {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} onCopyText={() => copyProposalTextToClipboard(proposalNumber, items, conditions, totalValue, variantName)} onDownloadTxt={() => downloadProposalTxt(proposalNumber, items, conditions, totalValue, variantName)} /> : null}
           </main>
 
           <aside className="min-w-0 space-y-4">
@@ -716,6 +718,7 @@ function ConditionsStep(props: {
           <Field label="Prazo de entrega" value={props.conditions.deliveryDeadline} onChange={(value) => setField("deliveryDeadline", value)} />
           <Field label="Garantia" value={props.conditions.warranty} onChange={(value) => setField("warranty", value)} />
           <Field label="Pagamento" value={props.conditions.paymentTerms} onChange={(value) => setField("paymentTerms", value)} />
+          <Field label="Desconto global (%)" value={props.conditions.discountPercent} onChange={(value) => setField("discountPercent", value)} placeholder="5" />
           <Field label="Frete" value={props.conditions.freight} onChange={(value) => setField("freight", value)} />
           <Field label="Local de entrega/execução" value={props.conditions.deliveryLocation} onChange={(value) => setField("deliveryLocation", value)} />
           <Field label="Observações públicas" value={props.conditions.observations} onChange={(value) => setField("observations", value)} wide textarea />
@@ -801,7 +804,7 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
   );
 }
 
-function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, onGenerate }: { proposalNumber: string | null; pdfReady: boolean; downloadHref: Route | null; saving: boolean; validation: ValidationGroups; onGenerate: () => void }) {
+function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, onGenerate, onCopyText, onDownloadTxt }: { proposalNumber: string | null; pdfReady: boolean; downloadHref: Route | null; saving: boolean; validation: ValidationGroups; onGenerate: () => void; onCopyText: () => void; onDownloadTxt: () => void }) {
   const ready = Object.values(validation).every((group) => group.length === 0);
   return (
     <section className="space-y-4">
@@ -818,6 +821,8 @@ function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, o
           {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
           {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Link></Button> : null}
           {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
+          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
+          <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
         </div>
       </div>
     </section>
@@ -1126,6 +1131,66 @@ async function readJson(response: Response) {
 
 function computeTotalValue(items: ProposalItem[]) {
   return items.reduce((sum, item) => sum + computeTotal(item.quantity, item.unitPrice), 0);
+}
+
+function buildProposalText(proposalNumber: string | null, items: ProposalItem[], conditions: Conditions, totalValue: number, variantName: string) {
+  const discount = parseFloat(conditions.discountPercent) || 0;
+  const discountAmount = discount > 0 ? Math.round(totalValue * (discount / 100)) : 0;
+  const finalValue = discount > 0 ? totalValue - discountAmount : totalValue;
+
+  return [
+    `PROPOSTA COMERCIAL — ${proposalNumber ?? "Nova proposta"}`,
+    `Versão: ${variantName || "Padrão"}`,
+    "",
+    `Licitação: ${conditions.biddingIdentityLabel}`,
+    `Modalidade: ${conditions.biddingModality || "Não informada"}`,
+    `Data: ${conditions.proposalDate}`,
+    "",
+    "ITENS:",
+    ...items.map((item, i) =>
+      `${i + 1}. ${item.description} — ${item.quantity} ${item.unit || "un"} x ${formatCurrencyInput(item.unitPrice)} = ${formatCurrencyInput(computeTotal(item.quantity, item.unitPrice))}${item.brand ? ` (Marca: ${item.brand}${item.model ? `, Modelo: ${item.model}` : ""})` : ""}`
+    ),
+    "",
+    `VALOR TOTAL: ${formatCurrencyInput(totalValue)}`,
+    discount > 0 ? `DESCONTO: ${discount}% (-${formatCurrencyInput(discountAmount)})` : "",
+    discount > 0 ? `VALOR FINAL: ${formatCurrencyInput(finalValue)}` : "",
+    "",
+    "CONDIÇÕES COMERCIAIS:",
+    `Validade: ${conditions.validity}`,
+    `Prazo de entrega: ${conditions.deliveryDeadline}`,
+    `Garantia: ${conditions.warranty}`,
+    `Pagamento: ${conditions.paymentTerms}`,
+    conditions.freight ? `Frete: ${conditions.freight}` : "",
+    conditions.deliveryLocation ? `Local de entrega: ${conditions.deliveryLocation}` : "",
+    "",
+    conditions.customDeclarations ? `DECLARAÇÕES:\n${conditions.customDeclarations}` : "",
+    conditions.observations ? `OBSERVAÇÕES:\n${conditions.observations}` : "",
+  ].filter(Boolean).join("\n");
+}
+
+function downloadProposalTxt(proposalNumber: string | null, items: ProposalItem[], conditions: Conditions, totalValue: number, variantName: string) {
+  const text = buildProposalText(proposalNumber, items, conditions, totalValue, variantName);
+  const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `proposta-${proposalNumber ?? "nova"}.txt`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+async function copyProposalTextToClipboard(proposalNumber: string | null, items: ProposalItem[], conditions: Conditions, totalValue: number, variantName: string) {
+  const text = buildProposalText(proposalNumber, items, conditions, totalValue, variantName);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand("copy");
+    document.body.removeChild(textarea);
+  }
 }
 
 function computeTotal(quantity: number, unitPrice: number) {
