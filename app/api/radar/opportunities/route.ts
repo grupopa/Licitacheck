@@ -39,6 +39,7 @@ import {
 import { parseNumeroControlePncp } from "@/server/services/radar/radar-search-helpers";
 import { mapIndexedOpportunityToRadarCard } from "@/server/services/radar/radar-card-mapping";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
+import { normalizePncpItemToRadarItem, upsertPncpRadarOpportunityItems } from "@/server/services/radar/opportunity-item-normalization";
 import { semanticSearchRadarOpportunities } from "@/server/services/embeddings/radar-embedding-pipeline";
 import { computeProfileVectorFitScores } from "@/server/services/embeddings/profile-embedding-pipeline";
 import { searchCatalogSuggestions } from "@/server/services/catalog/catalog-service";
@@ -458,52 +459,19 @@ async function resolveCatalogEvidenceWithPncpItems(
   const itemEvidence = scoreCatalogEvidenceFromPncpItems(pncpItems, catalog);
 
   // Persist PNCP items to RadarOpportunityItem so future catalog searches
-  // can find them without re-fetching from PNCP. Only persist if we found
-  // a catalog code match (score > 0) and items are not already stored.
+  // can find them without re-fetching from PNCP. Uses correct
+  // normalizePncpItemToRadarItem mapping (materialOuServico → CATMAT/CATSER).
   if (itemEvidence.catalogEvidenceScore > 0) {
     const existingCount = await prisma.radarOpportunityItem.count({
       where: { opportunityId: item.numeroControlePncp, source: "PNCP" }
-    }).catch(() => 1); // on error, skip to avoid duplicate key
+    }).catch(() => 1);
     if (existingCount === 0) {
-      const rows = pncpItems
-        .map((raw) => {
-          const desc = (raw.descricao ?? "").trim();
-          if (!desc) return null;
-          const norm = normalizeSearchText(desc);
-          const itemNum = raw.numeroItem != null ? String(raw.numeroItem) : null;
-          const sourceItemId = itemNum ?? `pncp-${String(raw.numeroItem ?? Math.random().toString(36).slice(2, 10))}`;
-          const qty = typeof raw.quantidade === "number" ? raw.quantidade
-            : typeof raw.quantidade === "string" ? Number(raw.quantidade) || null : null;
-          const unitVal = typeof raw.valorUnitarioEstimado === "number" ? raw.valorUnitarioEstimado
-            : typeof raw.valorUnitarioEstimado === "string" ? Number(raw.valorUnitarioEstimado) || null : null;
-          const totalVal = typeof raw.valorTotal === "number" ? raw.valorTotal
-            : typeof raw.valorTotal === "string" ? Number(raw.valorTotal) || null : null;
-          return {
-            opportunityId: item.numeroControlePncp,
-            source: "PNCP" as const,
-            sourceItemId,
-            itemNumber: itemNum,
-            loteNumber: null as string | null,
-            description: desc.slice(0, 2000),
-            originalDescription: desc.slice(0, 2000),
-            normalizedDescription: norm.slice(0, 2000),
-            unit: (raw.unidadeMedida ?? "").trim().slice(0, 60) || null,
-            quantity: qty != null && Number.isFinite(qty) ? qty : null,
-            estimatedUnitValue: unitVal != null && Number.isFinite(unitVal) ? unitVal : null,
-            estimatedTotalValue: totalVal != null && Number.isFinite(totalVal) ? totalVal : null,
-            requirementFlags: {},
-            itemDataQuality: "MEDIUM" as const,
-            rawMetadata: JSON.parse(JSON.stringify(raw)) as Prisma.InputJsonValue
-          };
-        })
-        .filter((row): row is NonNullable<typeof row> => row !== null);
-      if (rows.length > 0) {
+      const normalized = pncpItems
+        .map((raw, idx) => normalizePncpItemToRadarItem(raw, item.numeroControlePncp, idx))
+        .filter((n): n is NonNullable<typeof n> => n !== null);
+      if (normalized.length > 0) {
         try {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          await (prisma as any).radarOpportunityItem.createMany({
-            data: rows,
-            skipDuplicates: true
-          });
+          await upsertPncpRadarOpportunityItems(normalized);
         } catch {
           // Non-critical: item persistence is a best-effort optimization.
         }

@@ -1107,14 +1107,24 @@ model RadarOpportunityItem {
   quantity              Float?
   estimatedUnitValue    Float?
   estimatedTotalValue   Float?
+  materialOuServico     String?                      // "M" (material) ou "S" (servico) — fonte: PNCP
+  materialOuServicoNome String?                      // "Material" ou "Servico"
+  catalogCode           String?                      // codigo exato do catalogo (pode ser CATMAT ou CATSER)
+  catalogType           String?                      // "CATMAT" ou "CATSER"
+  catmatCode            String?
+  catserCode            String?
+  catalogCodeSource     String?                      // "PNCP_ITEM", "PDF", "MANUAL", "INFERRED"
+  catalogCodeConfidence String?                      // "HIGH", "MEDIUM", "LOW"
+  catalogCodeUpdatedAt  DateTime?
+  catalogName           String?                      // nome do catalogo (PNCP)
+  categoryName          String?                      // categoria/subclasse (PNCP)
+  nomeMaterial          String?                      // nome padronizado CATMAT do PNCP
+  nomeServico           String?                      // nome padronizado CATSER do PNCP
+  informacaoComplementar String?                     // info adicional do item (PNCP)
+  rawPncpItem           Json?                        // item bruto preservado para debug (PNCP)
   requirementFlags      Json
   itemDataQuality       OpportunityItemDataQuality
   rawMetadata           Json
-  catmatCode            String?
-  catserCode            String?
-  catalogCodeSource     String?
-  catalogCodeConfidence String?
-  catalogCodeUpdatedAt  DateTime?
   createdAt             DateTime                   @default(now())
   updatedAt             DateTime                   @updatedAt
   opportunity           RadarOpportunityIndex      @relation(fields: [opportunityId], references: [numeroControlePncp], onDelete: Cascade)
@@ -1124,6 +1134,8 @@ model RadarOpportunityItem {
   @@index([itemDataQuality])
   @@index([catmatCode])
   @@index([catserCode])
+  @@index([catalogCode])
+  @@index([catalogType, catalogCode])
 }
 
 model RadarSyncState {

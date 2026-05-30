@@ -4,7 +4,11 @@ import { stripHtmlToText } from "@/lib/text";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { isValidProposalItem } from "@/server/services/proposal-item-validation";
-import { normalizeObjectText } from "@/server/services/radar/opportunity-normalization";
+import { normalizeObjectText, normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
+import type {
+  PncpPurchaseItem,
+  RadarOpportunity
+} from "@/server/services/radar/radar-server-types";
 
 const itemLogger = logger.child({ scope: "radar-opportunity-items" });
 
@@ -501,4 +505,251 @@ function roundMoney(value: number) {
 
 function toPrismaJson(value: unknown): Prisma.InputJsonValue {
   return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+}
+
+// ── PNCP item normalization ────────────────────────────────────────────
+
+export type NormalizedPncpRadarItem = {
+  opportunityId: string;
+  source: "PNCP";
+  sourceItemId: string;
+  itemNumber: string | null;
+  description: string;
+  originalDescription: string;
+  normalizedDescription: string;
+  unit: string | null;
+  quantity: number | null;
+  estimatedUnitValue: number | null;
+  estimatedTotalValue: number | null;
+  materialOuServico: string | null;
+  materialOuServicoNome: string | null;
+  catalogCode: string | null;
+  catalogType: "CATMAT" | "CATSER" | null;
+  catmatCode: string | null;
+  catserCode: string | null;
+  catalogName: string | null;
+  categoryName: string | null;
+  nomeMaterial: string | null;
+  nomeServico: string | null;
+  informacaoComplementar: string | null;
+  rawPncpItem: Prisma.InputJsonValue;
+  itemDataQuality: OpportunityItemDataQuality;
+  requirementFlags: RequirementFlags;
+  rawMetadata: Prisma.InputJsonValue;
+};
+
+/**
+ * Normaliza um item do PNCP para o formato de persistência do Radar.
+ *
+ * Regras:
+ *  - materialOuServico === "M" → catalogType = "CATMAT", catmatCode = catalogoCodigoItem
+ *  - materialOuServico === "S" → catalogType = "CATSER", catserCode = catalogoCodigoItem
+ *  - catalogCode = String(catalogoCodigoItem).trim()
+ *  - Campos ausentes ou nulos não quebram a normalização.
+ */
+export function normalizePncpItemToRadarItem(
+  item: PncpPurchaseItem,
+  opportunityId: string,
+  index: number
+): NormalizedPncpRadarItem | null {
+  const descricao = (item.descricao ?? "").trim();
+  if (!descricao) {
+    return null;
+  }
+
+  const rawCatalogCode = item.catalogoCodigoItem != null
+    ? String(item.catalogoCodigoItem).trim()
+    : null;
+  const materialOuServico = (item.materialOuServico ?? "").trim().toUpperCase() || null;
+  const materialOuServicoNome = (item.materialOuServicoNome ?? "").trim() || null;
+
+  let catalogType: "CATMAT" | "CATSER" | null = null;
+  let catmatCode: string | null = null;
+  let catserCode: string | null = null;
+
+  if (rawCatalogCode && materialOuServico === "M") {
+    catalogType = "CATMAT";
+    catmatCode = rawCatalogCode;
+  } else if (rawCatalogCode && materialOuServico === "S") {
+    catalogType = "CATSER";
+    catserCode = rawCatalogCode;
+  } else if (rawCatalogCode) {
+    // Código presente mas materialOuServico ausente: infere do campo nome.
+    const nomeMat = (item.nomeMaterial ?? "").trim();
+    const nomeServ = (item.nomeServico ?? "").trim();
+    if (nomeMat && !nomeServ) {
+      catalogType = "CATMAT";
+      catmatCode = rawCatalogCode;
+    } else if (nomeServ && !nomeMat) {
+      catalogType = "CATSER";
+      catserCode = rawCatalogCode;
+    }
+    // Se ambos ou nenhum, catalogCode fica preenchido mas sem tipo.
+  }
+
+  const itemNum = item.numeroItem != null ? String(item.numeroItem).trim() : null;
+  const sourceItemId = itemNum ?? `pncp-item-${index + 1}`;
+  const normalizedDesc = normalizeSearchText(descricao);
+  const qty = typeof item.quantidade === "number" ? item.quantidade
+    : typeof item.quantidade === "string" ? Number(item.quantidade) || null : null;
+  const unitVal = typeof item.valorUnitarioEstimado === "number" ? item.valorUnitarioEstimado
+    : typeof item.valorUnitarioEstimado === "string" ? Number(item.valorUnitarioEstimado) || null : null;
+  const totalVal = typeof item.valorTotal === "number" ? item.valorTotal
+    : typeof item.valorTotal === "string" ? Number(item.valorTotal) || null : null;
+
+  return {
+    opportunityId,
+    source: "PNCP",
+    sourceItemId,
+    itemNumber: itemNum,
+    description: descricao.slice(0, 2000),
+    originalDescription: descricao.slice(0, 2000),
+    normalizedDescription: normalizedDesc.slice(0, 2000),
+    unit: (item.unidadeMedida ?? "").trim().slice(0, 60) || null,
+    quantity: qty != null && Number.isFinite(qty) ? qty : null,
+    estimatedUnitValue: unitVal != null && Number.isFinite(unitVal) ? unitVal : null,
+    estimatedTotalValue: totalVal != null && Number.isFinite(totalVal) ? totalVal : null,
+    materialOuServico,
+    materialOuServicoNome,
+    catalogCode: rawCatalogCode,
+    catalogType,
+    catmatCode,
+    catserCode,
+    catalogName: (item.catalogo ?? "").trim().slice(0, 200) || null,
+    categoryName: (item.categoriaItemCatalogo ?? "").trim().slice(0, 200) || null,
+    nomeMaterial: (item.nomeMaterial ?? "").trim().slice(0, 300) || null,
+    nomeServico: (item.nomeServico ?? "").trim().slice(0, 300) || null,
+    informacaoComplementar: (item.informacaoComplementar ?? "").trim().slice(0, 1000) || null,
+    rawPncpItem: toPrismaJson(item),
+    itemDataQuality: "MEDIUM",
+    requirementFlags: { ...emptyRequirementFlags },
+    rawMetadata: toPrismaJson({
+      source: "PNCP",
+      catalogoCodigoItem: rawCatalogCode,
+      materialOuServico,
+      catalogType,
+      normalizedAt: new Date().toISOString()
+    })
+  };
+}
+
+/**
+ * Upsert PNCP items into RadarOpportunityItem.
+ *
+ * Chave única: (opportunityId, source="PNCP", sourceItemId).
+ * Cria novos registros e atualiza campos que podem mudar (descrição, valor, código de catálogo).
+ */
+export async function upsertPncpRadarOpportunityItems(
+  items: NormalizedPncpRadarItem[]
+): Promise<{ created: number; updated: number; skipped: number }> {
+  if (items.length === 0) {
+    return { created: 0, updated: 0, skipped: 0 };
+  }
+
+  let created = 0;
+  let updated = 0;
+  let skipped = 0;
+
+  for (const item of items) {
+    try {
+      const existing = await prisma.radarOpportunityItem.findFirst({
+        where: {
+          opportunityId: item.opportunityId,
+          source: "PNCP",
+          sourceItemId: item.sourceItemId
+        },
+        select: { id: true, catalogCode: true, catmatCode: true, catserCode: true }
+      });
+
+      if (existing) {
+        // Só atualiza se o código de catálogo mudou ou se não tinha antes.
+        const hasExistingCatalog =
+          existing.catalogCode || existing.catmatCode || existing.catserCode;
+        const hasNewCatalog = item.catalogCode || item.catmatCode || item.catserCode;
+        if (!hasExistingCatalog && hasNewCatalog) {
+          await prisma.radarOpportunityItem.update({
+            where: { id: existing.id },
+            data: {
+              catalogCode: item.catalogCode,
+              catalogType: item.catalogType,
+              catmatCode: item.catmatCode,
+              catserCode: item.catserCode,
+              catalogName: item.catalogName,
+              categoryName: item.categoryName,
+              nomeMaterial: item.nomeMaterial,
+              nomeServico: item.nomeServico,
+              materialOuServico: item.materialOuServico,
+              materialOuServicoNome: item.materialOuServicoNome,
+              informacaoComplementar: item.informacaoComplementar,
+              catalogCodeSource: "PNCP_ITEM",
+              catalogCodeConfidence: "HIGH",
+              catalogCodeUpdatedAt: new Date(),
+              rawPncpItem: item.rawPncpItem,
+              description: item.description,
+              originalDescription: item.originalDescription,
+              normalizedDescription: item.normalizedDescription,
+              unit: item.unit,
+              quantity: item.quantity,
+              estimatedUnitValue: item.estimatedUnitValue,
+              estimatedTotalValue: item.estimatedTotalValue,
+            }
+          });
+          updated++;
+        } else {
+          skipped++;
+        }
+      } else {
+        await prisma.radarOpportunityItem.create({
+          data: {
+            opportunityId: item.opportunityId,
+            source: "PNCP",
+            sourceItemId: item.sourceItemId,
+            itemNumber: item.itemNumber,
+            description: item.description,
+            originalDescription: item.originalDescription,
+            normalizedDescription: item.normalizedDescription,
+            unit: item.unit,
+            quantity: item.quantity,
+            estimatedUnitValue: item.estimatedUnitValue,
+            estimatedTotalValue: item.estimatedTotalValue,
+            materialOuServico: item.materialOuServico,
+            materialOuServicoNome: item.materialOuServicoNome,
+            catalogCode: item.catalogCode,
+            catalogType: item.catalogType,
+            catmatCode: item.catmatCode,
+            catserCode: item.catserCode,
+            catalogName: item.catalogName,
+            categoryName: item.categoryName,
+            nomeMaterial: item.nomeMaterial,
+            nomeServico: item.nomeServico,
+            informacaoComplementar: item.informacaoComplementar,
+            rawPncpItem: item.rawPncpItem,
+            catalogCodeSource: "PNCP_ITEM",
+            catalogCodeConfidence: "HIGH",
+            catalogCodeUpdatedAt: new Date(),
+            requirementFlags: item.requirementFlags as Prisma.InputJsonValue,
+            itemDataQuality: item.itemDataQuality,
+            rawMetadata: item.rawMetadata
+          }
+        });
+        created++;
+      }
+    } catch (error) {
+      itemLogger.warn("Failed to upsert PNCP radar item.", {
+        opportunityId: item.opportunityId,
+        sourceItemId: item.sourceItemId,
+        error
+      });
+      skipped++;
+    }
+  }
+
+  itemLogger.info("PNCP radar items upserted.", {
+    total: items.length,
+    created,
+    updated,
+    skipped
+  });
+
+  return { created, updated, skipped };
 }
