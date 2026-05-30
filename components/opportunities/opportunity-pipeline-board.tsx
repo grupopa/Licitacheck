@@ -1236,7 +1236,7 @@ function IntelligencePanel({
                     : "bg-blue-500/15 text-blue-200"
               )}
             >
-              {decision.verdict === "REVISAR" ? "Decisão necessária" : decision.verdict}
+              {decision.verdict === "REVISAR" ? "Decisão necessária" : decision.verdict.replaceAll("_", " ")}
             </span>
             <Star className="h-4 w-4 text-yellow-300" />
             <button
@@ -1330,7 +1330,7 @@ function IntelligencePanel({
 
             {activeTab === "inteligencia" ? (
               <div className="space-y-3">
-                <PanelInfoRow label="Decisão IA" value={`${decision.verdict} (${decision.confidence}%)`} />
+                <PanelInfoRow label="Decisão IA" value={`${decision.verdict.replaceAll("_", " ")} (${decision.confidence}%)`} />
                 <PanelInfoRow label="Risco" value={resolveRiskLabel(selectedItem)} />
                 <PanelInfoRow label="Complexidade" value={resolveComplexity(selectedItem).label} />
                 <PanelInfoRow label="Motivo" value={decision.reason} />

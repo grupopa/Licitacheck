@@ -15,13 +15,14 @@ const buttonVariants = cva(
           "bg-gray-100 text-gray-900 hover:bg-gray-200 active:translate-y-0.5 shadow-sm",
         outline:
           "border border-gray-300 text-gray-700 hover:bg-gray-50 active:translate-y-0.5 shadow-sm",
-        ghost: "text-gray-600 hover:bg-gray-100 active:translate-y-0.5",
+        ghost: "text-foreground/70 hover:text-foreground hover:bg-muted",
         destructive:
-          "bg-danger-600 text-white hover:bg-danger-700 active:translate-y-0.5 shadow-sm hover:shadow-md",
+          "bg-destructive text-destructive-foreground hover:bg-destructive/90 shadow-sm hover:shadow-md",
         success:
-          "bg-success-600 text-white hover:bg-success-700 active:translate-y-0.5 shadow-sm hover:shadow-md",
+          "bg-success text-success-foreground hover:bg-success/90 shadow-sm hover:shadow-md",
         warning:
-          "bg-warning-500 text-white hover:bg-warning-600 active:translate-y-0.5 shadow-sm hover:shadow-md"
+          "bg-warning text-warning-foreground hover:bg-warning/90 shadow-sm hover:shadow-md",
+        link: "text-primary underline-offset-4 hover:underline"
       },
       size: {
         default: "h-10 px-4 py-2 text-sm",
