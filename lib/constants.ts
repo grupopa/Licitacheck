@@ -1,6 +1,6 @@
 export const APP_NAME = process.env.NEXT_PUBLIC_APP_NAME || "LicitaCheck";
 export const DEFAULT_USER_ID = "demo-user";
-export const DEFAULT_DASHBOARD_PATH = "/dashboard";
+export const DEFAULT_DASHBOARD_PATH = "/inicio";
 
 export const PLAN_KEY_LABELS = {
   FREE_TRIAL: "Teste grátis 7 dias",
