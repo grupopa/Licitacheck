@@ -6,13 +6,13 @@ import {
   FileText,
   Plus,
   Clock,
-  CheckCircle2,
   Pencil,
   Download,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NewStandaloneProposalButton } from "@/components/proposals/new-standalone-proposal-button";
 import { WorkspaceHeader, WorkspacePage } from "@/components/workspace/ops-components";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
 import { requireCurrentUser } from "@/server/auth/session";
@@ -44,7 +44,7 @@ export default async function PropostasListPage() {
       <WorkspaceHeader
         eyebrow="Propostas"
         title="Minhas Propostas"
-        description="Gerencie propostas criadas a partir das suas licitações."
+        description="Gerencie propostas criadas a partir das suas licitações ou independentes."
         actions={
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
@@ -52,9 +52,10 @@ export default async function PropostasListPage() {
                 <ArrowLeft className="h-4 w-4 mr-1" /> Ferramentas
               </Link>
             </Button>
+            <NewStandaloneProposalButton />
             <Button asChild size="sm">
               <Link href={"/opportunities" as Route}>
-                <Plus className="h-4 w-4 mr-1" /> Nova proposta
+                <Plus className="h-4 w-4 mr-1" /> Nova vinculada
               </Link>
             </Button>
           </div>
@@ -66,15 +67,17 @@ export default async function PropostasListPage() {
           <FileText className="mx-auto h-10 w-10 text-muted-foreground/50" />
           <h3 className="mt-4 text-lg font-semibold text-foreground">Nenhuma proposta ainda</h3>
           <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto">
-            Crie propostas a partir das suas licitações em Minhas Licitações.
-            Clique em uma licitação e acesse a aba Proposta.
+            Crie propostas vinculadas a licitações ou independentes para clientes diretos.
           </p>
-          <Button asChild className="mt-6 gap-2">
-            <Link href={"/opportunities" as Route}>
-              <ArrowRight className="h-4 w-4" />
-              Ir para Minhas Licitações
-            </Link>
-          </Button>
+          <div className="mt-6 flex justify-center gap-2">
+            <NewStandaloneProposalButton />
+            <Button asChild variant="outline" className="gap-2">
+              <Link href={"/opportunities" as Route}>
+                <ArrowRight className="h-4 w-4" />
+                Ir para Minhas Licitações
+              </Link>
+            </Button>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
