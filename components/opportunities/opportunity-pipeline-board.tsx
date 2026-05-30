@@ -916,15 +916,15 @@ function OpportunityDecisionCard({
         {busy ? <Loader2 className="h-4 w-4 animate-spin text-blue-300" /> : null}
       </div>
 
-      <h3 className="mt-2 line-clamp-2 text-sm font-semibold leading-5 text-white">
+      <h3 className="mt-2 line-clamp-3 text-sm font-semibold leading-5 text-white">
         {buildBoardCardTitle(item)}
       </h3>
       {item.procurementObject ? (
-        <p className="mt-1 line-clamp-2 text-xs leading-4 text-slate-400" title={item.procurementObject}>
+        <p className="mt-1 line-clamp-4 text-xs leading-5 text-slate-400" title={item.procurementObject}>
           {item.procurementObject}
         </p>
       ) : null}
-      <p className="mt-1 line-clamp-1 text-xs text-slate-500">{item.agency}</p>
+      <p className="mt-1 truncate text-xs text-slate-500">{item.agency}</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
