@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 
 import { removeAccents, normalizeSearchText, normalizeModalityName } from "@/server/services/radar/opportunity-normalization";
 import { extractRadarQueryGroups, extractRadarQueryTokens, normalizeLooseText, tokenizePhrase } from "@/server/services/radar/radar-search-helpers";
+import { normalizePncpItemToRadarItem } from "@/server/services/radar/opportunity-item-normalization";
+import type { PncpPurchaseItem } from "@/server/services/radar/radar-server-types";
 
 // ── Normalization hardening ────────────────────────────────────────────
 
@@ -258,6 +260,171 @@ describe("Edge cases with accents", () => {
   for (const [accented, expected] of accentWords) {
     it(`normalizes "${accented}" → "${expected}"`, () => {
       expect(normalizeSearchText(accented)).toBe(expected);
-    });
+});
+
+// ── PNCP Item Normalization (CATMAT/CATSER) ───────────────────────────
+
+describe("normalizePncpItemToRadarItem", () => {
+  const OPP_ID = "12345678000199-1-000123/2025";
+
+  it("maps material item to CATMAT", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 1,
+      materialOuServico: "M",
+      materialOuServicoNome: "Material",
+      descricao: "Cafe torrado e moido",
+      quantidade: 100,
+      unidadeMedida: "Pacote",
+      valorUnitarioEstimado: 15.5,
+      valorTotal: 1550,
+      catalogoCodigoItem: "618302",
+      informacaoComplementar: "Cafe; apresentacao torrado moido",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).not.toBeNull();
+    expect(result!.catalogCode).toBe("618302");
+    expect(result!.catalogType).toBe("CATMAT");
+    expect(result!.catmatCode).toBe("618302");
+    expect(result!.catserCode).toBeNull();
+    expect(result!.materialOuServico).toBe("M");
+    expect(result!.source).toBe("PNCP");
+    expect(result!.opportunityId).toBe(OPP_ID);
+  });
+
+  it("maps service item to CATSER", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 2,
+      materialOuServico: "S",
+      materialOuServicoNome: "Servico",
+      descricao: "Manutencao de software",
+      catalogoCodigoItem: "12345",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 1);
+    expect(result).not.toBeNull();
+    expect(result!.catalogCode).toBe("12345");
+    expect(result!.catalogType).toBe("CATSER");
+    expect(result!.catmatCode).toBeNull();
+    expect(result!.catserCode).toBe("12345");
+    expect(result!.materialOuServico).toBe("S");
+  });
+
+  it("handles item without catalog code", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 3,
+      materialOuServico: "M",
+      descricao: "Produto sem codigo de catalogo",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 2);
+    expect(result).not.toBeNull();
+    expect(result!.catalogCode).toBeNull();
+    expect(result!.catalogType).toBeNull();
+    expect(result!.catmatCode).toBeNull();
+    expect(result!.catserCode).toBeNull();
+  });
+
+  it("infers CATMAT from nomeMaterial when materialOuServico absent", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 4,
+      descricao: "Material com nome padronizado",
+      catalogoCodigoItem: "99999",
+      nomeMaterial: "MATERIAL DE ESCRITORIO",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 3);
+    expect(result).not.toBeNull();
+    expect(result!.catalogType).toBe("CATMAT");
+    expect(result!.catmatCode).toBe("99999");
+    expect(result!.catserCode).toBeNull();
+  });
+
+  it("infers CATSER from nomeServico when materialOuServico absent", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 5,
+      descricao: "Servico com nome padronizado",
+      catalogoCodigoItem: "54321",
+      nomeServico: "SERVICO DE MANUTENCAO",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 4);
+    expect(result).not.toBeNull();
+    expect(result!.catalogType).toBe("CATSER");
+    expect(result!.catserCode).toBe("54321");
+    expect(result!.catmatCode).toBeNull();
+  });
+
+  it("preserves raw PNCP item", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 1,
+      materialOuServico: "M",
+      descricao: "Item com raw preservado",
+      catalogoCodigoItem: "111",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).not.toBeNull();
+    expect(result!.rawPncpItem).toBeDefined();
+  });
+
+  it("skips empty description", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 99,
+      descricao: "",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).toBeNull();
+  });
+
+  it("handles numeric catalogoCodigoItem", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 1,
+      materialOuServico: "M",
+      descricao: "Item com codigo numerico",
+      catalogoCodigoItem: 25205,
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).not.toBeNull();
+    expect(result!.catalogCode).toBe("25205");
+  });
+
+  it("sets itemDataQuality to MEDIUM for PNCP items", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 1,
+      materialOuServico: "M",
+      descricao: "Item com qualidade",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).not.toBeNull();
+    expect(result!.itemDataQuality).toBe("MEDIUM");
+  });
+
+  it("generates sourceItemId from numeroItem", () => {
+    const item: PncpPurchaseItem = {
+      numeroItem: 42,
+      materialOuServico: "M",
+      descricao: "Item com numero explicito",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 0);
+    expect(result).not.toBeNull();
+    expect(result!.sourceItemId).toBe("42");
+    expect(result!.itemNumber).toBe("42");
+  });
+
+  it("generates fallback sourceItemId when numeroItem is null", () => {
+    const item: PncpPurchaseItem = {
+      descricao: "Item sem numero",
+    };
+
+    const result = normalizePncpItemToRadarItem(item, OPP_ID, 3);
+    expect(result).not.toBeNull();
+    expect(result!.sourceItemId).toMatch(/^pncp-item-/);
+  });
+});
   }
 });

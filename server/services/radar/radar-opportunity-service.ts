@@ -1313,7 +1313,13 @@ export async function searchRadarItemsByCatalogCode(params: {
   try {
     const matches = await prisma.radarOpportunityItem.findMany({
       where: {
-        [codeField]: params.catalogCode,
+        OR: [
+          { [codeField]: params.catalogCode },
+          { catalogCode: params.catalogCode },
+          ...(params.catalogType === "CATMAT"
+            ? [{ catmatCode: params.catalogCode }]
+            : [{ catserCode: params.catalogCode }])
+        ],
         opportunity: {
           ...(params.somenteAbertas
             ? {
