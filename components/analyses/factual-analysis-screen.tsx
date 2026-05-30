@@ -800,7 +800,7 @@ export function FactualAnalysisScreen({
       modality: analysis.publicBiddingModality ?? undefined,
       agency: analysis.agency,
       estimatedValue: opp?.estimatedTotalValueCents
-        ? formatCurrencyBRL(opp.estimatedTotalValueCents / 100)
+        ? formatCurrencyBRL(opp.estimatedTotalValueCents)
         : undefined,
       sessionDate: analysis.sessionDate || undefined,
       itemCount: opp?.items?.length ?? undefined,
