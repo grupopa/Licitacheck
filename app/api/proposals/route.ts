@@ -1,22 +1,43 @@
 import { NextResponse } from "next/server";
+import type { Route } from "next";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { prisma } from "@/server/db";
 
 export async function GET() {
   try {
-    await requireCurrentUserForApi({} as Request);
-    return NextResponse.json({ error: "Funcionalidade em implantacao." }, { status: 503 });
-  } catch (error) {
-    return handleApiRouteError({ error, route: "GET /api/proposals", fallbackMessage: "Falha." });
-  }
-}
+    const user = await requireCurrentUserForApi({} as Request);
 
-export async function POST() {
-  try {
-    await requireCurrentUserForApi({} as Request);
-    return NextResponse.json({ error: "Funcionalidade em implantacao." }, { status: 503 });
+    const proposals = await prisma.proposal.findMany({
+      where: { userId: user.id },
+      include: {
+        items: { select: { id: true, unitPrice: true, quantity: true } },
+        opportunity: { select: { caseName: true, agency: true } },
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+    });
+
+    const data = proposals.map((p) => ({
+      id: p.id,
+      proposalNumber: p.proposalNumber,
+      status: p.status,
+      variantName: p.variantName,
+      opportunityName: p.opportunity?.caseName ?? "Sem vínculo",
+      agency: p.opportunity?.agency ?? null,
+      totalValue: p.items.reduce(
+        (sum: number, item: { unitPrice: number; quantity: number }) => sum + (Number(item.unitPrice ?? 0) * (item.quantity ?? 0)),
+        0
+      ),
+      itemCount: p.items.length,
+      updatedAt: p.updatedAt.toISOString(),
+      opportunityId: p.opportunityId,
+      pdfUrl: p.status !== "DRAFT" ? `/api/proposals/download/${p.id}` as Route : null,
+    }));
+
+    return NextResponse.json({ proposals: data });
   } catch (error) {
-    return handleApiRouteError({ error, route: "POST /api/proposals", fallbackMessage: "Falha." });
+    return handleApiRouteError({ error, route: "GET /api/proposals", fallbackMessage: "Falha ao listar propostas." });
   }
 }
