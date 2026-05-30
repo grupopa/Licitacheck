@@ -3,7 +3,7 @@
 import type { Route } from "next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BellRing, Loader2 } from "lucide-react";
+import { BellRing, Loader2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { UserNotificationItem, UserNotificationListResult } from "@/types/notifications";
@@ -14,19 +14,9 @@ const minimumFetchIntervalMs = 60_000;
 const dismissedPopupStorageKey = "licitacheck:dismissed-notification-popups";
 
 function isAnalysisReadyPopup(item: UserNotificationItem) {
-  if (item.readAt) {
-    return false;
-  }
-
-  if (!item.linkUrl) {
-    return false;
-  }
-
-  const popup = item.metadata?.popup;
-  if (popup === "analysis-ready") {
-    return true;
-  }
-
+  if (item.readAt) return false;
+  if (!item.linkUrl) return false;
+  if (item.metadata?.popup === "analysis-ready") return true;
   return item.type === "ANALYSIS_UPDATED" || item.type === "REPORT_READY";
 }
 
@@ -36,53 +26,32 @@ export function NotificationPopupHost() {
   const [items, setItems] = useState<UserNotificationItem[]>([]);
   const [dismissedIds, setDismissedIds] = useState<string[]>(() => readDismissedPopupIds());
   const [isOpening, setIsOpening] = useState(false);
+  const [autoReadDone, setAutoReadDone] = useState(false);
 
   useEffect(() => {
     let active = true;
     let lastFetchAt = 0;
 
     const load = async (options?: { force?: boolean }) => {
-      if (document.visibilityState === "hidden") {
-        return;
-      }
-
-      if (!options?.force && Date.now() - lastFetchAt < minimumFetchIntervalMs) {
-        return;
-      }
-
+      if (document.visibilityState === "hidden") return;
+      if (!options?.force && Date.now() - lastFetchAt < minimumFetchIntervalMs) return;
       lastFetchAt = Date.now();
 
       try {
-        const response = await fetch("/api/notifications?page=1&pageSize=10", {
-          method: "GET"
-        });
-        if (!response.ok || !active) {
-          return;
-        }
-
+        const response = await fetch("/api/notifications?page=1&pageSize=10", { method: "GET" });
+        if (!response.ok || !active) return;
         const payload = (await response.json()) as UserNotificationListResult;
-        if (!active) {
-          return;
-        }
-
+        if (!active) return;
         setItems(payload.items);
-      } catch {
-        // Ignore polling failures and keep the app usable.
-      }
+      } catch {}
     };
 
     void load();
-    const interval = window.setInterval(() => {
-      void load();
-    }, pollIntervalMs);
+    const interval = window.setInterval(() => { void load(); }, pollIntervalMs);
 
-    const onNotificationsUpdated = () => {
-      void load({ force: true });
-    };
+    const onNotificationsUpdated = () => { void load({ force: true }); };
     const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        void load();
-      }
+      if (document.visibilityState === "visible") void load();
     };
 
     window.addEventListener(notificationsUpdatedEvent, onNotificationsUpdated);
@@ -97,31 +66,21 @@ export function NotificationPopupHost() {
   }, []);
 
   const activePopup = useMemo(
-    () =>
-      items.find((item) => isAnalysisReadyPopup(item) && !dismissedIds.includes(item.id)) ?? null,
+    () => items.find((item) => isAnalysisReadyPopup(item) && !dismissedIds.includes(item.id)) ?? null,
     [dismissedIds, items]
   );
 
   const markAsRead = useCallback((notificationId: string) => {
     setItems((current) =>
       current.map((item) =>
-        item.id === notificationId
-          ? {
-              ...item,
-              readAt: new Date().toISOString()
-            }
-          : item
+        item.id === notificationId ? { ...item, readAt: new Date().toISOString() } : item
       )
     );
 
     void fetch(`/api/notifications/${notificationId}`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        read: true
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ read: true })
     })
       .catch(() => undefined)
       .then(() => {
@@ -139,63 +98,44 @@ export function NotificationPopupHost() {
   }, [items]);
 
   useEffect(() => {
+    if (autoReadDone || items.length === 0) return;
+
     const currentPath = normalizeNotificationPath(pathname);
-    if (!currentPath) {
-      return;
-    }
+    if (!currentPath) return;
 
     const alreadyOpenedNotification = items.find((item) => {
-      if (!isAnalysisReadyPopup(item)) {
-        return false;
-      }
-
+      if (!isAnalysisReadyPopup(item)) return false;
       const linkPath = normalizeNotificationPath(item.linkUrl);
       return linkPath ? currentPath === linkPath || currentPath.startsWith(`${linkPath}/`) : false;
     });
 
-    if (!alreadyOpenedNotification) {
-      return;
-    }
+    if (!alreadyOpenedNotification) return;
 
-    const notificationId = alreadyOpenedNotification.id;
-    void fetch(`/api/notifications/${notificationId}`, {
+    setAutoReadDone(true);
+    void fetch(`/api/notifications/${alreadyOpenedNotification.id}`, {
       method: "PATCH",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        read: true
-      })
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ read: true })
     })
       .catch(() => undefined)
       .then(() => {
         setItems((current) =>
           current.map((item) =>
-            item.id === notificationId
-              ? {
-                  ...item,
-                  readAt: new Date().toISOString()
-                }
+            item.id === alreadyOpenedNotification.id
+              ? { ...item, readAt: new Date().toISOString() }
               : item
           )
         );
-        window.dispatchEvent(new Event(notificationsUpdatedEvent));
       });
-  }, [items, pathname]);
+  }, [items, pathname, autoReadDone]);
 
   useEffect(() => {
-    if (!activePopup?.linkUrl) {
-      return;
-    }
-
+    if (!activePopup?.linkUrl) return;
     router.prefetch(activePopup.linkUrl as Route);
   }, [activePopup?.linkUrl, router]);
 
   function handleOpen(item: UserNotificationItem) {
-    if (!item.linkUrl || isOpening) {
-      return;
-    }
-
+    if (!item.linkUrl || isOpening) return;
     setIsOpening(true);
     dismissReadyPopupBatch(item.id);
     markAsRead(item.id);
@@ -203,16 +143,14 @@ export function NotificationPopupHost() {
     window.setTimeout(() => setIsOpening(false), 1000);
   }
 
-  if (!activePopup) {
-    return null;
-  }
+  if (!activePopup) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-[95] w-[calc(100vw-2rem)] max-w-sm print:hidden">
-      <div className="overflow-hidden rounded-2xl border border-[#1E3A8A]/30 bg-white shadow-2xl">
+      <div className="overflow-hidden rounded-2xl border border-primary/20 bg-card shadow-2xl">
         <div className="flex items-start gap-3 p-4">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/30">
-            <BellRing className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+            <BellRing className="h-4 w-4 text-primary" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
@@ -228,30 +166,18 @@ export function NotificationPopupHost() {
           <button
             type="button"
             aria-label="Fechar"
-            className="shrink-0 rounded-lg p-1 text-[#94A3B8] hover:bg-[#F1F5F9] hover:text-[#334155]"
+            className="shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             onClick={() => dismissReadyPopupBatch(activePopup.id)}
           >
-            ×
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex gap-2 border-t border-[#F1F5F9] px-4 py-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="flex-1"
-            onClick={() => dismissReadyPopupBatch(activePopup.id)}
-          >
+        <div className="flex gap-2 border-t border-border px-4 py-3">
+          <Button type="button" variant="outline" size="sm" className="flex-1" onClick={() => dismissReadyPopupBatch(activePopup.id)}>
             Agora não
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            className="flex-1"
-            onClick={() => void handleOpen(activePopup)}
-            disabled={isOpening}
-          >
+          <Button type="button" size="sm" className="flex-1" onClick={() => void handleOpen(activePopup)} disabled={isOpening}>
             {isOpening ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
             Ver relatório
           </Button>
@@ -262,14 +188,10 @@ export function NotificationPopupHost() {
 }
 
 function normalizeNotificationPath(value: string | null | undefined) {
-  if (!value) {
-    return null;
-  }
-
+  if (!value) return null;
   try {
     const url = value.startsWith("http") ? new URL(value) : new URL(value, "https://app.local");
-    const pathname = url.pathname.replace(/\/+$/, "");
-    return pathname || "/";
+    return url.pathname.replace(/\/+$/, "") || "/";
   } catch {
     const pathname = value.split("?")[0]?.replace(/\/+$/, "");
     return pathname || null;
@@ -277,20 +199,12 @@ function normalizeNotificationPath(value: string | null | undefined) {
 }
 
 function readDismissedPopupIds() {
-  if (typeof window === "undefined") {
-    return [];
-  }
-
+  if (typeof window === "undefined") return [];
   const stored = window.localStorage.getItem(dismissedPopupStorageKey);
-  if (!stored) {
-    return [];
-  }
-
+  if (!stored) return [];
   try {
     const parsed = JSON.parse(stored);
-    return Array.isArray(parsed)
-      ? parsed.filter((value): value is string => typeof value === "string")
-      : [];
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
   } catch {
     window.localStorage.removeItem(dismissedPopupStorageKey);
     return [];

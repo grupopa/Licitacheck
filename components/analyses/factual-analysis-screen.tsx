@@ -367,7 +367,7 @@ function formatDecisionDisplay(input: {
   }
 
   return {
-    label: input.decision,
+    label: input.decision.replaceAll("_", " "),
     summary: input.summary ?? decisionSummary(input.decision)
   };
 }
