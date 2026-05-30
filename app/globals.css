@@ -591,7 +591,7 @@
   }
 
   .page-shell {
-    @apply mx-auto w-full max-w-[1480px] space-y-6 p-4 sm:p-6 lg:p-8;
+    @apply mx-auto w-full max-w-[1480px] space-y-5 p-3 sm:p-5 lg:pt-5 lg:px-8 lg:pb-8;
   }
 
   .page-header {

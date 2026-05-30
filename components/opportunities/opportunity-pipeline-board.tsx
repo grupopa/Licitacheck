@@ -170,6 +170,7 @@ export function OpportunityPipelineBoard({
     mapInitialPipelineItems(initialItems)
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panelVisible, setPanelVisible] = useState(false);
   const [query, setQuery] = useState("");
   const [detailDrawerOpen, setDetailDrawerOpen] = useState(false);
   const [detail, setDetail] = useState<AnalysisDetailView | null>(null);
@@ -692,6 +693,11 @@ export function OpportunityPipelineBoard({
                               busy={updatingStageId === item.id}
                               onSelect={() => {
                                 setSelectedId(item.id);
+                                setPanelVisible(false);
+                              }}
+                              onOpenDetail={() => {
+                                setSelectedId(item.id);
+                                setPanelVisible(true);
                                 if (!viewport.showRightPanel) {
                                   setDetailDrawerOpen(true);
                                 }
@@ -778,7 +784,7 @@ export function OpportunityPipelineBoard({
           />
         </section>
 
-        {viewport.showRightPanel ? (
+        {viewport.showRightPanel && panelVisible && selectedSummary ? (
           <aside className="min-w-0">
             <div className="sticky top-28">
               <IntelligencePanel
@@ -791,6 +797,7 @@ export function OpportunityPipelineBoard({
                 onPreviewChange={setPreviewUrl}
                 onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
                 onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
+                onClose={() => { setPanelVisible(false); setSelectedId(null); }}
                 onMove={(analysisId, targetStage) => void handleStrategicAction(analysisId, targetStage)}
               />
             </div>
@@ -843,6 +850,7 @@ export function OpportunityPipelineBoard({
               error={detailError}
               previewUrl={previewUrl}
               busy={Boolean(updatingStageId)}
+              onClose={() => setDetailDrawerOpen(false)}
               onPreviewChange={setPreviewUrl}
               onAdvance={(analysisId) => void handleEnterProposal(analysisId)}
               onIgnore={(analysisId) => void handleStrategicAction(analysisId, "DESCARTADA")}
@@ -860,6 +868,7 @@ function OpportunityDecisionCard({
   selected,
   busy,
   onSelect,
+  onOpenDetail,
   onMove,
   onDragStart,
   onDragEnd
@@ -868,6 +877,7 @@ function OpportunityDecisionCard({
   selected: boolean;
   busy: boolean;
   onSelect: () => void;
+  onOpenDetail: () => void;
   onMove: (targetStage: OpportunityPipelineStage) => void;
   onDragStart: React.DragEventHandler<HTMLElement>;
   onDragEnd: React.DragEventHandler<HTMLElement>;
@@ -953,32 +963,47 @@ function OpportunityDecisionCard({
       </div>
 
       <div className="mt-3 border-t border-white/10 pt-3">
-        <label className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">
-          Mover para
-        </label>
-        <select
-          value={currentDecisionStage}
-          disabled={busy}
-          onClick={(event) => event.stopPropagation()}
-          onKeyDown={(event) => event.stopPropagation()}
-          onChange={(event) => {
-            event.stopPropagation();
-            const option = MANUAL_STAGE_OPTIONS.find(
-              (candidate) => candidate.id === event.target.value
-            );
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="default"
+            className="h-8 flex-1 rounded-xl text-xs"
+            disabled={busy}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDetail();
+            }}
+          >
+            Detalhes
+          </Button>
+          <label className="flex-1">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Mover para</span>
+            <select
+              value={currentDecisionStage}
+              disabled={busy}
+              onClick={(event) => event.stopPropagation()}
+              onKeyDown={(event) => event.stopPropagation()}
+              onChange={(event) => {
+                event.stopPropagation();
+                const option = MANUAL_STAGE_OPTIONS.find(
+                  (candidate) => candidate.id === event.target.value
+                );
 
-            if (option) {
-              onMove(option.targetStage);
-            }
-          }}
-          className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
-        >
-          {MANUAL_STAGE_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
-              {option.label}
-            </option>
-          ))}
-        </select>
+                if (option) {
+                  onMove(option.targetStage);
+                }
+              }}
+              className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+            >
+              {MANUAL_STAGE_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
     </article>
   );
@@ -1123,6 +1148,7 @@ function IntelligencePanel({
   error,
   previewUrl,
   busy,
+  onClose,
   onPreviewChange,
   onAdvance,
   onIgnore,
@@ -1134,6 +1160,7 @@ function IntelligencePanel({
   error: string | null;
   previewUrl: string | null;
   busy: boolean;
+  onClose: () => void;
   onPreviewChange: (value: string | null) => void;
   onAdvance: (analysisId: string) => void;
   onIgnore: (analysisId: string) => void;
@@ -1212,6 +1239,14 @@ function IntelligencePanel({
               {decision.verdict === "REVISAR" ? "Decisão necessária" : decision.verdict}
             </span>
             <Star className="h-4 w-4 text-yellow-300" />
+            <button
+              type="button"
+              onClick={onClose}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-white/10 hover:text-white"
+              title="Fechar detalhes"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
         <h3 className="mt-4 line-clamp-4 text-base font-semibold leading-6 tracking-tight text-white">
