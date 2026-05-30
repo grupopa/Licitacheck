@@ -44,10 +44,7 @@ const PUBLIC_PATHS = new Set([
   "/politica-de-privacidade",
   "/admin-login"
 ]);
-const WORKSPACE_THEME_STORAGE_KEY = "licitacheck:workspace-theme";
 const WORKSPACE_SIDEBAR_STORAGE_KEY = "licitacheck:workspace-sidebar-collapsed";
-
-type WorkspaceTheme = "light" | "dark";
 
 function isPublicPath(pathname: string) {
   return PUBLIC_PATHS.has(pathname);
@@ -114,14 +111,12 @@ export function AppShellClient({
 }) {
   const pathname = usePathname();
   const pageHeader = resolvePageHeader(pathname);
-  const [theme, setTheme] = useState<WorkspaceTheme>("light");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isCompactDesktopViewport, setIsCompactDesktopViewport] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isPublic = !user || isPublicPath(pathname);
   const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
-  const isDark = theme === "dark";
 
   useEffect(() => {
     if (isPublic) {
@@ -166,20 +161,9 @@ export function AppShellClient({
       return;
     }
 
-    const persistedTheme = window.localStorage.getItem(WORKSPACE_THEME_STORAGE_KEY);
     const persistedSidebar = window.localStorage.getItem(WORKSPACE_SIDEBAR_STORAGE_KEY);
-
-    setTheme(persistedTheme === "dark" ? "dark" : "light");
     setSidebarCollapsed(persistedSidebar === "true");
   }, [isPublic]);
-
-  useEffect(() => {
-    if (isPublic) {
-      return;
-    }
-
-    window.localStorage.setItem(WORKSPACE_THEME_STORAGE_KEY, theme);
-  }, [isPublic, theme]);
 
   useEffect(() => {
     if (isPublic) {
@@ -194,14 +178,12 @@ export function AppShellClient({
 
   useEffect(() => {
     const root = window.document.documentElement;
-
     if (isPublic) {
       root.classList.remove("dark");
-      return;
+    } else {
+      root.classList.add("dark");
     }
-
-    root.classList.toggle("dark", isDark);
-  }, [isDark, isPublic]);
+  }, [isPublic]);
 
   useEffect(() => {
     const closeMenu = window.setTimeout(() => setMobileMenuOpen(false), 0);
@@ -242,7 +224,6 @@ export function AppShellClient({
           userName={user.name}
           planName={user.planName}
           planKey={user.planKey}
-          theme={theme}
           copy={internalContent.sidebar}
           collapsed={effectiveSidebarCollapsed}
           mobileOpen={mobileMenuOpen}
@@ -256,10 +237,6 @@ export function AppShellClient({
             pageTitle={pageHeader.title}
             pageEyebrow={pageHeader.eyebrow}
             pageDescription={pageHeader.description}
-            theme={theme}
-            onToggleTheme={() => {
-              setTheme((currentTheme) => (currentTheme === "dark" ? "light" : "dark"));
-            }}
             sidebarCollapsed={effectiveSidebarCollapsed}
             onToggleSidebar={() => {
               setSidebarCollapsed((current) => !current);
