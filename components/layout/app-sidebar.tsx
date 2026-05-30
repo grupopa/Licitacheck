@@ -49,7 +49,6 @@ export const AppSidebar = memo(function AppSidebar({
   userName,
   planName,
   planKey,
-  theme,
   copy,
   collapsed,
   mobileOpen = false,
@@ -59,7 +58,6 @@ export const AppSidebar = memo(function AppSidebar({
   userName: string;
   planName: string;
   planKey: "FREE_TRIAL" | "STARTER" | "PRO" | "ENTERPRISE";
-  theme: "light" | "dark";
   copy: InternalContentPayload["sidebar"];
   collapsed: boolean;
   mobileOpen?: boolean;

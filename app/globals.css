@@ -1155,158 +1155,36 @@ html:not(.dark) .cop-calendar .fc-list-event-title {
   color: #0f172a;
 }
 
-/* Workspace light mode normalization for legacy dark-first screens. */
-html:not(.dark) [data-app-workspace] .text-slate-50,
-html:not(.dark) [data-app-workspace] .text-slate-100,
-html:not(.dark) [data-app-workspace] .text-slate-200,
-html:not(.dark) [data-app-workspace] [class*="text-[#F8FAFC]"],
-html:not(.dark) [data-app-workspace] [class*="text-[#E2E8F0]"],
-html:not(.dark) [data-app-workspace] [class*="text-[#CBD5E1]"] {
-  color: #0f172a !important;
-}
-
-html:not(.dark) [data-app-workspace] .text-slate-300,
-html:not(.dark) [data-app-workspace] [class*="text-[#DCE7F5]"] {
-  color: #334155 !important;
-}
-
-html:not(.dark) [data-app-workspace] .text-slate-400,
-html:not(.dark) [data-app-workspace] [class*="text-[#94A3B8]"],
-html:not(.dark) [data-app-workspace] [class*="text-[#B6C4D8]"] {
-  color: #64748b !important;
-}
-
-html:not(.dark) [data-app-workspace] [class*="bg-[#07111F]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#050C1D]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0F172A]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0B1728]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#070B14]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#050A14]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#080D18]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#111827]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#141F33]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#13213A]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0B1220]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0D1629]"] {
-  background-color: #ffffff !important;
-}
-
-html:not(.dark) [data-app-workspace] [class*="bg-[#111C31]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0B1220]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#0D1B2E]"],
-html:not(.dark) [data-app-workspace] [class*="bg-[#17233A]"],
-html:not(.dark) [data-app-workspace] [class*="bg-slate-950"] {
-  background-color: #f8fafc !important;
-}
-
-html:not(.dark) [data-app-workspace] [class*="bg-white/"],
-html:not(.dark) [data-app-workspace] [class*="bg-black/"] {
-  background-color: #f8fafc !important;
-}
-
-html:not(.dark) [data-app-workspace] [class*="border-[#24324F]"],
-html:not(.dark) [data-app-workspace] [class*="border-[#2B3A55]"],
-html:not(.dark) [data-app-workspace] [class*="border-[#1E2A44]"],
-html:not(.dark) [data-app-workspace] [class*="border-white/"] {
-  border-color: #cbd5e1 !important;
-}
-
-html:not(.dark) [data-app-workspace] [class*="shadow-black/"] {
-  box-shadow: 0 18px 48px -36px rgba(15, 23, 42, 0.35) !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] {
-  background-color: #0a2540 !important;
-  color: #ffffff !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] [class*="border-white/"] {
-  border-color: rgba(255, 255, 255, 0.12) !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] [class*="bg-white/"] {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] a[data-active="false"] {
-  background-color: transparent !important;
-  color: rgba(255, 255, 255, 0.72) !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] a[data-active="false"]:hover {
-  background-color: rgba(255, 255, 255, 0.1) !important;
-  color: #ffffff !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] a[data-active="true"] {
-  background-color: #2563eb !important;
-  color: #ffffff !important;
-}
-
-html:not(.dark) [data-app-workspace] [data-sidebar] p,
-html:not(.dark) [data-app-workspace] [data-sidebar] span,
-html:not(.dark) [data-app-workspace] [data-sidebar] kbd {
-  color: inherit;
-}
-
-/* ── Theme tokens for semantic colors ───────────────────────────────────── */
+/* ── Theme tokens for semantic colors (dark mode only) ─────────────────── */
 
 /* Success colors */
 .text-emerald-700 {
-  color: hsl(var(--success)) !important;
-}
-.dark .text-emerald-700 {
-  color: hsl(var(--success-foreground)) !important;
-}
-
-.text-emerald-600 {
   color: hsl(var(--success));
 }
-.dark .text-emerald-600 {
-  color: hsl(var(--success-foreground));
+.text-emerald-600 {
+  color: hsl(var(--success));
 }
 
 /* Warning colors */
 .text-amber-700 {
-  color: hsl(var(--warning)) !important;
-}
-.dark .text-amber-700 {
-  color: hsl(var(--warning-foreground)) !important;
-}
-
-.text-amber-600 {
   color: hsl(var(--warning));
 }
-.dark .text-amber-600 {
-  color: hsl(var(--warning-foreground));
+.text-amber-600 {
+  color: hsl(var(--warning));
 }
 
 /* Error colors */
 .text-red-700 {
-  color: hsl(var(--destructive)) !important;
-}
-.dark .text-red-700 {
-  color: hsl(var(--destructive-foreground)) !important;
-}
-
-.text-red-600 {
   color: hsl(var(--destructive));
 }
-.dark .text-red-600 {
-  color: hsl(var(--destructive-foreground));
+.text-red-600 {
+  color: hsl(var(--destructive));
 }
 
 /* Info/Link colors */
 .text-blue-700 {
-  color: hsl(var(--primary)) !important;
-}
-.dark .text-blue-700 {
-  color: hsl(var(--primary-foreground)) !important;
-}
-
-.text-blue-600 {
   color: hsl(var(--primary));
 }
-.dark .text-blue-600 {
-  color: hsl(var(--primary-foreground));
+.text-blue-600 {
+  color: hsl(var(--primary));
 }

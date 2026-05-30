@@ -69,7 +69,7 @@ export type OpportunityPipelineBoardItem = {
   isProcessing?: boolean;
 };
 
-type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
+export type OpportunityPipelineCardState = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
   stage: OpportunityPipelineStage;
 };
 
