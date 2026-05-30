@@ -73,7 +73,7 @@ export function GenerateAppealButton({
       <Button
         onClick={handleClick}
         disabled={loading || disabled}
-        className="w-full gap-2 bg-[#1D4ED8] text-white hover:bg-[#1E40AF]"
+        className="w-full gap-2 bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF]"
       >
         {loading ? (
           <>
@@ -89,7 +89,7 @@ export function GenerateAppealButton({
       </Button>
 
       {disabled && (
-        <p className="text-xs text-[#6B7280]">
+        <p className="text-xs text-muted-foreground">
           {!hasEdital
             ? "Faça upload do edital para habilitar a análise de recurso."
             : "Faça upload dos documentos de habilitação do concorrente para habilitar."}

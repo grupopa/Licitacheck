@@ -196,6 +196,8 @@ export async function getOpportunityPerformanceSnapshot(
       userId,
       kind: "OPPORTUNITY_SCOUT"
     },
+    orderBy: { createdAt: "desc" },
+    take: 500,
     select: {
       id: true,
       opportunityPipelineStage: true,

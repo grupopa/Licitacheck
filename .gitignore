@@ -25,6 +25,10 @@ debug.log
 .env.development.local
 .env.test.local
 .env.production.local
+env*
+*secret*
+*credential*
+*.key
 
 # prisma
 /prisma/dev.db*
@@ -39,6 +43,7 @@ debug.log
 # local research / temp
 /.repo-research
 /.tmp
+/_tmp_build_validate/
 /Licitacheck
 rsystem/
 
@@ -66,6 +71,9 @@ cli_spy_log.txt
 
 # local captures
 *.mp4
+*.har
+*_dump.json
+*_dump.txt
 
 # misc local files
 CLAUDE.md

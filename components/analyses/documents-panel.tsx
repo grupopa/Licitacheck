@@ -59,10 +59,10 @@ const categoryOptions = Object.entries(DOCUMENT_CATEGORY_LABELS) as Array<
 export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
   return (
     <div className="space-y-6">
-      <Card className="rounded-2xl border border-amber-400/25 bg-amber-400/10">
+      <Card className="rounded-2xl border border-amber-300/60 bg-amber-50 dark:border-amber-400/25 dark:bg-amber-400/10">
         <CardContent className="p-5">
-          <p className="panel-label text-amber-100">Evidências oficiais</p>
-          <p className="mt-2 text-sm leading-6 text-amber-100/85">
+          <p className="panel-label text-amber-800 dark:text-amber-100">Evidências oficiais</p>
+          <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-100/85">
             Anexe PDF, print ou relatório quando precisar guardar uma conferência manual.
           </p>
         </CardContent>
@@ -80,11 +80,11 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
         ))}
       </div>
 
-      <Card className="rounded-2xl border border-[#24324F] bg-[#0F172A]">
+      <Card className="rounded-2xl border border-border/80 bg-card dark:border-border dark:bg-[#0F172A]">
         <CardHeader className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
             <p className="panel-label">Documentos</p>
-            <CardTitle className="mt-2 text-[#F8FAFC]">Arquivos enviados</CardTitle>
+            <CardTitle className="mt-2 text-foreground dark:text-[#F8FAFC]">Arquivos enviados</CardTitle>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -95,10 +95,10 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
               description="Envie edital, termo de referência, documentos de habilitação e, quando houver diligência manual, as evidências oficiais da consulta."
             />
           ) : (
-            <div className="overflow-hidden rounded-2xl border border-[#24324F] bg-[#111C31]">
+            <div className="overflow-hidden rounded-2xl border border-border/80 bg-card dark:border-border dark:bg-[#111C31]">
               <Table>
-                <TableHeader className="bg-[#0B1220]">
-                  <TableRow className="hover:bg-[#0B1220]">
+                <TableHeader className="bg-muted/55 dark:bg-[#0B1220]">
+                  <TableRow className="hover:bg-muted/55 dark:hover:bg-[#0B1220]">
                     <TableHead>Arquivo</TableHead>
                     <TableHead>Categoria</TableHead>
                     <TableHead>Leitura</TableHead>
@@ -204,7 +204,7 @@ function UploadZone({
       className={`relative overflow-hidden rounded-3xl border-2 border-dashed px-5 py-7 transition-all duration-200 ${
         isDragging
           ? "border-primary bg-primary/5 shadow-[0_20px_40px_-30px_hsl(var(--primary))]"
-          : "border-[#24324F] bg-[#111C31]"
+          : "border-border bg-card dark:border-border dark:bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -223,9 +223,9 @@ function UploadZone({
         </div>
         <div className="flex-1">
           <p className="panel-label">Upload</p>
-          <h3 className="mt-2 text-xl font-semibold text-[#F8FAFC]">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
-          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-[#94A3B8]">
+          <h3 className="mt-2 text-xl font-semibold text-foreground dark:text-[#F8FAFC]">{title}</h3>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-[#94A3B8]">{description}</p>
+          <p className="mt-3 text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground dark:text-[#94A3B8]">
             Aceita PDF, DOCX e TXT
           </p>
           <div className="mt-5 flex flex-wrap gap-3">
@@ -238,9 +238,9 @@ function UploadZone({
             </Button>
           </div>
           {isPending ? (
-            <p className="mt-3 text-sm text-blue-100">Identificando pontos importantes...</p>
+            <p className="mt-3 text-sm text-primary dark:text-blue-100">Identificando pontos importantes...</p>
           ) : (
-            <p className="mt-2 text-xs text-[#94A3B8]">Ou arraste os arquivos para esta área.</p>
+            <p className="mt-2 text-xs text-muted-foreground dark:text-[#94A3B8]">Ou arraste os arquivos para esta área.</p>
           )}
           <input
             ref={inputRef}
@@ -319,7 +319,7 @@ function DocumentRow({
     <TableRow>
       <TableCell>
         <div className="space-y-1">
-          <p className="font-semibold text-slate-900">{document.originalName}</p>
+          <p className="font-semibold text-foreground">{document.originalName}</p>
           <p className="text-xs text-muted-foreground">
             {formatFileSize(document.fileSizeBytes)} • {document.mimeType}
           </p>
@@ -368,7 +368,7 @@ function DocumentRow({
       <TableCell className="min-w-[190px]">
         <ConfidenceIndicator value={document.classificationConfidence} />
       </TableCell>
-      <TableCell className="font-medium text-slate-700">
+      <TableCell className="font-medium text-foreground">
         {formatDateTime(document.uploadedAt)}
       </TableCell>
       <TableCell className="text-right text-xs text-muted-foreground">

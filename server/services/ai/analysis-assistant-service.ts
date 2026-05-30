@@ -39,7 +39,7 @@ const assistantLogger = logger.child({
 });
 
 const assistantOllamaFastModels = ["llama3.2:1b"];
-const assistantAiMaxOutputTokens = Math.min(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 256);
+const assistantAiMaxOutputTokens = Math.min(Math.max(serverEnv.GEMINI_MAX_OUTPUT_TOKENS, 900), 1600);
 const assistantAiTimeoutMs = Math.min(serverEnv.OLLAMA_TIMEOUT_MS, 8000);
 const assistantGeminiTimeoutMs = Math.min(serverEnv.GEMINI_TIMEOUT_MS, 20000);
 const assistantGroqTimeoutMs = Math.min(serverEnv.GROQ_TIMEOUT_MS, 20000);
@@ -369,6 +369,7 @@ function buildPrompt(
   return [
     "Voce vai responder a pergunta do usuario sobre um edital e seus anexos ja processados.",
     "Responda em portugues do Brasil, com foco pratico para a equipe comercial e documental.",
+    "Responda primeiro exatamente o que foi perguntado; nao despeje checklist completo se a pergunta pedir apenas prazos, riscos, documentos ou proposta.",
     "Nao invente fatos e nao conclua juridicamente; quando faltar dado, deixe explicito.",
     ...modeSpecificInstructions,
     "Se faltar evidencia para um bloco, retorne lista vazia nesse bloco.",
@@ -408,6 +409,7 @@ function buildAiSystemPrompt(mode: AnalysisAssistantMode) {
     "Voce e um analista assistivo de licitacoes publicas brasileiras.",
     "Sua funcao e sintetizar documentos e requisitos do caso sem inventar dados.",
     "Nao entregue conclusao juridica definitiva.",
+    "Responda de forma direcionada ao pedido do usuario antes de acrescentar alertas complementares.",
     modeInstruction,
     "Seja objetivo para responder rapido com qualidade suficiente para uso comercial."
   ].join(" ");
@@ -1061,7 +1063,7 @@ function providerLabel(provider: RuntimeAiProvider) {
 }
 
 function buildAssistantProviderOrder(activeProvider: RuntimeAiProvider) {
-  const candidates: RuntimeAiProvider[] = [activeProvider, "openai"];
+  const candidates: RuntimeAiProvider[] = ["deepseek", activeProvider, "openai"];
 
   return candidates
     .filter((provider, index, list) => list.indexOf(provider) === index)

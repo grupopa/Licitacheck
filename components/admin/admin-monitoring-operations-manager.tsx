@@ -194,7 +194,7 @@ export function AdminMonitoringOperationsManager({
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Item</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">Prioridade</th>
@@ -218,9 +218,9 @@ export function AdminMonitoringOperationsManager({
                 };
 
                 return (
-                  <tr key={row.id} className="border-t border-[#EEF2F7] align-top">
+                  <tr key={row.id} className="border-t border-border align-top">
                     <td className="px-4 py-3">
-                      <p className="text-sm font-semibold text-slate-900">{row.title || row.portal}</p>
+                      <p className="text-sm font-semibold text-card-foreground">{row.title || row.portal}</p>
                       <p className="text-xs text-muted-foreground">{row.sourceUrl}</p>
                       <p className="text-xs text-muted-foreground">
                         Atualizado: {formatDateTime(row.updatedAt)}
@@ -267,12 +267,12 @@ export function AdminMonitoringOperationsManager({
                         <option value="CRITICAL">Crítica</option>
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-sm text-slate-700">
+                    <td className="px-4 py-3 text-sm text-muted-foreground">
                       <p>{row.portalConnection.provider}</p>
                       <p className="text-xs text-muted-foreground">{row.portalConnection.status}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-sm text-slate-900">{row.user.name}</p>
+                      <p className="text-sm text-card-foreground">{row.user.name}</p>
                       <p className="text-xs text-muted-foreground">{row.user.email}</p>
                     </td>
                     <td className="px-4 py-3">

@@ -1,4 +1,5 @@
 import type { OpportunityPipelineStage } from "@prisma/client";
+import { unstable_cache } from "next/cache";
 
 import { prisma } from "@/server/db";
 import { listOpportunityAnalyses } from "@/server/services/analysis-service";
@@ -70,7 +71,7 @@ export type ExecutiveDashboardSnapshot = {
   alerts: ExecutiveDashboardAlert[];
 };
 
-export async function getExecutiveDashboardSnapshot(
+async function computeExecutiveDashboardSnapshot(
   userId: string
 ): Promise<ExecutiveDashboardSnapshot> {
   const now = new Date();
@@ -316,6 +317,17 @@ export async function getExecutiveDashboardSnapshot(
       unreadMonitoringEvents
     })
   };
+}
+
+export function getExecutiveDashboardSnapshot(
+  userId: string
+): Promise<ExecutiveDashboardSnapshot> {
+  const cached = unstable_cache(
+    () => computeExecutiveDashboardSnapshot(userId),
+    [`executive-dashboard-${userId}`],
+    { revalidate: 60 }
+  );
+  return cached();
 }
 
 function buildPriorities(input: {

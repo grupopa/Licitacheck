@@ -169,10 +169,14 @@ export function AdminFinanceOperationsManager({
         placeholder="Buscar por cliente, plano ou referência"
       />
 
+      <p className="text-xs text-muted-foreground">
+        Valores exibidos nas transações são históricos e refletem o preço vigente no momento da cobrança.
+      </p>
+
       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
         <table className="w-full border-collapse">
           <thead className="bg-slate-50/90">
-            <tr className="text-left text-xs uppercase tracking-[0.14em] text-[#64748B]">
+            <tr className="text-left text-xs uppercase tracking-[0.14em] text-muted-foreground">
               <th className="px-4 py-3">Cliente</th>
               <th className="px-4 py-3">Plano/Valor</th>
               <th className="px-4 py-3">Status</th>
@@ -195,14 +199,14 @@ export function AdminFinanceOperationsManager({
                 };
 
                 return (
-                  <tr key={row.id} className="border-t border-[#EEF2F7] align-top">
+                  <tr key={row.id} className="border-t border-border align-top">
                     <td className="px-4 py-3">
-                      <p className="text-sm font-semibold text-slate-900">{row.userName}</p>
+                      <p className="text-sm font-semibold text-card-foreground">{row.userName}</p>
                       <p className="text-xs text-muted-foreground">{row.userEmail}</p>
                       <p className="text-xs text-muted-foreground">{row.provider}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="text-sm text-slate-900">{row.planKey}</p>
+                      <p className="text-sm text-card-foreground">{row.planKey}</p>
                       <p className="text-xs text-muted-foreground">{formatCurrencyBRL(row.amountCents)}</p>
                       <p className="text-xs text-muted-foreground">{formatBillingCycle(row.billingCycle)}</p>
                       <p className="text-xs text-muted-foreground">Criado: {formatDateTime(row.createdAt)}</p>

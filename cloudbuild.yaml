@@ -1,0 +1,12 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --cache-from
+      - southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest
+      - -t
+      - southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest
+      - .
+
+images:
+  - southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest

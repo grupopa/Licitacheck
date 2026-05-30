@@ -4,15 +4,13 @@ export type BillingCycle = "monthly" | "annual";
 export type PaymentMethod = "credit_card" | "pix" | "boleto";
 
 export const PLAN_ANNUAL_PRICE_CENTS: Partial<Record<PlanKey, number>> = {
-  STARTER: 149000,
-  PRO: 349000,
-  ENTERPRISE: 799000
+  STARTER: 79900,
+  PRO: 129900
 };
 
 export const PLAN_ANNUAL_INSTALLMENT_LIMITS: Partial<Record<PlanKey, number>> = {
   STARTER: 3,
-  PRO: 6,
-  ENTERPRISE: 12
+  PRO: 6
 };
 
 export function getPlanPriceCents(input: {
@@ -64,7 +62,7 @@ export const PLAN_CATALOG: ReadonlyArray<{
     description:
       "Acesso inicial ao Radar por 7 dias. Ao final do período, escolha um plano pago para continuar.",
     priceMonthlyCents: 0,
-    analysesPerMonth: 3,
+    analysesPerMonth: 5,
     aiEnabled: false,
     exportEnabled: false,
     prioritySupport: false,
@@ -74,8 +72,8 @@ export const PLAN_CATALOG: ReadonlyArray<{
     key: "STARTER",
     name: "Essencial",
     description: "Plano de entrada para operação enxuta com 1 CNPJ vinculado por conta.",
-    priceMonthlyCents: 14900,
-    analysesPerMonth: 15,
+    priceMonthlyCents: 7990,
+    analysesPerMonth: 25,
     aiEnabled: false,
     exportEnabled: true,
     prioritySupport: false,
@@ -85,8 +83,8 @@ export const PLAN_CATALOG: ReadonlyArray<{
     key: "PRO",
     name: "Profissional",
     description: "Mais volume operacional, relatórios e fluxos completos com 1 CNPJ por conta.",
-    priceMonthlyCents: 34900,
-    analysesPerMonth: 60,
+    priceMonthlyCents: 12990,
+    analysesPerMonth: 100,
     aiEnabled: true,
     exportEnabled: true,
     prioritySupport: false,
@@ -95,9 +93,9 @@ export const PLAN_CATALOG: ReadonlyArray<{
   {
     key: "ENTERPRISE",
     name: "Empresa",
-    description: "Operação completa com suporte prioritário e até 2 CNPJs vinculados por conta.",
-    priceMonthlyCents: 79900,
-    analysesPerMonth: 180,
+    description: "Plano empresarial com condições comerciais sob consulta.",
+    priceMonthlyCents: 0,
+    analysesPerMonth: 300,
     aiEnabled: true,
     exportEnabled: true,
     prioritySupport: true,

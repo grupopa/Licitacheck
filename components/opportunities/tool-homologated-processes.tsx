@@ -189,11 +189,11 @@ export function ToolHomologatedProcesses() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+      <div className="rounded-xl border border-border bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-[#94A3B8]">
           Busca oficial de precos e atas
         </p>
-        <p className="mt-2 text-sm text-[#475467] dark:text-[#94A3B8]">
+        <p className="mt-2 text-sm text-muted-foreground dark:text-[#94A3B8]">
           Informe um produto para consultar precos praticados e fornecedores com atas homologadas na API oficial do Compras.gov.br.
         </p>
 
@@ -229,7 +229,7 @@ export function ToolHomologatedProcesses() {
           />
         </div>
         {message ? (
-          <div className="mt-3 rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 py-2 text-sm text-[#1E40AF] dark:border-[#1D4ED8]/40 dark:bg-[#1D4ED8]/15 dark:text-[#BFDBFE]">
+          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-3 py-2 text-sm text-[#1E40AF] dark:border-[#1D4ED8]/40 dark:bg-[#1D4ED8]/15 dark:text-[#BFDBFE]">
             {message}
           </div>
         ) : null}
@@ -241,15 +241,15 @@ export function ToolHomologatedProcesses() {
       </div>
 
       {catalogMatches.length > 0 ? (
-        <div className="rounded-xl border border-[#E5E7EB] bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF] dark:text-[#94A3B8]">
+        <div className="rounded-xl border border-border bg-white p-4 dark:border-[#1E2A44] dark:bg-[#0F172A]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground dark:text-[#94A3B8]">
             Itens de catalogo identificados
           </p>
           <div className="mt-2 flex flex-wrap gap-2">
             {catalogMatches.map((item) => (
               <span
                 key={item.itemCode}
-                className="inline-flex rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-1 text-xs text-[#334155] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#CBD5E1]"
+                className="inline-flex rounded-full border border-[#CBD5E1] bg-background px-3 py-1 text-xs text-[#334155] dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#CBD5E1]"
               >
                 {item.itemCode} - {item.description}
               </span>
@@ -258,13 +258,13 @@ export function ToolHomologatedProcesses() {
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
-        <div className="border-b border-[#E5E7EB] px-4 py-3 dark:border-[#1E2A44]">
-          <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">Precos praticados</p>
+      <div className="overflow-hidden rounded-xl border border-border bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <div className="border-b border-border px-4 py-3 dark:border-[#1E2A44]">
+          <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">Precos praticados</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.14em] text-[#64748B] dark:bg-[#111C31] dark:text-[#94A3B8]">
+            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-[#111C31] dark:text-[#94A3B8]">
               <tr>
                 <th className="px-3 py-2">Item</th>
                 <th className="px-3 py-2">Descricao</th>
@@ -277,37 +277,37 @@ export function ToolHomologatedProcesses() {
             <tbody>
               {prices.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-[#475467] dark:text-[#94A3B8]">
+                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-muted-foreground dark:text-[#94A3B8]">
                     Nenhum preco praticado encontrado para o filtro atual.
                   </td>
                 </tr>
               ) : (
                 prices.map((item) => (
-                  <tr key={item.id} className="border-t border-[#E5E7EB] align-top dark:border-[#1E2A44]">
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
+                  <tr key={item.id} className="border-t border-border align-top dark:border-[#1E2A44]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">
                       <p className="font-semibold">{item.itemCode ?? "-"}</p>
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.purchaseId ?? "Sem id compra"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       <p className="line-clamp-3">
                         {item.description || item.procurementObject || "Descrição não informada"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">
                       {formatCurrencyValue(item.unitPrice)}
                     </td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       {item.supplierName || "Fornecedor não informado"}
                     </td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       {item.agency || "Órgão não informado"}
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.city || "Cidade"} / {item.state || "UF"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">
                       {formatDateValue(item.purchaseDate)}
                     </td>
                   </tr>
@@ -318,13 +318,13 @@ export function ToolHomologatedProcesses() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-[#E5E7EB] bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
-        <div className="border-b border-[#E5E7EB] px-4 py-3 dark:border-[#1E2A44]">
-          <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">Atas homologadas</p>
+      <div className="overflow-hidden rounded-xl border border-border bg-white dark:border-[#1E2A44] dark:bg-[#0F172A]">
+        <div className="border-b border-border px-4 py-3 dark:border-[#1E2A44]">
+          <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">Atas homologadas</p>
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC] text-left text-xs uppercase tracking-[0.14em] text-[#64748B] dark:bg-[#111C31] dark:text-[#94A3B8]">
+            <thead className="bg-background text-left text-xs uppercase tracking-[0.14em] text-muted-foreground dark:bg-[#111C31] dark:text-[#94A3B8]">
               <tr>
                 <th className="px-3 py-2">Ata</th>
                 <th className="px-3 py-2">Item</th>
@@ -337,33 +337,33 @@ export function ToolHomologatedProcesses() {
             <tbody>
               {atas.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-[#475467] dark:text-[#94A3B8]">
+                  <td colSpan={6} className="px-3 py-6 text-center text-sm text-muted-foreground dark:text-[#94A3B8]">
                     Nenhuma ata homologada encontrada para os itens mapeados.
                   </td>
                 </tr>
               ) : (
                 atas.map((item) => (
-                  <tr key={item.id} className="border-t border-[#E5E7EB] align-top dark:border-[#1E2A44]">
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
+                  <tr key={item.id} className="border-t border-border align-top dark:border-[#1E2A44]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">
                       <p className="font-semibold">{item.ataNumber ?? "Sem numero"}</p>
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.ataControlNumber ?? item.purchaseControlNumber ?? "Sem controle PNCP"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">{item.itemCode ?? "-"}</td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">{item.itemCode ?? "-"}</td>
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       <p className="line-clamp-3">{item.description || "Descrição não informada"}</p>
                     </td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       {item.supplierName || "Fornecedor não informado"}
                       <p className="mt-1 text-xs text-[#667085] dark:text-[#94A3B8]">
                         {item.supplierDocument || "-"}
                       </p>
                     </td>
-                    <td className="px-3 py-2 text-[#0B0F1A] dark:text-[#E2E8F0]">
+                    <td className="px-3 py-2 text-foreground dark:text-[#E2E8F0]">
                       {formatCurrencyValue(item.unitValue)}
                     </td>
-                    <td className="px-3 py-2 text-[#475467] dark:text-[#94A3B8]">
+                    <td className="px-3 py-2 text-muted-foreground dark:text-[#94A3B8]">
                       {formatDateValue(item.endDate)}
                     </td>
                   </tr>
@@ -379,11 +379,11 @@ export function ToolHomologatedProcesses() {
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 dark:border-[#1E2A44] dark:bg-[#111C31]">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF] dark:text-[#94A3B8]">
+    <div className="rounded-lg border border-border bg-background px-3 py-2 dark:border-[#1E2A44] dark:bg-[#111C31]">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
         {label}
       </p>
-      <p className="mt-1 text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">{value}</p>
+      <p className="mt-1 text-sm font-semibold text-foreground dark:text-[#E2E8F0]">{value}</p>
     </div>
   );
 }

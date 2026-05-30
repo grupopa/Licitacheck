@@ -22,11 +22,11 @@ export function QualificationReadinessCard({
 }) {
   if (!readiness) {
     return (
-    <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 dark:border-[#24324F] dark:bg-[#0F172A]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+    <section className="rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-[#0F172A]">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
           Documentos
         </p>
-        <p className="mt-2 text-sm text-[#475467]">
+        <p className="mt-2 text-sm text-muted-foreground">
           Envie os documentos para facilitar a conferência antes da disputa.
         </p>
       </section>
@@ -34,13 +34,13 @@ export function QualificationReadinessCard({
   }
 
   return (
-    <section className="space-y-3 rounded-2xl border border-[#E5E7EB] bg-white p-4 dark:border-[#24324F] dark:bg-[#0F172A]">
+    <section className="space-y-3 rounded-2xl border border-border bg-white p-4 dark:border-border dark:bg-[#0F172A]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
             Documentos
           </p>
-          <p className="mt-1 text-sm text-[#475467]">
+          <p className="mt-1 text-sm text-muted-foreground">
             Um lembrete simples para revisar a pasta antes de entrar.
           </p>
         </div>
@@ -56,11 +56,11 @@ export function QualificationReadinessCard({
         />
       </div>
 
-      <div className="rounded-xl border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-3 dark:border-[#24324F] dark:bg-[#111C31]">
-        <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+      <div className="rounded-xl border border-border bg-background px-3 py-3 dark:border-border dark:bg-[#111C31]">
+        <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">
           {readiness.okCount} de {readiness.requiredCount} itens parecem em ordem.
         </p>
-        <p className="mt-1 text-xs leading-5 text-[#64748B] dark:text-[#94A3B8]">
+        <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-[#94A3B8]">
           Antes da disputa, confira validade e exigências específicas do edital.
         </p>
       </div>
@@ -76,7 +76,7 @@ export function QualificationReadinessCard({
           icon={Clock3}
           label="Atenção"
           value={String(readiness.attentionCount)}
-          tone="text-[#92400E]"
+          tone="text-amber-700 dark:text-amber-300"
         />
         <MiniLine
           icon={ShieldAlert}
@@ -119,12 +119,12 @@ function MiniLine({
   tone: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
+    <div className="rounded-lg border border-border bg-background px-3 py-2">
       <div className={`flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] ${tone}`}>
         <Icon className="h-3.5 w-3.5" />
         {label}
       </div>
-      <p className="mt-1 text-lg font-semibold text-[#0B0F1A]">{value}</p>
+      <p className="mt-1 text-lg font-semibold text-foreground">{value}</p>
     </div>
   );
 }

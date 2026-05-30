@@ -442,6 +442,7 @@ export async function registerUser(input: {
 }
 
 export async function authenticateUser(input: {
+  skipSessionCreation?: boolean;
   email: string;
   password: string;
   userAgent?: string | null;
@@ -604,7 +605,9 @@ export async function authenticateUser(input: {
   });
   authLogger.info("Login subscription ensured.", { email, userId: user.id });
 
-  const session = await createUserSession({
+  let session: any = null;
+  if (!input.skipSessionCreation) {
+    session = await createUserSession({
     userId: user.id,
     userAgent: input.userAgent,
     ipAddress: input.ipAddress
@@ -629,3 +632,4 @@ export async function authenticateUser(input: {
   };
 }
 
+}

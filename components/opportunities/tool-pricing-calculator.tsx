@@ -299,7 +299,7 @@ export function ToolPricingCalculator({
               }
             />
             {selectedInsight ? (
-              <div className="rounded-2xl border border-border/75 bg-muted/45 px-4 py-4 dark:border-[#24324F] dark:bg-[#111C31]">
+              <div className="rounded-2xl border border-border/75 bg-muted/45 px-4 py-4 dark:border-border dark:bg-[#111C31]">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-foreground">{selectedInsight.itemTitle}</p>
@@ -417,7 +417,7 @@ export function ToolPricingCalculator({
               <div className="workspace-note">Nenhum item estruturado nesta licitacao.</div>
             ) : (
               selectedReference?.items.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-[#24324F] dark:bg-[#111C31]">
+                <div key={item.id} className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-[#111C31]">
                   <p className="text-sm font-semibold text-foreground">{item.label}</p>
                   <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{item.description}</p>
                   <p className="mt-2 text-xs text-muted-foreground">
@@ -440,7 +440,7 @@ export function ToolPricingCalculator({
                   className={`w-full rounded-2xl border px-4 py-3 text-left transition ${
                     selectedInsight?.id === insight.id
                       ? "border-primary/45 bg-primary/10"
-                      : "border-border/75 bg-card hover:border-primary/30 dark:border-[#24324F] dark:bg-[#111C31]"
+                      : "border-border/75 bg-card hover:border-primary/30 dark:border-border dark:bg-[#111C31]"
                   }`}
                   onClick={() => setSelectedInsightId(insight.id)}
                 >
@@ -476,7 +476,7 @@ export function ToolPricingCalculator({
           }
         />
         <div className="px-6 py-5">
-          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-[#24324F] dark:bg-[#111C31]">
+          <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border/75 bg-muted/45 p-4 text-sm leading-7 text-foreground dark:border-border dark:bg-[#111C31]">
             {pricingMemo || "Sem memoria de calculo disponivel."}
           </pre>
           {message ? (
@@ -713,7 +713,7 @@ function Field({
 }) {
   return (
     <label className={`space-y-1 ${className ?? ""}`}>
-      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#64748B] dark:text-[#94A3B8]">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground dark:text-[#94A3B8]">
         {label}
       </span>
       {children}
@@ -772,7 +772,7 @@ function Metric({
 
 function InsightText({ title, text }: { title: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-[#24324F] dark:bg-[#111C31]">
+    <div className="rounded-2xl border border-border/75 bg-card px-4 py-3 dark:border-border dark:bg-[#111C31]">
       <p className="panel-label">{title}</p>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">{text}</p>
     </div>
@@ -781,7 +781,7 @@ function InsightText({ title, text }: { title: string; text: string }) {
 
 function MiniInfo({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/75 bg-card px-3 py-2 dark:border-[#24324F] dark:bg-[#0F172A]">
+    <div className="rounded-xl border border-border/75 bg-card px-3 py-2 dark:border-border dark:bg-[#0F172A]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>

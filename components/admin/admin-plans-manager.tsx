@@ -98,21 +98,27 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
 
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Field label="Preço (R$)">
-                <Input
-                  className="h-9 rounded-xl"
-                  type="number"
-                  min={0}
-                  value={Math.round(row.priceMonthlyCents / 100)}
-                  onChange={(event) =>
-                    setRows((current) =>
-                      current.map((item) =>
-                        item.id === row.id
-                          ? { ...item, priceMonthlyCents: Number(event.target.value || 0) * 100 }
-                          : item
+                {row.key === "ENTERPRISE" ? (
+                  <div className="flex h-9 items-center rounded-xl border border-input/90 bg-muted/40 px-3 text-sm font-medium text-muted-foreground">
+                    Sob consulta
+                  </div>
+                ) : (
+                  <Input
+                    className="h-9 rounded-xl"
+                    type="number"
+                    min={0}
+                    value={Math.round(row.priceMonthlyCents / 100)}
+                    onChange={(event) =>
+                      setRows((current) =>
+                        current.map((item) =>
+                          item.id === row.id
+                            ? { ...item, priceMonthlyCents: Number(event.target.value || 0) * 100 }
+                            : item
+                        )
                       )
-                    )
-                  }
-                />
+                    }
+                  />
+                )}
               </Field>
               <Field label="Análises/mês">
                 <Input
@@ -126,21 +132,6 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
                         item.id === row.id
                           ? { ...item, analysesPerMonth: Number(event.target.value || 1) }
                           : item
-                      )
-                    )
-                  }
-                />
-              </Field>
-              <Field label="Assentos">
-                <Input
-                  className="h-9 rounded-xl"
-                  type="number"
-                  min={1}
-                  value={row.teamSeats}
-                  onChange={(event) =>
-                    setRows((current) =>
-                      current.map((item) =>
-                        item.id === row.id ? { ...item, teamSeats: Number(event.target.value || 1) } : item
                       )
                     )
                   }
@@ -165,7 +156,7 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
               </Field>
             </div>
 
-            <div className="mt-3 grid gap-1 text-sm text-slate-700">
+            <div className="mt-3 grid gap-1 text-sm text-muted-foreground">
               <Toggle
                 label="Plano ativo"
                 checked={row.isActive}
@@ -209,7 +200,9 @@ export function AdminPlansManager({ initialPlans }: { initialPlans: AdminPlanRow
             </div>
 
             <p className="mt-3 text-xs text-muted-foreground">
-              Valor atual: {formatCurrencyBRL(row.priceMonthlyCents)}
+              {row.key === "ENTERPRISE"
+                ? "Valor atual: Sob consulta"
+                : `Valor atual: ${formatCurrencyBRL(row.priceMonthlyCents)}`}
             </p>
             <Button
               className="mt-3"

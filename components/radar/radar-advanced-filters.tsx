@@ -1,7 +1,7 @@
 "use client";
 
 import type { RadarQuickPreset, RadarSortOption } from "./radar-types";
-import { FilterSelect } from "./radar-opportunities-panel";
+import { FilterSelect } from "./radar-filter-controls";
 
 type RadarAdvancedFiltersProps = {
   sortBy: RadarSortOption;

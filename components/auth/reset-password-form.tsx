@@ -94,15 +94,15 @@ export function ResetPasswordForm({
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
           Nova senha
         </p>
-        <h2 className="text-2xl font-semibold tracking-tight text-slate-950">Redefinir senha</h2>
-        <p className="text-sm leading-6 text-slate-600">
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Redefinir senha</h2>
+        <p className="text-sm leading-6 text-muted-foreground">
           Após salvar, você poderá entrar com e-mail e senha.
         </p>
       </div>
       <div className="mt-6">
         <form className="space-y-5" onSubmit={onSubmit}>
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-800">Nova senha</Label>
+            <Label className="text-sm font-medium text-foreground">Nova senha</Label>
             <Input
               type="password"
               placeholder="Digite sua nova senha"
@@ -117,7 +117,7 @@ export function ResetPasswordForm({
           </div>
 
           <div className="space-y-2">
-            <Label className="text-sm font-medium text-slate-800">Confirmar nova senha</Label>
+            <Label className="text-sm font-medium text-foreground">Confirmar nova senha</Label>
             <Input
               type="password"
               placeholder="Repita a nova senha"
@@ -147,7 +147,7 @@ export function ResetPasswordForm({
             {isPending ? "Salvando..." : "Salvar nova senha"}
           </Button>
 
-          <p className="text-center text-sm text-slate-600">
+          <p className="text-center text-sm text-muted-foreground">
             Quer solicitar outro link?{" "}
             <Link href={"/forgot-password" as Route} className="font-semibold text-primary">
               Esqueci minha senha

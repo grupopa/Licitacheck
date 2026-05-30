@@ -80,40 +80,98 @@ export const listAdminSubscriptions = unstable_cache(
   { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
 );
 
-export const listAdminEditais = unstable_cache(
-  async function _listAdminEditais() {
-    return prisma.analysis.findMany({
+export async function getAdminEditaisOperationalSnapshot() {
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  const [
+    total,
+    open,
+    pendingReview,
+    completed,
+    highRisk,
+    withoutPipelineStage,
+    updated24h,
+    docsTotal,
+    docsPending,
+    docsExtracted,
+    docsFailed,
+    docsManualReview,
+    docsUnreadable,
+    stageCountsRaw
+  ] = await Promise.all([
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT" } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", status: "OPEN" } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", status: "PENDING_REVIEW" } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", status: "COMPLETED" } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", overallRisk: "HIGH" } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", opportunityPipelineStage: null } }),
+    prisma.analysis.count({ where: { kind: "OPPORTUNITY_SCOUT", updatedAt: { gte: since24h } } }),
+    prisma.uploadedDocument.count({ where: { analysis: { kind: "OPPORTUNITY_SCOUT" } } }),
+    prisma.uploadedDocument.count({
       where: {
-        kind: "OPPORTUNITY_SCOUT"
-      },
-      orderBy: {
-        updatedAt: "desc"
-      },
-      take: 400,
-      select: {
-        id: true,
-        kind: true,
-        caseName: true,
-        agency: true,
-        editalNumber: true,
-        sessionDate: true,
-        opportunityPipelineStage: true,
-        overallRisk: true,
-        status: true,
-        updatedAt: true,
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true
-          }
-        }
+        analysis: { kind: "OPPORTUNITY_SCOUT" },
+        extractionStatus: "PENDING"
       }
-    });
-  },
-  ["admin-editais-list"],
-  { revalidate: ADMIN_LIST_CACHE_TTL_SECONDS }
-);
+    }),
+    prisma.uploadedDocument.count({
+      where: {
+        analysis: { kind: "OPPORTUNITY_SCOUT" },
+        extractionStatus: "EXTRACTED"
+      }
+    }),
+    prisma.uploadedDocument.count({
+      where: {
+        analysis: { kind: "OPPORTUNITY_SCOUT" },
+        extractionStatus: "FAILED"
+      }
+    }),
+    prisma.uploadedDocument.count({
+      where: {
+        analysis: { kind: "OPPORTUNITY_SCOUT" },
+        extractionStatus: "MANUAL_REVIEW"
+      }
+    }),
+    prisma.uploadedDocument.count({
+      where: {
+        analysis: { kind: "OPPORTUNITY_SCOUT" },
+        unreadable: true
+      }
+    }),
+    prisma.analysis.groupBy({
+      by: ["opportunityPipelineStage"],
+      where: { kind: "OPPORTUNITY_SCOUT" },
+      _count: { _all: true }
+    })
+  ]);
+
+  const stageCounts = stageCountsRaw
+    .map((item) => ({
+      stage: item.opportunityPipelineStage ?? "SEM_ETAPA",
+      count: item._count._all
+    }))
+    .sort((a, b) => b.count - a.count);
+
+  return {
+    totals: {
+      total,
+      open,
+      pendingReview,
+      completed,
+      highRisk,
+      withoutPipelineStage,
+      updated24h
+    },
+    documents: {
+      docsTotal,
+      docsPending,
+      docsExtracted,
+      docsFailed,
+      docsManualReview,
+      docsUnreadable
+    },
+    stageCounts
+  };
+}
 
 export async function listAdminAiAnalyses() {
   const [recentReports, assistantMessages, chatMessages] = await Promise.all([

@@ -19,7 +19,7 @@ import { PdfTextExtractionError, validatePdfBuffer } from "./validation";
 const pipelineLogger = logger.child({ scope: "pdf-text-pipeline" });
 
 function shouldUsePopplerFallback(result: PdfTextExtractionResult) {
-  return result.totalChars < 1000 || hasTooManyEmptyPages(result.pages);
+  return detectTextQuality(result.pages).quality === "bad" || hasTooManyEmptyPages(result.pages);
 }
 
 function applyOcrPages(

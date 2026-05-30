@@ -535,7 +535,7 @@ export function AnalysisAssistantPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <button
                         type="button"
-                        className="text-left text-sm font-medium text-slate-900 hover:text-primary"
+                        className="text-left text-sm font-medium text-card-foreground hover:text-primary"
                         onClick={() => {
                           setSelectedEntryId(entry.id);
                           setPreviewEntry(null);
@@ -675,7 +675,7 @@ function ResponseBlock({
           {items.map((item) => (
             <div
               key={`${title}-${item}`}
-              className="rounded-[18px] border border-border/70 bg-white/85 px-3 py-2 text-sm leading-6 text-slate-700"
+              className="rounded-[18px] border border-border/70 bg-white/85 px-3 py-2 text-sm leading-6 text-muted-foreground"
             >
               {item}
             </div>

@@ -2,14 +2,66 @@ import type { ReactNode } from "react";
 
 import type { AiReportInsight } from "@/lib/report-snapshot";
 
+const EMPTY_SECTION_PATTERNS = [
+  /^sem itens nesta se[cç][aã]o\.?$/i,
+  /^n[aã]o informado\.?$/i,
+  /^n[aã]o localizado\.?$/i,
+  /^não identificado\.?$/i,
+  /^sem dados suficientes\.?$/i
+];
+
+const NOISE_LINE_PATTERNS = [
+  /^https?:\/\//i,
+  /^pncp\.gov\.br/i,
+  /^leitura assistiva gerada pelo ai lab/i
+];
+
+function isString(value: string | null | undefined): value is string {
+  return Boolean(value);
+}
+
+function cleanTextItem(item: string | null | undefined) {
+  const clean = item?.replace(/\s+/g, " ").trim();
+
+  if (!clean) {
+    return null;
+  }
+
+  if (EMPTY_SECTION_PATTERNS.some((pattern) => pattern.test(clean))) {
+    return null;
+  }
+
+  return clean;
+}
+
+function cleanReportLine(line: string | null | undefined) {
+  const clean = line?.trim();
+
+  if (!clean) {
+    return null;
+  }
+
+  if (NOISE_LINE_PATTERNS.some((pattern) => pattern.test(clean))) {
+    return null;
+  }
+
+  if (EMPTY_SECTION_PATTERNS.some((pattern) => pattern.test(clean))) {
+    return null;
+  }
+
+  return clean;
+}
+
 function renderList(items: string[] | undefined) {
-  if (!items || items.length === 0) {
-    return <p className="text-sm text-muted-foreground">Sem itens nesta secao.</p>;
+  const cleanedItems = compactReportItems(items ?? []);
+
+  if (cleanedItems.length === 0) {
+    return null;
   }
 
   return (
-    <ul className="space-y-2 text-sm leading-6 text-[#0B0F1A]">
-      {items.map((item) => (
+    <ul className="space-y-2 text-sm leading-6 text-[#1F2937] dark:text-muted-foreground print:text-[#1F2937]">
+      {cleanedItems.map((item) => (
         <li key={item} className="flex gap-2">
           <span className="mt-2 h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#2563EB]" />
           <span>{item}</span>
@@ -23,7 +75,7 @@ function compactReportItems(items: Array<string | null | undefined>, limit = 8) 
   const seen = new Set<string>();
 
   return items
-    .map((item) => item?.trim())
+    .map(cleanTextItem)
     .filter((item): item is string => Boolean(item))
     .filter((item) => {
       const key = item.toLowerCase();
@@ -101,23 +153,23 @@ const BULLET_PATTERN = /^[-•]\s/;
 
 function KvContent({ lines }: { lines: string[] }) {
   return (
-    <div className="divide-y divide-[#F1F5F9] text-sm dark:divide-border/50">
+    <div className="divide-y divide-[#E5E7EB] text-sm dark:divide-slate-700/80 print:divide-[#E5E7EB]">
       {lines.map((line, i) => {
         const match = line.match(KV_PATTERN);
 
         if (match) {
           return (
-            <div key={i} className="grid grid-cols-[160px_1fr] gap-4 py-2.5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[#64748B] pt-0.5 dark:text-muted-foreground">
+            <div key={i} className="grid gap-1 py-2.5 sm:grid-cols-[160px_1fr] sm:gap-4">
+              <span className="pt-0.5 text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
                 {match[1].trim()}
               </span>
-              <span className="leading-6 text-[#0B0F1A] dark:text-foreground">{match[2].trim()}</span>
+              <span className="leading-6 text-foreground dark:text-muted-foreground print:text-foreground">{match[2].trim()}</span>
             </div>
           );
         }
 
         return (
-          <p key={i} className="py-2.5 leading-6 text-[#334155] dark:text-foreground/80">
+          <p key={i} className="py-2.5 leading-6 text-[#334155] dark:text-muted-foreground print:text-[#334155]">
             {line}
           </p>
         );
@@ -145,15 +197,15 @@ function BulletContent({ lines }: { lines: string[] }) {
     <ul className="space-y-3 text-sm">
       {items.map((item, i) => (
         <li key={i} className="flex gap-3">
-          <span className="mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#0f172a] dark:bg-foreground/60" />
+          <span className="mt-[7px] h-1.5 w-1.5 flex-shrink-0 rounded-full bg-[#2563EB]" />
           <div>
-            <p className="leading-6 text-[#0B0F1A] dark:text-foreground">{item.main}</p>
+            <p className="leading-6 text-foreground dark:text-muted-foreground print:text-foreground">{item.main}</p>
             {item.subs.map((sub, j) => {
               const match = sub.match(KV_PATTERN);
 
               if (match) {
                 return (
-                  <p key={j} className="mt-1 text-xs text-[#64748B] dark:text-muted-foreground">
+                  <p key={j} className="mt-1 text-xs text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
                     <span className="font-semibold">{match[1].trim()}:</span>{" "}
                     {match[2].trim()}
                   </p>
@@ -161,7 +213,7 @@ function BulletContent({ lines }: { lines: string[] }) {
               }
 
               return (
-                <p key={j} className="mt-1 text-xs leading-5 text-[#64748B] dark:text-muted-foreground">
+                <p key={j} className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
                   {sub}
                 </p>
               );
@@ -175,7 +227,7 @@ function BulletContent({ lines }: { lines: string[] }) {
 
 function PlainContent({ lines }: { lines: string[] }) {
   return (
-    <div className="space-y-2 text-sm leading-7 text-[#1E293B] dark:text-foreground/90">
+    <div className="space-y-2 text-sm leading-7 text-[#1E293B] dark:text-muted-foreground print:text-[#1E293B]">
       {lines.map((line, i) => (
         <p key={i}>{line}</p>
       ))}
@@ -184,17 +236,21 @@ function PlainContent({ lines }: { lines: string[] }) {
 }
 
 function ReportSection({ title, lines }: { title: string; lines: string[] }) {
+  if (lines.length === 0) {
+    return null;
+  }
+
   const accent = getSectionAccent(title);
   const bulletCount = lines.filter((l) => BULLET_PATTERN.test(l)).length;
   const kvCount = lines.filter((l) => KV_PATTERN.test(l) && !BULLET_PATTERN.test(l)).length;
   const isKvDominant = kvCount >= 2 && kvCount >= bulletCount;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] dark:border-border">
-      <div className={`px-4 py-3 ${accent.header}`}>
-        <h3 className="text-sm font-semibold text-white">{title}</h3>
+    <div className="break-inside-avoid overflow-hidden rounded-xl border border-[#D8E0EA] bg-white dark:border-slate-700 dark:bg-slate-950/70 print:border-[#D8E0EA] print:bg-white">
+      <div className={`px-4 py-3 ${accent.header} print:bg-blue-50 dark:bg-blue-950/30`}>
+        <h3 className="text-sm font-semibold text-foreground print:text-[#0B2545]">{title}</h3>
       </div>
-      <div className="bg-white p-4 dark:bg-card">
+      <div className="bg-white p-4 dark:bg-slate-950/70 print:bg-white">
         {isKvDominant ? (
           <KvContent lines={lines} />
         ) : bulletCount > 0 ? (
@@ -230,8 +286,8 @@ function parseReportSections(text: string): ParsedSection[] {
   for (const block of rawBlocks) {
     const lines = block
       .split("\n")
-      .map((l) => l.trim())
-      .filter(Boolean);
+      .map(cleanReportLine)
+      .filter(isString);
 
     if (lines.length === 0) continue;
 
@@ -272,7 +328,7 @@ function NarrativeText({ text }: { text: string }) {
 
   if (!hasStructuredSections) {
     return (
-      <div className="space-y-4 text-sm leading-7 text-[#1E293B] dark:text-foreground/90">
+      <div className="space-y-4 text-sm leading-7 text-[#1E293B] dark:text-muted-foreground print:text-[#1E293B]">
         {sections.map((section, idx) => (
           <div key={idx} className="space-y-2">
             {section.lines.map((line, i) => (
@@ -289,7 +345,7 @@ function NarrativeText({ text }: { text: string }) {
       {sections.map((section, idx) => {
         if (section.kind === "intro") {
           return (
-            <div key={idx} className="space-y-2 text-sm leading-7 text-[#1E293B] dark:text-foreground/90">
+            <div key={idx} className="space-y-2 text-sm leading-7 text-[#1E293B] dark:text-muted-foreground print:text-[#1E293B]">
               {section.lines.map((line, i) => (
                 <p key={i}>{line}</p>
               ))}
@@ -312,10 +368,14 @@ function NarrativePanel({
   title: string;
   children: ReactNode;
 }) {
+  if (!children) {
+    return null;
+  }
+
   return (
-    <section className="break-inside-avoid rounded-2xl border border-[#E2E8F0] bg-white p-4 dark:border-border dark:bg-card">
-      <h3 className="text-sm font-semibold text-[#0B0F1A] dark:text-foreground">{title}</h3>
-      <div className="mt-2 text-sm leading-7 text-[#334155] dark:text-foreground/80">{children}</div>
+    <section className="break-inside-avoid rounded-xl border border-[#D8E0EA] bg-white p-4 dark:border-slate-700 dark:bg-slate-950/70 print:border-[#D8E0EA] print:bg-white">
+      <h3 className="text-sm font-semibold text-foreground dark:text-muted-foreground print:text-foreground">{title}</h3>
+      <div className="mt-2 text-sm leading-7 text-[#334155] dark:text-muted-foreground print:text-[#334155]">{children}</div>
     </section>
   );
 }
@@ -342,21 +402,25 @@ export function AiLabNarrativeReport({
     aiInsight.strategy,
     aiInsight.finalConclusion
   ]);
+  const cautionNote = cleanTextItem(aiInsight.cautionNote);
 
   return (
-    <section className="space-y-4 rounded-[24px] border border-[#BFDBFE] bg-[#F8FBFF] p-5 dark:border-border dark:bg-card/50 print:border-0 print:bg-white print:p-0">
-      <div className="break-inside-avoid border-b border-[#DBEAFE] pb-4 dark:border-border print:border-[#CBD5E1]">
+    <section
+      id="relatorio-ai-lab"
+      className="space-y-4 rounded-2xl border border-[#C8D6E6] bg-[#F8FBFF] p-5 dark:border-slate-700 dark:bg-slate-950/60 print:border-0 print:bg-white print:p-0"
+    >
+      <div className="break-inside-avoid border-b border-[#D8E0EA] pb-4 dark:border-slate-700 print:border-[#CBD5E1]">
         <p className="panel-label">Parecer AI Lab</p>
-        <h2 className="mt-1 text-2xl font-semibold text-[#0B0F1A] dark:text-foreground">
+        <h2 className="mt-1 text-2xl font-semibold text-foreground dark:text-muted-foreground print:text-foreground">
           Relatório consultivo para decisão
         </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-7 text-[#334155] dark:text-muted-foreground">
+        <p className="mt-2 max-w-3xl text-sm leading-7 text-[#334155] dark:text-muted-foreground print:text-[#334155]">
           Leitura orientada a decisão empresarial: entrar, cotar melhor, pedir esclarecimento ou não priorizar.
         </p>
       </div>
 
       {fullReport ? (
-        <div className="rounded-2xl border border-[#DBEAFE] bg-[#F8FBFF] p-5 dark:border-border dark:bg-card/30 print:border-0 print:bg-white print:p-0">
+        <div className="rounded-xl border border-[#D8E0EA] bg-white p-5 dark:border-slate-700 dark:bg-slate-950/50 print:border-0 print:bg-white print:p-0">
           <NarrativeText text={fullReport} />
         </div>
       ) : (
@@ -384,21 +448,29 @@ export function AiLabNarrativeReport({
         </div>
       )}
 
-      <div className="grid gap-3 print:grid-cols-1 lg:grid-cols-3">
-        <NarrativePanel title="Pontos que favorecem">
-          {renderList(strengths)}
-        </NarrativePanel>
-        <NarrativePanel title="Cuidados antes de avançar">
-          {renderList(risks)}
-        </NarrativePanel>
-        <NarrativePanel title="Próxima ação recomendada">
-          {renderList(nextSteps)}
-        </NarrativePanel>
-      </div>
+      {strengths.length > 0 || risks.length > 0 || nextSteps.length > 0 ? (
+        <div className="grid gap-3 print:grid-cols-1 lg:grid-cols-3">
+          {strengths.length > 0 ? (
+            <NarrativePanel title="Pontos que favorecem">
+              {renderList(strengths)}
+            </NarrativePanel>
+          ) : null}
+          {risks.length > 0 ? (
+            <NarrativePanel title="Cuidados antes de avançar">
+              {renderList(risks)}
+            </NarrativePanel>
+          ) : null}
+          {nextSteps.length > 0 ? (
+            <NarrativePanel title="Próxima ação recomendada">
+              {renderList(nextSteps)}
+            </NarrativePanel>
+          ) : null}
+        </div>
+      ) : null}
 
-      {aiInsight.cautionNote ? (
-        <p className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3 text-xs leading-5 text-[#64748B] dark:border-border dark:bg-card dark:text-muted-foreground print:border-t print:border-x-0 print:border-b-0 print:px-0">
-          {aiInsight.cautionNote}
+      {cautionNote ? (
+        <p className="rounded-xl border border-[#D8E0EA] bg-white px-4 py-3 text-xs leading-5 text-muted-foreground dark:border-slate-700 dark:bg-slate-950/70 dark:text-muted-foreground print:border-x-0 print:border-b-0 print:border-t print:bg-white print:px-0 print:text-muted-foreground">
+          {cautionNote}
         </p>
       ) : null}
     </section>

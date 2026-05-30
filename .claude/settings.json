@@ -1,9 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git stash *)",
-      "Bash(railway projects *)",
-      "Bash(railway project *)"
-    ]
-  }
-}

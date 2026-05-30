@@ -142,7 +142,7 @@ type AnalysisIngestionSnapshot = {
 };
 
 function parsePncpControlNumber(controlNumber: string) {
-  const match = controlNumber.match(/^(\d{14})-1-(\d+)\/(\d{4})$/);
+  const match = controlNumber.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
 
   if (!match) {
     return null;

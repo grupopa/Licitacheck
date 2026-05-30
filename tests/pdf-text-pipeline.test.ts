@@ -298,7 +298,21 @@ describe("pdf-text robust pipeline", () => {
     const pdfjsSpy = vi
       .spyOn(pdfjsExtractor, "extractWithPdfJs")
       .mockRejectedValueOnce(new Error("Setting up fake worker failed: Cannot find module pdf.worker.mjs"));
-    const popplerSpy = vi.spyOn(popplerExtractor, "extractWithPoppler");
+    const popplerText =
+      "EDITAL PREGAO ELETRONICO. Objeto: aquisicao de insumos hospitalares para laboratorio municipal. " +
+      "Recebimento de propostas ate 21/04/2026 as 08h00. Abertura da sessao publica em 22/04/2026 as 09h00. " +
+      "Habilitacao juridica, regularidade fiscal e qualificacao tecnica exigidas.";
+    const popplerSpy = vi.spyOn(popplerExtractor, "extractWithPoppler").mockResolvedValueOnce({
+      pages: [
+        {
+          pageNumber: 1,
+          text: popplerText,
+          charCount: popplerText.replace(/\s+/g, "").length
+        }
+      ],
+      totalChars: popplerText.replace(/\s+/g, "").length,
+      method: "poppler"
+    });
 
     try {
       const result = await extractPdfTextPipeline({

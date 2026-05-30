@@ -54,16 +54,16 @@ export default async function OpportunityBiddingPage() {
           title="Modulo bloqueado no plano atual"
           subtitle={`Disponivel a partir do plano ${bidRequirement.requiredPlanLabel}.`}
         >
-          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-5 py-5 dark:border-[#2B3A55] dark:bg-[#111C31]">
+          <div className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-5 py-5 dark:border-[#2B3A55] dark:bg-[#111C31]">
             <div className="flex items-start gap-3">
-              <span className="rounded-lg border border-[#CBD5E1] bg-white p-2 text-[#64748B] dark:border-[#2B3A55] dark:bg-[#0F172A] dark:text-[#94A3B8]">
+              <span className="rounded-lg border border-[#CBD5E1] bg-white p-2 text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0F172A] dark:text-[#94A3B8]">
                 <Lock className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-sm font-semibold text-[#0B0F1A] dark:text-[#E2E8F0]">
+                <p className="text-sm font-semibold text-foreground dark:text-[#E2E8F0]">
                   Automacao de lances indisponivel no plano atual
                 </p>
-                <p className="mt-1 text-sm text-[#475467] dark:text-[#94A3B8]">
+                <p className="mt-1 text-sm text-muted-foreground dark:text-[#94A3B8]">
                   Faca upgrade para liberar simulacao automatica, configuracao de estrategia e modo live
                   com guardrails.
                 </p>

@@ -31,20 +31,20 @@ export function resolveDecisionLabel(
 ): DecisionLabel {
   if (executiveStatus === "PRIORIZAR") {
     return {
-      label: score != null && score >= 75 ? "Excelente licitacao" : "Boa licitacao",
+      label: score != null && score >= 75 ? "Excelente licitação" : "Boa licitação",
       tone: "success"
     };
   }
   if (executiveStatus === "ENTRAR_COM_CAUTELA") {
-    return { label: "Descartar", tone: "danger" };
+    return { label: "Participar com atenção", tone: "warning" };
   }
   if (executiveStatus === "NAO_PRIORIZAR") {
     return { label: "Não priorizar", tone: "danger" };
   }
   // No executiveStatus — derive from score alone
   if (score === null) return { label: "Aguardando análise", tone: "neutral" };
-  if (score >= 75) return { label: "Excelente licitacao", tone: "success" };
-  if (score >= 60) return { label: "Boa licitacao", tone: "success" };
+  if (score >= 75) return { label: "Excelente licitação", tone: "success" };
+  if (score >= 60) return { label: "Boa licitação", tone: "success" };
   if (score >= 45) return { label: "Não priorizar", tone: "danger" };
   return { label: "Não priorizar", tone: "danger" };
 }

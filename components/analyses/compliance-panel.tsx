@@ -64,7 +64,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                   <TableRow key={requirement.id}>
                     <TableCell>
                       <div>
-                        <p className="font-semibold text-slate-900">{requirement.title}</p>
+                        <p className="font-semibold text-card-foreground">{requirement.title}</p>
                         <p className="mt-1 text-xs text-muted-foreground">
                           {requirement.category}
                         </p>
@@ -79,7 +79,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                       <div className="space-y-1">
                         {(requirement.requirementMatch?.matchedDocumentIds ?? []).map(
                           (documentId) => (
-                            <p key={documentId} className="text-sm text-slate-700">
+                            <p key={documentId} className="text-sm text-muted-foreground">
                               {documentMap.get(documentId) ?? "Documento não localizado"}
                             </p>
                           )
@@ -93,7 +93,7 @@ export function CompliancePanel({ analysis }: { analysis: AnalysisDetailView }) 
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p className="text-sm leading-6 text-slate-700">
+                      <p className="text-sm leading-6 text-muted-foreground">
                         {requirement.requirementMatch?.explanation ??
                           "Requisito aguardando processamento."}
                       </p>

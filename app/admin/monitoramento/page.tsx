@@ -40,7 +40,7 @@ export default async function AdminMonitoringPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Engine operacional</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">Monitoramento</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">Monitoramento</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Controle de conexões, itens monitorados e falhas de entrega de alerta.
         </p>

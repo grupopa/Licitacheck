@@ -56,7 +56,7 @@ describe("ai-lab-client professional integration", () => {
     );
 
     expect(insight.model).toBe("ai-lab");
-    expect(insight.finalDecision?.decision).toBe("DESCARTAR");
+    expect(insight.finalDecision?.decision).toBe("NAO_PRIORIZAR");
     expect(insight.aiLabAnalysisRunId).toBe("run-123");
     expect(insight.aiLabPdfAvailable).toBe(true);
     expect(insight.nextSteps).toContain("Avaliar impugnação administrativa.");
@@ -84,15 +84,16 @@ describe("ai-lab-client professional integration", () => {
       "analysis-legacy"
     );
 
-    expect(insight.finalDecision?.decision).toBe("ANALISAR");
+    expect(insight.finalDecision?.decision).toBe("PARTICIPAR_COM_ATENCAO");
     expect(insight.executiveSummary).toContain("Participar com cautela");
     expect(insight.aiLabRawResponse).toBeTruthy();
   });
 
   it("baixa PDF via GET por analysisRunId quando disponível", async () => {
+    const pdfBytes = Buffer.from("%PDF-1.7\n%%EOF");
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response(Uint8Array.from([1, 2, 3, 4]), { status: 200 }));
+      .mockResolvedValueOnce(new Response(pdfBytes, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const { downloadAiLabEditalReportPdf } = await import("@/server/services/ai/ai-lab-client");
@@ -104,7 +105,7 @@ describe("ai-lab-client professional integration", () => {
     });
 
     expect(result).not.toBeNull();
-    expect(result?.content.byteLength).toBe(4);
+    expect(result?.content.byteLength).toBe(pdfBytes.byteLength);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("/api/analyze-edital/history/run-ok/report.pdf");
@@ -112,10 +113,11 @@ describe("ai-lab-client professional integration", () => {
   });
 
   it("faz fallback para POST com payload quando GET falha", async () => {
+    const pdfBytes = Buffer.from("%PDF-1.7\n1 0 obj\n%%EOF");
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response("not found", { status: 404 }))
-      .mockResolvedValueOnce(new Response(Uint8Array.from([9, 8, 7]), { status: 200 }));
+      .mockResolvedValueOnce(new Response(pdfBytes, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
     const { downloadAiLabEditalReportPdf } = await import("@/server/services/ai/ai-lab-client");
@@ -128,7 +130,7 @@ describe("ai-lab-client professional integration", () => {
     });
 
     expect(result).not.toBeNull();
-    expect(result?.content.byteLength).toBe(3);
+    expect(result?.content.byteLength).toBe(pdfBytes.byteLength);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     const [firstUrl, firstOptions] = fetchMock.mock.calls[0] as [string, RequestInit];

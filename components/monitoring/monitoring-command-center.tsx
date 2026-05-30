@@ -1,43 +1,35 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import type { Route } from "next";
 import Link from "next/link";
 import {
-  Activity,
   AlertTriangle,
-  Bell,
+  ChevronRight,
   Download,
   ExternalLink,
-  Globe,
-  Link2,
-  Mail,
+  Inbox,
+  Loader2,
   MessageSquare,
   Monitor,
-  Plus,
   RefreshCw,
-  Shield,
   Wifi,
   WifiOff,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import {
   WorkspaceHeader,
   WorkspacePage,
 } from "@/components/workspace/ops-components";
 import { MonitoredLinksSection } from "./monitoring-links-section";
-import { RecentMessagesPanel } from "./monitoring-recent-messages";
 import { AddMonitoredLinkModal } from "./monitoring-add-link-modal";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
+
+type FilterTab = "ALL" | "UNREAD" | "HIGH_PRIORITY";
 
 interface MonitorStatus {
   devicesTotal: number;
@@ -110,7 +102,25 @@ interface OverviewData {
   recentMessages: RecentMessage[];
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+const PORTAL_LABELS: Record<string, string> = {
+  comprasgov: "Compras.gov",
+  comprasnet: "ComprasNet",
+  bll: "BLL",
+  bnc: "BNC",
+};
+
+const PORTAL_COLORS: Record<string, string> = {
+  comprasgov: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25",
+  comprasnet: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25",
+  bll: "bg-purple-500/15 text-purple-200 border-purple-400/25",
+  bnc: "bg-orange-500/15 text-orange-200 border-orange-400/25",
+};
+
+const FILTER_TABS: Array<{ key: FilterTab; label: string }> = [
+  { key: "ALL", label: "Todas" },
+  { key: "UNREAD", label: "Não lidas" },
+  { key: "HIGH_PRIORITY", label: "Alta prioridade" },
+];
 
 export function MonitoringCommandCenter() {
   const [data, setData] = useState<OverviewData | null>(null);
@@ -118,6 +128,9 @@ export function MonitoringCommandCenter() {
   const [error, setError] = useState<string | null>(null);
   const [showAddLink, setShowAddLink] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [activeFilter, setActiveFilter] = useState<FilterTab>("ALL");
+  const [selectedMessage, setSelectedMessage] = useState<RecentMessage | null>(null);
+  const [markingRead, setMarkingRead] = useState(false);
 
   const loadOverview = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -141,11 +154,38 @@ export function MonitoringCommandCenter() {
   }, []);
 
   useEffect(() => {
-    loadOverview();
-    // Auto-refresh every 60 seconds
-    const interval = setInterval(() => loadOverview(true), 60_000);
+    void loadOverview();
+    const interval = setInterval(() => { void loadOverview(true); }, 60_000);
     return () => clearInterval(interval);
   }, [loadOverview]);
+
+  const markAsRead = useCallback(async (messageId: string) => {
+    setMarkingRead(true);
+    try {
+      await fetch("/api/monitoring-v2/agent-messages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageIds: [messageId] }),
+      });
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          metrics: {
+            ...prev.metrics,
+            unreadMessages: Math.max(0, prev.metrics.unreadMessages - 1),
+          },
+          recentMessages: prev.recentMessages.map((msg) =>
+            msg.id === messageId ? { ...msg, readAt: new Date().toISOString() } : msg
+          ),
+        };
+      });
+    } catch {
+      /* silent */
+    } finally {
+      setMarkingRead(false);
+    }
+  }, []);
 
   const handleLinkAdded = () => {
     setShowAddLink(false);
@@ -155,56 +195,46 @@ export function MonitoringCommandCenter() {
   if (loading && !data) {
     return (
       <WorkspacePage>
-        <div className="space-y-4">
-          <div className="h-20 animate-pulse rounded-2xl border border-border bg-card" />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-24 animate-pulse rounded-xl border border-border bg-card" />
-            ))}
-          </div>
-          <div className="grid gap-4 lg:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-48 animate-pulse rounded-xl border border-border bg-card" />
-            ))}
-          </div>
+        <div className="flex items-center justify-center py-24">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          <span className="ml-2.5 text-sm text-muted-foreground">Carregando mensagens...</span>
         </div>
       </WorkspacePage>
     );
   }
 
-  const monitor = data?.monitor;
   const metrics = data?.metrics;
-  const sources = data?.sources || [];
-  const links = data?.links || [];
   const messages = data?.recentMessages || [];
-  const isOnline = (monitor?.devicesOnline ?? 0) > 0;
+  const isOnline = (data?.monitor?.devicesOnline ?? 0) > 0;
+
+  const filteredMessages = messages.filter((msg) => {
+    if (activeFilter === "UNREAD") return !msg.readAt;
+    if (activeFilter === "HIGH_PRIORITY") return msg.isHighPriority;
+    return true;
+  });
 
   return (
     <WorkspacePage>
       {/* Header */}
       <WorkspaceHeader
         eyebrow="Monitoramento"
-        title="Central de Monitoramento"
-        description="Centralize as mensagens capturadas pelo LicitaCheck Monitor e acompanhe alertas relevantes das suas licitações."
+        title="Caixa de entrada"
+        description={`${metrics?.unreadMessages ?? 0} não lida(s) · ${metrics?.highPriorityMessages ?? 0} alta prioridade`}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => loadOverview(true)} disabled={refreshing}>
               <RefreshCw className={`mr-2 h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
               Atualizar
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setShowAddLink(true)}>
-              <Plus className="mr-2 h-3.5 w-3.5" />
-              Adicionar link BLL/BNC
-            </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/monitoring/messages">
                 <MessageSquare className="mr-2 h-3.5 w-3.5" />
-                Ver mensagens
+                Histórico
               </Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/monitoring/download">
-                <Download className="mr-2 h-3.5 w-3.5" />
+              <Link href={"/download" as Route}>
+                <Monitor className="mr-2 h-3.5 w-3.5" />
                 Baixar Monitor
               </Link>
             </Button>
@@ -213,88 +243,322 @@ export function MonitoringCommandCenter() {
       />
 
       {error && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3">
-          <p className="text-sm text-destructive">{error}</p>
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {error}
         </div>
       )}
 
-      {/* Metrics row */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard
-          icon={isOnline ? <Wifi className="h-4 w-4 text-green-600" /> : <WifiOff className="h-4 w-4 text-muted-foreground" />}
-          label="Monitor local"
-          value={isOnline ? "Online" : "Offline"}
-          hint={monitor?.lastSeenAt ? `Última comunicação: ${formatRelativeTime(monitor.lastSeenAt)}` : "Nenhum dispositivo conectado"}
-          tone={isOnline ? "success" : "neutral"}
-        />
-        <MetricCard
-          icon={<MessageSquare className="h-4 w-4 text-primary" />}
-          label="Atualizações recebidas"
-          value={String(metrics?.totalMessages ?? 0)}
-          hint="Total de mensagens coletadas pelo monitor"
-          tone="neutral"
-        />
-        <MetricCard
-          icon={<Mail className="h-4 w-4 text-amber-600" />}
-          label="Não lidas"
-          value={String(metrics?.unreadMessages ?? 0)}
-          hint="Mensagens aguardando leitura"
-          tone={metrics?.unreadMessages ? "warning" : "neutral"}
-        />
-        <MetricCard
-          icon={<AlertTriangle className="h-4 w-4 text-red-600" />}
-          label="Alta prioridade"
-          value={String(metrics?.highPriorityMessages ?? 0)}
-          hint="Mensagens que citam sua empresa"
-          tone={metrics?.highPriorityMessages ? "danger" : "neutral"}
-        />
+      {/* Monitor status inline */}
+      <div
+        className={cn(
+          "flex items-center gap-3 rounded-xl px-4 py-2.5 text-xs",
+          isOnline
+            ? "border border-emerald-400/20 bg-emerald-500/[0.06] text-emerald-200"
+            : "border border-slate-400/20 bg-slate-500/[0.06] text-muted-foreground"
+        )}
+      >
+        {isOnline ? (
+          <Wifi className="h-3.5 w-3.5 text-emerald-400" />
+        ) : (
+          <WifiOff className="h-3.5 w-3.5" />
+        )}
+        <span className="font-medium">
+          {isOnline
+            ? `Monitor online · ${data?.monitor?.activeDeviceName || "desktop"} · ${data?.monitor?.currentPhase || "monitorando"}`
+            : "Monitor offline"}
+        </span>
+        {data?.monitor?.lastSeenAt ? (
+          <span className="text-muted-foreground">· Última comunicação: {formatRelativeTime(data.monitor.lastSeenAt)}</span>
+        ) : null}
       </div>
 
-      {/* Main grid */}
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Left column: sources + links */}
-        <div className="space-y-6 lg:col-span-3">
-          {/* Monitor local status */}
-          <MonitorLocalCard monitor={monitor} isOnline={isOnline} />
+      {/* Filter tabs */}
+      <div className="flex items-center gap-2">
+        {FILTER_TABS.map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setActiveFilter(tab.key)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
+              activeFilter === tab.key
+                ? "bg-white/10 text-foreground"
+                : "text-muted-foreground hover:text-foreground hover:bg-white/[0.06]"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+        <div className="flex-1" />
+        {activeFilter === "UNREAD" && (
+          <span className="text-xs text-muted-foreground">{filteredMessages.length} não lida(s)</span>
+        )}
+      </div>
 
-          {/* Portal sources */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Globe className="h-4 w-4 text-primary" />
-                Fontes monitoradas
-              </CardTitle>
-              <CardDescription>
-                Portais de licitação conectados ao monitoramento.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {sources.map((source) => (
-                  <SourceCard key={source.id} source={source} />
+      {/* Inbox layout */}
+      <div
+        className={cn(
+          "grid gap-0 overflow-hidden rounded-2xl border border-white/10 bg-[#0B1220] shadow-sm shadow-black/30",
+          selectedMessage ? "lg:grid-cols-[340px_1fr]" : "lg:grid-cols-1"
+        )}
+      >
+        {/* Left panel — message list */}
+        <div className={cn("flex flex-col overflow-hidden", selectedMessage && "border-r border-white/10")}>
+          <div className="flex-1 overflow-y-auto">
+            {filteredMessages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center px-4 py-16 text-center">
+                <Inbox className="h-10 w-10 text-muted-foreground" />
+                <p className="mt-3 text-sm font-medium text-muted-foreground">
+                  {activeFilter === "UNREAD"
+                    ? "Nenhuma mensagem não lida"
+                    : activeFilter === "HIGH_PRIORITY"
+                      ? "Nenhuma mensagem de alta prioridade"
+                      : "Nenhuma mensagem recebida"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {activeFilter === "ALL"
+                    ? "Conecte o monitor para começar a receber."
+                    : "Ajuste os filtros ou aguarde novas capturas."}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/5">
+                {filteredMessages.map((msg) => (
+                  <button
+                    key={msg.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedMessage(msg);
+                      if (!msg.readAt) markAsRead(msg.id);
+                    }}
+                    className={cn(
+                      "flex w-full gap-3 px-4 py-3.5 text-left transition-colors hover:bg-white/[0.04]",
+                      selectedMessage?.id === msg.id && "bg-white/[0.06]",
+                      !msg.readAt && "bg-blue-100/70 dark:bg-blue-500/[0.04]"
+                    )}
+                  >
+                    {/* Priority indicator */}
+                    <span
+                      className={cn(
+                        "mt-0.5 h-2 w-2 shrink-0 rounded-full",
+                        msg.isHighPriority ? "bg-rose-400" : msg.readAt ? "bg-slate-600" : "bg-blue-400"
+                      )}
+                    />
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={cn(
+                            "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
+                            PORTAL_COLORS[msg.portal] || "bg-slate-500/15 text-muted-foreground border-slate-400/25"
+                          )}
+                        >
+                          {PORTAL_LABELS[msg.portal] || msg.portal || "Portal"}
+                        </span>
+                        {msg.compraId && (
+                          <span className="truncate text-[10px] text-muted-foreground">{msg.compraId}</span>
+                        )}
+                      </div>
+                      {msg.sender && (
+                        <p className="mt-1 truncate text-xs text-muted-foreground">{msg.sender}</p>
+                      )}
+                      <p
+                        className={cn(
+                          "mt-0.5 line-clamp-2 text-sm leading-5",
+                          !msg.readAt ? "font-semibold text-foreground" : "text-muted-foreground"
+                        )}
+                      >
+                        {msg.text}
+                      </p>
+                      {msg.isHighPriority && msg.highPriorityReason && (
+                        <div className="mt-1.5 flex items-center gap-1">
+                          <AlertTriangle className="h-3 w-3 text-rose-400" />
+                          <span className="text-[10px] text-rose-300">{msg.highPriorityReason}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1.5">
+                      <span className="text-[10px] text-muted-foreground">
+                        {msg.collectedAt ? formatRelativeTime(msg.collectedAt) : ""}
+                      </span>
+                      {!msg.readAt && (
+                        <span className="h-2 w-2 rounded-full bg-blue-400" />
+                      )}
+                      <ChevronRight className="mt-auto h-3.5 w-3.5 text-muted-foreground" />
+                    </div>
+                  </button>
                 ))}
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Links BLL/BNC */}
-          <MonitoredLinksSection
-            links={links}
-            onAddLink={() => setShowAddLink(true)}
-            onRefresh={() => loadOverview(true)}
-          />
+            )}
+          </div>
         </div>
 
-        {/* Right column: messages */}
-        <div className="lg:col-span-2">
-          <RecentMessagesPanel
-            messages={messages}
-            onRefresh={() => loadOverview(true)}
-          />
-        </div>
+        {/* Right panel — message detail */}
+        {selectedMessage ? (
+          <div className="flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={cn(
+                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                      PORTAL_COLORS[selectedMessage.portal] || "bg-slate-500/15 text-muted-foreground border-slate-400/25"
+                    )}
+                  >
+                    {PORTAL_LABELS[selectedMessage.portal] || selectedMessage.portal || "Portal"}
+                  </span>
+                  {selectedMessage.isHighPriority && (
+                    <Badge variant="destructive" className="text-[10px]">Alta prioridade</Badge>
+                  )}
+                  {!selectedMessage.readAt && (
+                    <Badge variant="secondary" className="text-[10px] bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-500/15 dark:text-blue-200 dark:border-blue-400/25">
+                      Não lida
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedMessage(null)}
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-white/10 hover:text-foreground"
+              >
+                <ChevronRight className="h-4 w-4 rotate-180" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              {/* Message info */}
+              <div className="grid gap-3 text-sm">
+                {selectedMessage.sender && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Remetente</p>
+                    <p className="mt-1 text-muted-foreground">{selectedMessage.sender}</p>
+                  </div>
+                )}
+
+                {selectedMessage.compraId && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Licitação</p>
+                    <p className="mt-1 text-muted-foreground">{selectedMessage.compraId}</p>
+                  </div>
+                )}
+
+                {selectedMessage.cnpj && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">CNPJ</p>
+                    <p className="mt-1 font-mono text-xs text-muted-foreground">{selectedMessage.cnpj}</p>
+                  </div>
+                )}
+
+                {selectedMessage.parsedDate && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Data</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {new Date(selectedMessage.parsedDate).toLocaleString("pt-BR")}
+                    </p>
+                  </div>
+                )}
+
+                {selectedMessage.matchedClientName && (
+                  <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/[0.06] px-3 py-2">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-emerald-300">
+                      Sua empresa foi mencionada
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-100">
+                      {selectedMessage.matchedClientName}
+                      {selectedMessage.matchedClientCnpj && (
+                        <span className="ml-2 font-mono text-xs text-emerald-300">
+                          CNPJ {selectedMessage.matchedClientCnpj}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                {selectedMessage.highPriorityReason && (
+                  <div className="rounded-xl border border-rose-400/20 bg-rose-500/[0.06] px-3 py-2">
+                    <div className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-rose-400" />
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-300">
+                        Motivo da prioridade
+                      </p>
+                    </div>
+                    <p className="mt-1 text-sm text-rose-100">{selectedMessage.highPriorityReason}</p>
+                  </div>
+                )}
+
+                {/* Message content */}
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Conteúdo</p>
+                  <div className="mt-2 whitespace-pre-wrap rounded-xl border border-white/10 bg-[#0F172A] px-4 py-3 text-sm leading-6 text-muted-foreground">
+                    {selectedMessage.text}
+                  </div>
+                </div>
+
+                {selectedMessage.collectedAt && (
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Recebida em</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {new Date(selectedMessage.collectedAt).toLocaleString("pt-BR")}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Detail actions */}
+            <div className="flex items-center gap-2 border-t border-white/10 px-5 py-3">
+              {!selectedMessage.readAt && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={markingRead}
+                  onClick={() => markAsRead(selectedMessage.id)}
+                  className="h-8 gap-1.5 rounded-lg text-xs"
+                >
+                  {markingRead ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <MessageSquare className="h-3.5 w-3.5" />
+                  )}
+                  Marcar como lida
+                </Button>
+              )}
+              {selectedMessage.sourceUrl && (
+                <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 rounded-lg text-xs">
+                  <a href={selectedMessage.sourceUrl} target="_blank" rel="noreferrer">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir portal
+                  </a>
+                </Button>
+              )}
+            </div>
+          </div>
+        ) : filteredMessages.length > 0 ? (
+          <div className="hidden lg:flex flex-col items-center justify-center border-l border-white/10 px-6 py-16 text-center">
+            <MessageSquare className="h-12 w-12 text-muted-foreground" />
+            <p className="mt-4 text-sm font-medium text-muted-foreground">
+              Selecione uma mensagem
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Clique em uma mensagem à esquerda para ver o conteúdo completo.
+            </p>
+          </div>
+        ) : null}
+
       </div>
 
-      {/* Add link modal */}
+      {/* Monitor local & links section */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <MonitorStatusCard monitor={data?.monitor} isOnline={isOnline} />
+        <MonitoredLinksSection
+          links={data?.links || []}
+          onAddLink={() => setShowAddLink(true)}
+          onRefresh={() => loadOverview(true)}
+        />
+      </div>
+
       <AddMonitoredLinkModal
         open={showAddLink}
         onClose={() => setShowAddLink(false)}
@@ -306,47 +570,7 @@ export function MonitoringCommandCenter() {
 
 // ─── Subcomponents ────────────────────────────────────────────────────────────
 
-function MetricCard({
-  icon,
-  label,
-  value,
-  hint,
-  tone = "neutral",
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  hint?: string;
-  tone?: "neutral" | "success" | "warning" | "danger";
-}) {
-  const toneClasses: Record<string, string> = {
-    neutral: "text-foreground",
-    success: "text-green-600",
-    warning: "text-amber-600",
-    danger: "text-red-600",
-  };
-
-  return (
-    <Card className="relative">
-      <div className="flex flex-col gap-2 p-6">
-        <div className="flex items-center gap-2">
-          {icon}
-          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </span>
-        </div>
-        <p className={`text-3xl font-bold tracking-tight ${toneClasses[tone]}`}>
-          {value}
-        </p>
-        {hint && (
-          <p className="text-xs text-muted-foreground">{hint}</p>
-        )}
-      </div>
-    </Card>
-  );
-}
-
-function MonitorLocalCard({
+function MonitorStatusCard({
   monitor,
   isOnline,
 }: {
@@ -355,116 +579,68 @@ function MonitorLocalCard({
 }) {
   if (!monitor || monitor.devicesTotal === 0) {
     return (
-      <Card>
-        <CardContent className="px-5 py-6">
-          <div className="flex items-start gap-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <Monitor className="h-5 w-5 text-muted-foreground" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">
-                Monitor local não configurado
-              </h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-              Instale o LicitaCheck Monitor no seu computador para capturar mensagens do Compras.gov automaticamente.
-              </p>
-              <Button size="sm" className="mt-3" asChild>
-                <Link href="/monitoring/download">
-                  <Download className="mr-2 h-3.5 w-3.5" />
-                  Baixar e configurar
-                </Link>
-              </Button>
-            </div>
+      <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 shadow-sm shadow-black/30">
+        <div className="flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]">
+            <Monitor className="h-4 w-4 text-muted-foreground" />
           </div>
-        </CardContent>
-      </Card>
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">Monitor local não configurado</h3>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Instale o LicitaCheck Monitor no seu computador para capturar mensagens automaticamente.
+            </p>
+            <Button size="sm" className="mt-3 h-8 text-xs" asChild>
+              <Link href={"/download" as Route}>
+                <Download className="mr-1.5 h-3.5 w-3.5" />
+                Baixar e configurar
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </div>
     );
   }
 
   return (
-    <Card>
-      <CardContent className="px-5 py-4">
-        <div className="flex items-center gap-4">
-          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${isOnline ? "bg-green-50 dark:bg-green-950/30" : "bg-muted"}`}>
-            {isOnline ? (
-              <Wifi className="h-5 w-5 text-green-600" />
-            ) : (
-              <WifiOff className="h-5 w-5 text-muted-foreground" />
-            )}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h3 className="text-sm font-semibold text-foreground">
-                {monitor.activeDeviceName || "Monitor local"}
-              </h3>
-              <Badge variant={isOnline ? "default" : "secondary"} className="text-[10px]">
-                {isOnline ? "Online" : "Offline"}
-              </Badge>
-              {monitor.activeDeviceVersion && (
-                <span className="text-[10px] text-muted-foreground">
-                  v{monitor.activeDeviceVersion}
-                </span>
+    <div className="rounded-2xl border border-white/10 bg-[#0B1220] p-5 shadow-sm shadow-black/30">
+      <div className="flex items-center gap-3">
+        <div
+          className={cn(
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+            isOnline ? "bg-emerald-500/[0.12] text-emerald-400" : "bg-white/[0.04] text-muted-foreground"
+          )}
+        >
+          {isOnline ? <Wifi className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-semibold text-foreground">
+              {monitor.activeDeviceName || "Monitor local"}
+            </h3>
+            <Badge
+              className={cn(
+                "text-[10px]",
+                isOnline
+                  ? "bg-emerald-500/15 text-emerald-200 border-emerald-400/25"
+                  : "bg-slate-500/15 text-muted-foreground border-slate-400/25"
               )}
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {isOnline
-                ? `Conectado — ${monitor.currentPhase || "monitorando"}`
-                : monitor.lastSeenAt
-                  ? `Última comunicação: ${formatRelativeTime(monitor.lastSeenAt)}`
-                  : "Sem comunicação recente"}
-            </p>
+              variant="outline"
+            >
+              {isOnline ? "Online" : "Offline"}
+            </Badge>
           </div>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/monitoring/download">
-              <Activity className="mr-2 h-3.5 w-3.5" />
-              Detalhes
-            </Link>
-          </Button>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {isOnline
+              ? monitor.currentPhase || "Monitorando"
+              : monitor.lastSeenAt
+                ? `Última comunicação: ${formatRelativeTime(monitor.lastSeenAt)}`
+                : "Sem comunicação recente"}
+          </p>
         </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function SourceCard({ source }: { source: Source }) {
-  const statusConfig: Record<string, { label: string; className: string }> = {
-    monitoring: { label: "Monitorando", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
-    connected: { label: "Conectado", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
-    active: { label: "Ativo", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
-    offline: { label: "Monitor offline", className: "bg-muted text-muted-foreground" },
-    not_configured: { label: "Não configurado", className: "bg-muted text-muted-foreground" },
-    empty: { label: "Sem links", className: "bg-muted text-muted-foreground" },
-    needs_user_action: { label: "Ação necessária", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" },
-    error: { label: "Erro", className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" },
-  };
-
-  const config = statusConfig[source.status] || statusConfig.offline;
-
-  const iconMap: Record<string, React.ReactNode> = {
-    comprasgov: <Shield className="h-5 w-5 text-blue-600" />,
-    bll: <Link2 className="h-5 w-5 text-purple-600" />,
-    bnc: <Link2 className="h-5 w-5 text-orange-600" />,
-  };
-
-  return (
-    <div className="rounded-lg border border-border bg-card p-4 transition-colors hover:bg-muted/30">
-      <div className="flex items-start justify-between">
-        <div className="flex h-8 w-8 items-center justify-center rounded-md bg-muted/50">
-          {iconMap[source.id] || <Globe className="h-5 w-5" />}
-        </div>
-        <Badge variant="outline" className={`text-[10px] ${config.className}`}>
-          {config.label}
-        </Badge>
+        <Button variant="outline" size="sm" asChild className="h-8 text-xs">
+          <Link href="/monitoring/download">Gerenciar</Link>
+        </Button>
       </div>
-      <h4 className="mt-3 text-sm font-semibold text-foreground">{source.label}</h4>
-      <p className="mt-1 text-[11px] text-muted-foreground line-clamp-2">
-        {source.description}
-      </p>
-      {"activeLinks" in source && source.activeLinks !== undefined && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {source.activeLinks} link{source.activeLinks !== 1 ? "s" : ""} ativo{source.activeLinks !== 1 ? "s" : ""}
-        </p>
-      )}
     </div>
   );
 }

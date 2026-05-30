@@ -1,6 +1,6 @@
 .git
 .github
-.next
+.next/cache
 out
 $out
 build
@@ -19,11 +19,11 @@ tests
 rsystem
 Licitacheck_Monitor
 Licitacheck_Robot
-storage
-storage/uploads
-storage/ocr-cache
-storage/emails
-storage/*.log
+/storage
+/storage/uploads
+/storage/ocr-cache
+/storage/emails
+/storage/*.log
 npm-debug.log
 *.har
 *.mp4

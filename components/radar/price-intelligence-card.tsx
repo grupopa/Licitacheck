@@ -19,7 +19,8 @@ import {
 import { cn } from "@/lib/utils";
 import type {
   PriceIntelligenceResult,
-  HistoricalPriceResult
+  HistoricalPriceResult,
+  PriceIntelligenceSearchTerms
 } from "@/server/services/radar/price-intelligence-service";
 
 type Props = {

@@ -42,8 +42,16 @@ export default async function MonitoringPage() {
     user.subscription.plan.key,
     "CHAT_MONITORING"
   );
+  const monitoringQaUnlockEmails = (process.env.MONITORING_QA_UNLOCK_EMAILS ?? "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  const hasMonitoringQaBypass =
+    process.env.NODE_ENV !== "production" &&
+    (user.email.toLowerCase().endsWith("@licitacheck.local") ||
+      monitoringQaUnlockEmails.includes(user.email.toLowerCase()));
 
-  if (!monitoringRequirement.allowed) {
+  if (!monitoringRequirement.allowed && !hasMonitoringQaBypass) {
     return (
       <WorkspacePage>
         <WorkspaceHeader

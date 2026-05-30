@@ -435,3 +435,66 @@ export function buildOpportunitySectionAnalyses(input: {
 
   return analyses.slice(0, 6);
 }
+
+function inferSectionStatus(confidence: number, summary: string): "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE" {
+  const lower = summary.toLowerCase();
+  if (lower.includes("não localizado") || lower.includes("nao localizado") || lower.includes("depende de") || lower.includes("preliminar")) return "INSUFICIENTE";
+  if (confidence < 0.6) return "INSUFICIENTE";
+  if (lower.includes("risco") || lower.includes("impeditivo") || lower.includes("crítico") || lower.includes("critico") || lower.includes("exigencia") || lower.includes("alerta")) return "RISCO";
+  if (lower.includes("atencao") || lower.includes("cautela") || lower.includes("validar") || lower.includes("conferir") || lower.includes("pendente") || confidence < 0.75) return "ATENCAO";
+  return "OK";
+}
+
+const TEN_SECTION_MAP: Array<{ title: string; sourceKeys: string[] }> = [
+  { title: "Decisão executiva", sourceKeys: ["Objeto"] },
+  { title: "Resumo do objeto", sourceKeys: ["Objeto"] },
+  { title: "Itens relevantes", sourceKeys: ["Itens e quantitativos"] },
+  { title: "Fit comercial", sourceKeys: ["Mercado e concorrencia"] },
+  { title: "Riscos de habilitação", sourceKeys: ["Habilitacao"] },
+  { title: "Riscos técnicos", sourceKeys: ["Riscos juridicos e operacionais"] },
+  { title: "Riscos logísticos", sourceKeys: ["Prazos e execucao"] },
+  { title: "Riscos de preço/margem", sourceKeys: ["Mercado e concorrencia"] },
+  { title: "Pontos de atenção no edital", sourceKeys: ["Riscos juridicos e operacionais"] },
+  { title: "Próxima ação recomendada", sourceKeys: ["Prazos e execucao"] },
+];
+
+export function enrichToTenSections(analyses: OpportunitySectionAnalysis[]): Array<{
+  section: string;
+  status: "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE";
+  confidence: number;
+  summary: string;
+  evidence: string[];
+}> {
+  const result: Array<{
+    section: string;
+    status: "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE";
+    confidence: number;
+    summary: string;
+    evidence: string[];
+  }> = [];
+
+  for (const tmpl of TEN_SECTION_MAP) {
+    const source = analyses.find((a) => tmpl.sourceKeys.includes(a.section));
+    if (source) {
+      result.push({
+        section: tmpl.title,
+        status: inferSectionStatus(source.confidence, source.summary),
+        confidence: source.confidence,
+        summary: source.summary,
+        evidence: source.evidence,
+      });
+    }
+  }
+
+  if (result.length === 0) {
+    result.push({
+      section: "Decisão executiva",
+      status: "INSUFICIENTE",
+      confidence: 0.3,
+      summary: "Informação não localizada nas fontes analisadas.",
+      evidence: ["Sem dados suficientes para análise estruturada."],
+    });
+  }
+
+  return result;
+}

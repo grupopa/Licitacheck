@@ -31,9 +31,9 @@ const immediateThreshold = 0.85;
 const digestThreshold = 0.6;
 const defaultMaxUsers = 200;
 const defaultCandidatePool = 280;
-const defaultDailyDigestMaxItems = 5;
-const defaultWeeklyDigestMaxItems = 20;
-const defaultWeeklyDigestMaxItemsPerDay = 4;
+const defaultDailyDigestMaxItems = 15;
+const defaultWeeklyDigestMaxItems = 30;
+const defaultWeeklyDigestMaxItemsPerDay = 6;
 const defaultImmediateMaxItems = 10;
 const defaultQueueBatchSize = 50;
 const deliveryLeaseMs = Math.min(
@@ -51,6 +51,10 @@ const deliveryRetryDelayMs = Math.min(
   ),
   60_000
 );
+
+function hasRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 type OpportunityEmailMode = "immediate" | "daily" | "weekly";
 
@@ -140,6 +144,7 @@ export type OpportunityEmailDispatchDiagnostics = {
     | "notification-preference-disabled"
     | "recipient-missing"
     | "no-qualifying-opportunities"
+    | "already-delivered-in-window"
     | "manual-fallback-selection-used"
     | "dispatch-failed"
     | "RADAR_PNCP_RATE_LIMITED"
@@ -522,7 +527,7 @@ async function logTargetUserSelectionDiagnostics(input: {
     emailVerified: Boolean(target.emailVerifiedAt),
     businessProfileId: profile.id,
     hasBusinessProfile: true,
-    hasNonEmptyCnpj: profile.cnpj.trim().length > 0,
+    hasNonEmptyCnpj: (profile.cnpj ?? "").trim().length > 0,
     modeEnabled,
     hasRecipient: Boolean(recipient),
     preferences: {
@@ -881,6 +886,12 @@ export async function enqueueOpportunityEmailsForMode(input: {
 
       if (eligibleItems.length === 0) {
         skipped += 1;
+        if (targetedRun && !diagnostics) {
+          diagnostics = buildDispatchDiagnostic(
+            "already-delivered-in-window",
+            "Este cliente ja recebeu as oportunidades elegiveis desta semana. Aguarde novas oportunidades ou a proxima janela para novo envio."
+          );
+        }
         opportunityEmailLogger.info("Skipped opportunity e-mail because every item was already delivered.", {
           userId: profile.userId,
           mode: input.mode,
@@ -1260,7 +1271,7 @@ function selectFallbackDispatchRows(input: {
       const rightDeadline = right.entry.candidate.dataEncerramentoProposta?.getTime() ?? Number.MAX_SAFE_INTEGER;
       return leftDeadline - rightDeadline;
     })
-    .slice(0, Math.min(input.maxItems, 5));
+    .slice(0, input.maxItems);
 }
 
 function selectWeeklyAgendaRows(
@@ -1693,9 +1704,10 @@ export async function processOpportunityEmailQueue(input?: {
       sent += 1;
 
       // Send WhatsApp notification (fire-and-forget, don't block email flow)
-      const whatsappItems = (Array.isArray(metadata.items) ? metadata.items : [metadata.item])
-        .filter(Boolean)
-        .map((item: Record<string, unknown>) => ({
+      const legacyMetadata = metadata as typeof metadata & { item?: unknown };
+      const whatsappItems = (Array.isArray(metadata.items) ? metadata.items : [legacyMetadata.item])
+        .filter(hasRecordValue)
+        .map((item) => ({
           title: String(item.title ?? item.subject ?? "Oportunidade"),
           orgao: String(item.orgao ?? item.buyerName ?? ""),
           modalidade: String(item.modalidade ?? item.modality ?? ""),
@@ -2094,7 +2106,7 @@ function buildDailyDigestEmail(input: {
   // C) `LicitaCheck: confira as licitações com prazo hoje`
   // D) `Alerta diário — ${summary.total} oportunidade${summary.total !== 1 ? "s" : ""} merecem sua atenção hoje`
   // E) `Sua agenda de hoje no LicitaCheck — não deixe passar o prazo`
-  const subject = `${topCount} oportunidade${topCount !== 1 ? "s" : ""} no radar hoje — ${formatDatePtBr(input.windowKey)}`;
+  const subject = `LicitaCheck | Lembrete de hoje — ${topCount} oportunidade${topCount !== 1 ? "s" : ""} no radar (${formatDatePtBr(input.windowKey)})`;
   const preheaderParts: string[] = [];
   if (summary.prioritized > 0) preheaderParts.push(`${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""}`);
   if (summary.attention > 0) preheaderParts.push(`${summary.attention} em análise`);
@@ -2158,7 +2170,7 @@ function buildWeeklyDigestEmail(input: {
   // C) `Sua pauta comercial da semana — ${summary.total} editais no radar`
   // D) `Semana de ${formatDatePtBr(input.windowKey)}: ${summary.total} oportunidade${summary.total !== 1 ? "s" : ""} selecionadas`
   // E) `Radar semanal: escolha onde agir primeiro (${summary.prioritized} prioritária${summary.prioritized !== 1 ? "s" : ""})`
-  const subject = `Agenda da semana: ${summary.total} licitação${summary.total !== 1 ? "ões" : ""} selecionada${summary.total !== 1 ? "s" : ""} para o seu perfil`;
+  const subject = `LicitaCheck | Oportunidades da semana — ${summary.total} licitação${summary.total !== 1 ? "ões" : ""} selecionada${summary.total !== 1 ? "s" : ""} para o seu perfil`;
   const preheader = `Licitações organizadas por dia — escolha onde agir primeiro e antecipe propostas com maior chance de retorno.`;
   const html = buildShellHtml(`
     <h1 style="margin:0 0 14px;color:#0f172a;font-size:20px;font-weight:700;line-height:1.3;">Agenda da semana — ${escapeHtml(formatDatePtBr(input.windowKey))}</h1>

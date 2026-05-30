@@ -91,6 +91,7 @@ import {
 import { buildReportSnapshot } from "@/server/services/report-service";
 import {
   choosePrimaryPncpAttachment,
+  persistPncpAttachments,
   readPncpAttachmentCollection,
   type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
@@ -909,27 +910,41 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
   }
 }
 
-export async function getReportsIndex(userId: string) {
-  return prisma.generatedReport.findMany({
-    where: {
-      analysis: {
-        is: {
-          userId
+export async function getReportsIndex(
+  userId: string,
+  options: { page?: number; pageSize?: number } = {}
+) {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 50));
+  const skip = (page - 1) * pageSize;
+
+  const where = { analysis: { is: { userId } } } as const;
+
+  const [items, total, highRiskCount, opportunityCount] = await prisma.$transaction([
+    prisma.generatedReport.findMany({
+      where,
+      orderBy: { generatedAt: "desc" },
+      skip,
+      take: pageSize,
+      include: {
+        analysis: {
+          include: {
+            companyCheck: true,
+            opportunityAssessment: true
+          }
         }
       }
-    },
-    orderBy: {
-      generatedAt: "desc"
-    },
-    include: {
-      analysis: {
-        include: {
-          companyCheck: true,
-          opportunityAssessment: true
-        }
-      }
-    }
-  });
+    }),
+    prisma.generatedReport.count({ where }),
+    prisma.generatedReport.count({
+      where: { ...where, analysis: { is: { userId, overallRisk: "HIGH" } } }
+    }),
+    prisma.generatedReport.count({
+      where: { ...where, analysis: { is: { userId, kind: "OPPORTUNITY_SCOUT" } } }
+    })
+  ]);
+
+  return { items, total, highRiskCount, opportunityCount, page, pageSize, totalPages: Math.ceil(total / pageSize) };
 }
 
 export async function listOpportunityAnalyses(userId: string) {
@@ -940,17 +955,7 @@ export async function listOpportunityAnalyses(userId: string) {
   return prisma.analysis.findMany({
     where: {
       userId,
-      kind: "OPPORTUNITY_SCOUT",
-      OR: [
-        {
-          opportunityPipelineStage: null
-        },
-        {
-          opportunityPipelineStage: {
-            not: "DESCARTADA"
-          }
-        }
-      ]
+      kind: "OPPORTUNITY_SCOUT"
     },
     orderBy: {
       createdAt: "desc"
@@ -1001,46 +1006,65 @@ export async function listOpportunityAnalyses(userId: string) {
           itemsSnapshot: true,
           pricingInsights: true
         }
-      }
-    }
-  });
-}
-
-export async function listCompetitorAnalyses(userId: string) {
-  return prisma.analysis.findMany({
-    where: {
-      userId,
-      kind: "COMPETITOR_REVIEW"
-    },
-    orderBy: {
-      createdAt: "desc"
-    },
-    include: {
-      companyCheck: {
-        // Exclude companyData (full Receita Federal dump) — not needed for the list view.
-        select: {
-          id: true,
-          analysisId: true,
-          companyName: true,
-          cnpj: true,
-          tradeName: true,
-          address: true,
-          checkedAt: true,
-          registrationStatus: true,
-          riskSummary: true,
-          redFlags: true,
-          createdAt: true,
-          updatedAt: true
-        }
       },
       generatedReports: {
         orderBy: {
           createdAt: "desc"
         },
+        select: {
+          contentSnapshot: true
+        },
         take: 1
       }
     }
   });
+}
+
+export async function listCompetitorAnalyses(
+  userId: string,
+  options: { page?: number; pageSize?: number } = {}
+) {
+  const page = Math.max(1, options.page ?? 1);
+  const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 50));
+  const skip = (page - 1) * pageSize;
+
+  const where = { userId, kind: "COMPETITOR_REVIEW" as const };
+
+  const [items, total, highRiskCount, pendingCount] = await prisma.$transaction([
+    prisma.analysis.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: pageSize,
+      include: {
+        companyCheck: {
+          select: {
+            id: true,
+            analysisId: true,
+            companyName: true,
+            cnpj: true,
+            tradeName: true,
+            address: true,
+            checkedAt: true,
+            registrationStatus: true,
+            riskSummary: true,
+            redFlags: true,
+            createdAt: true,
+            updatedAt: true
+          }
+        },
+        generatedReports: {
+          orderBy: { createdAt: "desc" },
+          take: 1
+        }
+      }
+    }),
+    prisma.analysis.count({ where }),
+    prisma.analysis.count({ where: { ...where, overallRisk: "HIGH" } }),
+    prisma.analysis.count({ where: { ...where, status: "PENDING_REVIEW" } })
+  ]);
+
+  return { items, total, highRiskCount, pendingCount, page, pageSize, totalPages: Math.ceil(total / pageSize) };
 }
 
 async function prepareIncomingUpload(file: File): Promise<PreparedIncomingUpload> {
@@ -2382,23 +2406,103 @@ async function readAiLabDocumentUploads(input: {
 // Downloads PNCP attachments directly from their public URLs when local files
 // are gone (Railway ephemeral storage). The attachment collection (with URLs)
 // is persisted in PostgreSQL and survives deploys.
+async function refreshPncpAttachmentCollection(input: {
+  pncpControlNumber: string;
+  analysisId: string;
+}) {
+  const parsed = input.pncpControlNumber
+    .trim()
+    .match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+
+  if (!parsed) {
+    return readPncpAttachmentCollection(input.pncpControlNumber);
+  }
+
+  const [, cnpj, sequencial, ano] = parsed;
+
+  try {
+    const response = await fetch(
+      `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`,
+      {
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000)
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`PNCP arquivos HTTP ${response.status}`);
+    }
+
+    const payload = (await response.json().catch(() => null)) as
+      | Array<{
+          url?: unknown;
+          titulo?: unknown;
+          tipoDocumentoNome?: unknown;
+          tipoDocumentoId?: unknown;
+          sequencialDocumento?: unknown;
+          sequencialArquivo?: unknown;
+        }>
+      | null;
+    const files = Array.isArray(payload)
+      ? payload
+          .map((file, index) => ({
+            url: typeof file.url === "string" ? file.url : "",
+            titulo: typeof file.titulo === "string" ? file.titulo : null,
+            tipoDocumentoNome:
+              typeof file.tipoDocumentoNome === "string" ? file.tipoDocumentoNome : null,
+            tipoDocumentoId:
+              typeof file.tipoDocumentoId === "number" ? file.tipoDocumentoId : null,
+            sequencialDocumento:
+              typeof file.sequencialDocumento === "number"
+                ? file.sequencialDocumento
+                : typeof file.sequencialArquivo === "number"
+                  ? file.sequencialArquivo
+                  : index + 1
+          }))
+          .filter((file) => file.url)
+      : [];
+
+    if (files.length === 0) {
+      return readPncpAttachmentCollection(input.pncpControlNumber);
+    }
+
+    analysisLogger.info("PNCP attachment list refreshed before AI Lab upload.", {
+      analysisId: input.analysisId,
+      pncpControlNumber: input.pncpControlNumber,
+      attachmentCount: files.length,
+      attachments: files.map((file) => file.titulo ?? file.url).slice(0, 30)
+    });
+
+    return persistPncpAttachments({
+      editalId: input.pncpControlNumber,
+      files
+    });
+  } catch (err) {
+    analysisLogger.warn("Falha ao atualizar lista de anexos PNCP antes do AI Lab.", {
+      analysisId: input.analysisId,
+      pncpControlNumber: input.pncpControlNumber,
+      err
+    });
+    return readPncpAttachmentCollection(input.pncpControlNumber);
+  }
+}
+
 async function downloadPncpAttachmentsForAiLab(input: {
   pncpControlNumber: string;
   analysisId: string;
 }): Promise<AiLabDocumentUpload[]> {
-  const collection = await readPncpAttachmentCollection(input.pncpControlNumber);
+  const collection = await refreshPncpAttachmentCollection(input);
 
   if (!collection?.attachments?.length) {
     return [];
   }
 
   const candidates = [...collection.attachments]
-    .filter((a) => Boolean(a.downloadUrl) && a.downloadStatus !== "FAILED")
+    .filter((a) => Boolean(a.downloadUrl))
     .sort((a, b) => {
       if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
       return b.priority - a.priority;
-    })
-    .slice(0, 8);
+    });
 
   const results = await mapWithConcurrency<PncpPersistedAttachment, AiLabDocumentUpload | null>(
     candidates,
@@ -3109,7 +3213,7 @@ async function ensureFrozenParsedDocument(input: {
 
 async function applyFrozenParsedMetadata(input: {
   analysisId: string;
-  analysis: Pick<Prisma.AnalysisGetPayload<{}>, "agency" | "editalNumber" | "sessionDate">;
+  analysis: Pick<Prisma.AnalysisGetPayload<object>, "agency" | "editalNumber" | "sessionDate">;
   parsedDocument: ParsedDocument;
 }) {
   const agency = getParsedFieldDisplay(input.parsedDocument, "organ");
@@ -4535,6 +4639,34 @@ export async function refreshReport(
     }
   });
 
+  const aiLabPipelineStage = resolveAiLabPipelineStage(aiInsight?.finalDecision?.decision);
+
+  if (aiLabPipelineStage) {
+    await prisma.analysis.update({
+      where: {
+        id: analysisId
+      },
+      data: {
+        opportunityPipelineStage: aiLabPipelineStage
+      }
+    });
+  }
+
+  const aiLabExecutiveStatus = resolveAiLabExecutiveStatus(aiInsight?.finalDecision?.decision);
+
+  if (aiLabExecutiveStatus) {
+    await prisma.opportunityAssessment.updateMany({
+      where: {
+        analysisId
+      },
+      data: {
+        executiveStatus: aiLabExecutiveStatus,
+        commercialRecommendation:
+          aiInsight?.finalDecision?.summary ?? aiInsight?.executiveSummary ?? undefined
+      }
+    });
+  }
+
   analysisLogger.info("Report snapshot persisted.", {
     analysisId,
     mode: aiMode,
@@ -4546,6 +4678,38 @@ export async function refreshReport(
   });
 
   return report;
+}
+
+function resolveAiLabPipelineStage(decision: string | null | undefined) {
+  if (decision === "PARTICIPAR" || decision === "PARTICIPAR_COM_ATENCAO") {
+    return "APROVADA" as const;
+  }
+
+  if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
+    return "DESCARTADA" as const;
+  }
+
+  if (decision === "ANALISAR_MANUALMENTE") {
+    return "EM_ANALISE" as const;
+  }
+
+  return null;
+}
+
+function resolveAiLabExecutiveStatus(decision: string | null | undefined) {
+  if (decision === "PARTICIPAR") {
+    return "PRIORIZAR" as const;
+  }
+
+  if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR_MANUALMENTE") {
+    return "ENTRAR_COM_CAUTELA" as const;
+  }
+
+  if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
+    return "NAO_PRIORIZAR" as const;
+  }
+
+  return null;
 }
 
 function enforceCanonicalReportDecision(

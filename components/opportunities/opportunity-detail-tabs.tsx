@@ -22,7 +22,7 @@ import type {
 
 const AnalysisChatPanel = dynamic(
   () => import("@/components/analyses/analysis-chat-panel").then((mod) => mod.AnalysisChatPanel),
-  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-[#E5E7EB] bg-white" /> }
+  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-border bg-white" /> }
 );
 
 export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
@@ -89,8 +89,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
 
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
           <div className="space-y-4">
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Objeto e itens relevantes</h3>
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Objeto e itens relevantes</h3>
               {items.length === 0 ? (
                 <EmptyPanel text="Nenhum item estruturado nesta rodada." />
               ) : (
@@ -98,18 +98,18 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   {items.slice(0, 8).map((item, index) => (
                     <article
                       key={`${item.itemLabel}-${index}`}
-                      className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                      className="rounded-lg border border-border bg-background p-3"
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <span className="inline-flex rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#2563EB]">
+                          <span className="inline-flex rounded-full border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-2.5 py-1 text-xs font-semibold text-[#2563EB]">
                             {buildItemBadgeLabel(item)}
                           </span>
-                          <p className="mt-2 text-sm font-semibold text-[#0B0F1A]">
+                          <p className="mt-2 text-sm font-semibold text-foreground">
                             {item.itemDescription}
                           </p>
                           {item.quantity ? (
-                            <p className="mt-1 text-sm text-[#475467]">
+                            <p className="mt-1 text-sm text-muted-foreground">
                               {item.quantity} {item.unit ?? "unidade(s)"}
                             </p>
                           ) : null}
@@ -122,8 +122,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               )}
             </section>
 
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Referencias de mercado</h3>
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Referencias de mercado</h3>
               {pricingInsights.length === 0 ? (
                 <EmptyPanel text="Sem referencia comparavel de mercado para os itens atuais." />
               ) : (
@@ -131,10 +131,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   {pricingInsights.slice(0, 6).map((insight, index) => (
                     <article
                       key={`${insight.itemTitle}-${index}`}
-                      className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-3"
+                      className="rounded-lg border border-border bg-background p-3"
                     >
-                      <p className="text-sm font-semibold text-[#0B0F1A]">{insight.itemTitle}</p>
-                      <p className="mt-1 text-sm text-[#475467]">{insight.familyLabel}</p>
+                      <p className="text-sm font-semibold text-foreground">{insight.itemTitle}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">{insight.familyLabel}</p>
                       <div className="mt-3 grid gap-2 sm:grid-cols-3">
                         <MiniInfo
                           label="Media unitaria"
@@ -148,7 +148,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                         <MiniInfo label="Leitura" value={humanConfidence(insight.confidence)} />
                       </div>
                       {insight.summary ? (
-                        <p className="mt-3 text-sm leading-6 text-[#475467]">{insight.summary}</p>
+                        <p className="mt-3 text-sm leading-6 text-muted-foreground">{insight.summary}</p>
                       ) : null}
                     </article>
                   ))}
@@ -158,8 +158,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           </div>
 
           <div className="space-y-4">
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Painel de decisão</h3>
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Painel de decisão</h3>
               <div className="mt-3 space-y-2">
                 <InfoRow label="Status executivo" value={mapExecutiveStatusLabel(opportunity?.executiveStatus ?? null)} />
                 <InfoRow label="Competição" value={mapCompetitionLabel(opportunity?.competitionLevel ?? "MANUAL_REVIEW")} />
@@ -175,8 +175,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               </div>
             </section>
 
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Perfil de exigencias</h3>
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Perfil de exigencias</h3>
               <div className="mt-3 space-y-2">
                 <InfoRow label="Qualificação técnica" value={String(technicalRequirementCount)} />
                 <InfoRow label="Regularidade fiscal" value={String(fiscalRequirementCount)} />
@@ -185,13 +185,13 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               </div>
             </section>
 
-            <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-              <h3 className="text-base font-semibold text-[#0B0F1A]">Próxima ação recomendada</h3>
-              <p className="mt-2 text-sm leading-6 text-[#475467]">
+            <section className="rounded-lg border border-border bg-white p-4">
+              <h3 className="text-base font-semibold text-foreground">Próxima ação recomendada</h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
                 {opportunity?.commercialRecommendation ??
                   "Revise requisitos críticos, confirme habilitação e valide estratégia de preço."}
               </p>
-              <Button asChild variant="outline" className="mt-3 w-full border-[#E5E7EB]">
+              <Button asChild variant="outline" className="mt-3 w-full border-border">
                 <Link href={`/opportunities/${analysis.id}#relatorio-completo`} className="gap-2">
                   Abrir relatório da licitação
                   <FileText className="h-4 w-4" />
@@ -215,20 +215,20 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           <StatTile label="Revisão manual" value={String(complianceCounts.MANUAL_REVIEW)} />
         </div>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Requisitos extraidos</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Requisitos extraidos</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Checklist de obrigações do edital com possibilidade de ajuste manual.
             </p>
           </div>
           <RequirementsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Matriz de habilitação</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Matriz de habilitação</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Comparação entre exigências e documentos de habilitação enviados.
             </p>
           </div>
@@ -246,8 +246,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           description="Encaminhamentos, pontos de atenção e apoio do assistente para decidir a entrada."
         />
 
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-          <h3 className="text-base font-semibold text-[#0B0F1A]">Plano de estratégia</h3>
+        <section className="rounded-lg border border-border bg-white p-4">
+          <h3 className="text-base font-semibold text-foreground">Plano de estratégia</h3>
           {strategyActions.length === 0 ? (
             <div className="mt-3">
               <EmptyPanel text="Nenhuma ação estratégica sugerida nesta rodada." />
@@ -257,7 +257,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               {strategyActions.map((action, index) => (
                 <div
                   key={`${action}-${index}`}
-                  className="rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2 text-sm text-[#475467]"
+                  className="rounded-lg border border-border bg-background px-3 py-2 text-sm text-muted-foreground"
                 >
                   {action}
                 </div>
@@ -266,11 +266,11 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           )}
         </section>
 
-        <section className="rounded-lg border border-[#E5E7EB] bg-white p-4">
-          <h3 className="text-base font-semibold text-[#0B0F1A]">Pontos de atenção</h3>
+        <section className="rounded-lg border border-border bg-white p-4">
+          <h3 className="text-base font-semibold text-foreground">Pontos de atenção</h3>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-[#0B0F1A]">Esclarecimentos</p>
+              <p className="text-sm font-semibold text-foreground">Esclarecimentos</p>
               {clarificationPoints.length === 0 ? (
                 <EmptyPanel text="Nenhum ponto de esclarecimento identificado." />
               ) : (
@@ -280,7 +280,7 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
               )}
             </div>
             <div className="space-y-2">
-              <p className="text-sm font-semibold text-[#0B0F1A]">Impugnação potencial</p>
+              <p className="text-sm font-semibold text-foreground">Impugnação potencial</p>
               {impugnationPoints.length === 0 ? (
                 <EmptyPanel text="Nenhum ponto de impugnação identificado." />
               ) : (
@@ -292,10 +292,10 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           </div>
         </section>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Assistente</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Assistente</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Faça perguntas com contexto dos documentos para resposta objetiva de decisão.
             </p>
           </div>
@@ -309,20 +309,20 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
           description="Documentos usados na leitura e configuração da fase de lances em um único lugar."
         />
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Documentos da licitação</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Documentos da licitação</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Upload e revisão dos arquivos utilizados na leitura.
             </p>
           </div>
           <DocumentsPanel analysis={analysis} />
         </section>
 
-        <section className="space-y-4 rounded-lg border border-[#E5E7EB] bg-white p-4">
+        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
           <div>
-            <h3 className="text-base font-semibold text-[#0B0F1A]">Lance automatico com guardrails</h3>
-            <p className="mt-1 text-sm text-[#475467]">
+            <h3 className="text-base font-semibold text-foreground">Lance automatico com guardrails</h3>
+            <p className="mt-1 text-sm text-muted-foreground">
               Configure piso, teto, stop-loss e simulacao antes de operar no modo live.
             </p>
           </div>
@@ -341,9 +341,9 @@ function TabHeader({
   description: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
-      <p className="text-lg font-semibold text-[#0B0F1A]">{title}</p>
-      <p className="mt-1 text-sm text-[#475467]">{description}</p>
+    <div className="rounded-lg border border-border bg-white px-4 py-3">
+      <p className="text-lg font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -356,9 +356,9 @@ function StatTile({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-[#E5E7EB] bg-white px-4 py-3">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#9CA3AF]">{label}</p>
-      <p className="mt-2 text-2xl font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="rounded-lg border border-border bg-white px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{label}</p>
+      <p className="mt-2 text-2xl font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -371,9 +371,9 @@ function MiniInfo({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-[#E5E7EB] bg-white px-2.5 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">{label}</p>
-      <p className="mt-1 text-xs font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="rounded-md border border-border bg-white px-2.5 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="mt-1 text-xs font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -386,16 +386,16 @@ function InfoRow({
   value: string;
 }) {
   return (
-    <div className="flex items-center justify-between rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-3 py-2">
-      <p className="text-sm text-[#475467]">{label}</p>
-      <p className="text-sm font-semibold text-[#0B0F1A]">{value}</p>
+    <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 py-2">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-sm font-semibold text-foreground">{value}</p>
     </div>
   );
 }
 
 function EmptyPanel({ text }: { text: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-[#F8FAFC] px-3 py-3 text-sm text-[#475467]">
+    <div className="rounded-lg border border-dashed border-[#D0D5DD] bg-background px-3 py-3 text-sm text-muted-foreground">
       {text}
     </div>
   );
@@ -403,18 +403,18 @@ function EmptyPanel({ text }: { text: string }) {
 
 function FindingCard({ finding }: { finding: OpportunityFindingView }) {
   return (
-    <article className="rounded-lg border border-[#E5E7EB] bg-white p-3">
+    <article className="rounded-lg border border-border bg-white p-3">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold text-[#0B0F1A]">{finding.title}</p>
+        <p className="text-sm font-semibold text-foreground">{finding.title}</p>
         <StatusBadge status={finding.severity === "critical" ? "HIGH" : "MEDIUM"} />
       </div>
-      <p className="mt-2 text-sm leading-6 text-[#475467]">{finding.description}</p>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">{finding.description}</p>
       {finding.suggestedAction ? (
-        <div className="mt-2 rounded-md border border-[#E5E7EB] bg-[#F8FAFC] px-2.5 py-2">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">
+        <div className="mt-2 rounded-md border border-border bg-background px-2.5 py-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             Acao sugerida
           </p>
-          <p className="mt-1 text-xs text-[#475467]">{finding.suggestedAction}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{finding.suggestedAction}</p>
         </div>
       ) : null}
     </article>

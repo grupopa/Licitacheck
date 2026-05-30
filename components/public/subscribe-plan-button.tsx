@@ -272,20 +272,20 @@ export function SubscribePlanButton({
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6">
           <div className="w-full max-w-lg overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
             <div className="border-b border-slate-200 px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                 Checkout seguro
               </p>
               <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <p className="text-lg font-semibold text-slate-950">
+                  <p className="text-lg font-semibold text-foreground">
                     {planName ?? "Plano LicitaCheck"}
                   </p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-muted-foreground">
                     {billingCycle === "annual" ? "Ciclo anual" : "Ciclo mensal"}
                   </p>
                 </div>
                 {typeof amountCents === "number" ? (
-                  <p className="text-xl font-semibold text-slate-950">
+                  <p className="text-xl font-semibold text-foreground">
                     {formatCurrencyBRL(amountCents)}
                   </p>
                 ) : null}
@@ -294,7 +294,7 @@ export function SubscribePlanButton({
 
             <div className="space-y-4 px-5 py-5">
               <div>
-                <p className="text-sm font-semibold text-slate-900">Forma de pagamento</p>
+                <p className="text-sm font-semibold text-card-foreground">Forma de pagamento</p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-3">
                   {[
                     { key: "credit_card", label: "Cartão" },
@@ -310,8 +310,8 @@ export function SubscribePlanButton({
                         onClick={() => setPaymentMethod(method.key as PaymentMethod)}
                         className={`rounded-2xl border px-4 py-3 text-sm font-semibold transition ${
                           isActive
-                            ? "border-slate-950 bg-slate-950 text-white shadow-sm"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                            ? "border-slate-950 bg-slate-950 text-foreground shadow-sm"
+                            : "border-slate-200 bg-white text-muted-foreground hover:bg-slate-50"
                         }`}
                       >
                         {method.label}
@@ -321,7 +321,7 @@ export function SubscribePlanButton({
                 </div>
               </div>
 
-              <div className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
+              <div className="space-y-2 rounded-2xl bg-slate-50 px-4 py-3 text-sm text-muted-foreground">
                 {billingCycle === "annual" ? (
                   <p>Plano anual disponível no PIX à vista ou cartão parcelado sem juros.</p>
                 ) : (
@@ -333,7 +333,7 @@ export function SubscribePlanButton({
 
               {paymentResult ? (
                 <div className="space-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-4">
-                  <p className="text-sm font-semibold text-slate-900">Pagamento gerado</p>
+                  <p className="text-sm font-semibold text-card-foreground">Pagamento gerado</p>
                   {pixImageSrc ? (
                     <Image
                       src={pixImageSrc}
@@ -348,7 +348,7 @@ export function SubscribePlanButton({
                     <textarea
                       readOnly
                       value={paymentResult.pixCopyPaste}
-                      className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
+                      className="min-h-24 w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-muted-foreground"
                     />
                   ) : null}
                   {paymentResult.boletoUrl || paymentResult.bankSlipUrl ? (
@@ -390,10 +390,10 @@ export function SubscribePlanButton({
           <div className="mx-auto flex h-full max-w-5xl flex-col overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                   Checkout seguro
                 </p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">
+                <p className="mt-1 text-sm font-semibold text-card-foreground">
                   Pagamento integrado
                 </p>
               </div>
@@ -404,7 +404,7 @@ export function SubscribePlanButton({
 
             <div className="flex-1 overflow-auto bg-slate-50/70 p-3 sm:p-6">
               {initializingEmbeddedCheckout ? (
-                <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">
+                <div className="rounded-[18px] border border-slate-200 bg-white px-4 py-5 text-sm text-muted-foreground">
                   Carregando checkout seguro...
                 </div>
               ) : null}

@@ -68,7 +68,7 @@ export default async function CookiePolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Nome / Chave</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
@@ -119,7 +119,7 @@ export default async function CookiePolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Chave (localStorage)</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Finalidade</th>
@@ -160,7 +160,7 @@ export default async function CookiePolicyPage() {
         </p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-[#E2E8F0]">
           <table className="min-w-full text-sm">
-            <thead className="bg-[#F8FAFC]">
+            <thead className="bg-background">
               <tr>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Ferramenta</th>
                 <th className="px-4 py-2 text-left font-semibold text-[#1E293B]">Dados coletados</th>
@@ -178,7 +178,7 @@ export default async function CookiePolicyPage() {
                     href="https://posthog.com/privacy"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="text-[#1D4ED8] underline"
+                    className="text-blue-600 dark:text-blue-400 underline"
                   >
                     posthog.com/privacy
                   </a>
@@ -266,7 +266,7 @@ export default async function CookiePolicyPage() {
         </p>
         <p>
           E-mail:{" "}
-          <a className="font-semibold text-[#1D4ED8]" href={`mailto:${publicContactEmail}`}>
+          <a className="font-semibold text-blue-600 dark:text-blue-400" href={`mailto:${publicContactEmail}`}>
             {publicContactEmail}
           </a>
           .

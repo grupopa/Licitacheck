@@ -223,7 +223,7 @@ export function NewAnalysisWizard() {
   });
 
   return (
-    <Card className="rounded-3xl border border-[#24324F] bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
+    <Card className="rounded-3xl border border-border bg-[#0F172A] shadow-[0_30px_100px_-65px_rgba(15,23,42,0.95)]">
       <CardHeader>
         <div className="flex items-center justify-between gap-4">
           <div>
@@ -235,7 +235,7 @@ export function NewAnalysisWizard() {
               {steps[stepIndex].description}
             </CardDescription>
           </div>
-          <div className="hidden rounded-xl border border-[#24324F] bg-[#111C31] px-4 py-3 text-sm font-semibold text-[#E2E8F0] md:block">
+          <div className="hidden rounded-xl border border-border bg-[#111C31] px-4 py-3 text-sm font-semibold text-[#E2E8F0] md:block">
             Etapa {stepIndex + 1} de {steps.length}
           </div>
         </div>
@@ -247,17 +247,17 @@ export function NewAnalysisWizard() {
                 key={step.id}
                 className={`rounded-lg border px-4 py-3 text-sm ${
                   index === stepIndex
-                    ? "border-[#60A5FA] bg-blue-400/10 text-blue-100"
+                    ? "border-blue-300 bg-blue-100 text-blue-900 dark:border-[#60A5FA] dark:bg-blue-400/10 dark:text-blue-100"
                     : index < stepIndex
                       ? "border-[#34D399] bg-emerald-400/10 text-emerald-100"
-                      : "border-[#24324F] bg-[#111C31] text-[#CBD5E1]"
+                      : "border-border bg-[#111C31] text-[#CBD5E1]"
                 }`}
               >
                 <div className="flex items-center gap-2 font-semibold">
                   {index < stepIndex ? (
                     <CheckCircle2 className="h-4 w-4 text-[#16A34A]" />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2563EB] text-[10px] text-white">
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#2563EB] text-[10px] text-foreground">
                       {index + 1}
                     </span>
                   )}
@@ -331,7 +331,7 @@ export function NewAnalysisWizard() {
                   }}
                 />
               </Field>
-              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+              <div className="rounded-2xl border border-border bg-[#111C31] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
                   O que acontece depois
                 </p>
@@ -374,7 +374,7 @@ export function NewAnalysisWizard() {
                   placeholder="Descreva o contexto, suspeitas iniciais ou pontos prioritários."
                   {...form.register("notes")}
                 />
-                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-[#24324F] bg-[#111C31] px-3 py-2 text-sm text-[#CBD5E1]">
+                <label className="mt-3 inline-flex items-start gap-3 rounded-xl border border-border bg-[#111C31] px-3 py-2 text-sm text-[#CBD5E1]">
                   <input
                     type="checkbox"
                     checked={finalReviewConfirmed}
@@ -391,7 +391,7 @@ export function NewAnalysisWizard() {
                   </span>
                 </label>
               </Field>
-              <div className="rounded-2xl border border-[#24324F] bg-[#111C31] p-5">
+              <div className="rounded-2xl border border-border bg-[#111C31] p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
                   Resumo
                 </p>
@@ -431,7 +431,7 @@ export function NewAnalysisWizard() {
             </div>
           ) : null}
 
-          <div className="flex flex-col justify-between gap-3 border-t border-[#24324F] pt-6 md:flex-row">
+          <div className="flex flex-col justify-between gap-3 border-t border-border pt-6 md:flex-row">
             <Button
               type="button"
               variant="outline"
@@ -547,7 +547,7 @@ function FileUploadBox({
   return (
     <div
       className={`rounded-2xl border-2 border-dashed p-5 transition ${
-        isDragging ? "border-[#60A5FA] bg-blue-400/10" : "border-[#24324F] bg-[#111C31]"
+        isDragging ? "border-blue-300 bg-blue-100 dark:border-[#60A5FA] dark:bg-blue-400/10" : "border-border bg-[#111C31]"
       }`}
       onDragOver={(event) => {
         event.preventDefault();
@@ -562,7 +562,7 @@ function FileUploadBox({
     >
       <div className="flex items-start gap-4">
         <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2563EB]/30 bg-[#2563EB]/10">
-          <FileUp className="h-5 w-5 text-[#93C5FD]" />
+          <FileUp className="h-5 w-5 text-blue-400 dark:text-blue-300" />
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#94A3B8]">
@@ -590,7 +590,7 @@ function FileUploadBox({
               {files.map((file, index) => (
                 <div
                   key={`${file.name}-${file.size}-${index}`}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-[#24324F] bg-[#0F172A] px-3 py-2"
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-[#0F172A] px-3 py-2"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-[#E2E8F0]">{file.name}</p>
@@ -599,7 +599,7 @@ function FileUploadBox({
                   <button
                     type="button"
                     onClick={() => onRemoveFile(index)}
-                    className="rounded-lg border border-[#24324F] p-2 text-[#94A3B8] transition hover:text-white"
+                    className="rounded-lg border border-border p-2 text-[#94A3B8] transition hover:text-foreground"
                     aria-label={`Remover ${file.name}`}
                   >
                     <X className="h-4 w-4" />

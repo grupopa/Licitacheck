@@ -9,7 +9,7 @@ import { logger } from "@/server/logging/logger";
 const pipelineLogger = logger.child({ scope: "restate-analysis-pipeline" });
 
 const PNCP_ATTACHMENTS_URL = "https://pncp.gov.br/api/consulta/v1/orgaos";
-const ATTACHMENT_TIMEOUT_MS = 3500;
+const ATTACHMENT_TIMEOUT_MS = 20_000;
 const AI_ANALYSIS_TIMEOUT_MS = 120_000;
 
 interface AnalysisPipelineInput {
@@ -177,7 +177,7 @@ export const analysisPipelineService = restate.service({
               const page = await pdfDoc.getPage(i);
               const textContent = await page.getTextContent();
               const pageText = textContent.items
-                .map((item: any) => item.str)
+                .map((item: { str?: string }) => item.str ?? "")
                 .join(" ");
               pages.push(pageText);
             }

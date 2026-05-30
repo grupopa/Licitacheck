@@ -18,7 +18,7 @@ export default async function ManualEditalDebugPage() {
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Diagnóstico interno</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">
           Inspeção Manual de Edital
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">

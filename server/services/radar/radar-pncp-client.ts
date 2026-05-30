@@ -1,0 +1,244 @@
+import { delay } from "@/server/services/radar/radar-utils";
+import {
+  radarRateLimitBackoffMs,
+  radarRateLimitBackoffMaxMs,
+  radarRateLimitRetryAttempts,
+  radarRequestTimeoutMs,
+  radarRetryPageSize
+} from "@/server/services/radar/radar-constants";
+import type {
+  PncpIntegratedSearchResponse,
+  PncpSearchResponse
+} from "@/server/services/radar/radar-server-types";
+import {
+  fetchJson,
+  isHttpProviderError,
+  type HttpProviderError
+} from "@/server/providers/shared/http-client";
+import { logger } from "@/server/logging/logger";
+
+const pncpLogger = logger.child({ scope: "radar-pncp-client" });
+
+export function getRadarRateLimitBackoffMs(error: HttpProviderError, attempt: number) {
+  const retryAfterMs = error.retryAfterMs ?? 0;
+  const exponentialBackoffMs = radarRateLimitBackoffMs * 2 ** Math.max(0, attempt - 1);
+  return Math.min(
+    radarRateLimitBackoffMaxMs,
+    Math.max(retryAfterMs, exponentialBackoffMs)
+  );
+}
+
+export function isRadarRateLimitError(error: unknown): error is HttpProviderError {
+  return isHttpProviderError(error) && error.status === 429;
+}
+
+export function buildRadarPncpSearchUrl(input: {
+  somenteAbertas: boolean;
+  uf: string | null;
+  modalityId: number | null;
+  cityIbgeCode?: number | null;
+  startDate: string;
+  endDate: string;
+  page: number;
+  pageSize: number;
+  codigoModoDisputa?: number | null;
+  cnpj?: string | null;
+  codigoUnidadeAdministrativa?: string | null;
+  idUsuario?: number | null;
+}) {
+  if (!input.somenteAbertas && typeof input.modalityId !== "number") {
+    throw new Error("A modalidade e obrigatoria para consulta de publicacao no PNCP.");
+  }
+
+  const params = new URLSearchParams();
+  params.set("dataFinal", input.endDate);
+  params.set("pagina", String(input.page));
+  params.set("tamanhoPagina", String(input.pageSize));
+
+  if (!input.somenteAbertas) {
+    params.set("dataInicial", input.startDate);
+  }
+
+  if (typeof input.modalityId === "number") {
+    params.set("codigoModalidadeContratacao", String(input.modalityId));
+  }
+
+  if (!input.somenteAbertas && typeof input.codigoModoDisputa === "number") {
+    params.set("codigoModoDisputa", String(input.codigoModoDisputa));
+  }
+
+  if (input.uf) {
+    params.set("uf", input.uf);
+  }
+
+  if (typeof input.cityIbgeCode === "number" && Number.isFinite(input.cityIbgeCode)) {
+    params.set("codigoMunicipioIbge", String(input.cityIbgeCode));
+  }
+
+  if (input.cnpj) {
+    params.set("cnpj", input.cnpj);
+  }
+
+  if (input.codigoUnidadeAdministrativa) {
+    params.set("codigoUnidadeAdministrativa", input.codigoUnidadeAdministrativa);
+  }
+
+  if (typeof input.idUsuario === "number" && Number.isFinite(input.idUsuario)) {
+    params.set("idUsuario", String(input.idUsuario));
+  }
+
+  const endpoint = input.somenteAbertas ? "proposta" : "publicacao";
+  return `https://pncp.gov.br/api/consulta/v1/contratacoes/${endpoint}?${params.toString()}`;
+}
+
+export function buildRadarPncpIntegratedSearchUrl(input: {
+  query?: string;
+  somenteAbertas: boolean;
+  selectedUfs: string[];
+  selectedModalityIds: number[];
+  page: number;
+  pageSize: number;
+}) {
+  const params = new URLSearchParams();
+  params.set("tipos_documento", "edital");
+  params.set("ordenacao", "-data");
+  params.set("pagina", String(input.page));
+  params.set("tam_pagina", String(input.pageSize));
+
+  const trimmedQuery = (input.query ?? "").trim();
+  if (trimmedQuery) {
+    params.set("q", trimmedQuery);
+  }
+
+  if (input.somenteAbertas) {
+    params.set("status", "recebendo_proposta");
+  }
+
+  if (input.selectedUfs.length > 0) {
+    params.set("ufs", input.selectedUfs.join(","));
+  }
+
+  if (input.selectedModalityIds.length > 0) {
+    params.set("modalidades", input.selectedModalityIds.join(","));
+  }
+
+  return `https://pncp.gov.br/api/search/?${params.toString()}`;
+}
+
+export async function fetchRadarListingPageWithRetry(input: {
+  somenteAbertas: boolean;
+  uf: string | null;
+  modalityId: number | null;
+  cityIbgeCode?: number | null;
+  startDate: string;
+  endDate: string;
+  page: number;
+  pageSize: number;
+  codigoModoDisputa?: number | null;
+  cnpj?: string | null;
+  codigoUnidadeAdministrativa?: string | null;
+  idUsuario?: number | null;
+}) {
+  const pageSizes = [...new Set([input.pageSize, radarRetryPageSize])];
+  let lastError: unknown = null;
+
+  for (const pageSize of pageSizes) {
+    for (let attempt = 1; attempt <= radarRateLimitRetryAttempts + 1; attempt += 1) {
+      try {
+        return await fetchJson<PncpSearchResponse>(
+          buildRadarPncpSearchUrl({
+            ...input,
+            pageSize
+          }),
+          {
+            provider: "pncp-radar",
+            timeoutMs: radarRequestTimeoutMs
+          }
+        );
+      } catch (error) {
+        lastError = error;
+
+        if (isRadarRateLimitError(error) && attempt <= radarRateLimitRetryAttempts) {
+          const backoffMs = getRadarRateLimitBackoffMs(error, attempt);
+          pncpLogger.warn("PNCP radar request rate-limited. Retrying listing page.", {
+            somenteAbertas: input.somenteAbertas,
+            uf: input.uf,
+            modalityId: input.modalityId,
+            page: input.page,
+            pageSize,
+            attempt,
+            backoffMs
+          });
+          await delay(backoffMs);
+          continue;
+        }
+
+        break;
+      }
+    }
+  }
+
+  throw lastError ?? new Error("PNCP radar listing failed.");
+}
+
+export async function fetchRadarIntegratedSearchPage(input: {
+  query?: string;
+  somenteAbertas: boolean;
+  selectedUfs: string[];
+  selectedModalityIds: number[];
+  page: number;
+  pageSize: number;
+}) {
+  let lastError: unknown = null;
+
+  for (let attempt = 1; attempt <= radarRateLimitRetryAttempts + 1; attempt += 1) {
+    try {
+      return await fetchJson<PncpIntegratedSearchResponse>(
+        buildRadarPncpIntegratedSearchUrl(input),
+        {
+          provider: "pncp-radar",
+          timeoutMs: radarRequestTimeoutMs
+        }
+      );
+    } catch (error) {
+      lastError = error;
+
+      if (isRadarRateLimitError(error) && attempt <= radarRateLimitRetryAttempts) {
+        const backoffMs = getRadarRateLimitBackoffMs(error, attempt);
+        pncpLogger.warn("PNCP integrated search rate-limited. Retrying page.", {
+          somenteAbertas: input.somenteAbertas,
+          selectedUfs: input.selectedUfs,
+          selectedModalityIds: input.selectedModalityIds,
+          page: input.page,
+          pageSize: input.pageSize,
+          attempt,
+          backoffMs
+        });
+        await delay(backoffMs);
+        continue;
+      }
+
+      throw error;
+    }
+  }
+
+  throw lastError ?? new Error("PNCP integrated search failed.");
+}
+
+export function buildPncpSearchItemUrl(value: string | null | undefined) {
+  const raw = (value ?? "").trim();
+
+  if (!raw) {
+    return null;
+  }
+
+  if (/^https?:\/\//i.test(raw)) {
+    return raw;
+  }
+
+  if (raw.startsWith("/")) {
+    return `https://pncp.gov.br${raw}`;
+  }
+
+  return null;
+}

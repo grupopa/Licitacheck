@@ -31,6 +31,7 @@ type ToolCard = {
   description: string;
   href: string;
   category: ToolCategory;
+  comingSoon?: boolean;
 };
 
 const toolCards: ToolCard[] = [
@@ -88,21 +89,23 @@ const toolCards: ToolCard[] = [
     id: "lances",
     featureKey: "BID_AUTOMATION",
     icon: Bot,
-    title: "Máquina de Lance",
+    title: "Automação de Disputa",
     description:
-      "Configure guardrails, simule estratégia e acompanhe a execução do robô de lances.",
-    href: "/opportunities/bidding",
-    category: "execution"
+      "Módulo em estabilização. Recurso será liberado em breve.",
+    href: "/ferramentas",
+    category: "execution",
+    comingSoon: true
   },
   {
     id: "pregoeiro",
     featureKey: "CHAT_MONITORING",
     icon: Waves,
-    title: "Monitoramento do Chat do Pregoeiro",
+    title: "Monitoramento de Sessão",
     description:
-      "Acompanhe eventos relevantes da sessão e sinais operacionais em tempo real.",
-    href: "/monitoring",
-    category: "execution"
+      "Módulo em estabilização. Recurso será liberado em breve.",
+    href: "/ferramentas",
+    category: "execution",
+    comingSoon: true
   }
 ];
 
@@ -149,11 +152,12 @@ function ToolIndexCard({
 }) {
   const requirement = getToolSuiteFeatureRequirement(planKey, tool.featureKey);
   const isLocked = !requirement.allowed;
+  const isComingSoon = Boolean(tool.comingSoon);
   const Icon = tool.icon;
 
   return (
     <Link
-      href={(isLocked ? "/pricing" : tool.href) as Route}
+      href={(isComingSoon ? "/ferramentas" : isLocked ? "/pricing" : tool.href) as Route}
       className={`interactive-card block ${
         isLocked ? "border-dashed bg-muted/45" : ""
       }`}
@@ -169,17 +173,19 @@ function ToolIndexCard({
             </p>
             <span
               className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] ${
-                isLocked
+                isComingSoon
+                  ? "border-warning/30 bg-warning/10 text-warning"
+                  : isLocked
                   ? "border-border/80 bg-card text-muted-foreground"
                   : "border-success/20 bg-success/10 text-success"
               }`}
             >
-              {isLocked ? requirement.requiredPlanLabel : "Liberado"}
+              {isComingSoon ? "Em breve" : isLocked ? requirement.requiredPlanLabel : "Liberado"}
             </span>
           </div>
           <p className="mt-1 text-sm text-muted-foreground">{tool.description}</p>
           <p className="mt-3 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
-            {isLocked ? "Ver planos" : "Abrir módulo"}
+            {isComingSoon ? "Disponível em breve" : isLocked ? "Ver planos" : "Abrir módulo"}
           </p>
         </div>
       </div>

@@ -108,11 +108,11 @@ export function AdminInternalContentConsole({
                 onClick={() => setActiveSection(section)}
                 className={
                   isActive
-                    ? "rounded-xl border border-[#2563EB] bg-[#EFF6FF] px-4 py-3 text-left"
-                    : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-[#F8FAFC]"
+                    ? "rounded-xl border border-[#2563EB] bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-left"
+                    : "rounded-xl border border-[#D7DEEA] bg-white px-4 py-3 text-left transition hover:bg-background"
                 }
               >
-                <p className="text-sm font-semibold text-slate-900">{SECTION_LABELS[section]}</p>
+                <p className="text-sm font-semibold text-card-foreground">{SECTION_LABELS[section]}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {section === "onboarding"
                     ? "Cabeçalho, ativação, checklist e próxima ação."
@@ -218,8 +218,8 @@ export function AdminInternalContentConsole({
               />
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-[#0B1220] p-4 text-white">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#93C5FD]">
+            <div className="space-y-4 rounded-2xl border border-[#D7DEEA] bg-[#0B1220] p-4 text-foreground">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400 dark:text-blue-300">
                 Preview
               </p>
               <div className="rounded-xl border border-[#24324D] bg-[#101827] p-4">
@@ -421,7 +421,7 @@ function Toggle({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="flex items-center gap-2 rounded-xl border border-[#D7DEEA] bg-[#F8FAFC] px-3 py-2 text-sm font-medium text-slate-700">
+    <label className="flex items-center gap-2 rounded-xl border border-[#D7DEEA] bg-background px-3 py-2 text-sm font-medium text-muted-foreground">
       <input
         type="checkbox"
         className="h-4 w-4 accent-[#2563EB]"

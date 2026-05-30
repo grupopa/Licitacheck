@@ -81,7 +81,7 @@ async function fetchPncpPage(
 
   if (response.status === 429) {
     const error = new Error("PNCP rate limit (429)");
-    (error as any).statusCode = 429;
+    (error as Error & { statusCode?: number }).statusCode = 429;
     throw error;
   }
 
@@ -169,8 +169,8 @@ export const incrementalSyncService = restate.service({
             try {
               const result = await fetchPncpPage(page, { dataInicial, dataFinal });
               return result.data;
-            } catch (error: any) {
-              if (error?.statusCode === 429) {
+            } catch (error: unknown) {
+              if (error instanceof Error && (error as Error & { statusCode?: number }).statusCode === 429) {
                 await new Promise((r) => setTimeout(r, 10_000));
                 const retryResult = await fetchPncpPage(page, { dataInicial, dataFinal });
                 return retryResult.data;

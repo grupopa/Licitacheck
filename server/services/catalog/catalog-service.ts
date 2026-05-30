@@ -268,6 +268,20 @@ function suggestionSearchText(suggestion: CatalogSuggestion) {
   );
 }
 
+function dedupeCatalogSuggestions(suggestions: CatalogSuggestion[]) {
+  const seen = new Set<string>();
+
+  return suggestions.filter((suggestion) => {
+    const key = `${suggestion.type}:${suggestion.code}`;
+    if (seen.has(key)) {
+      return false;
+    }
+
+    seen.add(key);
+    return true;
+  });
+}
+
 function hasCatalogQueryEvidence(suggestion: CatalogSuggestion, query: string) {
   const normalized = normalizeCatalogText(query);
   if (!normalized) return false;
@@ -275,8 +289,10 @@ function hasCatalogQueryEvidence(suggestion: CatalogSuggestion, query: string) {
 
   const tokens = normalized.split(" ").filter((token) => token.length >= 2);
   const text = suggestionSearchText(suggestion);
+
   if (tokens.length <= 1) {
-    return suggestion.score > 0 && text.includes(tokens[0] ?? normalized);
+    const token = tokens[0] ?? normalized;
+    return text.includes(token) && suggestion.score > 0;
   }
 
   return tokens.every((token) => text.includes(token));
@@ -456,13 +472,59 @@ export async function searchCatalogSuggestions(query: string, limit = 8) {
     }),
   ]);
 
-  return [
+  const localSuggestions = [
     ...materials.map((item) => materialToSuggestion(item, trimmedQuery)),
     ...services.map((item) => serviceToSuggestion(item, trimmedQuery)),
   ]
-    .filter((item) => hasCatalogQueryEvidence(item, trimmedQuery) || numericCode === item.code)
+    .filter((item) => hasCatalogQueryEvidence(item, trimmedQuery) || (numericCode && numericCode === item.code))
     .sort((left, right) => right.score - left.score)
     .slice(0, limit);
+
+  if (localSuggestions.length > 0) return dedupeCatalogSuggestions(localSuggestions);
+
+  if (numericCode) return localSuggestions;
+
+  try {
+    const [matResult, servResult] = await Promise.allSettled([
+      fetchOfficialCatalog<CatalogMaterialApiItem>("CATMAT", {
+        pagina: 1,
+        tamanhoPagina: 10,
+        descricao: trimmedQuery,
+        situacao: "Ativo"
+      }),
+      fetchOfficialCatalog<CatalogServiceApiItem>("CATSER", {
+        pagina: 1,
+        tamanhoPagina: 10,
+        descricao: trimmedQuery,
+        situacao: "Ativa"
+      })
+    ]);
+
+    const apiItems: CatalogSuggestion[] = [];
+
+    if (matResult.status === "fulfilled" && matResult.value.resultado) {
+      for (const item of matResult.value.resultado.slice(0, 5)) {
+        await upsertMaterial(item);
+        const dbItem = await prisma.catalogMaterial.findUnique({ where: { code: item.codigoItem } });
+        if (dbItem) apiItems.push(materialToSuggestion(dbItem, trimmedQuery));
+      }
+    }
+
+    if (servResult.status === "fulfilled" && servResult.value.resultado) {
+      for (const item of servResult.value.resultado.slice(0, 5)) {
+        await upsertServiceItem(item);
+        const dbItem = await prisma.catalogServiceItem.findUnique({ where: { code: item.codigoServico } });
+        if (dbItem) apiItems.push(serviceToSuggestion(dbItem, trimmedQuery));
+      }
+    }
+
+    return dedupeCatalogSuggestions(apiItems)
+      .filter((item) => hasCatalogQueryEvidence(item, trimmedQuery))
+      .sort((left, right) => right.score - left.score)
+      .slice(0, limit);
+  } catch {
+    return [];
+  }
 }
 
 export async function syncCatalog(options: CatalogSyncOptions) {

@@ -648,11 +648,30 @@ function calculatePercentile(sorted: number[], percentile: number) {
   return sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
 }
 
+function catmatConfidenceSummary(searchTerms: PriceIntelligenceSearchTerms): string {
+  const hasCatmat = Boolean(searchTerms.catmatCode);
+  const hasCatser = Boolean(searchTerms.catserCode);
+
+  if (!hasCatmat && !hasCatser) {
+    return "Sem CATMAT/CATSER confiável. A estimativa usa apenas registros históricos com menor confiança.";
+  }
+
+  if (hasCatmat || hasCatser) {
+    const code = searchTerms.catmatCode || searchTerms.catserCode;
+    const type = searchTerms.catmatCode ? "CATMAT" : "CATSER";
+    return `Orçamento provável calculado com ${type} inferido com alta confiança (código ${code}).`;
+  }
+
+  return "";
+}
+
 export function generatePriceIntelligenceSummary(
   result: PriceIntelligenceResult,
   searchTerms: PriceIntelligenceSearchTerms
 ) {
   if (result.confidence === "INSUFICIENTE" || result.recordCount < 3) {
+    const catmatNote = catmatConfidenceSummary(searchTerms);
+    if (catmatNote) return catmatNote;
     return "Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.";
   }
 
@@ -684,6 +703,9 @@ export function generatePriceIntelligenceSummary(
     ? ` ${result.totalRecordsUsed} registros usados no calculo (${result.totalRecordsRejected} descartados).`
     : "";
 
+  const catmatNote = catmatConfidenceSummary(searchTerms);
+  const catmatInfo = catmatNote ? ` ${catmatNote}` : "";
+
   if (unitPrice && min && max) {
     return (
       `Orcamento nao divulgado pelo orgao. Com base em ${result.totalRecordsFound} compras publicas semelhantes, ` +
@@ -692,7 +714,8 @@ export function generatePriceIntelligenceSummary(
       `Para disputar com seguranca, recomenda-se simular proposta abaixo de ${formatBRL(unitPrice)}, ` +
       `desde que preserve margem. Confianca da estimativa: ${confidenceLabel}.` +
       sourceInfo + usageInfo +
-      supplierMention
+      supplierMention +
+      catmatInfo
     );
   }
 
@@ -701,7 +724,8 @@ export function generatePriceIntelligenceSummary(
     `o valor total provavel e ${formatBRL(totalPrice)}. ` +
     `Confianca da estimativa: ${confidenceLabel}.` +
     sourceInfo + usageInfo +
-    supplierMention
+    supplierMention +
+    catmatInfo
   );
 }
 

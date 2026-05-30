@@ -89,6 +89,7 @@ export function createRadarSearchCacheKey(
   selectedPage: number
 ) {
   return JSON.stringify({
+    version: "catalog-strict-v2",
     mode,
     page: selectedPage,
     pageSize: mode === "top50" ? 50 : RADAR_SEARCH_PAGE_SIZE,
@@ -521,7 +522,7 @@ function buildCandidateObjectDisplay(input: {
   }
 
   return {
-    displayTitle: truncateAtWord(title, 118),
+    displayTitle: truncateAtWord(title, 340),
     normalizedObjectCategory: classifyObjectCategory(title, input.categoryHint),
     isWeakObjectTitle: false,
     originalObject: cleaned

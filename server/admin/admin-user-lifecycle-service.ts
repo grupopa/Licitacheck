@@ -22,6 +22,7 @@ export type AdminManagedUserRow = {
   id: string;
   name: string;
   email: string;
+  phone: string | null;
   role: UserRole;
   createdAt: Date;
   emailVerifiedAt: Date | null;
@@ -57,6 +58,7 @@ export async function listManagedUsersForAdmin() {
       id: true,
       name: true,
       email: true,
+      phone: true,
       role: true,
       createdAt: true,
       emailVerifiedAt: true,
@@ -152,6 +154,7 @@ export async function listManagedUsersForAdmin() {
       id: user.id,
       name: user.name,
       email: user.email,
+      phone: user.phone ?? null,
       role: user.role,
       createdAt: user.createdAt,
       emailVerifiedAt: user.emailVerifiedAt,

@@ -139,7 +139,7 @@ function MonitoresTab() {
     <div>
       <div className="flex justify-between items-center mb-4">
         <h2 className="font-semibold text-lg">Monitores de Diario Oficial</h2>
-        <button onClick={() => setShowCreate(!showCreate)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700">
+        <button onClick={() => setShowCreate(!showCreate)} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-foreground rounded-lg text-sm hover:bg-blue-700">
           <Plus className="w-4 h-4" /> Novo Monitor
         </button>
       </div>
@@ -175,7 +175,7 @@ function MonitoresTab() {
             </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={handleCreate} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">Criar</button>
+            <button onClick={handleCreate} className="px-4 py-2 bg-blue-600 text-foreground rounded-lg text-sm">Criar</button>
             <button onClick={() => setShowCreate(false)} className="px-4 py-2 border rounded-lg text-sm">Cancelar</button>
           </div>
         </div>
@@ -541,7 +541,7 @@ function BuscaManualTab() {
           {saveMode && <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded">Salvando no banco</span>}
           {!saveMode && <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded">Pré-visualizar sem salvar</span>}
         </div>
-        <button onClick={handleSearch} disabled={loading || (!query && !terms)} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm disabled:opacity-50 flex items-center gap-2">
+        <button onClick={handleSearch} disabled={loading || (!query && !terms)} className="px-4 py-2 bg-blue-600 text-foreground rounded-lg text-sm disabled:opacity-50 flex items-center gap-2">
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
           {saveMode ? "Buscar e salvar no clipping" : "Pré-visualizar sem salvar"}
         </button>

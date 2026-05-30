@@ -85,7 +85,7 @@ export function hasNonEmptyString(value: unknown) {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-export function hasNonEmptyRecord(value: unknown) {
+export function hasNonEmptyRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
 }
 
@@ -135,23 +135,27 @@ export function extractRadarAnalysisDocumentBundle(payload: {
   professionalReport?: unknown;
   rawResponse?: unknown;
 }) {
-  if (hasNonEmptyRecord(payload.professionalReport) && hasNonEmptyRecord(payload.professionalReport.analysisDocumentBundle)) {
-    return payload.professionalReport.analysisDocumentBundle as Record<string, unknown>;
+  const professionalReport = payload.professionalReport;
+  if (hasNonEmptyRecord(professionalReport) && hasNonEmptyRecord(professionalReport.analysisDocumentBundle)) {
+    return professionalReport.analysisDocumentBundle;
   }
 
-  if (hasNonEmptyRecord(payload.rawResponse) && hasNonEmptyRecord(payload.rawResponse.analysisDocumentBundle)) {
-    return payload.rawResponse.analysisDocumentBundle as Record<string, unknown>;
+  const rawResponse = payload.rawResponse;
+  if (hasNonEmptyRecord(rawResponse) && hasNonEmptyRecord(rawResponse.analysisDocumentBundle)) {
+    return rawResponse.analysisDocumentBundle;
   }
 
-  const nestedResult = hasNonEmptyRecord(payload.rawResponse) ? payload.rawResponse.result : null;
+  const nestedResult = hasNonEmptyRecord(rawResponse) ? rawResponse.result : null;
   if (hasNonEmptyRecord(nestedResult) && hasNonEmptyRecord(nestedResult.analysisDocumentBundle)) {
-    return nestedResult.analysisDocumentBundle as Record<string, unknown>;
+    return nestedResult.analysisDocumentBundle;
   }
 
   return null;
 }
 
 export function hasCompleteRadarAiLabReport(payload: {
+  status?: unknown;
+  pipelineStatus?: unknown;
   pdfAvailable?: unknown;
   analysisRunId?: unknown;
   professionalReport?: unknown;
@@ -177,6 +181,8 @@ export function hasCompleteRadarAiLabReport(payload: {
 }
 
 export function resolveRadarAnalysisReportSource(payload: {
+  status?: unknown;
+  pipelineStatus?: unknown;
   reportSource?: unknown;
   reportReady?: unknown;
   hasGeneratedReport?: unknown;

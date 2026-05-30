@@ -287,26 +287,26 @@ function renderAnswer(text: string) {
     if (line === undefined) continue;
     if (line.startsWith("### ")) {
       elements.push(
-        <p key={key++} className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wider text-white/50 first:mt-0">
+        <p key={key++} className="mt-3 mb-1 text-xs font-semibold uppercase tracking-wider text-foreground/50 first:mt-0">
           {line.slice(4)}
         </p>
       );
     } else if (line.startsWith("- ")) {
       elements.push(
-        <p key={key++} className="flex gap-2 text-sm text-white/80">
+        <p key={key++} className="flex gap-2 text-sm text-foreground/80">
           <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
           <span>{line.slice(2)}</span>
         </p>
       );
     } else if (line.startsWith("_") && line.endsWith("_")) {
       elements.push(
-        <p key={key++} className="mt-2 text-xs text-white/40 italic">
+        <p key={key++} className="mt-2 text-xs text-foreground/40 italic">
           {line.slice(1, -1)}
         </p>
       );
     } else if (line.trim()) {
       elements.push(
-        <p key={key++} className="text-sm text-white/80">{line}</p>
+        <p key={key++} className="text-sm text-foreground/80">{line}</p>
       );
     }
   }
@@ -483,7 +483,7 @@ export function GlobalAiLabHost() {
         title="Abrir AI LAB"
         className={cn(
           "fixed bottom-6 right-6 z-[90] flex h-13 w-13 items-center justify-center rounded-2xl shadow-lg transition-all duration-200 print:hidden",
-          "bg-[#1D4ED8] text-white hover:bg-[#1E40AF] hover:shadow-[0_0_20px_rgba(29,78,216,0.5)]",
+          "bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF] hover:shadow-[0_0_20px_rgba(29,78,216,0.5)]",
           "ring-1 ring-white/10",
           isOpen && "opacity-0 pointer-events-none"
         )}
@@ -512,16 +512,16 @@ export function GlobalAiLabHost() {
         {/* Header */}
         <div className="flex shrink-0 items-center gap-3 border-b border-white/10 px-5 py-4">
           <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#1D4ED8]">
-            <Bot className="h-4 w-4 text-white" />
+            <Bot className="h-4 w-4 text-foreground" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-white">AI LAB</p>
-            <p className="truncate text-xs text-white/40">{contextLabel}</p>
+            <p className="text-sm font-semibold text-foreground">AI LAB</p>
+            <p className="truncate text-xs text-foreground/40">{contextLabel}</p>
           </div>
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-white/40 transition-colors hover:bg-white/10 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-foreground/40 transition-colors hover:bg-white/10 hover:text-foreground"
             title="Fechar"
           >
             <X className="h-4 w-4" />
@@ -531,7 +531,7 @@ export function GlobalAiLabHost() {
         {/* Opportunity pill */}
         {hasOpportunity && opportunity?.object && (
           <div className="shrink-0 border-b border-white/5 px-4 py-2">
-            <p className="line-clamp-2 text-xs text-white/50">{opportunity.object}</p>
+            <p className="line-clamp-2 text-xs text-foreground/50">{opportunity.object}</p>
           </div>
         )}
 
@@ -570,7 +570,7 @@ export function GlobalAiLabHost() {
                   onClick={() =>
                     void sendMessage(action.defaultMessage, action.id, action.analysisMode)
                   }
-                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/60 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-white/90"
+                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-foreground/60 transition-colors hover:border-white/20 hover:bg-white/10 hover:text-foreground/90"
                 >
                   {action.analysisMode === "deep" && (
                     <Zap className="h-3 w-3 text-blue-400" />
@@ -596,7 +596,7 @@ export function GlobalAiLabHost() {
                   : "Pergunte sobre licitações..."
               }
               rows={1}
-              className="flex-1 resize-none bg-transparent text-sm text-white placeholder:text-white/30 focus:outline-none"
+              className="flex-1 resize-none bg-transparent text-sm text-foreground placeholder:text-foreground/30 focus:outline-none"
               style={{ maxHeight: 120 }}
               disabled={isLoading}
             />
@@ -604,7 +604,7 @@ export function GlobalAiLabHost() {
               type="button"
               onClick={() => void sendMessage(inputValue)}
               disabled={isLoading || !inputValue.trim()}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-white transition-colors hover:bg-[#1E40AF] disabled:opacity-40"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1D4ED8] text-foreground transition-colors hover:bg-[#1E40AF] disabled:opacity-40"
               title="Enviar"
             >
               {isLoading ? (
@@ -614,7 +614,7 @@ export function GlobalAiLabHost() {
               )}
             </button>
           </div>
-          <p className="mt-2 text-center text-[10px] text-white/20">
+          <p className="mt-2 text-center text-[10px] text-foreground/20">
             AI LAB analisa com base nos documentos do edital.
           </p>
         </div>
@@ -624,7 +624,7 @@ export function GlobalAiLabHost() {
           <Link
             href={"/analyses" as Route}
             onClick={() => setIsOpen(false)}
-            className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-white/30 transition-colors hover:text-white/60"
+            className="flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs text-foreground/30 transition-colors hover:text-foreground/60"
           >
             Abrir workspace completo
             <ChevronRight className="h-3 w-3" />
@@ -657,12 +657,12 @@ function EmptyState({
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-xl border border-white/5 bg-white/[0.03] px-4 py-4">
-        <p className="text-xs font-medium text-white/40 uppercase tracking-wider mb-1">
+        <p className="text-xs font-medium text-foreground/40 uppercase tracking-wider mb-1">
           Contexto atual
         </p>
-        <p className="text-sm text-white/70">{contextLabel}</p>
+        <p className="text-sm text-foreground/70">{contextLabel}</p>
         {!hasOpportunity && noContextPages.has(pageType) && (
-          <p className="mt-2 text-xs text-white/30">
+          <p className="mt-2 text-xs text-foreground/30">
             Abra uma licitação para análise detalhada.
           </p>
         )}
@@ -675,7 +675,7 @@ function EmptyState({
       </div>
 
       <div>
-        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-white/30">
+        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-foreground/30">
           Ações rápidas
         </p>
         <div className="space-y-2">
@@ -684,15 +684,15 @@ function EmptyState({
               key={action.id}
               type="button"
               onClick={() => onQuickAction(action)}
-              className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 text-left text-sm text-white/70 transition-all hover:border-white/10 hover:bg-white/[0.07] hover:text-white/90"
+              className="flex w-full items-center gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3 text-left text-sm text-foreground/70 transition-all hover:border-white/10 hover:bg-white/[0.07] hover:text-foreground/90"
             >
               {action.analysisMode === "deep" ? (
                 <Zap className="h-3.5 w-3.5 shrink-0 text-blue-400" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-white/30" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0 text-foreground/30" />
               )}
               <span>{action.label}</span>
-              <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-white/20" />
+              <ChevronRight className="ml-auto h-3.5 w-3.5 shrink-0 text-foreground/20" />
             </button>
           ))}
         </div>
@@ -706,7 +706,7 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
     return (
       <div className="flex justify-end">
         <div className="max-w-[85%] rounded-2xl rounded-br-md bg-[#1D4ED8] px-4 py-3">
-          <p className="text-sm text-white">{message.content}</p>
+          <p className="text-sm text-foreground">{message.content}</p>
         </div>
       </div>
     );
@@ -729,13 +729,13 @@ function MessageBubble({ message }: { message: ConversationMessage }) {
           </div>
         ) : null}
         {message.limitations && message.limitations.length > 0 && (
-          <p className="mt-3 text-xs text-white/30 italic border-t border-white/5 pt-2">
+          <p className="mt-3 text-xs text-foreground/30 italic border-t border-white/5 pt-2">
             {message.limitations[0]}
           </p>
         )}
       </div>
       {message.confidence === "low" && (
-        <p className="text-[10px] text-white/25 px-1">
+        <p className="text-[10px] text-foreground/25 px-1">
           Resposta baseada em contexto limitado. Para análise completa, processe o edital.
         </p>
       )}
@@ -747,7 +747,7 @@ function TypingIndicator() {
   return (
     <div className="flex items-center gap-3 rounded-2xl rounded-bl-md border border-white/5 bg-white/[0.04] px-4 py-4">
       <Loader2 className="h-4 w-4 animate-spin text-blue-400" />
-      <p className="text-sm text-white/50">AI LAB analisando...</p>
+      <p className="text-sm text-foreground/50">AI LAB analisando...</p>
     </div>
   );
 }

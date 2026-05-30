@@ -13,7 +13,8 @@ import {
 } from "@/src/lib/bidding/resolve-public-bidding-identity";
 import {
   analyzeProcurementObject,
-  buildOpportunitySectionAnalyses
+  buildOpportunitySectionAnalyses,
+  enrichToTenSections
 } from "@/server/services/opportunity/opportunity-document-intelligence";
 import type { AnalysisDetail } from "@/types/domain";
 import type { ParsedDocument, ParsedFieldKey } from "@/server/services/parser/types";
@@ -637,7 +638,7 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             itemHighlights,
             pricingHighlights,
             objectDiagnostics: objectDiagnostics ?? undefined,
-            sectionAnalyses,
+            sectionAnalyses: sectionAnalyses.length > 0 ? enrichToTenSections(sectionAnalyses) : [],
             clarificationTitles,
             impugnationTitles,
             strategyActions: [

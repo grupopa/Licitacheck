@@ -1,0 +1,554 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import type { Route } from "next";
+import FullCalendar from "@fullcalendar/react";
+import dayGridPlugin from "@fullcalendar/daygrid";
+import timeGridPlugin from "@fullcalendar/timegrid";
+import interactionPlugin from "@fullcalendar/interaction";
+import type { EventClickArg } from "@fullcalendar/core";
+import ptBrLocale from "@fullcalendar/core/locales/pt-br";
+import {
+  AlertTriangle,
+  Calendar,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  FileSearch,
+  Plus,
+  X,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { formatCurrencyBRL } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import {
+  normalizeOpportunityPipelineStage,
+  type OpportunityPipelineStage,
+} from "@/lib/opportunity-pipeline";
+import {
+  type OpportunityPipelineBoardItem,
+  type OpportunityPipelineCardState,
+} from "@/components/opportunities/opportunity-pipeline-board";
+
+// ─── Types ────────────────────────────────────────────────────────────────────
+
+type AgendaStatus =
+  | "PLANNED"
+  | "IN_PROGRESS"
+  | "ANALYZING"
+  | "PROPOSAL"
+  | "WAITING_SESSION"
+  | "DONE"
+  | "DISMISSED"
+  | "POSTPONED"
+  | "SUSPENDED";
+
+type AgendaItem = {
+  id: string;
+  opportunityId: string;
+  status: AgendaStatus;
+  eventDate: string;
+  title: string;
+  agency: string | null;
+  modality: string | null;
+  location: string | null;
+  estimatedValue: number | null;
+  radarUrl: string | null;
+  officialUrl: string | null;
+};
+
+type PipelineItem = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
+  stage: OpportunityPipelineStage;
+};
+
+type DecisionStageId = "EM_ANALISE" | "DECIDIR" | "PARTICIPANDO" | "FINALIZADAS";
+
+type Props = {
+  pipelineItems: OpportunityPipelineBoardItem[];
+};
+
+const STATUS_COLORS: Record<string, string> = {
+  PLANNED: "#6366F1",
+  IN_PROGRESS: "#3B82F6",
+  ANALYZING: "#F59E0B",
+  PROPOSAL: "#8B5CF6",
+  WAITING_SESSION: "#EF4444",
+  DONE: "#10B981",
+  DISMISSED: "#6B7280",
+  POSTPONED: "#F97316",
+  SUSPENDED: "#DC2626",
+};
+
+const DECISION_STAGE_LABELS: Record<DecisionStageId, string> = {
+  EM_ANALISE: "Em análise",
+  DECIDIR: "Decidir",
+  PARTICIPANDO: "Participando",
+  FINALIZADAS: "Finalizadas",
+};
+
+const DECISION_STAGE_ACCENT: Record<DecisionStageId, string> = {
+  EM_ANALISE: "border-l-amber-400",
+  DECIDIR: "border-l-blue-400",
+  PARTICIPANDO: "border-l-emerald-400",
+  FINALIZADAS: "border-l-slate-500",
+};
+
+const DECISION_STAGE_BADGE: Record<DecisionStageId, string> = {
+  EM_ANALISE: "bg-amber-400/10 text-amber-300",
+  DECIDIR: "bg-blue-100 text-blue-900 dark:bg-blue-400/10 dark:text-blue-300",
+  PARTICIPANDO: "bg-emerald-400/10 text-emerald-300",
+  FINALIZADAS: "bg-slate-400/10 text-muted-foreground",
+};
+
+const INSIGHT_ICONS: Record<string, string> = {
+  "Compromissos hoje": "●",
+  "Esta semana": "○",
+  "Pendentes": "◇",
+  "Atrasados": "◆",
+};
+
+function resolveDecisionStage(item: PipelineItem): DecisionStageId {
+  if (item.stage === "GANHA") return "FINALIZADAS";
+  if (item.stage === "ACOMPANHAMENTO") return "PARTICIPANDO";
+  if (item.stage === "APROVADA" || item.opportunityAssessment?.executiveStatus === "PRIORIZAR") return "DECIDIR";
+  return "EM_ANALISE";
+}
+
+function mapInitialPipelineItems(initialItems: OpportunityPipelineBoardItem[]): PipelineItem[] {
+  return initialItems.map((item) => ({
+    ...item,
+    stage: normalizeOpportunityPipelineStage(item.opportunityPipelineStage),
+  }));
+}
+
+function toCalendarEvents(items: AgendaItem[]) {
+  return items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    start: item.eventDate,
+    extendedProps: item,
+    backgroundColor: STATUS_COLORS[item.status] ?? "#6366F1",
+    borderColor: "transparent",
+    textColor: "#FFFFFF",
+    classNames: ["cop-event"],
+  }));
+}
+
+function formatRelativeDate(dateStr: string): string {
+  const diff = Date.now() - new Date(dateStr).getTime();
+  const hours = Math.floor(diff / 3600000);
+  if (hours < 0) {
+    const abs = Math.abs(hours);
+    if (abs < 24) return `em ${abs}h`;
+    return `em ${Math.floor(abs / 24)}d`;
+  }
+  if (hours < 1) return "agora";
+  if (hours < 24) return `${hours}h atrás`;
+  return `${Math.floor(hours / 24)}d atrás`;
+}
+
+// ─── Component ────────────────────────────────────────────────────────────────
+
+export function CentroOperacional({ pipelineItems }: Props) {
+  const calendarRef = useRef<FullCalendar>(null);
+  const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
+  const [pipeline] = useState<PipelineItem[]>(() => mapInitialPipelineItems(pipelineItems));
+  const [agendaLoading, setAgendaLoading] = useState(true);
+  const [selectedEvent, setSelectedEvent] = useState<AgendaItem | null>(null);
+  const [activeTab, setActiveTab] = useState<"agenda" | "pipeline" | "prazos">("agenda");
+
+  const loadAgenda = useCallback(async () => {
+    setAgendaLoading(true);
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
+    const end = new Date(now.getFullYear(), now.getMonth() + 2, 1).toISOString();
+    const params = new URLSearchParams({ start, end });
+    const response = await fetch(`/api/agenda?${params.toString()}`, {
+      credentials: "include",
+      cache: "no-store",
+    });
+    const payload = (await response.json().catch(() => null)) as { items?: AgendaItem[]; error?: string } | null;
+    if (response.ok && payload?.items) setAgendaItems(payload.items);
+    setAgendaLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadAgenda();
+  }, [loadAgenda]);
+
+  const events = useMemo(() => toCalendarEvents(agendaItems), [agendaItems]);
+
+  const pipelineColumns = useMemo(() => {
+    const columns = Object.fromEntries(
+      (["EM_ANALISE", "DECIDIR", "PARTICIPANDO", "FINALIZADAS"] as DecisionStageId[]).map((id) => [id, [] as PipelineItem[]])
+    ) as Record<DecisionStageId, PipelineItem[]>;
+    for (const item of pipeline) {
+      columns[resolveDecisionStage(item)].push(item);
+    }
+    return columns;
+  }, [pipeline]);
+
+  const criticalDeadlines = useMemo(() => {
+    return [...agendaItems]
+      .filter((item) => item.eventDate)
+      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime())
+      .slice(0, 5);
+  }, [agendaItems]);
+
+  const insights = useMemo(() => {
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const todayEnd = new Date(todayStart.getTime() + 86400000);
+    const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
+
+    const hoje = agendaItems.filter((i) => {
+      const d = new Date(i.eventDate);
+      return d >= todayStart && d < todayEnd;
+    }).length;
+
+    const estaSemana = agendaItems.filter((i) => {
+      const d = new Date(i.eventDate);
+      return d >= todayStart && d < weekEnd;
+    }).length;
+
+    const atrasados = agendaItems.filter((i) => {
+      const d = new Date(i.eventDate);
+      return d < todayStart && i.status !== "DONE" && i.status !== "DISMISSED";
+    }).length;
+
+    const pendentes = pipeline.filter(
+      (i) => resolveDecisionStage(i) === "EM_ANALISE" || resolveDecisionStage(i) === "DECIDIR"
+    ).length;
+
+    return { hoje, estaSemana, atrasados, pendentes };
+  }, [agendaItems, pipeline]);
+
+  function handleEventClick(info: EventClickArg) {
+    setSelectedEvent(info.event.extendedProps as AgendaItem);
+  }
+
+  function handleExportIcs() {
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LicitaCheck//Centro//PT-BR",
+      "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    ];
+    for (const item of agendaItems) {
+      const start = new Date(item.eventDate);
+      const end = new Date(start.getTime() + 3600000);
+      const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+      lines.push(
+        "BEGIN:VEVENT", `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
+        `SUMMARY:${item.title}`, `UID:${item.id}`, "END:VEVENT"
+      );
+    }
+    lines.push("END:VCALENDAR");
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "licitacheck-agenda.ics"; a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ─── Render ─────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="flex min-h-0 flex-col gap-5 px-4 pb-6 pt-4 sm:px-6" style={{ maxWidth: "100%", overflowX: "hidden" }}>
+      {/* ── Header ── */}
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Centro Operacional</h1>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+            Agenda, prazos e licitações em um só lugar
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleExportIcs}
+            className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground backdrop-blur-sm transition-all hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-foreground active:scale-[0.98]"
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            Exportar .ics
+          </button>
+          <Link
+            href={"/radar" as Route}
+            className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500 active:scale-[0.98]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Adicionar prazo
+          </Link>
+        </div>
+      </header>
+
+      {/* ── Quick insights ── */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([
+          { label: "Hoje", value: insights.hoje, accent: "via-blue-400", text: "text-blue-700 dark:text-blue-200" },
+          { label: "Esta semana", value: insights.estaSemana, accent: "via-emerald-400", text: "text-emerald-200" },
+          { label: "Pendentes", value: insights.pendentes, accent: "via-amber-400", text: "text-amber-200" },
+          { label: "Atrasados", value: insights.atrasados, accent: "via-rose-400", text: insights.atrasados > 0 ? "text-rose-200" : "text-muted-foreground" },
+        ] as const).map(({ label, value, accent, text }) => (
+          <div
+            key={label}
+            className={cn(
+              "relative overflow-hidden rounded-xl border border-white/[0.06] bg-gradient-to-b from-white/[0.05] to-white/[0.02] px-4 py-3.5 backdrop-blur-sm",
+              "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent",
+              `before:${accent} before:to-transparent`
+            )}
+          >
+            <p className="text-[11px] font-medium tracking-wide text-muted-foreground">{label}</p>
+            <p className={cn("mt-1 text-2xl font-bold tracking-tight", text)}>{value}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* ── Mobile tabs ── */}
+      <div className="flex gap-1 rounded-xl border border-white/[0.06] bg-white/[0.03] p-1 backdrop-blur-sm lg:hidden">
+        {(["agenda", "pipeline", "prazos"] as const).map((tab) => (
+          <button
+            key={tab}
+            type="button"
+            onClick={() => setActiveTab(tab)}
+            className={cn(
+              "flex-1 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
+              activeTab === tab
+                ? "bg-white/10 text-foreground shadow-sm shadow-black/20"
+                : "text-muted-foreground hover:bg-white/[0.04] hover:text-muted-foreground"
+            )}
+          >
+            {tab === "agenda" ? "Agenda" : tab === "pipeline" ? "Licitações" : "Prazos"}
+          </button>
+        ))}
+      </div>
+
+      {/* ── Main grid ── */}
+      <div
+        className={cn(
+          "grid flex-1 gap-4 overflow-hidden lg:grid-cols-[58fr_42fr]",
+          "max-w-full [&>*]:min-w-0 [&>*]:overflow-hidden"
+        )}
+        style={{ minHeight: "min(520px, calc(100vh - 340px))" }}
+      >
+        {/* Left: Agenda */}
+        <div
+          className={cn(
+            "flex flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-xl shadow-black/20 backdrop-blur-sm",
+            activeTab !== "agenda" && "hidden lg:flex"
+          )}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3">
+            <span className="text-sm font-semibold text-foreground">Agenda</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => calendarRef.current?.getApi().today()}
+                className="rounded-lg px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-white/[0.06] hover:text-foreground"
+              >
+                Hoje
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-hidden cop-calendar">
+            {agendaLoading ? (
+              <div className="flex items-center justify-center py-20 text-xs text-muted-foreground">Carregando agenda...</div>
+            ) : (
+              <FullCalendar
+                ref={calendarRef}
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                initialView="dayGridMonth"
+                locale={ptBrLocale}
+                headerToolbar={{
+                  left: "prev,next",
+                  center: "title",
+                  right: "dayGridMonth,timeGridWeek,listWeek",
+                }}
+                buttonText={{ month: "Mês", week: "Semana", list: "Lista" }}
+                height="100%"
+                events={events}
+                eventClick={handleEventClick}
+                dayMaxEvents={2}
+                weekends={true}
+                eventTimeFormat={{ hour: "2-digit", minute: "2-digit", meridiem: false, hour12: false }}
+                eventDisplay="block"
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Right: Pipeline compact */}
+        <div className={cn("flex flex-col gap-3 overflow-y-auto", activeTab !== "pipeline" && "hidden lg:flex")}>
+          {(["EM_ANALISE", "DECIDIR", "PARTICIPANDO", "FINALIZADAS"] as DecisionStageId[]).map((stage) => {
+            const items = pipelineColumns[stage].slice(0, 3);
+            const total = pipelineColumns[stage].length;
+            return (
+              <div
+                key={stage}
+                className={cn(
+                  "overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-lg shadow-black/20 backdrop-blur-sm",
+                  DECISION_STAGE_ACCENT[stage],
+                  "border-l-2"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className={cn("rounded-md px-2 py-0.5 text-[10px] font-semibold", DECISION_STAGE_BADGE[stage])}>
+                      {DECISION_STAGE_LABELS[stage]}
+                    </span>
+                    <span className="text-[11px] font-medium text-muted-foreground">{total}</span>
+                  </div>
+                  <Link
+                    href={"/opportunities" as Route}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    ver todos <ChevronRight className="h-3 w-3" />
+                  </Link>
+                </div>
+                <div className="px-3 py-2.5">
+                  {items.length === 0 ? (
+                    <p className="py-4 text-center text-[11px] text-muted-foreground">Nenhuma licitação neste estágio</p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {items.map((item) => {
+                        const value = item.opportunityAssessment?.estimatedTotalValueCents ?? null;
+                        return (
+                          <Link
+                            key={item.id}
+                            href={`/opportunities/${item.id}` as Route}
+                            className="group flex items-center justify-between gap-3 rounded-xl border border-white/[0.04] bg-white/[0.02] px-3.5 py-3 transition-all hover:border-white/[0.08] hover:bg-white/[0.04]"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-[13px] font-medium leading-snug text-foreground">
+                                {item.caseName}
+                              </p>
+                              <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                                {value ? <span className="font-medium text-muted-foreground">{formatCurrencyBRL(value)}</span> : <span>—</span>}
+                                <span className="text-muted-foreground">·</span>
+                                <span>{item.displaySessionDate}</span>
+                              </p>
+                            </div>
+                            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-muted-foreground" />
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ── Critical deadlines ── */}
+      <div className={cn(activeTab !== "prazos" && "hidden lg:block")}>
+        <div className="overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-[#0A1628] to-[#0B1220] shadow-lg shadow-black/20 backdrop-blur-sm">
+          <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-5 w-5 items-center justify-center rounded-md bg-amber-400/10 text-amber-400">
+                <AlertTriangle className="h-3 w-3" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">Próximos prazos</span>
+            </div>
+            <span className="text-[11px] font-medium text-muted-foreground">{criticalDeadlines.length} itens</span>
+          </div>
+          <div className="px-4 py-3">
+            {criticalDeadlines.length === 0 ? (
+              <p className="py-6 text-center text-xs text-muted-foreground">Nenhum prazo crítico no momento</p>
+            ) : (
+              <div className="space-y-1.5">
+                {criticalDeadlines.map((item) => {
+                  const deadlineDate = new Date(item.eventDate);
+                  const isUrgent = deadlineDate.getTime() - Date.now() < 3 * 86400000;
+                  return (
+                    <div
+                      key={item.id}
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                        isUrgent
+                          ? "border-rose-400/10 bg-rose-500/[0.04]"
+                          : "border-white/[0.04] bg-white/[0.02]"
+                      )}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-medium text-foreground">{item.title}</p>
+                        <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <Clock className={cn("h-3 w-3", isUrgent && "text-rose-400")} />
+                          <span className={cn(isUrgent && "font-medium text-rose-300")}>
+                            {deadlineDate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                          </span>
+                          <span className="text-muted-foreground">·</span>
+                          <span className={cn(isUrgent && "text-rose-400")}>{formatRelativeDate(item.eventDate)}</span>
+                        </p>
+                      </div>
+                      <a
+                        href={`/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}
+                        className={cn(
+                          "shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                          isUrgent
+                            ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                            : "bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+                        )}
+                      >
+                        Abrir
+                      </a>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ── Event detail modal ── */}
+      {selectedEvent ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedEvent(null)} />
+          <div className="relative mx-4 mb-4 w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-[#111827] to-[#0F172A] shadow-2xl sm:mb-0">
+            <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
+              <h2 className="text-base font-bold leading-snug text-foreground line-clamp-2">{selectedEvent.title}</h2>
+              <button
+                type="button"
+                onClick={() => setSelectedEvent(null)}
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-white/[0.08] hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="px-5 py-4">
+              {selectedEvent.agency && <p className="text-sm text-muted-foreground">{selectedEvent.agency}</p>}
+              {selectedEvent.estimatedValue ? (
+                <p className="mt-1.5 text-lg font-bold text-emerald-300">{formatCurrencyBRL(selectedEvent.estimatedValue)}</p>
+              ) : null}
+              <p className="mt-1.5 text-xs text-muted-foreground">
+                {new Date(selectedEvent.eventDate).toLocaleDateString("pt-BR", {
+                  weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo",
+                })}
+              </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                {selectedEvent.radarUrl ? (
+                  <a
+                    href={selectedEvent.radarUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-white/[0.08]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Abrir
+                  </a>
+                ) : null}
+                <Link
+                  href={`/opportunities/new` as Route}
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500"
+                >
+                  <FileSearch className="h-3.5 w-3.5" /> Analisar
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

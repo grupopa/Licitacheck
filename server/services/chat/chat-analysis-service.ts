@@ -88,9 +88,9 @@ function buildChatProviders(preferredProvider: "openai" | "deepseek" | "groq"): 
     groq: chatGroqProvider
   };
   const preferredFirst = [
+    chatDeepSeekProvider,
     byName[preferredProvider],
     chatOpenAiProvider,
-    chatDeepSeekProvider,
     chatGroqProvider
   ];
 
@@ -1245,7 +1245,7 @@ export async function runProcurementChatAnalysis(input: {
   });
   const activeAiProvider = await getRuntimeAiProvider();
   const chatProviders = buildChatProviders(
-    activeAiProvider === "deepseek" || activeAiProvider === "groq" ? activeAiProvider : "openai"
+    activeAiProvider === "deepseek" || activeAiProvider === "groq" ? activeAiProvider : "deepseek"
   );
   if (chatProviders.length === 0) {
     recordAiOrchestrationEvent({

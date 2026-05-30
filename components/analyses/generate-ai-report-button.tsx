@@ -116,9 +116,12 @@ export function GenerateAiReportButton({
           setNotice(payload.warning);
           if (showProgressModal) {
             setActiveStep(reportGenerationSteps.length - 1);
-            setModalStatus("error");
+            setModalStatus("success");
           }
           router.refresh();
+          window.setTimeout(() => {
+            setShowModal(false);
+          }, 1800);
           return;
         }
 
@@ -174,7 +177,11 @@ export function GenerateAiReportButton({
           status={modalStatus}
           progressPercent={Math.round(((activeStep + 1) / reportGenerationSteps.length) * 100)}
           errorMessage={modalErrorMessage}
-          successMessage="Análise concluída. Abrindo a tela..."
+          successMessage={
+            isDegraded
+              ? "Relatório de contingência gerado com os dados disponíveis."
+              : "Análise concluída. Abrindo a tela..."
+          }
           onClose={() => setShowModal(false)}
           zIndexClassName="z-[90]"
         />
@@ -191,7 +198,13 @@ export function GenerateAiReportButton({
       </Button>
       {error && !isDegraded ? <p className={cn("text-xs text-destructive", errorClassName)}>{error}</p> : null}
       {notice ? (
-        <p className={cn("text-sm text-amber-700 rounded border border-amber-200 bg-amber-50 px-3 py-2", errorClassName)}>
+        <p
+          className={cn(
+            "rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900 shadow-sm",
+            "dark:border-amber-500/35 dark:bg-amber-500/10 dark:text-amber-100",
+            errorClassName
+          )}
+        >
           {notice}
         </p>
       ) : null}

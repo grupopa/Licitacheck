@@ -196,7 +196,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
 
       <div className="space-y-3">
         {filteredRows.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-[#CBD5E1] bg-background px-4 py-4 text-sm text-muted-foreground">
             Nenhum robô encontrado.
           </p>
         ) : (
@@ -206,7 +206,7 @@ export function AdminBiddingBotsManager({ initialRows }: { initialRows: BidBotRo
               <article key={row.id} className="subtle-card bg-card p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{row.analysis.caseName}</p>
+                    <p className="text-sm font-semibold text-card-foreground">{row.analysis.caseName}</p>
                     <p className="text-xs text-muted-foreground">
                       {row.analysis.agency} · Edital {row.analysis.editalNumber}
                     </p>

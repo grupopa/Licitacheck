@@ -1,14 +1,10 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { embeddingToSql, generateEmbedding } from "./embedding-service";
 
 const pipelineLogger = logger.child({ scope: "radar-embedding-pipeline" });
 
-/**
- * Generates and persists embeddings for a batch of radar opportunities.
- * Runs asynchronously — does not block the upsert flow.
- * Safe to call fire-and-forget: never throws.
- */
 export async function generateRadarEmbeddingsBatch(
   items: Array<{
     numeroControlePncp: string;
@@ -51,10 +47,8 @@ export async function generateRadarEmbeddingsBatch(
 
       const vectorLiteral = embeddingToSql(embedding);
 
-      await prisma.$executeRawUnsafe(
-        `UPDATE "RadarOpportunityIndex" SET "embedding" = $1::vector WHERE "numeroControlePncp" = $2`,
-        vectorLiteral,
-        item.numeroControlePncp
+      await prisma.$executeRaw(
+        Prisma.sql`UPDATE "RadarOpportunityIndex" SET "embedding" = ${vectorLiteral}::vector WHERE "numeroControlePncp" = ${item.numeroControlePncp}`
       );
 
       success++;
@@ -73,11 +67,6 @@ export async function generateRadarEmbeddingsBatch(
   });
 }
 
-/**
- * Semantic similarity search over RadarOpportunityIndex.
- * Returns matching control numbers ordered by cosine similarity.
- * Returns empty array when pgvector is unavailable or embedding fails.
- */
 export async function semanticSearchRadarOpportunities(input: {
   query: string;
   uf?: string | null;
@@ -94,24 +83,26 @@ export async function semanticSearchRadarOpportunities(input: {
   const vectorLiteral = embeddingToSql(embedding);
 
   try {
-    const params: unknown[] = [vectorLiteral, limit];
+    const conditions: Prisma.Sql[] = [
+      Prisma.sql`"embedding" IS NOT NULL`
+    ];
 
-    const ufFilter = input.uf
-      ? `AND "uf" = $${params.push(input.uf)}`
-      : "";
-    const modalityFilter = input.modalidadeNormalized
-      ? `AND "modalidadeNormalized" ILIKE $${params.push(`%${input.modalidadeNormalized}%`)}`
-      : "";
+    if (input.uf) {
+      conditions.push(Prisma.sql`"uf" = ${input.uf}`);
+    }
 
-    const rows = await prisma.$queryRawUnsafe<Array<{ numeroControlePncp: string }>>(
-      `SELECT "numeroControlePncp"
+    if (input.modalidadeNormalized) {
+      conditions.push(Prisma.sql`"modalidadeNormalized" ILIKE ${`%${input.modalidadeNormalized}%`}`);
+    }
+
+    const whereClause = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
+
+    const rows = await prisma.$queryRaw<Array<{ numeroControlePncp: string }>>(
+      Prisma.sql`SELECT "numeroControlePncp"
        FROM "RadarOpportunityIndex"
-       WHERE "embedding" IS NOT NULL
-         ${ufFilter}
-         ${modalityFilter}
-       ORDER BY "embedding" <=> $1::vector
-       LIMIT $2`,
-      ...params
+       ${whereClause}
+       ORDER BY "embedding" <=> ${vectorLiteral}::vector
+       LIMIT ${limit}`
     );
 
     return rows.map((row) => row.numeroControlePncp);

@@ -29,9 +29,9 @@ const highlights = [
 
 export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps) {
   return (
-    <main className="min-h-screen bg-[linear-gradient(135deg,#f8fafc_0%,#eef6ff_48%,#f7fbef_100%)] px-4 py-6 text-slate-950 sm:px-6 lg:px-8">
+    <main className="min-h-screen bg-[linear-gradient(135deg,#f8fafc_0%,#eef6ff_48%,#f7fbef_100%)] px-4 py-6 text-foreground sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-48px)] w-full max-w-6xl flex-col">
-        <Link href="/" className="inline-flex w-fit items-center gap-3 text-slate-950">
+        <Link href="/" className="inline-flex w-fit items-center gap-3 text-foreground">
           <LicitacheckLogo
             markClassName="h-11 w-11"
             wordmarkClassName="text-lg"
@@ -44,10 +44,10 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
               <p className="text-sm font-semibold uppercase tracking-[0.16em] text-primary">
                 Plataforma B2G
               </p>
-              <h1 className="max-w-xl text-4xl font-semibold tracking-tight text-slate-950">
+              <h1 className="max-w-xl text-4xl font-semibold tracking-tight text-foreground">
                 {title}
               </h1>
-              <p className="max-w-xl text-base leading-7 text-slate-600">{subtitle}</p>
+              <p className="max-w-xl text-base leading-7 text-muted-foreground">{subtitle}</p>
             </div>
 
             <div className="grid max-w-xl gap-3">
@@ -63,10 +63,10 @@ export function AuthPageShell({ children, title, subtitle }: AuthPageShellProps)
                       <Icon className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span>
-                      <span className="block text-sm font-semibold text-slate-950">
+                      <span className="block text-sm font-semibold text-foreground">
                         {item.label}
                       </span>
-                      <span className="mt-1 block text-sm leading-6 text-slate-600">
+                      <span className="mt-1 block text-sm leading-6 text-muted-foreground">
                         {item.text}
                       </span>
                     </span>

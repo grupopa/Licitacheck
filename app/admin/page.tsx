@@ -71,7 +71,7 @@ export default async function AdminPage() {
                       ? "rounded-xl border border-rose-300/70 bg-rose-50 px-3 py-3"
                       : alert.severity === "warning"
                         ? "rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-3"
-                        : "rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-3"
+                        : "rounded-xl border border-[#CBD5E1] bg-background px-3 py-3"
                   }
                 >
                   <p className="text-sm font-semibold text-foreground">{alert.title}</p>

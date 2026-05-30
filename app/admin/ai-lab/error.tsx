@@ -20,7 +20,7 @@ export default function AdminAiLabError({
     <section className="admin-page">
       <div className="admin-header-panel">
         <p className="panel-label">Inteligência Artificial</p>
-        <h1 className="mt-2 text-2xl font-semibold text-slate-950">AI Lab</h1>
+        <h1 className="mt-2 text-2xl font-semibold text-foreground">AI Lab</h1>
       </div>
       <div className="mx-auto max-w-3xl">
         <div className="flex flex-col items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
