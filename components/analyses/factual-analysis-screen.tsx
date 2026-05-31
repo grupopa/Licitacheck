@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -1889,9 +1889,14 @@ function FactualQualityGatePanel({
   blockedReasons: string[];
   sections: FactualGateSectionItem[];
 }) {
+  const [onlyBlocked, setOnlyBlocked] = useState(false);
   const blockedSections = sections.filter((item) => item.status === "BLOQUEIO");
   const attentionSections = sections.filter((item) => item.status === "ATENCAO");
   const passedSections = sections.filter((item) => item.status === "PASSOU");
+  const visibleSections = useMemo(
+    () => (onlyBlocked ? blockedSections : sections),
+    [onlyBlocked, blockedSections, sections]
+  );
   const isBlocked = reportStatus === "DRAFT";
 
   const statusBadgeClass = isBlocked
@@ -1956,7 +1961,38 @@ function FactualQualityGatePanel({
 
       {sections.length > 0 ? (
         <div className="mt-4 space-y-3">
-          {sections.map((section) => (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setOnlyBlocked(false)}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                !onlyBlocked
+                  ? "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300"
+                  : "border-slate-300 bg-white text-muted-foreground dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground"
+              }`}
+            >
+              Todas as seções
+            </button>
+            <button
+              type="button"
+              onClick={() => setOnlyBlocked(true)}
+              className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                onlyBlocked
+                  ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
+                  : "border-slate-300 bg-white text-muted-foreground dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground"
+              }`}
+            >
+              Mostrar só bloqueios
+            </button>
+          </div>
+
+          {visibleSections.length === 0 ? (
+            <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+              Nenhuma seção está bloqueada neste relatório.
+            </div>
+          ) : null}
+
+          {visibleSections.map((section) => (
             <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{section.section}</h4>
