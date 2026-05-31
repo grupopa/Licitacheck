@@ -4612,7 +4612,16 @@ export async function refreshReport(
         aiInsight
       }
     : snapshot;
-  const reportSummary = aiInsight?.executiveSummary ?? snapshot.summary;
+  const snapshotQualityGate =
+    snapshot.reportKind === "OPPORTUNITY_SCOUT" ? snapshot.opportunity?.reportQuality : null;
+  const reportStatus = snapshotQualityGate?.publishReady === false ? "DRAFT" : "READY";
+  const qualityPrefix =
+    reportStatus === "DRAFT"
+      ? `PUBLICAÇÃO BLOQUEADA PELO GATE DE QUALIDADE: ${(snapshotQualityGate?.blockedReasons ?? []).join(" ")}`
+      : null;
+  const reportSummary = [qualityPrefix, aiInsight?.executiveSummary ?? snapshot.summary]
+    .filter(Boolean)
+    .join(" ");
 
   const report = await prisma.generatedReport.upsert({
     where: {
@@ -4624,14 +4633,14 @@ export async function refreshReport(
     create: {
       analysisId,
       title: reportTitle,
-      status: "READY",
+      status: reportStatus,
       summary: reportSummary,
       contentSnapshot: toPrismaJsonValue(contentSnapshot),
       generatedAt: new Date(),
       storagePath: reportPath
     },
     update: {
-      status: "READY",
+      status: reportStatus,
       summary: reportSummary,
       contentSnapshot: toPrismaJsonValue(contentSnapshot),
       generatedAt: new Date(),
@@ -4670,6 +4679,9 @@ export async function refreshReport(
   analysisLogger.info("Report snapshot persisted.", {
     analysisId,
     mode: aiMode,
+    reportStatus,
+    qualityGateReady: snapshotQualityGate?.publishReady ?? null,
+    qualityGateBlockedReasons: snapshotQualityGate?.blockedReasons.length ?? 0,
     source: input?.aiLabResponseSource ?? "refresh-report",
     analysisRunId: aiInsight?.aiLabAnalysisRunId ?? null,
     pdfAvailable: aiInsight?.aiLabPdfAvailable ?? false,

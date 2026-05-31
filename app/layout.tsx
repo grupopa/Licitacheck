@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { headers } from "next/headers";
 
 import "@/app/globals.css";
+import "@/app/enterprise-design-system.css";
 import { AppShell } from "@/components/layout/app-shell";
 import { ServiceWorkerRegister } from "@/components/layout/service-worker-register";
 import { PostHogProvider } from "@/components/providers/posthog-provider";
@@ -15,6 +16,13 @@ const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
+  display: "swap",
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-display",
   display: "swap",
 });
 
@@ -100,7 +108,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className={inter.variable} suppressHydrationWarning>
+      <body className={`${inter.variable} ${plusJakartaSans.variable} bg-background text-foreground antialiased`} suppressHydrationWarning>
         <PostHogProvider nonce={nonce}>
           <AppShell>{children}</AppShell>
           <ServiceWorkerRegister />

@@ -323,6 +323,253 @@ function parsedDisplay(parsedDocument: ParsedDocument | null, key: ParsedFieldKe
   return field?.status === "extracted" && field.displayValue ? field.displayValue : null;
 }
 
+type EvidenceStatus = "coerente" | "divergente" | "pendente";
+type EvidenceConfidence = "ALTA" | "MEDIA" | "BAIXA";
+
+type CriticalFieldEvidence = {
+  key: string;
+  label: string;
+  editalValue: string;
+  pncpValue: string;
+  status: EvidenceStatus;
+  confidence: EvidenceConfidence;
+  sourcePage: number | null;
+  sourceTextSnippet: string | null;
+  rationale: string;
+};
+
+type ReportQualityGate = {
+  publishReady: boolean;
+  blockedReasons: string[];
+  criticalDivergences: number;
+  missingCriticalFields: number;
+  computedAt: string;
+};
+
+function normalizeCompareValue(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function isUnavailableValue(value: string | null | undefined) {
+  if (!value) return true;
+  const normalized = normalizeCompareValue(value);
+  return normalized === "" || normalized === "nao encontrado" || normalized === "ambiguo";
+}
+
+function parseCurrencyTextToCents(value: string | null | undefined) {
+  if (!value) return null;
+
+  const normalized = value.replace(/\s+/g, " ").trim();
+  const match = normalized.match(/\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:,\d{2})/);
+  if (!match) return null;
+
+  const asNumber = Number(match[0].replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(asNumber) && asNumber > 0 ? Math.round(asNumber * 100) : null;
+}
+
+function compareTextualValues(editalValue: string, pncpValue: string): EvidenceStatus {
+  if (isUnavailableValue(editalValue) || isUnavailableValue(pncpValue)) {
+    return "pendente";
+  }
+
+  return normalizeCompareValue(editalValue) === normalizeCompareValue(pncpValue)
+    ? "coerente"
+    : "divergente";
+}
+
+function compareCurrencyValues(editalValue: string, pncpValue: string): EvidenceStatus {
+  if (isUnavailableValue(editalValue) || isUnavailableValue(pncpValue)) {
+    return "pendente";
+  }
+
+  const editalCents = parseCurrencyTextToCents(editalValue);
+  const pncpCents = parseCurrencyTextToCents(pncpValue);
+
+  if (!editalCents || !pncpCents) {
+    return compareTextualValues(editalValue, pncpValue);
+  }
+
+  const max = Math.max(editalCents, pncpCents);
+  const min = Math.max(1, Math.min(editalCents, pncpCents));
+  return max / min <= 1.15 ? "coerente" : "divergente";
+}
+
+function resolveEvidenceConfidence(input: {
+  parsedDocument: ParsedDocument | null;
+  key: ParsedFieldKey;
+  status: EvidenceStatus;
+  hasPncpValue: boolean;
+}): EvidenceConfidence {
+  const field = input.parsedDocument?.fields[input.key];
+  if (field?.status === "missing" || field?.status === "ambiguous") {
+    return "BAIXA";
+  }
+
+  if (input.status === "coerente" && input.hasPncpValue) {
+    return "ALTA";
+  }
+
+  if (input.status === "divergente") {
+    return "MEDIA";
+  }
+
+  return input.hasPncpValue ? "MEDIA" : "BAIXA";
+}
+
+function parseQualityDateInput(value: string | null | undefined) {
+  if (!value || isUnavailableValue(value)) {
+    return null;
+  }
+
+  const direct = Date.parse(value);
+  if (!Number.isNaN(direct)) {
+    return new Date(direct);
+  }
+
+  const brMatch = value.match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+[aà]s\s+(\d{2}):(\d{2}))?/i);
+  if (!brMatch) {
+    return null;
+  }
+
+  const day = Number(brMatch[1]);
+  const month = Number(brMatch[2]);
+  const year = Number(brMatch[3]);
+  const hour = Number(brMatch[4] ?? "0");
+  const minute = Number(brMatch[5] ?? "0");
+  const parsed = new Date(Date.UTC(year, month - 1, day, hour, minute));
+
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function buildCriticalFieldEvidence(input: {
+  parsedDocument: ParsedDocument | null;
+  pncp: ReturnType<typeof readPncpMetadata>;
+  fallback: {
+    orgao: string;
+    modalidade: string;
+    criterio: string;
+    plataforma: string;
+    sessao: string;
+    valorEstimado: string;
+  };
+}): CriticalFieldEvidence[] {
+  const rows: Array<{
+    key: ParsedFieldKey;
+    label: string;
+    editalValue: string;
+    pncpValue: string;
+    compare: (editalValue: string, pncpValue: string) => EvidenceStatus;
+    rationale: string;
+  }> = [
+    {
+      key: "organ",
+      label: "Órgão",
+      editalValue: parsedDisplay(input.parsedDocument, "organ") ?? input.fallback.orgao,
+      pncpValue: input.pncp.orgao ?? "Não encontrado",
+      compare: compareTextualValues,
+      rationale: "Divergência de órgão pode indicar associação incorreta do processo."
+    },
+    {
+      key: "modality",
+      label: "Modalidade",
+      editalValue: parsedDisplay(input.parsedDocument, "modality") ?? input.fallback.modalidade,
+      pncpValue: input.pncp.modalidade ?? "Não encontrado",
+      compare: compareTextualValues,
+      rationale: "Modalidade define rito e regras de participação."
+    },
+    {
+      key: "judgment_criteria",
+      label: "Critério",
+      editalValue: parsedDisplay(input.parsedDocument, "judgment_criteria") ?? input.fallback.criterio,
+      pncpValue: input.pncp.criterioJulgamento ?? "Não encontrado",
+      compare: compareTextualValues,
+      rationale: "Critério orienta estratégia de proposta e disputa."
+    },
+    {
+      key: "platform",
+      label: "Plataforma",
+      editalValue: parsedDisplay(input.parsedDocument, "platform") ?? input.fallback.plataforma,
+      pncpValue: input.pncp.plataforma ?? "Não encontrado",
+      compare: compareTextualValues,
+      rationale: "Plataforma incorreta gera risco operacional de participação."
+    },
+    {
+      key: "session_datetime",
+      label: "Sessão pública",
+      editalValue: parsedDisplay(input.parsedDocument, "session_datetime") ?? input.fallback.sessao,
+      pncpValue: input.pncp.sessao ?? "Não encontrado",
+      compare: compareTextualValues,
+      rationale: "Data da sessão é o marco operacional mais crítico da decisão."
+    },
+    {
+      key: "estimated_total_value",
+      label: "Valor estimado",
+      editalValue: parsedDisplay(input.parsedDocument, "estimated_total_value") ?? input.fallback.valorEstimado,
+      pncpValue: input.pncp.valorEstimado ?? "Não encontrado",
+      compare: compareCurrencyValues,
+      rationale: "Valor estimado orienta viabilidade econômica e margem."
+    }
+  ];
+
+  return rows.map((row) => {
+    const parsedField = input.parsedDocument?.fields[row.key];
+    const status = row.compare(row.editalValue, row.pncpValue);
+    return {
+      key: row.key,
+      label: row.label,
+      editalValue: row.editalValue,
+      pncpValue: row.pncpValue,
+      status,
+      confidence: resolveEvidenceConfidence({
+        parsedDocument: input.parsedDocument,
+        key: row.key,
+        status,
+        hasPncpValue: !isUnavailableValue(row.pncpValue)
+      }),
+      sourcePage: parsedField?.sourcePage ?? null,
+      sourceTextSnippet: parsedField?.sourceTextSnippet ?? null,
+      rationale: row.rationale
+    };
+  });
+}
+
+function buildReportQualityGate(input: {
+  evidence: CriticalFieldEvidence[];
+  sessionValue: string | null;
+}): ReportQualityGate {
+  const blockedReasons: string[] = [];
+  const criticalDivergences = input.evidence.filter((row) => row.status === "divergente").length;
+  const missingCriticalFields = input.evidence.filter((row) => row.status === "pendente").length;
+
+  if (criticalDivergences > 0) {
+    blockedReasons.push(`Há ${criticalDivergences} divergência(s) em campos críticos entre edital e PNCP.`);
+  }
+
+  if (missingCriticalFields >= 3) {
+    blockedReasons.push(
+      "Campos críticos insuficientes para publicação automática; revisar extração estruturada."
+    );
+  }
+
+  const sessionDate = parseQualityDateInput(input.sessionValue);
+  if (sessionDate && sessionDate.getTime() < Date.now() - 60 * 60 * 1000) {
+    blockedReasons.push("Sessão pública aparentemente já encerrada; exigir revisão manual antes da publicação.");
+  }
+
+  return {
+    publishReady: blockedReasons.length === 0,
+    blockedReasons,
+    criticalDivergences,
+    missingCriticalFields,
+    computedAt: new Date().toISOString()
+  };
+}
+
 function buildFinalDecision(input: {
   analysis: AnalysisDetail;
   estimatedTotalValueLabel: string | null;
@@ -564,6 +811,22 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
       },
       decisao: finalDecision
     };
+    const criticalFieldEvidence = buildCriticalFieldEvidence({
+      parsedDocument,
+      pncp,
+      fallback: {
+        orgao: analysis.agency,
+        modalidade: structuredAnalysis.resumo.modalidade ?? "Não encontrado",
+        criterio: structuredAnalysis.resumo.criterio_julgamento ?? "Não encontrado",
+        plataforma: structuredAnalysis.resumo.plataforma ?? "Não encontrado",
+        sessao: structuredAnalysis.prazos.data_sessao ?? "Não encontrado",
+        valorEstimado: structuredAnalysis.resumo.valor_estimado ?? "Não encontrado"
+      }
+    });
+    const reportQuality = buildReportQualityGate({
+      evidence: criticalFieldEvidence,
+      sessionValue: structuredAnalysis.prazos.data_sessao ?? structuredAnalysis.prazos.data_fim_propostas
+    });
     const summary = opportunity
       ? [
           opportunity.procurementObject
@@ -639,6 +902,8 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             pricingHighlights,
             objectDiagnostics: objectDiagnostics ?? undefined,
             sectionAnalyses: sectionAnalyses.length > 0 ? enrichToTenSections(sectionAnalyses) : [],
+            criticalFieldEvidence,
+            reportQuality,
             clarificationTitles,
             impugnationTitles,
             strategyActions: [
@@ -668,6 +933,16 @@ export function buildReportSnapshot(analysis: AnalysisDetail): ReportSnapshot {
             pricingHighlights: [],
             objectDiagnostics: undefined,
             sectionAnalyses: [],
+            criticalFieldEvidence: [],
+            reportQuality: {
+              publishReady: false,
+              blockedReasons: [
+                "Sem oportunidade consolidada no snapshot; publicação automática bloqueada."
+              ],
+              criticalDivergences: 0,
+              missingCriticalFields: 6,
+              computedAt: new Date().toISOString()
+            },
             clarificationTitles: [],
             impugnationTitles: [],
             strategyActions: [],

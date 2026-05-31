@@ -1598,6 +1598,33 @@ function validateChronology(fields: StructuredExtractionResult["fields"], warnin
   const sessionStart = String(fields.sessao_inicio.value || "");
   const bidStart = String(fields.lances_inicio.value || "");
 
+  const parseChronologyDate = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    const isoLocal = structuredDateToIsoLocal(trimmed);
+    if (isoLocal) {
+      const asDate = new Date(isoLocal);
+      return Number.isNaN(asDate.getTime()) ? null : asDate;
+    }
+
+    const fallback = Date.parse(trimmed.replace(" ", "T"));
+    return Number.isNaN(fallback) ? null : new Date(fallback);
+  };
+
+  const isBefore = (left: Date | null, right: Date | null) =>
+    Boolean(left && right && left.getTime() < right.getTime());
+
+  const isAfter = (left: Date | null, right: Date | null) =>
+    Boolean(left && right && left.getTime() > right.getTime());
+
+  const proposalStartAt = parseChronologyDate(proposalStart);
+  const proposalEndAt = parseChronologyDate(proposalEnd);
+  const sessionStartAt = parseChronologyDate(sessionStart);
+  const bidStartAt = parseChronologyDate(bidStart);
+
   if (proposalStart && sessionStart && proposalStart === sessionStart) {
     fields.sessao_inicio = emptyField();
     warnings.push("Sessao rejeitada porque coincidia com inicio de propostas.");
@@ -1609,6 +1636,26 @@ function validateChronology(fields: StructuredExtractionResult["fields"], warnin
 
   if (!fields.sessao_inicio.value && proposalEnd) {
     warnings.push("session_date_missing: sessão pública não identificada com segurança; fim de propostas mantido apenas como prazo de proposta.");
+  }
+
+  if (isAfter(proposalStartAt, proposalEndAt)) {
+    warnings.push("chronology_invalid: início de propostas está após o fim de propostas; manter revisão manual.");
+  }
+
+  if (isBefore(sessionStartAt, proposalStartAt)) {
+    warnings.push("chronology_invalid: sessão pública encontrada antes do início de propostas; validar marcação temporal.");
+  }
+
+  if (isBefore(sessionStartAt, proposalEndAt)) {
+    warnings.push("chronology_invalid: sessão pública ocorre antes do fim de propostas; possível confusão entre marcos operacionais.");
+  }
+
+  if (isBefore(bidStartAt, proposalEndAt)) {
+    warnings.push("chronology_invalid: início de lances ocorre antes do fim de propostas; revisar datas de disputa.");
+  }
+
+  if (isAfter(bidStartAt, sessionStartAt)) {
+    warnings.push("chronology_attention: lances iniciam após a sessão identificada; revisar contexto de abertura/disputa.");
   }
 }
 

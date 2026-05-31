@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
+  Clock3,
   CircleDollarSign,
   Download,
   ExternalLink,
@@ -37,16 +38,6 @@ type ParsedFieldView = {
   status?: "extracted" | "ambiguous" | "missing";
 };
 
-type AuditCandidateView = {
-  sourcePage?: number | null;
-  sectionLabel?: string | null;
-  matchedLabel?: string | null;
-};
-
-type FieldAuditView = {
-  selectedCandidate?: AuditCandidateView | null;
-};
-
 type DecisionLabel = "PARTICIPAR" | "PARTICIPAR_COM_ATENCAO" | "ANALISAR_MANUALMENTE" | "NAO_PRIORIZAR" | "NAO_PARTICIPAR" | "ANALISAR" | "DESCARTAR";
 
 const FIELD_LABELS: Record<string, string> = {
@@ -72,10 +63,6 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 function parsedFields(analysis: AnalysisDetailView) {
   return asRecord(asRecord(analysis.parsedDocument).fields) as Record<string, ParsedFieldView>;
-}
-
-function parsedAudit(analysis: AnalysisDetailView) {
-  return asRecord(asRecord(analysis.parsedDocument).audit) as Record<string, FieldAuditView>;
 }
 
 function readNestedString(record: Record<string, unknown>, path: string[]) {
@@ -243,49 +230,6 @@ function sourceAccessLinks(analysis: AnalysisDetailView) {
   };
 }
 
-function pageText(page: number | null | undefined) {
-  return page ? ` (página ${page})` : "";
-}
-
-function trustExplanation(
-  key: "session_datetime" | "proposal_start" | "proposal_deadline" | "estimated_total_value" | "main_object",
-  field: ParsedFieldView | undefined,
-  audit: FieldAuditView | undefined,
-  pncpValue?: string | null
-) {
-  if (pncpValue) {
-    return "Fonte oficial da oportunidade. Quando esse dado não aparece na página oficial, usamos os documentos disponíveis como apoio.";
-  }
-
-  if (field?.status === "ambiguous") {
-    return "Esse ponto aparece mais de uma vez no edital. Vale conferir para evitar erro na hora de participar.";
-  }
-
-  if (!field || field.status === "missing") {
-    return "Não encontramos esse ponto com segurança.";
-  }
-
-  const page = audit?.selectedCandidate?.sourcePage ?? field.sourcePage;
-
-  if (key === "session_datetime") {
-    return `Data oficial da sessão pública do edital${pageText(page)}.`;
-  }
-
-  if (key === "proposal_start") {
-    return `Início do recebimento/cadastro de propostas. Não é usado como base para risco operacional${pageText(page)}.`;
-  }
-
-  if (key === "proposal_deadline") {
-    return `Fim do recebimento de propostas. Usado como referência apenas quando a sessão não aparece no edital${pageText(page)}.`;
-  }
-
-  if (key === "estimated_total_value") {
-    return `Valor total estimado do edital, não unitário${pageText(page)}.`;
-  }
-
-  return `Descrição principal do que está sendo contratado no edital${pageText(page)}.`;
-}
-
 function decisionTone(decision: DecisionLabel) {
   if (decision === "PARTICIPAR") {
     return {
@@ -432,6 +376,360 @@ function resolveSessionDisplay(input: {
     value: input.analysisSessionDate ? formatOfficialSessionDateTime(input.analysisSessionDate) : "Não encontrado",
     note: null
   };
+}
+
+type TimelineItem = {
+  label: string;
+  value: string;
+  source: "PNCP" | "Edital" | "Fallback";
+  note: string;
+};
+
+type ConsistencyStatus = "coerente" | "divergente" | "pendente";
+type TrustLevel = "ALTA" | "MEDIA" | "BAIXA";
+
+type ConsistencyRow = {
+  label: string;
+  editalValue: string;
+  pncpValue: string;
+  status: ConsistencyStatus;
+  trust: TrustLevel;
+  note: string;
+};
+
+function parseCurrencyTextToCents(value: string | null | undefined) {
+  if (!value) return null;
+
+  const normalized = value.replace(/\s+/g, " ").trim();
+  const match = normalized.match(/\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:,\d{2})/);
+
+  if (!match) {
+    return null;
+  }
+
+  const asNumber = Number(match[0].replace(/\./g, "").replace(",", "."));
+  return Number.isFinite(asNumber) && asNumber > 0 ? Math.round(asNumber * 100) : null;
+}
+
+function normalizeCompareValue(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function isUnavailableValue(value: string | null | undefined) {
+  if (!value) return true;
+  const normalized = normalizeCompareValue(value);
+  return normalized === "" || normalized === "nao encontrado" || normalized === "ambiguo";
+}
+
+function compareTextualValues(editalValue: string, pncpValue: string): ConsistencyStatus {
+  if (isUnavailableValue(editalValue) || isUnavailableValue(pncpValue)) {
+    return "pendente";
+  }
+
+  const a = normalizeCompareValue(editalValue);
+  const b = normalizeCompareValue(pncpValue);
+  return a === b ? "coerente" : "divergente";
+}
+
+function compareCurrencyValues(editalValue: string, pncpValue: string): ConsistencyStatus {
+  if (isUnavailableValue(editalValue) || isUnavailableValue(pncpValue)) {
+    return "pendente";
+  }
+
+  const editalCents = parseCurrencyTextToCents(editalValue);
+  const pncpCents = parseCurrencyTextToCents(pncpValue);
+
+  if (!editalCents || !pncpCents) {
+    return compareTextualValues(editalValue, pncpValue);
+  }
+
+  const max = Math.max(editalCents, pncpCents);
+  const min = Math.max(1, Math.min(editalCents, pncpCents));
+  return max / min <= 1.15 ? "coerente" : "divergente";
+}
+
+function resolveTrustLevel(input: {
+  field: ParsedFieldView | undefined;
+  pncpValue?: string | null;
+  status: ConsistencyStatus;
+}): TrustLevel {
+  if (input.field?.status === "ambiguous" || input.field?.status === "missing") {
+    return "BAIXA";
+  }
+
+  if (input.status === "coerente" && input.pncpValue) {
+    return "ALTA";
+  }
+
+  if (input.status === "divergente") {
+    return "MEDIA";
+  }
+
+  return input.pncpValue ? "MEDIA" : "BAIXA";
+}
+
+function buildTimeline(input: {
+  proposalStart: string;
+  proposalDeadline: string;
+  sessionDisplay: { value: string; note: string | null };
+  pncp: ReturnType<typeof pncpMetadata>;
+  fields: Record<string, ParsedFieldView>;
+}): TimelineItem[] {
+  return [
+    {
+      label: "Início de propostas",
+      value: input.proposalStart,
+      source: input.pncp.proposalStart ? "PNCP" : hasExtractedValue(input.fields.proposal_start) ? "Edital" : "Fallback",
+      note: input.pncp.proposalStart
+        ? "Fonte oficial PNCP para janela de cadastro."
+        : "Confirmado no edital quando disponível."
+    },
+    {
+      label: "Fim de propostas",
+      value: input.proposalDeadline,
+      source: input.pncp.proposalDeadline ? "PNCP" : hasExtractedValue(input.fields.proposal_deadline) ? "Edital" : "Fallback",
+      note: "Marco operacional limite para envio de proposta."
+    },
+    {
+      label: "Sessão pública",
+      value: input.sessionDisplay.value,
+      source: input.pncp.session
+        ? "PNCP"
+        : hasExtractedValue(input.fields.session_datetime)
+          ? "Edital"
+          : "Fallback",
+      note:
+        input.sessionDisplay.note ??
+        "Data/hora de abertura da disputa para gestão operacional."
+    }
+  ];
+}
+
+function resolveEstimatedValue(input: {
+  pncpEstimatedValue: string | null;
+  parsedEstimatedField: ParsedFieldView | undefined;
+  decisionEstimatedValue: string | null | undefined;
+  opportunityEstimatedTotalValueCents?: number | null;
+}) {
+  const candidates: Array<{ source: string; cents: number }> = [];
+
+  const pncpCents = parseCurrencyTextToCents(input.pncpEstimatedValue);
+  if (pncpCents) {
+    candidates.push({ source: "PNCP", cents: pncpCents });
+  }
+
+  const fieldNormalized = input.parsedEstimatedField?.normalizedValue;
+  if (typeof fieldNormalized === "number" && Number.isFinite(fieldNormalized) && fieldNormalized > 0) {
+    candidates.push({ source: "Edital extraído", cents: Math.round(fieldNormalized * 100) });
+  }
+
+  const decisionCents = parseCurrencyTextToCents(input.decisionEstimatedValue ?? null);
+  if (decisionCents) {
+    candidates.push({ source: "Relatório", cents: decisionCents });
+  }
+
+  if (
+    typeof input.opportunityEstimatedTotalValueCents === "number" &&
+    Number.isFinite(input.opportunityEstimatedTotalValueCents) &&
+    input.opportunityEstimatedTotalValueCents > 0
+  ) {
+    candidates.push({ source: "OpportunityAssessment", cents: Math.round(input.opportunityEstimatedTotalValueCents) });
+  }
+
+  if (candidates.length === 0) {
+    return {
+      value: "Não encontrado",
+      detail: "Valor estimado não identificado com segurança nas fontes disponíveis."
+    };
+  }
+
+  const sorted = [...candidates].sort((a, b) => a.cents - b.cents);
+  const min = sorted[0].cents;
+  const max = sorted[sorted.length - 1].cents;
+  const highSpread = sorted.length > 1 && max / Math.max(1, min) >= 25;
+  const preferred = highSpread ? sorted[0] : candidates.find((item) => item.source === "PNCP") ?? sorted[0];
+
+  return {
+    value: formatCurrencyBRL(preferred.cents),
+    detail: highSpread
+      ? "Foram detectadas divergências entre fontes de valor. Foi priorizado o menor valor consistente para evitar distorção por código/rubrica."
+      : `Valor consolidado com prioridade para ${preferred.source}.`
+  };
+}
+
+function buildConsistencyRows(input: {
+  fields: Record<string, ParsedFieldView>;
+  pncp: ReturnType<typeof pncpMetadata>;
+  sessionDisplay: { value: string; note: string | null };
+  estimatedValue: string;
+}) {
+  const rowsBase = [
+    {
+      label: "Modalidade",
+      field: input.fields.modality,
+      editalValue: fieldValue(input.fields.modality, "Não encontrado"),
+      pncpValue: input.pncp.modality ?? "Não encontrado",
+      compare: compareTextualValues,
+      note: "Modalidade deve convergir entre PNCP e edital para evitar erro de rito."
+    },
+    {
+      label: "Critério de julgamento",
+      field: input.fields.judgment_criteria,
+      editalValue: fieldValue(input.fields.judgment_criteria, "Não encontrado"),
+      pncpValue: input.pncp.judgmentCriteria ?? "Não encontrado",
+      compare: compareTextualValues,
+      note: "Diferenças no critério impactam estratégia de preço e lances."
+    },
+    {
+      label: "Sessão pública",
+      field: input.fields.session_datetime,
+      editalValue: input.sessionDisplay.value,
+      pncpValue: input.pncp.session ?? "Não encontrado",
+      compare: compareTextualValues,
+      note: "Sessão pública é a data operacional prioritária para decisão."
+    },
+    {
+      label: "Valor estimado",
+      field: input.fields.estimated_total_value,
+      editalValue: input.estimatedValue,
+      pncpValue: input.pncp.estimatedValue ?? "Não encontrado",
+      compare: compareCurrencyValues,
+      note: "Valor estimado orienta viabilidade e margem de entrada."
+    },
+    {
+      label: "Plataforma",
+      field: input.fields.platform,
+      editalValue: fieldValue(input.fields.platform, "Não encontrado"),
+      pncpValue: input.pncp.platform ?? "Não encontrado",
+      compare: compareTextualValues,
+      note: "Plataforma correta evita erro operacional no credenciamento/disputa."
+    }
+  ];
+
+  return rowsBase.map((row) => {
+    const status = row.compare(row.editalValue, row.pncpValue);
+    return {
+      label: row.label,
+      editalValue: row.editalValue,
+      pncpValue: row.pncpValue,
+      status,
+      trust: resolveTrustLevel({ field: row.field, pncpValue: row.pncpValue, status }),
+      note: row.note
+    } satisfies ConsistencyRow;
+  });
+}
+
+function StatusBadge({ status }: { status: ConsistencyStatus }) {
+  const styles: Record<ConsistencyStatus, string> = {
+    coerente: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
+    divergente: "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300",
+    pendente: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+  };
+
+  const labels: Record<ConsistencyStatus, string> = {
+    coerente: "Coerente",
+    divergente: "Divergente",
+    pendente: "Pendente"
+  };
+
+  return <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${styles[status]}`}>{labels[status]}</span>;
+}
+
+function TrustBadge({ trust }: { trust: TrustLevel }) {
+  const styles: Record<TrustLevel, string> = {
+    ALTA: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
+    MEDIA: "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300",
+    BAIXA: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+  };
+
+  return <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${styles[trust]}`}>{trust}</span>;
+}
+
+function ConsistencyPanel({ rows }: { rows: ConsistencyRow[] }) {
+  const criticalRows = rows.filter((row) => row.status === "divergente");
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+            Controle de coerência
+          </p>
+          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Edital x PNCP em campos críticos</h2>
+        </div>
+        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${criticalRows.length > 0 ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300" : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300"}`}>
+          {criticalRows.length > 0 ? `${criticalRows.length} divergência(s)` : "Sem divergência crítica"}
+        </span>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {rows.map((row) => (
+          <article key={row.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{row.label}</h3>
+              <div className="flex items-center gap-2">
+                <StatusBadge status={row.status} />
+                <TrustBadge trust={row.trust} />
+              </div>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0F172A]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Edital</p>
+                <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.editalValue}</p>
+              </div>
+              <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-[#0F172A]">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">PNCP</p>
+                <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{row.pncpValue}</p>
+              </div>
+            </div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{row.note}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function OperationalTimeline({ items }: { items: TimelineItem[] }) {
+  const sourceStyle: Record<TimelineItem["source"], string> = {
+    PNCP: "border-sky-300 bg-sky-50 text-sky-700 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-300",
+    Edital: "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
+    Fallback: "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300"
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
+      <div className="flex items-start gap-3">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-muted-foreground">
+          <Clock3 className="h-5 w-5" />
+        </span>
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">Timeline operacional</p>
+          <h2 className="mt-1 text-lg font-bold text-foreground dark:text-muted-foreground">Marcos que guiam a operação</h2>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-3">
+        {items.map((item) => (
+          <article key={item.label} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-foreground dark:text-muted-foreground">{item.label}</p>
+              <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sourceStyle[item.source]}`}>
+                {item.source}
+              </span>
+            </div>
+            <p className="mt-1 text-sm font-medium text-foreground dark:text-muted-foreground">{item.value}</p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{item.note}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function humanFieldName(key: string) {
@@ -854,7 +1152,6 @@ export function FactualAnalysisScreen({
   }
 
   const fields = parsedFields(analysis);
-  const audit = parsedAudit(analysis);
   const opportunity = analysis.opportunityAssessment;
   const latestReport = analysis.generatedReports[0] ?? null;
   const aiInsight = latestReport?.aiInsight ?? null;
@@ -882,18 +1179,13 @@ export function FactualAnalysisScreen({
   const strategyActions = compactStrategyActions(analysis);
   const pncp = pncpMetadata(analysis);
   const accessLinks = sourceAccessLinks(analysis);
-  const estimatedValue =
-    pncp.estimatedValue ??
-    (fields.estimated_total_value?.status === "extracted" &&
-    typeof fields.estimated_total_value.normalizedValue === "number"
-      ? formatCurrencyBRL(fields.estimated_total_value.normalizedValue)
-      : fieldValue(
-          fields.estimated_total_value,
-          finalDecision?.basicInfo.valorEstimado ??
-            (typeof opportunity?.estimatedTotalValueCents === "number"
-              ? formatCurrencyBRL(opportunity.estimatedTotalValueCents)
-              : "Não encontrado")
-        ));
+  const estimatedValueResolution = resolveEstimatedValue({
+    pncpEstimatedValue: pncp.estimatedValue,
+    parsedEstimatedField: fields.estimated_total_value,
+    decisionEstimatedValue: finalDecision?.basicInfo.valorEstimado,
+    opportunityEstimatedTotalValueCents: opportunity?.estimatedTotalValueCents
+  });
+  const estimatedValue = estimatedValueResolution.value;
   const decisionDisplay = formatDecisionDisplay({
     decision,
     summary: finalDecision?.summary,
@@ -910,6 +1202,21 @@ export function FactualAnalysisScreen({
     pncpSession: pncp.session,
     pncpProposalDeadline: pncp.proposalDeadline,
     analysisSessionDate: analysis.sessionDate
+  });
+  const proposalStartValue = pncpFirstFieldValue(fields.proposal_start, pncp.proposalStart);
+  const proposalDeadlineValue = pncpFirstFieldValue(fields.proposal_deadline, pncp.proposalDeadline);
+  const timeline = buildTimeline({
+    proposalStart: proposalStartValue,
+    proposalDeadline: proposalDeadlineValue,
+    sessionDisplay,
+    pncp,
+    fields
+  });
+  const consistencyRows = buildConsistencyRows({
+    fields,
+    pncp,
+    sessionDisplay,
+    estimatedValue
   });
   const primaryReasons = displayItems(
     unique([
@@ -954,6 +1261,10 @@ export function FactualAnalysisScreen({
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
   const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
   const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
+  const gateBlockedReasons = parseQualityGateReasons(latestReport?.summary ?? null);
+  const sectionGateItems = aiInsight?.sectionAnalyses
+    ? buildFactualGateSectionItems(aiInsight.sectionAnalyses)
+    : [];
 
   const autoTriggerKey = `ai-lab-auto-fired-${analysis.id}`;
   const autoTriggerEnabled = aiLabEnabled && !aiInsight;
@@ -1062,7 +1373,7 @@ export function FactualAnalysisScreen({
               icon={<CircleDollarSign className="h-5 w-5" />}
               label="Valor estimado"
               value={estimatedValue}
-              detail="Use como referência inicial; valide margem antes de cotar."
+              detail={estimatedValueResolution.detail}
             />
             <ExecutiveMetric
               icon={<CalendarClock className="h-5 w-5" />}
@@ -1132,6 +1443,11 @@ export function FactualAnalysisScreen({
       {opportunity?.goNoGoScore ? (
         <GoNoGoScorePanel score={opportunity.goNoGoScore} />
       ) : null}
+
+      <section className="grid gap-4 lg:grid-cols-2">
+        <ConsistencyPanel rows={consistencyRows} />
+        <OperationalTimeline items={timeline} />
+      </section>
 
       {opportunity?.dealBreakerFlags && opportunity.dealBreakerFlags.length > 0 ? (
         <DealBreakersPanel flags={opportunity.dealBreakerFlags} />
@@ -1258,6 +1574,14 @@ export function FactualAnalysisScreen({
               errorClassName="max-w-[260px]"
             />
           </div>
+        ) : null}
+
+        {(latestReport?.status || sectionGateItems.length > 0) ? (
+          <FactualQualityGatePanel
+            reportStatus={latestReport?.status ?? "READY"}
+            blockedReasons={gateBlockedReasons}
+            sections={sectionGateItems}
+          />
         ) : null}
 
         {aiInsight?.sectionAnalyses && aiInsight.sectionAnalyses.length > 0 && (
@@ -1478,39 +1802,6 @@ function DecisionInsightPanel({
   );
 }
 
-function DecisionSection({
-  icon,
-  title,
-  items,
-  empty
-}: {
-  icon: React.ReactNode;
-  title: string;
-  items: string[];
-  empty: string;
-}) {
-  return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A]">
-      <div className="flex items-center gap-3">
-        {icon}
-        <h2 className="text-xl font-bold text-foreground dark:text-muted-foreground">{title}</h2>
-      </div>
-      {items.length === 0 ? (
-        <p className="mt-4 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">{empty}</p>
-      ) : (
-        <ul className="mt-5 space-y-3">
-          {items.map((item) => (
-            <li key={item} className="flex gap-3 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
-              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
-              <span>{item}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 function BasicInfo({
   label,
   value,
@@ -1540,6 +1831,147 @@ type SectionAnalysisItem = {
   summary: string;
   evidence: string[];
 };
+
+type FactualGateSectionItem = {
+  section: string;
+  status: "PASSOU" | "ATENCAO" | "BLOQUEIO";
+  reason: string;
+};
+
+function parseQualityGateReasons(summary: string | null | undefined) {
+  const value = (summary ?? "").trim();
+  const marker = "PUBLICAÇÃO BLOQUEADA PELO GATE DE QUALIDADE:";
+
+  if (!value.startsWith(marker)) {
+    return [];
+  }
+
+  return value
+    .slice(marker.length)
+    .split(".")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 6);
+}
+
+function buildFactualGateSectionItems(sections: SectionAnalysisItem[]) {
+  return sections.map((section) => {
+    if (section.status === "RISCO" || section.status === "INSUFICIENTE") {
+      return {
+        section: section.section,
+        status: "BLOQUEIO" as const,
+        reason: section.summary
+      };
+    }
+
+    if (section.status === "ATENCAO" || section.confidence < 0.72) {
+      return {
+        section: section.section,
+        status: "ATENCAO" as const,
+        reason: section.summary
+      };
+    }
+
+    return {
+      section: section.section,
+      status: "PASSOU" as const,
+      reason: section.summary
+    };
+  });
+}
+
+function FactualQualityGatePanel({
+  reportStatus,
+  blockedReasons,
+  sections
+}: {
+  reportStatus: "DRAFT" | "READY";
+  blockedReasons: string[];
+  sections: FactualGateSectionItem[];
+}) {
+  const blockedSections = sections.filter((item) => item.status === "BLOQUEIO");
+  const attentionSections = sections.filter((item) => item.status === "ATENCAO");
+  const passedSections = sections.filter((item) => item.status === "PASSOU");
+  const isBlocked = reportStatus === "DRAFT";
+
+  const statusBadgeClass = isBlocked
+    ? "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
+    : "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300";
+
+  const sectionBadgeClass: Record<FactualGateSectionItem["status"], string> = {
+    PASSOU:
+      "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300",
+    ATENCAO:
+      "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300",
+    BLOQUEIO:
+      "border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300"
+  };
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
+            Gate factual do relatório
+          </p>
+          <h3 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">
+            Validação automática de qualidade antes da publicação
+          </h3>
+        </div>
+        <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusBadgeClass}`}>
+          {isBlocked ? "Bloqueado" : "Passou"}
+        </span>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Passou</p>
+          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{passedSections.length}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Atenção</p>
+          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{attentionSections.length}</p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-[#111C31]">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Bloqueio</p>
+          <p className="mt-1 text-xl font-bold text-foreground dark:text-muted-foreground">{blockedSections.length}</p>
+        </div>
+      </div>
+
+      {blockedReasons.length > 0 ? (
+        <div className="mt-4 rounded-xl border border-rose-300/60 bg-rose-50 p-4 dark:border-rose-500/30 dark:bg-rose-500/10">
+          <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 dark:text-rose-300">
+            Motivos do bloqueio
+          </p>
+          <ul className="mt-2 space-y-2">
+            {blockedReasons.map((reason) => (
+              <li key={reason} className="flex gap-2 text-sm leading-6 text-rose-700 dark:text-rose-200">
+                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400" />
+                <span>{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {sections.length > 0 ? (
+        <div className="mt-4 space-y-3">
+          {sections.map((section) => (
+            <article key={section.section} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-[#111C31]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm font-semibold text-foreground dark:text-muted-foreground">{section.section}</h4>
+                <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${sectionBadgeClass[section.status]}`}>
+                  {section.status}
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground dark:text-muted-foreground">{section.reason}</p>
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
 
 function TenSectionAnalysis({ sections }: { sections: SectionAnalysisItem[] }) {
   const statusLabel: Record<SectionStatus, { label: string; color: string }> = {

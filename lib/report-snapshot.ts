@@ -137,6 +137,26 @@ const opportunitySectionAnalysisSchema = z.object({
   evidence: z.array(z.string().min(1)).max(8)
 });
 
+const criticalFieldEvidenceSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  editalValue: z.string().min(1),
+  pncpValue: z.string().min(1),
+  status: z.enum(["coerente", "divergente", "pendente"]),
+  confidence: z.enum(["ALTA", "MEDIA", "BAIXA"]),
+  sourcePage: z.number().int().positive().nullable(),
+  sourceTextSnippet: z.string().nullable(),
+  rationale: z.string().min(1)
+});
+
+const reportQualityGateSchema = z.object({
+  publishReady: z.boolean(),
+  blockedReasons: z.array(z.string().min(1)).max(10),
+  criticalDivergences: z.number().int().nonnegative(),
+  missingCriticalFields: z.number().int().nonnegative(),
+  computedAt: z.string().min(1)
+});
+
 export const reportSnapshotSchema = z.object({
   reportKind: z
     .enum(["COMPETITOR_REVIEW", "OPPORTUNITY_SCOUT"])
@@ -174,6 +194,8 @@ export const reportSnapshotSchema = z.object({
       pricingHighlights: z.array(z.string()),
       objectDiagnostics: opportunityObjectDiagnosticsSchema.optional(),
       sectionAnalyses: z.array(opportunitySectionAnalysisSchema).max(8).optional(),
+      criticalFieldEvidence: z.array(criticalFieldEvidenceSchema).max(12).optional(),
+      reportQuality: reportQualityGateSchema.optional(),
       clarificationTitles: z.array(z.string()),
       impugnationTitles: z.array(z.string()),
       strategyActions: z.array(z.string()),

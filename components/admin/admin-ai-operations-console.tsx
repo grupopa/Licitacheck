@@ -32,16 +32,26 @@ type AiOrchestrationOverview = {
   chatMessages: number;
 };
 
+type QualityOverview = {
+  totalWithQuality: number;
+  blockedReports: number;
+  criticalDivergences: number;
+  missingCriticalFields: number;
+  blockedRatePercent: number;
+};
+
 export function AdminAiOperationsConsole({
   initialProvider,
   providerConfigured,
   initialReports,
-  orchestration
+  orchestration,
+  qualityOverview
 }: {
   initialProvider: RuntimeProvider;
   providerConfigured: Record<RuntimeProvider, boolean>;
   initialReports: AiReportRow[];
   orchestration: AiOrchestrationOverview;
+  qualityOverview: QualityOverview;
 }) {
   const [provider, setProvider] = useState<RuntimeProvider>(initialProvider);
   const [providerStatus, setProviderStatus] = useState(providerConfigured);
@@ -159,7 +169,7 @@ export function AdminAiOperationsConsole({
 
   return (
     <div className="admin-page">
-      <div className="grid gap-4 md:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-5 xl:grid-cols-10">
         <AdminMetricCard label="Relatórios recentes" value={String(reports.length)} />
         <AdminMetricCard label="Geração IA" value={String(orchestration.reportGenerated)} />
         <AdminMetricCard label="Falhas IA" value={String(orchestration.reportFailures)} />
@@ -167,6 +177,23 @@ export function AdminAiOperationsConsole({
         <AdminMetricCard
           label="Mensagens IA"
           value={String(orchestration.assistantMessages + orchestration.chatMessages)}
+        />
+        <AdminMetricCard
+          label="Gate avaliado"
+          value={String(qualityOverview.totalWithQuality)}
+        />
+        <AdminMetricCard label="Bloqueados" value={String(qualityOverview.blockedReports)} />
+        <AdminMetricCard
+          label="Taxa bloqueio"
+          value={`${qualityOverview.blockedRatePercent.toFixed(1)}%`}
+        />
+        <AdminMetricCard
+          label="Divergências críticas"
+          value={String(qualityOverview.criticalDivergences)}
+        />
+        <AdminMetricCard
+          label="Campos críticos pendentes"
+          value={String(qualityOverview.missingCriticalFields)}
         />
       </div>
 
