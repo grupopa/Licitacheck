@@ -1407,6 +1407,228 @@ function validateDecisionPayload(payload: z.infer<typeof decisionOutputSchema>) 
   return { valid: true as const };
 }
 
+function hasHardFactualSignal(value: string) {
+  const text = value.trim();
+  if (!text) {
+    return false;
+  }
+
+  return /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(text) || /\b\d{4}-\d{2}-\d{2}\b/.test(text) || /\b(?:r\$|\d+[\.,]\d{2})\b/i.test(text);
+}
+
+function tokenizeAnchors(values: Array<string | null | undefined>) {
+  const stop = new Set([
+    "de",
+    "da",
+    "do",
+    "das",
+    "dos",
+    "para",
+    "com",
+    "sem",
+    "que",
+    "uma",
+    "por",
+    "ser",
+    "na",
+    "no",
+    "em",
+    "ao",
+    "aos",
+    "as",
+    "os",
+    "e"
+  ]);
+
+  const tokens = new Set<string>();
+
+  for (const value of values) {
+    if (!value) {
+      continue;
+    }
+
+    for (const token of normalizeToken(value).split(" ")) {
+      if (token.length < 5 || stop.has(token)) {
+        continue;
+      }
+
+      tokens.add(token);
+      if (tokens.size >= 60) {
+        return tokens;
+      }
+    }
+  }
+
+  return tokens;
+}
+
+function validateDecisionFactualAnchors(input: {
+  payload: ReturnType<typeof normalizeDecisionPayload>;
+  snapshot: ReportSnapshot;
+  extractedSignals: ExtractionSignals;
+}) {
+  const textPool = [
+    input.payload.main_reason,
+    input.payload.final_summary,
+    ...input.payload.key_factors.flatMap((item) => [item.factor, item.effect_on_decision]),
+    ...input.payload.critical_risks
+  ];
+
+  const normalizedPool = normalizeToken(textPool.join(" "));
+  const anchorTokens = tokenizeAnchors([
+    input.snapshot.opportunity?.structuredAnalysis?.resumo.objeto ?? null,
+    input.snapshot.opportunity?.structuredAnalysis?.resumo.modalidade ?? null,
+    input.snapshot.opportunity?.structuredAnalysis?.resumo.criterio_julgamento ?? null,
+    input.snapshot.opportunity?.structuredAnalysis?.resumo.plataforma ?? null,
+    input.snapshot.opportunity?.structuredAnalysis?.prazos.data_sessao ?? null,
+    input.snapshot.opportunity?.structuredAnalysis?.prazos.data_fim_propostas ?? null,
+    ...(input.snapshot.opportunity?.criticalFieldEvidence ?? []).flatMap((item) => [
+      item.label,
+      item.editalValue,
+      item.pncpValue
+    ]),
+    ...input.extractedSignals.critical_requirements,
+    ...input.extractedSignals.deadlines
+  ]);
+
+  const matchedAnchors = [...anchorTokens].filter((token) => normalizedPool.includes(token));
+  const hardSignals = textPool.filter((value) => hasHardFactualSignal(value));
+
+  if (matchedAnchors.length >= 2 || hardSignals.length >= 1) {
+    return { valid: true as const };
+  }
+
+  return {
+    valid: false as const,
+    reason:
+      "Texto sem ancoragem factual suficiente nos dados estruturados do edital/PNCP."
+  };
+}
+
+function buildSemanticSectionAnalyses(input: {
+  snapshot: ReportSnapshot;
+  finalDecision: FinalDecisionV2;
+  normalizedPayload: ReturnType<typeof normalizeDecisionPayload>;
+  extractedSignals: ExtractionSignals;
+}) {
+  const structured = input.snapshot.opportunity?.structuredAnalysis;
+  const evidence = input.snapshot.opportunity?.criticalFieldEvidence ?? [];
+  const quality = input.snapshot.opportunity?.reportQuality;
+
+  const findEvidence = (key: string) => evidence.find((item) => item.key === key);
+
+  const sessionEvidence = findEvidence("session_datetime");
+  const valueEvidence = findEvidence("estimated_total_value");
+  const modalityEvidence = findEvidence("modality");
+  const criteriaEvidence = findEvidence("judgment_criteria");
+
+  const buildEvidenceLine = (title: string, value: string | null | undefined) =>
+    value ? `${title}: ${value}` : `${title}: Não identificado no edital`;
+
+  const sections = [
+    {
+      section: "Objeto e enquadramento",
+      confidence: 0.82,
+      summary: limitText(
+        structured?.resumo.objeto ?? input.extractedSignals.object_summary ?? "Objeto não identificado com segurança.",
+        220
+      ),
+      evidence: dedupeByMeaning(
+        [
+          buildEvidenceLine("Modalidade", modalityEvidence?.editalValue ?? structured?.resumo.modalidade),
+          buildEvidenceLine("Critério", criteriaEvidence?.editalValue ?? structured?.resumo.criterio_julgamento),
+          buildEvidenceLine("Objeto", structured?.resumo.objeto)
+        ],
+        4,
+        180
+      )
+    },
+    {
+      section: "Prazos operacionais",
+      confidence: sessionEvidence?.status === "coerente" ? 0.88 : 0.7,
+      summary: limitText(
+        input.finalDecision.attentionPoints.find((item) => /sess[aã]o|prazo|proposta|lances?/i.test(item)) ??
+          "Prazos operacionais consolidados com foco em fim de propostas e sessão pública.",
+        220
+      ),
+      evidence: dedupeByMeaning(
+        [
+          buildEvidenceLine("Sessão", structured?.prazos.data_sessao),
+          buildEvidenceLine("Fim propostas", structured?.prazos.data_fim_propostas),
+          buildEvidenceLine("Início propostas", structured?.prazos.data_inicio_propostas),
+          sessionEvidence
+            ? `Coerência Edital x PNCP: ${sessionEvidence.status} (${sessionEvidence.confidence})`
+            : "Coerência de sessão não consolidada."
+        ],
+        5,
+        180
+      )
+    },
+    {
+      section: "Habilitação e exigências",
+      confidence: 0.76,
+      summary: limitText(
+        input.extractedSignals.critical_requirements[0] ??
+          "Habilitação mapeada com necessidade de revisão dos pontos técnicos críticos.",
+        220
+      ),
+      evidence: dedupeByMeaning(
+        [
+          ...input.extractedSignals.critical_requirements,
+          ...input.extractedSignals.qualification_risks,
+          ...input.finalDecision.attentionPoints.filter((item) => /habilita|atestado|certid[aã]o|qualifica/i.test(item))
+        ],
+        5,
+        180
+      )
+    },
+    {
+      section: "Viabilidade econômica",
+      confidence: valueEvidence?.status === "coerente" ? 0.85 : 0.68,
+      summary: limitText(
+        input.normalizedPayload.main_reason,
+        220
+      ),
+      evidence: dedupeByMeaning(
+        [
+          valueEvidence
+            ? `Valor estimado edital: ${valueEvidence.editalValue} | PNCP: ${valueEvidence.pncpValue}`
+            : buildEvidenceLine("Valor estimado", structured?.resumo.valor_estimado),
+          `Margem estimada: ${mapOpportunityLevelLabel(input.normalizedPayload.opportunity.margin)}`,
+          `Atratividade: ${mapOpportunityLevelLabel(input.normalizedPayload.opportunity.attractiveness)}`,
+          `Concorrência: ${mapOpportunityLevelLabel(input.normalizedPayload.opportunity.competition)}`
+        ],
+        5,
+        180
+      )
+    },
+    {
+      section: "Risco e decisão",
+      confidence: quality?.publishReady === false ? 0.72 : 0.86,
+      summary: limitText(input.finalDecision.summary, 220),
+      evidence: dedupeByMeaning(
+        [
+          ...input.finalDecision.attentionPoints,
+          ...(quality?.blockedReasons ?? []),
+          ...input.normalizedPayload.critical_risks
+        ],
+        6,
+        180
+      )
+    }
+  ];
+
+  return sections
+    .map((section) => ({
+      ...section,
+      evidence:
+        section.evidence.length > 0
+          ? section.evidence
+          : ["Não identificado no edital"]
+    }))
+    .slice(0, 10);
+}
+
 function normalizeDecisionPayload(payload: DecisionOutput, extractedSignals: ExtractionSignals) {
   let keyFactors = payload.key_factors
     .map((factor) => ({
@@ -1770,6 +1992,32 @@ export async function generateAiReportInsight(input: {
           continue;
         }
 
+        const factualQuality = validateDecisionFactualAnchors({
+          payload: normalizedPayload,
+          snapshot: input.snapshot,
+          extractedSignals
+        });
+
+        if (!factualQuality.valid) {
+          reportAiLogger.warn("AI decision payload failed factual anchoring validation.", {
+            analysisId: input.analysis.id,
+            provider,
+            strictness,
+            reason: factualQuality.reason
+          });
+
+          if (strictness === "STRICT_RETRY") {
+            throw new AppError({
+              message: "A resposta da IA voltou sem evidência factual suficiente.",
+              code: "AI_REPORT_INVALID_PAYLOAD",
+              statusCode: 502,
+              exposeMessage: true
+            });
+          }
+
+          continue;
+        }
+
         const decisionSuggested = mapDecisionLabel(aiDecision);
         const highImpactFactors = aiPayload.key_factors.filter(
           (factor) => factor.impact === "high"
@@ -1950,12 +2198,12 @@ export async function generateAiReportInsight(input: {
                 : 4
         };
 
-        const sectionAnalyses = normalizedPayload.key_factors.map((factor, index) => ({
-          section: `Fator ${index + 1}`,
-          confidence: factor.impact === "high" ? 0.82 : factor.impact === "medium" ? 0.7 : 0.58,
-          summary: factor.effect_on_decision,
-          evidence: [factor.factor]
-        }));
+        const sectionAnalyses = buildSemanticSectionAnalyses({
+          snapshot: input.snapshot,
+          finalDecision,
+          normalizedPayload,
+          extractedSignals
+        });
 
         const parsedDocument = readParsedDocument(input.analysis);
         const premiumFullReport = buildPremiumFullReport({

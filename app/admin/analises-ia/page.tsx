@@ -46,6 +46,7 @@ export default async function AdminAiAnalysesPage() {
         providerConfigured={runtime.providerConfigured}
         initialReports={initialReports}
         orchestration={orchestration}
+        qualityOverview={ai.qualityOverview}
       />
     </section>
   );

@@ -5,20 +5,32 @@
 @layer base {
   :root {
     --font-sans: "Inter", system-ui, sans-serif;
-    --font-display: "Inter", system-ui, sans-serif;
+    --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
 
-    /* Design system — LicitaCheck Premium B2B */
-    /* Primary Colors */
-    --ds-primary-50: #EFF6FF;
-    --ds-primary-100: #DBEAFE;
-    --ds-primary-200: #BFDBFE;
-    --ds-primary-300: #93C5FD;
-    --ds-primary-400: #60A5FA;
-    --ds-primary-500: #3B82F6;
-    --ds-primary-600: #2563EB;
-    --ds-primary-700: #1D4ED8;
-    --ds-primary-800: #1E40AF;
-    --ds-primary-900: #1E3A8A;
+    /* Design system — LicitaCheck 2.0 Enterprise Gateway */
+    /* Primary Colors - Navy Professional */
+    --ds-primary-50: #F0F9FF;
+    --ds-primary-100: #E0F2FE;
+    --ds-primary-200: #BAE6FD;
+    --ds-primary-300: #7DD3FC;
+    --ds-primary-400: #38BDF8;
+    --ds-primary-500: #0EA5E9;
+    --ds-primary-600: #0284C7;
+    --ds-primary-700: #0369A1;
+    --ds-primary-800: #075985;
+    --ds-primary-900: #0C4A6E;
+
+    /* Secondary Colors - Slate Professional */
+    --ds-secondary-50: #F8FAFC;
+    --ds-secondary-100: #F1F5F9;
+    --ds-secondary-200: #E2E8F0;
+    --ds-secondary-300: #CBD5E1;
+    --ds-secondary-400: #94A3B8;
+    --ds-secondary-500: #64748B;
+    --ds-secondary-600: #475569;
+    --ds-secondary-700: #334155;
+    --ds-secondary-800: #1E293B;
+    --ds-secondary-900: #0F172A;
 
     /* Success Colors */
     --ds-success-50: #F0FDF4;
@@ -31,18 +43,6 @@
     --ds-success-700: #15803D;
     --ds-success-800: #166534;
     --ds-success-900: #14532D;
-
-    /* Danger Colors */
-    --ds-danger-50: #FEF2F2;
-    --ds-danger-100: #FEE2E2;
-    --ds-danger-200: #FECACA;
-    --ds-danger-300: #FCA5A5;
-    --ds-danger-400: #F87171;
-    --ds-danger-500: #EF4444;
-    --ds-danger-600: #DC2626;
-    --ds-danger-700: #B91C1C;
-    --ds-danger-800: #991B1B;
-    --ds-danger-900: #7F1D1D;
 
     /* Warning Colors */
     --ds-warning-50: #FFFBEB;
@@ -92,8 +92,8 @@
     --ds-text-secondary: #64748B;
 
     /* Tailwind CSS variable tokens (HSL) */
-    --background: 216 50% 97%;       /* #F6F9FC */
-    --foreground: 213 74% 15%;       /* #0A2540 */
+    --background: 210 40% 98%;       /* #F8FAFC */
+    --foreground: 222 84% 5%;        /* #0F172A */
     --card: 0 0% 100%;               /* #FFFFFF */
     --card-foreground: 213 74% 15%;
     --popover: 0 0% 100%;

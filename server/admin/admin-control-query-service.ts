@@ -8,6 +8,7 @@ import {
 } from "@/server/services/ai/ai-provider-config";
 import { getSiteSettings } from "@/server/billing/plan-service";
 import { unstable_cache } from "next/cache";
+import { parseReportSnapshot } from "@/lib/report-snapshot";
 
 // Admin list queries are expensive (400–600 rows with joins) and change infrequently.
 // Cache for 60 seconds to avoid hammering the database on every admin panel refresh.
@@ -202,10 +203,53 @@ export async function listAdminAiAnalyses() {
     prisma.chatMessage.count()
   ]);
 
+  const reportQualityMetrics = recentReports.reduce(
+    (accumulator, report) => {
+      const parsedSnapshot = parseReportSnapshot(report.contentSnapshot);
+      const quality = parsedSnapshot?.reportKind === "OPPORTUNITY_SCOUT"
+        ? parsedSnapshot.opportunity?.reportQuality
+        : null;
+
+      if (!quality) {
+        return accumulator;
+      }
+
+      accumulator.totalWithQuality += 1;
+      accumulator.criticalDivergences += quality.criticalDivergences;
+      accumulator.missingCriticalFields += quality.missingCriticalFields;
+
+      if (!quality.publishReady) {
+        accumulator.blockedReports += 1;
+      }
+
+      return accumulator;
+    },
+    {
+      totalWithQuality: 0,
+      blockedReports: 0,
+      criticalDivergences: 0,
+      missingCriticalFields: 0
+    }
+  );
+
+  const blockedRatePercent =
+    reportQualityMetrics.totalWithQuality > 0
+      ? Number(
+          (
+            (reportQualityMetrics.blockedReports / reportQualityMetrics.totalWithQuality) *
+            100
+          ).toFixed(1)
+        )
+      : 0;
+
   return {
     recentReports,
     assistantMessages,
     chatMessages,
+    qualityOverview: {
+      ...reportQualityMetrics,
+      blockedRatePercent
+    },
     orchestration: getAiOrchestrationMetrics()
   };
 }
