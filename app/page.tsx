@@ -269,7 +269,7 @@ export default async function EnterpriseLandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-neutral-900">
+    <div className="min-h-screen bg-white text-neutral-900 enterprise-landing">
       <EnterpriseHeader />
 
       <main>
