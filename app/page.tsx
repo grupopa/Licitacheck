@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 
+import "@/app/styles/enterprise-design-system.css";
+
 import { EnterpriseHeader } from "@/components/public/enterprise-header";
 import { EnterpriseFooter } from "@/components/public/enterprise-footer";
 import { Button } from "@/components/ui/button";
