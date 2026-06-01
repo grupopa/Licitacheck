@@ -1449,6 +1449,22 @@ export function formatCompactDate(value: string | null) {
   return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(date);
 }
 
+export function formatCompactDateTime(value: string | null) {
+  if (!value) return "Sem data";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Sem data";
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const readPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${readPart("day")}/${readPart("month")}/${readPart("year")} às ${readPart("hour")}:${readPart("minute")}`;
+}
+
 export function formatOpportunityDateLabel(item: RadarOpportunity) {
   if (item.closingAt) return `Prazo ${formatCompactDate(item.closingAt)}`;
   if (item.openingAt) return `Inicio ${formatCompactDate(item.openingAt)}`;

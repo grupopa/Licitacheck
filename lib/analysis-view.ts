@@ -420,6 +420,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
     generatedReports: detail.generatedReports.map((report) => ({
       id: report.id,
       title: report.title,
+      status: report.status,
       summary: report.summary,
       generatedAt: report.generatedAt?.toISOString() ?? null,
       storagePath: report.storagePath,

@@ -31,13 +31,16 @@ export default async function PricingPage() {
   ]);
 
   const pricingFootnote = resolvePublicPricingFootnote(siteSettings.pricingFootnote);
+  const hasMalformedManagedMarkup =
+    typeof managedPageHtml === "string" && /<(html|head|body|script)\b/i.test(managedPageHtml);
+  const safeManagedPageHtml = hasMalformedManagedMarkup ? null : managedPageHtml;
 
-  if (managedPageHtml) {
+  if (safeManagedPageHtml) {
     return (
       <div className="min-h-screen">
         <SiteHeader isAuthenticated={Boolean(currentUser)} />
         <main className="mx-auto max-w-[1240px] px-4 py-8 sm:px-6 lg:px-8">
-          <ManagedHtmlContent html={managedPageHtml} />
+          <ManagedHtmlContent html={safeManagedPageHtml} />
         </main>
         <SiteFooter />
       </div>

@@ -1,5 +1,3 @@
-import Image from "next/image";
-
 import { cn } from "@/lib/utils";
 
 const LICITACHECK_MARK_SRC = "/brand/licitacheck-mark.png";
@@ -28,15 +26,12 @@ export function LicitacheckMark({ className }: LicitacheckMarkProps) {
       aria-label="LicitaCheck"
       role="img"
     >
-      <Image
+      <img
         src={LICITACHECK_MARK_SRC}
         alt=""
         width={LICITACHECK_MARK_SIZE}
         height={LICITACHECK_MARK_SIZE}
-        quality={100}
-        unoptimized={true}
         className="h-full w-full object-contain"
-        sizes="40px"
       />
     </span>
   );

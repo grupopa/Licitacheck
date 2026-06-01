@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 
 import { EnterpriseHeader } from "@/components/public/enterprise-header";
 import { EnterpriseFooter } from "@/components/public/enterprise-footer";
+import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -42,9 +43,17 @@ export const metadata: Metadata = {
   },
 };
 
+const hasLocalDatabaseUrl = /(?:localhost|127\.0\.0\.1):5432/.test(
+  process.env.DATABASE_URL ?? ""
+);
+const shouldUseDbForPublicPages =
+  process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL !== "true" &&
+  !hasLocalDatabaseUrl &&
+  (process.env.NODE_ENV === "production" || process.env.LC_ENABLE_DB_IN_DEV === "true");
+
 const getLandingPlans = unstable_cache(
   async () => {
-    if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+    if (!shouldUseDbForPublicPages) {
       return PLAN_CATALOG.map((plan, index) => ({
         id: `fallback-${plan.key}`,
         displayOrder: index,
@@ -79,7 +88,7 @@ const getLandingPlans = unstable_cache(
 
 const getLandingSiteSettings = unstable_cache(
   async () => {
-    if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+    if (!shouldUseDbForPublicPages) {
       return { pricingFootnote: DEFAULT_SITE_SETTINGS.pricingFootnote };
     }
 
@@ -253,13 +262,16 @@ export default async function EnterpriseLandingPage() {
   ]);
 
   const pricingFootnote = resolvePublicPricingFootnote(siteSettings.pricingFootnote);
+  const hasMalformedManagedMarkup =
+    typeof managedPageHtml === "string" && /<(html|head|body|script)\b/i.test(managedPageHtml);
+  const safeManagedPageHtml = hasMalformedManagedMarkup ? null : managedPageHtml;
 
-  if (managedPageHtml) {
+  if (safeManagedPageHtml) {
     return (
       <div className="min-h-screen bg-background text-muted-foreground">
         <EnterpriseHeader />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div dangerouslySetInnerHTML={{ __html: managedPageHtml }} />
+          <ManagedHtmlContent html={safeManagedPageHtml} />
         </main>
         <EnterpriseFooter />
       </div>
@@ -893,7 +905,7 @@ export default async function EnterpriseLandingPage() {
                       plan.key === "PRO"
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : plan.priceMonthlyCents === 0
-                        ? "border-blue-600 text-blue-600 hover:bg-blue-50"
+                        ? "border border-blue-600 bg-white text-blue-700 hover:bg-blue-50"
                         : "bg-neutral-900 hover:bg-neutral-800 text-white"
                     }`}
                   >

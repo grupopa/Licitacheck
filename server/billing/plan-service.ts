@@ -23,6 +23,13 @@ const FREE_TRIAL_PERIOD_DAYS = 7;
 const DEFAULT_PAID_PERIOD_DAYS = 30;
 const PLAN_CATALOG_VERSION = "2026-05-28-pricing-7990-12990-enterprise-sob-consulta";
 const PLAN_CATALOG_VERSION_SETTING_KEY = "billing.planCatalogVersion";
+const hasLocalDatabaseUrl = /(?:localhost|127\.0\.0\.1):5432/.test(
+  process.env.DATABASE_URL ?? ""
+);
+const shouldUseBillingDb =
+  process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL !== "true" &&
+  !hasLocalDatabaseUrl &&
+  (process.env.NODE_ENV === "production" || process.env.LC_ENABLE_DB_IN_DEV === "true");
 
 export type UserSubscriptionWithPlan = UserSubscription & {
   plan: Plan;
@@ -108,7 +115,7 @@ export async function ensureBasePlansAndSettings() {
 }
 
 export async function listPlans() {
-  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+  if (!shouldUseBillingDb) {
     return PLAN_CATALOG.map((plan, index) => ({
       id: `fallback-${plan.key}`,
       displayOrder: index,
@@ -142,7 +149,7 @@ export async function getAllPlansForAdmin() {
 }
 
 export async function getSiteSettings() {
-  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+  if (!shouldUseBillingDb) {
     return DEFAULT_SITE_SETTINGS as unknown as Record<string, SiteSetting["value"]>;
   }
 

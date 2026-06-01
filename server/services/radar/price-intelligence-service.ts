@@ -4,15 +4,20 @@ import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 import { fetchJson } from "@/server/providers/shared/http-client";
 import { serverEnv } from "@/server/config/env";
+import { delay } from "@/server/services/radar/radar-utils";
 import { normalizeSearchText } from "@/server/services/radar/opportunity-normalization";
 import {
   buildRadarPncpIntegratedSearchUrl,
   buildPncpSearchItemUrl,
   fetchRadarIntegratedSearchPage
 } from "@/server/services/radar/radar-pncp-client";
+import { fetchPncpPurchaseItems, fetchPncpPurchaseItemResults } from "@/server/services/radar/radar-detail-service";
+import { buildPncpOpportunityUrl, parseNumeroControlePncp } from "@/server/services/radar/radar-utils";
 import type {
   PncpIntegratedSearchItem,
-  PncpIntegratedSearchResponse
+  PncpIntegratedSearchResponse,
+  PncpPurchaseItem,
+  PncpPurchaseItemResult
 } from "@/server/services/radar/radar-server-types";
 
 const piLogger = logger.child({ scope: "price-intelligence" });
@@ -22,6 +27,11 @@ const STOP_WORDS = new Set([
   "por", "sem", "sob", "uma", "uns", "umas", "que", "a", "o", "e",
   "nao", "se", "ou", "mais", "como", "cada", "entre", "ate", "pelo"
 ]);
+
+const DEFAULT_PRICE_LOOKBACK_MONTHS = 24;
+const MAX_PNCP_ITEM_ENRICHMENTS_PER_SEARCH = 20;
+const MAX_PNCP_SUPPLIER_ENRICHMENTS_ON_CACHE_HIT = 25;
+const PNCP_HISTORICAL_PAGE_RETRIES = 2;
 
 export function normalizeItemDescription(text: string | null | undefined) {
   const raw = String(text ?? "").trim();
@@ -56,6 +66,10 @@ export type PriceIntelligenceSearchTerms = {
   catmatCode?: string;
   catserCode?: string;
   agencyCnpj?: string;
+  agencyName?: string;
+  unitCode?: string;
+  unitName?: string;
+  city?: string;
   uf?: string;
   modality?: string;
 };
@@ -64,6 +78,10 @@ export function extractSearchTermsFromOpportunity(opportunity: {
   objetoCompra?: string | null;
   modalidadeNome?: string | null;
   agencyCnpj?: string | null;
+  agencyName?: string | null;
+  unitCode?: string | null;
+  unitName?: string | null;
+  city?: string | null;
   uf?: string | null;
   items?: Array<{
     description?: string | null;
@@ -89,14 +107,31 @@ export function extractSearchTermsFromOpportunity(opportunity: {
     terms.agencyCnpj = opportunity.agencyCnpj;
   }
 
+  if (opportunity.agencyName) {
+    terms.agencyName = opportunity.agencyName;
+  }
+
+  if (opportunity.unitCode) {
+    terms.unitCode = opportunity.unitCode;
+  }
+
+  if (opportunity.unitName) {
+    terms.unitName = opportunity.unitName;
+  }
+
+  if (opportunity.city) {
+    terms.city = opportunity.city;
+  }
+
   if (opportunity.uf) {
     terms.uf = opportunity.uf;
   }
 
   if (opportunity.items && opportunity.items.length > 0) {
-    const firstItem = opportunity.items[0];
-    if (firstItem.catmatCode) terms.catmatCode = firstItem.catmatCode;
-    if (firstItem.catserCode) terms.catserCode = firstItem.catserCode;
+    const firstItemWithCatmat = opportunity.items.find((item) => Boolean(item.catmatCode?.trim()));
+    const firstItemWithCatser = opportunity.items.find((item) => Boolean(item.catserCode?.trim()));
+    if (firstItemWithCatmat?.catmatCode) terms.catmatCode = firstItemWithCatmat.catmatCode;
+    if (firstItemWithCatser?.catserCode) terms.catserCode = firstItemWithCatser.catserCode;
 
     for (const item of opportunity.items) {
       const itemTokens = extractTokens(item.description ?? "");
@@ -172,6 +207,8 @@ export type HistoricalPriceResult = {
   pncpControlNumber: string | null;
   agencyName: string | null;
   agencyCnpj: string | null;
+  unitCode: string | null;
+  unitName: string | null;
   city: string | null;
   state: string | null;
   modality: string | null;
@@ -199,6 +236,22 @@ export type SourceBreakdown = Record<string, {
   usedForCalculation: number;
   rejected: number;
 }>;
+
+export type PriceScopeBenchmark = {
+  label: string;
+  recordCount: number;
+  medianUnitPrice: number | null;
+  averageUnitPrice: number | null;
+  minUnitPrice: number | null;
+  maxUnitPrice: number | null;
+};
+
+export type PriceScopeBenchmarks = {
+  sameUnit: PriceScopeBenchmark | null;
+  sameAgency: PriceScopeBenchmark | null;
+  sameCity: PriceScopeBenchmark | null;
+  sameUf: PriceScopeBenchmark | null;
+};
 
 export type PriceIntelligenceResult = {
   status: "confidential" | "not_informed" | "has_estimate";
@@ -229,6 +282,8 @@ export type PriceIntelligenceResult = {
   totalRecordsRejected: number;
   calculationSources: string[];
   hasMixedSources: boolean;
+  scopeBenchmarks: PriceScopeBenchmarks;
+  calculationScopeLabel: string | null;
 };
 
 export async function searchHistoricalPrices(
@@ -250,7 +305,16 @@ export async function searchHistoricalPrices(
     if (cached.length >= 8) {
       piLogger.info("Price intelligence cache hit.", { signature: cacheSignature, count: cached.length });
       cachedRecords = cached.map(mapRecordToResult);
-      return buildPriceIntelligenceResult(cachedRecords, opportunityQuantity, searchTerms);
+      const cachedWithSuppliers = await enrichSuppliersForCachedRecords(cachedRecords);
+      const cachedResult = buildPriceIntelligenceResult(cachedWithSuppliers, opportunityQuantity, searchTerms);
+      if (cachedResult.totalRecordsUsed > 0) {
+        return cachedResult;
+      }
+
+      piLogger.info("Price intelligence cache fallback to live search (no usable records).", {
+        signature: cacheSignature,
+        count: cached.length
+      });
     }
 
     cachedRecords = cached.map(mapRecordToResult);
@@ -292,30 +356,65 @@ async function searchPncpHistoricalPrices(
 
   const results: HistoricalPriceResult[] = [];
   const maxPages = 5;
+  let enrichments = 0;
+  const itemsCache = new Map<string, Promise<PncpPurchaseItem[]>>();
+  const itemResultsCache = new Map<string, Promise<PncpPurchaseItemResult[]>>();
 
   for (let page = 1; page <= maxPages; page++) {
-    try {
-      const response = await fetchRadarIntegratedSearchPage({
-        query,
-        somenteAbertas: false,
-        selectedUfs: searchTerms.uf ? [searchTerms.uf] : [],
-        selectedModalityIds: [],
-        page,
-        pageSize: 50
-      });
+    let pageSucceeded = false;
 
-      const items = response.items ?? [];
-      if (items.length === 0) break;
+    for (let attempt = 1; attempt <= PNCP_HISTORICAL_PAGE_RETRIES + 1; attempt += 1) {
+      try {
+        const response = await fetchRadarIntegratedSearchPage({
+          query,
+          somenteAbertas: false,
+          selectedUfs: searchTerms.uf ? [searchTerms.uf] : [],
+          selectedModalityIds: [],
+          page,
+          pageSize: 50
+        });
 
-      for (const item of items) {
-        const mapped = mapPncpIntegratedItemToHistoricalResult(item, searchTerms);
-        if (mapped) results.push(mapped);
+        const items = response.items ?? [];
+        if (items.length === 0) {
+          pageSucceeded = true;
+          break;
+        }
+
+        for (const item of items) {
+          const mapped = mapPncpIntegratedItemToHistoricalResult(item, searchTerms);
+          if (!mapped) continue;
+
+          if (
+            enrichments < MAX_PNCP_ITEM_ENRICHMENTS_PER_SEARCH &&
+            mapped.homologatedUnitValue == null &&
+            mapped.totalValue == null
+          ) {
+            const enriched = await enrichHistoricalRecordFromPncpItems(mapped, itemsCache, itemResultsCache);
+            if (enriched.totalValue != null || enriched.homologatedUnitValue != null || enriched.quantity != null) {
+              enrichments += 1;
+            }
+            results.push(enriched);
+            continue;
+          }
+
+          results.push(mapped);
+        }
+
+        pageSucceeded = true;
+        if (items.length < 50) break;
+        break;
+      } catch (error) {
+        piLogger.warn("PNCP historical price search page failed.", { page, attempt, error });
+
+        if (attempt <= PNCP_HISTORICAL_PAGE_RETRIES) {
+          await delay(200 * attempt);
+          continue;
+        }
       }
+    }
 
-      if (items.length < 50) break;
-    } catch (error) {
-      piLogger.warn("PNCP historical price search page failed.", { page, error });
-      break;
+    if (!pageSucceeded) {
+      continue;
     }
   }
 
@@ -326,6 +425,129 @@ async function searchPncpHistoricalPrices(
   });
 
   return results;
+}
+
+async function enrichHistoricalRecordFromPncpItems(
+  record: HistoricalPriceResult,
+  itemsCache: Map<string, Promise<PncpPurchaseItem[]>>,
+  itemResultsCache: Map<string, Promise<PncpPurchaseItemResult[]>>
+): Promise<HistoricalPriceResult> {
+  const control = record.pncpControlNumber;
+  if (!control) {
+    return record;
+  }
+
+  const parsed = parseNumeroControlePncp(control);
+  if (!parsed) {
+    return record;
+  }
+
+  const cacheKey = `${parsed.cnpj}-${parsed.ano}-${parsed.sequencial}`;
+  if (!itemsCache.has(cacheKey)) {
+    itemsCache.set(cacheKey, fetchPncpPurchaseItems(parsed));
+  }
+
+  const items = await itemsCache.get(cacheKey);
+  if (!items || items.length === 0) {
+    return record;
+  }
+
+  const baseText = record.itemDescription ?? record.object ?? "";
+  const scoredItems = items
+    .map((item) => ({
+      item,
+      score: calculateSimilarity(item.descricao ?? item.informacaoComplementar ?? "", baseText)
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  const bestMatch = scoredItems[0];
+  const matchedItem = bestMatch && bestMatch.score >= 0.08 ? bestMatch.item : null;
+
+  const numericUnitValues = items
+    .map((item) => parseFloatLike(item.valorUnitarioEstimado))
+    .filter((value): value is number => typeof value === "number" && value > 0);
+  const numericTotals = items
+    .map((item) => parseFloatLike(item.valorTotal))
+    .filter((value): value is number => typeof value === "number" && value > 0);
+  const numericQuantities = items
+    .map((item) => parseFloatLike(item.quantidade))
+    .filter((value): value is number => typeof value === "number" && value > 0);
+
+  const aggregateUnit = numericUnitValues.length > 0
+    ? calculateMedian([...numericUnitValues].sort((a, b) => a - b))
+    : null;
+  const aggregateTotal = numericTotals.length > 0
+    ? numericTotals.reduce((sum, value) => sum + value, 0)
+    : null;
+  const aggregateQuantity = numericQuantities.length > 0
+    ? numericQuantities.reduce((sum, value) => sum + value, 0)
+    : null;
+
+  const chosenItem = matchedItem ?? scoredItems[0]?.item ?? null;
+
+  if (!chosenItem && aggregateUnit == null && aggregateTotal == null) {
+    return record;
+  }
+
+  const quantity = parseFloatLike(chosenItem?.quantidade);
+  const estimatedUnit = parseFloatLike(chosenItem?.valorUnitarioEstimado);
+  const totalValue = parseFloatLike(chosenItem?.valorTotal);
+
+  const normalizedQuantity = quantity && quantity > 0 ? quantity : aggregateQuantity;
+  const normalizedEstimatedUnit = estimatedUnit && estimatedUnit > 0 ? estimatedUnit : aggregateUnit;
+  const normalizedTotal = totalValue && totalValue > 0 ? totalValue : aggregateTotal;
+
+  let calculatedUnit = normalizedEstimatedUnit;
+  if (!calculatedUnit && normalizedTotal && normalizedQuantity) {
+    calculatedUnit = normalizedTotal / normalizedQuantity;
+  }
+
+  let resolvedSupplierName = record.supplierName;
+  let resolvedSupplierCnpj = record.supplierCnpj;
+
+  if (!resolvedSupplierName || !resolvedSupplierCnpj) {
+    const itemNumberRaw = parseFloatLike(chosenItem?.numeroItem ?? null);
+    const itemNumber =
+      itemNumberRaw != null && Number.isFinite(itemNumberRaw) && itemNumberRaw > 0
+        ? Math.trunc(itemNumberRaw)
+        : null;
+
+    if (itemNumber != null) {
+      const resultCacheKey = `${parsed.cnpj}-${parsed.ano}-${parsed.sequencial}-${itemNumber}`;
+      if (!itemResultsCache.has(resultCacheKey)) {
+        itemResultsCache.set(resultCacheKey, fetchPncpPurchaseItemResults(parsed, itemNumber));
+      }
+
+      const itemResults = await itemResultsCache.get(resultCacheKey);
+      const bestResult = itemResults?.find(
+        (result) =>
+          String(result.nomeRazaoSocialFornecedor ?? "").trim().length > 0 ||
+          String(result.niFornecedor ?? "").trim().length > 0
+      );
+
+      if (bestResult) {
+        resolvedSupplierName =
+          String(bestResult.nomeRazaoSocialFornecedor ?? "").trim() ||
+          String(bestResult.niFornecedor ?? "").trim() ||
+          resolvedSupplierName;
+        resolvedSupplierCnpj = String(bestResult.niFornecedor ?? "").trim() || resolvedSupplierCnpj;
+      }
+    }
+  }
+
+  return {
+    ...record,
+    itemDescription: record.itemDescription ?? chosenItem?.descricao ?? chosenItem?.informacaoComplementar ?? null,
+    quantity: record.quantity ?? normalizedQuantity,
+    unit: record.unit ?? chosenItem?.unidadeMedida ?? null,
+    estimatedUnitValue: record.estimatedUnitValue ?? normalizedEstimatedUnit,
+    homologatedUnitValue: record.homologatedUnitValue ?? calculatedUnit,
+    totalValue: record.totalValue ?? normalizedTotal,
+    supplierName: resolvedSupplierName,
+    supplierCnpj: resolvedSupplierCnpj,
+    catmatCode: record.catmatCode ?? (chosenItem?.materialOuServico === "M" ? String(chosenItem.catalogoCodigoItem ?? "") || null : null),
+    catserCode: record.catserCode ?? (chosenItem?.materialOuServico === "S" ? String(chosenItem.catalogoCodigoItem ?? "") || null : null)
+  };
 }
 
 async function searchComprasGovHistoricalPrices(
@@ -419,6 +641,8 @@ async function searchComprasGovHistoricalPrices(
         pncpControlNumber: null,
         agencyName: (meta?.agency as string) ?? null,
         agencyCnpj: null,
+        unitCode: (meta?.unitCode as string) ?? (meta?.uasg as string) ?? null,
+        unitName: (meta?.unitName as string) ?? null,
         city: (meta?.city as string) ?? null,
         state: (meta?.state as string) ?? null,
         modality: null,
@@ -480,11 +704,13 @@ function mapPncpIntegratedItemToHistoricalResult(
 
   return {
     source: "PNCP",
-    sourceUrl: buildPncpSearchItemUrl(item.item_url) ?? `https://pncp.gov.br/app/editais`,
+    sourceUrl: buildPncpOpportunityUrl(controlNumber) ?? buildPncpSearchItemUrl(item.item_url) ?? `https://pncp.gov.br/app/editais`,
     procurementId: item.numero?.toString() ?? null,
     pncpControlNumber: controlNumber,
     agencyName: item.orgao_nome ?? null,
     agencyCnpj: item.orgao_cnpj?.toString() ?? null,
+    unitCode: item.unidade_codigo?.toString() ?? null,
+    unitName: item.unidade_nome ?? null,
     city: item.municipio_nome ?? null,
     state: item.uf ?? null,
     modality: item.modalidade_licitacao_nome ?? null,
@@ -526,6 +752,10 @@ export function calculateProbableBudget(
     record.rejectionReason = null;
   }
 
+  const now = new Date();
+  const minDate = new Date(now);
+  minDate.setMonth(minDate.getMonth() - DEFAULT_PRICE_LOOKBACK_MONTHS);
+
   if (records.length === 0) {
     return {
       probableUnitPrice: null,
@@ -542,10 +772,20 @@ export function calculateProbableBudget(
   }
 
   const withValidPrice = records.filter((r) => {
+    const refDateRaw = r.homologationDate ?? r.resultDate ?? r.publicationDate;
+    if (refDateRaw) {
+      const refDate = new Date(refDateRaw);
+      if (Number.isFinite(refDate.getTime()) && refDate < minDate) {
+        r.rejectionReason = `Fora da janela temporal (${DEFAULT_PRICE_LOOKBACK_MONTHS} meses)`;
+        return false;
+      }
+    }
+
     const hasUnitPrice = typeof r.homologatedUnitValue === "number" && r.homologatedUnitValue > 0;
     const hasCalculablePrice = typeof r.totalValue === "number" && r.totalValue > 0 && typeof r.quantity === "number" && r.quantity > 0;
+    const hasGlobalValueProxy = typeof r.totalValue === "number" && r.totalValue > 0;
 
-    if (!hasUnitPrice && !hasCalculablePrice) {
+    if (!hasUnitPrice && !hasCalculablePrice && !hasGlobalValueProxy) {
       r.rejectionReason = "Sem valor unitario ou total/quantidade para calculo";
       return false;
     }
@@ -565,6 +805,11 @@ export function calculateProbableBudget(
     if (!hasUnitPrice && hasCalculablePrice) {
       r.homologatedUnitValue = (r.totalValue as number) / (r.quantity as number);
       r.rejectionReason = null;
+    } else if (!hasUnitPrice && !hasCalculablePrice && hasGlobalValueProxy) {
+      // Em boa parte do PNCP historico, apenas valor global e retornado.
+      // Usamos esse valor como proxy unitario para nao descartar toda a serie.
+      r.homologatedUnitValue = r.totalValue as number;
+      r.rejectionReason = "Valor global usado como proxy";
     }
 
     return true;
@@ -766,6 +1011,18 @@ function rankRecords(records: HistoricalPriceResult[], searchTerms: PriceIntelli
         score += 30;
       }
 
+      if (searchTerms.unitCode && record.unitCode === searchTerms.unitCode) {
+        score += 35;
+      }
+
+      if (!searchTerms.unitCode && searchTerms.unitName && record.unitName && normalizeItemDescription(record.unitName) === normalizeItemDescription(searchTerms.unitName)) {
+        score += 25;
+      }
+
+      if (searchTerms.city && record.city && normalizeItemDescription(record.city) === normalizeItemDescription(searchTerms.city)) {
+        score += 12;
+      }
+
       if (searchTerms.uf && record.state === searchTerms.uf) {
         score += 15;
       }
@@ -795,6 +1052,129 @@ function rankRecords(records: HistoricalPriceResult[], searchTerms: PriceIntelli
       return record;
     })
     .sort((a, b) => (b.similarityScore ?? 0) - (a.similarityScore ?? 0));
+}
+
+function calculateScopeBenchmark(label: string, records: HistoricalPriceResult[]): PriceScopeBenchmark | null {
+  const prices = records
+    .filter((record) => record.usedInCalculation === true)
+    .map((record) => record.homologatedUnitValue)
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value) && value > 0);
+
+  if (prices.length === 0) {
+    return null;
+  }
+
+  const sorted = [...prices].sort((a, b) => a - b);
+  const median = calculateMedian(sorted);
+  const avg = sorted.reduce((sum, value) => sum + value, 0) / sorted.length;
+
+  return {
+    label,
+    recordCount: sorted.length,
+    medianUnitPrice: median,
+    averageUnitPrice: Number(avg.toFixed(2)),
+    minUnitPrice: sorted[0],
+    maxUnitPrice: sorted[sorted.length - 1]
+  };
+}
+
+function buildScopeBenchmarks(
+  ranked: HistoricalPriceResult[],
+  searchTerms: PriceIntelligenceSearchTerms
+): PriceScopeBenchmarks {
+  const sameUnitRecords = ranked.filter((record) => {
+    if (searchTerms.unitCode && record.unitCode) {
+      return record.unitCode === searchTerms.unitCode;
+    }
+
+    if (!searchTerms.unitCode && searchTerms.unitName && record.unitName) {
+      return normalizeItemDescription(record.unitName) === normalizeItemDescription(searchTerms.unitName);
+    }
+
+    return false;
+  });
+
+  const sameAgencyRecords = ranked.filter((record) => {
+    if (searchTerms.agencyCnpj && record.agencyCnpj) {
+      return record.agencyCnpj === searchTerms.agencyCnpj;
+    }
+
+    if (!searchTerms.agencyCnpj && searchTerms.agencyName && record.agencyName) {
+      return normalizeItemDescription(record.agencyName) === normalizeItemDescription(searchTerms.agencyName);
+    }
+
+    return false;
+  });
+
+  const sameCityRecords = ranked.filter((record) => {
+    if (!searchTerms.city || !record.city) return false;
+    return normalizeItemDescription(record.city) === normalizeItemDescription(searchTerms.city);
+  });
+
+  const sameUfRecords = ranked.filter((record) => {
+    if (!searchTerms.uf || !record.state) return false;
+    return String(record.state).toUpperCase() === String(searchTerms.uf).toUpperCase();
+  });
+
+  return {
+    sameUnit: calculateScopeBenchmark("Mesma unidade/UASG", sameUnitRecords),
+    sameAgency: calculateScopeBenchmark("Mesmo órgão", sameAgencyRecords),
+    sameCity: calculateScopeBenchmark("Mesmo município", sameCityRecords),
+    sameUf: calculateScopeBenchmark("Mesma UF", sameUfRecords)
+  };
+}
+
+function selectPreferredScopeRecords(
+  ranked: HistoricalPriceResult[],
+  searchTerms: PriceIntelligenceSearchTerms
+) {
+  const sameUnit = ranked.filter((record) => {
+    if (searchTerms.unitCode && record.unitCode) {
+      return record.unitCode === searchTerms.unitCode;
+    }
+    if (!searchTerms.unitCode && searchTerms.unitName && record.unitName) {
+      return normalizeItemDescription(record.unitName) === normalizeItemDescription(searchTerms.unitName);
+    }
+    return false;
+  });
+
+  if (sameUnit.length >= 4) {
+    return { scopeLabel: "Mesma unidade/UASG", records: sameUnit };
+  }
+
+  const sameAgency = ranked.filter((record) => {
+    if (searchTerms.agencyCnpj && record.agencyCnpj) {
+      return record.agencyCnpj === searchTerms.agencyCnpj;
+    }
+    if (!searchTerms.agencyCnpj && searchTerms.agencyName && record.agencyName) {
+      return normalizeItemDescription(record.agencyName) === normalizeItemDescription(searchTerms.agencyName);
+    }
+    return false;
+  });
+
+  if (sameAgency.length >= 4) {
+    return { scopeLabel: "Mesmo órgão", records: sameAgency };
+  }
+
+  const sameCity = ranked.filter((record) => {
+    if (!searchTerms.city || !record.city) return false;
+    return normalizeItemDescription(record.city) === normalizeItemDescription(searchTerms.city);
+  });
+
+  if (sameCity.length >= 4) {
+    return { scopeLabel: "Mesmo município", records: sameCity };
+  }
+
+  const sameUf = ranked.filter((record) => {
+    if (!searchTerms.uf || !record.state) return false;
+    return String(record.state).toUpperCase() === String(searchTerms.uf).toUpperCase();
+  });
+
+  if (sameUf.length >= 4) {
+    return { scopeLabel: "Mesma UF", records: sameUf };
+  }
+
+  return { scopeLabel: "Base geral", records: ranked };
 }
 
 function buildPriceIntelligenceResult(
@@ -828,12 +1208,22 @@ function buildPriceIntelligenceResult(
       totalRecordsUsed: 0,
       totalRecordsRejected: 0,
       calculationSources: [],
-      hasMixedSources: false
+      hasMixedSources: false,
+      scopeBenchmarks: {
+        sameUnit: null,
+        sameAgency: null,
+        sameCity: null,
+        sameUf: null
+      },
+      calculationScopeLabel: null
     };
   }
 
   const ranked = searchTerms ? rankRecords(records, searchTerms) : records;
-  const budget = calculateProbableBudget(ranked, opportunityQuantity);
+  const preferredScope = searchTerms
+    ? selectPreferredScopeRecords(ranked, searchTerms)
+    : { scopeLabel: "Base geral", records: ranked };
+  const budget = calculateProbableBudget(preferredScope.records, opportunityQuantity);
 
   const best = ranked[0];
   const lastSimilarPurchase = best ? {
@@ -912,7 +1302,16 @@ function buildPriceIntelligenceResult(
     totalRecordsUsed: totalUsed,
     totalRecordsRejected: totalRejected,
     calculationSources,
-    hasMixedSources
+    hasMixedSources,
+    calculationScopeLabel: preferredScope.scopeLabel,
+    scopeBenchmarks: searchTerms
+      ? buildScopeBenchmarks(ranked, searchTerms)
+      : {
+          sameUnit: null,
+          sameAgency: null,
+          sameCity: null,
+          sameUf: null
+        }
   };
 
   result.summary = generatePriceIntelligenceSummary(result, searchTerms ?? { keywords: [] });
@@ -999,7 +1398,23 @@ function parseFloatLike(value: unknown) {
     return value;
   }
   if (typeof value === "string") {
-    const parsed = Number(value.replace(/[^\d.,]/g, "").replace(",", "."));
+    const compact = value.trim().replace(/\s+/g, "");
+    const normalized = compact
+      .replace(/[Rr]\$/g, "")
+      .replace(/[^0-9,.-]/g, "");
+
+    let candidate = normalized;
+    const hasComma = normalized.includes(",");
+    const hasDot = normalized.includes(".");
+
+    if (hasComma && hasDot) {
+      // Ex.: 2.345,67 -> 2345.67
+      candidate = normalized.replace(/\./g, "").replace(",", ".");
+    } else if (hasComma) {
+      candidate = normalized.replace(",", ".");
+    }
+
+    const parsed = Number(candidate);
     if (Number.isFinite(parsed) && parsed > 0) {
       return parsed;
     }
@@ -1019,6 +1434,8 @@ function mapRecordToResult(record: any): HistoricalPriceResult {
     pncpControlNumber: record.pncpControlNumber,
     agencyName: record.agencyName,
     agencyCnpj: record.agencyCnpj,
+    unitCode: null,
+    unitName: null,
     city: record.city,
     state: record.state,
     modality: record.modality,
@@ -1038,4 +1455,31 @@ function mapRecordToResult(record: any): HistoricalPriceResult {
     publicationDate: record.publicationDate ? new Date(record.publicationDate).toISOString() : null,
     similarityScore: record.similarityScore ? Number(record.similarityScore) : 0
   };
+}
+
+async function enrichSuppliersForCachedRecords(records: HistoricalPriceResult[]) {
+  const needsEnrichment = records.filter(
+    (record) =>
+      record.source === "PNCP" &&
+      (!record.supplierName || String(record.supplierName).trim().length === 0)
+  );
+
+  if (needsEnrichment.length === 0) {
+    return records;
+  }
+
+  const itemsCache = new Map<string, Promise<PncpPurchaseItem[]>>();
+  const itemResultsCache = new Map<string, Promise<PncpPurchaseItemResult[]>>();
+  const enrichedMap = new Map<string, HistoricalPriceResult>();
+
+  for (const record of needsEnrichment.slice(0, MAX_PNCP_SUPPLIER_ENRICHMENTS_ON_CACHE_HIT)) {
+    const enriched = await enrichHistoricalRecordFromPncpItems(record, itemsCache, itemResultsCache);
+    const key = record.pncpControlNumber ?? record.id ?? `${record.procurementId ?? ""}-${record.publicationDate ?? ""}`;
+    enrichedMap.set(key, enriched);
+  }
+
+  return records.map((record) => {
+    const key = record.pncpControlNumber ?? record.id ?? `${record.procurementId ?? ""}-${record.publicationDate ?? ""}`;
+    return enrichedMap.get(key) ?? record;
+  });
 }

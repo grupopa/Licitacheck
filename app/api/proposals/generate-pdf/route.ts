@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFPage, StandardFonts, rgb, type PDFFont } from "pdf-lib";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -269,14 +269,14 @@ async function loadLogo(pdf: PDFDocument, logoUrl: string) {
   }
 }
 
-function drawTableHeader(page: PDFDocument, columns: number[], y: number, font: any) {
+function drawTableHeader(page: PDFPage, columns: number[], y: number, font: PDFFont) {
   page.drawRectangle({ x: 38, y: y - 8, width: 519.28, height: 22, color: rgb(0.04, 0.07, 0.12) });
   ["Item", "Descrição", "Un.", "Qtd.", "Unit.", "Total"].forEach((label, index) => {
     page.drawText(label, { x: columns[index] + 3, y: y - 1, size: 6.8, font, color: rgb(1, 1, 1) });
   });
 }
 
-function drawFooter(page: PDFDocument, font: any, companyName: string, pageNumber: number, margin: number) {
+function drawFooter(page: PDFPage, font: PDFFont, companyName: string, pageNumber: number, margin: number) {
   const width = page.getWidth();
   page.drawLine({ start: { x: margin, y: 44 }, end: { x: width - margin, y: 44 }, thickness: 0.5, color: rgb(0.84, 0.88, 0.94) });
   page.drawText(`${companyName} | Página ${pageNumber}`, { x: margin, y: 26, size: 8, font, color: rgb(0.39, 0.45, 0.55) });

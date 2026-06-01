@@ -5,6 +5,7 @@ import {
 
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
+import { searchCatalogSuggestions } from "@/server/services/catalog/catalog-service";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { stripHtmlToText } from "@/lib/text";
 import { normalizeOpportunityObject } from "@/lib/opportunity-object";
@@ -62,6 +63,12 @@ const radarItemResultsCache = new Map<
   string,
   { expiresAt: number; results: PncpPurchaseItemResult[] }
 >();
+const radarCatalogInferenceCache = new Map<
+  string,
+  Promise<{ type: "CATMAT" | "CATSER"; code: number; score: number } | null>
+>();
+const radarCatalogInferenceLimit = 12;
+const radarCatalogInferenceMinScore = 72;
 
 function pruneRadarDetailCache() {
   const now = Date.now();
@@ -274,7 +281,7 @@ export async function fetchPncpPurchaseItems(parsedControl: {
   }
 }
 
-async function fetchPncpPurchaseItemResults(
+export async function fetchPncpPurchaseItemResults(
   parsedControl: {
     cnpj: string;
     sequencial: string | number;
@@ -587,6 +594,9 @@ export async function getRadarOpportunityByControl(
     result.portalItemSummary = buildRadarDetailSummary(result.portalItems);
   }
 
+  result.items = await inferRadarCatalogCodes(result.items);
+  result.portalItems = await inferRadarCatalogCodes(result.portalItems);
+
   void prisma.radarOpportunityIndex
     .update({
       where: {
@@ -748,6 +758,10 @@ function mapNormalizedOpportunityItemToRadarDetailItem(item: {
   unit: string | null;
   estimatedUnitValue: number | null;
   estimatedTotalValue: number | null;
+  catmatCode: string | null;
+  catserCode: string | null;
+  catalogCodeSource: string | null;
+  catalogCodeConfidence: string | null;
   requirementFlags: Prisma.JsonValue;
   itemDataQuality: OpportunityItemDataQuality;
   rawMetadata: Prisma.JsonValue;
@@ -769,10 +783,24 @@ function mapNormalizedOpportunityItemToRadarDetailItem(item: {
     reference: null,
     requirementFlags: item.requirementFlags,
     itemDataQuality: item.itemDataQuality,
-    catmatCode: (rawMeta.selectedCatmatCode as string | null) ?? null,
-    catserCode: (rawMeta.selectedCatserCode as string | null) ?? null,
-    catalogCodeSource: (rawMeta.catalogCodeSource as string | null) ?? null,
-    catalogCodeConfidence: (rawMeta.catalogCodeConfidence as string | null) ?? null,
+    catmatCode:
+      (rawMeta.selectedCatmatCode as string | null) ??
+      item.catmatCode ??
+      (rawMeta.catmatCode as string | null) ??
+      null,
+    catserCode:
+      (rawMeta.selectedCatserCode as string | null) ??
+      item.catserCode ??
+      (rawMeta.catserCode as string | null) ??
+      null,
+    catalogCodeSource:
+      (rawMeta.catalogCodeSource as string | null) ??
+      item.catalogCodeSource ??
+      null,
+    catalogCodeConfidence:
+      (rawMeta.catalogCodeConfidence as string | null) ??
+      item.catalogCodeConfidence ??
+      null,
   };
 }
 
@@ -949,6 +977,10 @@ export function mapPurchaseItemToRadarDetailItem(
   const estimatedTotalValue = parsedEstimatedTotalValue ?? fallbackTotalValue;
   const reference = itemNumber != null ? collectItemReference(resultsByItemNumber.get(itemNumber) ?? []) : null;
   const description = normalizeTextOrNull(item.descricao);
+  const catalogCode = normalizeTextOrNull(item.catalogoCodigoItem);
+  const materialOuServico = normalizeTextOrNull(item.materialOuServico)?.toUpperCase() ?? null;
+  const catmatCode = materialOuServico === "M" ? catalogCode : null;
+  const catserCode = materialOuServico === "S" ? catalogCode : null;
 
   if (!description) {
     return null;
@@ -965,8 +997,129 @@ export function mapPurchaseItemToRadarDetailItem(
     judgmentCriteria: normalizeTextOrNull(item.criterioJulgamentoNome),
     status: normalizeTextOrNull(item.situacaoCompraItem),
     hasPublishedResult: item.temResultado === true || (reference?.resultCount ?? 0) > 0,
-    reference
+    reference,
+    catmatCode,
+    catserCode,
+    catalogCodeSource: catalogCode ? "PNCP_ITEM" : null,
+    catalogCodeConfidence: catalogCode ? "HIGH" : null
   };
+}
+
+function buildRadarCatalogInferenceQuery(item: Pick<RadarOpportunityDetailItem, "description" | "additionalInfo">) {
+  return [item.description, item.additionalInfo]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeCatalogInferenceSelection(
+  suggestions: Awaited<ReturnType<typeof searchCatalogSuggestions>>,
+  preferredType: "CATMAT" | "CATSER" | null
+) {
+  const ranked = [...suggestions]
+    .filter((suggestion) => suggestion.score >= radarCatalogInferenceMinScore)
+    .sort((left, right) => right.score - left.score);
+
+  if (ranked.length === 0) {
+    return null;
+  }
+
+  if (preferredType) {
+    const preferredMatch = ranked.find((suggestion) => suggestion.type === preferredType);
+    if (preferredMatch) {
+      return preferredMatch;
+    }
+  }
+
+  return ranked[0] ?? null;
+}
+
+function determinePreferredCatalogType(item: Pick<RadarOpportunityDetailItem, "description" | "additionalInfo">) {
+  const text = `${item.description} ${item.additionalInfo ?? ""}`.toLowerCase();
+  if (/(\bservi[çc]o\b|\bassistencia\b|\bsuporte\b|\bmanutencao\b|\btreinamento\b)/i.test(text)) {
+    return "CATSER" as const;
+  }
+  if (/(\bmaterial\b|\binsumo\b|\bequipamento\b|\bproduto\b|\baquisicao\b)/i.test(text)) {
+    return "CATMAT" as const;
+  }
+  return null;
+}
+
+async function inferRadarCatalogCodeForItem(item: RadarOpportunityDetailItem) {
+  if (item.catmatCode || item.catserCode) {
+    return item;
+  }
+
+  const query = buildRadarCatalogInferenceQuery(item);
+  if (query.length < 3) {
+    return item;
+  }
+
+  const cacheKey = query.toLowerCase();
+  let selectionPromise = radarCatalogInferenceCache.get(cacheKey);
+
+  if (!selectionPromise) {
+    selectionPromise = (async () => {
+      const suggestions = await searchCatalogSuggestions(query, 6);
+      return normalizeCatalogInferenceSelection(suggestions, determinePreferredCatalogType(item));
+    })();
+    radarCatalogInferenceCache.set(cacheKey, selectionPromise);
+  }
+
+  const selection = await selectionPromise;
+  if (!selection) {
+    return item;
+  }
+
+  return {
+    ...item,
+    catmatCode: selection.type === "CATMAT" ? String(selection.code) : null,
+    catserCode: selection.type === "CATSER" ? String(selection.code) : null,
+    catalogCodeSource: item.catalogCodeSource ?? "INFERRED",
+    catalogCodeConfidence: selection.score >= 88 ? "HIGH" : selection.score >= 78 ? "MEDIUM" : "LOW"
+  };
+}
+
+async function inferRadarCatalogCodes(items: RadarOpportunityDetailItem[]) {
+  const indexes: number[] = [];
+
+  for (let index = 0; index < items.length; index += 1) {
+    if (items[index]?.catmatCode || items[index]?.catserCode) {
+      continue;
+    }
+
+    indexes.push(index);
+    if (indexes.length >= radarCatalogInferenceLimit) {
+      break;
+    }
+  }
+
+  if (indexes.length === 0) {
+    return items;
+  }
+
+  const enrichedItems = [...items];
+  const inferredEntries = await Promise.all(
+    indexes.map(async (index) => {
+      const item = enrichedItems[index];
+      if (!item) {
+        return null;
+      }
+
+      const inferredItem = await inferRadarCatalogCodeForItem(item);
+      return inferredItem === item ? null : { index, inferredItem };
+    })
+  );
+
+  for (const entry of inferredEntries) {
+    if (!entry) {
+      continue;
+    }
+    enrichedItems[entry.index] = entry.inferredItem;
+  }
+
+  return enrichedItems;
 }
 
 export function buildRadarDetailSummary(items: RadarOpportunityDetailItem[]): RadarOpportunityDetailSummary {

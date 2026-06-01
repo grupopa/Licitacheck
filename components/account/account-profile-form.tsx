@@ -26,6 +26,7 @@ type AccountPatchResponse = {
   error?: string;
   user?: Partial<FormValues> & {
     opportunityDigestEnabled?: boolean;
+    agendaReminderEnabled?: boolean;
   };
   redirectTo?: string;
   requiresEmailVerification?: boolean;
@@ -54,7 +55,8 @@ export function AccountProfileForm({
   const [savedValues, setSavedValues] = useState<FormValues>({
     ...defaultValues,
     additionalBusinessCnpjs: defaultValues.additionalBusinessCnpjs ?? "",
-    opportunityDigestEnabled: defaultValues.opportunityDigestEnabled ?? true
+    opportunityDigestEnabled: defaultValues.opportunityDigestEnabled ?? true,
+    agendaReminderEnabled: defaultValues.agendaReminderEnabled ?? true
   });
   const [submissionState, setSubmissionState] = useState<{
     tone: "success" | "error";
@@ -148,6 +150,10 @@ export function AccountProfileForm({
           opportunityDigestEnabled:
             payload?.user?.opportunityDigestEnabled ??
             payloadValues.opportunityDigestEnabled ??
+            true,
+          agendaReminderEnabled:
+            payload?.user?.agendaReminderEnabled ??
+            payloadValues.agendaReminderEnabled ??
             true
         };
 
@@ -467,6 +473,23 @@ export function AccountProfileForm({
               </span>
               <p className="text-xs text-muted-foreground">
                 Enviado todos os dias às 08h (horário de Brasília) com as oportunidades de maior aderência ao seu perfil.
+              </p>
+            </div>
+          </label>
+        </div>
+        <div className="subtle-card px-4 py-3">
+          <label className="flex cursor-pointer items-start gap-3">
+            <input
+              type="checkbox"
+              className="mt-1 h-4 w-4 rounded border border-border"
+              {...form.register("agendaReminderEnabled")}
+            />
+            <div className="space-y-1">
+              <span className="text-sm leading-6 text-foreground">
+                Ativar lembretes operacionais da Agenda (independente do digest).
+              </span>
+              <p className="text-xs text-muted-foreground">
+                Use esta opção para receber alertas de prazos e sessões mesmo se o digest estiver desativado.
               </p>
             </div>
           </label>

@@ -84,6 +84,23 @@ export function ItemCatmatSelector({
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [searchTerm, open, doSearch]);
 
+  useEffect(() => {
+    if (!open || hasSelection) {
+      return;
+    }
+
+    if (searchTerm.trim().length > 0) {
+      return;
+    }
+
+    const initialTerm = itemDescription.trim();
+    if (initialTerm.length < 2) {
+      return;
+    }
+
+    setSearchTerm(initialTerm);
+  }, [hasSelection, itemDescription, open, searchTerm]);
+
   const selectCode = useCallback(async (type: "CATMAT" | "CATSER", code: number) => {
     setSaving(true);
     setError(null);

@@ -68,7 +68,8 @@ export async function POST(request: Request) {
           opportunityDigestEnabled: true,
           opportunityDigestEmail: true,
           weeklyOpportunityDigestEnabled: true,
-          dailyOpportunityDigestEnabled: true
+          dailyOpportunityDigestEnabled: true,
+          agendaReminderEnabled: true
         }
       }),
       prisma.radarPreference.findUnique({
@@ -104,6 +105,7 @@ export async function POST(request: Request) {
         existingProfile?.opportunityDigestEnabled ??
         true,
       dailyDigestEnabled: existingProfile?.dailyOpportunityDigestEnabled ?? false,
+      agendaReminderEnabled: existingProfile?.agendaReminderEnabled ?? true,
       digestEmail: existingProfile?.opportunityDigestEmail ?? user.email,
       maxLinkedCnpjs: getPlanLinkedCnpjLimit(user.subscription.plan.key)
     });

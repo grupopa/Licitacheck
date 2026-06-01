@@ -90,7 +90,8 @@ export async function PATCH(request: Request) {
         opportunityDigestEnabled: true,
         opportunityDigestEmail: true,
         weeklyOpportunityDigestEnabled: true,
-        dailyOpportunityDigestEnabled: true
+        dailyOpportunityDigestEnabled: true,
+        agendaReminderEnabled: true
       }
     });
 
@@ -168,6 +169,7 @@ export async function PATCH(request: Request) {
     }
     const digestEnabled = payload.opportunityDigestEnabled === true;
     const dailyDigestEnabled = payload.dailyOpportunityDigestEnabled === true;
+    const agendaReminderEnabled = payload.agendaReminderEnabled !== false;
     const digestEmail = normalizeOptional(payload.opportunityDigestEmail) ?? user.email;
     const previousDigestEmail =
       normalizeOptional(currentBusinessProfile?.opportunityDigestEmail ?? undefined) ??
@@ -229,6 +231,7 @@ export async function PATCH(request: Request) {
         cnpj: normalizedBusinessCnpj,
         digestEnabled,
         dailyDigestEnabled,
+        agendaReminderEnabled,
         digestEmail,
         additionalCnpjs: additionalBusinessCnpjs,
         maxLinkedCnpjs: planLinkedCnpjLimit
@@ -306,6 +309,7 @@ export async function PATCH(request: Request) {
             : "",
           opportunityDigestEnabled: normalizedBusinessCnpj ? digestEnabled : false,
           dailyOpportunityDigestEnabled: normalizedBusinessCnpj ? dailyDigestEnabled : false,
+          agendaReminderEnabled: normalizedBusinessCnpj ? agendaReminderEnabled : false,
           opportunityDigestEmail:
             normalizedBusinessCnpj && digestEnabled ? digestEmail ?? user.email : ""
         },

@@ -121,6 +121,8 @@ export async function GET(request: NextRequest) {
         pncpControlNumber: null,
         agencyName: (meta?.agency as string) ?? null,
         agencyCnpj: null,
+        unitCode: null,
+        unitName: null,
         city: (meta?.city as string) ?? null,
         state: (meta?.state as string) ?? null,
         modality: null,

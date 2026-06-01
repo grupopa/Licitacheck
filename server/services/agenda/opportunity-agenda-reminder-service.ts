@@ -21,8 +21,7 @@ type ReminderItem = {
     whatsappOptIn: boolean;
     businessProfile: {
       opportunityDigestEmail: string | null;
-      dailyOpportunityDigestEnabled: boolean;
-      opportunityDigestEnabled: boolean;
+      agendaReminderEnabled: boolean;
     } | null;
   };
 };
@@ -47,14 +46,7 @@ export async function dispatchAgendaReminders(input?: {
       user: {
         businessProfile: {
           is: {
-            OR: [
-              {
-                dailyOpportunityDigestEnabled: true
-              },
-              {
-                opportunityDigestEnabled: true
-              }
-            ]
+            agendaReminderEnabled: true
           }
         }
       }
@@ -76,8 +68,7 @@ export async function dispatchAgendaReminders(input?: {
           businessProfile: {
             select: {
               opportunityDigestEmail: true,
-              dailyOpportunityDigestEnabled: true,
-              opportunityDigestEnabled: true
+              agendaReminderEnabled: true
             }
           }
         }
@@ -330,10 +321,7 @@ export async function dispatchImmediateAgendaReminders(input?: {
       user: {
         businessProfile: {
           is: {
-            OR: [
-              { dailyOpportunityDigestEnabled: true },
-              { opportunityDigestEnabled: true }
-            ]
+            agendaReminderEnabled: true
           }
         }
       }

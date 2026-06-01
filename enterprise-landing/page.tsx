@@ -802,12 +802,12 @@ export default async function EnterpriseLandingPage() {
                 <div
                   key={plan.id}
                   className={`relative rounded-2xl border p-8 ${
-                    plan.key === "professional"
+                    plan.key === "PRO"
                       ? "border-blue-500 bg-blue-50 shadow-xl transform scale-105"
                       : "border-neutral-200"
                   }`}
                 >
-                  {plan.key === "professional" && (
+                  {plan.key === "PRO" && (
                     <div className="absolute -top-4 left-1/2 transform -translate-x-1/2">
                       <span className="bg-blue-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
                         Mais escolhido
@@ -888,15 +888,15 @@ export default async function EnterpriseLandingPage() {
                   <Button
                     asChild
                     className={`w-full ${
-                      plan.key === "professional"
+                      plan.key === "PRO"
                         ? "bg-blue-600 hover:bg-blue-700 text-white"
                         : plan.priceMonthlyCents === 0
                         ? "border-blue-600 text-blue-600 hover:bg-blue-50"
                         : "bg-neutral-900 hover:bg-neutral-800 text-white"
                     }`}
                   >
-                    <Link href={plan.key === "free" ? "/register" : `/pricing#${plan.key}`}>
-                      {plan.key === "free" ? "Começar teste grátis" : "Ver detalhes"}
+                    <Link href={plan.key === "FREE_TRIAL" ? "/register" : `/pricing#${plan.key}`}>
+                      {plan.key === "FREE_TRIAL" ? "Começar teste grátis" : "Ver detalhes"}
                     </Link>
                   </Button>
                 </div>

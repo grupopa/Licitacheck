@@ -1966,10 +1966,7 @@ export async function generateAiReportInsight(input: {
         const canonicalFinalDecision = readCanonicalFinalDecision(input.snapshot);
         const aiPayload = normalizeDecisionPayload(generated.data, extractedSignals);
         const aiDecision = aiPayload.decision;
-        const normalizedPayload = {
-          ...aiPayload,
-          ...(canonicalFinalDecision ? { decision: canonicalFinalDecision.decision } : {})
-        };
+        const normalizedPayload = aiPayload;
         const quality = validateDecisionPayload(aiPayload);
 
         if (!quality.valid) {

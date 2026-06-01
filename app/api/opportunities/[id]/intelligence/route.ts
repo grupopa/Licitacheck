@@ -96,6 +96,7 @@ const opportunityIntelligenceSelect = {
     select: {
       id: true,
       title: true,
+      status: true,
       summary: true,
       storagePath: true,
       contentSnapshot: true,
@@ -386,6 +387,7 @@ function buildIntelligenceResponse(
             {
               id: latestReport.id,
               title: latestReport.title,
+              status: latestReport.status,
               summary: latestReport.summary,
               generatedAt: latestReport.generatedAt?.toISOString() ?? null,
               storagePath: latestReport.storagePath,

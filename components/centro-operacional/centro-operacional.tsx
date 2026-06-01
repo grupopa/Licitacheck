@@ -12,6 +12,7 @@ import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import {
   AlertTriangle,
   Calendar,
+  CalendarClock,
   ChevronRight,
   Clock,
   ExternalLink,
@@ -50,6 +51,7 @@ type AgendaItem = {
   opportunityId: string;
   status: AgendaStatus;
   eventDate: string;
+  deadlineType?: string | null;
   title: string;
   agency: string | null;
   modality: string | null;
@@ -149,6 +151,18 @@ function formatRelativeDate(dateStr: string): string {
   return `${Math.floor(hours / 24)}d atrás`;
 }
 
+function formatDeadlineType(type: string | null | undefined) {
+  if (type === "PROPOSAL_DEADLINE") return "Fim de propostas";
+  if (type === "PUBLIC_SESSION") return "Sessão pública";
+  if (type === "PUBLICATION") return "Publicação";
+  if (type === "PROPOSAL_WINDOW") return "Janela de propostas";
+  return "Data-chave";
+}
+
+function isPublicSession(type: string | null | undefined) {
+  return type === "PUBLIC_SESSION";
+}
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function CentroOperacional({ pipelineItems }: Props) {
@@ -190,11 +204,32 @@ export function CentroOperacional({ pipelineItems }: Props) {
     return columns;
   }, [pipeline]);
 
-  const criticalDeadlines = useMemo(() => {
-    return [...agendaItems]
-      .filter((item) => item.eventDate)
-      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime())
-      .slice(0, 5);
+  const criticalDeadlineGroups = useMemo(() => {
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const tomorrowStart = new Date(todayStart.getTime() + 86400000);
+    const dayAfterTomorrowStart = new Date(tomorrowStart.getTime() + 86400000);
+    const weekEnd = new Date(todayStart.getTime() + 7 * 86400000);
+
+    const openItems = agendaItems
+      .filter((item) => item.status !== "DONE" && item.status !== "DISMISSED")
+      .sort((a, b) => new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime());
+
+    return {
+      today: openItems.filter((item) => {
+        const d = new Date(item.eventDate);
+        return d >= todayStart && d < tomorrowStart;
+      }),
+      tomorrow: openItems.filter((item) => {
+        const d = new Date(item.eventDate);
+        return d >= tomorrowStart && d < dayAfterTomorrowStart;
+      }),
+      week: openItems.filter((item) => {
+        const d = new Date(item.eventDate);
+        return d >= dayAfterTomorrowStart && d < weekEnd;
+      }),
+      overdue: openItems.filter((item) => new Date(item.eventDate) < todayStart)
+    };
   }, [agendaItems]);
 
   const insights = useMemo(() => {
@@ -451,51 +486,90 @@ export function CentroOperacional({ pipelineItems }: Props) {
               </span>
               <span className="text-sm font-semibold text-foreground">Próximos prazos</span>
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground">{criticalDeadlines.length} itens</span>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {criticalDeadlineGroups.today.length + criticalDeadlineGroups.tomorrow.length + criticalDeadlineGroups.week.length + criticalDeadlineGroups.overdue.length} itens
+            </span>
           </div>
           <div className="px-4 py-3">
-            {criticalDeadlines.length === 0 ? (
+            {criticalDeadlineGroups.today.length === 0 &&
+            criticalDeadlineGroups.tomorrow.length === 0 &&
+            criticalDeadlineGroups.week.length === 0 &&
+            criticalDeadlineGroups.overdue.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">Nenhum prazo crítico no momento</p>
             ) : (
-              <div className="space-y-1.5">
-                {criticalDeadlines.map((item) => {
-                  const deadlineDate = new Date(item.eventDate);
-                  const isUrgent = deadlineDate.getTime() - Date.now() < 3 * 86400000;
-                  return (
-                    <div
-                      key={item.id}
-                      className={cn(
-                        "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
-                        isUrgent
-                          ? "border-rose-400/10 bg-rose-500/[0.04]"
-                          : "border-white/[0.04] bg-white/[0.02]"
-                      )}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-medium text-foreground">{item.title}</p>
-                        <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
-                          <Clock className={cn("h-3 w-3", isUrgent && "text-rose-400")} />
-                          <span className={cn(isUrgent && "font-medium text-rose-300")}>
-                            {deadlineDate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
-                          </span>
-                          <span className="text-muted-foreground">·</span>
-                          <span className={cn(isUrgent && "text-rose-400")}>{formatRelativeDate(item.eventDate)}</span>
-                        </p>
+              <div className="space-y-4">
+                {([
+                  { key: "overdue", title: "Atrasados", items: criticalDeadlineGroups.overdue, urgent: true },
+                  { key: "today", title: "Vence hoje", items: criticalDeadlineGroups.today, urgent: true },
+                  { key: "tomorrow", title: "Vence amanhã", items: criticalDeadlineGroups.tomorrow, urgent: false },
+                  { key: "week", title: "Nesta semana", items: criticalDeadlineGroups.week, urgent: false }
+                ] as const)
+                  .filter((group) => group.items.length > 0)
+                  .map((group) => (
+                    <section key={group.key}>
+                      <div className="mb-2 flex items-center justify-between">
+                        <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</h4>
+                        <span className="text-[11px] text-muted-foreground">{group.items.length}</span>
                       </div>
-                      <a
-                        href={`/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}
-                        className={cn(
-                          "shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
-                          isUrgent
-                            ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
-                            : "bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
-                        )}
-                      >
-                        Abrir
-                      </a>
-                    </div>
-                  );
-                })}
+                      <div className="space-y-1.5">
+                        {[...group.items]
+                          .sort((a, b) => {
+                            const aSession = isPublicSession(a.deadlineType) ? 1 : 0;
+                            const bSession = isPublicSession(b.deadlineType) ? 1 : 0;
+                            if (aSession !== bSession) return bSession - aSession;
+                            return new Date(a.eventDate).getTime() - new Date(b.eventDate).getTime();
+                          })
+                          .slice(0, 5)
+                          .map((item) => {
+                          const deadlineDate = new Date(item.eventDate);
+                          const publicSession = isPublicSession(item.deadlineType);
+                          return (
+                            <div
+                              key={item.id}
+                              className={cn(
+                                "flex items-center justify-between gap-3 rounded-xl border px-3.5 py-3 transition-colors",
+                                group.urgent
+                                  ? "border-rose-400/10 bg-rose-500/[0.04]"
+                                  : "border-white/[0.04] bg-white/[0.02]"
+                              )}
+                            >
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[13px] font-medium text-foreground">{item.title}</p>
+                                <p className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+                                  <Clock className={cn("h-3 w-3", group.urgent && "text-rose-400")} />
+                                  <span className={cn(group.urgent && "font-medium text-rose-300")}>
+                                    {deadlineDate.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}
+                                  </span>
+                                  <span>·</span>
+                                  {publicSession ? (
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300">
+                                      <CalendarClock className="h-3 w-3" />
+                                      Sessão pública
+                                    </span>
+                                  ) : (
+                                    <span>{formatDeadlineType(item.deadlineType)}</span>
+                                  )}
+                                  <span>·</span>
+                                  <span className={cn(group.urgent && "text-rose-400")}>{formatRelativeDate(item.eventDate)}</span>
+                                </p>
+                              </div>
+                              <a
+                                href={`/radar/detalhe?controle=${encodeURIComponent(item.opportunityId)}`}
+                                className={cn(
+                                  "shrink-0 rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                                  group.urgent
+                                    ? "bg-rose-500/10 text-rose-300 hover:bg-rose-500/20"
+                                    : "bg-white/[0.04] text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
+                                )}
+                              >
+                                Abrir
+                              </a>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  ))}
               </div>
             )}
           </div>

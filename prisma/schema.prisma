@@ -773,6 +773,7 @@ model UserBusinessProfile {
   immediateOpportunityAlertsEnabled Boolean                      @default(true)
   dailyOpportunityDigestEnabled     Boolean                      @default(false)
   weeklyOpportunityDigestEnabled    Boolean                      @default(true)
+  agendaReminderEnabled             Boolean                      @default(true)
   lastDigestAttemptAt               DateTime?
   lastCnpjSyncAt                    DateTime?
   lastDigestSentAt                  DateTime?

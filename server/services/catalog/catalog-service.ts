@@ -295,7 +295,9 @@ function hasCatalogQueryEvidence(suggestion: CatalogSuggestion, query: string) {
     return text.includes(token) && suggestion.score > 0;
   }
 
-  return tokens.every((token) => text.includes(token));
+  const hits = tokens.filter((token) => text.includes(token)).length;
+  const requiredHits = Math.max(2, Math.ceil(tokens.length * 0.5));
+  return hits >= requiredHits;
 }
 
 async function upsertMaterial(item: CatalogMaterialApiItem) {

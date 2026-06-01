@@ -88,6 +88,13 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (!result) return null;
 
+  const scopedRows = [
+    result.scopeBenchmarks.sameUnit,
+    result.scopeBenchmarks.sameAgency,
+    result.scopeBenchmarks.sameCity,
+    result.scopeBenchmarks.sameUf
+  ].filter((row): row is NonNullable<PriceIntelligenceResult["scopeBenchmarks"]["sameUnit"]> => Boolean(row));
+
   const formatBRL = (value: number | null) => {
     if (value == null) return "-";
     return new Intl.NumberFormat("pt-BR", {
@@ -243,6 +250,35 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
           </p>
         )}
 
+        {result.calculationScopeLabel && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Escopo usado no calculo final: <span className="font-medium text-foreground">{result.calculationScopeLabel}</span>
+          </p>
+        )}
+
+        {scopedRows.length > 0 && (
+          <div className="mt-3 border-t border-border pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Base historica por escopo
+            </p>
+            <div className="mt-2 space-y-2">
+              {scopedRows.map((scope) => (
+                <div key={scope.label} className="rounded-lg border border-border bg-muted/35 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs font-medium text-foreground">{scope.label}</span>
+                    <span className="text-xs text-muted-foreground">{scope.recordCount} reg.</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>Mediana: {formatBRL(scope.medianUnitPrice)}</span>
+                    <span>Média: {formatBRL(scope.averageUnitPrice)}</span>
+                    <span>Faixa: {formatBRL(scope.minUnitPrice)} a {formatBRL(scope.maxUnitPrice)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {(result.records.length > 0 || result.recordCount > 0) && (
           <button
             onClick={() => setExpanded(!expanded)}
@@ -271,6 +307,44 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 }
 
 function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] }) {
+  // Keep table controls client-side for audit workflows.
+  const [columnSize, setColumnSize] = useState<"compacto" | "normal" | "amplo" | "inspecao">("normal");
+  const [wrapText, setWrapText] = useState(false);
+  const presetColumnWidths = {
+    compacto: {
+      agency: 150,
+      item: 190,
+      supplier: 150,
+      reason: 160
+    },
+    normal: {
+      agency: 230,
+      item: 320,
+      supplier: 220,
+      reason: 250
+    },
+    amplo: {
+      agency: 320,
+      item: 520,
+      supplier: 320,
+      reason: 340
+    },
+    inspecao: {
+      agency: 420,
+      item: 760,
+      supplier: 420,
+      reason: 420
+    }
+  };
+
+  type ResizableColumnKey = keyof typeof presetColumnWidths.normal;
+
+  const [manualWidths, setManualWidths] = useState<Record<ResizableColumnKey, number>>(presetColumnWidths.normal);
+
+  useEffect(() => {
+    setManualWidths(presetColumnWidths[columnSize]);
+  }, [columnSize]);
+
   const formatBRL = (value: number | null) => {
     if (value == null) return "-";
     return new Intl.NumberFormat("pt-BR", {
@@ -285,21 +359,175 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
     return new Date(date).toLocaleDateString("pt-BR");
   };
 
+  const startResize = (column: ResizableColumnKey, event: React.PointerEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+
+    const initialX = event.clientX;
+    const initialWidth = manualWidths[column];
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      const deltaX = moveEvent.clientX - initialX;
+      const nextWidth = Math.max(120, Math.round(initialWidth + deltaX));
+      setManualWidths((previous) => ({ ...previous, [column]: nextWidth }));
+    };
+
+    const stopResize = () => {
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", stopResize);
+      window.removeEventListener("pointercancel", stopResize);
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", stopResize);
+    window.addEventListener("pointercancel", stopResize);
+  };
+
+  const getResizableColumnStyle = (column: ResizableColumnKey) => {
+    const width = manualWidths[column];
+    return {
+      width: `${width}px`,
+      minWidth: `${width}px`,
+      maxWidth: `${width}px`
+    };
+  };
+
+  const tableMinWidth = Math.max(
+    1420,
+    manualWidths.agency +
+      manualWidths.item +
+      manualWidths.supplier +
+      manualWidths.reason +
+      860
+  );
+
+  const textBehavior = wrapText ? "whitespace-normal break-words" : "truncate";
+
+  const states = records
+    .map((record) => String(record.state ?? "").trim().toUpperCase())
+    .filter((value) => value.length === 2);
+  const stateCounts = states.reduce<Record<string, number>>((acc, state) => {
+    acc[state] = (acc[state] ?? 0) + 1;
+    return acc;
+  }, {});
+  const predominantState = Object.entries(stateCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+
   return (
     <div className="border-t border-border overflow-x-auto">
-      <table className="w-full text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2">
+        <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => setColumnSize("compacto")}
+            className={cn(
+              "rounded px-2 py-1 transition-colors",
+              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Compacto
+          </button>
+          <button
+            type="button"
+            onClick={() => setColumnSize("normal")}
+            className={cn(
+              "rounded px-2 py-1 transition-colors",
+              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Normal
+          </button>
+          <button
+            type="button"
+            onClick={() => setColumnSize("amplo")}
+            className={cn(
+              "rounded px-2 py-1 transition-colors",
+              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Amplo
+          </button>
+          <button
+            type="button"
+            onClick={() => setColumnSize("inspecao")}
+            className={cn(
+              "rounded px-2 py-1 transition-colors",
+              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+            )}
+          >
+            Inspecao
+          </button>
+        </div>
+
+        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+          <input
+            type="checkbox"
+            checked={wrapText}
+            onChange={(event) => setWrapText(event.target.checked)}
+            className="h-3.5 w-3.5 rounded border-border"
+          />
+          Mostrar texto completo (quebra de linha)
+        </label>
+
+        <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
+          Dica: use Inspecao + texto completo para conferir orgao, item e fornecedor sem truncamento.
+        </p>
+
+        {predominantState ? (
+          <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
+            UF predominante da base: <span className="font-semibold text-foreground">{predominantState}</span>
+          </p>
+        ) : null}
+      </div>
+
+      <table className="w-full text-sm" style={{ minWidth: `${tableMinWidth}px` }}>
         <thead>
           <tr className="bg-muted/50 text-left">
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Data</th>
             <th className="p-2.5 font-medium text-muted-foreground">Fonte</th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Orgao</th>
+            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground whitespace-nowrap" style={getResizableColumnStyle("agency")}>
+              Orgao
+              <span
+                role="separator"
+                aria-label="Redimensionar coluna Orgao"
+                onPointerDown={(event) => startResize("agency", event)}
+                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+              />
+            </th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">UF</th>
-            <th className="p-2.5 font-medium text-muted-foreground">Item</th>
+            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("item")}>
+              Item
+              <span
+                role="separator"
+                aria-label="Redimensionar coluna Item"
+                onPointerDown={(event) => startResize("item", event)}
+                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+              />
+            </th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor unit.</th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor total</th>
-            <th className="p-2.5 font-medium text-muted-foreground">Fornecedor</th>
+            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("supplier")}>
+              Fornecedor
+              <span
+                role="separator"
+                aria-label="Redimensionar coluna Fornecedor"
+                onPointerDown={(event) => startResize("supplier", event)}
+                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+              />
+            </th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-center">Usado</th>
-            <th className="p-2.5 font-medium text-muted-foreground">Motivo</th>
+            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("reason")}>
+              Motivo
+              <span
+                role="separator"
+                aria-label="Redimensionar coluna Motivo"
+                onPointerDown={(event) => startResize("reason", event)}
+                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+              />
+            </th>
             <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Link</th>
           </tr>
         </thead>
@@ -325,11 +553,31 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                   {record.source === "COMPRAS_GOV" ? "ComprasGov" : record.source}
                 </span>
               </td>
-              <td className="p-2.5 max-w-[140px] truncate" title={record.agencyName ?? undefined}>
+              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("agency")} title={record.agencyName ?? undefined}>
                 {record.agencyName ?? "-"}
               </td>
-              <td className="p-2.5 whitespace-nowrap">{record.state ?? "-"}</td>
-              <td className="p-2.5 max-w-[180px] truncate" title={record.itemDescription ?? undefined}>
+              <td className="p-2.5 whitespace-nowrap">
+                {record.state ? (
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium",
+                      predominantState && record.state.toUpperCase() !== predominantState
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-muted text-muted-foreground"
+                    )}
+                    title={
+                      predominantState && record.state.toUpperCase() !== predominantState
+                        ? `UF divergente da base predominante (${predominantState})`
+                        : undefined
+                    }
+                  >
+                    {record.state.toUpperCase()}
+                  </span>
+                ) : (
+                  "-"
+                )}
+              </td>
+              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("item")} title={record.itemDescription ?? undefined}>
                 {record.itemDescription ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap text-right font-medium">
@@ -338,7 +586,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
               <td className="p-2.5 whitespace-nowrap text-right">
                 {formatBRL(record.totalValue)}
               </td>
-              <td className="p-2.5 max-w-[120px] truncate" title={record.supplierName ?? undefined}>
+              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("supplier")} title={record.supplierName ?? undefined}>
                 {record.supplierName ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap text-center">
@@ -350,13 +598,13 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                   <span className="text-muted-foreground text-xs">-</span>
                 )}
               </td>
-              <td className="p-2.5 max-w-[160px] text-xs text-muted-foreground">
+              <td className={cn("p-2.5 text-xs text-muted-foreground", textBehavior)} style={getResizableColumnStyle("reason")}>
                 {record.rejectionReason ?? "-"}
               </td>
               <td className="p-2.5 whitespace-nowrap">
-                {record.sourceUrl ? (
+                {normalizeHistoricalSourceUrl(record.sourceUrl, record.pncpControlNumber) ? (
                   <a
-                    href={record.sourceUrl}
+                    href={normalizeHistoricalSourceUrl(record.sourceUrl, record.pncpControlNumber) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700"
@@ -373,4 +621,68 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
       </table>
     </div>
   );
+}
+
+function normalizeHistoricalSourceUrl(sourceUrl: string | null, pncpControlNumber: string | null) {
+  const parsed = parsePncpControlNumber(pncpControlNumber);
+  const canonicalPncpUrl = parsed
+    ? `https://pncp.gov.br/app/editais/${parsed.cnpj}/${parsed.ano}/${parsed.sequencial}`
+    : null;
+
+  const raw = (sourceUrl ?? "").trim();
+  if (!raw) {
+    return canonicalPncpUrl;
+  }
+
+  const withProtocol = /^https?:\/\//i.test(raw) ? raw : (/^pncp\.gov\.br\//i.test(raw) ? `https://${raw}` : raw);
+
+  const appComprasPattern = withProtocol.match(/pncp\.gov\.br\/app\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (appComprasPattern) {
+    return `https://pncp.gov.br/app/editais/${appComprasPattern[1]}/${appComprasPattern[2]}/${appComprasPattern[3]}`;
+  }
+
+  const comprasPattern = withProtocol.match(/pncp\.gov\.br\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (comprasPattern) {
+    return `https://pncp.gov.br/app/editais/${comprasPattern[1]}/${comprasPattern[2]}/${comprasPattern[3]}`;
+  }
+
+  const comprasPathPattern = withProtocol.match(/(?:\/app)?\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (comprasPathPattern) {
+    return `https://pncp.gov.br/app/editais/${comprasPathPattern[1]}/${comprasPathPattern[2]}/${comprasPathPattern[3]}`;
+  }
+
+  if (/pncp\.gov\.br\/app\/editais/i.test(withProtocol)) {
+    return withProtocol;
+  }
+
+  if (/pncp\.gov\.br\/compras/i.test(withProtocol) || /\/compras\//i.test(withProtocol)) {
+    return canonicalPncpUrl ?? withProtocol;
+  }
+
+  if (withProtocol.startsWith("/") && /\/compras\//i.test(withProtocol)) {
+    return canonicalPncpUrl ?? `https://pncp.gov.br${withProtocol}`;
+  }
+
+  if (withProtocol.startsWith("/")) {
+    return `https://pncp.gov.br${withProtocol}`;
+  }
+
+  return withProtocol;
+}
+
+function parsePncpControlNumber(value: string | null) {
+  const clean = String(value ?? "").trim();
+  if (!clean) return null;
+
+  let match = clean.match(/^(\d+)-(\d+)-(\d+)$/);
+  if (match) {
+    return { cnpj: match[1], ano: match[2], sequencial: match[3] };
+  }
+
+  match = clean.match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
+  if (match) {
+    return { cnpj: match[1], ano: match[3], sequencial: match[2] };
+  }
+
+  return null;
 }

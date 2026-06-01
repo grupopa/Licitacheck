@@ -621,6 +621,7 @@ export const accountProfileSchema = z.object({
     ),
   opportunityDigestEnabled: z.boolean().default(true),
   dailyOpportunityDigestEnabled: z.boolean().default(false),
+  agendaReminderEnabled: z.boolean().default(true),
   opportunityDigestEmail: z
     .string()
     .trim()

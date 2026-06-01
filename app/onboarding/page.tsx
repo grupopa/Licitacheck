@@ -265,7 +265,7 @@ export default async function OnboardingPage() {
           </div>
 
           {canAddMoreCnpjs ? (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-sm text-[#1E3A8A]">
+            <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-[#1E3A8A] dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
               Seu plano permite mais 1 CNPJ. Vincule no perfil para ampliar a personalizacao do
               Radar por CNAE.
             </div>
@@ -284,13 +284,13 @@ export default async function OnboardingPage() {
             {visibleOnboardingSteps.map((step) => (
               <div
                 key={step.id}
-                className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 md:flex-row md:items-center md:justify-between"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-white p-4 dark:bg-[#0B1220] md:flex-row md:items-center md:justify-between"
               >
                 <div className="flex items-start gap-3">
                   {step.done ? (
                     <CheckCircle2 className="mt-0.5 h-5 w-5 text-[#16A34A]" />
                   ) : (
-                    <Circle className="mt-0.5 h-5 w-5 text-[#94A3B8]" />
+                    <Circle className="mt-0.5 h-5 w-5 text-muted-foreground" />
                   )}
                   <div>
                     <p className="text-sm font-semibold text-foreground">{step.title}</p>
@@ -299,11 +299,11 @@ export default async function OnboardingPage() {
                 </div>
 
                 {!step.done ? (
-                  <Button asChild variant="outline" className="border-[#D7DEEA]">
+                  <Button asChild variant="outline" className="border-[#D7DEEA] dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-200 dark:hover:bg-[#1E293B]">
                     <Link href={step.href as Route}>{step.cta}</Link>
                   </Button>
                 ) : (
-                  <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-xs font-semibold text-[#166534]">
+                  <span className="inline-flex items-center rounded-full border border-[#BBF7D0] bg-[#F0FDF4] px-2.5 py-1 text-xs font-semibold text-[#166534] dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-200">
                     Concluído
                   </span>
                 )}
@@ -337,7 +337,7 @@ export default async function OnboardingPage() {
             </Link>
           </Button>
 
-          <p className="text-xs text-[#98A2B3]">
+          <p className="text-xs text-muted-foreground">
             {onboardingCopy.nextActionFooter}
           </p>
         </div>

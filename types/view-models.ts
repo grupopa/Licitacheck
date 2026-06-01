@@ -84,6 +84,7 @@ export type ExtractedRequirementView = {
 export type GeneratedReportView = {
   id: string;
   title: string;
+  status: "DRAFT" | "READY";
   summary: string | null;
   generatedAt: string | null;
   storagePath: string | null;

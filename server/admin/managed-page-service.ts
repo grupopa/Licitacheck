@@ -2,6 +2,14 @@ import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { sanitizeManagedHtml } from "@/lib/security/html-sanitizer";
 
+const hasLocalDatabaseUrl = /(?:localhost|127\.0\.0\.1):5432/.test(
+  process.env.DATABASE_URL ?? ""
+);
+const shouldUseManagedPageDb =
+  process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL !== "true" &&
+  !hasLocalDatabaseUrl &&
+  (process.env.NODE_ENV === "production" || process.env.LC_ENABLE_DB_IN_DEV === "true");
+
 export const MANAGED_PAGE_DEFINITIONS = [
   {
     key: "landing",
@@ -175,7 +183,7 @@ export async function updateManagedPage(input: {
 }
 
 export async function getPublishedManagedPageHtml(pageKey: ManagedPageKey) {
-  if (process.env.ALLOW_BUILD_WITHOUT_DATABASE_URL === "true") {
+  if (!shouldUseManagedPageDb) {
     return null;
   }
 

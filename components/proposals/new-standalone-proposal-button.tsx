@@ -14,15 +14,24 @@ export function NewStandaloneProposalButton() {
     setLoading(true);
     try {
       const res = await fetch("/api/proposals/standalone", { method: "POST" });
-      const data = await res.json();
-      if (data.redirectTo) router.push(data.redirectTo);
+      const data = await res.json().catch(() => ({} as { redirectTo?: string; error?: string }));
+      if (!res.ok) {
+        throw new Error(data.error ?? "Falha ao criar proposta independente.");
+      }
+      if (typeof data.redirectTo === "string" && data.redirectTo.length > 0) {
+        router.push(data.redirectTo);
+        return;
+      }
+      throw new Error("Resposta inválida ao criar proposta independente.");
     } catch {
+      // Mantem o botao utilizavel quando houver falha de rede/API.
+    } finally {
       setLoading(false);
     }
   }
 
   return (
-    <Button size="sm" onClick={handleClick} disabled={loading}>
+    <Button type="button" size="sm" onClick={handleClick} disabled={loading}>
       {loading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
       Nova independente
     </Button>
