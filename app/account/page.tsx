@@ -121,6 +121,8 @@ export default async function AccountPage() {
                       true,
                     dailyOpportunityDigestEnabled:
                       businessProfile?.dailyOpportunityDigestEnabled ?? false,
+                    agendaReminderEnabled:
+                      businessProfile?.agendaReminderEnabled ?? true,
                     opportunityDigestEmail:
                       businessProfile?.opportunityDigestEmail ??
                       (businessProfile?.opportunityDigestEnabled ? user.email : "")

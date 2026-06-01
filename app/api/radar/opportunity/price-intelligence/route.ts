@@ -7,6 +7,12 @@ import {
   searchHistoricalPrices
 } from "@/server/services/radar/price-intelligence-service";
 import { getRadarOpportunityByControl } from "@/server/services/radar/radar-detail-service";
+import { parseNumeroControlePncp } from "@/server/services/radar/radar-utils";
+import { fetchPncpPurchaseItems } from "@/server/services/radar/radar-detail-service";
+import {
+  normalizePncpItemToRadarItem,
+  upsertPncpRadarOpportunityItems
+} from "@/server/services/radar/opportunity-item-normalization";
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
 
@@ -37,10 +43,33 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Backfill incremental: garante persistencia local dos itens PNCP para
+    // acelerar proximas consultas e melhorar sinal de catalogo (CATMAT/CATSER).
+    try {
+      const parsedControl = parseNumeroControlePncp(control);
+      if (parsedControl) {
+        const pncpItems = await fetchPncpPurchaseItems(parsedControl);
+        if (pncpItems.length > 0) {
+          const normalized = pncpItems
+            .map((raw, idx) => normalizePncpItemToRadarItem(raw, control, idx))
+            .filter((item): item is NonNullable<typeof item> => item !== null);
+
+          if (normalized.length > 0) {
+            await upsertPncpRadarOpportunityItems(normalized);
+          }
+        }
+      }
+    } catch (backfillError) {
+      routeLogger.warn("Price intelligence PNCP item backfill failed.", {
+        control,
+        error: backfillError
+      });
+    }
+
     // Read items with selected CATMAT/CATSER codes from rawMetadata
     const dbItems = await prisma.radarOpportunityItem.findMany({
-      where: { opportunityId: control, source: "PORTAL" },
-      select: { id: true, description: true, rawMetadata: true },
+      where: { opportunityId: control, source: { in: ["PORTAL", "PNCP"] } },
+      select: { id: true, description: true, rawMetadata: true, catmatCode: true, catserCode: true },
     });
 
     const pncpEstimatedValue = (opportunity as any).valorTotalEstimado ?? (opportunity as any).pncpEstimatedValue;
@@ -51,12 +80,27 @@ export async function GET(request: NextRequest) {
       objetoCompra: (opportunity as any).objetoCompra ?? null,
       modalidadeNome: (opportunity as any).modalidadeNome ?? null,
       agencyCnpj: (opportunity as any).orgaoEntidade?.cnpj ?? null,
+      agencyName: (opportunity as any).orgaoEntidade?.razaoSocial ?? null,
+      unitCode:
+        (opportunity as any).unidadeOrgao?.codigoUnidade ??
+        (opportunity as any).unidadeCodigo ??
+        null,
+      unitName: (opportunity as any).unidadeOrgao?.nomeUnidade ?? null,
+      city: (opportunity as any).unidadeOrgao?.municipioNome ?? null,
       uf: (opportunity as any).unidadeOrgao?.ufSigla ?? null,
       items: dbItems.length > 0
         ? dbItems.map((item) => {
             const rawMeta = item.rawMetadata as Record<string, unknown> | null;
-            const selectedCatmat = (rawMeta?.selectedCatmatCode as string | null) ?? null;
-            const selectedCatser = (rawMeta?.selectedCatserCode as string | null) ?? null;
+            const selectedCatmat =
+              (rawMeta?.selectedCatmatCode as string | null) ??
+              item.catmatCode ??
+              (rawMeta?.catmatCode as string | null) ??
+              null;
+            const selectedCatser =
+              (rawMeta?.selectedCatserCode as string | null) ??
+              item.catserCode ??
+              (rawMeta?.catserCode as string | null) ??
+              null;
             return {
               description: item.description,
               catmatCode: selectedCatmat,
@@ -80,6 +124,11 @@ export async function GET(request: NextRequest) {
 
     const result = await searchHistoricalPrices(searchTerms, totalQuantity);
 
+    result.records = result.records.map((record) => ({
+      ...record,
+      sourceUrl: normalizePncpHistoricalUrl(record.sourceUrl, record.pncpControlNumber)
+    }));
+
     result.status = status;
     result.opportunityEstimatedValue = hasEstimate ? Number(pncpEstimatedValue) : null;
 
@@ -97,4 +146,51 @@ export async function GET(request: NextRequest) {
   } catch (error) {
     return handleApiRouteError({ error, route, fallbackMessage: "Falha ao estimar orcamento provavel." });
   }
+}
+
+function normalizePncpHistoricalUrl(sourceUrl: string | null, pncpControlNumber: string | null) {
+  const fromControl = buildPncpEditalUrlFromControl(pncpControlNumber);
+  const raw = String(sourceUrl ?? "").trim();
+
+  if (!raw) {
+    return fromControl;
+  }
+
+  const withProtocol = /^https?:\/\//i.test(raw)
+    ? raw
+    : /^pncp\.gov\.br\//i.test(raw)
+      ? `https://${raw}`
+      : raw;
+
+  const appCompras = withProtocol.match(/pncp\.gov\.br\/app\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (appCompras) {
+    return `https://pncp.gov.br/app/editais/${appCompras[1]}/${appCompras[2]}/${appCompras[3]}`;
+  }
+
+  const compras = withProtocol.match(/pncp\.gov\.br\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (compras) {
+    return `https://pncp.gov.br/app/editais/${compras[1]}/${compras[2]}/${compras[3]}`;
+  }
+
+  const comprasPath = withProtocol.match(/(?:\/app)?\/compras\/(\d{14})\/(\d{4})\/(\d+)/i);
+  if (comprasPath) {
+    return `https://pncp.gov.br/app/editais/${comprasPath[1]}/${comprasPath[2]}/${comprasPath[3]}`;
+  }
+
+  if (/pncp\.gov\.br\/app\/editais/i.test(withProtocol)) {
+    return withProtocol;
+  }
+
+  if (withProtocol.startsWith("/")) {
+    return `https://pncp.gov.br${withProtocol}`;
+  }
+
+  return withProtocol;
+}
+
+function buildPncpEditalUrlFromControl(pncpControlNumber: string | null) {
+  const parsed = parseNumeroControlePncp(pncpControlNumber ?? "");
+  if (!parsed) return null;
+
+  return `https://pncp.gov.br/app/editais/${parsed.cnpj}/${parsed.ano}/${parsed.sequencial}`;
 }

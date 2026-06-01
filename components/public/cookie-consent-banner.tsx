@@ -187,8 +187,8 @@ export function CookieConsentBanner() {
           className="fixed inset-x-0 bottom-0 z-[121] sm:inset-auto sm:bottom-6 sm:left-1/2 sm:-translate-x-1/2 sm:w-full sm:max-w-lg"
         >
           <div className="rounded-t-2xl sm:rounded-2xl border border-[#1F2A44]/30 bg-background p-5 text-foreground shadow-2xl">
-            <h2 className="text-base font-semibold text-[#F1F5F9]">Preferências de cookies</h2>
-            <p className="mt-1 text-sm text-[#94A3B8]">
+            <h2 className="text-base font-semibold text-foreground">Preferências de cookies</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               Cookies essenciais são sempre ativos. Configure as demais categorias conforme sua preferência.
             </p>
 
@@ -196,7 +196,7 @@ export function CookieConsentBanner() {
               {/* Essenciais — sempre ativos */}
               <div className="flex items-start justify-between gap-4 py-3">
                 <div>
-                  <p className="text-sm font-medium text-[#E2E8F0]">Essenciais</p>
+                  <p className="text-sm font-medium text-foreground">Essenciais</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     Necessários para autenticação, segurança e funcionamento da plataforma. Não podem ser desativados.
                   </p>
@@ -210,7 +210,7 @@ export function CookieConsentBanner() {
               {CATEGORIES.map(({ key, label, description }) => (
                 <div key={key} className="flex items-start justify-between gap-4 py-3">
                   <div>
-                    <p className="text-sm font-medium text-[#E2E8F0]">{label}</p>
+                    <p className="text-sm font-medium text-foreground">{label}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
                   </div>
                   <button
@@ -239,27 +239,27 @@ export function CookieConsentBanner() {
               <button
                 type="button"
                 onClick={saveCustom}
-                className="flex-1 rounded-lg bg-amber-500 hover:bg-amber-600 px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-amber-400 hover:bg-amber-500"
+                className="flex-1 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
               >
                 Salvar preferências
               </button>
               <button
                 type="button"
                 onClick={acceptAll}
-                className="flex-1 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-[#E2E8F0] transition hover:bg-white/10"
+                className="flex-1 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
               >
                 Aceitar todos
               </button>
               <button
                 type="button"
                 onClick={rejectAll}
-                className="flex-1 rounded-lg border border-white/15 px-4 py-2 text-sm font-semibold text-[#94A3B8] transition hover:bg-white/10"
+                className="flex-1 rounded-lg border border-border px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:bg-secondary/40"
               >
                 Rejeitar não essenciais
               </button>
             </div>
 
-            <p className="mt-3 text-center text-xs text-[#475569]">
+            <p className="mt-3 text-center text-xs text-muted-foreground">
               Veja nossa{" "}
               <Link
                 href={"/politica-de-cookies" as Route}
@@ -285,11 +285,10 @@ export function CookieConsentBanner() {
       {/* Banner principal — exibido quando preferências ainda não foram configuradas */}
       {!showPrefs && (
         <div className="fixed inset-x-0 bottom-0 z-[120] px-3 pb-3 sm:px-5 sm:pb-5">
-          <div className="mx-auto flex max-w-5xl flex-col gap-4 rounded-[14px] border border-[#1F2A44]/20 bg-background p-4 text-foreground shadow-[0_24px_80px_-42px_rgba(2,6,23,0.95)] sm:flex-row sm:items-center sm:justify-between sm:p-5">
-            <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+          <div className="mx-auto flex max-h-[46vh] max-w-5xl flex-col gap-3 overflow-y-auto rounded-[14px] border border-[#1F2A44]/20 bg-background p-4 text-foreground shadow-[0_24px_80px_-42px_rgba(2,6,23,0.95)] sm:max-h-none sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
+            <p className="max-w-3xl text-sm leading-5 text-muted-foreground sm:leading-6">
               Utilizamos cookies essenciais para o funcionamento da plataforma. Com sua autorização,
-              também usamos cookies funcionais e de análise para melhorar sua experiência. Você pode
-              personalizar suas preferências ou rever sua escolha a qualquer momento.{" "}
+              também usamos cookies funcionais e de análise para melhorar sua experiência.{" "}
               <Link
                 href={"/politica-de-cookies" as Route}
                 className="underline hover:text-blue-400 dark:text-blue-300"
@@ -298,25 +297,25 @@ export function CookieConsentBanner() {
               </Link>
               .
             </p>
-            <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-row sm:items-center">
               <button
                 type="button"
                 onClick={rejectAll}
-                className="h-10 rounded-[8px] border border-white/15 px-4 text-sm font-semibold text-[#94A3B8] transition hover:bg-white/10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-muted-foreground transition hover:bg-secondary/40 sm:h-10"
               >
                 Recusar não essenciais
               </button>
               <button
                 type="button"
                 onClick={() => setShowPrefs(true)}
-                className="h-10 rounded-[8px] border border-white/15 px-4 text-sm font-semibold text-[#E2E8F0] transition hover:bg-white/10"
+                className="col-span-1 h-9 rounded-[8px] border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-secondary/40 sm:h-10"
               >
                 Configurar preferências
               </button>
               <button
                 type="button"
                 onClick={acceptAll}
-                className="h-10 rounded-[8px] bg-amber-500 hover:bg-amber-600 px-4 text-sm font-semibold text-foreground transition hover:bg-amber-400 hover:bg-amber-500"
+                className="col-span-2 h-9 rounded-[8px] bg-amber-500 px-4 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 sm:h-10"
               >
                 Aceitar todos
               </button>

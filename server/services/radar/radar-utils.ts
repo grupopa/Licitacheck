@@ -100,7 +100,7 @@ export function parseNumeroControlePncp(value: string): {
   ano: string;
   sequencial: string;
 } | null {
-  const clean = value.replace(/^0+/, "").trim();
+  const clean = value.trim();
   let match = clean.match(/^(\d+)-(\d+)-(\d+)$/);
   if (match) {
     return { cnpj: match[1], ano: match[2], sequencial: match[3] };

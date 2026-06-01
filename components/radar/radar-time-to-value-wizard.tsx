@@ -431,7 +431,7 @@ export function RadarTimeToValueWizard({
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="space-y-4 rounded-xl border border-border bg-white p-4">
+          <div className="space-y-4 rounded-xl border border-border bg-card p-4">
             <div className="space-y-2">
               <Label htmlFor="wizard-cnpj">CNPJ</Label>
               <Input
@@ -475,7 +475,7 @@ export function RadarTimeToValueWizard({
               <p className="text-xs text-muted-foreground">
                 Edite livremente as palavras-chave. Separe por vírgula para orientar melhor o Radar e o digest.
               </p>
-              <p className="text-[11px] text-[#94A3B8]">
+              <p className="text-[11px] text-muted-foreground">
                 {preferences.keywords.length}/{RADAR_KEYWORDS_MAX_LENGTH} caracteres
               </p>
             </div>
@@ -527,8 +527,8 @@ export function RadarTimeToValueWizard({
                       className={cn(
                         "rounded-md border px-2 py-1 text-xs transition",
                         selected
-                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A]"
-                          : "border-[#D1D5DB] bg-white text-muted-foreground hover:bg-[#F1F5F9]"
+                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1D4ED8]/25 dark:text-[#BFDBFE]"
+                          : "border-[#D1D5DB] bg-white text-muted-foreground hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
                       )}
                       onClick={() => toggleUf(state.uf)}
                     >
@@ -552,8 +552,8 @@ export function RadarTimeToValueWizard({
                       className={cn(
                         "rounded-full border px-3 py-1 text-xs transition",
                         selected
-                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A]"
-                          : "border-[#D1D5DB] bg-white text-muted-foreground hover:bg-[#F1F5F9]"
+                          ? "border-[#2563EB]/50 bg-[#DBEAFE] text-[#1E3A8A] dark:bg-[#1D4ED8]/25 dark:text-[#BFDBFE]"
+                          : "border-[#D1D5DB] bg-white text-muted-foreground hover:bg-[#F1F5F9] dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300 dark:hover:bg-[#1E293B]"
                       )}
                       onClick={() => toggleModality(modality)}
                     >
@@ -586,7 +586,7 @@ export function RadarTimeToValueWizard({
             </p>
 
             {businessProfile ? (
-              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3">
+              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 dark:border-[#334155] dark:bg-[#0B1220]">
                 <p className="text-sm font-semibold text-foreground">
                   {businessProfile.tradeName || businessProfile.companyName || "Empresa vinculada"}
                 </p>
@@ -602,7 +602,7 @@ export function RadarTimeToValueWizard({
                 </p>
               </div>
             ) : (
-              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 text-sm text-muted-foreground">
+              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 text-sm text-muted-foreground dark:border-[#334155] dark:bg-[#0B1220]">
                 Valide o CNPJ para montar o perfil automaticamente.
               </div>
             )}
@@ -626,7 +626,7 @@ export function RadarTimeToValueWizard({
                       : "N/A";
 
                   return (
-                    <div key={item.numeroControlePncp} className="rounded-xl border border-[#D7DEEA] bg-white p-3">
+                    <div key={item.numeroControlePncp} className="rounded-xl border border-[#D7DEEA] bg-white p-3 dark:border-[#334155] dark:bg-[#0B1220]">
                       <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.caseName}</p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {item.agency} · {item.city || "Cidade não informada"} / {item.uf || "UF"}
@@ -646,10 +646,10 @@ export function RadarTimeToValueWizard({
                         >
                           {decisionLabel(item.decisionAction)}
                         </span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300">
                           Confiança: {confidence}
                         </span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground">
+                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300">
                           {formatDistanceKm(item.distanceFromReferenceKm)}
                         </span>
                         <Button asChild variant="outline" size="sm" className="ml-auto h-7 text-[11px]">
@@ -661,7 +661,7 @@ export function RadarTimeToValueWizard({
                 })}
               </div>
             ) : (
-              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 text-sm text-muted-foreground">
+              <div className="rounded-xl border border-[#D7DEEA] bg-white p-3 text-sm text-muted-foreground dark:border-[#334155] dark:bg-[#0B1220]">
                 Salve o onboarding para carregar licitações priorizadas no primeiro acesso.
               </div>
             )}
@@ -695,7 +695,7 @@ export function RadarTimeToValueWizard({
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg border border-[#D7DEEA] bg-white px-3 py-2">
+    <div className="rounded-lg border border-[#D7DEEA] bg-white px-3 py-2 dark:border-[#334155] dark:bg-[#0B1220]">
       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{label}</p>
       <p className="mt-1 text-sm font-semibold text-foreground">{value}</p>
     </div>

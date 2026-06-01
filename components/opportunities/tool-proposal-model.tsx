@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clipboard,
   Download,
+  FileText,
   Plus,
   RotateCcw,
   Save,
@@ -53,6 +54,7 @@ type ProposalLineItem = {
 type ProposalDraft = {
   proposalNumber: string;
   status: ProposalStatus;
+  companyLogo: string | null;
   companyName: string;
   companyCnpj: string;
   companyAddress: string;
@@ -1032,6 +1034,7 @@ function buildEmptyDraft(): ProposalDraft {
   return {
     proposalNumber: "",
     status: "RASCUNHO",
+    companyLogo: null,
     companyName: "",
     companyCnpj: "",
     companyAddress: "",

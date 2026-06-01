@@ -203,10 +203,10 @@ export function PricingGrid({
                     isActive
                       ? isDark
                         ? "bg-white text-[#0B1220] shadow-sm"
-                        : "bg-slate-950 text-foreground shadow-sm"
+                        : "bg-slate-950 text-white shadow-sm"
                       : isDark
                         ? "text-[#CBD5E1] hover:bg-white/5"
-                        : "text-muted-foreground hover:bg-slate-100"
+                        : "text-muted-foreground hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
                   }`}
                   aria-pressed={isActive}
                 >
@@ -219,7 +219,7 @@ export function PricingGrid({
             <span
               className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
                 isDark
-                  ? "bg-amber-500 hover:bg-amber-600 text-foreground"
+                  ? "bg-amber-500 text-slate-950"
                   : "bg-[#FEF3C7] text-amber-700 dark:text-amber-300"
               }`}
             >
@@ -229,7 +229,7 @@ export function PricingGrid({
         </div>
       </div>
 
-      <div className="grid gap-5 xl:grid-cols-4">
+      <div className="grid gap-5 lg:grid-cols-2 2xl:grid-cols-4">
         {plans.map((plan) => {
           const isFeatured = plan.key === "PRO";
           const isCurrent = currentPlanKey === plan.key;
@@ -239,7 +239,7 @@ export function PricingGrid({
           const cardClassName = isFeatured
             ? isDark
               ? "border-[#3B82F6]/40 bg-gradient-to-b from-[#0A1732] to-[#081225] text-foreground shadow-[0_28px_70px_-36px_rgba(2,6,23,0.95)]"
-              : "border-slate-900 bg-slate-950 text-foreground shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
+              : "border-slate-900 bg-slate-950 text-white shadow-[0_28px_70px_-36px_rgba(15,23,42,0.78)]"
             : isDark
               ? "border-[#23324A] bg-[#0A1428] text-[#E2E8F0] shadow-[0_24px_60px_-42px_rgba(2,6,23,0.95)]"
               : "surface-strong text-card-foreground";
@@ -255,7 +255,7 @@ export function PricingGrid({
                   className={`gap-1 rounded-full px-3 py-1 ${
                     isDark
                       ? "bg-[#1E3A8A]/45 text-[#DBEAFE]"
-                      : "bg-white/10 text-foreground"
+                      : "bg-white/10 text-white"
                   }`}
                 >
                   <Sparkles className="h-3.5 w-3.5" />
@@ -271,7 +271,7 @@ export function PricingGrid({
                     isFeatured
                       ? isDark
                         ? "text-blue-400 dark:text-blue-300"
-                        : "text-muted-foreground"
+                        : "text-slate-300"
                       : isDark
                         ? "text-[#94A3B8]"
                         : "text-muted-foreground"
@@ -280,9 +280,11 @@ export function PricingGrid({
                   Plano
                 </p>
                 <CardTitle
-                  className={`mt-2 text-[2.05rem] leading-[1.08] tracking-tight ${
+                  className={`mt-2 text-[1.8rem] leading-[1.08] tracking-tight sm:text-[2.05rem] ${
                     isFeatured
-                      ? "text-foreground"
+                      ? isDark
+                        ? "text-foreground"
+                        : "text-white"
                       : isDark
                         ? "text-[#E2E8F0]"
                         : "text-card-foreground"
@@ -295,7 +297,7 @@ export function PricingGrid({
                     isFeatured
                       ? isDark
                         ? "text-[#BFDBFE]"
-                        : "text-muted-foreground"
+                        : "text-slate-300"
                       : isDark
                         ? "text-[#94A3B8]"
                         : "text-muted-foreground"
@@ -306,9 +308,11 @@ export function PricingGrid({
               </div>
               <div>
                 <p
-                  className={`text-[2.05rem] font-semibold leading-none tracking-tight sm:text-[2.45rem] ${
+                  className={`text-[1.9rem] font-semibold leading-none tracking-tight sm:text-[2.2rem] xl:text-[2.35rem] ${
                     isFeatured
-                      ? "text-foreground"
+                      ? isDark
+                        ? "text-foreground"
+                        : "text-white"
                       : isDark
                         ? "text-[#E2E8F0]"
                         : "text-foreground"
@@ -321,7 +325,7 @@ export function PricingGrid({
                     isFeatured
                       ? isDark
                         ? "text-[#BFDBFE]"
-                        : "text-muted-foreground"
+                        : "text-slate-300"
                       : isDark
                         ? "text-[#94A3B8]"
                         : "text-muted-foreground"
@@ -337,7 +341,7 @@ export function PricingGrid({
                           isFeatured
                             ? isDark
                               ? "text-[#BFDBFE]"
-                              : "text-muted-foreground"
+                              : "text-slate-300"
                             : isDark
                               ? "text-[#94A3B8]"
                               : "text-muted-foreground"
@@ -365,7 +369,7 @@ export function PricingGrid({
                           isFeatured
                             ? isDark
                               ? "text-[#BFDBFE]"
-                              : "text-muted-foreground"
+                              : "text-slate-300"
                             : isDark
                               ? "text-[#94A3B8]"
                               : "text-muted-foreground"
@@ -382,7 +386,7 @@ export function PricingGrid({
                   isFeatured
                     ? isDark
                       ? "text-[#DBEAFE]"
-                      : "text-muted-foreground"
+                      : "border-white/10 text-slate-300"
                     : isDark
                       ? "text-[#CBD5E1]"
                       : "text-muted-foreground"
@@ -401,7 +405,7 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "bg-[#0E1D3A] text-[#E2E8F0]"
-                          : "bg-white/5 text-muted-foreground"
+                          : "bg-white/5 text-slate-200"
                         : isDark
                           ? "bg-[#0F1D39] text-[#CBD5E1]"
                           : "bg-secondary/35 text-muted-foreground"
@@ -430,7 +434,7 @@ export function PricingGrid({
                       isFeatured
                         ? isDark
                           ? "border-[#3B82F6]/35 bg-[#0E1D3A] text-[#DBEAFE]"
-                          : "border-white/10 bg-white/5 text-muted-foreground"
+                          : "border-white/15 bg-white/5 text-slate-100"
                         : isDark
                           ? "border-[#166534]/40 bg-[#052E16] text-[#86EFAC]"
                           : "border-success/30 bg-success/10 text-success"

@@ -295,7 +295,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
     observations: initialData.proposal?.observations ?? "",
     discountPercent: ""
   });
-  const [saving, setSaving] = useState<"profile" | "draft" | "pdf" | "duplicate" | null>(null);
+  const [saving, setSaving] = useState<"profile" | "profile-load" | "draft" | "pdf" | "duplicate" | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -327,6 +327,28 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
       setMessage("Dados da empresa salvos.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Falha ao salvar empresa.");
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const loadSavedProfile = async () => {
+    setSaving("profile-load");
+    setMessage(null);
+    try {
+      const response = await fetch("/api/proposals/profile", { method: "GET" });
+      const payload = (await response.json().catch(() => null)) as { profile?: Profile | null; error?: string } | null;
+
+      if (!response.ok || !payload?.profile) {
+        setMessage(payload?.error ?? "Nenhum perfil salvo foi encontrado para esta conta.");
+        return;
+      }
+
+      setProfile({ ...EMPTY_PROFILE, ...payload.profile });
+      setProfileSaved(true);
+      setMessage("Dados salvos da empresa carregados. Agora é só revisar e preencher os produtos.");
+    } catch {
+      setMessage("Falha ao carregar os dados salvos da empresa.");
     } finally {
       setSaving(null);
     }
@@ -441,7 +463,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
 
         <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
           <main className="min-w-0">
-            {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onSave={saveProfile} onMessage={setMessage} /> : null}
+            {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} loadingSaved={saving === "profile-load"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onLoadSaved={loadSavedProfile} onSave={saveProfile} onMessage={setMessage} /> : null}
             {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} onMessage={setMessage} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
@@ -459,7 +481,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   );
 }
 
-function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
+function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "profile-load" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
   const displaySessionDate = resolveOpportunityDisplaySessionDate(opportunity);
   const biddingLabel = opportunity.publicBiddingLabel ?? opportunity.editalNumber ?? "Número público da licitação não identificado";
 
@@ -496,7 +518,7 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
   );
 }
 
-function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, onSave, onMessage }: { profile: Profile; saving: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onSave: () => void; onMessage: (message: string | null) => void }) {
+function CompanyStep({ profile, saving, loadingSaved, fileInputRef, onChange, onLogoUpload, onLoadSaved, onSave, onMessage }: { profile: Profile; saving: boolean; loadingSaved: boolean; fileInputRef: MutableRefObject<HTMLInputElement | null>; onChange: (profile: Profile) => void; onLogoUpload: (logoUrl: string) => void; onLoadSaved: () => void; onSave: () => void; onMessage: (message: string | null) => void }) {
   const setField = (field: keyof Profile, value: string) => onChange({ ...profile, [field]: value });
   return (
     <section className="rounded-2xl border border-white/10 bg-[#0B1220] p-5">
@@ -505,10 +527,16 @@ function CompanyStep({ profile, saving, fileInputRef, onChange, onLogoUpload, on
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Empresa</p>
           <h2 className="mt-2 text-xl font-semibold text-foreground">Dados para propostas</h2>
         </div>
-        <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
-          <Upload className="mr-2 h-4 w-4" />
-          Logo
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" onClick={onLoadSaved} disabled={loadingSaved} className="rounded-xl border-blue-300/40 bg-blue-500/10 text-blue-100 hover:bg-blue-500/20">
+            {loadingSaved ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
+            Usar dados salvos
+          </Button>
+          <Button type="button" variant="outline" onClick={() => fileInputRef.current?.click()} className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]">
+            <Upload className="mr-2 h-4 w-4" />
+            Logo
+          </Button>
+        </div>
       </div>
       <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(event) => {
         const file = event.target.files?.[0];

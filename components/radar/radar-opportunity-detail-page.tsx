@@ -1016,67 +1016,93 @@ export function RadarOpportunityDetailPage() {
   return (
     <div className="space-y-5">
       <Card className="overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none">
-        <CardHeader className="border-b border-white/10 pb-4">
+        <div className="border-b border-white/10 pb-4 px-6 py-4 flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3 border-white/15 bg-white/8 text-foreground hover:bg-white/14" onClick={handleBack}>
+              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3 border-white/15 bg-white/8 text-foreground hover:bg-white/14 shrink-0" onClick={handleBack}>
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Voltar
               </Button>
               {controlNumber ? (
                 <span className="text-xs text-muted-foreground">ID PNCP: {controlNumber}</span>
               ) : null}
+              {item ? (
+                <div className="flex items-center gap-2 ml-auto">
+                  {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">Pendente de analise</span>
+                  ) : analysisState.status === "PROCESSING" ? (
+                    <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-300">Analisando...</span>
+                  ) : analysisState.status === "ANALYZED" ? (
+                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">Edital analisado</span>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
-            {item ? (
-              <div className="flex items-center gap-2">
-                {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
-                  <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">Pendente de analise</span>
-                ) : analysisState.status === "PROCESSING" ? (
-                  <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-300">Analisando...</span>
-                ) : analysisState.status === "ANALYZED" ? (
-                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">Edital analisado</span>
+          </div>
+          
+          {/* Object Title - Full Width */}
+          <CardTitle className="text-2xl leading-relaxed tracking-tight text-[#F8FAFC] break-words max-h-none whitespace-normal w-full">
+            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
+          </CardTitle>
+
+          {/* Info Grid */}
+          {item ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-2">
+              <div className="flex items-start gap-2">
+                <Building2 className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-medium text-muted-foreground">Órgão</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{item.agency}</p>
+                  </div>
+                </div>
+                {(item.city || item.uf) ? (
+                  <div className="flex items-start gap-2">
+                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-muted-foreground">Local</p>
+                      <p className="text-sm font-semibold text-foreground truncate">{[item.city, item.uf].filter(Boolean).join(", ")}</p>
+                    </div>
+                  </div>
+                ) : null}
+                {item.estimatedValue != null ? (
+                  <div className="flex items-start gap-2">
+                    <DollarSign className="h-4 w-4 mt-0.5 shrink-0 text-emerald-400" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-muted-foreground">Valor</p>
+                      <p className="text-sm font-semibold text-emerald-400">{formatCurrency(item.estimatedValue)}</p>
+                    </div>
+                  </div>
+                ) : null}
+                {(item.closingAt || item.openingAt) ? (
+                  <div className="flex items-start gap-2">
+                    <CalendarClock className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-muted-foreground">Prazo</p>
+                      <p className="text-sm font-semibold text-foreground">{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
+                    </div>
+                  </div>
+                ) : null}
+                {item.modality ? (
+                  <div className="flex items-start gap-2">
+                    <Gavel className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-muted-foreground">Modalidade</p>
+                      <p className="text-sm font-semibold text-foreground">{item.modality}</p>
+                    </div>
+                  </div>
+                ) : null}
+                {item.editalAvailable === false ? (
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-400" />
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium text-amber-400">Status</p>
+                      <p className="text-sm font-semibold text-amber-400">Não localizado</p>
+                    </div>
+                  </div>
                 ) : null}
               </div>
             ) : null}
-          </div>
-          <CardTitle className="mt-2 text-xl leading-snug text-[#F8FAFC] line-clamp-2">
-            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
-          </CardTitle>
-          {item ? (
-            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <span className="inline-flex items-center gap-1">
-                <Building2 className="h-3.5 w-3.5" />
-                {item.agency}
-              </span>
-              {(item.city || item.uf) ? (
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {[item.city, item.uf].filter(Boolean).join(", ")}
-                </span>
-              ) : null}
-              {item.estimatedValue != null ? (
-                <span className="inline-flex items-center gap-1 font-medium text-muted-foreground">
-                  {formatCurrency(item.estimatedValue)}
-                </span>
-              ) : null}
-              {(item.closingAt || item.openingAt) ? (
-                <span className="inline-flex items-center gap-1">
-                  <CalendarClock className="h-3.5 w-3.5" />
-                  {item.closingAt ? `Prazo: ${formatCompactDate(item.closingAt)}` : `Abertura: ${formatCompactDate(item.openingAt!)}`}
-                </span>
-              ) : null}
-              {item.modality ? (
-                <span className="text-muted-foreground">{item.modality}</span>
-              ) : null}
-              {item.editalAvailable === false ? (
-                <span className="inline-flex items-center gap-1 text-amber-400">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Edital nao encontrado
-                </span>
-              ) : null}
-            </div>
-          ) : null}
-        </CardHeader>
+        </div>
 
         <CardContent className="space-y-5 p-5">
           {isLoading ? (
@@ -2057,16 +2083,22 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
               <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{formatCurrency(entry.estimatedUnitValue)}</td>
               <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{formatCurrency(entry.estimatedTotalValue)}</td>
               <td className="px-3 py-3">
-                <ItemCatmatSelector
-                  itemId={entry.id ?? `${numeroControlePncp}-${entry.itemNumber}`}
-                  itemDescription={entry.description}
-                  currentCatmat={entry.catmatCode ?? null}
-                  currentCatser={entry.catserCode ?? null}
-                  currentSource={entry.catalogCodeSource ?? null}
-                  currentConfidence={entry.catalogCodeConfidence ?? null}
-                  numeroControlePncp={numeroControlePncp}
-                  onRecalculate={() => setRefreshKey(k => k + 1)}
-                />
+                {entry.id ? (
+                  <ItemCatmatSelector
+                    itemId={entry.id}
+                    itemDescription={entry.description}
+                    currentCatmat={entry.catmatCode ?? null}
+                    currentCatser={entry.catserCode ?? null}
+                    currentSource={entry.catalogCodeSource ?? null}
+                    currentConfidence={entry.catalogCodeConfidence ?? null}
+                    numeroControlePncp={numeroControlePncp}
+                    onRecalculate={() => setRefreshKey(k => k + 1)}
+                  />
+                ) : (
+                  <span className="rounded-full border border-border bg-muted/55 px-2 py-1 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0B1220] dark:text-[#94A3B8]">
+                    {entry.catmatCode ? `CATMAT ${entry.catmatCode}` : entry.catserCode ? `CATSER ${entry.catserCode}` : "Sem código"}
+                  </span>
+                )}
               </td>
               <td className="px-3 py-3">
                 <span className="rounded-full border border-border bg-muted/55 px-2 py-1 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0B1220] dark:text-[#CBD5E1]">
@@ -2668,7 +2700,7 @@ function formatConfidence(confidence: AiLabAnswer["confidence"]) {
 }
 
 function selectDisplayItems(item: RadarOpportunity) {
-  return item.items.length > 0 ? item.items : item.portalItems;
+  return item.portalItems.length > 0 ? item.portalItems : item.items;
 }
 
 function buildRiskItems(
@@ -3102,6 +3134,28 @@ function formatCompactDate(value: string | null) {
     month: "2-digit",
     year: "numeric"
   }).format(date);
+}
+
+function formatCompactDateTime(value: string | null) {
+  if (!value) {
+    return "Sem data";
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "Sem data";
+  }
+
+  const parts = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(date);
+  const readPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${readPart("day")}/${readPart("month")}/${readPart("year")} às ${readPart("hour")}:${readPart("minute")}`;
 }
 
 function formatLocation(city: string | null, uf: string | null) {

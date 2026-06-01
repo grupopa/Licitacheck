@@ -355,7 +355,7 @@ function SidebarGroup({
   return (
     <section className="mb-6">
       {!collapsed && (
-        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-foreground/40">
+        <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-300/60">
           {label}
         </p>
       )}
@@ -397,8 +397,8 @@ const SidebarLink = memo(function SidebarLink({
         "group flex items-center rounded-xl py-2.5 text-sm font-medium transition-all duration-150",
         collapsed ? "justify-center px-2" : "gap-3 px-3",
         isActive
-          ? "bg-[#2563EB] text-foreground shadow-sm"
-          : "text-foreground/60 hover:bg-white/10 hover:text-foreground"
+          ? "bg-[#2563EB] text-white shadow-sm"
+          : "text-slate-300 hover:bg-white/10 hover:text-white"
       )}
     >
       <Icon className="h-4 w-4 shrink-0" />
@@ -408,7 +408,7 @@ const SidebarLink = memo(function SidebarLink({
           {item.shortcut && (
             <span className="ml-1 hidden gap-0.5 opacity-0 transition-opacity group-hover:opacity-60 lg:flex">
               {item.shortcut.split(" ").map((k, i) => (
-                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-foreground/70">
+                <kbd key={i} className="rounded border border-white/20 bg-white/10 px-1 py-0.5 font-mono text-[9px] text-slate-200/80">
                   {k}
                 </kbd>
               ))}

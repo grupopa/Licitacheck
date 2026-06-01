@@ -39,7 +39,20 @@ export type NormalizedOpportunityItem = {
   brandRequired: boolean;
   modelRequired: boolean;
   sampleRequired: boolean;
+  materialOuServico: string | null;
+  materialOuServicoNome: string | null;
   catalogCode: string | null;
+  catalogType: "CATMAT" | "CATSER" | null;
+  catmatCode: string | null;
+  catserCode: string | null;
+  catalogCodeSource: string | null;
+  catalogCodeConfidence: string | null;
+  catalogName: string | null;
+  categoryName: string | null;
+  nomeMaterial: string | null;
+  nomeServico: string | null;
+  informacaoComplementar: string | null;
+  rawPncpItem: Record<string, unknown> | null;
   requirementFlags: RequirementFlags;
   itemDataQuality: OpportunityItemDataQuality;
   rawMetadata: Record<string, unknown>;
@@ -100,7 +113,45 @@ export function normalizePcpOpportunityItem(rawItem: unknown, index = 0): Normal
     estimatedUnitValue,
     estimatedTotalValue
   });
-  const catalogCode = readString(raw, ["catalogCode", "codigoCatalogo", "catmat", "catser", "codigoMaterialServico"]);
+  const materialOuServico =
+    readString(raw, ["materialOuServico"])?.toUpperCase() ?? null;
+  const materialOuServicoNome = readString(raw, ["materialOuServicoNome"]);
+  const catalogCode = readString(raw, [
+    "catalogoCodigoItem",
+    "catalogCode",
+    "codigoCatalogo",
+    "catmat",
+    "catser",
+    "codigoMaterialServico"
+  ]);
+  const catalogTypeFromRaw = readString(raw, ["catalogType"])?.toUpperCase() ?? null;
+  let catalogType: "CATMAT" | "CATSER" | null = null;
+
+  if (materialOuServico === "M") {
+    catalogType = "CATMAT";
+  } else if (materialOuServico === "S") {
+    catalogType = "CATSER";
+  } else if (catalogTypeFromRaw === "CATMAT" || catalogTypeFromRaw === "CATSER") {
+    catalogType = catalogTypeFromRaw;
+  }
+
+  const catmatCode =
+    readString(raw, ["catmatCode", "catmat"]) ?? (catalogType === "CATMAT" ? catalogCode : null);
+  const catserCode =
+    readString(raw, ["catserCode", "catser"]) ?? (catalogType === "CATSER" ? catalogCode : null);
+  const catalogCodeSource =
+    catmatCode || catserCode
+      ? readString(raw, ["catalogCodeSource"]) ?? "PNCP_ITEM"
+      : readString(raw, ["catalogCodeSource"]);
+  const catalogCodeConfidence =
+    catmatCode || catserCode
+      ? readString(raw, ["catalogCodeConfidence"]) ?? "HIGH"
+      : readString(raw, ["catalogCodeConfidence"]);
+  const catalogName = readString(raw, ["catalogo", "catalogName"]);
+  const categoryName = readString(raw, ["categoriaItemCatalogo", "categoryName"]);
+  const nomeMaterial = readString(raw, ["nomeMaterial"]);
+  const nomeServico = readString(raw, ["nomeServico"]);
+  const informacaoComplementar = readString(raw, ["informacaoComplementar"]);
   const validation = isValidProposalItem({
     itemNumber,
     loteNumber,
@@ -139,14 +190,39 @@ export function normalizePcpOpportunityItem(rawItem: unknown, index = 0): Normal
     brandRequired: requirementFlags.requiresBrand,
     modelRequired: requirementFlags.requiresModel,
     sampleRequired: requirementFlags.requiresSample,
+    materialOuServico,
+    materialOuServicoNome,
     catalogCode,
+    catalogType,
+    catmatCode,
+    catserCode,
+    catalogCodeSource,
+    catalogCodeConfidence,
+    catalogName,
+    categoryName,
+    nomeMaterial,
+    nomeServico,
+    informacaoComplementar,
+    rawPncpItem: raw,
     requirementFlags,
     itemDataQuality,
     rawMetadata: {
       originalRawItem: raw,
       originalDescription,
       normalizedDescription,
-      catalogCode
+      catalogCode,
+      materialOuServico,
+      materialOuServicoNome,
+      catalogType,
+      catmatCode,
+      catserCode,
+      catalogCodeSource,
+      catalogCodeConfidence,
+      catalogName,
+      categoryName,
+      nomeMaterial,
+      nomeServico,
+      informacaoComplementar
     }
   };
 }
@@ -192,6 +268,21 @@ export async function saveNormalizedOpportunityItems(input: {
           quantity: item.quantity,
           estimatedUnitValue: item.estimatedUnitValue,
           estimatedTotalValue: item.estimatedTotalValue,
+          materialOuServico: item.materialOuServico,
+          materialOuServicoNome: item.materialOuServicoNome,
+          catalogCode: item.catalogCode,
+          catalogType: item.catalogType,
+          catmatCode: item.catmatCode,
+          catserCode: item.catserCode,
+          catalogCodeSource: item.catalogCodeSource,
+          catalogCodeConfidence: item.catalogCodeConfidence,
+          catalogCodeUpdatedAt: item.catalogCodeSource ? new Date() : null,
+          catalogName: item.catalogName,
+          categoryName: item.categoryName,
+          nomeMaterial: item.nomeMaterial,
+          nomeServico: item.nomeServico,
+          informacaoComplementar: item.informacaoComplementar,
+          rawPncpItem: item.rawPncpItem == null ? Prisma.JsonNull : toPrismaJson(item.rawPncpItem),
           requirementFlags: toPrismaJson(item.requirementFlags),
           itemDataQuality: item.itemDataQuality,
           rawMetadata: toPrismaJson(item.rawMetadata)
@@ -374,14 +465,44 @@ function coerceNormalizedOpportunityItem(value: unknown): NormalizedOpportunityI
     brandRequired: record.brandRequired === true || flags.requiresBrand,
     modelRequired: record.modelRequired === true || flags.requiresModel,
     sampleRequired: record.sampleRequired === true || flags.requiresSample,
+    materialOuServico: readString(record, ["materialOuServico"]),
+    materialOuServicoNome: readString(record, ["materialOuServicoNome"]),
     catalogCode: readString(record, ["catalogCode"]),
+    catalogType:
+      readString(record, ["catalogType"]) === "CATMAT"
+        ? "CATMAT"
+        : readString(record, ["catalogType"]) === "CATSER"
+          ? "CATSER"
+          : null,
+    catmatCode: readString(record, ["catmatCode"]),
+    catserCode: readString(record, ["catserCode"]),
+    catalogCodeSource: readString(record, ["catalogCodeSource"]),
+    catalogCodeConfidence: readString(record, ["catalogCodeConfidence"]),
+    catalogName: readString(record, ["catalogName"]),
+    categoryName: readString(record, ["categoryName"]),
+    nomeMaterial: readString(record, ["nomeMaterial"]),
+    nomeServico: readString(record, ["nomeServico"]),
+    informacaoComplementar: readString(record, ["informacaoComplementar"]),
+    rawPncpItem: asRecord(record.rawPncpItem),
     requirementFlags: flags,
     itemDataQuality: quality,
     rawMetadata: {
       originalRawItem: record.rawMetadata ?? record,
       originalDescription,
       normalizedDescription,
-      catalogCode: readString(record, ["catalogCode"])
+      catalogCode: readString(record, ["catalogCode"]),
+      materialOuServico: readString(record, ["materialOuServico"]),
+      materialOuServicoNome: readString(record, ["materialOuServicoNome"]),
+      catalogType: readString(record, ["catalogType"]),
+      catmatCode: readString(record, ["catmatCode"]),
+      catserCode: readString(record, ["catserCode"]),
+      catalogCodeSource: readString(record, ["catalogCodeSource"]),
+      catalogCodeConfidence: readString(record, ["catalogCodeConfidence"]),
+      catalogName: readString(record, ["catalogName"]),
+      categoryName: readString(record, ["categoryName"]),
+      nomeMaterial: readString(record, ["nomeMaterial"]),
+      nomeServico: readString(record, ["nomeServico"]),
+      informacaoComplementar: readString(record, ["informacaoComplementar"])
     }
   };
 }
@@ -724,9 +845,9 @@ export async function upsertPncpRadarOpportunityItems(
             nomeServico: item.nomeServico,
             informacaoComplementar: item.informacaoComplementar,
             rawPncpItem: item.rawPncpItem,
-            catalogCodeSource: "PNCP_ITEM",
-            catalogCodeConfidence: "HIGH",
-            catalogCodeUpdatedAt: new Date(),
+            catalogCodeSource: item.catalogCode ? "PNCP_ITEM" : null,
+            catalogCodeConfidence: item.catalogCode ? "HIGH" : null,
+            catalogCodeUpdatedAt: item.catalogCode ? new Date() : null,
             requirementFlags: item.requirementFlags as Prisma.InputJsonValue,
             itemDataQuality: item.itemDataQuality,
             rawMetadata: item.rawMetadata

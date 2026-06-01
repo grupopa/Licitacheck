@@ -34,6 +34,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
+    qualities: [75, 100],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     // Limit concurrent image optimization workers to reduce memory pressure
     // on Railway's single-container deployment.
@@ -125,28 +126,7 @@ const nextConfig: NextConfig = {
   ],
   experimental: {
     cpus: buildWorkerCount,
-    proxyClientMaxBodySize: uploadProxyClientMaxBodySize,
-    // Enables per-import tree-shaking for icon and UI component libraries,
-    // reducing client bundle size significantly.
-    optimizePackageImports: [
-      "lucide-react",
-      "date-fns",
-      "@radix-ui/react-avatar",
-      "@radix-ui/react-checkbox",
-      "@radix-ui/react-dialog",
-      "@radix-ui/react-dropdown-menu",
-      "@radix-ui/react-label",
-      "@radix-ui/react-popover",
-      "@radix-ui/react-progress",
-      "@radix-ui/react-radio-group",
-      "@radix-ui/react-scroll-area",
-      "@radix-ui/react-select",
-      "@radix-ui/react-separator",
-      "@radix-ui/react-slot",
-      "@radix-ui/react-switch",
-      "@radix-ui/react-tabs",
-      "@radix-ui/react-tooltip"
-    ]
+    proxyClientMaxBodySize: uploadProxyClientMaxBodySize
   }
 };
 

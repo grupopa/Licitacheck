@@ -91,12 +91,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const analyticsNonce = process.env.NODE_ENV === "production" ? nonce : undefined;
 
   return (
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
         <script
-          nonce={nonce}
+          suppressHydrationWarning
+          nonce={analyticsNonce}
           dangerouslySetInnerHTML={{
             __html: `
               window.dataLayer = window.dataLayer || [];

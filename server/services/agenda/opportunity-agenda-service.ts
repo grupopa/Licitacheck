@@ -119,13 +119,31 @@ export async function listOpportunityAgenda(input: {
       {
         createdAt: "asc"
       }
-    ]
+    ],
+    include: {
+      opportunity: {
+        select: {
+          dataAberturaProposta: true,
+          dataEncerramentoProposta: true,
+          dataPublicacaoPncp: true
+        }
+      }
+    }
   });
 
   return {
     start: window.start.toISOString(),
     end: window.end.toISOString(),
-    items: items.map(serializeAgendaItem)
+    items: items.map((item) =>
+      serializeAgendaItem(item, {
+        deadlineType: inferAgendaDeadlineType({
+          eventDate: item.eventDate,
+          openingAt: item.opportunity.dataAberturaProposta,
+          closingAt: item.opportunity.dataEncerramentoProposta,
+          publishedAt: item.opportunity.dataPublicacaoPncp
+        })
+      })
+    )
   };
 }
 
@@ -269,7 +287,7 @@ function serializeAgendaItem(item: {
   officialUrl: string | null;
   notes: string | null;
   createdFrom: string;
-}) {
+}, extras?: { deadlineType?: string | null }) {
   return {
     id: item.id,
     opportunityId: item.opportunityId,
@@ -283,8 +301,35 @@ function serializeAgendaItem(item: {
     radarUrl: item.radarUrl,
     officialUrl: item.officialUrl,
     notes: item.notes,
-    createdFrom: item.createdFrom
+    createdFrom: item.createdFrom,
+    deadlineType: extras?.deadlineType ?? null
   };
+}
+
+function inferAgendaDeadlineType(input: {
+  eventDate: Date;
+  openingAt: Date | null;
+  closingAt: Date | null;
+  publishedAt: Date | null;
+}) {
+  const eventTime = input.eventDate.getTime();
+  if (input.closingAt && Math.abs(input.closingAt.getTime() - eventTime) <= 60_000) {
+    return "PROPOSAL_DEADLINE";
+  }
+
+  if (input.openingAt && Math.abs(input.openingAt.getTime() - eventTime) <= 60_000) {
+    return "PUBLIC_SESSION";
+  }
+
+  if (input.publishedAt && Math.abs(input.publishedAt.getTime() - eventTime) <= 60_000) {
+    return "PUBLICATION";
+  }
+
+  if (input.closingAt && eventTime < input.closingAt.getTime()) {
+    return "PROPOSAL_WINDOW";
+  }
+
+  return "KEY_DATE";
 }
 
 function addDays(date: Date, days: number) {

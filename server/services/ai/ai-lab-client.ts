@@ -1205,36 +1205,71 @@ export function adaptAiLabToReportInsight(
   const legacyResult = extractLegacyEditalAnalysisPayload(result);
 
   if (!legacyResult) {
-    const rawText = result.fullReport?.trim() || result.professionalReport?.trim() || result.rawResponse?.toString() || "";
+    const resultRecord = result as Record<string, unknown>;
+    const rawText =
+      readRecordString(resultRecord, "fullReport", "full_report", "reportText", "report_text") ||
+      (typeof result.rawResponse === "string"
+        ? result.rawResponse
+        : result.rawResponse != null
+          ? String(result.rawResponse)
+          : "");
+    const executiveSummary =
+      readRecordString(resultRecord, "summary", "executiveSummary", "executive_summary") ||
+      "A análise foi concluída, mas o retorno não trouxe os campos estruturados esperados.";
+    const basicInfoRaw = resultRecord.basicInfo;
+    const basicInfo =
+      basicInfoRaw && typeof basicInfoRaw === "object"
+        ? {
+            objeto:
+              readRecordString(basicInfoRaw as Record<string, unknown>, "objeto", "object", "objetoResumo") ??
+              "Ver relatório completo",
+            orgao: readRecordString(basicInfoRaw as Record<string, unknown>, "orgao", "agency") ?? "",
+            dataSessao:
+              readRecordString(basicInfoRaw as Record<string, unknown>, "dataSessao", "sessionDate") ?? "",
+            valorEstimado:
+              readRecordString(basicInfoRaw as Record<string, unknown>, "valorEstimado", "estimatedValue") ?? "",
+          }
+        : { objeto: "Ver relatório completo", orgao: "", dataSessao: "", valorEstimado: "" };
+
+    const attentionPoints = readStringList(resultRecord, "attentionPoints", "attention_points");
+    const evidenceHighlights = readStringList(resultRecord, "evidenceHighlights", "evidence_highlights");
+    const criticalAlerts = readStringList(resultRecord, "criticalAlerts", "critical_alerts");
+    const criticalFindings = readStringList(resultRecord, "criticalFindings", "critical_findings");
+    const manualReviewFocus = readStringList(resultRecord, "manualReviewFocus", "manual_review_focus");
+    const nextSteps = readStringList(resultRecord, "nextSteps", "next_steps");
+
     return {
       provider: "openai",
       model: "ai-lab",
       generatedAt: new Date().toISOString(),
-      executiveSummary:
-        result.summary?.trim() || result.executiveSummary?.trim() ||
-        "A análise foi concluída, mas o retorno não trouxe os campos estruturados esperados.",
+      executiveSummary,
       fullReport: rawText.length > 0 ? rawText : undefined,
       finalDecision: {
         decision: "ANALISAR_MANUALMENTE",
-        summary: result.summary?.trim() || "Análise concluída. Revise os dados brutos no relatório completo.",
+        summary: executiveSummary || "Análise concluída. Revise os dados brutos no relatório completo.",
         favorPoints: [],
-        attentionPoints: result.attentionPoints?.length ? result.attentionPoints : [],
-        basicInfo: result.basicInfo ?? { objeto: "Ver relatório completo", orgao: "", dataSessao: "", valorEstimado: "" },
+        attentionPoints,
+        basicInfo,
         sourceVersion: "v2" as const,
       },
-      evidenceHighlights: result.evidenceHighlights?.length ? result.evidenceHighlights : [],
-      criticalAlerts: result.criticalAlerts?.length ? result.criticalAlerts : [],
-      riskOutlook: result.riskOutlook?.trim() || "",
-      criticalFindings: result.criticalFindings?.length ? result.criticalFindings : [],
-      manualReviewFocus: result.manualReviewFocus?.length ? result.manualReviewFocus : ["Confirmar dados no edital oficial antes de decidir."],
+      evidenceHighlights,
+      criticalAlerts,
+      riskOutlook: readRecordString(resultRecord, "riskOutlook", "risk_outlook") || "",
+      criticalFindings,
+      manualReviewFocus:
+        manualReviewFocus.length > 0
+          ? manualReviewFocus
+          : ["Confirmar dados no edital oficial antes de decidir."],
       appealSupportPoints: [],
-      nextSteps: result.nextSteps?.length ? result.nextSteps : ["Reprocessar a análise para gerar relatório estruturado."],
+      nextSteps:
+        nextSteps.length > 0
+          ? nextSteps
+          : ["Reprocessar a análise para gerar relatório estruturado."],
       cautionNote:
-        result.cautionNote?.trim() ||
+        readRecordString(resultRecord, "cautionNote", "caution_note") ||
         "Leitura assistiva gerada pelo AI Lab. Valide os pontos críticos no edital oficial, anexos e documentos internos antes de protocolar proposta.",
       aiLabAnalysisRunId: result.analysisRunId ?? null,
       aiLabPdfAvailable: result.pdfAvailable ?? false,
-      aiLabProfessionalReport: result.professionalReport,
       aiLabRawResponse: result as Record<string, unknown>,
     };
   }

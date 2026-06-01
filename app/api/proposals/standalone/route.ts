@@ -4,9 +4,9 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { prisma } from "@/server/db";
 
-export async function POST() {
+export async function POST(request: Request) {
   try {
-    const user = await requireCurrentUserForApi({} as Request);
+    const user = await requireCurrentUserForApi(request);
 
     const analysis = await prisma.analysis.create({
       data: {
