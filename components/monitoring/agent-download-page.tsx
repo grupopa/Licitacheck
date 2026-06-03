@@ -34,14 +34,32 @@ import {
 } from "@/components/workspace/ops-components";
 
 // ─── Download URLs ────────────────────────────────────────────────────────────
-// Update MONITOR_VERSION when a new release is published.
-// Files are hosted on Cloudflare R2 CDN (repo GitHub is private).
-const MONITOR_VERSION = "1.0.0";
-const DOWNLOAD_BASE = "https://app.licitacheck.com.br/downloads";
-const DOWNLOADS = {
-  macArm64: `${DOWNLOAD_BASE}/LicitaCheck.Monitor-arm64.dmg`,
-  macX64: `${DOWNLOAD_BASE}/LicitaCheck.Monitor-x64.dmg`,
-  winX64: `${DOWNLOAD_BASE}/LicitaCheck.Monitor.Setup.exe`,
+// Version + download URLs are fetched from /api/agent/latest-monitor-release,
+// which reads the public Cloudflare R2 manifest. The CI on the Electron
+// repo regenerates the manifest on every release tag push, so the page
+// always reflects the latest version. If R2 is unreachable the API
+// responds with a fallback version (1.0.0) and the badge will show a
+// "(offline)" hint so the user knows the data is stale.
+interface MonitorFile {
+  url: string;
+  sha512: string | null;
+  size: number | null;
+}
+interface MonitorReleaseInfo {
+  version: string;
+  releaseDate: string | null;
+  source: "r2" | "fallback";
+  files: {
+    macArm64: MonitorFile | null;
+    macX64: MonitorFile | null;
+    winX64: MonitorFile | null;
+  };
+}
+const DEFAULT_MONITOR_RELEASE: MonitorReleaseInfo = {
+  version: "1.0.0",
+  releaseDate: null,
+  source: "fallback",
+  files: { macArm64: null, macX64: null, winX64: null },
 };
 
 interface Device {
@@ -66,6 +84,36 @@ export function AgentDownloadPage() {
   const [revoking, setRevoking] = useState<string | null>(null);
   const [revokeError, setRevokeError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [monitorRelease, setMonitorRelease] = useState<MonitorReleaseInfo>(DEFAULT_MONITOR_RELEASE);
+  const [loadingRelease, setLoadingRelease] = useState(true);
+
+  const loadMonitorRelease = useCallback(async () => {
+    try {
+      const res = await fetch("/api/agent/latest-monitor-release", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as Partial<MonitorReleaseInfo> & { ok?: boolean };
+      if (data?.ok) {
+        setMonitorRelease({
+          version: typeof data.version === "string" ? data.version : DEFAULT_MONITOR_RELEASE.version,
+          releaseDate: typeof data.releaseDate === "string" ? data.releaseDate : null,
+          source: data.source === "r2" ? "r2" : "fallback",
+          files: {
+            macArm64: data.files?.macArm64 ?? null,
+            macX64: data.files?.macX64 ?? null,
+            winX64: data.files?.winX64 ?? null,
+          },
+        });
+      }
+    } catch {
+      // silent — keep the default
+    } finally {
+      setLoadingRelease(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMonitorRelease();
+  }, [loadMonitorRelease]);
 
   const loadDevices = useCallback(async () => {
     try {
@@ -181,8 +229,20 @@ export function AgentDownloadPage() {
             <Download className="h-5 w-5 text-primary" />
             Downloads
             <Badge variant="outline" className="ml-2 text-[10px]">
-              v{MONITOR_VERSION}
+              v{monitorRelease.version}
+              {monitorRelease.source === "fallback" ? " (offline)" : ""}
             </Badge>
+            {loadingRelease ? null : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-6 px-2 text-[10px]"
+                onClick={loadMonitorRelease}
+              >
+                <RefreshCw className="mr-1 h-3 w-3" />
+                Atualizar
+              </Button>
+            )}
           </CardTitle>
           <CardDescription>
             O monitor e um aplicativo local que fica instalado no computador. Ele coleta mensagens dos portais que exigem acesso local e envia as atualizacoes para o LicitaCheck.
@@ -194,21 +254,24 @@ export function AgentDownloadPage() {
               icon={<Apple className="h-8 w-8" />}
               title="Mac Apple Silicon"
               subtitle="M1, M2, M3, M4"
-              href={DOWNLOADS.macArm64}
+              href={monitorRelease.files.macArm64?.url ?? "#"}
+              disabled={!monitorRelease.files.macArm64}
               buttonLabel="Baixar para Mac Apple Silicon"
             />
             <DownloadCard
               icon={<Apple className="h-8 w-8" />}
               title="Mac Intel"
               subtitle="x86_64"
-              href={DOWNLOADS.macX64}
+              href={monitorRelease.files.macX64?.url ?? "#"}
+              disabled={!monitorRelease.files.macX64}
               buttonLabel="Baixar para Mac Intel"
             />
             <DownloadCard
               icon={<Laptop className="h-8 w-8" />}
               title="Windows x64"
               subtitle="Windows 10+"
-              href={DOWNLOADS.winX64}
+              href={monitorRelease.files.winX64?.url ?? "#"}
+              disabled={!monitorRelease.files.winX64}
               buttonLabel="Baixar para Windows"
             />
           </div>
@@ -219,6 +282,18 @@ export function AgentDownloadPage() {
               Nao sabe qual baixar? Em Macs com chip M1, M2, M3 ou M4, escolha <strong className="text-foreground">Apple Silicon</strong>. Em computadores Windows, escolha <strong className="text-foreground">Windows x64</strong>.
             </p>
           </div>
+
+          {monitorRelease.releaseDate ? (
+            <p className="text-xs text-muted-foreground">
+              Ultima release publicada em{" "}
+              {new Date(monitorRelease.releaseDate).toLocaleDateString("pt-BR", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+              })}
+              .
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -485,12 +560,14 @@ function DownloadCard({
   subtitle,
   href,
   buttonLabel,
+  disabled = false,
 }: {
   icon: React.ReactNode;
   title: string;
   subtitle: string;
   href: string;
   buttonLabel: string;
+  disabled?: boolean;
 }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border p-5 text-center transition-colors hover:border-primary/30 hover:bg-primary/[0.02]">
@@ -501,10 +578,16 @@ function DownloadCard({
         <p className="text-sm font-semibold text-foreground">{title}</p>
         <p className="text-xs text-muted-foreground">{subtitle}</p>
       </div>
-      <Button asChild size="sm" variant="outline" className="mt-auto w-full">
-        <a href={href}>
+      <Button
+        asChild
+        size="sm"
+        variant="outline"
+        className="mt-auto w-full"
+        disabled={disabled}
+      >
+        <a href={disabled ? undefined : href} aria-disabled={disabled}>
           <Download className="mr-2 h-3.5 w-3.5" />
-          {buttonLabel}
+          {disabled ? "Indisponivel" : buttonLabel}
         </a>
       </Button>
     </div>

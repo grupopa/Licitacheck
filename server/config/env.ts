@@ -136,6 +136,9 @@ const serverEnvSchema = z.object({
   REAL_TRANSPARENCIA_PROVIDER_ENABLED: parseBooleanEnv(false),
   TRANSPARENCIA_API_TOKEN: z.string().trim().optional(),
 
+  OPPORTUNITY_ASSESSMENT_V2_ENABLED: parseBooleanEnv(false),
+  OPPORTUNITY_ASSESSMENT_V2_SHADOW: parseBooleanEnv(false),
+
   ENABLE_COMPRASGOV_CONNECTOR: parseBooleanEnv(true),
   ENABLE_QUERIDO_DIARIO_CONNECTOR: parseBooleanEnv(false),
   QUERIDO_DIARIO_API_URL: z.string().url().default("https://api.queridodiario.ok.org.br"),
@@ -293,6 +296,18 @@ const serverEnvSchema = z.object({
   MONITORING_ORCHESTRATOR_MAX_EVENTS: z.coerce.number().int().min(1).max(1000).default(200),
   MONITORING_API_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(60000).default(5000),
   MONITORING_ALERT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  MONITOR_R2_PUBLIC_BASE_URL: z
+    .string()
+    .trim()
+    .url()
+    .default("https://pub-af28644b33d9451192297bf1a89b2a6c.r2.dev"),
+  MONITOR_R2_MANIFEST_PATH: z
+    .string()
+    .trim()
+    .min(1)
+    .default("/monitor/beta/versions-manifest.json"),
+  MONITOR_R2_FETCH_TIMEOUT_MS: z.coerce.number().int().min(1000).max(30000).default(5000),
+  MONITOR_R2_CACHE_TTL_MS: z.coerce.number().int().min(10000).max(3600000).default(5 * 60 * 1000),
   MONITORING_EMAIL_FETCH_MAX: z.coerce.number().int().min(1).max(200).default(50),
   MONITORING_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   MONITORING_WHATSAPP_ENABLED: parseBooleanEnv(false),
