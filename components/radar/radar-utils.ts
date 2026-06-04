@@ -77,7 +77,7 @@ export function normalizeStoredRadarSearchState(value: unknown): PersistedRadarS
     cnpj: readStoredString(data.cnpj).trim(),
     codigoUnidadeAdministrativa: readStoredString(data.codigoUnidadeAdministrativa).trim(),
     idUsuario: readStoredString(data.idUsuario).trim(),
-    somenteAbertas: typeof data.somenteAbertas === "boolean" ? data.somenteAbertas : true,
+    somenteAbertas: typeof data.somenteAbertas === "boolean" ? data.somenteAbertas : false,
     ufs: readStoredStringArray(data.ufs).map((item) => item.trim().toUpperCase()).filter(Boolean),
     modalities: readStoredStringArray(data.modalities).map((item) => item.trim()).filter(Boolean),
   };

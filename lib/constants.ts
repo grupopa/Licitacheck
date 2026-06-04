@@ -48,11 +48,6 @@ export function getPlanKeyLabel(planKey: string | null | undefined) {
   return PLAN_KEY_LABELS.FREE_TRIAL;
 }
 
-export const USER_ROLE_LABELS = {
-  ADMIN: "Administrador",
-  CUSTOMER: "Cliente"
-} as const;
-
 export const REQUIREMENT_CATEGORY_LABELS = {
   HABILITACAO_JURIDICA: "Habilitação jurídica",
   REGULARIDADE_FISCAL_TRABALHISTA: "Regularidade fiscal e trabalhista",

@@ -33,6 +33,7 @@ import {
 } from "@/server/services/parser/parse-document";
 import type { StructuredMetadataHints } from "@/server/services/structured-extraction/types";
 import { runDecisionLlm } from "@/server/services/analysis/run-decision-llm";
+import { runOpportunityDecisionEngine } from "@/server/services/analysis/run-opportunity-decision-engine";
 import { detectDealBreakers } from "@/server/services/analysis/deal-breaker-service";
 import { computeFeedbackScoreDelta } from "@/server/services/business-intelligence/adaptive-intelligence";
 import type { GoNoGoScore } from "@/server/services/business-intelligence/types";
@@ -193,19 +194,99 @@ type ReprocessMode = "analysis_only" | "reextract_document";
 const ORIGINAL_EDITAL_NOT_FOUND_MESSAGE =
   "Documento original não localizado para este edital. Reenvie ou reimporte o arquivo para permitir nova extração.";
 
-const rerunAnalysisInclude = {
-  uploadedDocuments: true,
-  extractedRequirements: true,
-  opportunityAssessment: true,
+const rerunAnalysisSelect = {
+  id: true,
+  userId: true,
+  kind: true,
+  caseName: true,
+  agency: true,
+  editalNumber: true,
+  sessionDate: true,
+  overallRisk: true,
+  status: true,
+  // Excluído intencionalmente: pncpRawData (Json grande) — não é lido no caminho do rerun.
+  sourceReferences: true,
+  uploadedDocuments: {
+    select: {
+      id: true,
+      storagePath: true,
+      bucket: true,
+      extractedText: true,
+      category: true,
+      originalName: true,
+      unreadable: true,
+      uploadedAt: true,
+      extractionStatus: true,
+      classificationConfidence: true,
+      parsedIssueDate: true,
+      parsedExpiryDate: true,
+      mimeType: true,
+      fileSizeBytes: true,
+      analysisId: true,
+      notes: true,
+      updatedAt: true
+    }
+  },
+  extractedRequirements: {
+    select: {
+      id: true,
+      manualEdited: true,
+      title: true,
+      description: true,
+      category: true,
+      status: true,
+      analysisId: true,
+      confidence: true,
+      sourceSection: true,
+      sourceExcerpt: true,
+      isRequired: true,
+      createdAt: true,
+      updatedAt: true
+    }
+  },
+  opportunityAssessment: {
+    select: {
+      procurementObject: true,
+      procurementContext: true,
+      estimatedTotalValueCents: true,
+      itemsSnapshot: true,
+      pricingInsights: true,
+      competitionSummary: true,
+      executiveStatus: true
+    }
+  },
   editalFiles: {
-    include: {
-      uploadedDocument: true
+    select: {
+      id: true,
+      storagePath: true,
+      createdAt: true,
+      uploadedDocument: {
+        select: {
+          id: true,
+          storagePath: true,
+          bucket: true,
+          category: true,
+          originalName: true,
+          unreadable: true,
+          extractedText: true,
+          extractionStatus: true,
+          uploadedAt: true,
+          mimeType: true,
+          fileSizeBytes: true,
+          analysisId: true,
+          notes: true,
+          updatedAt: true,
+          classificationConfidence: true,
+          parsedIssueDate: true,
+          parsedExpiryDate: true
+        }
+      }
     }
   }
-} satisfies Prisma.AnalysisInclude;
+} satisfies Prisma.AnalysisSelect;
 
 type RerunAnalysisRecord = Prisma.AnalysisGetPayload<{
-  include: typeof rerunAnalysisInclude;
+  select: typeof rerunAnalysisSelect;
 }>;
 
 type OriginalEditalDocument = {
@@ -3213,7 +3294,7 @@ async function ensureFrozenParsedDocument(input: {
 
 async function applyFrozenParsedMetadata(input: {
   analysisId: string;
-  analysis: Pick<Prisma.AnalysisGetPayload<object>, "agency" | "editalNumber" | "sessionDate">;
+  analysis: Pick<Prisma.AnalysisGetPayload<object>, "agency" | "editalNumber" | "sessionDate" | "sourceReferences">;
   parsedDocument: ParsedDocument;
 }) {
   const agency = getParsedFieldDisplay(input.parsedDocument, "organ");
@@ -3499,7 +3580,7 @@ export async function rerunAnalysis(
       id: analysisId,
       userId
     },
-    include: rerunAnalysisInclude
+    select: rerunAnalysisSelect
   });
 
   if (!initialAnalysis) {
@@ -3537,7 +3618,7 @@ export async function rerunAnalysis(
       id: analysisId,
       userId
     },
-    include: rerunAnalysisInclude
+    select: rerunAnalysisSelect
   });
 
   const frozen = await ensureFrozenParsedDocument({
@@ -3559,7 +3640,7 @@ export async function rerunAnalysis(
         id: analysisId,
         userId
       },
-      include: rerunAnalysisInclude
+      select: rerunAnalysisSelect
     });
   }
 
@@ -3694,7 +3775,7 @@ export async function rerunAnalysis(
       id: analysisId,
       userId
     },
-    include: rerunAnalysisInclude
+    select: rerunAnalysisSelect
   });
 
   const hasQualificationUploads = freshAnalysis.uploadedDocuments.some(
@@ -3738,7 +3819,7 @@ export async function rerunAnalysis(
       message: "Starting commercial decision from structured extraction."
     });
 
-    const opportunityResult = await runDecisionLlm({
+    const opportunityResult = await runOpportunityDecisionEngine({
       analysisId,
       parsedDocument: frozen.parsedDocument,
       requirements: freshAnalysis.extractedRequirements

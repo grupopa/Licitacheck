@@ -29,7 +29,8 @@ export class ItemExtractionService {
   async extractItems(input: ItemExtractionInput): Promise<ItemExtractionResult> {
     try {
       const opportunity = await prisma.radarOpportunityIndex.findUnique({
-        where: { numeroControlePncp: input.opportunityId }
+        where: { numeroControlePncp: input.opportunityId },
+        select: { id: true }
       });
 
       if (!opportunity) {

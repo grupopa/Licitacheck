@@ -82,7 +82,7 @@ function daysBetweenNow(dateValue: string) {
   const match = dateValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return null;
   const date = new Date(`${match[1]}-${match[2]}-${match[3]}T00:00:00-03:00`);
-  const today = new Date("2026-04-21T00:00:00-03:00");
+  const today = new Date();
   return Math.ceil((date.getTime() - today.getTime()) / 86_400_000);
 }
 

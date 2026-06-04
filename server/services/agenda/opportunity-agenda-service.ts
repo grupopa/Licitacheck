@@ -125,7 +125,15 @@ export async function listOpportunityAgenda(input: {
         select: {
           dataAberturaProposta: true,
           dataEncerramentoProposta: true,
-          dataPublicacaoPncp: true
+          dataPublicacaoPncp: true,
+          valorTotalEstimado: true,
+          pncpEstimatedValue: true,
+          agency: true,
+          modalidadeNome: true,
+          city: true,
+          uf: true,
+          linkProcessoEletronico: true,
+          linkSistemaOrigem: true
         }
       }
     }
@@ -134,16 +142,35 @@ export async function listOpportunityAgenda(input: {
   return {
     start: window.start.toISOString(),
     end: window.end.toISOString(),
-    items: items.map((item) =>
-      serializeAgendaItem(item, {
+    items: items.map((item) => {
+      const estimated = resolveAgendaEstimatedValue({
+        agendaEstimatedValue: item.estimatedValue,
+        pncpEstimatedValue: item.opportunity.pncpEstimatedValue,
+        radarEstimatedValue: item.opportunity.valorTotalEstimado
+      });
+      const mergedLocation =
+        [item.opportunity.city, item.opportunity.uf].filter(Boolean).join("/") || item.location;
+      const mergedOfficialUrl =
+        item.opportunity.linkProcessoEletronico ?? item.opportunity.linkSistemaOrigem ?? item.officialUrl;
+
+      return serializeAgendaItem(item, {
         deadlineType: inferAgendaDeadlineType({
           eventDate: item.eventDate,
           openingAt: item.opportunity.dataAberturaProposta,
           closingAt: item.opportunity.dataEncerramentoProposta,
           publishedAt: item.opportunity.dataPublicacaoPncp
-        })
-      })
-    )
+        }),
+        estimatedValue: estimated.value,
+        estimatedValueSource: estimated.source,
+        agency: item.opportunity.agency ?? item.agency,
+        modality: item.opportunity.modalidadeNome ?? item.modality,
+        location: mergedLocation,
+        officialUrl: mergedOfficialUrl,
+        publicationAt: item.opportunity.dataPublicacaoPncp,
+        proposalStartAt: item.opportunity.dataAberturaProposta,
+        proposalEndAt: item.opportunity.dataEncerramentoProposta
+      });
+    })
   };
 }
 
@@ -287,23 +314,78 @@ function serializeAgendaItem(item: {
   officialUrl: string | null;
   notes: string | null;
   createdFrom: string;
-}, extras?: { deadlineType?: string | null }) {
+}, extras?: {
+  deadlineType?: string | null;
+  estimatedValue?: number | null;
+  estimatedValueSource?: "PNCP" | "RADAR" | "AGENDA_SNAPSHOT" | null;
+  agency?: string | null;
+  modality?: string | null;
+  location?: string | null;
+  officialUrl?: string | null;
+  publicationAt?: Date | null;
+  proposalStartAt?: Date | null;
+  proposalEndAt?: Date | null;
+}) {
   return {
     id: item.id,
     opportunityId: item.opportunityId,
     status: item.status,
     eventDate: item.eventDate.toISOString(),
     title: item.title,
-    agency: item.agency,
-    modality: item.modality,
-    location: item.location,
-    estimatedValue: item.estimatedValue,
+    agency: extras?.agency ?? item.agency,
+    modality: extras?.modality ?? item.modality,
+    location: extras?.location ?? item.location,
+    estimatedValue: extras?.estimatedValue ?? item.estimatedValue,
+    estimatedValueSource: extras?.estimatedValueSource ?? null,
     radarUrl: item.radarUrl,
-    officialUrl: item.officialUrl,
+    officialUrl: extras?.officialUrl ?? item.officialUrl,
     notes: item.notes,
     createdFrom: item.createdFrom,
-    deadlineType: extras?.deadlineType ?? null
+    deadlineType: extras?.deadlineType ?? null,
+    publicationAt: extras?.publicationAt?.toISOString() ?? null,
+    proposalStartAt: extras?.proposalStartAt?.toISOString() ?? null,
+    proposalEndAt: extras?.proposalEndAt?.toISOString() ?? null
   };
+}
+
+function resolveAgendaEstimatedValue(input: {
+  agendaEstimatedValue: number | null;
+  pncpEstimatedValue: unknown;
+  radarEstimatedValue: number | null;
+}) {
+  const pncpValue = parseNullableNumber(input.pncpEstimatedValue);
+  if (pncpValue != null) {
+    return { value: pncpValue, source: "PNCP" as const };
+  }
+
+  if (input.radarEstimatedValue != null) {
+    return { value: input.radarEstimatedValue, source: "RADAR" as const };
+  }
+
+  if (input.agendaEstimatedValue != null) {
+    return { value: input.agendaEstimatedValue, source: "AGENDA_SNAPSHOT" as const };
+  }
+
+  return { value: null, source: null };
+}
+
+function parseNullableNumber(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  if (value && typeof value === "object" && "toNumber" in value) {
+    const maybe = value as { toNumber?: () => number };
+    const parsed = maybe.toNumber?.();
+    return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
+  }
+
+  return null;
 }
 
 function inferAgendaDeadlineType(input: {

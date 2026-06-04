@@ -79,3 +79,29 @@ cli_spy_log.txt
 CLAUDE.md
 LicitaCheck_Architecture_Audit.Rmd
 *.traineddata
+
+# AI / IDE tool metadata and local environments
+.agent/
+.claude/
+.codebuddy/
+.codex/
+.continue/
+.cursor/
+.gemini/
+.kilo/
+.kiro/
+.opencode/
+.qoder/
+.roo/
+.trae/
+.windsurf/
+.openclaude-profile.json
+
+# .NET decompiler / debug tooling
+/tools/
+
+# Local uploads and runtime data
+/data/
+
+# Local temp / review artifacts
+/tmp/

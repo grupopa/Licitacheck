@@ -43,7 +43,18 @@ type SourceReferenceView = AnalysisDetailView["sourceReferences"][number];
 
 const routeName = "GET /api/opportunities/[id]/intelligence";
 const intelligenceCacheTtlMs = 20_000;
+const INTELLIGENCE_CACHE_MAX_ENTRIES = 200;
 const intelligenceCache = new Map<string, CachedIntelligenceResponse>();
+
+function setIntelligenceCacheEntry(key: string, value: CachedIntelligenceResponse) {
+  if (intelligenceCache.size >= INTELLIGENCE_CACHE_MAX_ENTRIES) {
+    const oldestKey = intelligenceCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      intelligenceCache.delete(oldestKey);
+    }
+  }
+  intelligenceCache.set(key, value);
+}
 
 const routeLogger = logger.child({
   route: routeName
@@ -233,7 +244,7 @@ export async function GET(request: Request, { params }: Params) {
     }
 
     const payload = buildIntelligenceResponse(analysis);
-    intelligenceCache.set(cacheKey, {
+    setIntelligenceCacheEntry(cacheKey, {
       expiresAt: Date.now() + intelligenceCacheTtlMs,
       payload
     });

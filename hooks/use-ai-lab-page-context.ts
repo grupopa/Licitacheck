@@ -17,6 +17,11 @@ function resolvePageType(pathname: string): AiLabPageType {
     return "opportunity_details";
   if (pathname === "/agenda" || pathname.startsWith("/agenda/")) return "calendar";
   if (pathname === "/monitoring" || pathname.startsWith("/monitoring/")) return "monitoring";
+  if (pathname === "/ferramentas" || pathname.startsWith("/ferramentas/")) return "tools";
+  if (pathname === "/reports" || pathname.startsWith("/reports/")) return "reports";
+  if (pathname === "/notifications" || pathname.startsWith("/notifications/")) return "notifications";
+  if (pathname === "/account" || pathname.startsWith("/account/")) return "account";
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) return "admin";
   if (pathname === "/ai-lab" || pathname.startsWith("/ai-lab/")) return "ai_lab_workspace";
   if (pathname === "/analyses" || pathname.startsWith("/analyses/")) return "ai_lab_workspace";
   return "generic";

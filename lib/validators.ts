@@ -83,7 +83,7 @@ export const updateOpportunityPipelineStageSchema = z.object({
   stage: opportunityPipelineStageSchema
 });
 
-const proposalTextField = z.string().trim().max(2000).optional().or(z.literal(""));
+const proposalTextField = z.string().trim().max(10000).optional().or(z.literal(""));
 const proposalShortField = z.string().trim().max(240).optional().nullable().or(z.literal(""));
 const proposalOptionalDate = z
   .string()
@@ -122,10 +122,10 @@ export const proposalProfileSchema = z.object({
 export const proposalItemSchema = z.object({
   id: z.string().trim().optional(),
   sourceItemId: z.string().trim().optional().nullable(),
-  itemNumber: z.string().trim().max(40).optional().or(z.literal("")),
-  description: z.string().trim().min(2, "Informe a descrição do item.").max(2000),
-  originalDescription: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
-  unit: z.string().trim().max(40).optional().or(z.literal("")),
+  itemNumber: z.string().trim().max(120).optional().or(z.literal("")),
+  description: z.string().trim().min(2, "Informe a descrição do item."),
+  originalDescription: z.string().trim().optional().nullable().or(z.literal("")),
+  unit: z.string().trim().max(120).optional().or(z.literal("")),
   quantity: z.coerce.number().min(0).max(1_000_000_000).default(1),
   brand: z.string().trim().max(120).optional().or(z.literal("")),
   model: z.string().trim().max(160).optional().or(z.literal("")),
@@ -298,10 +298,6 @@ export const registerSchema = z
 
 export const resendVerificationSchema = z.object({
   email: z.string().trim().email("Informe um e-mail válido.")
-});
-
-export const updatePlanSchema = z.object({
-  planKey: z.enum(["FREE_TRIAL", "STARTER", "PRO", "ENTERPRISE"])
 });
 
 export const adminUpdatePlanSchema = z.object({
@@ -788,7 +784,7 @@ export const radarSearchSchema = z.object({
   catalogType: z.enum(["CATMAT", "CATSER"]).optional(),
   catalogDescription: z.string().trim().max(600).optional(),
   catalogTerms: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
-  somenteAbertas: z.boolean().default(true),
+  somenteAbertas: z.boolean().default(false),
   daysBack: z.coerce.number().int().min(1).max(365).default(45),
   page: z.coerce.number().int().min(1).max(100).default(1),
   pageSize: z.coerce.number().int().min(6).max(60).default(12)

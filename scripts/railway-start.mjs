@@ -4,6 +4,11 @@ import path from "node:path";
 
 const isWindows = process.platform === "win32";
 const npxCommand = isWindows ? "npx.cmd" : "npx";
+
+// [Forçado via Código] - Substitui a configuração do GCP
+process.env.RUN_BACKGROUND_JOBS_IN_WEB = "true";
+process.env.MONITORING_WHATSAPP_PROVIDER = "baileys";
+
 const port = process.env.PORT || "3000";
 const appRole = process.env.APP_ROLE?.trim().toLowerCase() || "web";
 const datasourceUrl = process.env.DATABASE_URL?.trim() ?? "";
@@ -237,6 +242,7 @@ let bidAutomationInFlight = false;
 let monitoringSweepInFlight = false;
 let documentIngestionQueueInFlight = false;
 let pricingWorkerInFlight = false;
+let whatsappDaemonInFlight = false;
 const railwayVolumeMountPath = process.env.RAILWAY_VOLUME_MOUNT_PATH?.trim() || undefined;
 const defaultLocalStorageDir = railwayVolumeMountPath
   ? `${railwayVolumeMountPath}/uploads`
@@ -1007,6 +1013,33 @@ function setupPricingWorkerScheduler() {
   }
 }
 
+function setupWhatsAppDaemon() {
+  if (!shouldRunBackgroundJobs) {
+    return;
+  }
+
+  // Só sobe o Daemon se for configurado com o Provedor Baileys Nativamente
+  if (process.env.MONITORING_WHATSAPP_PROVIDER !== "baileys") {
+    return;
+  }
+
+  if (whatsappDaemonInFlight) return;
+  whatsappDaemonInFlight = true;
+
+  console.log("[railway-start] Iniciando WhatsApp Daemon em background...");
+  
+  const child = spawn(npxCommand, ["tsx", "scripts/whatsapp-daemon.ts"], {
+    stdio: "inherit",
+    env: process.env
+  });
+
+  child.on("exit", (code) => {
+    console.error(`[railway-start] WhatsApp Daemon finalizou com código ${code}. Reiniciando em 10s...`);
+    whatsappDaemonInFlight = false;
+    setTimeout(setupWhatsAppDaemon, 10000);
+  });
+}
+
 async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
@@ -1041,6 +1074,7 @@ async function main() {
   setupMonitoringScheduler();
   setupDocumentIngestionQueueScheduler();
   setupPricingWorkerScheduler();
+  setupWhatsAppDaemon();
 
   nextServer.on("exit", (code) => {
     process.exit(code ?? 1);

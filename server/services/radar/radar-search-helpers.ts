@@ -342,3 +342,76 @@ export function pickSessionDate(detail: { dataAberturaProposta?: string | null; 
     source: "fallback"
   };
 }
+
+/**
+ * Extracts a PNCP purchase reference (CNPJ, year, sequential) from a query string.
+ * Supports:
+ * - Full PNCP editais URL: https://pncp.gov.br/app/editais/{cnpj}/{ano}/{sequencial}
+ * - Direct control number format: {cnpj}-1-{sequencial}/{ano} or similar
+ * - Clean slash format: {cnpj}/{ano}/{sequencial}
+ * - Formatting with dots, dashes, and slashes in CNPJ.
+ */
+export function extractPncpReference(query: string | undefined | null) {
+  if (!query) return null;
+  const cleanQuery = query.trim();
+  const compactQuery = cleanQuery.replace(/\s+/g, "");
+  const cnpjPattern = String.raw`(\d{2})\.?(\d{3})\.?(\d{3})\/?(\d{4})-?(\d{2})`;
+
+  const normalizeReference = (cnpj: string, ano: string, sequencial: string) => {
+    const parsedYear = Number(ano);
+    const parsedSequential = Number(sequencial);
+
+    if (
+      cnpj.length !== 14 ||
+      !Number.isInteger(parsedYear) ||
+      parsedYear < 2000 ||
+      parsedYear > 2100 ||
+      !Number.isInteger(parsedSequential) ||
+      parsedSequential < 1
+    ) {
+      return null;
+    }
+
+    return {
+      cnpj,
+      ano: parsedYear,
+      sequencial: parsedSequential
+    };
+  };
+
+  // 1. Match PNCP URL: .../editais/{cnpj}/{ano}/{sequencial} or .../compras/{cnpj}/{ano}/{sequencial}
+  const urlMatch = compactQuery.match(new RegExp(`/(?:app/)?(?:editais|compras)/${cnpjPattern}/(\\d{4})/(\\d+)`, "i"));
+  if (urlMatch) {
+    return normalizeReference(urlMatch.slice(1, 6).join(""), urlMatch[6], urlMatch[7]);
+  }
+
+  // 2. Match Control Number: {cnpj}-1-{sequencial}/{ano} or similar
+  const controlMatch = compactQuery.match(new RegExp(`^${cnpjPattern}-\\d+-(\\d+)/(\\d{4})$`));
+  if (controlMatch) {
+    return normalizeReference(controlMatch.slice(1, 6).join(""), controlMatch[7], controlMatch[6]);
+  }
+
+  // 3. Match format: CNPJ/YEAR/SEQUENTIAL or CNPJ-YEAR-SEQUENTIAL (with dots/dashes formatted CNPJ allowed)
+  const cnpjMatch = compactQuery.match(new RegExp(cnpjPattern));
+  if (cnpjMatch) {
+    const cnpj = cnpjMatch[0].replace(/\D/g, "");
+    // Extract remaining parts after CNPJ match
+    const remainingText = compactQuery.replace(cnpjMatch[0], "");
+    const remainingNumbers = remainingText.match(/\/(\d{4})\/(\d+)/) || remainingText.match(/-(\d{4})-(\d+)/);
+    if (remainingNumbers) {
+      return normalizeReference(cnpj, remainingNumbers[1], remainingNumbers[2]);
+    }
+
+    // Also try simple matches of remaining numbers if they are separated by slash or dash
+    const numbers = remainingText.split(/[^0-9]+/).filter(Boolean);
+    if (numbers.length >= 2) {
+      const year = numbers.find(n => n.length === 4 && Number(n) >= 2020 && Number(n) <= 2035);
+      const seq = numbers.find(n => n !== year);
+      if (year && seq) {
+        return normalizeReference(cnpj, year, seq);
+      }
+    }
+  }
+
+  return null;
+}

@@ -157,7 +157,7 @@ export const AppSidebar = memo(function AppSidebar({
     },
     {
       href: "/ferramentas",
-      label: "Documentos",
+      label: "Ferramentas",
       icon: FolderOpen,
       shortcut: "G D",
       match: (value: string) =>

@@ -6,6 +6,11 @@ export type AiLabPageType =
   | "calendar"
   | "proposal"
   | "monitoring"
+  | "tools"
+  | "reports"
+  | "notifications"
+  | "account"
+  | "admin"
   | "ai_lab_workspace"
   | "generic";
 
@@ -33,13 +38,6 @@ export interface AiLabPageContext {
   opportunity?: AiLabOpportunityContext;
   userIntent?: string;
   quickActionId?: string;
-}
-
-export interface AiLabChatRequest {
-  message: string;
-  quickActionId?: string;
-  analysisMode: "quick" | "deep";
-  context: AiLabPageContext;
 }
 
 export interface AiLabChatResponse {

@@ -1,9 +1,9 @@
 "use client";
 
-import posthog from "posthog-js";
+import type posthogJs from "posthog-js";
 import { PostHogProvider as PHProvider, usePostHog } from "posthog-js/react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, Suspense } from "react";
+import { useEffect, Suspense, useState } from "react";
 
 import { useCookiePreferences } from "@/components/public/cookie-consent-banner";
 
@@ -33,6 +33,7 @@ type PostHogProviderProps = Readonly<{
 
 export function PostHogProvider({ children }: PostHogProviderProps) {
   const prefs = useCookiePreferences();
+  const [posthogClient, setPosthogClient] = useState<typeof posthogJs | null>(null);
 
   useEffect(() => {
     // LGPD: analytics só inicializa após consentimento explícito para a categoria "analytics".
@@ -41,29 +42,51 @@ export function PostHogProvider({ children }: PostHogProviderProps) {
     const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
     if (!analyticsAllowed || !key) {
-      // Desliga captura se o usuário não consentiu ou revogou
-      try {
-        if ((posthog as any).__loaded) {
-          posthog.opt_out_capturing();
+      // Sem consentimento: garante que qualquer instância previamente carregada pare de capturar.
+      if (posthogClient) {
+        try {
+          posthogClient.opt_out_capturing();
+        } catch {
+          // Instância pode ainda não estar pronta.
         }
-      } catch {
-        // Instância pode ainda não estar carregada
       }
       return;
     }
 
-    posthog.init(key, {
-      api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-      person_profiles: "identified_only",
-      capture_pageview: false,
-      capture_pageleave: true,
-    });
+    // Carregamento lazy do SDK pesado (~150KB) só após consentimento.
+    let cancelled = false;
+    import("posthog-js")
+      .then((module) => {
+        if (cancelled) return;
+        const client = module.default;
+        client.init(key, {
+          api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+          person_profiles: "identified_only",
+          capture_pageview: false,
+          capture_pageleave: true,
+        });
+        client.opt_in_capturing();
+        setPosthogClient(client);
+      })
+      .catch((error) => {
+        // Falha ao carregar o SDK: aplicação segue funcionando sem analytics.
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[posthog] falha ao carregar SDK:", error);
+        }
+      });
 
-    posthog.opt_in_capturing();
-  }, [prefs]);
+    return () => {
+      cancelled = true;
+    };
+  }, [prefs, posthogClient]);
+
+  if (!posthogClient) {
+    // Sem SDK carregado (sem consentimento ou ainda inicializando): renderiza children direto.
+    return <Suspense fallback={null}>{children}</Suspense>;
+  }
 
   return (
-    <PHProvider client={posthog}>
+    <PHProvider client={posthogClient}>
       <Suspense fallback={null}>
         <PostHogPageView />
       </Suspense>

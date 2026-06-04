@@ -13,7 +13,18 @@ export async function PATCH(
   const route = "PATCH /api/radar/opportunity/items/[itemId]/catmat";
 
   try {
-    await requireCurrentUserForApi(request);
+    const user = await requireCurrentUserForApi(request);
+
+    if (user.role !== "ADMIN") {
+      return NextResponse.json(
+        {
+          error: "Apenas administradores podem editar metadados de catálogo de itens do radar.",
+          code: "FORBIDDEN"
+        },
+        { status: 403 }
+      );
+    }
+
     const { itemId } = await params;
 
     if (!itemId?.trim()) {

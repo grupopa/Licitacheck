@@ -4,6 +4,7 @@ import { PDFDocument, PDFPage, StandardFonts, rgb, type PDFFont } from "pdf-lib"
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { formatCurrencyBRL, formatDate } from "@/lib/format";
+import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 
@@ -64,7 +65,8 @@ export async function POST(request: Request) {
 
     const regular = await pdf.embedFont(StandardFonts.Helvetica);
     const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-    const logo = data.logoUrl ? await loadLogo(pdf, data.logoUrl) : null;
+    const safeLogoUrl = normalizeSafeExternalUrl(data.logoUrl);
+    const logo = safeLogoUrl ? await loadLogo(pdf, safeLogoUrl) : null;
 
     // Adicionar página
     const page = pdf.addPage([595.28, 841.89]);

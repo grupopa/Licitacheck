@@ -192,20 +192,24 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
-    // Lê os buffers dos arquivos do storage
-    const editalDocuments: AiLabDocumentUpload[] = [];
-    for (const doc of editalSourceDocs) {
-      if (!doc.storagePath) continue;
-
-      editalDocuments.push({
-        buffer: await fileStorage.read(doc.storagePath),
-        filename: doc.originalName,
-        mimeType: doc.mimeType,
-        documentId: doc.id,
-        bucket: doc.bucket,
-        category: doc.category,
-      });
-    }
+    // Lê os buffers dos arquivos do storage em paralelo para evitar I/O serial.
+    const editalDocuments: AiLabDocumentUpload[] = (
+      await Promise.all(
+        editalSourceDocs
+          .filter((doc) => Boolean(doc.storagePath))
+          .map(async (doc) => ({
+            buffer: await fileStorage.read(doc.storagePath!),
+            filename: doc.originalName,
+            mimeType: doc.mimeType,
+            documentId: doc.id,
+            bucket: doc.bucket,
+            category: doc.category,
+          }))
+      )
+    ).map((entry) => ({
+      ...entry,
+      // Mantém a tipagem estrita exigida pelo AiLabDocumentUpload.
+    })) as AiLabDocumentUpload[];
 
     // O AI Lab exige que os documentos do concorrente cheguem como ZIP.
     // Se o usuário enviou um ZIP único, preservamos; se enviou PDFs/DOCXs
@@ -217,15 +221,17 @@ export async function POST(request: Request, { params }: Params) {
       concorrenteBuffer = await fileStorage.read(concorrenteDocs[0].storagePath!);
       concorrenteFilename = concorrenteDocs[0].originalName;
     } else {
-      // Múltiplos arquivos — cria ZIP em memória
-      const AdmZip = require("adm-zip") as new () => {
-        addFile(name: string, data: Buffer): void;
-        toBuffer(): Buffer;
-      };
+      // Múltiplos arquivos — lê em paralelo e cria ZIP em memória.
+      const { default: AdmZip } = await import("adm-zip");
       const zip = new AdmZip();
-      for (const doc of concorrenteDocs) {
-        const buf = await fileStorage.read(doc.storagePath!);
-        zip.addFile(doc.originalName, buf);
+      const concorrenteBuffers = await Promise.all(
+        concorrenteDocs.map(async (doc) => ({
+          originalName: doc.originalName,
+          buffer: await fileStorage.read(doc.storagePath!)
+        }))
+      );
+      for (const entry of concorrenteBuffers) {
+        zip.addFile(entry.originalName, entry.buffer);
       }
       concorrenteBuffer = zip.toBuffer();
       concorrenteFilename = `documentos-concorrente-${analysis.competitorCnpj ?? "cnpj"}.zip`;

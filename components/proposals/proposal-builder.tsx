@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import type { MutableRefObject } from "react";
 import { useMemo, useRef, useState } from "react";
-import type { Route } from "next";
 import {
   AlertCircle,
   ArrowLeft,
@@ -306,7 +305,6 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
     [conditions, items, profile, profileSaved, totalValue]
   );
   const isReady = Object.values(validation).every((group) => group.length === 0);
-  const downloadHref = proposalId ? (`/api/proposals/download/${proposalId}` as Route) : null;
   const opportunityObject = normalizeOpportunityObject(
     initialData.opportunity.opportunityAssessment?.procurementObject ?? initialData.opportunity.caseName
   ).clean;
@@ -369,6 +367,11 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
   };
 
   const generatePdf = async () => {
+    if (saving === "profile") {
+      setMessage("Aguarde o salvamento dos dados da empresa antes de gerar o PDF.");
+      return;
+    }
+
     if (!isReady) {
       setStep("previa");
       setMessage("A proposta ainda não pode ser gerada.");
@@ -433,6 +436,35 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
     setPdfReady(Boolean(proposal.pdfUrl));
   };
 
+  const downloadPdf = async () => {
+    if (!proposalId) return;
+
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/proposals/download/${proposalId}?v=${Date.now()}`, {
+        method: "GET",
+        cache: "no-store"
+      });
+
+      if (!response.ok) {
+        const payload = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(payload?.error ?? "Falha ao baixar PDF.");
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${proposalNumber ?? "proposta"}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Falha ao baixar PDF.");
+    }
+  };
+
   return (
     <div className="min-h-[calc(100vh-74px)] bg-[#070B14] px-4 py-5 text-muted-foreground sm:px-6">
       <div className="mx-auto max-w-[1500px] space-y-5">
@@ -461,13 +493,13 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
         <PncpStatusNotice workspace={initialData} />
         {message ? <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-muted-foreground">{message}</div> : null}
 
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_410px]">
+        <div className="grid gap-5 2xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <main className="min-w-0">
             {step === "empresa" ? <CompanyStep profile={profile} saving={saving === "profile"} loadingSaved={saving === "profile-load"} fileInputRef={fileInputRef} onChange={setProfile} onLogoUpload={(logoUrl) => setProfile((current) => ({ ...current, logoUrl }))} onLoadSaved={loadSavedProfile} onSave={saveProfile} onMessage={setMessage} /> : null}
             {step === "itens" ? <ItemsStep items={items} sourceItems={initialData.sourceItems} importDiagnostics={initialData.itemImportDiagnostics} suggestions={initialData.suggestions?.itemSuggestions ?? []} editalCompatibilityMode={editalCompatibilityMode} onChange={setItems} onMessage={setMessage} /> : null}
             {step === "condicoes" ? <ConditionsStep conditions={conditions} onChange={setConditions} variantName={variantName} strategyNotes={strategyNotes} duplicateVariantName={duplicateVariantName} editalCompatibilityMode={editalCompatibilityMode} savingDuplicate={saving === "duplicate"} onVariantChange={setVariantName} onStrategyNotesChange={setStrategyNotes} onDuplicateVariantChange={setDuplicateVariantName} onDuplicate={duplicateProposal} onCompatibilityChange={setEditalCompatibilityMode} /> : null}
             {step === "previa" ? <PreviewStep profile={profile} opportunityObject={opportunityObject} opportunity={initialData.opportunity} proposalNumber={proposalNumber} variantName={variantName} conditions={conditions} items={items} totalValue={totalValue} validation={validation} editalCompatibilityMode={editalCompatibilityMode} /> : null}
-            {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} downloadHref={downloadHref} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} onCopyText={() => copyProposalTextToClipboard(proposalNumber, items, conditions, totalValue, variantName)} onDownloadTxt={() => downloadProposalTxt(proposalNumber, items, conditions, totalValue, variantName)} /> : null}
+            {step === "pdf" ? <PdfStep proposalNumber={proposalNumber} pdfReady={pdfReady} saving={saving === "pdf"} validation={validation} onGenerate={generatePdf} onDownloadPdf={downloadPdf} onCopyText={() => copyProposalTextToClipboard(proposalNumber, items, conditions, totalValue, variantName)} onDownloadTxt={() => downloadProposalTxt(proposalNumber, items, conditions, totalValue, variantName)} /> : null}
           </main>
 
           <aside className="min-w-0 space-y-4">
@@ -484,6 +516,7 @@ export function ProposalBuilder({ initialData, opportunityId }: { initialData: W
 function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf }: { opportunity: Workspace["opportunity"]; saving: "profile" | "profile-load" | "draft" | "pdf" | "duplicate" | null; onEditCompany: () => void; onSaveDraft: () => void; onGeneratePdf: () => void }) {
   const displaySessionDate = resolveOpportunityDisplaySessionDate(opportunity);
   const biddingLabel = opportunity.publicBiddingLabel ?? opportunity.editalNumber ?? "Número público da licitação não identificado";
+  const busy = saving !== null;
 
   return (
     <header className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-end lg:justify-between">
@@ -505,11 +538,11 @@ function Header({ opportunity, saving, onEditCompany, onSaveDraft, onGeneratePdf
           <Pencil className="mr-2 h-4 w-4" />
           Editar dados da empresa
         </Button>
-        <Button type="button" disabled={saving === "draft"} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
+        <Button type="button" disabled={busy} onClick={onSaveDraft} className="h-10 rounded-xl bg-slate-700 text-foreground hover:bg-slate-600">
           {saving === "draft" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
           Salvar como rascunho
         </Button>
-        <Button type="button" disabled={saving === "pdf"} onClick={onGeneratePdf} className="h-10 rounded-xl bg-blue-600 text-foreground hover:bg-blue-500">
+        <Button type="button" disabled={busy} onClick={onGeneratePdf} className="h-10 rounded-xl bg-blue-600 text-foreground hover:bg-blue-500">
           {saving === "pdf" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
           Gerar PDF
         </Button>
@@ -642,9 +675,9 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
               </label>
             </div>
             {suggestion ? <SuggestionBox suggestion={suggestion} onApply={() => updateItem(index, { brand: suggestion.brand ?? "", model: suggestion.model ?? "", unitPrice: suggestion.unitPrice ?? item.unitPrice })} /> : null}
-            <div className="grid gap-3 md:grid-cols-[82px_minmax(0,1fr)_80px_95px_120px_120px_120px_120px_44px]">
+            <div className="grid gap-3 md:grid-cols-[72px_minmax(200px,1.8fr)_72px_88px_minmax(100px,1fr)_minmax(100px,1fr)_minmax(110px,1fr)_minmax(120px,1fr)_40px]">
               <Field label="Item" value={item.itemNumber ?? ""} onChange={(value) => updateItem(index, { itemNumber: value })} />
-              <Field label={editalCompatibilityMode ? "Descrição protegida" : "Descrição / serviço"} value={editalCompatibilityMode ? item.originalDescription || item.description : item.description} onChange={(value) => updateItem(index, { description: value, originalDescription: item.originalDescription || value })} disabled={editalCompatibilityMode && Boolean(item.originalDescription || item.description)} icon={editalCompatibilityMode ? Lock : undefined} />
+              <Field label={editalCompatibilityMode ? "Descrição protegida" : "Descrição / serviço"} value={editalCompatibilityMode ? item.originalDescription || item.description : item.description} onChange={(value) => updateItem(index, { description: value, originalDescription: item.originalDescription || value })} disabled={editalCompatibilityMode && Boolean(item.originalDescription || item.description)} icon={editalCompatibilityMode ? Lock : undefined} textarea />
               <Field label="Un." value={item.unit ?? ""} onChange={(value) => updateItem(index, { unit: value })} />
               <NumberField label="Qtd." value={item.quantity} onChange={(value) => updateItem(index, { quantity: value })} />
               <Field label="Marca" value={item.brand ?? ""} onChange={(value) => updateItem(index, { brand: value })} />
@@ -657,10 +690,6 @@ function ItemsStep({ items, sourceItems, importDiagnostics, suggestions, editalC
               <button type="button" onClick={() => onChange(items.filter((_, itemIndex) => itemIndex !== index))} className="mt-7 flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 text-muted-foreground hover:bg-rose-500/10 hover:text-rose-200" aria-label="Remover item">
                 <Trash2 className="h-4 w-4" />
               </button>
-            </div>
-            <div className="mt-3 grid gap-3 md:grid-cols-2">
-              <Field label="Adicionar complemento técnico" value={item.technicalComplement ?? ""} onChange={(value) => updateItem(index, { technicalComplement: value })} textarea />
-              <Field label="Notas internas/técnicas" value={item.technicalNotes ?? ""} onChange={(value) => updateItem(index, { technicalNotes: value })} textarea />
             </div>
             <ItemAlerts item={item} participation={participation} />
           </div>
@@ -832,7 +861,7 @@ function PreviewStep(props: { profile: Profile; opportunityObject: string; oppor
   );
 }
 
-function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, onGenerate, onCopyText, onDownloadTxt }: { proposalNumber: string | null; pdfReady: boolean; downloadHref: Route | null; saving: boolean; validation: ValidationGroups; onGenerate: () => void; onCopyText: () => void; onDownloadTxt: () => void }) {
+function PdfStep({ proposalNumber, pdfReady, saving, validation, onGenerate, onDownloadPdf, onCopyText, onDownloadTxt }: { proposalNumber: string | null; pdfReady: boolean; saving: boolean; validation: ValidationGroups; onGenerate: () => void; onDownloadPdf: () => void; onCopyText: () => void; onDownloadTxt: () => void }) {
   const ready = Object.values(validation).every((group) => group.length === 0);
   return (
     <section className="space-y-4">
@@ -846,8 +875,8 @@ function PdfStep({ proposalNumber, pdfReady, downloadHref, saving, validation, o
             {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileDown className="mr-2 h-4 w-4" />}
             Gerar PDF
           </Button>
-          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar PDF</Link></Button> : null}
-          {pdfReady && downloadHref ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><Link href={downloadHref}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Link></Button> : null}
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar PDF</Button> : null}
+          {pdfReady ? <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadPdf}><Download className="mr-2 h-4 w-4" />Baixar para assinar no Adobe</Button> : null}
           {pdfReady ? <Button asChild variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]"><a href="https://assinador.iti.br/" target="_blank" rel="noreferrer"><ExternalLink className="mr-2 h-4 w-4" />Assinar no Gov.br</a></Button> : null}
           <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onCopyText}><Copy className="mr-2 h-4 w-4" />Copiar texto</Button>
           <Button type="button" variant="outline" className="rounded-xl border-white/10 bg-white/[0.03] text-muted-foreground hover:bg-white/[0.08]" onClick={onDownloadTxt}><FileDown className="mr-2 h-4 w-4" />Baixar TXT</Button>
@@ -926,8 +955,6 @@ function PricingIntelligencePanel({ intelligence }: { intelligence: ReturnType<t
 
 function ItemAlerts({ item, participation }: { item: ProposalItem; participation: number }) {
   const alerts = [];
-  if (!item.isService && !item.brand?.trim()) alerts.push("Item sem marca.");
-  if (item.unitPrice <= 0) alerts.push("Preço unitário zerado.");
   if (participation > 50) alerts.push("Este item representa mais de 50% do valor total da proposta.");
   if (alerts.length === 0) return null;
   return <div className="mt-3 flex flex-wrap gap-2">{alerts.map((alert) => <span key={alert} className="rounded-full border border-amber-400/20 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-100">{alert}</span>)}</div>;
@@ -1079,11 +1106,14 @@ function validateProposal({ profile, items, conditions, totalValue }: { profile:
   if (items.length === 0) groups.items.push("Adicione ao menos um item à proposta.");
   items.forEach((item, index) => {
     const label = item.itemNumber || String(index + 1);
-    if (!item.description?.trim() && !item.originalDescription?.trim()) groups.items.push(`O item ${label} está sem descrição.`);
+    const normalizedDescription = (item.description ?? item.originalDescription ?? "").trim();
+    if (!normalizedDescription) groups.items.push(`O item ${label} está sem descrição.`);
+    if (normalizedDescription.length > 0 && normalizedDescription.length < 2) groups.items.push(`A descrição do item ${label} precisa ter pelo menos 2 caracteres.`);
     if (item.quantity <= 0) groups.items.push(`O item ${label} está sem quantidade válida.`);
     if (item.unitPrice <= 0) groups.items.push(`O item ${label} está sem preço unitário.`);
   });
   if (!conditions.validity.trim()) groups.conditions.push("Informe a validade da proposta.");
+  if (!conditions.biddingModality.trim()) groups.conditions.push("Informe a modalidade da licitação.");
   if (!conditions.deliveryDeadline.trim()) groups.conditions.push("Informe o prazo de entrega.");
   if (!conditions.warranty.trim()) groups.conditions.push("Informe a garantia.");
   if (!conditions.paymentTerms.trim()) groups.conditions.push("Informe as condições de pagamento.");
@@ -1117,10 +1147,13 @@ function computePricingIntelligence(items: ProposalItem[]) {
 }
 
 function buildProposalPayload(proposalId: string | null, conditions: Conditions, items: ProposalItem[], variantName: string, strategyNotes: string, editalCompatibilityMode: boolean) {
+  const sanitizeText = (value: string | null | undefined, max: number) =>
+    String(value ?? "").trim().slice(0, max);
+
   return {
     proposalId,
-    variantName,
-    strategyNotes,
+    variantName: sanitizeText(variantName, 80),
+    strategyNotes: sanitizeText(strategyNotes, 2000),
     editalCompatibilityMode,
     ...conditions,
     template: "COMPLETE",
@@ -1141,20 +1174,52 @@ function buildProposalPayload(proposalId: string | null, conditions: Conditions,
     customDeclarations: conditions.customDeclarations.split(/\n{2,}|\n-/).map((item) => item.replace(/^-\s*/, "").trim()).filter(Boolean),
     simplesNational: draftToBoolean(conditions.simplesNational),
     icmsHighlight: draftToBoolean(conditions.icmsHighlight),
-    items: items.map((item, index) => ({
+    items: items.map((item, index) => {
+      const normalizedDescription = sanitizeText(
+        editalCompatibilityMode ? item.originalDescription || item.description : item.description,
+        10000
+      );
+
+      return ({
       ...item,
-      itemNumber: item.itemNumber || String(index + 1),
-      description: editalCompatibilityMode ? item.originalDescription || item.description : item.description,
-      originalDescription: item.originalDescription || item.description,
+      itemNumber: sanitizeText(item.itemNumber || String(index + 1), 120),
+      description: normalizedDescription,
+      originalDescription: sanitizeText(item.originalDescription || item.description, 10000),
+      unit: sanitizeText(item.unit, 120),
+      brand: sanitizeText(item.brand, 120),
+      model: sanitizeText(item.model, 160),
+      technicalNotes: sanitizeText(item.technicalNotes, 10000),
+      technicalComplement: sanitizeText(item.technicalComplement, 10000),
       totalPrice: computeTotal(item.quantity, item.unitPrice)
-    }))
+      });
+    })
   };
 }
 
-async function readJson(response: Response) {
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload) throw new Error(payload?.error ?? "Falha de comunicação.");
-  return payload;
+async function readJson<T = Record<string, any>>(response: Response): Promise<T> {
+  const payload = await response.json().catch(() => null) as {
+    error?: string;
+    code?: string;
+    details?: {
+      formErrors?: string[];
+      fieldErrors?: Record<string, string[] | undefined>;
+    } | string;
+    [key: string]: unknown;
+  } | null;
+
+  if (!response.ok || !payload) {
+    if (payload?.code === "VALIDATION_ERROR" && payload.details && typeof payload.details === "object") {
+      const formErrors = Array.isArray(payload.details.formErrors) ? payload.details.formErrors : [];
+      const fieldErrors = payload.details.fieldErrors ?? {};
+      const firstFieldError = Object.values(fieldErrors).find((issues) => Array.isArray(issues) && issues.length > 0)?.[0];
+      const firstMessage = formErrors[0] ?? firstFieldError;
+      throw new Error(firstMessage ?? payload.error ?? "Os dados enviados nao passaram na validacao.");
+    }
+
+    throw new Error(payload?.error ?? "Falha de comunicação.");
+  }
+
+  return payload as T;
 }
 
 function computeTotalValue(items: ProposalItem[]) {

@@ -138,6 +138,11 @@ function splitPreferenceTerms(values: Array<string | null | undefined>) {
 }
 
 // Lazy-load components pesados
+const OpportunityCard = dynamic(
+  () => import("./radar-opportunity-card").then((mod) => ({ default: mod.OpportunityCard })),
+  { ssr: false, loading: () => <div className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" /> }
+);
+
 const OpportunityCardCompact = dynamic(
   () => import("./radar-opportunity-card-compact").then((mod) => ({ default: mod.OpportunityCardCompact })),
   { ssr: false, loading: () => <div className="h-48 animate-pulse rounded-2xl border border-white/10 bg-white/[0.06]" /> }
@@ -166,7 +171,7 @@ export function RadarOpportunitiesPanel() {
   const cnpj = "";
   const codigoUnidadeAdministrativa = "";
   const idUsuario = "";
-  const somenteAbertas = true;
+  const somenteAbertas = false;
   const [daysBack, setDaysBack] = useState(String(RADAR_DEFAULT_DAYS_BACK));
   const [minValue, setMinValue] = useState("");
   const [maxValue, setMaxValue] = useState("");
@@ -2130,16 +2135,33 @@ export function RadarOpportunitiesPanel() {
                       } satisfies AnalysisPipelineState);
 
                     return (
-                      <OpportunityCardCompact
-                        key={item.numeroControlePncp}
-                        item={item}
-                        pipelineState={pipelineState}
-                        isFavorite={isFavorite(item.numeroControlePncp)}
-                        isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
-                        searchQuery={query}
-                        onToggleFavorite={() => toggleFavorite(item)}
-                        onStartAnalysis={() => handleImport(item)}
-                      />
+                      viewMode === "grid" ? (
+                        <OpportunityCard
+                          key={item.numeroControlePncp}
+                          item={item}
+                          pipelineState={pipelineState}
+                          isFavorite={isFavorite(item.numeroControlePncp)}
+                          isRejected={isRejected(item.numeroControlePncp)}
+                          isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
+                          userProfile={quickScoreProfile}
+                          viewMode="grid"
+                          searchQuery={query}
+                          onToggleFavorite={() => toggleFavorite(item)}
+                          onToggleRejected={() => toggleRejected(item)}
+                          onStartAnalysis={() => handleImport(item)}
+                        />
+                      ) : (
+                        <OpportunityCardCompact
+                          key={item.numeroControlePncp}
+                          item={item}
+                          pipelineState={pipelineState}
+                          isFavorite={isFavorite(item.numeroControlePncp)}
+                          isStartingAnalysis={Boolean(importingControls[item.numeroControlePncp])}
+                          searchQuery={query}
+                          onToggleFavorite={() => toggleFavorite(item)}
+                          onStartAnalysis={() => handleImport(item)}
+                        />
+                      )
                     );
                   })}
                 </div>

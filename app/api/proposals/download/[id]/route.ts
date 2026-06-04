@@ -27,7 +27,10 @@ export async function GET(request: Request, { params }: Params) {
     return new NextResponse(bytes, {
       headers: {
         "Content-Type": "application/pdf",
-        "Content-Disposition": `attachment; filename="${proposal.proposalNumber}.pdf"`
+        "Content-Disposition": `attachment; filename="${proposal.proposalNumber}.pdf"`,
+        "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
+        Pragma: "no-cache",
+        Expires: "0"
       }
     });
   } catch (error) {

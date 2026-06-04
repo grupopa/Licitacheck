@@ -310,6 +310,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
   // Keep table controls client-side for audit workflows.
   const [columnSize, setColumnSize] = useState<"compacto" | "normal" | "amplo" | "inspecao">("normal");
   const [wrapText, setWrapText] = useState(false);
+  const displayRecords = records.filter(hasDisplayableValue);
   const presetColumnWidths = {
     compacto: {
       agency: 150,
@@ -481,8 +482,17 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             UF predominante da base: <span className="font-semibold text-foreground">{predominantState}</span>
           </p>
         ) : null}
+
+        <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
+          Mostrando {displayRecords.length} de {records.length} registros com valor informado.
+        </p>
       </div>
 
+      {displayRecords.length === 0 ? (
+        <div className="px-4 py-6 text-sm text-muted-foreground">
+          Nenhum registro da base historica possui valor informado para exibicao.
+        </div>
+      ) : (
       <table className="w-full text-sm" style={{ minWidth: `${tableMinWidth}px` }}>
         <thead>
           <tr className="bg-muted/50 text-left">
@@ -532,7 +542,7 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
           </tr>
         </thead>
         <tbody>
-          {records.map((record, index) => (
+          {displayRecords.map((record, index) => (
             <tr
               key={record.id ?? record.pncpControlNumber ?? index}
               className={cn(
@@ -619,7 +629,14 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
           ))}
         </tbody>
       </table>
+      )}
     </div>
+  );
+}
+
+function hasDisplayableValue(record: HistoricalPriceResult) {
+  return [record.homologatedUnitValue, record.estimatedUnitValue, record.totalValue].some(
+    (value) => typeof value === "number" && Number.isFinite(value) && value > 0
   );
 }
 
