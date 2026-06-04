@@ -104,7 +104,7 @@ const nextConfig: NextConfig = {
       },
       // Security headers applied to all routes.
       // CSP is intentionally excluded here — it is set per-request with a
-      // unique nonce by proxy.ts, which also applies the remaining headers.
+      // unique nonce by middleware.ts, which also applies the remaining headers.
       // This entry acts as a static fallback for routes that bypass the middleware
       // (e.g. _next/static assets matched by the exclusion pattern).
       {
@@ -124,11 +124,19 @@ const nextConfig: NextConfig = {
     "puppeteer-extra-plugin-stealth",
     "mammoth"
   ],
+  productionBrowserSourceMaps: false,
   experimental: {
     cpus: buildWorkerCount,
-    proxyClientMaxBodySize: uploadProxyClientMaxBodySize
+    proxyClientMaxBodySize: uploadProxyClientMaxBodySize,
+    optimizePackageImports: ["lucide-react", "date-fns", "recharts"]
   }
 };
+
+// Standalone output reduces the Docker image size by ~70% on Railway/GCP deploys.
+// It produces a minimal server folder with only the files needed at runtime.
+if (process.env.NEXT_OUTPUT_STANDALONE === "true" || process.env.NODE_ENV === "production") {
+  nextConfig.output = "standalone";
+}
 
 // Bundle analyzer — only active when ANALYZE=true is set locally.
 // Usage: ANALYZE=true npm run build

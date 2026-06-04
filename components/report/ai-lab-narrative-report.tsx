@@ -424,27 +424,61 @@ export function AiLabNarrativeReport({
           <NarrativeText text={fullReport} />
         </div>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {aiInsight.technicalAnalysis ? (
-            <NarrativePanel title="Escopo real do edital">
-              {aiInsight.technicalAnalysis}
-            </NarrativePanel>
-          ) : null}
-          {aiInsight.commercialViability ? (
-            <NarrativePanel title="Viabilidade comercial">
-              {aiInsight.commercialViability}
-            </NarrativePanel>
-          ) : null}
-          {risks.length > 0 ? (
-            <NarrativePanel title="Risco central">
-              {renderList(risks)}
-            </NarrativePanel>
-          ) : null}
-          {aiInsight.strategy ? (
-            <NarrativePanel title="Estratégia sugerida">
-              {aiInsight.strategy}
-            </NarrativePanel>
-          ) : null}
+        <div className="space-y-4">
+          <div className="grid gap-3 lg:grid-cols-2">
+            {aiInsight.datasImportantes && aiInsight.datasImportantes.length > 0 ? (
+              <NarrativePanel title="📅 Datas Importantes">
+                {renderList(aiInsight.datasImportantes)}
+              </NarrativePanel>
+            ) : null}
+            {aiInsight.valoresEConceitosFinanceiros && aiInsight.valoresEConceitosFinanceiros.length > 0 ? (
+              <NarrativePanel title="💰 Valores e Dinheiro">
+                {renderList(aiInsight.valoresEConceitosFinanceiros)}
+              </NarrativePanel>
+            ) : null}
+            {aiInsight.documentosHabilitacao && aiInsight.documentosHabilitacao.length > 0 ? (
+              <NarrativePanel title="📄 Documentos (Habilitação)">
+                {renderList(aiInsight.documentosHabilitacao)}
+              </NarrativePanel>
+            ) : null}
+            {aiInsight.declaracoesObrigatorias && aiInsight.declaracoesObrigatorias.length > 0 ? (
+              <NarrativePanel title="✍️ Declarações Necessárias">
+                {renderList(aiInsight.declaracoesObrigatorias)}
+              </NarrativePanel>
+            ) : null}
+            {aiInsight.riscosPrincipais && aiInsight.riscosPrincipais.length > 0 ? (
+              <NarrativePanel title="⚠️ Riscos Principais">
+                {renderList(aiInsight.riscosPrincipais)}
+              </NarrativePanel>
+            ) : null}
+            {aiInsight.recomendacoes && aiInsight.recomendacoes.length > 0 ? (
+              <NarrativePanel title="✅ Próximos Passos (Ação)">
+                {renderList(aiInsight.recomendacoes)}
+              </NarrativePanel>
+            ) : null}
+
+            {/* Fallbacks legados se houver */}
+            {!aiInsight.datasImportantes && aiInsight.technicalAnalysis ? (
+              <NarrativePanel title="Escopo real do edital">
+                {aiInsight.technicalAnalysis}
+              </NarrativePanel>
+            ) : null}
+            {!aiInsight.datasImportantes && aiInsight.commercialViability ? (
+              <NarrativePanel title="Viabilidade comercial">
+                {aiInsight.commercialViability}
+              </NarrativePanel>
+            ) : null}
+            {!aiInsight.datasImportantes && risks.length > 0 ? (
+              <NarrativePanel title="Risco central">
+                {renderList(risks)}
+              </NarrativePanel>
+            ) : null}
+            {!aiInsight.datasImportantes && aiInsight.strategy ? (
+              <NarrativePanel title="Estratégia sugerida">
+                {aiInsight.strategy}
+              </NarrativePanel>
+            ) : null}
+          </div>
         </div>
       )}
 

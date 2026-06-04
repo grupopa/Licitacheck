@@ -56,6 +56,27 @@ export async function enrichOpportunityFromPortals(
   const opportunity = await prisma.radarOpportunityIndex.findUnique({
     where: {
       numeroControlePncp: opportunityId
+    },
+    select: {
+      numeroControlePncp: true,
+      portalStatus: true,
+      sourceUrl: true,
+      editalAvailable: true,
+      linkSistemaOrigem: true,
+      enrichmentAttemptCount: true,
+      agency: true,
+      agencyNormalized: true,
+      modalidadeNome: true,
+      modalidadeNormalized: true,
+      processo: true,
+      externalProcessNumber: true,
+      procurementNumber: true,
+      objetoCompra: true,
+      dataPublicacaoPncp: true,
+      dataAberturaProposta: true,
+      uf: true,
+      city: true,
+      linkProcessoEletronico: true
     }
   });
 

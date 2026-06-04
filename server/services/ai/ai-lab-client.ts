@@ -262,6 +262,12 @@ export interface AiLabEditalAnalysis extends AiLabDecision {
   recomendacaoFinal?: string;
   summary?: string;
   executiveSummary?: string;
+  datasImportantes?: string[];
+  valoresEConceitosFinanceiros?: string[];
+  documentosHabilitacao?: string[];
+  declaracoesObrigatorias?: string[];
+  riscosPrincipais?: string[];
+  recomendacoes?: string[];
   requiredDocuments?: string[];
   operationalRisks?: string[];
   legalRisks?: string[];
@@ -1434,6 +1440,12 @@ export function adaptAiLabToReportInsight(
       estimatedMargin: "medium",
       estimatedCompetition: "medium",
     },
+    datasImportantes: legacyResult.datasImportantes,
+    valoresEConceitosFinanceiros: legacyResult.valoresEConceitosFinanceiros,
+    documentosHabilitacao: legacyResult.documentosHabilitacao,
+    declaracoesObrigatorias: legacyResult.declaracoesObrigatorias,
+    riscosPrincipais: legacyResult.riscosPrincipais,
+    recomendacoes: legacyResult.recomendacoes,
     aiLabAnalysisRunId: result.analysisRunId ?? null,
     aiLabPdfAvailable: result.pdfAvailable ?? false,
     aiLabDocumentSelection: result.documentSelection as unknown as Record<string, unknown> | undefined,

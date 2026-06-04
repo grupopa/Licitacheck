@@ -45,6 +45,10 @@ import {
   type OpportunityPipelineStage
 } from "@/lib/opportunity-pipeline";
 import { cn } from "@/lib/utils";
+import type {
+  HistoricalPriceResult,
+  PriceIntelligenceResult
+} from "@/server/services/radar/price-intelligence-service";
 import type { AnalysisDetailView } from "@/types/view-models";
 
 export type OpportunityPipelineBoardItem = {
@@ -84,6 +88,27 @@ type DecisionStageId =
 type IntelligencePayload = {
   ok: true;
   analysis: AnalysisDetailView;
+};
+
+type CompetitorInsightItem = {
+  id: string;
+  name: string;
+  cnpj: string | null;
+  appearances: number;
+  wins: number;
+  winRate: number;
+  recencyLabel: string;
+  lastResultLabel: string;
+  topAgency: string | null;
+  lastSourceUrl: string | null;
+  relevanceScore: number;
+};
+
+type CompetitorInsightsSummary = {
+  competitorsFound: number;
+  totalRecordsWithSupplier: number;
+  winnersMapped: number;
+  items: CompetitorInsightItem[];
 };
 
 const DECISION_STAGES: Array<{
@@ -691,10 +716,6 @@ export function OpportunityPipelineBoard({
                               item={item}
                               selected={item.id === selectedId}
                               busy={updatingStageId === item.id}
-                              onSelect={() => {
-                                setSelectedId(item.id);
-                                setPanelVisible(false);
-                              }}
                               onOpenDetail={() => {
                                 setSelectedId(item.id);
                                 setPanelVisible(true);
@@ -726,7 +747,8 @@ export function OpportunityPipelineBoard({
               </div>
             </div>
           ) : (
-            <div className="space-y-1 rounded-2xl border border-white/10 bg-[#0B1220] overflow-hidden">
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0B1220]">
+              <div className="min-w-[620px] space-y-1 overflow-hidden">
               <div className="grid grid-cols-[1fr_140px_110px_80px] gap-4 border-b border-white/10 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">
                 <span>Licitação</span>
                 <span>Etapa</span>
@@ -775,6 +797,7 @@ export function OpportunityPipelineBoard({
                   );
                 })
               )}
+              </div>
             </div>
           )}
 
@@ -867,7 +890,6 @@ function OpportunityDecisionCard({
   item,
   selected,
   busy,
-  onSelect,
   onOpenDetail,
   onMove,
   onDragStart,
@@ -876,7 +898,6 @@ function OpportunityDecisionCard({
   item: OpportunityPipelineCardState;
   selected: boolean;
   busy: boolean;
-  onSelect: () => void;
   onOpenDetail: () => void;
   onMove: (targetStage: OpportunityPipelineStage) => void;
   onDragStart: React.DragEventHandler<HTMLElement>;
@@ -894,11 +915,11 @@ function OpportunityDecisionCard({
       role="button"
       tabIndex={0}
       draggable={!busy}
-      onClick={onSelect}
+      onClick={onOpenDetail}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onSelect();
+          onOpenDetail();
         }
       }}
       onDragStart={onDragStart}
@@ -963,47 +984,32 @@ function OpportunityDecisionCard({
       </div>
 
       <div className="mt-3 border-t border-white/10 pt-3">
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="default"
-            className="h-8 flex-1 rounded-xl text-xs"
+        <label className="block">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Mover para</span>
+          <select
+            value={currentDecisionStage}
             disabled={busy}
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpenDetail();
-            }}
-          >
-            Detalhes
-          </Button>
-          <label className="flex-1">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500">Mover para</span>
-            <select
-              value={currentDecisionStage}
-              disabled={busy}
-              onClick={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-              onChange={(event) => {
-                event.stopPropagation();
-                const option = MANUAL_STAGE_OPTIONS.find(
-                  (candidate) => candidate.id === event.target.value
-                );
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            onChange={(event) => {
+              event.stopPropagation();
+              const option = MANUAL_STAGE_OPTIONS.find(
+                (candidate) => candidate.id === event.target.value
+              );
 
-                if (option) {
-                  onMove(option.targetStage);
-                }
-              }}
-              className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
-            >
-              {MANUAL_STAGE_OPTIONS.map((option) => (
-                <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+              if (option) {
+                onMove(option.targetStage);
+              }
+            }}
+            className="mt-1 h-9 w-full rounded-xl border border-white/10 bg-[#0B1220] px-3 text-xs font-semibold text-slate-200 outline-none transition-colors hover:border-white/20 focus:border-blue-400/60 disabled:cursor-wait disabled:opacity-60"
+          >
+            {MANUAL_STAGE_OPTIONS.map((option) => (
+              <option key={option.id} value={option.id} className="bg-[#0B1220] text-slate-100">
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </article>
   );
@@ -1170,12 +1176,73 @@ function IntelligencePanel({
   const [agendaLoading, setAgendaLoading] = useState(false);
   const [agendaAdded, setAgendaAdded] = useState(false);
   const [agendaError, setAgendaError] = useState<string | null>(null);
+  const [competitorLoading, setCompetitorLoading] = useState(false);
+  const [competitorError, setCompetitorError] = useState<string | null>(null);
+  const [competitorInsights, setCompetitorInsights] = useState<CompetitorInsightsSummary | null>(null);
 
   // Reset agenda state when selected item changes
   useEffect(() => {
     setAgendaAdded(false);
     setAgendaError(null);
   }, [selectedItem?.id]);
+
+  useEffect(() => {
+    setCompetitorInsights(null);
+    setCompetitorError(null);
+  }, [selectedItem?.id]);
+
+  useEffect(() => {
+    if (activeTab !== "concorrentes") {
+      return;
+    }
+
+    const control = selectedItem?.pncpControlNumber?.trim();
+    if (!control) {
+      setCompetitorError("Esta licitação não possui controle PNCP para montar o ranking de concorrentes.");
+      return;
+    }
+    const controlNumber: string = control;
+
+    let cancelled = false;
+
+    async function loadCompetitors() {
+      setCompetitorLoading(true);
+      setCompetitorError(null);
+
+      try {
+        const response = await fetch(
+          `/api/radar/opportunity/price-intelligence?numeroControlePncp=${encodeURIComponent(controlNumber)}`,
+          { credentials: "include" }
+        );
+
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(payload?.error ?? "Falha ao buscar histórico competitivo.");
+        }
+
+        const payload = (await response.json()) as PriceIntelligenceResult;
+        const summary = buildCompetitorInsights(payload.records ?? []);
+
+        if (!cancelled) {
+          setCompetitorInsights(summary);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setCompetitorError(err instanceof Error ? err.message : "Falha ao buscar histórico competitivo.");
+        }
+      } finally {
+        if (!cancelled) {
+          setCompetitorLoading(false);
+        }
+      }
+    }
+
+    void loadCompetitors();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, selectedItem?.pncpControlNumber]);
 
   const handleAddToAgenda = async () => {
     if (!selectedItem || agendaLoading || agendaAdded) return;
@@ -1254,7 +1321,7 @@ function IntelligencePanel({
         </h3>
         <p className="mt-3 text-sm text-slate-400">{selectedItem.agency}</p>
 
-        <div className="mt-4 flex border-b border-white/10">
+        <div className="-mx-1 mt-4 flex overflow-x-auto border-b border-white/10 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
             ["resumo", "Resumo"],
             ["inteligencia", "Inteligência"],
@@ -1266,7 +1333,7 @@ function IntelligencePanel({
               type="button"
               onClick={() => setActiveTab(id as typeof activeTab)}
               className={cn(
-                "-mb-px px-3 py-2 text-xs font-medium transition-colors",
+                "-mb-px shrink-0 px-3 py-2 text-xs font-medium transition-colors",
                 activeTab === id
                   ? "border-b-2 border-blue-400 text-blue-300"
                   : "text-slate-400 hover:text-white"
@@ -1296,6 +1363,10 @@ function IntelligencePanel({
           <div className="space-y-4">
             {activeTab === "resumo" ? (
               <>
+                <PanelTabHeader
+                  title="Resumo da licitação"
+                  description="Visão executiva com dados essenciais e prazos operacionais." 
+                />
                 <div className="space-y-3">
                   <PanelInfoRow
                     label="Valor estimado"
@@ -1320,6 +1391,14 @@ function IntelligencePanel({
                   />
                 </div>
 
+                <PanelSection title="Prazos operacionais" eyebrow="Janela de execução">
+                  <div className="space-y-2">
+                    {timeline.map((item) => (
+                      <PanelInfoRow key={item.label} label={item.label} value={item.value} />
+                    ))}
+                  </div>
+                </PanelSection>
+
                 <PricingPanelBlock
                   minimumPrice={minimumPrice}
                   competitivePrice={competitivePrice}
@@ -1330,6 +1409,10 @@ function IntelligencePanel({
 
             {activeTab === "inteligencia" ? (
               <div className="space-y-3">
+                <PanelTabHeader
+                  title="Inteligência da oportunidade"
+                  description="Leitura de risco, decisão recomendada e exigências críticas." 
+                />
                 <PanelInfoRow label="Decisão IA" value={`${decision.verdict.replaceAll("_", " ")} (${decision.confidence}%)`} />
                 <PanelInfoRow label="Risco" value={resolveRiskLabel(selectedItem)} />
                 <PanelInfoRow label="Complexidade" value={resolveComplexity(selectedItem).label} />
@@ -1354,6 +1437,10 @@ function IntelligencePanel({
 
             {activeTab === "concorrentes" ? (
               <div className="space-y-3">
+                <PanelTabHeader
+                  title="Concorrência do segmento"
+                  description="Mapa dos concorrentes mais recorrentes com base em históricos similares." 
+                />
                 <PanelInfoRow
                   label="Pressão competitiva"
                   value={
@@ -1365,19 +1452,104 @@ function IntelligencePanel({
                   label="Chance de ganho"
                   value={`${computeWinProbability(selectedItem)}%`}
                 />
+
+                {competitorLoading ? (
+                  <PanelState
+                    icon={Loader2}
+                    title="Mapeando concorrentes do segmento"
+                    description="Consolidando participação e vencedores homologados com base em histórico similar."
+                    spin
+                  />
+                ) : null}
+
+                {competitorError ? (
+                  <PanelHint text={competitorError} />
+                ) : null}
+
+                {!competitorLoading && !competitorError && competitorInsights ? (
+                  competitorInsights.items.length === 0 ? (
+                    <PanelHint text="Ainda não encontramos vencedores recorrentes suficientes para este segmento." />
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <PanelKpi label="Concorrentes" value={String(competitorInsights.competitorsFound)} />
+                        <PanelKpi label="Vitórias mapeadas" value={String(competitorInsights.winnersMapped)} />
+                        <PanelKpi label="Registros úteis" value={String(competitorInsights.totalRecordsWithSupplier)} />
+                      </div>
+
+                      <PanelSection title="Principais concorrentes do segmento" eyebrow="Ranking competitivo">
+                        <div className="space-y-2">
+                          {competitorInsights.items.map((competitor, index) => (
+                            <div key={competitor.id} className="rounded-lg border border-white/10 bg-[#111827]/70 p-3">
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                  <p className="truncate text-sm font-semibold text-white">
+                                    {index + 1}. {competitor.name}
+                                  </p>
+                                  <p className="mt-1 text-xs text-slate-400">
+                                    {competitor.cnpj ? `CNPJ ${competitor.cnpj}` : "CNPJ não identificado"}
+                                  </p>
+                                </div>
+                                <span className="rounded-full border border-blue-400/30 bg-blue-500/10 px-2 py-1 text-[11px] font-semibold text-blue-200">
+                                  Score {competitor.relevanceScore}
+                                </span>
+                              </div>
+
+                              <div className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
+                                <MetricPill
+                                  label="Participações"
+                                  value={String(competitor.appearances)}
+                                  tone="warning"
+                                />
+                                <MetricPill
+                                  label="Vitórias"
+                                  value={`${competitor.wins} (${competitor.winRate}%)`}
+                                  tone={competitor.winRate >= 40 ? "success" : "danger"}
+                                />
+                              </div>
+
+                              <div className="mt-3 space-y-1 text-xs text-slate-400">
+                                <p>Última atuação: {competitor.lastResultLabel}</p>
+                                <p>Recência: {competitor.recencyLabel}</p>
+                                <p>Órgão mais recorrente: {competitor.topAgency ?? "Sem órgão recorrente"}</p>
+                              </div>
+
+                              {competitor.lastSourceUrl ? (
+                                <a
+                                  href={competitor.lastSourceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="mt-3 inline-flex text-xs font-semibold text-blue-300 hover:text-blue-200"
+                                >
+                                  Ver referência do histórico
+                                </a>
+                              ) : null}
+                            </div>
+                          ))}
+                        </div>
+                      </PanelSection>
+                    </>
+                  )
+                ) : null}
               </div>
             ) : null}
 
             {activeTab === "documentos" ? (
               <div className="space-y-3">
-                {timeline.map((item) => (
-                  <PanelInfoRow key={item.label} label={item.label} value={item.value} />
-                ))}
+                <PanelTabHeader
+                  title="Documentos da licitação"
+                  description="Apenas fontes, anexos e visualização dos documentos usados na análise." 
+                />
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <PanelKpi label="Anexos" value={String(attachments.length)} />
+                  <PanelKpi label="Pré-visualização" value={previewUrl ? "Ativa" : "Selecione"} />
+                </div>
 
                 {attachments.length === 0 ? (
                   <PanelHint text="Nenhuma fonte com visualização inline foi encontrada nesta licitação." />
                 ) : (
-                  <>
+                  <PanelSection title="Fontes documentais" eyebrow="Base da análise">
                     <div className="flex flex-wrap gap-2">
                       {attachments.map((attachment) => (
                         <button
@@ -1405,12 +1577,16 @@ function IntelligencePanel({
                         />
                       </div>
                     ) : null}
-                  </>
+                  </PanelSection>
                 )}
               </div>
             ) : null}
 
-            <div className="rounded-2xl border border-white/10 bg-[#111827]/75 p-4">
+            <div className="mt-4 rounded-lg border border-white/10 bg-[#111827]/75 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+              Ações da licitação
+            </p>
+            <div className="mt-3 rounded-lg border border-white/10 bg-[#0B1220] p-3">
               <label className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
                 Mover licitação
               </label>
@@ -1439,7 +1615,7 @@ function IntelligencePanel({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-1">
+            <div className="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-2">
               <Button
                 asChild
                 className="h-11 rounded-xl bg-emerald-600 text-sm font-semibold text-white hover:bg-emerald-500"
@@ -1486,6 +1662,7 @@ function IntelligencePanel({
             >
               Ignorar licitação
             </Button>
+            </div>
           </div>
         )}
       </div>
@@ -1689,13 +1866,28 @@ function PanelSection({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-[24px] border border-white/10 bg-white/[0.03] p-4">
+    <section className="rounded-lg border border-white/10 bg-[#111827]/70 p-4">
       <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#7DD3FC]">
         {eyebrow}
       </p>
-      <h4 className="mt-2 text-base font-semibold text-white">{title}</h4>
+      <h4 className="mt-2 text-sm font-semibold text-white">{title}</h4>
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+function PanelTabHeader({
+  title,
+  description
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-3">
+      <p className="text-sm font-semibold text-white">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-slate-400">{description}</p>
+    </div>
   );
 }
 
@@ -1707,9 +1899,9 @@ function PanelKpi({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-3">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
-      <p className="mt-2 text-sm font-semibold text-white">{value}</p>
+    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-3 py-3">
+      <p className="text-[11px] font-medium text-slate-400">{label}</p>
+      <p className="mt-1 text-base font-semibold text-white">{value}</p>
     </div>
   );
 }
@@ -1722,16 +1914,16 @@ function PanelInfoRow({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3">
-      <p className="text-[11px] uppercase tracking-[0.18em] text-[#64748B]">{label}</p>
-      <p className="mt-2 text-sm leading-6 text-[#E2E8F0]">{value}</p>
+    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-3">
+      <p className="text-xs font-medium text-slate-400">{label}</p>
+      <p className="mt-1 text-sm leading-6 text-[#E2E8F0]">{value}</p>
     </div>
   );
 }
 
 function PanelHint({ text }: { text: string }) {
   return (
-    <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 px-4 py-4 text-sm leading-6 text-[#94A3B8]">
+    <div className="rounded-lg border border-dashed border-white/10 bg-[#111827]/60 px-4 py-4 text-sm leading-6 text-[#94A3B8]">
       {text}
     </div>
   );
@@ -1749,7 +1941,7 @@ function PanelState({
   spin?: boolean;
 }) {
   return (
-    <div className="rounded-[24px] border border-white/10 bg-white/[0.03] px-4 py-6 text-center">
+    <div className="rounded-lg border border-white/10 bg-[#111827]/70 px-4 py-6 text-center">
       <Icon className={cn("mx-auto h-5 w-5 text-[#7DD3FC]", spin && "animate-spin")} />
       <p className="mt-3 text-sm font-semibold text-white">{title}</p>
       <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{description}</p>
@@ -2177,6 +2369,160 @@ function resolveSummaryPoints(
         "Precificação ainda pede consolidação dos sinais de mercado."
     }
   ];
+}
+
+function buildCompetitorInsights(records: HistoricalPriceResult[]): CompetitorInsightsSummary {
+  const rows = records.filter(
+    (record) => Boolean((record.supplierName ?? "").trim()) || Boolean((record.supplierCnpj ?? "").trim())
+  );
+
+  const grouped = new Map<string, {
+    key: string;
+    name: string;
+    cnpj: string | null;
+    appearances: number;
+    wins: number;
+    lastDateMs: number | null;
+    lastDateLabel: string;
+    lastSourceUrl: string | null;
+    agencyFrequency: Map<string, number>;
+  }>();
+
+  for (const record of rows) {
+    const cnpj = normalizeCompetitorCnpj(record.supplierCnpj);
+    const name = (record.supplierName ?? "").trim() || "Fornecedor não identificado";
+    const key = cnpj ?? normalizeCompetitorName(name);
+
+    if (!key) {
+      continue;
+    }
+
+    const dateLabel = resolveRecordDateLabel(record);
+    const dateMs = resolveRecordDateMs(record);
+    const agency = (record.agencyName ?? "").trim();
+    const existing = grouped.get(key);
+
+    if (!existing) {
+      const frequency = new Map<string, number>();
+      if (agency) {
+        frequency.set(agency, 1);
+      }
+
+      grouped.set(key, {
+        key,
+        name,
+        cnpj,
+        appearances: 1,
+        wins: 1,
+        lastDateMs: dateMs,
+        lastDateLabel: dateLabel,
+        lastSourceUrl: record.sourceUrl,
+        agencyFrequency: frequency
+      });
+      continue;
+    }
+
+    existing.appearances += 1;
+    existing.wins += 1;
+
+    if (agency) {
+      existing.agencyFrequency.set(agency, (existing.agencyFrequency.get(agency) ?? 0) + 1);
+    }
+
+    if (dateMs && (!existing.lastDateMs || dateMs > existing.lastDateMs)) {
+      existing.lastDateMs = dateMs;
+      existing.lastDateLabel = dateLabel;
+      existing.lastSourceUrl = record.sourceUrl;
+    }
+  }
+
+  const items: CompetitorInsightItem[] = Array.from(grouped.values())
+    .map((entry) => {
+      const topAgency = Array.from(entry.agencyFrequency.entries()).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const winRate = entry.appearances > 0 ? Math.round((entry.wins / entry.appearances) * 100) : 0;
+      const recencyDays = entry.lastDateMs
+        ? Math.max(0, Math.floor((Date.now() - entry.lastDateMs) / (1000 * 60 * 60 * 24)))
+        : null;
+      const recencyBonus = recencyDays == null ? 0 : recencyDays <= 30 ? 24 : recencyDays <= 90 ? 16 : recencyDays <= 180 ? 8 : 2;
+      const relevanceScore = Math.round(entry.wins * 12 + entry.appearances * 6 + recencyBonus);
+
+      return {
+        id: entry.key,
+        name: entry.name,
+        cnpj: entry.cnpj,
+        appearances: entry.appearances,
+        wins: entry.wins,
+        winRate,
+        recencyLabel: recencyDays == null ? "Sem data" : recencyDays === 0 ? "Hoje" : `${recencyDays} dia(s)`,
+        lastResultLabel: entry.lastDateLabel,
+        topAgency,
+        lastSourceUrl: entry.lastSourceUrl,
+        relevanceScore
+      };
+    })
+    .sort((a, b) => {
+      if (b.relevanceScore !== a.relevanceScore) {
+        return b.relevanceScore - a.relevanceScore;
+      }
+
+      if (b.wins !== a.wins) {
+        return b.wins - a.wins;
+      }
+
+      return b.appearances - a.appearances;
+    })
+    .slice(0, 8);
+
+  const winnersMapped = rows.length;
+
+  return {
+    competitorsFound: grouped.size,
+    totalRecordsWithSupplier: rows.length,
+    winnersMapped,
+    items
+  };
+}
+
+function resolveRecordDateMs(record: HistoricalPriceResult) {
+  const dateValue = record.homologationDate ?? record.resultDate ?? record.publicationDate;
+  if (!dateValue) {
+    return null;
+  }
+
+  const parsed = new Date(dateValue).getTime();
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function resolveRecordDateLabel(record: HistoricalPriceResult) {
+  const dateValue = record.homologationDate ?? record.resultDate ?? record.publicationDate;
+  if (!dateValue) {
+    return "Data não informada";
+  }
+
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) {
+    return "Data não informada";
+  }
+
+  return parsed.toLocaleDateString("pt-BR");
+}
+
+function normalizeCompetitorCnpj(value: string | null | undefined) {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length !== 14) {
+    return null;
+  }
+
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+}
+
+function normalizeCompetitorName(value: string | null | undefined) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .slice(0, 180);
 }
 
 function resolveTimeline(

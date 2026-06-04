@@ -1,0 +1,1 @@
+- [Pilares Críticos de Sucesso](pilares-criticos-sucesso.md) — Os três fatores determinantes: qualidade da análise, experiência do usuário e escalabilidade com excelência

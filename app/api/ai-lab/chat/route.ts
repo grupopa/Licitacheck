@@ -229,10 +229,12 @@ function buildContextualFallback(
   payload: z.infer<typeof chatRequestSchema>
 ): AiLabChatResponse {
   const pageType = payload.context.currentPageType;
+  const normalizedQuestion = normalizeLooseText(payload.message);
+  const intent = detectFallbackIntent(normalizedQuestion);
 
   const contextMessages: Record<string, string> = {
     dashboard:
-      "Para respostas detalhadas, acesse uma licitação específica no Radar ou em Minhas Licitações.",
+      "Posso responder agora com orientação operacional; para aprofundamento documental, abra uma licitação específica no Radar ou em Minhas Licitações.",
     radar:
       "Abra uma licitação no Radar para análise completa — objeto, habilitação, riscos e prazos.",
     opportunity_details:
@@ -241,6 +243,16 @@ function buildContextualFallback(
       "Na proposta, posso ajudar a organizar escopo, riscos e pendências a partir da análise da licitação já processada.",
     monitoring:
       "No monitoramento, posso orientar sobre mensagens e eventos quando estiverem vinculados a uma licitação específica.",
+    tools:
+      "Posso orientar a melhor ferramenta para cada etapa: habilitação, preços praticados, atas, precificação e proposta.",
+    reports:
+      "Posso sugerir estrutura de relatório consultivo, foco de risco e resumo executivo para decisão.",
+    notifications:
+      "Posso ajudar a priorizar alertas e transformar notificações em ações objetivas.",
+    account:
+      "Posso orientar configurações da conta, preferências de operação e boas práticas de segurança.",
+    admin:
+      "Posso apoiar com priorização operacional, saúde do produto e métricas de gestão.",
     ai_lab_workspace:
       "Selecione uma licitação ou relatório para que eu responda com base no contexto oficial já processado.",
     organization:
@@ -248,21 +260,111 @@ function buildContextualFallback(
     calendar:
       "Acesse a licitação vinculada a este evento para análise detalhada.",
     generic:
-      "Navegue até uma licitação específica para que eu possa fornecer análise precisa.",
+      "Posso apoiar suas decisões agora; para analise precisa por edital, navegue ate uma licitação específica.",
   };
 
   const contextMessage = contextMessages[pageType] ?? contextMessages["generic"]!;
 
+  const answer = buildAlwaysOnFallbackAnswer({
+    pageType,
+    contextMessage,
+    intent,
+    originalQuestion: payload.message,
+  });
+
   return {
-    answer: [
-      "### AI LAB",
-      contextMessage,
-      "Posso analisar editais, habilitação, riscos, prazos, propostas e recursos quando você estiver em uma licitação.",
-    ].join("\n\n"),
-    confidence: "low",
-    limitations: ["AI LAB externo indisponível. Contexto de licitação não identificado nesta tela."],
-    sources: ["Contexto da página"],
+    answer,
+    confidence: "medium",
+    limitations: [
+      "Resposta gerada no modo assistente geral (sem leitura de edital nesta interação).",
+    ],
+    sources: ["Contexto da página", "Base operacional do LicitaCheck"],
   };
+}
+
+function normalizeLooseText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function detectFallbackIntent(question: string) {
+  if (/\b(prazo|data|sessao|sessao publica|cronograma|vencimento)\b/.test(question)) {
+    return "deadline" as const;
+  }
+  if (/\b(risco|restritiv|impugn|recurso|atencao|atenção|problema)\b/.test(question)) {
+    return "risk" as const;
+  }
+  if (/\b(document|habilit|certidao|certidão|atestado|balanco|balanço)\b/.test(question)) {
+    return "documents" as const;
+  }
+  if (/\b(preco|preço|precificacao|precificação|margem|custo|atas|homologad)\b/.test(question)) {
+    return "pricing" as const;
+  }
+  return "general" as const;
+}
+
+function buildAlwaysOnFallbackAnswer(input: {
+  pageType: string;
+  contextMessage: string;
+  intent: "deadline" | "risk" | "documents" | "pricing" | "general";
+  originalQuestion: string;
+}) {
+  const { pageType, contextMessage, intent, originalQuestion } = input;
+
+  const actionByIntent: Record<typeof intent, string[]> = {
+    deadline: [
+      "Liste primeiro os marcos operacionais: fim de proposta, sessão pública e impugnação.",
+      "Ordene por urgência e já atribua responsável e data limite interna.",
+      "Converta cada prazo em checklist de ação para evitar atraso operacional.",
+    ],
+    risk: [
+      "Classifique risco documental, técnico e prazo em BAIXO/MÉDIO/ALTO.",
+      "Marque cláusulas restritivas para pedido de esclarecimento ou impugnação.",
+      "Defina uma decisão objetiva: PARTICIPAR, COM ATENÇÃO, NÃO PARTICIPAR ou IMPUGNAR.",
+    ],
+    documents: [
+      "Separe documentos comuns dos específicos exigidos no certame.",
+      "Valide validade de certidões e exigências incomuns (CREA/CAU/ISO/carta fabricante).",
+      "Monte checklist de pendências por responsável e prazo interno.",
+    ],
+    pricing: [
+      "Levante referências por item e descarte outliers fora de contexto técnico.",
+      "Calcule faixa de preço com custo, imposto, margem mínima e risco de execução.",
+      "Registre justificativa comercial do preço para defesa na disputa.",
+    ],
+    general: [
+      "Defina o objetivo da licitação e o resultado esperado nesta etapa.",
+      "Transforme o objetivo em três ações práticas com dono e prazo.",
+      "Revise riscos críticos antes de avançar para proposta/disputa.",
+    ],
+  };
+
+  const pageHint: Record<string, string> = {
+    tools: "Nesta tela de Ferramentas, eu te guio para escolher o módulo certo para executar agora.",
+    radar: "No Radar, eu te ajudo a priorizar oportunidades e decidir o que entra no pipeline.",
+    organization: "Em Minhas Licitações, eu apoio priorização e próxima ação por card/etapa.",
+    monitoring: "No Monitoramento, eu traduzo eventos em plano de resposta operacional.",
+    reports: "Em Relatórios, eu organizo síntese executiva e narrativa de risco para decisão.",
+    notifications: "Em Notificações, eu transformo alerta em ação com prioridade.",
+    account: "Em Conta, eu recomendo configuração para segurança e produtividade.",
+    admin: "No Admin, eu priorizo estabilidade, governança e indicadores do produto.",
+  };
+
+  return [
+    "### AI LAB sempre ativo",
+    contextMessage,
+    pageHint[pageType] ?? "Posso apoiar suas decisões operacionais mesmo sem edital aberto.",
+    "### Plano sugerido agora",
+    ...actionByIntent[intent].map((line) => `- ${line}`),
+    "### Sua pergunta",
+    originalQuestion,
+    "_Quando houver edital/análise disponível, eu aprofundo com evidência documental no mesmo fluxo._",
+  ].join("\n\n");
 }
 
 function listSection(title: string, items: string[]): string | null {

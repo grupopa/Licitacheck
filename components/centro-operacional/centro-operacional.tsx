@@ -17,6 +17,8 @@ import {
   Clock,
   ExternalLink,
   FileSearch,
+  Loader2,
+  MapPin,
   Plus,
   X,
 } from "lucide-react";
@@ -57,8 +59,12 @@ type AgendaItem = {
   modality: string | null;
   location: string | null;
   estimatedValue: number | null;
+  estimatedValueSource?: "PNCP" | "RADAR" | "AGENDA_SNAPSHOT" | null;
   radarUrl: string | null;
   officialUrl: string | null;
+  publicationAt?: string | null;
+  proposalStartAt?: string | null;
+  proposalEndAt?: string | null;
 };
 
 type PipelineItem = Omit<OpportunityPipelineBoardItem, "opportunityPipelineStage"> & {
@@ -159,6 +165,22 @@ function formatDeadlineType(type: string | null | undefined) {
   return "Data-chave";
 }
 
+function formatCurrencyReais(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+function formatEstimatedValueSource(source: AgendaItem["estimatedValueSource"] | undefined) {
+  if (source === "PNCP") return "Valor oficial do PNCP";
+  if (source === "RADAR") return "Valor do Radar";
+  if (source === "AGENDA_SNAPSHOT") return "Valor salvo anteriormente";
+  return "Valor não informado";
+}
+
 function isPublicSession(type: string | null | undefined) {
   return type === "PUBLIC_SESSION";
 }
@@ -171,6 +193,7 @@ export function CentroOperacional({ pipelineItems }: Props) {
   const [pipeline] = useState<PipelineItem[]>(() => mapInitialPipelineItems(pipelineItems));
   const [agendaLoading, setAgendaLoading] = useState(true);
   const [selectedEvent, setSelectedEvent] = useState<AgendaItem | null>(null);
+  const [analyzingId, setAnalyzingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"agenda" | "pipeline" | "prazos">("agenda");
 
   const loadAgenda = useCallback(async () => {
@@ -262,6 +285,42 @@ export function CentroOperacional({ pipelineItems }: Props) {
 
   function handleEventClick(info: EventClickArg) {
     setSelectedEvent(info.event.extendedProps as AgendaItem);
+  }
+
+  async function handleAnalyzeSelectedEvent() {
+    if (!selectedEvent || analyzingId) {
+      return;
+    }
+
+    setAnalyzingId(selectedEvent.id);
+    try {
+      const response = await fetch("/api/analysis/start", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          editalId: selectedEvent.opportunityId,
+          reanalyze: false,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => null)) as {
+        analysisId?: string | null;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !payload?.analysisId) {
+        throw new Error(payload?.error ?? "Não foi possível iniciar a análise desta licitação.");
+      }
+
+      window.location.assign(`/opportunities/${payload.analysisId}`);
+    } catch {
+      window.location.assign(`/radar/detalhe?controle=${encodeURIComponent(selectedEvent.opportunityId)}`);
+    } finally {
+      setAnalyzingId(null);
+    }
   }
 
   function handleExportIcs() {
@@ -594,8 +653,20 @@ export function CentroOperacional({ pipelineItems }: Props) {
             <div className="px-5 py-4">
               {selectedEvent.agency && <p className="text-sm text-muted-foreground">{selectedEvent.agency}</p>}
               {selectedEvent.estimatedValue ? (
-                <p className="mt-1.5 text-lg font-bold text-emerald-300">{formatCurrencyBRL(selectedEvent.estimatedValue)}</p>
+                <p className="mt-2 text-4xl font-semibold leading-none text-emerald-300">{formatCurrencyReais(selectedEvent.estimatedValue)}</p>
               ) : null}
+              <p className="mt-1 text-xs text-muted-foreground">{formatEstimatedValueSource(selectedEvent.estimatedValueSource)}</p>
+              <p className="mt-2 text-xs text-muted-foreground">ID PNCP: {selectedEvent.opportunityId}</p>
+              {selectedEvent.modality ? (
+                <p className="mt-1 text-xs text-muted-foreground">Modalidade: {selectedEvent.modality}</p>
+              ) : null}
+              {selectedEvent.location ? (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <MapPin className="h-3 w-3" />
+                  {selectedEvent.location}
+                </p>
+              ) : null}
+              <p className="mt-1 text-xs text-muted-foreground">{formatDeadlineType(selectedEvent.deadlineType)}</p>
               <p className="mt-1.5 text-xs text-muted-foreground">
                 {new Date(selectedEvent.eventDate).toLocaleDateString("pt-BR", {
                   weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo",
@@ -612,12 +683,34 @@ export function CentroOperacional({ pipelineItems }: Props) {
                     <ExternalLink className="h-3.5 w-3.5" /> Abrir
                   </a>
                 ) : null}
-                <Link
-                  href={`/opportunities/new` as Route}
-                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500"
+                {selectedEvent.officialUrl ? (
+                  <a
+                    href={selectedEvent.officialUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.04] px-3.5 text-xs font-medium text-muted-foreground transition-all hover:border-white/[0.14] hover:bg-white/[0.08]"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> Portal oficial
+                  </a>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={analyzingId === selectedEvent.id}
+                  onClick={() => {
+                    void handleAnalyzeSelectedEvent();
+                  }}
+                  className="inline-flex h-9 items-center gap-2 rounded-xl bg-gradient-to-b from-blue-500 to-blue-600 px-3.5 text-xs font-semibold text-foreground shadow-lg shadow-blue-500/20 transition-all hover:from-blue-400 hover:to-blue-500 disabled:cursor-not-allowed disabled:opacity-70"
                 >
-                  <FileSearch className="h-3.5 w-3.5" /> Analisar
-                </Link>
+                  {analyzingId === selectedEvent.id ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" /> Analisando...
+                    </>
+                  ) : (
+                    <>
+                      <FileSearch className="h-3.5 w-3.5" /> Analisar
+                    </>
+                  )}
+                </button>
               </div>
             </div>
           </div>

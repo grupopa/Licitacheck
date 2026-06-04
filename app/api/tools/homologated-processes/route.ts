@@ -382,7 +382,10 @@ async function scanCatalogPages(
   maxItems: number,
   maxPages: number,
   deadlineUnixMs: number,
-  diagnostics: HomologatedSearchDiagnostics
+  diagnostics: HomologatedSearchDiagnostics,
+  options?: {
+    disableDescriptionFilter?: boolean;
+  }
 ) {
   const collectedRows: MaterialCatalogRow[] = [];
 
@@ -394,9 +397,11 @@ async function scanCatalogPages(
     const pageParams = new URLSearchParams({
       pagina: String(page),
       tamanhoPagina: "100",
-      statusItem: "true",
-      descricaoItem: variant
+      statusItem: "true"
     });
+    if (!options?.disableDescriptionFilter) {
+      pageParams.set("termo", variant);
+    }
     const response = await fetchComprasGovList<MaterialCatalogRow>(
       "/modulo-material/4_consultarItemMaterial",
       pageParams
@@ -437,7 +442,7 @@ async function resolveCatalogByProductQuery(
       pagina: "1",
       tamanhoPagina: "100",
       statusItem: "true",
-      descricaoItem: variant
+      termo: variant
     });
     const direct = await fetchComprasGovList<MaterialCatalogRow>(
       "/modulo-material/4_consultarItemMaterial",
@@ -501,6 +506,22 @@ async function resolveCatalogByProductQuery(
       6,
       deadlineUnixMs,
       diagnostics
+    );
+  }
+
+  // Fallback: a API do Compras.gov tem retornado vazio em buscas parciais com descricaoItem.
+  // Quando isso acontece, fazemos uma varredura curta sem filtro server-side e ranqueamos localmente.
+  if (matches.length === 0 && !isBudgetExpired(deadlineUnixMs)) {
+    matches = await scanCatalogPages(
+      query,
+      "",
+      maxItems,
+      2,
+      deadlineUnixMs,
+      diagnostics,
+      {
+        disableDescriptionFilter: true
+      }
     );
   }
 
@@ -664,7 +685,8 @@ export async function GET(request: Request) {
 
     const now = new Date();
     const priceWindowStart = addDays(now, -parsed.lookbackDays);
-    const ataWindowStart = addDays(now, -365 * 5);
+    const lookbackDays = Math.min(parsed.lookbackDays, 365);
+    const ataWindowStart = addDays(now, -365);
     const diagnostics: HomologatedSearchDiagnostics = {
       malformedProviderPayload: false
     };
@@ -707,7 +729,7 @@ export async function GET(request: Request) {
             itemCode,
             limit: effectiveLimit,
             uf: effectiveUf,
-            startDate: formatDateParam(priceWindowStart),
+            startDate: formatDateParam(addDays(now, -lookbackDays)),
             endDate: formatDateParam(now),
             diagnostics
           })

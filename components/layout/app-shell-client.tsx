@@ -58,6 +58,9 @@ type PageHeaderMeta = {
 
 function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/home") return { title: "Início" };
+  if (pathname === "/onboarding") {
+    return { title: "Onboarding", description: "Configure seu acesso em poucos passos" };
+  }
   if (pathname === "/inicio") return { title: "Início", description: "Visão executiva das suas licitações" };
   if (pathname === "/dashboard") return { title: "Início", description: "Visão executiva das suas licitações" };
   if (pathname === "/radar") {
@@ -79,7 +82,7 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
     return { title: "Propostas", description: "Criar e gerenciar propostas comerciais" };
   }
   if (pathname === "/ferramentas" || pathname.startsWith("/ferramentas/")) {
-    return { title: "Documentos", description: "Habilitação e certidões" };
+    return { title: "Ferramentas", description: "Módulos operacionais para licitações" };
   }
   if (pathname === "/reports") return { title: "Relatórios" };
   if (pathname === "/notifications") return { title: "Notificações" };

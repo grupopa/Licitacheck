@@ -140,8 +140,8 @@ export default async function AnalysesPage() {
                 className="interactive-card group block"
               >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                  <div className="min-w-0 space-y-2">
-                    <h3 className="text-base font-semibold text-foreground">
+                  <div className="min-w-0 space-y-2 lg:flex-1">
+                    <h3 className="line-clamp-2 text-base font-semibold text-foreground">
                       {sanitizeOpportunityDisplayName({
                         caseName: analysis.caseName,
                         editalNumber: analysis.editalNumber,
@@ -160,7 +160,7 @@ export default async function AnalysesPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:max-w-[40%] lg:justify-end">
                     <StatusBadge status={analysis.status} />
                     <StatusBadge status={analysis.overallRisk} />
                     {analysis.generatedReports.length > 0 ? (
@@ -174,7 +174,7 @@ export default async function AnalysesPage() {
                         Sem relatório
                       </span>
                     )}
-                    <span className="ml-auto hidden items-center gap-1 text-xs font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 lg:flex">
+                    <span className="hidden items-center gap-1 text-xs font-medium text-primary opacity-0 transition-opacity group-hover:opacity-100 lg:flex">
                       Abrir análise
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>

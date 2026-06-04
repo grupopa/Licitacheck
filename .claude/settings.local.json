@@ -4,7 +4,9 @@
       "Bash(npm run *)",
       "Bash(npx tsc *)",
       "Bash(python3 .Kpalabz *)",
-      "Bash(python3 *)"
+      "Bash(python3 *)",
+      "WebFetch(domain:www.licitacheck.com.br)",
+      "WebSearch"
     ]
   }
 }

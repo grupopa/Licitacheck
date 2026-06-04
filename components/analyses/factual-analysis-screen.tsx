@@ -1155,7 +1155,7 @@ export function FactualAnalysisScreen({
   const opportunity = analysis.opportunityAssessment;
   const latestReport = analysis.generatedReports[0] ?? null;
   const aiInsight = latestReport?.aiInsight ?? null;
-  const finalDecision = aiInsight?.finalDecision ?? opportunity?.finalDecision;
+  const finalDecision = opportunity?.finalDecision ?? aiInsight?.finalDecision;
   const decision = finalDecision?.decision ?? "NAO_PARTICIPAR";
   const tone = decisionTone(decision);
   const Icon = tone.icon;

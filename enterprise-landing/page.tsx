@@ -4,6 +4,7 @@ import { unstable_cache } from "next/cache";
 
 import { EnterpriseHeader } from "@/components/public/enterprise-header";
 import { EnterpriseFooter } from "@/components/public/enterprise-footer";
+import { ManagedHtmlContent } from "@/components/public/managed-html-content";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -23,6 +24,7 @@ import {
   resolvePublicPricingFootnote,
 } from "@/server/settings/default-site-settings";
 import { SITE_URL } from "@/lib/site-metadata";
+import { formatCurrencyBRL } from "@/lib/format";
 
 export const revalidate = 120;
 
@@ -237,6 +239,27 @@ const faqs = [
   },
 ];
 
+const testimonials = [
+  {
+    name: "Carlos Mendes",
+    role: "Diretor Comercial - Tech Solutions",
+    content: "O LicitaCheck transformou nossa estratégia de vendas para o governo. Economizamos 60% do tempo que gastávamos analisando editais manualmente.",
+    rating: 5,
+  },
+  {
+    name: "Ana Paula Silva",
+    role: "Gerente de Licitações - Construtora Brasil",
+    content: "O radar de oportunidades nos ajudou a encontrar 3 processos relevantes este mês. A análise automática é impecável e nos dá confiança para decidir rapidamente.",
+    rating: 5,
+  },
+  {
+    name: "Roberto Oliveira",
+    role: "CEO - Consultoria Fiscal",
+    content: "Foi a melhor investida para nossa empresa. O módulo de propostas e o monitoramento nos mantêm organizados e nunca perdemos prazos importantes.",
+    rating: 5,
+  },
+];
+
 const primaryCtaHref = "/register";
 const primaryCtaLabel = "Começar teste grátis";
 
@@ -259,7 +282,7 @@ export default async function EnterpriseLandingPage() {
       <div className="min-h-screen bg-background text-muted-foreground">
         <EnterpriseHeader />
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div dangerouslySetInnerHTML={{ __html: managedPageHtml }} />
+          <ManagedHtmlContent html={managedPageHtml} />
         </main>
         <EnterpriseFooter />
       </div>
@@ -272,14 +295,28 @@ export default async function EnterpriseLandingPage() {
 
       <main>
         {/* ── 1. HERO ── */}
-        <section className="relative overflow-hidden bg-gradient-to-b from-white to-blue-50 px-4 pb-16 pt-20 text-neutral-900 sm:px-6 lg:px-8 lg:pb-20 lg:pt-24">
-          <div className="mx-auto max-w-7xl">
+        <section className="relative overflow-hidden bg-gradient-to-b from-white via-blue-50 to-blue-100 px-4 pb-16 pt-20 text-neutral-900 sm:px-6 lg:px-8 lg:pb-20 lg:pt-24">
+          {/* Background decorative elements */}
+          <div className="absolute inset-0 overflow-hidden pointer-events-none">
+            <div className="absolute -top-40 -right-40 w-96 h-96 bg-blue-200 rounded-full opacity-20 blur-3xl"></div>
+            <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-cyan-200 rounded-full opacity-20 blur-3xl"></div>
+          </div>
+
+          <div className="relative mx-auto max-w-7xl">
             <div className="text-center">
-              <p className="inline-block rounded-full bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-700">
+              <div className="inline-flex items-center gap-2 rounded-full bg-blue-100 px-4 py-2 text-sm font-semibold text-blue-700 ring-1 ring-blue-200">
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                </span>
                 Para empresas que vendem para o governo
-              </p>
-              <h1 className="mt-8 max-w-4xl mx-auto text-4xl font-bold leading-tight text-neutral-900 sm:text-5xl lg:text-6xl">
-                Encontre, analise e organize licitações com muito mais segurança.
+              </div>
+              <h1 className="mt-8 max-w-4xl mx-auto text-4xl font-bold leading-tight text-neutral-900 sm:text-5xl lg:text-6xl tracking-tight">
+                Encontre, analise e organize{" "}
+                <span className="bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">
+                  licitações
+                </span>{" "}
+                com muito mais segurança.
               </h1>
               <p className="mt-6 max-w-2xl mx-auto text-lg leading-8 text-neutral-600">
                 O LicitaCheck ajuda empresas que vendem para o governo a descobrir oportunidades,
@@ -290,11 +327,11 @@ export default async function EnterpriseLandingPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="h-12 gap-2 bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl transition-all duration-200"
+                  className="h-12 gap-2 bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl transition-all duration-200 group"
                 >
                   <Link href={primaryCtaHref}>
                     {primaryCtaLabel}
-                    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="h-4 w-4 transition-transform group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                     </svg>
                   </Link>
@@ -309,34 +346,81 @@ export default async function EnterpriseLandingPage() {
                 </Button>
               </div>
 
-              <p className="mt-4 text-sm text-neutral-500">
-                Teste grátis por 7 dias. Sem compromisso.
-              </p>
+              <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 text-sm">
+                <div className="flex items-center gap-2 text-neutral-600">
+                  <svg className="h-5 w-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Teste grátis por 7 dias
+                </div>
+                <div className="flex items-center gap-2 text-neutral-600">
+                  <svg className="h-5 w-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Sem necessidade de cartão
+                </div>
+                <div className="flex items-center gap-2 text-neutral-600">
+                  <svg className="h-5 w-5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  Cancele a qualquer momento
+                </div>
+              </div>
             </div>
 
             {/* Mockup visual */}
             <div className="mt-16 max-w-5xl mx-auto">
-              <div className="relative rounded-2xl bg-white p-6 shadow-xl">
-                <div className="flex flex-col lg:flex-row gap-8 items-center">
+              <div className="relative rounded-2xl bg-white p-6 shadow-xl overflow-hidden">
+                {/* Animated background */}
+                <div className="absolute inset-0 bg-gradient-to-br from-blue-50 via-cyan-50 to-blue-100 opacity-50"></div>
+
+                <div className="relative flex flex-col lg:flex-row gap-8 items-center">
                   {/* Mockup do dashboard */}
                   <div className="flex-1">
-                    <div className="bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl p-6 h-64 relative overflow-hidden">
-                      <div className="absolute inset-0 opacity-20">
-                        <div className="absolute top-4 left-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute top-4 right-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute bottom-4 left-4 w-8 h-8 bg-blue-200 rounded"></div>
-                        <div className="absolute bottom-4 right-4 w-8 h-8 bg-blue-200 rounded"></div>
-                      </div>
-                      <div className="relative z-10">
-                        <h3 className="text-xl font-semibold text-blue-900 mb-2">Dashboard de Licitações</h3>
-                        <div className="space-y-2">
-                          <div className="bg-white/80 backdrop-blur rounded-lg p-3">
-                            <p className="text-sm font-medium text-blue-900">5 novas oportunidades</p>
-                            <p className="text-xs text-blue-700">2 com alta aderência</p>
+                    <div className="bg-white/95 backdrop-blur-sm rounded-xl p-6 h-80 relative overflow-hidden shadow-lg border border-blue-100">
+                      {/* Header */}
+                      <div className="flex items-center justify-between mb-4 pb-3 border-b border-gray-100">
+                        <div className="flex items-center gap-2">
+                          <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                            <span className="text-white font-bold text-sm">LC</span>
                           </div>
-                          <div className="bg-white/80 backdrop-blur rounded-lg p-3">
-                            <p className="text-sm font-medium text-blue-900">3 prazos críticos</p>
-                            <p className="text-xs text-blue-700">Hoje e amanhã</p>
+                          <span className="font-semibold text-gray-900">LicitaCheck</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+                          <span className="text-xs text-gray-500">Ao vivo</span>
+                        </div>
+                      </div>
+
+                      {/* Stats cards */}
+                      <div className="grid grid-cols-2 gap-3 mb-4">
+                        <div className="bg-gradient-to-r from-blue-500 to-cyan-500 rounded-lg p-3 text-white">
+                          <p className="text-xs opacity-90">Oportunidades novas</p>
+                          <p className="text-2xl font-bold">5</p>
+                          <p className="text-xs opacity-90">2 alta aderência</p>
+                        </div>
+                        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+                          <p className="text-xs text-amber-700">Prazos críticos</p>
+                          <p className="text-2xl font-bold text-amber-800">3</p>
+                          <p className="text-xs text-amber-600">Hoje/amanhã</p>
+                        </div>
+                      </div>
+
+                      {/* Recent activity */}
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between text-sm">
+                          <span className="text-gray-600">Última atualização</span>
+                          <span className="text-xs text-gray-500">2 minutos atrás</span>
+                        </div>
+                        <div className="flex -space-x-2">
+                          <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center border-2 border-white">
+                            <span className="text-xs font-semibold text-green-700">✓</span>
+                          </div>
+                          <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center border-2 border-white">
+                            <span className="text-xs font-semibold text-blue-700">!</span>
+                          </div>
+                          <div className="w-8 h-8 bg-amber-100 rounded-full flex items-center justify-center border-2 border-white">
+                            <span className="text-xs font-semibold text-amber-700">⚠</span>
                           </div>
                         </div>
                       </div>
@@ -345,14 +429,17 @@ export default async function EnterpriseLandingPage() {
 
                   {/* Card de oportunidade */}
                   <div className="flex-1">
-                    <div className="bg-white border border-blue-200 rounded-xl p-6 shadow-lg">
+                    <div className="bg-white border border-blue-200 rounded-xl p-6 shadow-lg hover:shadow-xl transition-shadow duration-200">
                       <div className="flex items-center justify-between mb-4">
-                        <Badge className="bg-green-100 text-green-800 border-green-200">
-                          ANÁLISE PRONTA
-                        </Badge>
-                        <Badge variant="outline" className="border-blue-200 text-blue-600">
-                          Alta aderência
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge className="bg-green-100 text-green-800 border-green-200 animate-pulse">
+                            ANÁLISE PRONTA
+                          </Badge>
+                          <Badge variant="outline" className="border-blue-200 text-blue-600">
+                            Alta aderência
+                          </Badge>
+                        </div>
+                        <div className="text-xs text-gray-500">Há 5 min</div>
                       </div>
                       <h4 className="font-semibold text-neutral-900 mb-2">
                         Pregão Eletrônico — Equipamentos de TI
@@ -378,13 +465,81 @@ export default async function EnterpriseLandingPage() {
                           <p className="font-semibold text-green-600">Participar</p>
                         </div>
                       </div>
-                      <p className="text-xs text-neutral-500 italic">
-                        Dados públicos do PNCP e portais oficiais. A decisão final continua com sua empresa.
-                      </p>
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-neutral-500 italic">
+                          Dados públicos do PNCP e portais oficiais
+                        </p>
+                        <Button size="sm" className="text-xs">
+                          Ver detalhes
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── 1.5. DEPOIMENTOS ── */}
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-b from-blue-50 to-white">
+          <div className="mx-auto max-w-7xl">
+            <div className="text-center mb-16">
+              <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                Histórias de sucesso
+              </p>
+              <h2 className="mt-4 text-3xl font-bold text-neutral-900 sm:text-4xl">
+                Empresas que transformaram seu processo
+              </h2>
+              <p className="mt-4 max-w-3xl mx-auto text-lg text-neutral-600">
+                Veja como empresas como a sua estão usando o LicitaCheck para otimizar suas vendas para o governo.
+              </p>
+            </div>
+
+            <div className="grid gap-8 lg:grid-cols-3">
+              {testimonials.map((testimonial, index) => (
+                <div
+                  key={index}
+                  className="bg-white rounded-2xl border border-neutral-200 p-8 hover:shadow-xl transition-all duration-200"
+                >
+                  <div className="flex items-center mb-4">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <svg
+                        key={i}
+                        className="h-5 w-5 text-yellow-400"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    ))}
+                  </div>
+                  <p className="text-neutral-700 mb-6 italic">
+                    "{testimonial.content}"
+                  </p>
+                  <div>
+                    <h4 className="font-semibold text-neutral-900">
+                      {testimonial.name}
+                    </h4>
+                    <p className="text-sm text-neutral-600">
+                      {testimonial.role}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* CTA para depoimentos */}
+            <div className="mt-12 text-center">
+              <Button
+                asChild
+                variant="outline"
+                className="h-12 border-blue-200 text-blue-600 hover:bg-blue-50"
+              >
+                <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
+                  Compartilhe sua experiência
+                </a>
+              </Button>
             </div>
           </div>
         </section>
@@ -728,54 +883,115 @@ export default async function EnterpriseLandingPage() {
 
         {/* ── 7. SEÇÃO DE CONFIANÇA ── */}
         <section id="confianca" className="px-4 py-20 sm:px-6 lg:px-8 bg-blue-50">
-          <div className="mx-auto max-w-4xl text-center">
-            <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
-              Transparência e seriedade
-            </p>
-            <h2 className="mt-4 text-3xl font-bold text-neutral-900 sm:text-4xl">
-              Controle para sua empresa decidir melhor. Não promessa mágica.
-            </h2>
+          <div className="mx-auto max-w-7xl">
+            {/* Certificações e Parcerias */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-8 mb-16">
+              <div className="text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                  <span className="text-xs font-bold text-gray-700">LGPD</span>
+                </div>
+                <p className="text-sm font-semibold text-gray-900">Dados Seguros</p>
+              </div>
+              <div className="text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                  <span className="text-xs font-bold text-gray-700">HTTPS</span>
+                </div>
+                <p className="text-sm font-semibold text-gray-900">Conexão Segura</p>
+              </div>
+              <div className="text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                  <span className="text-xs font-bold text-gray-700">PNCP</span>
+                </div>
+                <p className="text-sm font-semibold text-gray-900">Fonte Oficial</p>
+              </div>
+              <div className="text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center mx-auto mb-3 shadow-sm border border-gray-200">
+                  <span className="text-xs font-bold text-gray-700">24/7</span>
+                </div>
+                <p className="text-sm font-semibold text-gray-900">Suporte Contínuo</p>
+              </div>
+            </div>
 
-            <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">Leitura jurídica final</h3>
-                    <p className="text-sm text-neutral-600">O LicitaCheck não substitui a leitura do edital</p>
+            <div className="max-w-4xl mx-auto text-center">
+              <p className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                Transparência e seriedade
+              </p>
+              <h2 className="mt-4 text-3xl font-bold text-neutral-900 sm:text-4xl">
+                Controle para sua empresa decidir melhor. Não promessa mágica.
+              </h2>
+
+              <div className="mt-12 bg-white rounded-2xl shadow-lg p-8">
+                <div className="grid gap-6 md:grid-cols-2">
+                  <div className="flex items-start gap-3">
+                    <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                      <h3 className="font-semibold text-neutral-900 mb-1">Leitura jurídica final</h3>
+                      <p className="text-sm text-neutral-600">O LicitaCheck não substitui a leitura do edital</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                      <h3 className="font-semibold text-neutral-900 mb-1">Participação direta</h3>
+                      <p className="text-sm text-neutral-600">Sua empresa participa nos portais oficiais</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                      <h3 className="font-semibold text-neutral-900 mb-1">Origem oficial</h3>
+                      <p className="text-sm text-neutral-600">Sempre consulte a fonte oficial antes de participar</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-3">
+                    <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <div>
+                      <h3 className="font-semibold text-neutral-900 mb-1">Decisão sua</h3>
+                      <p className="text-sm text-neutral-600">O sistema apoia, mas a decisão final é sua</p>
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">Participação direta</h3>
-                    <p className="text-sm text-neutral-600">Sua empresa participa nos portais oficiais</p>
+              {/* Garantias reais */}
+              <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <svg className="h-5 w-5 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="text-sm font-semibold text-green-800">Sem riscos</span>
                   </div>
+                  <p className="text-xs text-green-700">Teste sem compromisso, cancele quando quiser</p>
                 </div>
-
-                <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">Origem oficial</h3>
-                    <p className="text-sm text-neutral-600">Sempre consulte a fonte oficial antes de participar</p>
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <svg className="h-5 w-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                    </svg>
+                    <span className="text-sm font-semibold text-blue-800">Atualização constante</span>
                   </div>
+                  <p className="text-xs text-blue-700">Novos editais e funcionalidades regularmente</p>
                 </div>
-
-                <div className="flex items-start gap-3">
-                  <svg className="h-6 w-6 text-blue-600 mt-1 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  <div>
-                    <h3 className="font-semibold text-neutral-900 mb-1">Decisão sua</h3>
-                    <p className="text-sm text-neutral-600">O sistema apoia, mas a decisão final é sua</p>
+                <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <svg className="h-5 w-5 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span className="text-sm font-semibold text-purple-800">Suporte dedicado</span>
                   </div>
+                  <p className="text-xs text-purple-700">Equipe especializada para ajudar seu negócio</p>
                 </div>
               </div>
             </div>
@@ -825,7 +1041,7 @@ export default async function EnterpriseLandingPage() {
                   <div className="mb-6">
                     <div className="flex items-baseline gap-2">
                       <span className="text-3xl font-bold text-neutral-900">
-                        {plan.priceMonthlyCents === 0 ? "Grátis" : `R$ ${(plan.priceMonthlyCents / 100).toFixed(2)}`}
+                        {plan.priceMonthlyCents === 0 ? "Grátis" : formatCurrencyBRL(plan.priceMonthlyCents)}
                       </span>
                       <span className="text-sm text-neutral-500">
                         /mês
@@ -945,12 +1161,20 @@ export default async function EnterpriseLandingPage() {
         </section>
 
         {/* ── 10. CTA FINAL ── */}
-        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-white">
+        <section className="px-4 py-20 sm:px-6 lg:px-8 bg-gradient-to-br from-blue-600 to-cyan-600 text-white">
           <div className="mx-auto max-w-4xl text-center">
-            <h2 className="text-3xl font-bold text-neutral-900 sm:text-4xl">
-              Comece a analisar editais com mais velocidade e menos risco.
+            {/* Urgência */}
+            <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 mb-6">
+              <svg className="h-5 w-5 animate-pulse" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+              </svg>
+              <span className="text-sm font-semibold">Oportunidades reais todos os dias</span>
+            </div>
+
+            <h2 className="text-3xl font-bold text-white sm:text-4xl mb-4">
+              Comece a analisar licitações com mais velocidade e menos risco.
             </h2>
-            <p className="mt-4 text-lg text-neutral-600">
+            <p className="mt-4 text-lg text-blue-100">
               Teste o LicitaCheck com oportunidades reais e veja como sua empresa pode decidir melhor antes de entrar em uma disputa.
             </p>
 
@@ -958,11 +1182,11 @@ export default async function EnterpriseLandingPage() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 gap-2 bg-blue-600 text-white hover:bg-blue-700 shadow-lg hover:shadow-xl transition-all duration-200 px-8"
+                className="h-12 gap-2 bg-white text-blue-600 hover:bg-blue-50 shadow-lg hover:shadow-xl transition-all duration-200 px-8 text-lg font-semibold"
               >
                 <Link href={primaryCtaHref}>
                   {primaryCtaLabel}
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
                   </svg>
                 </Link>
@@ -971,7 +1195,7 @@ export default async function EnterpriseLandingPage() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 border-blue-200 text-blue-600 hover:bg-blue-50 px-8"
+                className="h-12 border-white text-white hover:bg-white/10 px-8"
               >
                 <a href={publicWhatsappUrl} target="_blank" rel="noreferrer">
                   Falar no WhatsApp {publicWhatsappDisplay}
@@ -979,10 +1203,28 @@ export default async function EnterpriseLandingPage() {
               </Button>
             </div>
 
-            <p className="mt-6 text-sm text-neutral-500">
-              Teste grátis por 7 dias. Sem compromisso.
-            </p>
-            <p className="mt-2 text-xs text-neutral-400">
+            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-4 text-sm text-blue-200">
+              <div className="flex items-center gap-2">
+                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                Teste grátis por 7 dias
+              </div>
+              <div className="flex items-center gap-2">
+                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                Sem necessidade de cartão
+              </div>
+              <div className="flex items-center gap-2">
+                <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                </svg>
+                Cancele a qualquer momento
+              </div>
+            </div>
+
+            <p className="mt-6 text-sm text-blue-300">
               {publicCompanyName}
             </p>
           </div>

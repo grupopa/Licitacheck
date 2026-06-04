@@ -225,7 +225,3 @@ export function uniqueDecisionItems(items: Array<string | null | undefined>, max
   return result;
 }
 
-export function normalizeFinalDecisionV2(value: unknown): FinalDecisionV2 | null {
-  const parsed = finalDecisionV2Schema.safeParse(value);
-  return parsed.success ? parsed.data : null;
-}

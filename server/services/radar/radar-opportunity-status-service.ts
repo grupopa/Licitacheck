@@ -5,6 +5,7 @@ export const terminalRadarOpportunityStatusTokens = [
   "cancelad",
   "revogad",
   "anulad",
+  "suspend",
   "fracassad",
   "desert"
 ];

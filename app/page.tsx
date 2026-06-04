@@ -24,6 +24,7 @@ import {
   resolvePublicPricingFootnote,
 } from "@/server/settings/default-site-settings";
 import { SITE_URL } from "@/lib/site-metadata";
+import { formatCurrencyBRL } from "@/lib/format";
 
 export const revalidate = 120;
 
@@ -839,7 +840,7 @@ export default async function EnterpriseLandingPage() {
                       <span className="text-3xl font-bold text-neutral-900">
                     {plan.priceMonthlyCents === 0
                       ? plan.key === "ENTERPRISE" ? "Sob consulta" : "Grátis"
-                      : `R$ ${(plan.priceMonthlyCents / 100).toFixed(2).replace(".", ",")}`}
+                      : formatCurrencyBRL(plan.priceMonthlyCents)}
                       </span>
                       {plan.key !== "ENTERPRISE" && (
                         <span className="text-sm text-neutral-500">/mês</span>

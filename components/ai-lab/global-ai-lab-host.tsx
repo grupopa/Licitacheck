@@ -210,6 +210,97 @@ function getQuickActions(
     ];
   }
 
+  if (pageType === "tools") {
+    return [
+      {
+        id: "tool_best_fit",
+        label: "Qual ferramenta usar",
+        analysisMode: "quick",
+        defaultMessage: "Com base na minha necessidade, qual ferramenta devo usar agora e por quê?",
+      },
+      {
+        id: "qualification_checklist",
+        label: "Checklist habilitação",
+        analysisMode: "deep",
+        defaultMessage: "Monte um checklist objetivo de habilitação e certidões para eu executar hoje.",
+      },
+      {
+        id: "price_search_strategy",
+        label: "Estratégia de precificação",
+        analysisMode: "quick",
+        defaultMessage: "Me dê uma estratégia prática para levantar preços de referência e defender meu valor.",
+      },
+    ];
+  }
+
+  if (pageType === "reports") {
+    return [
+      {
+        id: "executive_summary",
+        label: "Resumo executivo",
+        analysisMode: "quick",
+        defaultMessage: "Me ajude a estruturar um resumo executivo claro para decisão de participação.",
+      },
+      {
+        id: "risk_report_focus",
+        label: "Foco em riscos",
+        analysisMode: "deep",
+        defaultMessage: "Quais blocos de risco não podem faltar em um relatório consultivo de licitação?",
+      },
+    ];
+  }
+
+  if (pageType === "notifications") {
+    return [
+      {
+        id: "notification_triage",
+        label: "Priorizar alertas",
+        analysisMode: "quick",
+        defaultMessage: "Como priorizar os alertas e quais devem virar ação imediata?",
+      },
+      {
+        id: "notification_playbook",
+        label: "Plano de ação",
+        analysisMode: "quick",
+        defaultMessage: "Me dê um playbook curto para tratar notificações de licitações sem perder prazo.",
+      },
+    ];
+  }
+
+  if (pageType === "account") {
+    return [
+      {
+        id: "account_setup_review",
+        label: "Revisar configuração",
+        analysisMode: "quick",
+        defaultMessage: "Quais configurações da conta devo revisar para operar com segurança e produtividade?",
+      },
+      {
+        id: "plan_upgrade_guidance",
+        label: "Quando fazer upgrade",
+        analysisMode: "quick",
+        defaultMessage: "Com base no uso do produto, quando vale migrar de plano e qual ganho prático esperar?",
+      },
+    ];
+  }
+
+  if (pageType === "admin") {
+    return [
+      {
+        id: "admin_health_check",
+        label: "Saúde operacional",
+        analysisMode: "quick",
+        defaultMessage: "Quais indicadores devo acompanhar para garantir saúde operacional da plataforma?",
+      },
+      {
+        id: "admin_priority_actions",
+        label: "Prioridades da semana",
+        analysisMode: "quick",
+        defaultMessage: "Me ajude a definir as prioridades da semana para estabilidade e crescimento do produto.",
+      },
+    ];
+  }
+
   if (pageType === "dashboard") {
     return [
       {
@@ -268,6 +359,11 @@ function getContextLabel(
     calendar: "Agenda",
     proposal: "Proposta",
     monitoring: "Monitoramento",
+    tools: "Ferramentas",
+    reports: "Relatórios",
+    notifications: "Notificações",
+    account: "Conta e Preferências",
+    admin: "Administração",
     ai_lab_workspace: "AI LAB Workspace",
     generic: "Workspace",
   };
@@ -615,7 +711,7 @@ export function GlobalAiLabHost() {
             </button>
           </div>
           <p className="mt-2 text-center text-[10px] text-foreground/20">
-            AI LAB analisa com base nos documentos do edital.
+            AI LAB responde em qualquer tela e aprofunda com documentos quando disponiveis.
           </p>
         </div>
 
@@ -663,7 +759,7 @@ function EmptyState({
         <p className="text-sm text-foreground/70">{contextLabel}</p>
         {!hasOpportunity && noContextPages.has(pageType) && (
           <p className="mt-2 text-xs text-foreground/30">
-            Abra uma licitação para análise detalhada.
+            Posso responder agora; abra uma licitação para analise documental detalhada.
           </p>
         )}
         {!hasOpportunity &&

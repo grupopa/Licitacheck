@@ -10,10 +10,12 @@ import interactionPlugin from "@fullcalendar/interaction";
 import type { EventClickArg, EventChangeArg, DateSelectArg } from "@fullcalendar/core";
 import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import {
+  CalendarClock,
   CalendarDays,
   Check,
   ExternalLink,
   FileSearch,
+  MapPin,
   Loader2,
   Plus,
   Trophy,
@@ -46,8 +48,15 @@ type AgendaItem = {
   modality: string | null;
   location: string | null;
   estimatedValue: number | null;
+  estimatedValueSource: "PNCP" | "RADAR" | "AGENDA_SNAPSHOT" | null;
   radarUrl: string | null;
   officialUrl: string | null;
+  notes?: string | null;
+  createdFrom?: string;
+  deadlineType?: string | null;
+  publicationAt?: string | null;
+  proposalStartAt?: string | null;
+  proposalEndAt?: string | null;
 };
 
 type CalendarEvent = {
@@ -85,6 +94,24 @@ function formatStatus(status: AgendaStatus) {
     SUSPENDED: "Suspenso"
   };
   return map[status] ?? status;
+}
+
+function formatDeadlineType(deadlineType?: string | null) {
+  const map: Record<string, string> = {
+    PROPOSAL_DEADLINE: "Fim de recebimento de propostas",
+    PUBLIC_SESSION: "Sessão pública",
+    PUBLICATION: "Publicação",
+    PROPOSAL_WINDOW: "Janela de propostas",
+    KEY_DATE: "Data-chave"
+  };
+  return deadlineType ? (map[deadlineType] ?? "Data-chave") : "Data-chave";
+}
+
+function formatEstimatedValueSource(source?: AgendaItem["estimatedValueSource"]) {
+  if (source === "PNCP") return "Valor oficial do PNCP";
+  if (source === "RADAR") return "Valor do Radar";
+  if (source === "AGENDA_SNAPSHOT") return "Valor salvo anteriormente";
+  return "Valor não informado";
 }
 
 function toCalendarEvents(items: AgendaItem[]): CalendarEvent[] {
@@ -442,6 +469,9 @@ export function AgendaWorkspace() {
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-foreground">{selectedEvent.title}</h2>
+                <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                  {formatStatus(selectedEvent.status)}
+                </p>
                 {selectedEvent.agency ? (
                   <p className="mt-1 text-sm text-muted-foreground">{selectedEvent.agency}</p>
                 ) : null}
@@ -449,15 +479,31 @@ export function AgendaWorkspace() {
                   <p className="text-xs text-muted-foreground">{selectedEvent.modality}</p>
                 ) : null}
                 {selectedEvent.estimatedValue ? (
-                  <p className="mt-1 text-sm font-medium text-emerald-300">
+                  <p className="mt-2 text-4xl font-semibold leading-none text-emerald-300">
                     {formatCurrencyBRL(selectedEvent.estimatedValue)}
                   </p>
                 ) : null}
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {formatEstimatedValueSource(selectedEvent.estimatedValueSource)}
+                </p>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  ID PNCP: {selectedEvent.opportunityId}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  {formatDeadlineType(selectedEvent.deadlineType)}
+                </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {new Date(selectedEvent.eventDate).toLocaleDateString("pt-BR", {
                     weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo"
                   })}
                 </p>
+                {selectedEvent.location ? (
+                  <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {selectedEvent.location}
+                  </p>
+                ) : null}
               </div>
               <button
                 type="button"
@@ -501,17 +547,45 @@ export function AgendaWorkspace() {
 
               <hr className="border-white/10" />
 
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
-                disabled={Boolean(movingToOpportunities[selectedEvent.id])}
-                onClick={() => { void moveToOpportunities(selectedEvent); setSelectedEvent(null); }}
-              >
-                <FileSearch className="h-3.5 w-3.5" />
-                {movingToOpportunities[selectedEvent.id] ? "Enviando..." : "Mover para Minhas Licitações"}
-              </Button>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
+                  disabled={Boolean(movingToOpportunities[selectedEvent.id])}
+                  onClick={() => { void moveToOpportunities(selectedEvent); setSelectedEvent(null); }}
+                >
+                  <FileSearch className="h-3.5 w-3.5" />
+                  {movingToOpportunities[selectedEvent.id] ? "Enviando..." : "Mover para Minhas Licitações"}
+                </Button>
+
+                {selectedEvent.radarUrl ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08]"
+                    onClick={() => window.open(selectedEvent.radarUrl!, "_blank", "noopener,noreferrer")}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir no Radar
+                  </Button>
+                ) : null}
+
+                {selectedEvent.officialUrl ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 w-full justify-start gap-2 rounded-xl border-white/10 bg-white/[0.03] text-xs text-muted-foreground hover:bg-white/[0.08] sm:col-span-2"
+                    onClick={() => window.open(selectedEvent.officialUrl!, "_blank", "noopener,noreferrer")}
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    Abrir portal oficial
+                  </Button>
+                ) : null}
+              </div>
 
               <div className="flex gap-2">
                 <Button

@@ -31,7 +31,7 @@ const immediateThreshold = 0.85;
 const digestThreshold = 0.6;
 const defaultMaxUsers = 200;
 const defaultCandidatePool = 280;
-const defaultDailyDigestMaxItems = 15;
+const defaultDailyDigestMaxItems = 10;
 const defaultWeeklyDigestMaxItems = 30;
 const defaultWeeklyDigestMaxItemsPerDay = 6;
 const defaultImmediateMaxItems = 10;
@@ -847,7 +847,10 @@ export async function enqueueOpportunityEmailsForMode(input: {
         userId: profile.userId,
         mode: input.mode,
         window: input.window,
-        allowFallbackSelection: targetedRun && input.force === true
+        allowFallbackSelection:
+          (targetedRun && input.force === true) ||
+          input.mode === "daily" ||
+          input.mode === "weekly"
       });
       const items = selection.items;
 
@@ -1206,8 +1209,12 @@ async function selectScoredOpportunitiesForUser(input: {
     maxItems,
     allowFallbackSelection: input.allowFallbackSelection === true
   });
-  const usedFallbackSelection = selectedRows.length === 0 && fallbackRows.length > 0;
-  const effectiveRows = usedFallbackSelection ? fallbackRows : selectedRows;
+  const effectiveRows = topUpRowsWithFallback({
+    selectedRows,
+    fallbackRows,
+    maxItems
+  });
+  const usedFallbackSelection = effectiveRows.length > selectedRows.length;
 
   opportunityEmailLogger.info("Opportunity e-mail candidate selection completed.", {
     userId: input.userId,
@@ -1242,6 +1249,37 @@ async function selectScoredOpportunitiesForUser(input: {
     items: effectiveRows.map(({ entry, decision }) => mapScoredOpportunity(entry.candidate, decision)),
     usedFallbackSelection
   };
+}
+
+function topUpRowsWithFallback(input: {
+  selectedRows: RankedOpportunityCandidate[];
+  fallbackRows: RankedOpportunityCandidate[];
+  maxItems: number;
+}) {
+  if (input.selectedRows.length >= input.maxItems || input.fallbackRows.length === 0) {
+    return input.selectedRows.slice(0, input.maxItems);
+  }
+
+  const selectedIds = new Set(
+    input.selectedRows.map((row) => row.entry.candidate.numeroControlePncp)
+  );
+  const combined = [...input.selectedRows];
+
+  for (const row of input.fallbackRows) {
+    if (combined.length >= input.maxItems) {
+      break;
+    }
+
+    const id = row.entry.candidate.numeroControlePncp;
+    if (selectedIds.has(id)) {
+      continue;
+    }
+
+    selectedIds.add(id);
+    combined.push(row);
+  }
+
+  return combined;
 }
 
 function selectFallbackDispatchRows(input: {

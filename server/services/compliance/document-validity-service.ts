@@ -86,6 +86,20 @@ export type DocumentValidityAlertUserTarget = {
   tenantCnpj: string | null;
 };
 
+type ValidityDocumentRow = {
+  id: string;
+  analysisId: string;
+  originalName: string;
+  category: DocumentCategory;
+  parsedExpiryDate: Date;
+  uploadedAt: Date;
+  analysis: {
+    kind: AnalysisKind;
+    caseName: string;
+    agency: string;
+  };
+};
+
 function sanitizeWindowDays(value: number | undefined) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return DEFAULT_WINDOW_DAYS;
@@ -171,6 +185,94 @@ function customerBaseWhere(): Prisma.UploadedDocumentWhereInput {
         role: "CUSTOMER"
       }
     }
+  };
+}
+
+function pickLatestDocumentPerCategory(rows: ValidityDocumentRow[]) {
+  const latestByCategory = new Map<DocumentCategory, ValidityDocumentRow>();
+
+  for (const row of rows) {
+    if (!latestByCategory.has(row.category)) {
+      latestByCategory.set(row.category, row);
+    }
+  }
+
+  return Array.from(latestByCategory.values());
+}
+
+async function listLatestValidityDocumentsForUser(userId: string) {
+  const rows = await prisma.uploadedDocument.findMany({
+    where: {
+      ...userBaseWhere(userId)
+    },
+    orderBy: [
+      {
+        uploadedAt: "desc"
+      },
+      {
+        updatedAt: "desc"
+      }
+    ],
+    select: {
+      id: true,
+      analysisId: true,
+      originalName: true,
+      category: true,
+      parsedExpiryDate: true,
+      uploadedAt: true,
+      analysis: {
+        select: {
+          kind: true,
+          caseName: true,
+          agency: true
+        }
+      }
+    }
+  });
+
+  return pickLatestDocumentPerCategory(
+    rows.filter((row): row is ValidityDocumentRow => row.parsedExpiryDate instanceof Date)
+  );
+}
+
+function summarizeUserValidityFromRows(input: {
+  rows: ValidityDocumentRow[];
+  now: Date;
+  horizon: Date;
+  limit: number;
+}) {
+  const rowsInWindow = input.rows
+    .filter((row) => row.parsedExpiryDate.getTime() <= input.horizon.getTime())
+    .sort((left, right) => left.parsedExpiryDate.getTime() - right.parsedExpiryDate.getTime());
+
+  let expiredCount = 0;
+  let expiringSoonCount = 0;
+
+  for (const row of rowsInWindow) {
+    if (row.parsedExpiryDate.getTime() < input.now.getTime()) {
+      expiredCount += 1;
+    } else {
+      expiringSoonCount += 1;
+    }
+  }
+
+  const issues: DocumentValidityIssue[] = rowsInWindow.slice(0, input.limit).map((row) => ({
+    uploadedDocumentId: row.id,
+    analysisId: row.analysisId,
+    analysisKind: row.analysis.kind,
+    caseName: row.analysis.caseName,
+    agency: row.analysis.agency,
+    originalName: row.originalName,
+    category: row.category,
+    expiryDate: row.parsedExpiryDate,
+    status: toStatus(row.parsedExpiryDate, input.now),
+    daysUntilExpiry: toDaysUntilExpiry(row.parsedExpiryDate, input.now)
+  }));
+
+  return {
+    expiredCount,
+    expiringSoonCount,
+    issues
   };
 }
 
@@ -267,7 +369,7 @@ export async function listUsersWithDocumentValidityAlerts(input?: {
     }
   });
 
-  return users
+  const targets = users
     .map((user) => ({
       userId: user.id,
       userName: user.name,
@@ -278,7 +380,24 @@ export async function listUsersWithDocumentValidityAlerts(input?: {
       planKey: user.subscriptions[0]?.plan.key ?? null,
       tenantCnpj: user.businessProfile?.cnpj ?? null
     }))
-    .sort((left, right) => left.userName.localeCompare(right.userName))
+    .sort((left, right) => left.userName.localeCompare(right.userName));
+
+  const targetFlags = await Promise.all(
+    targets.map(async (target) => {
+      const currentRows = await listLatestValidityDocumentsForUser(target.userId);
+      const hasActiveAlert = currentRows.some(
+        (row) => row.parsedExpiryDate.getTime() <= horizon.getTime()
+      );
+      return {
+        target,
+        hasActiveAlert
+      };
+    })
+  );
+
+  return targetFlags
+    .filter((entry) => entry.hasActiveAlert)
+    .map((entry) => entry.target)
     .slice(0, maxUsers);
 }
 
@@ -291,77 +410,13 @@ export async function getUserDocumentValiditySummary(input: {
   const limit = sanitizeLimit(input.limit);
   const now = new Date();
   const horizon = toHorizon(now, windowDays);
-  const baseWhere = userBaseWhere(input.userId);
-
-  const [expiredCount, expiringSoonCount, rows] = await Promise.all([
-    prisma.uploadedDocument.count({
-      where: {
-        ...baseWhere,
-        parsedExpiryDate: {
-          lt: now
-        }
-      }
-    }),
-    prisma.uploadedDocument.count({
-      where: {
-        ...baseWhere,
-        parsedExpiryDate: {
-          gte: now,
-          lte: horizon
-        }
-      }
-    }),
-    prisma.uploadedDocument.findMany({
-      where: {
-        ...baseWhere,
-        parsedExpiryDate: {
-          lte: horizon
-        }
-      },
-      orderBy: [
-        {
-          parsedExpiryDate: "asc"
-        },
-        {
-          uploadedAt: "desc"
-        }
-      ],
-      take: limit,
-      select: {
-        id: true,
-        analysisId: true,
-        originalName: true,
-        category: true,
-        parsedExpiryDate: true,
-        analysis: {
-          select: {
-            kind: true,
-            caseName: true,
-            agency: true
-          }
-        }
-      }
-    })
-  ]);
-
-  const issues: DocumentValidityIssue[] = rows
-    .filter((row) => Boolean(row.parsedExpiryDate))
-    .map((row) => {
-      const expiryDate = row.parsedExpiryDate as Date;
-
-      return {
-        uploadedDocumentId: row.id,
-        analysisId: row.analysisId,
-        analysisKind: row.analysis.kind,
-        caseName: row.analysis.caseName,
-        agency: row.analysis.agency,
-        originalName: row.originalName,
-        category: row.category,
-        expiryDate,
-        status: toStatus(expiryDate, now),
-        daysUntilExpiry: toDaysUntilExpiry(expiryDate, now)
-      };
-    });
+  const latestRows = await listLatestValidityDocumentsForUser(input.userId);
+  const { expiredCount, expiringSoonCount, issues } = summarizeUserValidityFromRows({
+    rows: latestRows,
+    now,
+    horizon,
+    limit
+  });
 
   return {
     windowDays,

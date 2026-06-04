@@ -367,32 +367,32 @@ function buildPrompt(
         ];
 
   return [
-    "Voce vai responder a pergunta do usuario sobre um edital e seus anexos ja processados.",
-    "Responda em portugues do Brasil, com foco pratico para a equipe comercial e documental.",
-    "Responda primeiro exatamente o que foi perguntado; nao despeje checklist completo se a pergunta pedir apenas prazos, riscos, documentos ou proposta.",
-    "Nao invente fatos e nao conclua juridicamente; quando faltar dado, deixe explicito.",
+    "Você vai responder à pergunta do usuário sobre um edital e seus anexos já processados.",
+    "Responda em português do Brasil, com foco prático para a equipe comercial e documental.",
+    "Responda primeiro exatamente o que foi perguntado; não despeje checklist completo se a pergunta pedir apenas prazos, riscos, documentos ou proposta.",
+    "Não invente fatos e não conclua juridicamente; quando faltar dado, deixe explícito.",
     ...modeSpecificInstructions,
-    "Se faltar evidencia para um bloco, retorne lista vazia nesse bloco.",
+    "Se faltar evidência para um bloco, retorne lista vazia nesse bloco.",
     "Use apenas os dados do contexto.",
-    "Retorne SOMENTE JSON valido, sem markdown.",
+    "Retorne SOMENTE JSON válido, sem markdown.",
     "",
-    "Formato obrigatorio:",
+    "Formato obrigatório:",
     "{",
     '  "mode": "checklist|proposal",',
-    '  "headline": "titulo curto",',
+    '  "headline": "título curto",',
     '  "summary": "resumo executivo objetivo",',
     '  "required_documents": ["lista objetiva"],',
-    '  "missing_or_unclear": ["pendencias ou pontos sem evidencia"],',
+    '  "missing_or_unclear": ["pendências ou pontos sem evidência"],',
     '  "deadlines": ["prazos ou marcos importantes"],',
     '  "risks": ["riscos materiais para entrada"],',
-    '  "recommended_actions": ["proximas acoes concretas"],',
-    '  "evidence": ["evidencias usadas na resposta"],',
-    '  "proposal_draft": "texto base de proposta ou vazio quando nao aplicavel",',
-    '  "proposal_sections": ["secoes objetivas da proposta ou vazio quando nao aplicavel"],',
-    '  "confidence_note": "nota curta de confianca e limites"',
+    '  "recommended_actions": ["próximas ações concretas"],',
+    '  "evidence": ["evidências usadas na resposta"],',
+    '  "proposal_draft": "texto base de proposta ou vazio quando não aplicável",',
+    '  "proposal_sections": ["seções objetivas da proposta ou vazio quando não aplicável"],',
+    '  "confidence_note": "nota curta de confiança e limitações"',
     "}",
     "",
-    `Pergunta do usuario: ${question}`,
+    `Pergunta do usuário: ${question}`,
     "",
     "Contexto estruturado:",
     context
@@ -406,12 +406,12 @@ function buildAiSystemPrompt(mode: AnalysisAssistantMode) {
       : "Priorize checklist de documentos e conformidade operacional.";
 
   return [
-    "Voce e um analista assistivo de licitacoes publicas brasileiras.",
-    "Sua funcao e sintetizar documentos e requisitos do caso sem inventar dados.",
-    "Nao entregue conclusao juridica definitiva.",
-    "Responda de forma direcionada ao pedido do usuario antes de acrescentar alertas complementares.",
+    "Você é um analista assistivo de licitações públicas brasileiras.",
+    "Sua função é sintetizar documentos e requisitos do caso sem inventar dados.",
+    "Não entregue conclusão jurídica definitiva.",
+    "Responda de forma direcionada ao pedido do usuário antes de acrescentar alertas complementares.",
     modeInstruction,
-    "Seja objetivo para responder rapido com qualidade suficiente para uso comercial."
+    "Seja objetivo para responder rápido com qualidade suficiente para uso comercial."
   ].join(" ");
 }
 

@@ -108,7 +108,8 @@ import {
   isActiveRadarOpportunity,
   matchesRadarFilter,
   fetchPncpVisibleTitle,
-  pickSessionDate
+  pickSessionDate,
+  extractPncpReference
 } from "@/server/services/radar/radar-search-helpers";
 import {
   sanitizeShortText,
@@ -252,6 +253,61 @@ const pncpModalityMatchers: Array<{
   }
 ];
 
+async function fetchSinglePncpPurchase(
+  cnpj: string,
+  ano: number | string,
+  sequencial: number | string
+): Promise<PncpSearchItem | null> {
+  const url = `https://pncp.gov.br/api/consulta/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}`;
+  try {
+    const data = await fetchJson<any>(url, {
+      provider: "pncp-radar",
+      timeoutMs: 10000,
+      silentStatusCodes: [404]
+    });
+
+    if (!data || !data.numeroControlePNCP) {
+      return null;
+    }
+
+    return {
+      numeroControlePNCP: data.numeroControlePNCP,
+      anoCompra: data.anoCompra ?? Number(ano),
+      sequencialCompra: data.sequencialCompra ?? Number(sequencial),
+      dataAtualizacao: data.dataAtualizacao ?? undefined,
+      dataAtualizacaoGlobal: data.dataAtualizacaoGlobal ?? undefined,
+      numeroCompra: data.numeroCompra ?? undefined,
+      processo: data.processo ?? undefined,
+      objetoCompra: data.objetoCompra ?? undefined,
+      modalidadeId: data.modalidadeId ?? undefined,
+      modalidadeNome: data.modalidadeNome ?? undefined,
+      modoDisputaId: data.modoDisputaId ?? undefined,
+      modoDisputaNome: data.modoDisputaNome ?? undefined,
+      valorTotalEstimado: data.valorTotalEstimado ?? null,
+      dataPublicacaoPncp: data.dataPublicacaoPncp ?? undefined,
+      dataAberturaProposta: data.dataAberturaProposta ?? undefined,
+      dataEncerramentoProposta: data.dataEncerramentoProposta ?? undefined,
+      linkSistemaOrigem: data.linkSistemaOrigem ?? null,
+      linkProcessoEletronico: data.linkProcessoEletronico ?? null,
+      situacaoCompraNome: data.situacaoCompraNome ?? undefined,
+      orgaoEntidade: data.orgaoEntidade ? {
+        cnpj: data.orgaoEntidade.cnpj ?? undefined,
+        razaoSocial: data.orgaoEntidade.razaoSocial ?? undefined
+      } : undefined,
+      unidadeOrgao: data.unidadeOrgao ? {
+        codigoUnidade: data.unidadeOrgao.codigoUnidade ?? undefined,
+        codigoIbge: data.unidadeOrgao.codigoIbge ?? undefined,
+        ufSigla: data.unidadeOrgao.ufSigla ?? undefined,
+        municipioNome: data.unidadeOrgao.municipioNome ?? undefined,
+        nomeUnidade: data.unidadeOrgao.nomeUnidade ?? undefined
+      } : undefined
+    };
+  } catch (error) {
+    radarLogger.warn("Failed to fetch single PNCP purchase directly.", { cnpj, ano, sequencial, error });
+    return null;
+  }
+}
+
 export async function searchRadarOpportunities(
   input: RadarSearchInput,
   options?: {
@@ -259,6 +315,36 @@ export async function searchRadarOpportunities(
   }
 ): Promise<RadarSearchResult> {
   pruneRadarSearchCache();
+
+  const hasKeywordQuery = Boolean((input.query ?? "").trim());
+  if (hasKeywordQuery) {
+    const directRef = extractPncpReference(input.query);
+    if (directRef) {
+      const directItem = await fetchSinglePncpPurchase(directRef.cnpj, directRef.ano, directRef.sequencial);
+      if (directItem) {
+        try {
+          await upsertRadarOpportunityIndexBatch([directItem], {
+            sourceKind: "pncp-direct-search",
+            capturedAt: new Date()
+          });
+        } catch (error) {
+          radarLogger.warn("Failed to index direct PNCP search item.", { error });
+        }
+
+        const card = mapSearchItemToRadarCard(directItem);
+        options?.onDiagnostics?.({
+          source: "pncp-live"
+        });
+
+        return {
+          items: [card],
+          total: 1,
+          page: 1,
+          pageSize: input.pageSize
+        };
+      }
+    }
+  }
   const somenteAbertas = resolveRadarOnlyOpenFlag(input);
   const advancedFilters = resolveRadarAdvancedFilters(input);
   const selectedModalityIds = resolveModalityIdsForRadarSearch(input);
@@ -321,7 +407,7 @@ export async function searchRadarOpportunities(
   const hasIdUsuarioFilter =
     Number.isFinite(Number(input.idUsuario)) && Number(input.idUsuario) > 0;
 
-  const hasKeywordQuery = Boolean((input.query ?? "").trim());
+
   const hasUnsupportedAdvancedFiltersForSearch =
     advancedFilters.idUsuario != null || advancedFilters.codigoModoDisputa != null;
   const bypassIndexForKeywordSearch =
@@ -335,6 +421,50 @@ export async function searchRadarOpportunities(
     const indexedResult = await searchRadarOpportunitiesFromIndex(input, {
       selectedModalityIds
     });
+
+    if (hasKeywordQuery && indexedResult.items.length < 5 && pncpSearchSupplementEnabled) {
+      try {
+        const liveSearch = await fetchRadarSearchSupplement({
+          query: input.query,
+          somenteAbertas,
+          selectedUfs: selectedUfScopes,
+          selectedModalityIds: hasExplicitModalityFilter ? selectedModalityIds : [],
+          maxPages: 1,
+          pageSize: 20
+        });
+
+        if (liveSearch.items.length > 0) {
+          const matchedLiveItems = liveSearch.items.filter((item) => matchesRadarScopeFilter(item, input));
+          if (matchedLiveItems.length > 0) {
+            try {
+              await upsertRadarOpportunityIndexBatch(matchedLiveItems, {
+                sourceKind: somenteAbertas ? "proposta-open" : "publicacao",
+                capturedAt: new Date()
+              });
+            } catch (indexError) {
+              radarLogger.warn("Failed to index live fallback items.", { indexError });
+            }
+
+            const updatedIndexedResult = await searchRadarOpportunitiesFromIndex(input, {
+              selectedModalityIds
+            });
+
+            radarSearchCache.set(cacheKey, {
+              expiresAt: Date.now() + radarSearchCacheTtlMs,
+              result: updatedIndexedResult
+            });
+
+            options?.onDiagnostics?.({
+              source: "pncp-hybrid"
+            });
+
+            return updatedIndexedResult;
+          }
+        }
+      } catch (error) {
+        radarLogger.warn("Failed to fetch live search supplement as fallback.", { query: input.query, error });
+      }
+    }
 
     radarSearchCache.set(cacheKey, {
       expiresAt: Date.now() + radarSearchCacheTtlMs,
@@ -1223,6 +1353,62 @@ async function fetchRadarSearchSupplement(input: {
       .map(mapPncpIntegratedSearchItemToRadarSearchItem)
       .filter((item): item is PncpSearchItem => item != null)
   );
+
+  const shouldFallbackToPublishedSearch =
+    input.somenteAbertas &&
+    Boolean((input.query ?? "").trim()) &&
+    mappedItems.length === 0;
+
+  if (shouldFallbackToPublishedSearch) {
+    radarLogger.info("PNCP integrated open search returned zero items. Falling back to published search.", {
+      selectedUfs: input.selectedUfs,
+      selectedModalityIds: input.selectedModalityIds,
+      maxPages: input.maxPages,
+      pageSize: input.pageSize
+    });
+
+    const publishedResponses: PncpIntegratedSearchResponse[] = [];
+    let publishedSuccessfulRequests = 0;
+
+    for (const page of pageRequests) {
+      const response = await fetchRadarIntegratedSearchPage({
+        query: input.query,
+        somenteAbertas: false,
+        selectedUfs: input.selectedUfs,
+        selectedModalityIds: input.selectedModalityIds,
+        page,
+        pageSize: input.pageSize
+      })
+        .then((result) => {
+          publishedSuccessfulRequests += 1;
+          return result;
+        })
+        .catch((error) => {
+          radarLogger.warn("PNCP integrated published fallback page failed.", {
+            selectedUfs: input.selectedUfs,
+            selectedModalityIds: input.selectedModalityIds,
+            page,
+            pageSize: input.pageSize,
+            error
+          });
+
+          return { items: [] } satisfies PncpIntegratedSearchResponse;
+        });
+
+      publishedResponses.push(response);
+    }
+
+    const publishedItems = publishedResponses.flatMap((response) =>
+      (response.items ?? [])
+        .map(mapPncpIntegratedSearchItemToRadarSearchItem)
+        .filter((item): item is PncpSearchItem => item != null)
+    );
+
+    return {
+      items: dedupeByControlNumber(publishedItems),
+      successfulRequests: successfulRequests + publishedSuccessfulRequests
+    };
+  }
 
   return {
     items: dedupeByControlNumber(mappedItems),
