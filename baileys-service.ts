@@ -1,7 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { makeWASocket, useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
-import { Boom } from 'pino';
 import pino from 'pino';
 
 // Mantenha a instância do socket em memória para o worker
@@ -41,7 +40,8 @@ export async function connectToWhatsApp() {
       waSocket = null;
       await fs.writeFile(qrCodeFile, JSON.stringify({ connected: false, qrCode: null })).catch(() => {});
 
-      const shouldReconnect = (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
+      const disconnectError = lastDisconnect?.error as { output?: { statusCode?: number } } | undefined;
+      const shouldReconnect = disconnectError?.output?.statusCode !== DisconnectReason.loggedOut;
       console.log('[WhatsApp] Conexão fechada. Tentando reconectar:', shouldReconnect);
       
       if (shouldReconnect) {
