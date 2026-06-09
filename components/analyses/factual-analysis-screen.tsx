@@ -1120,15 +1120,22 @@ export function FactualAnalysisScreen({
   const latestReport = analysis.analysisSnapshots[0] ?? null;
   const aiInsight = latestReport?.aiInsight ?? null;
 
+  // Check if the analysis is already complete from rerunAnalysis()
+  const hasStructuredData = Boolean(
+    (analysis.extractedRequirements && analysis.extractedRequirements.length > 0) ||
+    analysis.parsedDocument ||
+    (opportunity?.finalDecision?.decision && opportunity.finalDecision.decision !== "NAO_PARTICIPAR")
+  );
+
   // Poll for professionalReport and redirect when ready
   const [hasAiReport, setHasAiReport] = useState(!!aiInsight?.professionalReport);
-  const [isPolling, setIsPolling] = useState(!aiInsight?.professionalReport);
+  const [isPolling, setIsPolling] = useState(!aiInsight?.professionalReport && !hasStructuredData);
   const [pollTimeout, setPollTimeout] = useState(false);
 
   useEffect(() => {
-    if (hasAiReport) return;
+    if (hasAiReport || hasStructuredData) return;
     let attempts = 0;
-    const maxAttempts = 60; // 5 minutes at 5s intervals
+    const maxAttempts = 24; // 2 minutes at 5s intervals — then show fallback
 
     const poll = async () => {
       try {
@@ -1138,13 +1145,15 @@ export function FactualAnalysisScreen({
         if (json.ok && json.professionalReport) {
           setHasAiReport(true);
           setIsPolling(false);
+          return;
         }
       } catch (e) {
         console.warn(`[AiReport] Poll failed:`, e);
       }
       attempts++;
       if (attempts >= maxAttempts) {
-        setPollTimeout(true);
+        // AI Lab didn't produce a professionalReport in time.
+        // Show whatever we have from rerunAnalysis().
         setIsPolling(false);
       }
     };
@@ -1154,7 +1163,7 @@ export function FactualAnalysisScreen({
       if (attempts >= maxAttempts) clearInterval(timer);
     }, 5000);
     return () => clearInterval(timer);
-  }, [analysis.id, hasAiReport]);
+  }, [analysis.id, hasAiReport, hasStructuredData]);
 
   // Redirect to AI Lab report page when professionalReport is available
   if (hasAiReport) {
@@ -1188,7 +1197,7 @@ export function FactualAnalysisScreen({
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-600">
               <span className="h-3 w-3" />
-              <span>Exigindo habilitacao</span>
+              <span>Extraindo exigencias</span>
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-600">
               <span className="h-3 w-3" />
@@ -1199,33 +1208,6 @@ export function FactualAnalysisScreen({
               <span>Gerando recomendacao</span>
             </div>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Timeout: AI Lab didn't finish in time, show fallback
-  if (pollTimeout) {
-    return (
-      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
-        <div className="text-center max-w-md">
-          <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
-            <AlertTriangle className="w-5 h-5 text-amber-400" />
-          </div>
-          <h2 className="text-lg font-bold text-white mb-2">Análise demorando mais que o esperado</h2>
-          <p className="text-gray-400 text-sm mb-6">O AI LAB pode estar congestionado ou a PNCP indisponível. Você pode ver a análise preliminar enquanto isso.</p>
-          <button
-            onClick={() => { setPollTimeout(false); setIsPolling(false); }}
-            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-sm font-medium transition-colors"
-          >
-            Ver análise preliminar
-          </button>
-          <button
-            onClick={() => { setPollTimeout(false); setIsPolling(true); }}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium transition-colors ml-3"
-          >
-            Tentar novamente
-          </button>
         </div>
       </div>
     );

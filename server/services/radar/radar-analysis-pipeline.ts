@@ -1609,10 +1609,13 @@ async function triggerAiLabPncpAnalysis(input: {
 
   // Persist the AI Lab result into an analysis snapshot so the rich
   // AiLabReport component can render professionalReport.
-  if (result.result && result.result.professionalReport) {
+  // Always save when we have a result — even without professionalReport,
+  // the decision/summary/risks are useful for the fallback report.
+  if (result.result) {
     try {
       const decision = result.result.decision ?? "";
       const summary = result.result.summary ?? "";
+      const professionalReport = result.result.professionalReport ?? null;
 
       await prisma.analysisSnapshot.create({
         data: {
@@ -1642,7 +1645,7 @@ async function triggerAiLabPncpAnalysis(input: {
               provider: "deepseek",
               model: "deepseek-chat",
               generatedAt: new Date().toISOString(),
-              professionalReport: result.result.professionalReport as Prisma.InputJsonValue,
+              ...(professionalReport ? { professionalReport: professionalReport as Prisma.InputJsonValue } : {}),
               executiveSummary: summary ?? "Análise concluída.",
               finalDecision: {
                 decision,
@@ -1663,6 +1666,7 @@ async function triggerAiLabPncpAnalysis(input: {
 
       radarLogger.info("AI Lab PNCP fast path snapshot persisted.", {
         analysisId: input.analysisId,
+        hasProfessionalReport: Boolean(professionalReport),
       });
     } catch (snapshotErr) {
       radarLogger.warn("Failed to persist AI Lab PNCP snapshot.", {
