@@ -13,6 +13,7 @@ echo "🌐 2/3: Fazendo deploy do serviço Web..."
 gcloud run deploy licitacheck-web \
   --image southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest \
   --region southamerica-east1 \
+  --update-env-vars AI_PROVIDER=deepseek \
   --quiet
 
 echo ""
@@ -20,6 +21,7 @@ echo "⚙️ 3/3: Fazendo deploy do serviço Worker..."
 gcloud run deploy licitacheck-worker \
   --image southamerica-east1-docker.pkg.dev/project-d6144ab9-9c6c-4e1a-85f/licitacheck-images/licitacheck:latest \
   --region southamerica-east1 \
+  --update-env-vars AI_PROVIDER=deepseek \
   --quiet
 
 echo ""
