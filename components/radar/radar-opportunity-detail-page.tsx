@@ -34,7 +34,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { Textarea } from "@/components/ui/textarea";
 import { readRadarDetailSnapshot, writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import {
   parsePncpAnalysisPayload,
@@ -195,13 +194,6 @@ type AnalysisDocumentBundle = {
   documents: AnalysisDocumentBundleDocument[];
 };
 
-type AiLabAnswer = {
-  answer: string;
-  confidence: "low" | "medium" | "high";
-  limitations: string[];
-  sources: string[];
-};
-
 type AdvisoryEntry = {
   title: string;
   detail: string;
@@ -244,16 +236,6 @@ const detailImportSteps: Array<{
 }> = [
   { stage: "importing", label: "Enviando edital para a fila de análise" }
 ];
-
-const aiLabSuggestions = [
-  "Quais documentos preciso?",
-  "Existem exigencias restritivas?",
-  "Quais sao os principais riscos?",
-  "O valor parece compativel?",
-  "Qual o prazo de execucao?",
-  "Gere um resumo executivo",
-  "Gere uma proposta"
-] as const;
 
 const analysisPollingIntervalMs = 4_000;
 const analysisPollingTimeoutMs = 8 * 60 * 1000;
@@ -340,16 +322,12 @@ export function RadarOpportunityDetailPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, startImportTransition] = useTransition();
   const [isEnrichingPortal, startPortalEnrichmentTransition] = useTransition();
-  const [isAskingAi, startAiTransition] = useTransition();
   const [isAddingAgenda, startAgendaTransition] = useTransition();
   const [isMonitoring, startMonitoringTransition] = useTransition();
   const [item, setItem] = useState<RadarOpportunity | null>(null);
   const [businessSummary, setBusinessSummary] = useState<BusinessObjectSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
-  const [aiQuestion, setAiQuestion] = useState("");
-  const [aiAnswer, setAiAnswer] = useState<AiLabAnswer | null>(null);
-  const [aiError, setAiError] = useState<string | null>(null);
   const [importExperience, setImportExperience] = useState<{
     title: string;
     stage: DetailImportStage;
@@ -369,7 +347,7 @@ export function RadarOpportunityDetailPage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const controlNumber = useMemo(
-    () => (searchParams.get("controle") ?? "").trim(),
+    () => (searchParams?.get("controle") ?? "").trim(),
     [searchParams]
   );
 
@@ -676,7 +654,7 @@ export function RadarOpportunityDetailPage() {
 
         if (lifecycleStatus === "failed") {
           setAnalysisPollingTimedOut(false);
-          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique o relatório em alguns instantes.");
+          setAnalysisPollingError("Não foi possível concluir a análise agora. Tente novamente ou verifique a análise em alguns instantes.");
           return;
         }
 
@@ -728,55 +706,6 @@ export function RadarOpportunityDetailPage() {
     }, 1000);
     return () => clearInterval(interval);
   }, [analysisState.status, analysisPollingGeneration]);
-
-  function askAiLab(questionOverride?: string) {
-    if (!item || isAskingAi) {
-      return;
-    }
-
-    const question = (questionOverride ?? aiQuestion).trim();
-
-    if (!question) {
-      setAiError("Digite uma pergunta para o AI Lab.");
-      return;
-    }
-
-    setAiQuestion(question);
-    setAiError(null);
-    startAiTransition(async () => {
-      try {
-        const contextId = analysisState.analysisId ?? item.numeroControlePncp;
-        const response = await fetch(`/api/opportunities/${encodeURIComponent(contextId)}/ai-lab`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            question,
-            opportunityId: item.numeroControlePncp,
-            analysisId: analysisState.analysisId
-          })
-        });
-        const payload = (await response.json().catch(() => null)) as
-          | (AiLabAnswer & { error?: string })
-          | null;
-
-        if (!response.ok || !payload) {
-          setAiError(payload?.error ?? "Não foi possível consultar o AI Lab agora.");
-          return;
-        }
-
-        setAiAnswer({
-          answer: payload.answer,
-          confidence: payload.confidence,
-          limitations: payload.limitations ?? [],
-          sources: payload.sources ?? []
-        });
-      } catch {
-        setAiError("Falha de comunicação ao consultar o AI Lab.");
-      }
-    });
-  }
 
   function handleAddToAgenda() {
     if (!item || isAddingAgenda) {
@@ -1014,196 +943,170 @@ export function RadarOpportunityDetailPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Card className="overflow-hidden rounded-none border-x-0 border-y border-white/5 shadow-none">
-        <div className="border-b border-white/10 pb-4 px-6 py-4 flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Button type="button" variant="outline" size="sm" className="h-8 gap-2 rounded-xl px-3 border-white/15 bg-white/8 text-foreground hover:bg-white/14 shrink-0" onClick={handleBack}>
+        <div className="border-b border-white/10 px-5 py-3 flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-lg px-2.5 border-white/15 bg-white/8 text-foreground hover:bg-white/10 shrink-0" onClick={handleBack}>
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Voltar
               </Button>
               {controlNumber ? (
-                <span className="text-xs text-muted-foreground">ID PNCP: {controlNumber}</span>
-              ) : null}
-              {item ? (
-                <div className="flex items-center gap-2 ml-auto">
-                  {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
-                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">Pendente de analise</span>
-                  ) : analysisState.status === "PROCESSING" ? (
-                    <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-300">Analisando...</span>
-                  ) : analysisState.status === "ANALYZED" ? (
-                    <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">Edital analisado</span>
-                  ) : null}
-                </div>
+                <span className="text-[11px] text-muted-foreground">ID: {controlNumber}</span>
               ) : null}
             </div>
-          </div>
-          
-          {/* Object Title - Full Width */}
-          <CardTitle className="text-2xl leading-relaxed tracking-tight text-[#F8FAFC] break-words max-h-none whitespace-normal w-full">
-            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
-          </CardTitle>
-
-          {/* Info Grid */}
-          {item ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 pt-2">
-              <div className="flex items-start gap-2">
-                <Building2 className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-muted-foreground">Órgão</p>
-                    <p className="text-sm font-semibold text-foreground truncate">{item.agency}</p>
-                  </div>
-                </div>
-                {(item.city || item.uf) ? (
-                  <div className="flex items-start gap-2">
-                    <MapPin className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-muted-foreground">Local</p>
-                      <p className="text-sm font-semibold text-foreground truncate">{[item.city, item.uf].filter(Boolean).join(", ")}</p>
-                    </div>
-                  </div>
-                ) : null}
-                {item.estimatedValue != null ? (
-                  <div className="flex items-start gap-2">
-                    <DollarSign className="h-4 w-4 mt-0.5 shrink-0 text-emerald-400" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-muted-foreground">Valor</p>
-                      <p className="text-sm font-semibold text-emerald-400">{formatCurrency(item.estimatedValue)}</p>
-                    </div>
-                  </div>
-                ) : null}
-                {(item.closingAt || item.openingAt) ? (
-                  <div className="flex items-start gap-2">
-                    <CalendarClock className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-muted-foreground">Prazo</p>
-                      <p className="text-sm font-semibold text-foreground">{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
-                    </div>
-                  </div>
-                ) : null}
-                {item.modality ? (
-                  <div className="flex items-start gap-2">
-                    <Gavel className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-muted-foreground">Modalidade</p>
-                      <p className="text-sm font-semibold text-foreground">{item.modality}</p>
-                    </div>
-                  </div>
-                ) : null}
-                {item.editalAvailable === false ? (
-                  <div className="flex items-start gap-2">
-                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-400" />
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-amber-400">Status</p>
-                      <p className="text-sm font-semibold text-amber-400">Não localizado</p>
-                    </div>
-                  </div>
+            {item ? (
+              <div className="flex items-center gap-1.5">
+                {analysisState.status === "NOT_ANALYZED" && !isImporting ? (
+                  <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-300">Pendente</span>
+                ) : analysisState.status === "PROCESSING" ? (
+                  <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-medium text-blue-300 animate-pulse">Analisando</span>
+                ) : analysisState.status === "ANALYZED" ? (
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-300">Analisado</span>
                 ) : null}
               </div>
             ) : null}
+          </div>
+          
+          <CardTitle className="text-xl leading-snug tracking-tight text-[#F8FAFC] break-words max-h-[4.5rem] line-clamp-2 w-full">
+            {item ? (getOpportunityObjectDisplay(item).clean || getOpportunityObjectDisplay(item).summary || item.caseName) : "Detalhe da licitacao"}
+          </CardTitle>
+
+          {item ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {item.estimatedValue != null ? (
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`Valor estimado: ${formatCurrency(item.estimatedValue)}`}>
+                  <DollarSign className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-medium text-muted-foreground">Valor</p>
+                    <p className="text-sm font-semibold text-emerald-400 truncate">{formatCurrency(item.estimatedValue)}</p>
+                  </div>
+                </div>
+              ) : null}
+              {(item.closingAt || item.openingAt) ? (
+                <div className="group relative flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={item.closingAt ? `Encerramento: ${formatCompactDateTime(item.closingAt)}` : `Abertura: ${formatCompactDateTime(item.openingAt!)}`}>
+                  <CalendarClock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-medium text-muted-foreground">Prazo</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{item.closingAt ? formatCompactDateTime(item.closingAt) : formatCompactDateTime(item.openingAt!)}</p>
+                  </div>
+                </div>
+              ) : null}
+              {item.modality ? (
+                <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`Modalidade: ${item.modality}`}>
+                  <Gavel className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-medium text-muted-foreground">Modalidade</p>
+                    <p className="text-sm font-semibold text-foreground truncate">{item.modality}</p>
+                  </div>
+                </div>
+              ) : null}
+              <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.03] px-2.5 py-2" title={`${item.agency} — ${[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}`}>
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-medium text-muted-foreground truncate">{item.agency}</p>
+                  <p className="text-sm font-semibold text-foreground truncate">{[item.city, item.uf].filter(Boolean).join(", ") || "Local não informado"}</p>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
-        <CardContent className="space-y-5 p-5">
+        <CardContent className="space-y-4 p-4">
           {isLoading ? (
-            <div className="flex items-center gap-2 rounded-2xl border border-blue-400/25 bg-blue-400/10 px-4 py-3 text-sm text-blue-100">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {item ? "Atualizando dados completos do edital..." : "Carregando os dados do edital..."}
+            <div className="flex items-center gap-2 rounded-xl border border-blue-400/25 bg-blue-400/10 px-3 py-2 text-xs text-blue-100">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {item ? "Atualizando dados do edital..." : "Carregando dados..."}
             </div>
           ) : null}
 
           {error ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
               {error}
             </div>
           ) : null}
 
           {importError ? (
-            <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-xl border border-rose-400/25 bg-rose-400/10 px-3 py-2 text-xs text-rose-200">
               {importError}
             </div>
           ) : null}
 
           {item ? (
             <>
-              <ActionBar
-                item={item}
-                safePncpUrl={safePncpUrl}
-                safeProcessUrl={safeProcessUrl}
-                safePortalUrl={safePortalUrl}
-                analysisState={analysisState}
-                isImporting={isImporting}
-                isEnrichingPortal={isEnrichingPortal}
-                isAddingAgenda={isAddingAgenda}
-                isMonitoring={isMonitoring}
-                onAnalyze={() =>
-                  handleImport({
-                    reanalyze: analysisState.status === "ANALYZED"
-                  })
-                }
-                onAddAgenda={handleAddToAgenda}
-                onMonitor={handleMonitor}
-                onEnrichPortal={handlePortalEnrichment}
-                onProposal={handleProposalAction}
-              />
+              <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
+                <OpportunityDecisionPanel
+                  item={item}
+                  analysisState={analysisState}
+                  analysisStatusDetail={analysisStatusDetail}
+                  analysisPollingTimedOut={analysisPollingTimedOut}
+                  analysisPollingError={analysisPollingError}
+                  pollingElapsedSeconds={pollingElapsedSeconds}
+                  isImporting={isImporting}
+                  onAnalyze={() =>
+                    handleImport({
+                      reanalyze: analysisState.status === "ANALYZED"
+                    })
+                  }
+                  onRetryPolling={() => {
+                    setAnalysisPollingTimedOut(false);
+                    setAnalysisPollingError(null);
+                    setAnalysisPollingGeneration((g) => g + 1);
+                  }}
+                  onRetryAnalysis={() =>
+                    handleImport({ reanalyze: true })
+                  }
+                />
 
-              <OpportunityDecisionPanel
-                item={item}
-                analysisState={analysisState}
-                analysisStatusDetail={analysisStatusDetail}
-                analysisPollingTimedOut={analysisPollingTimedOut}
-                analysisPollingError={analysisPollingError}
-                pollingElapsedSeconds={pollingElapsedSeconds}
-                isImporting={isImporting}
-                onAnalyze={() =>
-                  handleImport({
-                    reanalyze: analysisState.status === "ANALYZED"
-                  })
-                }
-                onRetryPolling={() => {
-                  setAnalysisPollingTimedOut(false);
-                  setAnalysisPollingError(null);
-                  setAnalysisPollingGeneration((g) => g + 1);
-                }}
-                onRetryAnalysis={() =>
-                  handleImport({ reanalyze: true })
-                }
-              />
+                <ActionBar
+                  item={item}
+                  safePncpUrl={safePncpUrl}
+                  safeProcessUrl={safeProcessUrl}
+                  safePortalUrl={safePortalUrl}
+                  analysisState={analysisState}
+                  isImporting={isImporting}
+                  isEnrichingPortal={isEnrichingPortal}
+                  isAddingAgenda={isAddingAgenda}
+                  isMonitoring={isMonitoring}
+                  onAnalyze={() =>
+                    handleImport({
+                      reanalyze: analysisState.status === "ANALYZED"
+                    })
+                  }
+                  onAddAgenda={handleAddToAgenda}
+                  onMonitor={handleMonitor}
+                  onEnrichPortal={handlePortalEnrichment}
+                  onProposal={handleProposalAction}
+                />
+              </div>
 
-              <div className="flex flex-wrap items-center gap-2 text-xs mt-2">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-blue-50 text-blue-700 border border-blue-200">
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] mt-2">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-blue-400/30 bg-blue-400/10 text-blue-200">
                   PNCP
                 </span>
                 {item.source && item.source !== "PNCP" && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-violet-50 text-violet-700 border border-violet-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-violet-400/30 bg-violet-400/10 text-violet-200">
                     {item.source}
                   </span>
                 )}
                 {item.portalStatus === "ENRICHED" && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-emerald-400/30 bg-emerald-400/10 text-emerald-200">
                     Dados complementares
                   </span>
                 )}
                 {item.estimatedValue == null && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium bg-amber-50 text-amber-700 border border-amber-200">
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-medium border border-amber-400/30 bg-amber-400/10 text-amber-200">
                     Orcamento nao informado
                   </span>
                 )}
               </div>
 
-              <section className="grid gap-4 xl:grid-cols-[minmax(0,1.08fr)_minmax(420px,0.92fr)]">
+              <section className="grid gap-3 xl:grid-cols-2">
                 <ObjectSummaryCard item={item} analysisState={analysisState} />
-                <AiLabCard
-                  question={aiQuestion}
-                  answer={aiAnswer}
-                  error={aiError}
-                  loading={isAskingAi}
-                  onQuestionChange={setAiQuestion}
-                  onAsk={askAiLab}
-                />
               </section>
 
-              <section className="mt-4">
+              <section className="mt-3">
                 <PriceIntelligenceCard numeroControlePncp={item.numeroControlePncp} />
               </section>
 
@@ -1259,7 +1162,7 @@ export function RadarOpportunityDetailPage() {
         />
       ) : null}
       {toastMessage ? (
-        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-200 bg-white px-4 py-3 text-sm font-medium text-card-foreground shadow-xl">
+        <div className="fixed bottom-5 right-5 z-[91] max-w-sm rounded-lg border border-emerald-400/30 bg-[#111C31] px-3 py-2 text-xs font-medium text-foreground shadow-xl">
           {toastMessage}
         </div>
       ) : null}
@@ -1297,23 +1200,20 @@ function OpportunityDecisionPanel({
 
   if (isProcessing) {
     return (
-      <section className="rounded-2xl border border-blue-400/25 bg-blue-400/10 p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-100">
+      <section className="rounded-xl border border-blue-400/25 bg-blue-400/10 p-4 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-100">
           Analise em andamento
         </p>
-        <h3 className="mt-1 text-lg font-semibold text-foreground">
+        <h3 className="mt-1 text-base font-semibold text-foreground">
           {pollingElapsedSeconds < 10
-            ? "Aguardando inicio da analise..."
+            ? "Aguardando inicio..."
             : pollingElapsedSeconds < 45
-              ? "Baixando documentos do edital..."
+              ? "Baixando documentos..."
               : pollingElapsedSeconds < 120
-                ? "Lendo e processando o edital..."
-                : "Gerando analise detalhada..."}
+                ? "Lendo edital..."
+                : "Gerando analise..."}
         </h3>
-        <p className="mt-1 text-sm text-blue-200/70">
-          Voce pode voltar ao Radar — a analise continua mesmo com a pagina fechada.
-        </p>
-        <div className="mt-3">
+        <div className="mt-2">
           <Progress
             value={
               pollingElapsedSeconds < 10
@@ -1324,10 +1224,10 @@ function OpportunityDecisionPanel({
                     ? 55
                     : Math.min(92, 25 + (pollingElapsedSeconds / ((5 * 60) / 100)) * 0.75)
             }
-            className="h-2"
+            className="h-1.5"
           />
-          <p className="mt-1.5 text-xs text-blue-200/60">
-            Tempo decorrido: {Math.floor(pollingElapsedSeconds / 60)}min {pollingElapsedSeconds % 60}s
+          <p className="mt-1 text-[10px] text-blue-200/60">
+            {Math.floor(pollingElapsedSeconds / 60)}min {pollingElapsedSeconds % 60}s
           </p>
         </div>
       </section>
@@ -1336,20 +1236,20 @@ function OpportunityDecisionPanel({
 
   if (isPreliminary) {
     return (
-      <section className="rounded-2xl border border-amber-300/25 bg-amber-300/10 p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
-          Relatorio preliminar
+      <section className="rounded-xl border border-amber-300/25 bg-amber-300/10 p-4 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100">
+          Analise preliminar
         </p>
-        <h3 className="mt-1 text-lg font-semibold text-foreground">
+        <h3 className="mt-1 text-base font-semibold text-foreground">
           Analise inicial disponivel
         </h3>
-        <p className="mt-1 text-sm text-amber-200/80">
-          A analise completa do AI Lab ainda esta sendo finalizada.
+        <p className="mt-1 text-xs text-amber-200/80">
+          A analise completa ainda esta sendo finalizada.
         </p>
         {analysisStatusDetail?.reportUrl ? (
-          <div className="mt-3">
-            <Button asChild size="sm" className="gap-2 bg-amber-500 text-foreground hover:bg-amber-400">
-              <a href={analysisStatusDetail.reportUrl}>Abrir relatorio atual</a>
+          <div className="mt-2">
+            <Button asChild size="sm" className="gap-1.5 bg-amber-500 text-foreground hover:bg-amber-400 rounded-lg text-xs">
+              <a href={analysisStatusDetail.reportUrl}>Abrir análise atual</a>
             </Button>
           </div>
         ) : null}
@@ -1359,39 +1259,29 @@ function OpportunityDecisionPanel({
 
   if (isCompleted) {
     return (
-      <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <section className="rounded-xl border border-emerald-400/25 bg-emerald-400/10 p-4 flex-1">
+        <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-100">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-emerald-100">
               Edital analisado
             </p>
-            <h3 className="mt-1 text-lg font-semibold text-foreground">
+            <h3 className="mt-1 text-base font-semibold text-foreground">
               {analysisStatusDetail?.decision ?? "Analise concluida"}
             </h3>
             {analysisStatusDetail?.summary ? (
-              <p className="mt-1 text-sm leading-relaxed text-emerald-100/80 line-clamp-3">
+              <p className="mt-1 text-xs leading-relaxed text-emerald-100/80 line-clamp-2">
                 {analysisStatusDetail.summary}
               </p>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {analysisState.analysisId ? (
-              <Button asChild size="sm" className="gap-2 bg-emerald-600 text-foreground hover:bg-emerald-500">
-                <a href={`/opportunities/${analysisState.analysisId}#relatorio-completo`}>
-                  <FileText className="h-4 w-4" />
-                  Abrir relatorio
-                </a>
-              </Button>
-            ) : null}
-            {analysisStatusDetail?.reportSource === "ai_lab" && analysisStatusDetail?.pdfAvailable ? (
-              <Button asChild size="sm" variant="outline" className="gap-2">
-                <a href={analysisStatusDetail.pdfUrl ?? undefined}>
-                  <Download className="h-4 w-4" />
-                  Baixar PDF
-                </a>
-              </Button>
-            ) : null}
-          </div>
+          {analysisState.analysisId ? (
+            <Button asChild size="sm" className="gap-1.5 bg-emerald-600 text-foreground hover:bg-emerald-500 rounded-lg text-xs shrink-0">
+              <a href={`/opportunities/${analysisState.analysisId}`}>
+                <FileText className="h-3.5 w-3.5" />
+                Ver análise
+              </a>
+            </Button>
+          ) : null}
         </div>
       </section>
     );
@@ -1399,25 +1289,20 @@ function OpportunityDecisionPanel({
 
   if (isTimedOutOrError) {
     return (
-      <section className="rounded-2xl border border-amber-300/30 bg-amber-400/10 p-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-amber-100">
+      <section className="rounded-xl border border-amber-300/30 bg-amber-400/10 p-4 flex-1">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-amber-100">
           {analysisPollingTimedOut ? "Verificacao demorada" : "Erro na verificacao"}
         </p>
-        <h3 className="mt-1 text-lg font-semibold text-foreground">
+        <h3 className="mt-1 text-base font-semibold text-foreground">
           {analysisPollingTimedOut
             ? "A analise ainda nao foi concluida."
             : "Nao foi possivel verificar o status."}
         </h3>
-        <p className="mt-1 text-sm text-amber-200/80">
-          {analysisPollingTimedOut
-            ? "A analise pode estar em andamento nos servidores. Aguarde alguns minutos."
-            : (analysisPollingError ?? "Tente verificar novamente ou reenviar o edital.")}
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" className="gap-2" onClick={onRetryPolling}>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          <Button type="button" size="sm" variant="outline" className="gap-1 rounded-lg text-xs" onClick={onRetryPolling}>
             Verificar novamente
           </Button>
-          <Button type="button" size="sm" className="gap-2 bg-blue-600 text-foreground hover:bg-blue-500" onClick={onRetryAnalysis}>
+          <Button type="button" size="sm" className="gap-1 bg-blue-600 text-foreground hover:bg-blue-500 rounded-lg text-xs" onClick={onRetryAnalysis}>
             Tentar novamente
           </Button>
         </div>
@@ -1426,28 +1311,15 @@ function OpportunityDecisionPanel({
   }
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-      <h3 className="text-lg font-semibold text-foreground">
+    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 flex-1">
+      <h3 className="text-base font-semibold text-foreground">
         Posso participar?
       </h3>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         {item.editalAvailable !== false
-          ? "O edital esta disponivel. Clique em Analisar edital para obter uma decisao preliminar, riscos, documentos exigidos e proximos passos."
-          : "O edital nao foi encontrado automaticamente. Voce pode fazer upload manual do edital ao clicar em Analisar edital."}
+          ? "Clique em Analisar edital para obter decisao, riscos e documentos exigidos."
+          : "O edital nao foi encontrado. Voce pode fazer upload manual ao analisar."}
       </p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button
-          type="button"
-          size="sm"
-          className="gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-foreground hover:bg-blue-500"
-          disabled={isImporting}
-          onClick={onAnalyze}
-        >
-          {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          {isImporting ? "Enviando..." : "Analisar edital"}
-        </Button>
-        <span className="text-xs text-muted-foreground">Recomendado como primeiro passo</span>
-      </div>
     </section>
   );
 }
@@ -1485,18 +1357,29 @@ function ActionBar({
 }) {
   const [linksOpen, setLinksOpen] = useState(false);
   const externalLinks = [
-    safePncpUrl ? { label: "Abrir portal oficial", href: safePncpUrl } : null,
+    safePncpUrl ? { label: "Portal oficial", href: safePncpUrl } : null,
     safeProcessUrl ? { label: "Processo", href: safeProcessUrl } : null,
-    safePortalUrl ? { label: "Abrir no portal", href: safePortalUrl } : null,
+    safePortalUrl ? { label: "Portal da licitação", href: safePortalUrl } : null,
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-y border-white/[0.04] bg-white/[0.03] p-3 shadow-none">
-      <div className="flex flex-wrap items-center gap-1.5 w-full">
+    <div className="flex flex-col gap-2 rounded-xl border border-white/[0.06] bg-white/[0.03] p-3">
+      <Button
+        type="button"
+        size="sm"
+        className="gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-foreground hover:bg-blue-500 w-full justify-center"
+        disabled={isImporting}
+        onClick={onAnalyze}
+      >
+        {isImporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        {isImporting ? "Analisando..." : analysisState.status === "ANALYZED" ? "Reanalisar edital" : "Analisar edital"}
+      </Button>
+
+      <div className="flex flex-wrap items-center gap-1.5">
         {analysisState.analysisId ? (
-          <Button asChild type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground">
+          <Button asChild type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground">
             <a href={`/opportunities/${analysisState.analysisId}`}>
-              <PlusCircle className="h-3.5 w-3.5" />
+              <PlusCircle className="h-3 w-3" />
               Minhas Licitacoes
             </a>
           </Button>
@@ -1506,16 +1389,16 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
           disabled={isAddingAgenda}
           onClick={onAddAgenda}
         >
-          {isAddingAgenda ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarClock className="h-3.5 w-3.5" />}
+          {isAddingAgenda ? <Loader2 className="h-3 w-3 animate-spin" /> : <CalendarClock className="h-3 w-3" />}
           Agenda
         </Button>
 
-        <Button type="button" size="sm" variant="ghost" className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground" onClick={onProposal}>
-          <ClipboardList className="h-3.5 w-3.5" />
+        <Button type="button" size="sm" variant="ghost" className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground" onClick={onProposal}>
+          <ClipboardList className="h-3 w-3" />
           Proposta
         </Button>
 
@@ -1523,11 +1406,11 @@ function ActionBar({
           type="button"
           size="sm"
           variant="ghost"
-          className="h-8 gap-1.5 rounded-xl px-2.5 text-xs text-muted-foreground hover:bg-white/10 hover:text-foreground"
+          className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-foreground"
           disabled={isMonitoring}
           onClick={onMonitor}
         >
-          {isMonitoring ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Target className="h-3.5 w-3.5" />}
+          {isMonitoring ? <Loader2 className="h-3 w-3 animate-spin" /> : <Target className="h-3 w-3" />}
           Monitorar
         </Button>
 
@@ -1537,23 +1420,24 @@ function ActionBar({
               type="button"
               size="sm"
               variant="ghost"
-              className="h-8 gap-1 rounded-xl px-2 text-xs text-muted-foreground hover:bg-white/10 hover:text-muted-foreground"
+              className="h-7 gap-1 rounded-lg px-2 text-[11px] text-muted-foreground hover:bg-white/10 hover:text-muted-foreground"
               onClick={() => setLinksOpen((v) => !v)}
             >
-              <ExternalLink className="h-3.5 w-3.5" />
-              <ChevronDown className={`h-3 w-3 transition-transform ${linksOpen ? "rotate-180" : ""}`} />
+              <ExternalLink className="h-3 w-3" />
+              Links
+              <ChevronDown className={`h-2.5 w-2.5 transition-transform ${linksOpen ? "rotate-180" : ""}`} />
             </Button>
             {linksOpen ? (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setLinksOpen(false)} />
-                <div className="absolute right-0 top-full z-50 mt-1.5 min-w-[190px] overflow-hidden rounded-xl border border-white/10 bg-[#0D1B2E] py-1 shadow-2xl">
+                <div className="absolute right-0 top-full z-50 mt-1 min-w-[180px] overflow-hidden rounded-lg border border-white/10 bg-[#0D1B2E] py-1 shadow-2xl">
                   {externalLinks.map((link) => (
                     <a
                       key={link.href}
                       href={link.href}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex items-center justify-between gap-3 px-3 py-2 text-sm text-muted-foreground hover:bg-white/10"
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs text-muted-foreground hover:bg-white/10"
                       onClick={() => setLinksOpen(false)}
                     >
                       {link.label}
@@ -1580,20 +1464,20 @@ function RecommendationBanner({
   const recommendation = resolvePreliminaryRecommendation(item, analysisState);
 
   return (
-    <section className={`rounded-2xl border p-4 ${recommendation.surface}`}>
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <section className={`rounded-xl border p-3 ${recommendation.surface}`}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B6C4D8]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Recomendação preliminar
           </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${recommendation.badge}`}>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${recommendation.badge}`}>
               {recommendation.status}
             </span>
-            <span className="text-sm text-[#CBD5E1]">{recommendation.justification}</span>
+            <span className="text-xs text-muted-foreground">{recommendation.justification}</span>
           </div>
         </div>
-        <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[520px] lg:grid-cols-4">
+        <div className="grid gap-1.5 sm:grid-cols-2 lg:min-w-[420px] lg:grid-cols-4">
           <CompactSignal label="Valor estimado" value={formatCurrency(item.estimatedValue)} />
           <CompactSignal label="Prazo" value={formatDeadlineSignal(item.closingAt)} />
           <CompactSignal label="Risco" value={recommendation.risk} />
@@ -1601,7 +1485,7 @@ function RecommendationBanner({
         </div>
       </div>
       {analysisState.status !== "NOT_ANALYZED" ? (
-        <div className="mt-3">
+        <div className="mt-2">
           <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
             {formatAnalysisBadge(analysisState.status, item)}
           </SourceMetaBadge>
@@ -1620,7 +1504,6 @@ function ObjectSummaryCard({
 }) {
   const officialObject = getOpportunityObjectDisplay(item);
 
-  // Generate business summary
   const businessSummary = generateBusinessObjectSummary({
     objectRaw: item.objectRaw,
     objectClean: item.objectClean,
@@ -1640,202 +1523,51 @@ function ObjectSummaryCard({
     categoryHint: item.objectCategory
   });
 
+  const hasAttentionPoints = businessSummary.attentionPoints.length > 0;
+
   return (
-    <section className="rounded-2xl border border-border bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
-            Objeto e resumo
-          </p>
-          <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
-            Objeto e resumo inteligente
-          </h3>
-        </div>
+    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          Resumo do objeto
+        </p>
         <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
-          {analysisState.status === "ANALYZED" ? "Edital analisado" : "Análise pendente"}
+          {analysisState.status === "ANALYZED" ? "Analisado" : "Pendente"}
         </SourceMetaBadge>
       </div>
 
-      {/* Source attribution */}
-      <div className="mt-4 rounded-xl border border-[#2B3A55] bg-[#0B1220] px-3 py-2">
-        <p className="text-xs text-[#94A3B8]">
-          Fonte: {businessSummary.source === "PNCP" ? "PNCP" : businessSummary.source === "EDITAL" ? "Edital" : "Inferido"}
-        </p>
-      </div>
+      <p className="mt-2 text-sm leading-6 text-[#CBD5E1]">
+        {businessSummary.summary}
+      </p>
 
-      <div className="mt-4 rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-            Objeto oficial
-          </p>
-          <button
-            type="button"
-            className="rounded-full border border-[#2B3A55] px-3 py-1 text-xs font-semibold text-[#CBD5E1] transition hover:border-blue-300/40 hover:text-blue-100"
-            onClick={() => {
-              void navigator.clipboard?.writeText(officialObject.clean || officialObject.raw);
-            }}
-          >
-            Copiar objeto oficial
-          </button>
-        </div>
-        <p className="mt-2 max-h-[156px] overflow-y-auto pr-2 text-sm leading-7 text-[#DCE7F5]">
-          {officialObject.clean || "Objeto não informado no retorno público."}
-        </p>
-        {officialObject.removedPrefix ? (
-          <p className="mt-2 text-xs text-[#94A3B8]">
-            Prefixo removido da exibição: {officialObject.removedPrefix}
-          </p>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {businessSummary.category ? (
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            {businessSummary.category}
+          </span>
+        ) : null}
+        {businessSummary.subtype ? (
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            {businessSummary.subtype}
+          </span>
+        ) : null}
+        {item.modality ? (
+          <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+            {item.modality}
+          </span>
         ) : null}
       </div>
 
-      <div className="mt-4 rounded-2xl border border-blue-400/20 bg-blue-400/[0.06] p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200">
-          Objeto resumido
-        </p>
-        <p className="mt-2 text-sm leading-7 text-blue-50">{businessSummary.summary}</p>
-      </div>
-
-      <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_220px]">
-        <div className="grid gap-3">
-          <ObjectAttribute label="Categoria" value={businessSummary.category || "Não categorizado"} />
-          <ObjectAttribute label="Subtipo" value={businessSummary.subtype || "Não especificado"} />
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-          Palavras-chave principais
-        </p>
-        <div className="mt-2 flex flex-wrap gap-2">
-          {businessSummary.keywords.map((keyword: string) => (
-            <span key={keyword} className="rounded-full border border-[#2B3A55] bg-[#0B1220] px-3 py-1 text-xs text-[#CBD5E1]">
-              {keyword}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
-          Pontos de atenção
-        </p>
-        <ul className="mt-2 grid gap-2 md:grid-cols-2">
-          {businessSummary.attentionPoints.map((point: string) => (
-            <li key={point} className="flex gap-2 rounded-xl border border-[#2B3A55] bg-[#0B1220] px-3 py-2 text-sm leading-6 text-[#CBD5E1]">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+      {hasAttentionPoints ? (
+        <div className="mt-3 space-y-1.5">
+          {businessSummary.attentionPoints.slice(0, 3).map((point: string) => (
+            <div key={point} className="flex items-start gap-1.5 text-xs text-amber-200/80">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
               <span>{point}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
-  );
-}
-
-function AiLabCard({
-  question,
-  answer,
-  error,
-  loading,
-  onQuestionChange,
-  onAsk
-}: {
-  question: string;
-  answer: AiLabAnswer | null;
-  error: string | null;
-  loading: boolean;
-  onQuestionChange: (value: string) => void;
-  onAsk: (questionOverride?: string) => void;
-}) {
-  return (
-    <section className="rounded-2xl border border-border bg-[#111C31] p-5 shadow-[0_24px_80px_-70px_rgba(0,0,0,0.95)]">
-      <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-blue-400/25 bg-blue-400/10 text-blue-200">
-          <Bot className="h-5 w-5" />
-        </span>
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
-            AI Lab da Licitação
-          </p>
-          <h3 className="mt-1 text-xl font-semibold text-[#F8FAFC]">
-            Pergunte sobre esta oportunidade
-          </h3>
-          <p className="mt-1 text-sm leading-6 text-[#94A3B8]">
-            Pergunte qualquer coisa sobre esta oportunidade, edital, riscos, documentos ou proposta.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 flex flex-wrap gap-2">
-        {aiLabSuggestions.map((suggestion) => (
-          <button
-            key={suggestion}
-            type="button"
-            className="rounded-full border border-[#2B3A55] bg-[#0B1220] px-3 py-1.5 text-xs font-medium text-[#CBD5E1] transition hover:border-blue-300/40 hover:text-blue-100"
-            disabled={loading}
-            onClick={() => onAsk(suggestion)}
-          >
-            {suggestion}
-          </button>
-        ))}
-      </div>
-
-      <div className="mt-4 space-y-3">
-        <Textarea
-          value={question}
-          onChange={(event) => onQuestionChange(event.target.value)}
-          placeholder="Ex: Posso participar dessa licitação?"
-          className="min-h-[104px] border-[#2B3A55] bg-[#0B1220]"
-        />
-        <Button
-          type="button"
-          className="w-full gap-2 bg-blue-600 text-foreground hover:bg-blue-500"
-          disabled={loading}
-          onClick={() => onAsk()}
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-          {loading ? "Consultando AI Lab..." : "Perguntar"}
-        </Button>
-      </div>
-
-      <div className="mt-4 min-h-[180px] rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
-        {loading ? (
-          <PanelMessage
-            icon={<Loader2 className="h-5 w-5 animate-spin text-blue-200" />}
-            title="AI Lab analisando"
-            text="Organizando PNCP, itens, prazos e análise disponível para responder com contexto."
-          />
-        ) : error ? (
-          <PanelMessage
-            icon={<AlertTriangle className="h-5 w-5 text-amber-200" />}
-            title="Não foi possível responder agora"
-            text={error}
-          />
-        ) : answer ? (
-          <div className="space-y-3">
-            <SimpleMarkdown text={answer.answer} />
-            <div className="flex flex-wrap gap-2">
-              <SourceMetaBadge tone={answer.confidence === "high" ? "success" : answer.confidence === "medium" ? "warning" : "neutral"}>
-                Confiança {formatConfidence(answer.confidence)}
-              </SourceMetaBadge>
-              {answer.sources.map((source) => (
-                <SourceMetaBadge key={source}>{source}</SourceMetaBadge>
-              ))}
             </div>
-            {answer.limitations.length > 0 ? (
-              <div className="rounded-xl border border-amber-300/25 bg-amber-300/10 px-3 py-2 text-xs leading-5 text-amber-100">
-                {answer.limitations.join(" ")}
-              </div>
-            ) : null}
-          </div>
-        ) : (
-          <PanelMessage
-            icon={<MessageSquareText className="h-5 w-5 text-blue-200" />}
-            title="Faça sua primeira pergunta"
-            text="O AI Lab pode comparar dados do PNCP, análise do edital, riscos, documentos e proposta quando essas fontes estiverem disponíveis."
-          />
-        )}
-      </div>
+          ))}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -1848,13 +1580,13 @@ function PrimaryInformation({
   analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
 }) {
   return (
-    <section className="space-y-3">
+    <section className="space-y-2">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-200">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
             Informações principais
           </p>
-          <h3 className="text-lg font-semibold text-[#F8FAFC]">
+          <h3 className="text-sm font-semibold text-foreground">
             Dados operacionais da licitação
           </h3>
         </div>
@@ -1862,7 +1594,7 @@ function PrimaryInformation({
           {formatAnalysisBadge(analysisState.status, item)}
         </SourceMetaBadge>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <MiniMeta icon={CalendarClock} label="Abertura" value={formatCompactDate(item.openingAt)} />
         <MiniMeta icon={CalendarClock} label="Encerramento" value={formatCompactDate(item.closingAt)} />
         <MiniMeta icon={CalendarClock} label="Publicação" value={formatCompactDate(item.publishedAt)} />
@@ -1906,21 +1638,20 @@ function DetailTabs({
   const displayItems = selectDisplayItems(item);
   const risks = buildRiskItems(item, analysisState);
   const habilitationItems = buildHabilitationItems(item, analysisState);
+  const allRiskAndHabilitation = [...habilitationItems, ...risks];
 
   return (
-    <section className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm dark:border-border dark:bg-[#111C31]">
-      <Tabs defaultValue="overview" className="space-y-4">
+    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+      <Tabs defaultValue="overview" className="space-y-3">
         <TabsList className="h-auto flex-wrap justify-start gap-1 p-1">
-          <TabsTrigger value="overview">Visão geral</TabsTrigger>
-          <TabsTrigger value="items">Itens e valores</TabsTrigger>
-          <TabsTrigger value="qualification">Habilitação</TabsTrigger>
-          <TabsTrigger value="risks">Riscos</TabsTrigger>
-          <TabsTrigger value="files">Arquivos</TabsTrigger>
-          <TabsTrigger value="proposal">Proposta</TabsTrigger>
+          <TabsTrigger value="overview">Resumo</TabsTrigger>
+          <TabsTrigger value="items">Itens</TabsTrigger>
+          <TabsTrigger value="risks">Riscos e Habilitação</TabsTrigger>
+          <TabsTrigger value="files">Documentos</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-3">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
             <OverviewField label="Órgão" value={item.agency} />
             <OverviewField label="Local" value={formatLocation(item.city, item.uf)} />
             <OverviewField label="Modalidade" value={item.modality ?? item.publicBiddingModality ?? "Não informada"} />
@@ -1931,18 +1662,18 @@ function DetailTabs({
             <OverviewField label="Controle PNCP" value={item.numeroControlePncp} />
             <OverviewField label="Fonte" value={formatOpportunitySource(item.source)} />
           </div>
-          <div className="rounded-2xl border border-border/80 bg-muted/45 p-4 dark:border-border dark:bg-[#0B1220]">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#94A3B8]">
+          <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
               Objeto
             </p>
-            <p className="mt-2 text-sm leading-7 text-muted-foreground dark:text-[#CBD5E1]">
+            <p className="mt-1.5 text-sm leading-6 text-[#CBD5E1]">
               {getOpportunityObjectDisplay(item).clean || "Objeto não informado no retorno público."}
             </p>
           </div>
           {item.warnings.length > 0 ? (
-            <div className="rounded-2xl border border-amber-300/45 bg-amber-50 p-4 text-amber-900 dark:border-amber-300/25 dark:bg-amber-300/10 dark:text-amber-100">
-              <p className="text-sm font-semibold">Observações relevantes</p>
-              <ul className="mt-2 space-y-2 text-sm leading-6 text-amber-800 dark:text-amber-100/85">
+            <div className="rounded-xl border border-amber-300/30 bg-amber-300/10 p-3 text-amber-100">
+              <p className="text-xs font-semibold">Observações relevantes</p>
+              <ul className="mt-1.5 space-y-1 text-xs leading-5 text-amber-100/80">
                 {item.warnings.map((warning) => (
                   <li key={warning}>• {warning}</li>
                 ))}
@@ -1959,43 +1690,22 @@ function DetailTabs({
           <ItemsTable items={displayItems} numeroControlePncp={item.numeroControlePncp} />
         </TabsContent>
 
-        <TabsContent value="qualification" className="space-y-3">
-          <SectionHeader
-            title="Exigências de habilitação"
-            description="Leitura consultiva das exigências que precisam ser validadas antes da proposta."
-          />
-          {analysisState.status !== "ANALYZED" ? (
-            <EmptyAnalysisPrompt
-              title="Analise o edital para extrair as exigências de habilitação."
-              actionLabel={isImporting ? "Analisando edital..." : "Analisar edital"}
-              loading={isImporting}
-              onAction={onAnalyze}
-            />
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              {habilitationItems.map((entry) => (
-                <RiskOrRequirementCard key={entry.title} {...entry} />
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
         <TabsContent value="risks" className="space-y-3">
           <SectionHeader
-            title="Riscos identificados"
-            description="Pontos para validar antes de reservar equipe, preço ou documentação."
+            title="Riscos e habilitação"
+            description="Exigências documentais, riscos e pontos de atenção para decisão."
           />
-          {analysisState.status !== "ANALYZED" && risks.length === 0 ? (
+          {analysisState.status !== "ANALYZED" && allRiskAndHabilitation.length === 0 ? (
             <EmptyAnalysisPrompt
-              title="Os riscos serão identificados após a análise do edital."
-              actionLabel={isImporting ? "Analisando edital..." : "Analisar edital"}
+              title="Analise o edital para identificar riscos e exigências."
+              actionLabel={isImporting ? "Analisando..." : "Analisar edital"}
               loading={isImporting}
               onAction={onAnalyze}
             />
           ) : (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {risks.map((risk) => (
-                <RiskOrRequirementCard key={risk.title} {...risk} />
+            <div className="grid gap-2 md:grid-cols-2">
+              {allRiskAndHabilitation.map((entry) => (
+                <RiskOrRequirementCard key={entry.title} {...entry} />
               ))}
             </div>
           )}
@@ -2003,8 +1713,8 @@ function DetailTabs({
 
         <TabsContent value="files" className="space-y-3">
           <SectionHeader
-            title="Arquivos"
-            description="Editais, anexos e páginas oficiais usados para análise da licitação."
+            title="Documentos"
+            description="Editais, anexos e páginas oficiais usados para análise."
           />
           <FilesPanel
             item={item}
@@ -2017,19 +1727,6 @@ function DetailTabs({
             onAnalyzeDocument={onAnalyzeDocument}
           />
         </TabsContent>
-
-        <TabsContent value="proposal" className="space-y-3">
-          <SectionHeader
-            title="Proposta"
-            description="Base de dados que será usada para gerar a proposta a partir do PNCP e do banco."
-          />
-          <ProposalPanel
-            item={item}
-            items={displayItems}
-            analysisState={analysisState}
-            onProposal={onProposal}
-          />
-        </TabsContent>
       </Tabs>
     </section>
   );
@@ -2040,49 +1737,52 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-border/80 bg-muted/45 px-3 py-6 text-center text-sm text-muted-foreground dark:border-border dark:bg-[#0B1220] dark:text-[#94A3B8]">
-        Nenhum item estruturado foi retornado pelo PNCP para este processo.
+      <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-8 text-center">
+        <FileText className="mx-auto h-5 w-5 text-muted-foreground" />
+        <p className="mt-2 text-xs font-semibold text-foreground">Nenhum item estruturado</p>
+        <p className="mt-0.5 text-[10px] text-muted-foreground">
+          O PNCP não retornou itens para este processo.
+        </p>
       </div>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-2xl border border-border/80 dark:border-border">
-      <table className="min-w-[1100px] text-left text-sm">
-        <thead className="bg-muted/55 text-xs uppercase tracking-[0.08em] text-muted-foreground dark:bg-[#0B1220] dark:text-[#94A3B8]">
+    <div className="overflow-x-auto rounded-lg border border-white/10">
+      <table className="min-w-[1000px] text-left text-xs">
+        <thead className="bg-white/[0.03] text-[10px] uppercase tracking-[0.06em] text-muted-foreground">
           <tr>
-            <th className="px-3 py-3">Item</th>
-            <th className="px-3 py-3">Descrição</th>
-            <th className="px-3 py-3">Qtd</th>
-            <th className="px-3 py-3">Unidade</th>
-            <th className="px-3 py-3">Valor unit.</th>
-            <th className="px-3 py-3">Valor total</th>
-            <th className="px-3 py-3">CATMAT</th>
-            <th className="px-3 py-3">Fonte</th>
-            <th className="px-3 py-3">Qualidade</th>
+            <th className="px-2.5 py-2">Item</th>
+            <th className="px-2.5 py-2">Descrição</th>
+            <th className="px-2.5 py-2">Qtd</th>
+            <th className="px-2.5 py-2">Unidade</th>
+            <th className="px-2.5 py-2">Valor unit.</th>
+            <th className="px-2.5 py-2">Valor total</th>
+            <th className="px-2.5 py-2">CATMAT</th>
+            <th className="px-2.5 py-2">Qualidade</th>
           </tr>
         </thead>
         <tbody>
           {items.map((entry, index) => (
-            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-border/80 align-top dark:border-border">
-              <td className="px-3 py-3 font-medium text-foreground dark:text-[#E2E8F0]">
+            <tr key={`${entry.itemNumber ?? "na"}-${index}`} className="border-t border-white/10 align-top">
+              <td className="px-2.5 py-2 font-medium text-foreground">
                 {entry.itemNumber != null ? String(entry.itemNumber) : "-"}
               </td>
-              <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">
-                <p className="line-clamp-2 max-w-[360px]">
+              <td className="px-2.5 py-2 text-foreground">
+                <p className="line-clamp-2 max-w-[320px]">
                   {stripHtmlToText(entry.description) || "-"}
                 </p>
                 {entry.additionalInfo ? (
-                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground dark:text-[#94A3B8]">
+                  <p className="mt-0.5 line-clamp-2 text-[10px] text-muted-foreground">
                     {stripHtmlToText(entry.additionalInfo)}
                   </p>
                 ) : null}
               </td>
-              <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{formatDecimal(entry.quantity)}</td>
-              <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{entry.unit ?? "-"}</td>
-              <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{formatCurrency(entry.estimatedUnitValue)}</td>
-              <td className="px-3 py-3 text-foreground dark:text-[#CBD5E1]">{formatCurrency(entry.estimatedTotalValue)}</td>
-              <td className="px-3 py-3">
+              <td className="px-2.5 py-2 text-foreground">{formatDecimal(entry.quantity)}</td>
+              <td className="px-2.5 py-2 text-foreground">{entry.unit ?? "-"}</td>
+              <td className="px-2.5 py-2 text-foreground">{formatCurrency(entry.estimatedUnitValue)}</td>
+              <td className="px-2.5 py-2 text-foreground">{formatCurrency(entry.estimatedTotalValue)}</td>
+              <td className="px-2.5 py-2">
                 {entry.id ? (
                   <ItemCatmatSelector
                     itemId={entry.id}
@@ -2095,23 +1795,18 @@ function ItemsTable({ items, numeroControlePncp }: { items: RadarOpportunityItem
                     onRecalculate={() => setRefreshKey(k => k + 1)}
                   />
                 ) : (
-                  <span className="rounded-full border border-border bg-muted/55 px-2 py-1 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0B1220] dark:text-[#94A3B8]">
+                  <span className="rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     {entry.catmatCode ? `CATMAT ${entry.catmatCode}` : entry.catserCode ? `CATSER ${entry.catserCode}` : "Sem código"}
                   </span>
                 )}
               </td>
-              <td className="px-3 py-3">
-                <span className="rounded-full border border-border bg-muted/55 px-2 py-1 text-xs text-muted-foreground dark:border-[#2B3A55] dark:bg-[#0B1220] dark:text-[#CBD5E1]">
-                  PNCP
-                </span>
-              </td>
-              <td className="px-3 py-3">
-                <span className={`rounded-full px-2 py-1 text-xs font-medium ${
+              <td className="px-2.5 py-2">
+                <span className={`rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${
                   entry.itemDataQuality === "HIGH"
-                    ? "border border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:border-green-400/30 dark:bg-green-400/20 dark:text-green-100"
+                    ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100"
                     : entry.itemDataQuality === "MEDIUM"
-                    ? "border border-amber-300/60 bg-amber-50 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/20 dark:text-amber-100"
-                    : "border border-red-300/60 bg-red-50 text-red-700 dark:border-red-400/30 dark:bg-red-400/20 dark:text-red-100"
+                    ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
+                    : "border-rose-300/40 bg-rose-300/10 text-rose-100"
                 }`}>
                   {entry.itemDataQuality === "HIGH" ? "Alta" : entry.itemDataQuality === "MEDIUM" ? "Média" : "Baixa"}
                 </span>
@@ -2143,89 +1838,88 @@ function FilesPanel({
   isImporting: boolean;
   onAnalyzeDocument: (document: RadarOpportunityDocument) => void;
 }) {
+  const [showAllDocs, setShowAllDocs] = useState(false);
+  const visibleDocs = showAllDocs ? item.documents : item.documents.slice(0, 3);
+  const hasMoreDocs = item.documents.length > 3;
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {item.documents.length > 1 ? (
-        <div className="rounded-xl border border-amber-300/45 bg-amber-50 px-3 py-3 text-sm text-amber-900 dark:border-amber-300/25 dark:bg-amber-300/10 dark:text-amber-100">
-          Esta contratação possui vários documentos. A análise completa usará edital, TR, ETP e anexos disponíveis.
+        <div className="rounded-lg border border-amber-300/30 bg-amber-300/10 px-3 py-2 text-xs text-amber-100">
+          {item.documents.length} documentos disponiveis. A análise completa usará edital, TR, ETP e anexos.
         </div>
       ) : null}
       {analysisDocumentBundle?.warnings.length ? (
-        <div className="rounded-xl border border-border/80 bg-muted/45 px-3 py-3 text-sm text-foreground dark:border-border dark:bg-[#0B1220] dark:text-[#CBD5E1]">
+        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-foreground">
           {analysisDocumentBundle.warnings[0]}
         </div>
       ) : null}
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-1.5">
         {safePncpUrl ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={safePncpUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+            <a href={safePncpUrl} target="_blank" rel="noreferrer">
               Portal oficial
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3 w-3" />
             </a>
           </Button>
         ) : null}
         {safeProcessUrl ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={safeProcessUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+            <a href={safeProcessUrl} target="_blank" rel="noreferrer">
               Processo
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3 w-3" />
             </a>
           </Button>
         ) : null}
         {safePortalUrl ? (
-          <Button asChild variant="outline" size="sm">
-            <a href={safePortalUrl} target="_blank" rel="noreferrer" className="gap-1.5">
+          <Button asChild variant="outline" size="sm" className="h-7 gap-1 rounded-lg text-[11px]">
+            <a href={safePortalUrl} target="_blank" rel="noreferrer">
               Abrir no portal
-              <ExternalLink className="h-3.5 w-3.5" />
+              <ExternalLink className="h-3 w-3" />
             </a>
           </Button>
         ) : null}
       </div>
 
       {item.documents.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2">
-          {item.documents.map((document) => {
-            const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
+        <>
+          <div className="grid gap-2 md:grid-cols-2">
+            {visibleDocs.map((document) => {
+              const bundleDocument = findBundleDocument(analysisDocumentBundle, document);
 
-            return (
-            <div key={document.url} className="rounded-xl border border-border/80 bg-card p-4 shadow-sm dark:border-border dark:bg-[#0B1220]">
-              <div className="flex items-start gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-blue-200">
-                  <FileArchive className="h-4 w-4" />
+              return (
+            <div key={document.url} className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+              <div className="flex items-start gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-blue-400/20 bg-blue-400/10 text-blue-200">
+                  <FileArchive className="h-3.5 w-3.5" />
                 </span>
                 <div className="min-w-0">
-                  <p className="line-clamp-1 text-sm font-semibold text-foreground dark:text-[#E2E8F0]">{document.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground dark:text-[#94A3B8]">{document.type ?? "Documento oficial"} • PNCP</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <SourceMetaBadge tone="success">Download disponível</SourceMetaBadge>
+                  <p className="line-clamp-1 text-xs font-semibold text-foreground">{document.title}</p>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">{document.type ?? "Documento oficial"} • PNCP</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
                     {bundleDocument?.usedInAnalysis ? (
-                      <SourceMetaBadge tone="success">Incluído na análise</SourceMetaBadge>
+                      <SourceMetaBadge tone="success">Analisado</SourceMetaBadge>
                     ) : null}
                     {bundleDocument?.readStatus === "LIDO" ? (
-                      <SourceMetaBadge tone="success">Lido pela IA</SourceMetaBadge>
+                      <SourceMetaBadge tone="success">Lido</SourceMetaBadge>
                     ) : bundleDocument?.readStatus === "ERRO" ? (
-                      <SourceMetaBadge tone="danger">Erro de leitura</SourceMetaBadge>
-                    ) : bundleDocument?.readStatus === "IGNORADO" ? (
-                      <SourceMetaBadge tone="neutral">Ignorado por duplicidade</SourceMetaBadge>
+                      <SourceMetaBadge tone="danger">Erro</SourceMetaBadge>
                     ) : (
                       <SourceMetaBadge tone={analysisState.status === "ANALYZED" ? "success" : "warning"}>
-                        {analysisState.status === "ANALYZED" ? "Lido pela IA" : "Leitura pendente"}
+                        {analysisState.status === "ANALYZED" ? "Lido" : "Pendente"}
                       </SourceMetaBadge>
                     )}
-                    {bundleDocument?.extractedFromZip ? (
-                      <SourceMetaBadge tone="neutral">Extraído de ZIP</SourceMetaBadge>
-                    ) : null}
                   </div>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-1">
                 <a
                   href={document.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-muted dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0] dark:hover:bg-[#17233A]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08]"
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye className="h-3 w-3" />
                   Abrir
                 </a>
                 <a
@@ -2233,28 +1927,41 @@ function FilesPanel({
                   target="_blank"
                   rel="noreferrer"
                   download
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-muted dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0] dark:hover:bg-[#17233A]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08]"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  <Download className="h-3 w-3" />
                   Baixar
                 </a>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border/80 bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm hover:bg-muted disabled:opacity-55 dark:border-[#2B3A55] dark:bg-[#111C31] dark:text-[#E2E8F0] dark:hover:bg-[#17233A]"
+                  className="inline-flex items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-foreground hover:bg-white/[0.08] disabled:opacity-55"
                   disabled={isImporting}
                   onClick={() => onAnalyzeDocument(document)}
                 >
-                  {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Processar anexos
+                  {isImporting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                  Processar
                 </button>
               </div>
             </div>
             );
           })}
-        </div>
+          </div>
+          {hasMoreDocs ? (
+            <button
+              type="button"
+              onClick={() => setShowAllDocs(!showAllDocs)}
+              className="w-full text-center text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-white/[0.04] transition-colors"
+            >
+              {showAllDocs ? "Mostrar menos" : `Mostrar mais ${item.documents.length - 3} documentos`}
+            </button>
+          ) : null}
+        </>
       ) : (
-        <div className="rounded-xl border border-border/80 bg-muted/45 px-3 py-6 text-center text-sm text-muted-foreground dark:border-border dark:bg-[#0B1220] dark:text-[#94A3B8]">
-          Nenhum link público de arquivo foi retornado pelo PNCP para este edital.
+        <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-6 text-center">
+          <FileArchive className="mx-auto h-4 w-4 text-muted-foreground" />
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            Nenhum arquivo público retornado pelo PNCP.
+          </p>
         </div>
       )}
     </div>
@@ -2273,42 +1980,39 @@ function ProposalPanel({
   onProposal: () => void;
 }) {
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-      <div className="rounded-2xl border border-border/80 bg-muted/45 p-4 dark:border-border dark:bg-[#0B1220]">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
+    <div className="grid gap-3 xl:grid-cols-[1fr_260px]">
+      <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
           Dados que serão usados
         </p>
-        <div className="mt-3 grid gap-2 text-sm text-muted-foreground md:grid-cols-2 dark:text-[#CBD5E1]">
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Licitação:</span> {formatRadarEditalTitle(item)}</p>
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Órgão:</span> {item.agency}</p>
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
-          <p className="md:col-span-2"><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Objeto:</span> {getOpportunityObjectDisplay(item).clean || "Objeto não informado."}</p>
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Itens:</span> {formatInteger(items.length)}</p>
-          <p><span className="font-semibold text-foreground dark:text-[#F8FAFC]">Base:</span> PNCP e dados salvos no LicitaCheck</p>
+        <div className="mt-2 grid gap-1.5 text-xs text-muted-foreground md:grid-cols-2">
+          <p><span className="font-semibold text-foreground">Licitação:</span> {formatRadarEditalTitle(item)}</p>
+          <p><span className="font-semibold text-foreground">Modalidade:</span> {item.modality ?? item.publicBiddingModality ?? "Não informada"}</p>
+          <p><span className="font-semibold text-foreground">Órgão:</span> {item.agency}</p>
+          <p><span className="font-semibold text-foreground">Valor:</span> {formatCurrency(item.estimatedValue)}</p>
+          <p className="md:col-span-2"><span className="font-semibold text-foreground">Objeto:</span> {getOpportunityObjectDisplay(item).clean || "Objeto não informado."}</p>
+          <p><span className="font-semibold text-foreground">Itens:</span> {formatInteger(items.length)}</p>
+          <p><span className="font-semibold text-foreground">Base:</span> PNCP e dados salvos</p>
         </div>
       </div>
-      <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 dark:border-blue-400/20 dark:bg-blue-400/[0.06]">
-        <p className="text-sm font-semibold text-primary dark:text-blue-100">Geração de proposta</p>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-blue-100/80">
-          A proposta usa preferencialmente número, órgão, modalidade, objeto, itens e valores do PNCP.
+      <div className="rounded-xl border border-blue-400/20 bg-blue-400/[0.06] p-3">
+        <p className="text-xs font-semibold text-blue-100">Geração de proposta</p>
+        <p className="mt-1 text-[11px] leading-5 text-blue-100/70">
+          A proposta usa número, órgão, modalidade, objeto, itens e valores do PNCP.
         </p>
         {analysisState.analysisId ? (
-          <div className="mt-4 grid gap-2">
-            <Button type="button" className="gap-2" onClick={onProposal}>
-              <ClipboardList className="h-4 w-4" />
+          <div className="mt-3 grid gap-1.5">
+            <Button type="button" size="sm" className="gap-1.5 rounded-lg text-xs" onClick={onProposal}>
+              <ClipboardList className="h-3.5 w-3.5" />
               Gerar proposta
             </Button>
-            <Button type="button" variant="outline" className="gap-2" onClick={onProposal}>
-              Pré-visualizar proposta
-            </Button>
-            <Button type="button" variant="outline" className="gap-2" onClick={onProposal}>
-              Exportar PDF
+            <Button type="button" size="sm" variant="outline" className="gap-1.5 rounded-lg text-xs" onClick={onProposal}>
+              Pré-visualizar
             </Button>
           </div>
         ) : (
           <EmptyAnalysisPrompt
-            title="Envie esta licitação para análise antes de gerar a proposta."
+            title="Envie para análise antes de gerar proposta."
             actionLabel="Analisar edital"
             loading={false}
             onAction={onProposal}
@@ -2321,22 +2025,22 @@ function ProposalPanel({
 
 function CompactSignal({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+      <p className="text-[9px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 line-clamp-1 text-sm font-semibold text-[#F8FAFC]">{value}</p>
+      <p className="mt-0.5 line-clamp-1 text-xs font-semibold text-foreground">{value}</p>
     </div>
   );
 }
 
 function ObjectAttribute({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[#2B3A55] bg-[#0B1220] p-4">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#94A3B8]">
+    <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-2 text-sm font-semibold leading-6 text-[#F8FAFC]">{value}</p>
+      <p className="mt-1 text-xs font-semibold leading-5 text-foreground">{value}</p>
     </div>
   );
 }
@@ -2351,10 +2055,10 @@ function PanelMessage({
   text: string;
 }) {
   return (
-    <div className="flex min-h-[148px] flex-col items-center justify-center gap-2 text-center">
+    <div className="flex min-h-[120px] flex-col items-center justify-center gap-1.5 text-center">
       {icon}
-      <p className="text-sm font-semibold text-[#E2E8F0]">{title}</p>
-      <p className="max-w-md text-sm leading-6 text-[#94A3B8]">{text}</p>
+      <p className="text-xs font-semibold text-foreground">{title}</p>
+      <p className="max-w-md text-[11px] leading-5 text-muted-foreground">{text}</p>
     </div>
   );
 }
@@ -2363,11 +2067,11 @@ function SimpleMarkdown({ text }: { text: string }) {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 
   return (
-    <div className="space-y-2 text-sm leading-6 text-[#CBD5E1]">
+    <div className="space-y-1.5 text-xs leading-5 text-muted-foreground">
       {lines.map((line, index) => {
         if (line.startsWith("### ")) {
           return (
-            <p key={`${line}-${index}`} className="pt-1 text-sm font-semibold text-[#F8FAFC]">
+            <p key={`${line}-${index}`} className="pt-1 text-xs font-semibold text-foreground">
               {line.replace(/^###\s+/, "")}
             </p>
           );
@@ -2375,8 +2079,8 @@ function SimpleMarkdown({ text }: { text: string }) {
 
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
-            <p key={`${line}-${index}`} className="pl-3 text-[#CBD5E1]">
-              <span className="mr-2 text-blue-200">•</span>
+            <p key={`${line}-${index}`} className="pl-2.5 text-muted-foreground">
+              <span className="mr-1.5 text-blue-200">•</span>
               {line.replace(/^[-*]\s+/, "")}
             </p>
           );
@@ -2390,11 +2094,11 @@ function SimpleMarkdown({ text }: { text: string }) {
 
 function OverviewField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border/80 bg-muted/45 px-3 py-3 dark:border-border dark:bg-[#0B1220]">
-      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground dark:text-[#94A3B8]">
+    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-foreground dark:text-[#E2E8F0]">{value}</p>
+      <p className="mt-1 line-clamp-2 break-words text-sm font-medium text-foreground">{value}</p>
     </div>
   );
 }
@@ -2402,8 +2106,8 @@ function OverviewField({ label, value }: { label: string; value: string }) {
 function SectionHeader({ title, description }: { title: string; description: string }) {
   return (
     <div>
-      <p className="text-base font-semibold text-foreground dark:text-[#F8FAFC]">{title}</p>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground dark:text-[#94A3B8]">{description}</p>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{description}</p>
     </div>
   );
 }
@@ -2420,17 +2124,17 @@ function EmptyAnalysisPrompt({
   onAction: () => void;
 }) {
   return (
-    <div className="rounded-2xl border border-border/80 bg-muted/45 p-5 text-center dark:border-border dark:bg-[#0B1220]">
-      <Sparkles className="mx-auto h-5 w-5 text-primary dark:text-blue-200" />
-      <p className="mt-2 text-sm font-semibold text-foreground dark:text-[#E2E8F0]">{title}</p>
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-center">
+      <Sparkles className="mx-auto h-4 w-4 text-blue-300" />
+      <p className="mt-1.5 text-xs font-semibold text-foreground">{title}</p>
       <Button
         type="button"
         size="sm"
-        className="mt-4 gap-2 bg-blue-600 text-foreground hover:bg-blue-500"
+        className="mt-3 gap-1.5 bg-blue-600 text-foreground hover:bg-blue-500 rounded-lg text-xs"
         disabled={loading}
         onClick={onAction}
       >
-        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+        {loading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
         {actionLabel}
       </Button>
     </div>
@@ -2440,20 +2144,20 @@ function EmptyAnalysisPrompt({
 function RiskOrRequirementCard({ title, detail, level }: AdvisoryEntry) {
   const tone =
     level === "alto"
-      ? "border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-300/25 dark:bg-rose-300/10 dark:text-rose-100"
+      ? "border-rose-300/40 bg-rose-300/10 text-rose-100"
       : level === "médio" || level === "atenção"
-        ? "border-amber-300/60 bg-amber-50 text-amber-700 dark:border-amber-300/25 dark:bg-amber-300/10 dark:text-amber-100"
-        : "border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:border-emerald-300/25 dark:bg-emerald-300/10 dark:text-emerald-100";
+        ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
+        : "border-emerald-300/40 bg-emerald-300/10 text-emerald-100";
 
   return (
-    <div className="rounded-2xl border border-border/80 bg-card p-4 dark:border-border dark:bg-[#0B1220]">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold text-foreground dark:text-[#F8FAFC]">{title}</p>
-        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase ${tone}`}>
+    <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-semibold text-foreground">{title}</p>
+        <span className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase ${tone}`}>
           {level}
         </span>
       </div>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-[#CBD5E1]">{detail}</p>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -2470,14 +2174,14 @@ function MiniMeta({
   highlight?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-border/80 bg-card px-3 py-3 dark:border-border dark:bg-[#111C31]">
-      <div className="flex items-center gap-2">
-        <Icon className={highlight ? "h-4 w-4 text-emerald-600 dark:text-emerald-300" : "h-4 w-4 text-muted-foreground dark:text-[#94A3B8]"} />
-        <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:text-[#94A3B8]">
+    <div className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+      <div className="flex items-center gap-1.5">
+        <Icon className={highlight ? "h-3 w-3 text-emerald-400" : "h-3 w-3 text-muted-foreground"} />
+        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {label}
         </p>
       </div>
-      <p className={highlight ? "mt-2 line-clamp-1 break-all text-base font-semibold text-emerald-600 dark:text-emerald-300" : "mt-2 line-clamp-1 break-all text-base text-foreground dark:text-[#E2E8F0]"}>
+      <p className={highlight ? "mt-1 line-clamp-1 break-all text-sm font-semibold text-emerald-400" : "mt-1 line-clamp-1 break-all text-sm text-foreground"}>
         {value}
       </p>
     </div>
@@ -2493,15 +2197,15 @@ function SourceMetaBadge({
 }) {
   const toneClass =
     tone === "success"
-      ? "border-emerald-300/60 bg-emerald-50 text-emerald-700 dark:border-emerald-300/30 dark:bg-emerald-300/10 dark:text-emerald-100"
+      ? "border-emerald-300/40 bg-emerald-300/10 text-emerald-100"
       : tone === "warning"
-        ? "border-amber-300/60 bg-amber-50 text-amber-700 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-100"
+        ? "border-amber-300/40 bg-amber-300/10 text-amber-100"
         : tone === "danger"
-          ? "border-rose-300/60 bg-rose-50 text-rose-700 dark:border-rose-300/30 dark:bg-rose-300/10 dark:text-rose-100"
-          : "border-border bg-muted/55 text-muted-foreground dark:border-border dark:bg-[#111C31] dark:text-[#CBD5E1]";
+          ? "border-rose-300/40 bg-rose-300/10 text-rose-100"
+          : "border-white/10 bg-white/[0.04] text-muted-foreground";
 
   return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${toneClass}`}>
+    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium ${toneClass}`}>
       {children}
     </span>
   );
@@ -2693,11 +2397,6 @@ function buildAttentionPoints(
   return [...new Set([...points, ...defaults])].slice(0, 6);
 }
 
-function formatConfidence(confidence: AiLabAnswer["confidence"]) {
-  if (confidence === "high") return "alta";
-  if (confidence === "medium") return "média";
-  return "baixa";
-}
 
 function selectDisplayItems(item: RadarOpportunity) {
   return item.portalItems.length > 0 ? item.portalItems : item.items;

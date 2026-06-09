@@ -63,12 +63,12 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (loading) {
     return (
-      <div className="rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center gap-3 animate-pulse">
-          <div className="w-10 h-10 rounded-full bg-muted" />
-          <div className="space-y-2 flex-1">
-            <div className="h-4 w-48 bg-muted rounded" />
-            <div className="h-3 w-32 bg-muted rounded" />
+      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+        <div className="flex items-center gap-2.5 animate-pulse">
+          <div className="w-8 h-8 rounded-full bg-white/[0.06]" />
+          <div className="space-y-1.5 flex-1">
+            <div className="h-3.5 w-44 bg-white/[0.06] rounded" />
+            <div className="h-2.5 w-28 bg-white/[0.06] rounded" />
           </div>
         </div>
       </div>
@@ -77,10 +77,10 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (error && !result) {
     return (
-      <div className="rounded-xl border border-border bg-card p-5">
-        <div className="flex items-center gap-3 text-muted-foreground">
-          <AlertCircle className="w-5 h-5 shrink-0" />
-          <p className="text-sm">Nao foi possivel estimar o orcamento provavel neste momento.</p>
+      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+        <div className="flex items-center gap-2.5 text-muted-foreground">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <p className="text-xs">Nao foi possivel estimar o orcamento provavel neste momento.</p>
         </div>
       </div>
     );
@@ -112,10 +112,10 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   }[result.confidence];
 
   const confidenceColor = {
-    ALTA: "text-emerald-600 bg-emerald-50",
-    MEDIA: "text-amber-600 bg-amber-50",
-    BAIXA: "text-orange-600 bg-orange-50",
-    INSUFICIENTE: "text-muted-foreground bg-muted"
+    ALTA: "text-emerald-300 bg-emerald-400/10",
+    MEDIA: "text-amber-300 bg-amber-400/10",
+    BAIXA: "text-orange-300 bg-orange-400/10",
+    INSUFICIENTE: "text-muted-foreground bg-white/[0.04]"
   }[result.confidence];
 
   const statusLabel =
@@ -127,17 +127,17 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
 
   if (result.recordCount < 3 && result.confidence === "INSUFICIENTE") {
     return (
-      <div className="rounded-xl border border-border bg-card p-5">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-full bg-amber-50 flex items-center justify-center shrink-0">
-            <Banknote className="w-5 h-5 text-amber-600" />
+      <div className="rounded-xl border border-white/10 bg-white/[0.04] p-4">
+        <div className="flex items-start gap-2.5">
+          <div className="w-8 h-8 rounded-full bg-amber-300/10 flex items-center justify-center shrink-0">
+            <Banknote className="w-4 h-4 text-amber-300" />
           </div>
           <div>
-            <h3 className="font-semibold text-sm">Orcamento Provavel</h3>
-            <p className="text-xs text-muted-foreground mt-0.5">{statusLabel}</p>
+            <h3 className="font-semibold text-xs text-foreground">Orcamento Provavel</h3>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{statusLabel}</p>
           </div>
         </div>
-        <p className="text-sm text-muted-foreground mt-3 leading-relaxed">
+        <p className="text-xs text-muted-foreground mt-2.5 leading-5">
           Nao ha base historica suficiente para estimar o orcamento provavel com seguranca.
         </p>
       </div>
@@ -145,34 +145,34 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
   }
 
   return (
-    <div className="rounded-xl border border-border bg-card overflow-hidden">
-      <div className="p-5">
+    <div className="rounded-xl border border-white/10 bg-white/[0.04] overflow-hidden">
+      <div className="p-4">
         <div className="flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-5 h-5 text-blue-600" />
+          <div className="flex items-start gap-2.5">
+            <div className="w-8 h-8 rounded-full bg-blue-400/10 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-4 h-4 text-blue-300" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm">Orcamento Provavel</h3>
-              <p className="text-xs text-muted-foreground mt-0.5">{statusLabel}</p>
+              <h3 className="font-semibold text-xs text-foreground">Orcamento Provavel</h3>
+              <p className="text-[10px] text-muted-foreground mt-0.5">{statusLabel}</p>
             </div>
           </div>
-          <span className={cn("text-xs font-medium px-2.5 py-1 rounded-full", confidenceColor)}>
+          <span className={cn("text-[10px] font-medium px-2 py-0.5 rounded-full", confidenceColor)}>
             {confidenceLabel}
           </span>
         </div>
 
         {result.probableUnitPrice && (
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <div className="bg-muted/50 rounded-lg p-3">
-              <p className="text-xs text-muted-foreground">Preco unitario provavel</p>
-              <p className="text-lg font-bold text-foreground mt-0.5">
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <div className="bg-white/[0.03] rounded-lg p-2.5">
+              <p className="text-[10px] text-muted-foreground">Preco unitario provavel</p>
+              <p className="text-base font-semibold text-foreground mt-0.5">
                 {formatBRL(result.probableUnitPrice)}
               </p>
             </div>
-            <div className="bg-muted/50 rounded-lg p-3">
-              <p className="text-xs text-muted-foreground">Valor total provavel</p>
-              <p className="text-lg font-bold text-foreground mt-0.5">
+            <div className="bg-white/[0.03] rounded-lg p-2.5">
+              <p className="text-[10px] text-muted-foreground">Valor total provavel</p>
+              <p className="text-base font-semibold text-foreground mt-0.5">
                 {formatBRL(result.probableTotalValue)}
               </p>
             </div>
@@ -180,27 +180,27 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         )}
 
         {!result.probableUnitPrice && result.probableTotalValue && (
-          <div className="mt-4 bg-muted/50 rounded-lg p-3">
-            <p className="text-xs text-muted-foreground">Valor total provavel</p>
-            <p className="text-lg font-bold text-foreground mt-0.5">
+          <div className="mt-3 bg-white/[0.03] rounded-lg p-2.5">
+            <p className="text-[10px] text-muted-foreground">Valor total provavel</p>
+            <p className="text-base font-semibold text-foreground mt-0.5">
               {formatBRL(result.probableTotalValue)}
             </p>
           </div>
         )}
 
-        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-muted-foreground shrink-0" />
+        <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+          <div className="flex items-center gap-1.5">
+            <BarChart3 className="w-3 h-3 text-muted-foreground shrink-0" />
             <span className="text-muted-foreground">Mediana:</span>
             <span className="font-medium">{formatBRL(result.medianPrice)}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <Hash className="w-4 h-4 text-muted-foreground shrink-0" />
-            <span className="text-muted-foreground">Base historica:</span>
+          <div className="flex items-center gap-1.5">
+            <Hash className="w-3 h-3 text-muted-foreground shrink-0" />
+            <span className="text-muted-foreground">Base:</span>
             <span className="font-medium">
               {result.totalRecordsFound} registros
               {result.hasMixedSources && (
-                <span className="text-xs text-muted-foreground ml-1">
+                <span className="text-[10px] text-muted-foreground ml-1">
                   ({Object.entries(result.sourceBreakdown).map(([source, stats]) =>
                     `${source}: ${stats.total}`
                   ).join(", ")})
@@ -209,68 +209,68 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
             </span>
           </div>
           {result.totalRecordsUsed > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground">Usados:</span>
-              <span className="font-medium text-emerald-600">{result.totalRecordsUsed}</span>
+              <span className="font-medium text-emerald-400">{result.totalRecordsUsed}</span>
             </div>
           )}
           {result.totalRecordsRejected > 0 && (
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-muted-foreground">Descartados:</span>
-              <span className="font-medium text-amber-600">{result.totalRecordsRejected}</span>
+              <span className="font-medium text-amber-400">{result.totalRecordsRejected}</span>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span className="text-muted-foreground">Min:</span>
-            <span className="font-medium text-sm">{formatBRL(result.minPrice)}</span>
+            <span className="font-medium">{formatBRL(result.minPrice)}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <span className="text-muted-foreground">Max:</span>
-            <span className="font-medium text-sm">{formatBRL(result.maxPrice)}</span>
+            <span className="font-medium">{formatBRL(result.maxPrice)}</span>
           </div>
         </div>
 
         {result.lastSimilarPurchase && (
-          <div className="mt-3 pt-3 border-t border-border">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Building2 className="w-4 h-4 shrink-0" />
+          <div className="mt-2.5 pt-2.5 border-t border-white/10">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Building2 className="w-3 h-3 shrink-0" />
               <span>Melhor orgao: {result.bestMatchingAgency ?? "-"}</span>
             </div>
             {result.bestSupplier && (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                <span className="ml-6">Fornecedor: {result.bestSupplier}</span>
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
+                <span className="ml-4.5">Fornecedor: {result.bestSupplier}</span>
               </div>
             )}
           </div>
         )}
 
         {result.summary && (
-          <p className="mt-3 text-sm text-muted-foreground leading-relaxed border-t border-border pt-3">
+          <p className="mt-2.5 text-xs text-muted-foreground leading-5 border-t border-white/10 pt-2.5">
             {result.summary}
           </p>
         )}
 
         {result.calculationScopeLabel && (
-          <p className="mt-2 text-xs text-muted-foreground">
-            Escopo usado no calculo final: <span className="font-medium text-foreground">{result.calculationScopeLabel}</span>
+          <p className="mt-1.5 text-[10px] text-muted-foreground">
+            Escopo: <span className="font-medium text-foreground">{result.calculationScopeLabel}</span>
           </p>
         )}
 
         {scopedRows.length > 0 && (
-          <div className="mt-3 border-t border-border pt-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="mt-2.5 border-t border-white/10 pt-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               Base historica por escopo
             </p>
-            <div className="mt-2 space-y-2">
+            <div className="mt-1.5 space-y-1.5">
               {scopedRows.map((scope) => (
-                <div key={scope.label} className="rounded-lg border border-border bg-muted/35 px-3 py-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-medium text-foreground">{scope.label}</span>
-                    <span className="text-xs text-muted-foreground">{scope.recordCount} reg.</span>
+                <div key={scope.label} className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-medium text-foreground">{scope.label}</span>
+                    <span className="text-[10px] text-muted-foreground">{scope.recordCount} reg.</span>
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground">
                     <span>Mediana: {formatBRL(scope.medianUnitPrice)}</span>
-                    <span>Média: {formatBRL(scope.averageUnitPrice)}</span>
+                    <span>Media: {formatBRL(scope.averageUnitPrice)}</span>
                     <span>Faixa: {formatBRL(scope.minUnitPrice)} a {formatBRL(scope.maxUnitPrice)}</span>
                   </div>
                 </div>
@@ -282,16 +282,16 @@ export function PriceIntelligenceCard({ numeroControlePncp }: Props) {
         {(result.records.length > 0 || result.recordCount > 0) && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="mt-3 w-full flex items-center justify-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 py-2 rounded-lg hover:bg-blue-50 transition-colors"
+            className="mt-2.5 w-full flex items-center justify-center gap-1 text-xs text-blue-300 hover:text-blue-200 py-1.5 rounded-lg hover:bg-white/[0.04] transition-colors"
           >
             {expanded ? (
               <>
-                <ChevronUp className="w-4 h-4" />
-                Ocultar base da estimativa
+                <ChevronUp className="w-3.5 h-3.5" />
+                Ocultar base
               </>
             ) : (
               <>
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-3.5 h-3.5" />
                 Ver base da estimativa
               </>
             )}
@@ -418,15 +418,15 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
   const predominantState = Object.entries(stateCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
   return (
-    <div className="border-t border-border overflow-x-auto">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-3 py-2">
-        <div className="inline-flex items-center gap-1 rounded-md border border-border bg-background p-1 text-xs">
+    <div className="border-t border-white/10 overflow-x-auto">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 bg-white/[0.03] px-2.5 py-1.5">
+        <div className="inline-flex items-center gap-0.5 rounded-md border border-white/10 bg-white/[0.03] p-0.5 text-[10px]">
           <button
             type="button"
             onClick={() => setColumnSize("compacto")}
             className={cn(
-              "rounded px-2 py-1 transition-colors",
-              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+              "rounded px-1.5 py-0.5 transition-colors",
+              columnSize === "compacto" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
             )}
           >
             Compacto
@@ -435,8 +435,8 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             type="button"
             onClick={() => setColumnSize("normal")}
             className={cn(
-              "rounded px-2 py-1 transition-colors",
-              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+              "rounded px-1.5 py-0.5 transition-colors",
+              columnSize === "normal" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
             )}
           >
             Normal
@@ -445,8 +445,8 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             type="button"
             onClick={() => setColumnSize("amplo")}
             className={cn(
-              "rounded px-2 py-1 transition-colors",
-              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+              "rounded px-1.5 py-0.5 transition-colors",
+              columnSize === "amplo" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
             )}
           >
             Amplo
@@ -455,90 +455,90 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             type="button"
             onClick={() => setColumnSize("inspecao")}
             className={cn(
-              "rounded px-2 py-1 transition-colors",
-              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-muted"
+              "rounded px-1.5 py-0.5 transition-colors",
+              columnSize === "inspecao" ? "bg-blue-600 text-white" : "text-muted-foreground hover:bg-white/[0.06]"
             )}
           >
             Inspecao
           </button>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[10px] text-muted-foreground">
           <input
             type="checkbox"
             checked={wrapText}
             onChange={(event) => setWrapText(event.target.checked)}
-            className="h-3.5 w-3.5 rounded border-border"
+            className="h-3 w-3 rounded border-white/20"
           />
-          Mostrar texto completo (quebra de linha)
+          Texto completo
         </label>
 
-        <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
-          Dica: use Inspecao + texto completo para conferir orgao, item e fornecedor sem truncamento.
+        <p className="w-full text-[9px] text-muted-foreground sm:w-auto">
+          Inspecao + texto completo para conferir sem truncamento.
         </p>
 
         {predominantState ? (
-          <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
-            UF predominante da base: <span className="font-semibold text-foreground">{predominantState}</span>
+          <p className="w-full text-[9px] text-muted-foreground sm:w-auto">
+            UF predominante: <span className="font-semibold text-foreground">{predominantState}</span>
           </p>
         ) : null}
 
-        <p className="w-full text-[11px] text-muted-foreground sm:w-auto">
-          Mostrando {displayRecords.length} de {records.length} registros com valor informado.
+        <p className="w-full text-[9px] text-muted-foreground sm:w-auto">
+          {displayRecords.length} de {records.length} registros com valor.
         </p>
       </div>
 
       {displayRecords.length === 0 ? (
-        <div className="px-4 py-6 text-sm text-muted-foreground">
-          Nenhum registro da base historica possui valor informado para exibicao.
+        <div className="px-3 py-5 text-xs text-muted-foreground text-center">
+          Nenhum registro da base historica possui valor informado.
         </div>
       ) : (
-      <table className="w-full text-sm" style={{ minWidth: `${tableMinWidth}px` }}>
+      <table className="w-full text-xs" style={{ minWidth: `${tableMinWidth}px` }}>
         <thead>
-          <tr className="bg-muted/50 text-left">
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Data</th>
-            <th className="p-2.5 font-medium text-muted-foreground">Fonte</th>
-            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground whitespace-nowrap" style={getResizableColumnStyle("agency")}>
+          <tr className="bg-white/[0.03] text-left">
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap">Data</th>
+            <th className="p-2 font-medium text-muted-foreground">Fonte</th>
+            <th className="relative p-2 pr-3 font-medium text-muted-foreground whitespace-nowrap" style={getResizableColumnStyle("agency")}>
               Orgao
               <span
                 role="separator"
                 aria-label="Redimensionar coluna Orgao"
                 onPointerDown={(event) => startResize("agency", event)}
-                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+                className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">UF</th>
-            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("item")}>
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap">UF</th>
+            <th className="relative p-2 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("item")}>
               Item
               <span
                 role="separator"
                 aria-label="Redimensionar coluna Item"
                 onPointerDown={(event) => startResize("item", event)}
-                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+                className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor unit.</th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-right">Valor total</th>
-            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("supplier")}>
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap text-right">Valor unit.</th>
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap text-right">Valor total</th>
+            <th className="relative p-2 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("supplier")}>
               Fornecedor
               <span
                 role="separator"
                 aria-label="Redimensionar coluna Fornecedor"
                 onPointerDown={(event) => startResize("supplier", event)}
-                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+                className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap text-center">Usado</th>
-            <th className="relative p-2.5 pr-4 font-medium text-muted-foreground" style={getResizableColumnStyle("reason")}>
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap text-center">Usado</th>
+            <th className="relative p-2 pr-3 font-medium text-muted-foreground" style={getResizableColumnStyle("reason")}>
               Motivo
               <span
                 role="separator"
                 aria-label="Redimensionar coluna Motivo"
                 onPointerDown={(event) => startResize("reason", event)}
-                className="absolute right-0 top-0 h-full w-2 cursor-col-resize touch-none select-none"
+                className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize touch-none select-none"
               />
             </th>
-            <th className="p-2.5 font-medium text-muted-foreground whitespace-nowrap">Link</th>
+            <th className="p-2 font-medium text-muted-foreground whitespace-nowrap">Link</th>
           </tr>
         </thead>
         <tbody>
@@ -546,34 +546,34 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
             <tr
               key={record.id ?? record.pncpControlNumber ?? index}
               className={cn(
-                "border-b border-border transition-colors",
-                record.usedInCalculation === false ? "bg-amber-50/30" : "hover:bg-muted/30"
+                "border-b border-white/10 transition-colors",
+                record.usedInCalculation === false ? "bg-amber-300/5" : "hover:bg-white/[0.03]"
               )}
             >
-              <td className="p-2.5 whitespace-nowrap text-muted-foreground">
+              <td className="p-2 whitespace-nowrap text-muted-foreground">
                 {formatDate(record.homologationDate ?? record.publicationDate)}
               </td>
-              <td className="p-2.5 whitespace-nowrap">
+              <td className="p-2 whitespace-nowrap">
                 <span className={cn(
-                  "text-xs font-medium px-1.5 py-0.5 rounded",
-                  record.source === "PNCP" ? "text-blue-600 bg-blue-50" :
-                  record.source === "COMPRAS_GOV" ? "text-emerald-600 bg-emerald-50" :
-                  "text-muted-foreground bg-muted"
+                  "text-[10px] font-medium px-1 py-0.5 rounded",
+                  record.source === "PNCP" ? "text-blue-300 bg-blue-400/10" :
+                  record.source === "COMPRAS_GOV" ? "text-emerald-300 bg-emerald-400/10" :
+                  "text-muted-foreground bg-white/[0.04]"
                 )}>
                   {record.source === "COMPRAS_GOV" ? "ComprasGov" : record.source}
                 </span>
               </td>
-              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("agency")} title={record.agencyName ?? undefined}>
+              <td className={cn("p-2", textBehavior)} style={getResizableColumnStyle("agency")} title={record.agencyName ?? undefined}>
                 {record.agencyName ?? "-"}
               </td>
-              <td className="p-2.5 whitespace-nowrap">
+              <td className="p-2 whitespace-nowrap">
                 {record.state ? (
                   <span
                     className={cn(
-                      "inline-flex items-center rounded px-1.5 py-0.5 text-xs font-medium",
+                      "inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium",
                       predominantState && record.state.toUpperCase() !== predominantState
-                        ? "bg-amber-100 text-amber-800"
-                        : "bg-muted text-muted-foreground"
+                        ? "bg-amber-300/10 text-amber-200"
+                        : "bg-white/[0.04] text-muted-foreground"
                     )}
                     title={
                       predominantState && record.state.toUpperCase() !== predominantState
@@ -587,37 +587,37 @@ function PriceIntelligenceTable({ records }: { records: HistoricalPriceResult[] 
                   "-"
                 )}
               </td>
-              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("item")} title={record.itemDescription ?? undefined}>
+              <td className={cn("p-2", textBehavior)} style={getResizableColumnStyle("item")} title={record.itemDescription ?? undefined}>
                 {record.itemDescription ?? "-"}
               </td>
-              <td className="p-2.5 whitespace-nowrap text-right font-medium">
+              <td className="p-2 whitespace-nowrap text-right font-medium">
                 {formatBRL(record.homologatedUnitValue)}
               </td>
-              <td className="p-2.5 whitespace-nowrap text-right">
+              <td className="p-2 whitespace-nowrap text-right">
                 {formatBRL(record.totalValue)}
               </td>
-              <td className={cn("p-2.5", textBehavior)} style={getResizableColumnStyle("supplier")} title={record.supplierName ?? undefined}>
+              <td className={cn("p-2", textBehavior)} style={getResizableColumnStyle("supplier")} title={record.supplierName ?? undefined}>
                 {record.supplierName ?? "-"}
               </td>
-              <td className="p-2.5 whitespace-nowrap text-center">
+              <td className="p-2 whitespace-nowrap text-center">
                 {record.usedInCalculation === true ? (
-                  <span className="text-emerald-600 text-xs font-medium">Sim</span>
+                  <span className="text-emerald-400 text-[10px] font-medium">Sim</span>
                 ) : record.usedInCalculation === false ? (
-                  <span className="text-amber-600 text-xs font-medium">Nao</span>
+                  <span className="text-amber-400 text-[10px] font-medium">Nao</span>
                 ) : (
-                  <span className="text-muted-foreground text-xs">-</span>
+                  <span className="text-muted-foreground text-[10px]">-</span>
                 )}
               </td>
-              <td className={cn("p-2.5 text-xs text-muted-foreground", textBehavior)} style={getResizableColumnStyle("reason")}>
+              <td className={cn("p-2 text-[10px] text-muted-foreground", textBehavior)} style={getResizableColumnStyle("reason")}>
                 {record.rejectionReason ?? "-"}
               </td>
-              <td className="p-2.5 whitespace-nowrap">
+              <td className="p-2 whitespace-nowrap">
                 {normalizeHistoricalSourceUrl(record.sourceUrl, record.pncpControlNumber) ? (
                   <a
                     href={normalizeHistoricalSourceUrl(record.sourceUrl, record.pncpControlNumber) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700"
+                    className="inline-flex items-center gap-0.5 text-blue-300 hover:text-blue-200"
                   >
                     <ExternalLink className="w-3 h-3" />
                   </a>
