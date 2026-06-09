@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -13,20 +13,16 @@ import {
   FileText,
   GaugeCircle,
   Info,
+  Loader2,
   Printer,
   ShieldAlert
 } from "lucide-react";
 
 import { ReextractDocumentButton, RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
 import { CorrectEditalUploadButton } from "@/components/analyses/correct-edital-upload-button";
-import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
-import {
-  AiLabNarrativeReport,
-  hasAiLabNarrativeReport
-} from "@/components/report/ai-lab-narrative-report";
-import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
+import { AiLabReport } from "@/components/analyses/ai-lab-report";
 import { formatCurrencyBRL, formatOfficialSessionDateTime } from "@/lib/format";
-import { normalizeOpportunityObject } from "@/lib/opportunity-object";
+import { buildAiLabReportDataFromInsight } from "@/lib/ai-lab-report";
 import type { AnalysisDetailView, DealBreakerFlagView, GoNoGoScoreView } from "@/types/view-models";
 
 type ParsedFieldView = {
@@ -530,7 +526,7 @@ function resolveEstimatedValue(input: {
 
   const decisionCents = parseCurrencyTextToCents(input.decisionEstimatedValue ?? null);
   if (decisionCents) {
-    candidates.push({ source: "Relatório", cents: decisionCents });
+    candidates.push({ source: "Decisão consolidada", cents: decisionCents });
   }
 
   if (
@@ -1066,44 +1062,12 @@ export function FactualAnalysisScreen({
   analysis,
   documentUnavailableMessage,
   documentPreparationState,
-  aiLabEnabled = false,
-  scrollToReport = false
 }: {
   analysis: AnalysisDetailView;
   documentUnavailableMessage?: string | null;
   documentPreparationState?: string | null;
-  aiLabEnabled?: boolean;
-  scrollToReport?: boolean;
 }) {
   const opp = analysis.opportunityAssessment;
-
-  useEffect(() => {
-    if (scrollToReport) {
-      const el = document.getElementById("relatorio-completo");
-      if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-  }, [scrollToReport]);
-
-  useRegisterAiLabContext({
-    pageType: "opportunity_details",
-    opportunity: {
-      id: analysis.id,
-      pncpId: analysis.pncpControlNumber ?? undefined,
-      object: opp?.procurementObject ?? analysis.caseName ?? undefined,
-      cleanObject: opp?.procurementObject
-        ? normalizeOpportunityObject(opp.procurementObject).clean
-        : undefined,
-      modality: analysis.publicBiddingModality ?? undefined,
-      agency: analysis.agency,
-      estimatedValue: opp?.estimatedTotalValueCents
-        ? formatCurrencyBRL(opp.estimatedTotalValueCents)
-        : undefined,
-      sessionDate: analysis.sessionDate || undefined,
-      itemCount: opp?.items?.length ?? undefined,
-    },
-  });
 
   if (documentUnavailableMessage) {
     const isPreparingFromAttachments =
@@ -1153,8 +1117,146 @@ export function FactualAnalysisScreen({
 
   const fields = parsedFields(analysis);
   const opportunity = analysis.opportunityAssessment;
-  const latestReport = analysis.generatedReports[0] ?? null;
+  const latestReport = analysis.analysisSnapshots[0] ?? null;
   const aiInsight = latestReport?.aiInsight ?? null;
+
+  // Poll for professionalReport and redirect when ready
+  const [hasAiReport, setHasAiReport] = useState(!!aiInsight?.professionalReport);
+  const [isPolling, setIsPolling] = useState(!aiInsight?.professionalReport);
+  const [pollTimeout, setPollTimeout] = useState(false);
+
+  useEffect(() => {
+    if (hasAiReport) return;
+    let attempts = 0;
+    const maxAttempts = 60; // 5 minutes at 5s intervals
+
+    const poll = async () => {
+      try {
+        const res = await fetch(`/api/ai-report-check/${analysis.id}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        if (json.ok && json.professionalReport) {
+          setHasAiReport(true);
+          setIsPolling(false);
+        }
+      } catch (e) {
+        console.warn(`[AiReport] Poll failed:`, e);
+      }
+      attempts++;
+      if (attempts >= maxAttempts) {
+        setPollTimeout(true);
+        setIsPolling(false);
+      }
+    };
+    poll();
+    const timer = setInterval(() => {
+      poll();
+      if (attempts >= maxAttempts) clearInterval(timer);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [analysis.id, hasAiReport]);
+
+  // Redirect to AI Lab report page when professionalReport is available
+  if (hasAiReport) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center">
+          <Loader2 className="w-8 h-8 animate-spin text-indigo-400 mx-auto mb-4" />
+          <p className="text-gray-400">Redirecionando para o relatório...</p>
+        </div>
+        <script dangerouslySetInnerHTML={{ __html: `window.location.href = '/ai-lab-report/${analysis.id}'` }} />
+      </div>
+    );
+  }
+
+  // While AI Lab is still processing, show loading instead of legacy layout
+  if (isPolling) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
+          <h2 className="text-lg font-bold text-white mb-2">Analisando edital com IA</h2>
+          <p className="text-gray-400 text-sm">O AI Lab esta processando o edital. Isso pode levar ate 2 minutos.</p>
+          <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+              <span>Documento baixado</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <Loader2 className="h-3 w-3 text-indigo-400 animate-spin" />
+              <span>Lendo edital completo...</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Exigindo habilitacao</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Calculando riscos</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Gerando recomendacao</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Timeout: AI Lab didn't finish in time, show fallback
+  if (pollTimeout) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <div className="w-10 h-10 rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto mb-4">
+            <AlertTriangle className="w-5 h-5 text-amber-400" />
+          </div>
+          <h2 className="text-lg font-bold text-white mb-2">Análise demorando mais que o esperado</h2>
+          <p className="text-gray-400 text-sm mb-6">O AI LAB pode estar congestionado ou a PNCP indisponível. Você pode ver a análise preliminar enquanto isso.</p>
+          <button
+            onClick={() => { setPollTimeout(false); setIsPolling(false); }}
+            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 rounded-lg text-sm font-medium transition-colors"
+          >
+            Ver análise preliminar
+          </button>
+          <button
+            onClick={() => { setPollTimeout(false); setIsPolling(true); }}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-sm font-medium transition-colors ml-3"
+          >
+            Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const aiLabReportData = buildAiLabReportDataFromInsight({
+    analysis,
+    aiInsight
+  });
+
+  if (aiLabReportData) {
+    return (
+      <>
+        <AiLabReport data={aiLabReportData} professionalReport={aiInsight?.professionalReport as Record<string, unknown> | undefined} />
+        {aiInsight?.professionalReport && (
+          <div className="flex justify-center mt-4">
+            <a
+              href={`/ai-lab-report/${analysis.id}`}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 font-medium rounded-lg transition-colors"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              Relatório Completo
+            </a>
+          </div>
+        )}
+      </>
+    );
+  }
+
   const finalDecision = opportunity?.finalDecision ?? aiInsight?.finalDecision;
   const decision = finalDecision?.decision ?? "NAO_PARTICIPAR";
   const tone = decisionTone(decision);
@@ -1259,29 +1361,10 @@ export function FactualAnalysisScreen({
     priorityBlockers[0] ??
     (displayAlerts[0] ? limitText(displayAlerts[0], 180) : "Sem risco impeditivo claro nesta leitura.");
   const fullReport = aiInsight?.fullReport?.trim() ?? "";
-  const hasAiNarrative = hasAiLabNarrativeReport(aiInsight, fullReport);
-  const hasAiLabModelOnly = aiInsight?.model === "ai-lab" && !hasAiNarrative;
   const gateBlockedReasons = parseQualityGateReasons(latestReport?.summary ?? null);
   const sectionGateItems = aiInsight?.sectionAnalyses
     ? buildFactualGateSectionItems(aiInsight.sectionAnalyses)
     : [];
-
-  const autoTriggerKey = `ai-lab-auto-fired-${analysis.id}`;
-  const autoTriggerEnabled = aiLabEnabled && !aiInsight;
-  const shouldAutoTrigger = (() => {
-    if (!autoTriggerEnabled) return false;
-    if (typeof window === "undefined") return true;
-    if (sessionStorage.getItem(autoTriggerKey)) return false;
-    sessionStorage.setItem(autoTriggerKey, "1");
-    return true;
-  })();
-
-  const scrollToFullReport = () => {
-    document.getElementById("relatorio-completo")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    });
-  };
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
@@ -1313,24 +1396,6 @@ export function FactualAnalysisScreen({
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2">
-              <GenerateAiReportButton
-                analysisId={analysis.id}
-                idleLabel={aiInsight ? "Atualizar AI Lab" : "Gerar com AI Lab"}
-                pendingLabel="Analisando edital..."
-                variant="outline"
-                className="h-11 border-slate-300 text-muted-foreground hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
-                errorClassName="max-w-[260px]"
-                autoTrigger={shouldAutoTrigger}
-              />
-              <button
-                type="button"
-                onClick={scrollToFullReport}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-foreground transition hover:bg-emerald-300"
-              >
-                <FileText className="h-4 w-4" />
-                Ver relatório completo
-                <ArrowRight className="h-4 w-4" />
-              </button>
               <button
                 type="button"
                 onClick={() => window.print()}
@@ -1421,14 +1486,6 @@ export function FactualAnalysisScreen({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={scrollToFullReport}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-rose-300/60 px-4 text-sm font-semibold text-rose-800 transition hover:bg-rose-100 dark:border-rose-300/30 dark:text-rose-100 dark:hover:bg-rose-300/10"
-            >
-              Ver detalhes
-              <ArrowRight className="h-4 w-4" />
-            </button>
           </div>
           <ul className="mt-4 grid gap-3 lg:grid-cols-3">
             {priorityBlockers.map((item) => (
@@ -1472,13 +1529,11 @@ export function FactualAnalysisScreen({
             <BasicInfo
               className="sm:col-span-2"
               label="Objeto"
-              value={normalizeOpportunityObject(
-                pncpFirstFieldValue(
-                  fields.main_object,
-                  pncp.object,
-                  finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
-                )
-              ).clean}
+              value={pncpFirstFieldValue(
+                fields.main_object,
+                pncp.object,
+                finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
+              )}
             />
             <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
             <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />
@@ -1551,28 +1606,21 @@ export function FactualAnalysisScreen({
             Análise estruturada da licitação
           </h2>
           <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
-            Leitura estruturada da licitação com base nos documentos oficiais analisados pelo AI Lab.
+            Leitura estruturada da licitação com base nos documentos oficiais analisados.
           </p>
         </div>
 
-        {hasAiNarrative && aiInsight ? (
-          <AiLabNarrativeReport aiInsight={aiInsight} fullReport={fullReport} />
-        ) : hasAiLabModelOnly ? (
-          <div className="flex min-h-[200px] flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-[#FDE68A] bg-[#FFFBEB] p-8 text-center print:border-[#FDE68A] print:bg-white">
-            <FileText className="h-10 w-10 text-[#D97706]/60" />
-            <div>
-              <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Análise AI Lab incompleta</p>
-              <p className="mt-1 text-sm text-amber-700 dark:text-amber-300/80">
-                O AI Lab processou o edital mas não retornou a narrativa completa. Clique em Atualizar AI Lab para tentar novamente.
-              </p>
+        {fullReport ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <div className="prose prose-sm dark:prose-invert max-w-none">
+              {fullReport.split("\n").map((paragraph, i) => (
+                paragraph.trim() ? <p key={i} className="mb-3 text-sm leading-7 text-muted-foreground dark:text-muted-foreground">{paragraph}</p> : null
+              ))}
             </div>
-            <GenerateAiReportButton
-              analysisId={analysis.id}
-              idleLabel="Atualizar AI Lab"
-              pendingLabel="Analisando edital..."
-              variant="default"
-              errorClassName="max-w-[260px]"
-            />
+          </div>
+        ) : aiInsight?.executiveSummary ? (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
+            <p className="text-sm leading-7 text-muted-foreground dark:text-muted-foreground">{aiInsight.executiveSummary}</p>
           </div>
         ) : null}
 
@@ -1917,7 +1965,7 @@ function FactualQualityGatePanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
-            Gate factual do relatório
+            Gate factual da análise
           </p>
           <h3 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">
             Validação automática de qualidade antes da publicação
@@ -1988,7 +2036,7 @@ function FactualQualityGatePanel({
 
           {visibleSections.length === 0 ? (
             <div className="rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
-              Nenhuma seção está bloqueada neste relatório.
+              Nenhuma seção está bloqueada nesta análise.
             </div>
           ) : null}
 

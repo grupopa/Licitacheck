@@ -11,16 +11,13 @@ import {
   extractRadarAnalysisDocumentBundle,
   extractRadarAnalysisRunId,
   extractRadarJobId,
-  hasCompleteRadarAiLabReport,
-  hasNonEmptyRecord,
   resolveRadarAnalysisReportSource,
   type RadarAnalysisReportSource
 } from "@/lib/radar-analysis";
-import { parseReportSnapshot, readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
 import {
-  isRecord,
   escapeSqlLikePattern,
   parsePncpDateTime
 } from "@/server/services/radar/radar-utils";
@@ -58,11 +55,9 @@ import { saveNormalizedOpportunityItems } from "@/server/services/radar/opportun
 import {
   createAnalysis,
   ingestDocumentFromBuffer,
-  refreshReport,
+  refreshAnalysisSnapshot,
   rerunAnalysis
 } from "@/server/services/analysis-service";
-import { analyzePncpDirectly, getOrProvisionAiLabKey } from "@/server/services/ai/ai-lab-client";
-import { serverEnv } from "@/server/config/env";
 import {
   choosePrimaryPncpAttachment,
   persistPncpAttachments,
@@ -269,10 +264,31 @@ async function primeRadarOpportunityInBackground(input: {
       sessionDate: input.sessionDate
     });
 
-    await refreshReport(input.userId, input.analysisId, {
-      aiMode: "DEFAULT",
-      requireAiInsight: false
+    // AI Lab fast path: análise PNCP assíncrona via serviço externo
+    const aiLabFastPathSucceeded = await triggerAiLabPncpAnalysis({
+      userId: input.userId,
+      analysisId: input.analysisId,
+      numeroControlePNCP: input.numeroControlePncp,
+      pncpId: input.pncpId,
+      ano: input.ano,
+      sequencialCompra: input.sequencialCompra,
+    }).catch((error) => {
+      radarLogger.warn("AI Lab PNCP fast path failed, falling back to local analysis.", {
+        numeroControlePncp: input.numeroControlePncp,
+        error: String(error),
+      });
+      return false;
     });
+
+    if (!aiLabFastPathSucceeded) {
+      await refreshAnalysisSnapshot(input.userId, input.analysisId, {
+        aiMode: "DEFAULT",
+        requireAiInsight: false
+      });
+      // Remove the preliminary marker so resolveRadarAnalysisPipelineStatus
+      // can treat the assessment as non-preliminary once rerunAnalysis runs.
+      await removePreliminaryMarkerFromAssessment(input.analysisId);
+    }
 
     await processRadarImportDocumentsInBackground({
       userId: input.userId,
@@ -630,6 +646,58 @@ async function findRadarAnalysisStateCandidates(input: {
   userId: string;
   controls: string[];
 }): Promise<RadarAnalysisStateCandidate[]> {
+  if (input.controls.length === 0) {
+    return [];
+  }
+
+  const directRows = await prisma.$queryRaw<RadarAnalysisStateCandidateRow[]>(Prisma.sql`
+    SELECT DISTINCT ON (a."id")
+      a."id",
+      a."sourceReferences",
+      a."opportunityPipelineStage"::text AS "opportunityPipelineStage",
+      a."updatedAt",
+      oa."strategyActions",
+      EXISTS (
+        SELECT 1
+        FROM "ExtractedRequirement" er
+        WHERE er."analysisId" = a."id"
+        LIMIT 1
+      ) AS "hasExtractedRequirements",
+      EXISTS (
+        SELECT 1
+        FROM "EditalParsedDocument" epd
+        WHERE epd."analysisId" = a."id"
+        LIMIT 1
+      ) AS "hasParsedDocuments",
+      (
+        SELECT COUNT(*)
+        FROM "DocumentIngestionJob" dij
+        WHERE dij."analysisId" = a."id"
+          AND dij."status" IN ('QUEUED', 'PROCESSING', 'RETRY')
+      ) AS "activeDocumentJobCount"
+    FROM "Analysis" a
+    LEFT JOIN "OpportunityAssessment" oa ON oa."analysisId" = a."id"
+    WHERE a."userId" = ${input.userId}
+      AND a."kind"::text = 'OPPORTUNITY_SCOUT'
+      AND (a."opportunityPipelineStage" IS NULL OR a."opportunityPipelineStage"::text <> 'DESCARTADA')
+      AND a."sourceReferences" IS NOT NULL
+      AND a."pncpControlNumber" IN (${Prisma.join(input.controls.map((c) => Prisma.sql`${c}`))})
+    ORDER BY a."id", a."createdAt" DESC
+    LIMIT ${Math.min(Math.max(input.controls.length * 4, 80), 400)}
+  `);
+
+  const directIds = new Set(directRows.map((row) => row.id));
+  const mappedDirect = directRows.map((row) => ({
+    id: row.id,
+    sourceReferences: row.sourceReferences,
+    opportunityPipelineStage: row.opportunityPipelineStage,
+    updatedAt: row.updatedAt,
+    opportunityAssessment: row.strategyActions == null ? null : { strategyActions: row.strategyActions },
+    hasExtractedRequirements: row.hasExtractedRequirements,
+    hasParsedDocuments: row.hasParsedDocuments,
+    activeDocumentJobCount: Number(row.activeDocumentJobCount)
+  }));
+
   const referencePredicates = input.controls.flatMap((control) => {
     const escapedControl = `%${escapeSqlLikePattern(control)}%`;
     const escapedUrl = `%${escapeSqlLikePattern(buildPncpOpportunityUrl(control))}%`;
@@ -641,10 +709,10 @@ async function findRadarAnalysisStateCandidates(input: {
   });
 
   if (referencePredicates.length === 0) {
-    return [];
+    return mappedDirect;
   }
 
-  const rows = await prisma.$queryRaw<RadarAnalysisStateCandidateRow[]>(Prisma.sql`
+  const fallbackRows = await prisma.$queryRaw<RadarAnalysisStateCandidateRow[]>(Prisma.sql`
     SELECT
       a."id",
       a."sourceReferences",
@@ -680,16 +748,24 @@ async function findRadarAnalysisStateCandidates(input: {
     LIMIT ${Math.min(Math.max(input.controls.length * 4, 80), 400)}
   `);
 
-  return rows.map((row) => ({
-    id: row.id,
-    sourceReferences: row.sourceReferences,
-    opportunityPipelineStage: row.opportunityPipelineStage,
-    updatedAt: row.updatedAt,
-    opportunityAssessment: row.strategyActions == null ? null : { strategyActions: row.strategyActions },
-    hasExtractedRequirements: row.hasExtractedRequirements,
-    hasParsedDocuments: row.hasParsedDocuments,
-    activeDocumentJobCount: Number(row.activeDocumentJobCount)
-  }));
+  const allCandidates = [...mappedDirect];
+
+  for (const row of fallbackRows) {
+    if (!directIds.has(row.id)) {
+      allCandidates.push({
+        id: row.id,
+        sourceReferences: row.sourceReferences,
+        opportunityPipelineStage: row.opportunityPipelineStage,
+        updatedAt: row.updatedAt,
+        opportunityAssessment: row.strategyActions == null ? null : { strategyActions: row.strategyActions },
+        hasExtractedRequirements: row.hasExtractedRequirements,
+        hasParsedDocuments: row.hasParsedDocuments,
+        activeDocumentJobCount: Number(row.activeDocumentJobCount)
+      });
+    }
+  }
+
+  return allCandidates;
 }
 
 type AnalysisPipelineStateForControl = {
@@ -715,48 +791,8 @@ export type RadarAnalysisStatusResult = {
   updatedAt: string;
 };
 
-function hasStoredAiLabArtifacts(status: Pick<RadarAnalysisStatusResult, "analysisRunId" | "pdfAvailable" | "professionalReport" | "analysisDocumentBundle">) {
-  return hasCompleteRadarAiLabReport({
-    analysisRunId: status.analysisRunId,
-    pdfAvailable: status.pdfAvailable,
-    professionalReport: status.professionalReport,
-    analysisDocumentBundle: status.analysisDocumentBundle
-  });
-}
-
-function shouldReconcileRadarAnalysisWithAiLab(status: RadarAnalysisStatusResult) {
-  if (status.reportSource === "ai_lab") {
-    return false;
-  }
-
-  if (!status.reportReady && status.pipelineStatus !== "ANALYZED") {
-    return false;
-  }
-
-  return !hasStoredAiLabArtifacts(status);
-}
-
-function pickPreferredRadarReportSnapshot(reports: Array<{ contentSnapshot: unknown }>) {
-  const aiLabReport = reports.find((report) => {
-    const aiInsight = readAiInsightFromSnapshot(report.contentSnapshot);
-    const rawResponse = aiInsight?.aiLabRawResponse;
-    const professionalReport =
-      aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
-        ? aiInsight.aiLabProfessionalReport
-        : null;
-
-    return hasCompleteRadarAiLabReport({
-      analysisRunId: aiInsight?.aiLabAnalysisRunId,
-      pdfAvailable: aiInsight?.aiLabPdfAvailable,
-      professionalReport,
-      analysisDocumentBundle: extractRadarAnalysisDocumentBundle({
-        professionalReport,
-        rawResponse: rawResponse ?? null
-      })
-    });
-  });
-
-  return aiLabReport?.contentSnapshot ?? reports[0]?.contentSnapshot ?? null;
+function pickPreferredRadarAnalysisSnapshot(reports: Array<{ contentSnapshot: unknown }>) {
+  return reports[0]?.contentSnapshot ?? null;
 }
 
 async function buildRadarAnalysisStatusResult(input: {
@@ -773,7 +809,7 @@ async function buildRadarAnalysisStatusResult(input: {
       kind: true,
       updatedAt: true,
       opportunityPipelineStage: true,
-      generatedReports: {
+      analysisSnapshots: {
         orderBy: {
           updatedAt: "desc"
         },
@@ -824,45 +860,28 @@ async function buildRadarAnalysisStatusResult(input: {
     updatedAt: analysis.updatedAt
   });
 
-  const latestSnapshot = pickPreferredRadarReportSnapshot(analysis.generatedReports);
-  const reportSnapshot = latestSnapshot ? parseReportSnapshot(latestSnapshot) : null;
-  const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
-  const rawResponse = aiInsight?.aiLabRawResponse;
-  const professionalReport =
-    aiInsight?.aiLabProfessionalReport && isRecord(aiInsight.aiLabProfessionalReport)
-      ? aiInsight.aiLabProfessionalReport
-      : null;
-  const analysisRunId = extractRadarAnalysisRunId({
-    aiLabAnalysisRunId: aiInsight?.aiLabAnalysisRunId,
-    aiLabRawResponse: rawResponse
-  });
-  const jobId = extractRadarJobId(rawResponse ?? null);
-  const analysisDocumentBundle = extractRadarAnalysisDocumentBundle({
-    professionalReport,
-    rawResponse
-  });
+  const latestSnapshot = pickPreferredRadarAnalysisSnapshot(analysis.analysisSnapshots);
+  const reportSnapshot = latestSnapshot ? parseAnalysisSnapshot(latestSnapshot) : null;
+  const snapshotAiInsight = (latestSnapshot as Record<string, unknown> | null)?.aiInsight as Record<string, unknown> | null | undefined;
+  const professionalReportData = (snapshotAiInsight?.professionalReport as Record<string, unknown> | null) ?? null;
+  const analysisRunId = null;
+  const jobId = null;
+  const analysisDocumentBundle = null;
   const decision =
-    aiInsight?.finalDecision?.decision ??
     reportSnapshot?.opportunity?.finalDecision?.decision ??
     null;
   const summary =
-    aiInsight?.finalDecision?.summary ??
-    aiInsight?.executiveSummary ??
     reportSnapshot?.opportunity?.finalDecision?.summary ??
     null;
-  const hasGeneratedReport = Boolean(latestSnapshot);
+  const hasAnalysisSnapshot = Boolean(latestSnapshot);
   const reportReady = Boolean(latestSnapshot);
-  const pdfAvailable = Boolean(aiInsight?.aiLabPdfAvailable || analysisRunId || professionalReport);
+  const pdfAvailable = false;
   const reportSource = resolveRadarAnalysisReportSource({
     reportReady,
-    hasGeneratedReport,
-    pdfAvailable,
-    analysisRunId,
-    professionalReport,
-    analysisDocumentBundle
+    hasAnalysisSnapshot,
   });
   const lifecycleStatus =
-    reportSource === "ai_lab"
+    pipelineStatus === "ANALYZED"
       ? "completed"
       : reportReady
         ? "completed_preliminary"
@@ -878,10 +897,10 @@ async function buildRadarAnalysisStatusResult(input: {
     reportReady,
     pdfAvailable,
     reportUrl: `/opportunities/${analysis.id}`,
-    pdfUrl: reportSource === "ai_lab" && pdfAvailable ? `/api/analyses/${analysis.id}/ai-lab-report.pdf` : null,
+    pdfUrl: null,
     decision,
     summary,
-    professionalReport,
+    professionalReport: professionalReportData,
     analysisDocumentBundle,
     updatedAt: analysis.updatedAt.toISOString()
   } satisfies RadarAnalysisStatusResult;
@@ -891,39 +910,6 @@ export async function getRadarAnalysisStatus(input: {
   userId: string;
   analysisId: string;
 }, options?: { allowReconcile?: boolean }): Promise<RadarAnalysisStatusResult | null> {
-  const status = await buildRadarAnalysisStatusResult(input);
-
-  if (!status) {
-    return null;
-  }
-
-  if (options?.allowReconcile === false || !shouldReconcileRadarAnalysisWithAiLab(status)) {
-    return status;
-  }
-
-  radarLogger.info("Reconciling incomplete radar analysis with AI Lab.", {
-    analysisId: status.analysisId,
-    pipelineStatus: status.pipelineStatus,
-    lifecycleStatus: status.lifecycleStatus,
-    reportSource: status.reportSource,
-    analysisRunId: status.analysisRunId,
-    jobId: status.jobId,
-    hasProfessionalReport: hasNonEmptyRecord(status.professionalReport),
-    hasAnalysisDocumentBundle: hasNonEmptyRecord(status.analysisDocumentBundle),
-    pdfAvailable: status.pdfAvailable
-  });
-
-  await refreshReport(input.userId, input.analysisId, {
-    aiMode: "AI_ONLY",
-    requireAiInsight: false,
-    aiLabResponseSource: "status-reconciliation"
-  }).catch((error) => {
-    radarLogger.warn("Radar status reconciliation with AI Lab failed.", {
-      analysisId: input.analysisId,
-      error
-    });
-  });
-
   return buildRadarAnalysisStatusResult(input);
 }
 
@@ -1141,6 +1127,28 @@ function isPreliminaryOpportunityAssessment(value: unknown) {
   return strategyActions.some((item) => String(item).trim().toLowerCase() === "analysis_stage:preliminary");
 }
 
+async function removePreliminaryMarkerFromAssessment(analysisId: string) {
+  const assessment = await prisma.opportunityAssessment.findUnique({
+    where: { analysisId },
+    select: { strategyActions: true }
+  });
+
+  if (!assessment || !Array.isArray(assessment.strategyActions)) {
+    return;
+  }
+
+  const filtered = assessment.strategyActions
+    .map((item) => String(item))
+    .filter((item) => item.trim().toLowerCase() !== "analysis_stage:preliminary");
+
+  await prisma.opportunityAssessment.updateMany({
+    where: { analysisId },
+    data: {
+      strategyActions: filtered as unknown as Prisma.InputJsonValue
+    }
+  });
+}
+
 function analysisSourceReferencesIncludePncpControl(
   sourceReferences: Prisma.JsonValue,
   numeroControlePncp: string,
@@ -1179,92 +1187,7 @@ async function processRadarImportDocumentsInBackground(input: {
   const skippedSourceUrls = new Set(input.skipSourceUrls ?? []);
 
   try {
-    // ─── Fast path: let AI Lab download and analyze directly from PNCP ────────
-    // This eliminates ~30-60s of download + re-upload overhead.
-    if (serverEnv.AI_LAB_ENABLED) {
-      try {
-        const userRecord = await prisma.user.findUnique({
-          where: { id: input.userId },
-          select: { aiLabApiKey: true, name: true, email: true }
-        });
-
-        const aiLabKey = await getOrProvisionAiLabKey({
-          userId: input.userId,
-          userName: userRecord?.name ?? "",
-          userEmail: userRecord?.email ?? "",
-          plan: "FREE",
-          currentKey: userRecord?.aiLabApiKey ?? null
-        });
-
-        if (aiLabKey) {
-          radarLogger.info("Radar: trying fast path via AI Lab analyze-pncp.", {
-            analysisId: input.analysisId,
-            numeroControlePncp: input.numeroControlePncp,
-          });
-
-          const pncpResult = await analyzePncpDirectly({
-            apiKey: aiLabKey,
-            numeroControlePNCP: input.numeroControlePncp,
-            pncpId: input.pncpId,
-            ano: input.ano,
-            sequencialCompra: input.sequencialCompra,
-            analysisId: input.analysisId,
-          });
-
-          if (pncpResult?.result) {
-            radarLogger.info("Radar: fast path succeeded via AI Lab analyze-pncp.", {
-              analysisId: input.analysisId,
-              numeroControlePncp: input.numeroControlePncp,
-              aiLabStatus: pncpResult.status,
-              jobId: pncpResult.jobId ?? null,
-              analysisRunId:
-                typeof pncpResult.result.analysisRunId === "string" ? pncpResult.result.analysisRunId : null,
-              pdfAvailable: pncpResult.result.pdfAvailable ?? false,
-              hasProfessionalReport: Boolean(pncpResult.result.professionalReport)
-            });
-
-            // Refresh the report with the AI Lab result already available
-            await refreshReport(input.userId, input.analysisId, {
-              aiMode: "AI_ONLY",
-              requireAiInsight: false,
-              precomputedAiLabResult: {
-                ...pncpResult.result,
-                jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
-                status: pncpResult.status
-              },
-              aiLabResponseSource: "radar-fast-path"
-            });
-
-            await createUserNotification({
-              userId: input.userId,
-              type: "ANALYSIS_UPDATED",
-              title: "Analise do edital concluida",
-              message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
-              linkUrl: `/opportunities/${input.analysisId}`,
-              metadata: {
-                popup: "analysis-ready",
-                analysisId: input.analysisId,
-                numeroControlePncp: input.numeroControlePncp
-              }
-            });
-            return;
-          }
-
-          radarLogger.info("Radar: fast path returned no result, falling back to local download.", {
-            analysisId: input.analysisId,
-            numeroControlePncp: input.numeroControlePncp,
-          });
-        }
-      } catch (fastPathError) {
-        radarLogger.warn("Radar: fast path failed, falling back to local download.", {
-          analysisId: input.analysisId,
-          numeroControlePncp: input.numeroControlePncp,
-          error: fastPathError
-        });
-      }
-    }
-
-    // ─── Fallback: download files locally and send to AI Lab ──────────────────
+    // ─── Download files locally and process ───────────────────────────────────
     for (const prefetchedDocument of input.prefetched?.documents ?? []) {
       if (skippedSourceUrls.has(prefetchedDocument.sourceFile.url)) {
         continue;
@@ -1306,6 +1229,9 @@ async function processRadarImportDocumentsInBackground(input: {
     }
 
     try {
+      // Always run rerunAnalysis to create extractedRequirements and
+      // editalParsedDocuments. The AI Lab professionalReport is saved
+      // separately as a snapshot — both reports coexist.
       await rerunAnalysis(input.userId, input.analysisId);
     } catch (error) {
       await markRadarEnrichmentFailed(input.analysisId, "analysis_stage:failed_enrichment");
@@ -1316,7 +1242,7 @@ async function processRadarImportDocumentsInBackground(input: {
         error
       });
       try {
-        const report = await refreshReport(input.userId, input.analysisId, {
+        const report = await refreshAnalysisSnapshot(input.userId, input.analysisId, {
           aiMode: "AI_ONLY",
           requireAiInsight: false
         });
@@ -1350,7 +1276,7 @@ async function processRadarImportDocumentsInBackground(input: {
       userId: input.userId,
       type: "ANALYSIS_UPDATED",
       title: "Analise do edital concluida",
-      message: "A leitura do edital terminou. Clique para abrir o relatório completo.",
+      message: "A leitura do edital terminou. Clique para abrir a análise completa.",
       linkUrl: `/opportunities/${input.analysisId}`,
       metadata: {
         popup: "analysis-ready",
@@ -1631,4 +1557,123 @@ async function ingestRadarDownloadedFile(input: {
   }
 
   return importedFiles;
+}
+
+// ---------------------------------------------------------------------------
+// AI Lab PNCP Fast Path
+// ---------------------------------------------------------------------------
+
+async function triggerAiLabPncpAnalysis(input: {
+  userId: string;
+  analysisId: string;
+  numeroControlePNCP: string;
+  pncpId?: string;
+  ano?: number;
+  sequencialCompra?: number;
+}): Promise<boolean> {
+  const { isEnabled, resolveAiLabApiKey, analyzePncp } = await import("@/server/integrations/ai-lab");
+  const { aiLabConfig } = await import("@/server/integrations/ai-lab/config");
+
+  if (!isEnabled() || !aiLabConfig.pncpEnabled()) {
+    return false;
+  }
+
+  const apiKey = await resolveAiLabApiKey({ serverApiKey: aiLabConfig.apiKey() });
+  if (!apiKey) {
+    return false;
+  }
+
+  const result = await analyzePncp(
+    {
+      numeroControlePNCP: input.numeroControlePNCP,
+      pncpId: input.pncpId,
+      ano: input.ano,
+      sequencialCompra: input.sequencialCompra,
+      analysisId: input.analysisId,
+    },
+    apiKey,
+  );
+
+  if (!result) {
+    return false;
+  }
+
+  radarLogger.info("AI Lab PNCP fast path completed.", {
+    analysisId: input.analysisId,
+    numeroControlePNCP: input.numeroControlePNCP,
+    status: result.status,
+    hasResult: !!result.result,
+    hasProfessionalReport: !!(result.result && (result.result as any).professionalReport),
+    resultKeys: result.result ? Object.keys(result.result as object).slice(0, 10) : [],
+  });
+
+  // Persist the AI Lab result into an analysis snapshot so the rich
+  // AiLabReport component can render professionalReport.
+  if (result.result && result.result.professionalReport) {
+    try {
+      const decision = result.result.decision ?? "";
+      const summary = result.result.summary ?? "";
+
+      await prisma.analysisSnapshot.create({
+        data: {
+          analysisId: input.analysisId,
+          title: `AI Lab PNCP - ${input.numeroControlePNCP}`,
+          status: "READY" as any,
+          contentSnapshot: {
+            snapshotKind: "OPPORTUNITY_SCOUT",
+            summary: summary || "Análise concluída.",
+            statusCounts: { COMPLIANT: 0, PARTIALLY_COMPLIANT: 0, NON_COMPLIANT: 0, MANUAL_REVIEW: 0 },
+            criticalFindings: result.result.risks ?? [],
+            missingDocuments: [],
+            manualReviewItems: [],
+            expiredItems: [],
+            opportunity: {
+              procurementObject: summary || "Licitação",
+              procurementContext: null,
+              competitionLevel: "MEDIUM",
+              competitionSummary: summary || "Análise concluída.",
+              pricingHighlights: [],
+              clarificationTitles: [],
+              impugnationTitles: [],
+              strategyActions: [],
+              requiredDocumentHighlights: [],
+            },
+            aiInsight: {
+              provider: "deepseek",
+              model: "deepseek-chat",
+              generatedAt: new Date().toISOString(),
+              professionalReport: result.result.professionalReport as Prisma.InputJsonValue,
+              executiveSummary: summary ?? "Análise concluída.",
+              finalDecision: {
+                decision,
+                summary,
+                basicInfo: {},
+                favorPoints: result.result.requirements ?? [],
+                attentionPoints: result.result.risks ?? [],
+              },
+              nextSteps: [],
+              criticalFindings: result.result.risks ?? [],
+              evidenceHighlights: result.result.requirements ?? [],
+              manualReviewFocus: [],
+              sectionAnalyses: [],
+            },
+          } as any,
+        },
+      });
+
+      radarLogger.info("AI Lab PNCP fast path snapshot persisted.", {
+        analysisId: input.analysisId,
+      });
+    } catch (snapshotErr) {
+      radarLogger.warn("Failed to persist AI Lab PNCP snapshot.", {
+        analysisId: input.analysisId,
+        error: (snapshotErr as Error).message,
+      });
+    }
+
+    // Remove the preliminary marker now that we have a real AI Lab result.
+    await removePreliminaryMarkerFromAssessment(input.analysisId);
+  }
+
+  return true;
 }
