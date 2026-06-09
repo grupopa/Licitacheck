@@ -1104,6 +1104,7 @@ export function RadarOpportunityDetailPage() {
 
               <section className="grid gap-3 xl:grid-cols-2">
                 <ObjectSummaryCard item={item} analysisState={analysisState} />
+                <OpportunityScoreCard item={item} analysisState={analysisState} />
               </section>
 
               <section className="mt-3">
@@ -1320,6 +1321,173 @@ function OpportunityDecisionPanel({
           ? "Clique em Analisar edital para obter decisao, riscos e documentos exigidos."
           : "O edital nao foi encontrado. Voce pode fazer upload manual ao analisar."}
       </p>
+    </section>
+  );
+}
+
+function OpportunityScoreCard({
+  item,
+  analysisState,
+}: {
+  item: RadarOpportunity;
+  analysisState: { status: AnalysisPipelineStatus; analysisId: string | null };
+}) {
+  const daysUntil = getDaysUntil(item.closingAt);
+  const recommendation = resolvePreliminaryRecommendation(item, analysisState);
+
+  const score = useMemo(() => {
+    let s = 0;
+
+    if (daysUntil !== null) {
+      if (daysUntil > 30) s += 30;
+      else if (daysUntil > 14) s += 22;
+      else if (daysUntil > 7) s += 14;
+      else if (daysUntil > 2) s += 7;
+      else s += 3;
+    } else {
+      s += 15;
+    }
+
+    if (item.normalizedItemsQuality === "HIGH") s += 25;
+    else if (item.normalizedItemsQuality === "MEDIUM") s += 15;
+    else s += 5;
+
+    if (item.editalAvailable !== false) s += 20;
+    else s += 5;
+
+    const warningCount = item.warnings.length;
+    if (warningCount === 0) s += 15;
+    else if (warningCount <= 2) s += 8;
+    else s += 3;
+
+    if (analysisState.status === "ANALYZED") s += 10;
+    else if (analysisState.status === "PROCESSING") s += 6;
+    else s += 3;
+
+    return Math.min(100, Math.max(0, s));
+  }, [daysUntil, item, analysisState.status]);
+
+  const gaugeAngle = (score / 100) * 180;
+  const gaugeColor =
+    score >= 70 ? "#22c55e" : score >= 45 ? "#eab308" : "#ef4444";
+
+  const riskLabel = recommendation.risk;
+  const riskColor =
+    riskLabel === "Baixo"
+      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      : riskLabel === "Médio"
+        ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
+        : "border-rose-400/30 bg-rose-400/10 text-rose-200";
+
+  const prazoLabel =
+    daysUntil !== null
+      ? daysUntil <= 0
+        ? "Encerrado"
+        : daysUntil <= 2
+          ? `${daysUntil}d`
+          : daysUntil <= 7
+            ? `${daysUntil}d`
+            : `${daysUntil}d`
+      : "--";
+
+  const prazoColor =
+    daysUntil !== null
+      ? daysUntil <= 2
+        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
+        : daysUntil <= 7
+          ? "border-amber-400/30 bg-amber-400/10 text-amber-200"
+          : "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      : "border-white/10 bg-white/[0.04] text-muted-foreground";
+
+  const aderenciaLabel = inferFitLabel(item);
+  const aderenciaColor =
+    aderenciaLabel === "Alta"
+      ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-200"
+      : aderenciaLabel === "Baixa"
+        ? "border-rose-400/30 bg-rose-400/10 text-rose-200"
+        : "border-amber-400/30 bg-amber-400/10 text-amber-200";
+
+  const r = 70;
+  const cx = 80;
+  const cy = 80;
+
+  function polarToCartesian(angle: number) {
+    const rad = ((180 - angle) * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy - r * Math.sin(rad) };
+  }
+
+  function describeArc(startAngle: number, endAngle: number) {
+    const start = polarToCartesian(startAngle);
+    const end = polarToCartesian(endAngle);
+    const largeArc = endAngle - startAngle > 180 ? 1 : 0;
+    return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`;
+  }
+
+  const arcPath = describeArc(0, gaugeAngle);
+
+  return (
+    <section className="rounded-xl border border-white/10 bg-white/[0.04] p-4 shadow-sm">
+      <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+        Score de Oportunidade
+      </p>
+
+      <div className="mt-3 flex flex-col items-center">
+        <svg viewBox="0 0 160 100" className="w-36 h-auto">
+          <path
+            d={describeArc(0, 180)}
+            fill="none"
+            stroke="rgba(255,255,255,0.06)"
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+          <path
+            d={arcPath}
+            fill="none"
+            stroke={gaugeColor}
+            strokeWidth="10"
+            strokeLinecap="round"
+          />
+          <text
+            x={cx}
+            y={cy - 8}
+            textAnchor="middle"
+            className="fill-foreground"
+            style={{ fontSize: "28px", fontWeight: 700 }}
+          >
+            {score}
+          </text>
+          <text
+            x={cx}
+            y={cy + 6}
+            textAnchor="middle"
+            className="fill-muted-foreground"
+            style={{ fontSize: "9px" }}
+          >
+            /100
+          </text>
+        </svg>
+      </div>
+
+      <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${riskColor}`}>
+          Risco: {riskLabel}
+        </span>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${prazoColor}`}>
+          Prazo: {prazoLabel}
+        </span>
+        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${aderenciaColor}`}>
+          Aderencia: {aderenciaLabel}
+        </span>
+      </div>
+
+      <div className="mt-3 rounded-lg border border-white/[0.06] bg-white/[0.03] p-2.5">
+        <p className="text-xs font-medium text-foreground leading-snug">
+          {recommendation.status}
+        </p>
+        <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground line-clamp-2">
+          {recommendation.justification}
+        </p>
+      </div>
     </section>
   );
 }
