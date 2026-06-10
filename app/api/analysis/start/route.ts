@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     revalidatePath("/opportunities");
     if (result.analysisId) {
       revalidatePath(`/opportunities/${result.analysisId}`);
-      revalidatePath(`/opportunities/${result.analysisId}/report`);
+      revalidatePath(`/opportunities/${result.analysisId}`);
     }
 
     const statusDetail = result.analysisId

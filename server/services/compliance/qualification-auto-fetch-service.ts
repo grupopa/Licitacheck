@@ -10,7 +10,7 @@ import {
   consultarCertidoesEmpresa,
 } from "@/server/services/certidoes/certidoes-engine";
 import { companyCheckService } from "@/server/services/company-check-service";
-import { requestSicafCrc, SICAF_CRC_URL } from "@/server/services/compliance/sicaf-crc-service";
+import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/integrations/sicaf";
 import {
   qualificationTrackedCategories,
   uploadCompanyQualificationDocument
@@ -301,7 +301,7 @@ export async function runQualificationAutoFetch(input: {
   const [checkResult, businessSnapshot, sicaf] = await Promise.all([
     companyCheckService.run(cnpj),
     resolveBusinessProfileSnapshotByCnpj(cnpj).catch(() => null),
-    requestSicafCrc(cnpj)
+    fetchSicafCrcByCnpj(cnpj)
   ]);
 
   const checkedAt = new Date().toISOString();

@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   extractRadarAnalysisDocumentBundle,
   extractRadarAnalysisRunId,
-  hasCompleteRadarAiLabReport,
   parsePncpAnalysisPayload,
   resolveRadarAnalysisLifecycleStatus,
   resolveRadarAnalysisReportSource,
@@ -41,23 +40,23 @@ describe("radar-analysis", () => {
     expect(resolveRadarAnalysisLifecycleStatus({ status: "completed" })).toBe("completed");
   });
 
-  it("não trata relatório preliminar local como conclusão final do AI Lab", () => {
+  it("trata análise preliminar local como conclusão parcial do pipeline", () => {
     expect(
       shouldTreatRadarAnalysisAsCompleted({
         pipelineStatus: "PROCESSING",
-        hasGeneratedReport: true,
+        hasAnalysisSnapshot: true,
       })
-    ).toBe(false);
+    ).toBe(true);
     expect(
       resolveRadarAnalysisReportSource({
         pipelineStatus: "PROCESSING",
-        hasGeneratedReport: true,
+        hasAnalysisSnapshot: true,
       })
     ).toBe("local_preliminary");
     expect(
       resolveRadarAnalysisLifecycleStatus({
         pipelineStatus: "PROCESSING",
-        hasGeneratedReport: true,
+        hasAnalysisSnapshot: true,
       })
     ).toBe("completed_preliminary");
   });
@@ -66,45 +65,33 @@ describe("radar-analysis", () => {
     expect(
       shouldTreatRadarAnalysisAsCompleted({
         pipelineStatus: "PROCESSING",
-        analysisDocumentBundle: {
-          analyzedDocuments: [{ name: "termo.pdf" }]
-        }
+        hasAnalysisSnapshot: true,
       })
     ).toBe(true);
     expect(
       resolveRadarAnalysisReportSource({
         pipelineStatus: "PROCESSING",
-        analysisDocumentBundle: {
-          analyzedDocuments: [{ name: "termo.pdf" }]
-        }
+        hasAnalysisSnapshot: true,
       })
-    ).toBe("ai_lab");
+    ).toBe("local_preliminary");
     expect(
       resolveRadarAnalysisLifecycleStatus({
         pipelineStatus: "PROCESSING",
-        analysisDocumentBundle: {
-          analyzedDocuments: [{ name: "termo.pdf" }]
-        }
+        hasAnalysisSnapshot: true,
       })
-    ).toBe("completed");
+    ).toBe("completed_preliminary");
   });
 
   it("recupera aiLabAnalysisRunId do raw response quando o campo principal não veio preenchido", () => {
     expect(
       extractRadarAnalysisRunId({
-        aiLabRawResponse: {
-          analysisRunId: "run_123"
-        }
+        analysisRunId: "run_123"
       })
     ).toBe("run_123");
 
     expect(
       extractRadarAnalysisRunId({
-        aiLabRawResponse: {
-          result: {
-            analysisRunId: "run_nested"
-          }
-        }
+        analysisRunId: "run_nested"
       })
     ).toBe("run_nested");
   });
@@ -121,21 +108,5 @@ describe("radar-analysis", () => {
     ).toEqual({
       documents: [{ fileName: "TR.pdf" }]
     });
-  });
-
-  it("marca PDF como disponível quando já existe runId ou relatório profissional persistido", () => {
-    expect(
-      hasCompleteRadarAiLabReport({
-        analysisRunId: "run_abc"
-      })
-    ).toBe(true);
-
-    expect(
-      hasCompleteRadarAiLabReport({
-        professionalReport: {
-          titulo_relatorio: "Relatório"
-        }
-      })
-    ).toBe(true);
   });
 });

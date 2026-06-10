@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
 
     return NextResponse.json(result, {
       status: 201

@@ -343,40 +343,6 @@
       border-radius: 8px !important;
     }
 
-    #relatorio-completo section,
-    #relatorio-completo .rounded-2xl,
-    #relatorio-completo .rounded-xl {
-      break-inside: avoid;
-      page-break-inside: avoid;
-    }
-
-    #relatorio-completo {
-      background: white !important;
-      color: #0f172a !important;
-      font-size: 11px !important;
-    }
-
-    #relatorio-completo [class*="bg-gradient"],
-    #relatorio-completo [class*="bg-[#F8FBFF]"],
-    #relatorio-completo [class*="bg-[#EFF6FF]"],
-    #relatorio-completo [class*="bg-[#F8FAFC]"],
-    #relatorio-completo [class*="dark:bg"],
-    #relatorio-completo [class*="bg-slate"],
-    #relatorio-completo [class*="bg-card"] {
-      background: white !important;
-    }
-
-    #relatorio-completo [class*="text-[#0B0F1A]"],
-    #relatorio-completo [class*="text-[#111827]"],
-    #relatorio-completo [class*="dark:text"] {
-      color: #0f172a !important;
-    }
-
-    #relatorio-completo [class*="text-[#334155]"],
-    #relatorio-completo [class*="text-[#475467]"],
-    #relatorio-completo [class*="text-muted"] {
-      color: #475467 !important;
-    }
   }
 }
 
@@ -738,36 +704,6 @@
 
   .workspace-note {
     @apply rounded-lg border border-border bg-muted/40 px-4 py-4 text-sm leading-6 text-muted-foreground;
-  }
-
-  .dark #relatorio-completo [class*="bg-white"] {
-    background-color: rgb(15 23 42 / 0.72) !important;
-  }
-
-  .dark #relatorio-completo [class*="bg-[#F8FBFF]"],
-  .dark #relatorio-completo [class*="bg-[#F8FAFC]"],
-  .dark #relatorio-completo [class*="bg-[#EFF6FF]"] {
-    background-color: rgb(15 23 42 / 0.72) !important;
-  }
-
-  .dark #relatorio-completo [class*="text-[#0B0F1A]"],
-  .dark #relatorio-completo [class*="text-[#111827]"],
-  .dark #relatorio-completo [class*="text-[#1F2937]"],
-  .dark #relatorio-completo [class*="text-[#1E293B]"] {
-    color: #e5edf7 !important;
-  }
-
-  .dark #relatorio-completo [class*="text-[#334155]"],
-  .dark #relatorio-completo [class*="text-[#475467]"],
-  .dark #relatorio-completo [class*="text-[#64748B]"] {
-    color: #aab7c9 !important;
-  }
-
-  .dark #relatorio-completo [class*="border-border"],
-  .dark #relatorio-completo [class*="border-[#D8E0EA]"],
-  .dark #relatorio-completo [class*="border-[#E2E8F0]"],
-  .dark #relatorio-completo [class*="border-[#BFDBFE]"] {
-    border-color: #263650 !important;
   }
 
   .admin-chip {

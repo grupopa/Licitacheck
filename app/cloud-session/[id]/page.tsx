@@ -8,7 +8,7 @@ const VIEWPORT_H = 720;
 const POLL_INTERVAL_MS = 400;
 
 export default function CloudSessionViewerPage() {
-  const { id } = useParams<{ id: string }>();
+  const id = useParams<{ id: string }>()?.id;
   const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);

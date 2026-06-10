@@ -81,7 +81,7 @@ export type ExtractedRequirementView = {
   requirementMatch: RequirementMatchView | null;
 };
 
-export type GeneratedReportView = {
+export type AnalysisSnapshotView = {
   id: string;
   title: string;
   status: "DRAFT" | "READY";
@@ -104,6 +104,7 @@ export type GeneratedReportView = {
     manualReviewFocus: string[];
     appealSupportPoints: string[];
     nextSteps: string[];
+    professionalReport?: Record<string, unknown>;
     sectionAnalyses?: Array<{
       section: string;
       status?: "OK" | "ATENCAO" | "RISCO" | "INSUFICIENTE";
@@ -111,11 +112,6 @@ export type GeneratedReportView = {
       summary: string;
       evidence: string[];
     }>;
-    aiLabAnalysisRunId?: string | null;
-    aiLabPdfAvailable?: boolean;
-    aiLabDocumentSelection?: Record<string, unknown>;
-    aiLabProfessionalReport?: Record<string, unknown>;
-    aiLabRawResponse?: Record<string, unknown>;
     cautionNote: string;
   } | null;
 };
@@ -302,6 +298,6 @@ export type AnalysisDetailView = {
   publicSourceChecks: SourceCheckView[];
   uploadedDocuments: UploadedDocumentView[];
   extractedRequirements: ExtractedRequirementView[];
-  generatedReports: GeneratedReportView[];
+  analysisSnapshots: AnalysisSnapshotView[];
   parsedDocument: unknown | null;
 };

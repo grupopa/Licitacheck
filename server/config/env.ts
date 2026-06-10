@@ -241,11 +241,17 @@ const serverEnvSchema = z.object({
   OPENAI_DOCUMENT_READER_MAX_FILE_SIZE_BYTES: z.coerce.number().int().min(1024 * 256).max(1024 * 1024 * 64).default(20 * 1024 * 1024),
   OPENAI_DOCUMENT_READER_MIN_CHARACTERS: z.coerce.number().int().min(0).max(2000).default(220),
   // AI Lab — serviço externo de análise de edital e recurso
-  AI_LAB_BASE_URL: z.string().trim().url().default("https://licitacoes-ai-lab-production.up.railway.app"),
+  AI_LAB_BASE_URL: z.string().trim().url().default("https://ai-lab-j6ybwiankq-rj.a.run.app"),
   AI_LAB_API_KEY: z.string().trim().optional(),
   AI_LAB_ADMIN_KEY: z.string().trim().optional(),
   AI_LAB_ENABLED: parseBooleanEnv(false),
   AI_LAB_CHAT_TIMEOUT_MS: z.coerce.number().int().min(5000).max(120000).default(30000),
+  AI_LAB_CHAT_ENABLED: parseBooleanEnv(true),
+  AI_LAB_ANALYSIS_ENABLED: parseBooleanEnv(true),
+  AI_LAB_RECURSO_ENABLED: parseBooleanEnv(true),
+  AI_LAB_SEARCH_ENABLED: parseBooleanEnv(true),
+  AI_LAB_PNCP_ENABLED: parseBooleanEnv(true),
+  AI_LAB_RADAR_ENABLED: parseBooleanEnv(true),
   CHAT_AI_MAX_RETRIES: z.coerce.number().int().min(0).max(3).default(1),
   CHAT_AI_RETRY_BACKOFF_MS: z.coerce.number().int().min(150).max(5000).default(600),
   AI_ORCHESTRATION_CACHE_MAX_ENTRIES: z.coerce.number().int().min(10).max(5000).default(400),
@@ -311,7 +317,7 @@ const serverEnvSchema = z.object({
   MONITORING_EMAIL_FETCH_MAX: z.coerce.number().int().min(1).max(200).default(50),
   MONITORING_EVENT_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   MONITORING_WHATSAPP_ENABLED: parseBooleanEnv(false),
-  MONITORING_WHATSAPP_PROVIDER: z.enum(["webhook", "twilio", "evolution"]).default("webhook"),
+  MONITORING_WHATSAPP_PROVIDER: z.preprocess(() => "baileys", z.literal("baileys")).default("baileys"),
   MONITORING_WHATSAPP_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(15000),
   MONITORING_WHATSAPP_RECIPIENTS: z
     .string()
@@ -323,15 +329,6 @@ const serverEnvSchema = z.object({
         .filter(Boolean)
         .slice(0, 20)
     ),
-  MONITORING_WHATSAPP_WEBHOOK_URL: z.string().trim().optional(),
-  MONITORING_WHATSAPP_WEBHOOK_TOKEN: z.string().trim().optional(),
-  MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID: z.string().trim().optional(),
-  MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN: z.string().trim().optional(),
-  MONITORING_WHATSAPP_TWILIO_FROM: z.string().trim().optional(),
-  MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL: optionalUrlEnv,
-  MONITORING_WHATSAPP_EVOLUTION_BASE_URL: optionalUrlEnv,
-  MONITORING_WHATSAPP_EVOLUTION_APIKEY: z.string().trim().optional(),
-  MONITORING_WHATSAPP_EVOLUTION_INSTANCE: z.string().trim().optional(),
   OCR_ENABLED: parseBooleanEnv(true),
   OCR_LANGUAGES: z.string().trim().min(1).default("por"),
   OCR_LANG_PATH: z.string().trim().optional(),
@@ -450,6 +447,12 @@ const parsed = serverEnvSchema.safeParse({
   AI_LAB_ADMIN_KEY: projectPreferredEnv("AI_LAB_ADMIN_KEY"),
   AI_LAB_ENABLED: projectPreferredEnv("AI_LAB_ENABLED"),
   AI_LAB_CHAT_TIMEOUT_MS: projectPreferredEnv("AI_LAB_CHAT_TIMEOUT_MS"),
+  AI_LAB_CHAT_ENABLED: projectPreferredEnv("AI_LAB_CHAT_ENABLED"),
+  AI_LAB_ANALYSIS_ENABLED: projectPreferredEnv("AI_LAB_ANALYSIS_ENABLED"),
+  AI_LAB_RECURSO_ENABLED: projectPreferredEnv("AI_LAB_RECURSO_ENABLED"),
+  AI_LAB_SEARCH_ENABLED: projectPreferredEnv("AI_LAB_SEARCH_ENABLED"),
+  AI_LAB_PNCP_ENABLED: projectPreferredEnv("AI_LAB_PNCP_ENABLED"),
+  AI_LAB_RADAR_ENABLED: projectPreferredEnv("AI_LAB_RADAR_ENABLED"),
   CHAT_AI_MAX_RETRIES: projectPreferredEnv("CHAT_AI_MAX_RETRIES"),
   CHAT_AI_RETRY_BACKOFF_MS: projectPreferredEnv("CHAT_AI_RETRY_BACKOFF_MS"),
   AI_ORCHESTRATION_CACHE_MAX_ENTRIES: projectPreferredEnv("AI_ORCHESTRATION_CACHE_MAX_ENTRIES"),
@@ -498,16 +501,6 @@ const parsed = serverEnvSchema.safeParse({
   MONITORING_WHATSAPP_PROVIDER: process.env.MONITORING_WHATSAPP_PROVIDER,
   MONITORING_WHATSAPP_TIMEOUT_MS: process.env.MONITORING_WHATSAPP_TIMEOUT_MS,
   MONITORING_WHATSAPP_RECIPIENTS: process.env.MONITORING_WHATSAPP_RECIPIENTS,
-  MONITORING_WHATSAPP_WEBHOOK_URL: process.env.MONITORING_WHATSAPP_WEBHOOK_URL,
-  MONITORING_WHATSAPP_WEBHOOK_TOKEN: process.env.MONITORING_WHATSAPP_WEBHOOK_TOKEN,
-  MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID: process.env.MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID,
-  MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN: process.env.MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN,
-  MONITORING_WHATSAPP_TWILIO_FROM: process.env.MONITORING_WHATSAPP_TWILIO_FROM,
-  MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL:
-    process.env.MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL,
-  MONITORING_WHATSAPP_EVOLUTION_BASE_URL: process.env.MONITORING_WHATSAPP_EVOLUTION_BASE_URL,
-  MONITORING_WHATSAPP_EVOLUTION_APIKEY: process.env.MONITORING_WHATSAPP_EVOLUTION_APIKEY,
-  MONITORING_WHATSAPP_EVOLUTION_INSTANCE: process.env.MONITORING_WHATSAPP_EVOLUTION_INSTANCE,
   OCR_ENABLED: process.env.OCR_ENABLED,
   OCR_LANGUAGES: process.env.OCR_LANGUAGES,
   OCR_LANG_PATH: process.env.OCR_LANG_PATH,
@@ -591,21 +584,6 @@ export const serverEnv = {
   monitoringWhatsappProvider: parsed.data.MONITORING_WHATSAPP_PROVIDER,
   monitoringWhatsappTimeoutMs: parsed.data.MONITORING_WHATSAPP_TIMEOUT_MS,
   monitoringWhatsappRecipients: parsed.data.MONITORING_WHATSAPP_RECIPIENTS,
-  monitoringWhatsappWebhookUrl: parsed.data.MONITORING_WHATSAPP_WEBHOOK_URL || undefined,
-  monitoringWhatsappWebhookToken: parsed.data.MONITORING_WHATSAPP_WEBHOOK_TOKEN || undefined,
-  monitoringWhatsappTwilioAccountSid:
-    parsed.data.MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID || undefined,
-  monitoringWhatsappTwilioAuthToken:
-    parsed.data.MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN || undefined,
-  monitoringWhatsappTwilioFrom: parsed.data.MONITORING_WHATSAPP_TWILIO_FROM || undefined,
-  monitoringWhatsappTwilioStatusCallbackUrl:
-    parsed.data.MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL || undefined,
-  monitoringWhatsappEvolutionBaseUrl:
-    parsed.data.MONITORING_WHATSAPP_EVOLUTION_BASE_URL || undefined,
-  monitoringWhatsappEvolutionApiKey:
-    parsed.data.MONITORING_WHATSAPP_EVOLUTION_APIKEY || undefined,
-  monitoringWhatsappEvolutionInstance:
-    parsed.data.MONITORING_WHATSAPP_EVOLUTION_INSTANCE || undefined,
   ocrLangPath: parsed.data.OCR_LANG_PATH || undefined,
   allowedUploadExtensions: new Set([...parsed.data.ALLOWED_UPLOAD_EXTENSIONS, ".docx"]),
   allowedUploadMimeTypes: new Set([
@@ -793,6 +771,12 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
     }
   }
 
+  if (env.OPENAI_DOCUMENT_READER_ENABLED && isBlank(env.OPENAI_API_KEY)) {
+    issues.push(
+      "OPENAI_API_KEY is required when OPENAI_DOCUMENT_READER_ENABLED=true."
+    );
+  }
+
   if (env.AI_LAB_ENABLED) {
     if (isBlank(env.AI_LAB_API_KEY) && isBlank(env.AI_LAB_ADMIN_KEY)) {
       issues.push(
@@ -805,12 +789,6 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
         "AI_LAB_BASE_URL points to localhost in production. Use the public AI Lab service URL."
       );
     }
-  }
-
-  if (env.OPENAI_DOCUMENT_READER_ENABLED && isBlank(env.OPENAI_API_KEY)) {
-    issues.push(
-      "OPENAI_API_KEY is required when OPENAI_DOCUMENT_READER_ENABLED=true."
-    );
   }
 
   if (env.DOCUMENT_VALIDITY_ALERT_EMAIL_ENABLED) {
@@ -847,38 +825,8 @@ function collectRuntimeGuardIssues(env: ParsedServerEnv) {
       );
     }
 
-    if (env.MONITORING_WHATSAPP_ENABLED) {
-      if (env.MONITORING_WHATSAPP_PROVIDER === "webhook") {
-        if (isBlank(env.MONITORING_WHATSAPP_WEBHOOK_URL)) {
-          issues.push(
-            "MONITORING_WHATSAPP_WEBHOOK_URL is required when MONITORING_WHATSAPP_PROVIDER=webhook."
-          );
-        }
-      }
-
-      if (env.MONITORING_WHATSAPP_PROVIDER === "twilio") {
-        if (
-          isBlank(env.MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID) ||
-          isBlank(env.MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN) ||
-          isBlank(env.MONITORING_WHATSAPP_TWILIO_FROM)
-        ) {
-          issues.push(
-            "MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID, MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN e MONITORING_WHATSAPP_TWILIO_FROM are required when MONITORING_WHATSAPP_PROVIDER=twilio."
-          );
-        }
-      }
-
-      if (env.MONITORING_WHATSAPP_PROVIDER === "evolution") {
-        if (
-          isBlank(env.MONITORING_WHATSAPP_EVOLUTION_BASE_URL) ||
-          isBlank(env.MONITORING_WHATSAPP_EVOLUTION_APIKEY) ||
-          isBlank(env.MONITORING_WHATSAPP_EVOLUTION_INSTANCE)
-        ) {
-          issues.push(
-            "MONITORING_WHATSAPP_EVOLUTION_BASE_URL, MONITORING_WHATSAPP_EVOLUTION_APIKEY e MONITORING_WHATSAPP_EVOLUTION_INSTANCE are required when MONITORING_WHATSAPP_PROVIDER=evolution."
-          );
-        }
-      }
+    if (env.MONITORING_WHATSAPP_ENABLED && env.MONITORING_WHATSAPP_PROVIDER !== "baileys") {
+      issues.push("MONITORING_WHATSAPP_PROVIDER must be baileys.");
     }
   }
 

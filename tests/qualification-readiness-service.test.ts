@@ -187,7 +187,7 @@ describe("qualification readiness service", () => {
         id: "doc-contrato-fraco",
         category: "CONTRATO_SOCIAL",
         originalName: "documento-societario.pdf",
-        extractedText: "Relatório operacional interno sobre fluxo financeiro e controle administrativo do trimestre.",
+        extractedText: "Síntese operacional interna sobre fluxo financeiro e controle administrativo do trimestre.",
         issueDate: null,
         expiryDate: new Date("2026-12-31T00:00:00.000Z"),
         uploadedAt: new Date("2026-04-24T10:00:00.000Z"),

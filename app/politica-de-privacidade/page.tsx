@@ -97,7 +97,7 @@ export default async function PrivacyPolicyPage() {
                 <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Prestar os serviços contratados (radar, análise, relatórios, kanban)</td>
+                <td className="px-4 py-2 text-[#475569]">Prestar os serviços contratados (radar, análise, decisões assistidas, kanban)</td>
                 <td className="px-4 py-2 text-[#475569]">Execução de contrato (art. 7º, V)</td>
               </tr>
               <tr>
@@ -218,10 +218,10 @@ export default async function PrivacyPolicyPage() {
             </thead>
             <tbody className="divide-y divide-[#F1F5F9]">
               <tr>
-                <td className="px-4 py-2 text-[#475569]">Railway (hospedagem)</td>
+                <td className="px-4 py-2 text-[#475569]">Google Cloud (hospedagem)</td>
                 <td className="px-4 py-2 text-[#475569]">Infraestrutura e banco de dados</td>
                 <td className="px-4 py-2 text-[#475569]">Todos os dados em repouso</td>
-                <td className="px-4 py-2 text-[#475569]">EUA</td>
+                <td className="px-4 py-2 text-[#475569]">Brasil (São Paulo)</td>
               </tr>
               <tr>
                 <td className="px-4 py-2 text-[#475569]">Brevo (e-mail transacional)</td>
@@ -258,7 +258,7 @@ export default async function PrivacyPolicyPage() {
 
       <LegalSection title="7. Transferência internacional de dados">
         <p>
-          Alguns de nossos fornecedores (Railway, PostHog, provedores de IA) estão localizados
+          Alguns de nossos fornecedores (Google Cloud, PostHog, provedores de IA) estão localizados
           nos Estados Unidos ou na União Europeia. Ao utilizar o LicitaCheck, você está ciente de
           que seus dados podem ser transferidos internacionalmente. Adotamos as seguintes
           salvaguardas (art. 33, LGPD):

@@ -31,7 +31,7 @@ function isNotificationStorageUnavailable(error: unknown) {
 
 function toNotificationItem(record: {
   id: string;
-  type: UserNotificationType;
+  type: UserNotificationType | "REPORT_READY";
   title: string;
   message: string;
   linkUrl: string | null;
@@ -40,7 +40,7 @@ function toNotificationItem(record: {
 }): UserNotificationItem {
   return {
     id: record.id,
-    type: record.type,
+    type: record.type === "REPORT_READY" ? "ANALYSIS_UPDATED" : record.type,
     title: record.title,
     message: record.message,
     linkUrl: record.linkUrl,

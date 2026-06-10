@@ -58,7 +58,7 @@ export default async function TermsOfUsePage() {
         <p>
           O LicitaCheck é uma plataforma SaaS B2G que apoia empresas na busca, análise,
           organização e acompanhamento de licitações públicas. O serviço pode incluir radar de
-          oportunidades, análise de editais, documentos de habilitação, relatórios, propostas,
+          oportunidades, análise de editais, documentos de habilitação, sínteses executivas, propostas,
           alertas, integrações e recursos administrativos.
         </p>
       </LegalSection>
@@ -96,7 +96,7 @@ export default async function TermsOfUsePage() {
         <p>
           O LicitaCheck auxilia na análise e organização de informações, mas não substitui
           conferência jurídica, contábil, fiscal, técnica ou operacional especializada. Resultados,
-          resumos, alertas e relatórios devem ser revisados pelo usuário antes de qualquer decisão
+          resumos, alertas e análises devem ser revisados pelo usuário antes de qualquer decisão
           ou envio a órgãos públicos, portais de compras ou terceiros.
         </p>
       </LegalSection>

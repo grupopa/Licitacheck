@@ -1,15 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 
-type GatewayStatus = "connected" | "disconnected" | "offline" | "not_configured" | "error" | "unknown";
+type GatewayStatus = "connected" | "awaiting_qr" | "disconnected" | "error" | "unknown";
 
 export function AdminWhatsAppManager() {
   const [status, setStatus] = useState<GatewayStatus>("unknown");
   const [number, setNumber] = useState<string | null>(null);
   const [provider, setProvider] = useState<string | null>(null);
-  const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
@@ -22,7 +21,7 @@ export function AdminWhatsAppManager() {
     setMessage(text);
   }
 
-  async function fetchStatus() {
+  const fetchStatus = useCallback(async () => {
     setLoading(true);
     try {
       const response = await fetch("/api/admin/whatsapp");
@@ -31,7 +30,6 @@ export function AdminWhatsAppManager() {
         setStatus(data.status ?? "unknown");
         setNumber(data.number ?? null);
         setProvider(data.provider ?? null);
-        setWebhookUrl(data.webhookUrl ?? null);
       } else {
         feedback("error", data.error ?? "Erro ao consultar status.");
       }
@@ -40,7 +38,7 @@ export function AdminWhatsAppManager() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   async function handleTest() {
     if (!testPhone.trim()) {
@@ -68,22 +66,25 @@ export function AdminWhatsAppManager() {
     }
   }
 
-  useEffect(() => { fetchStatus(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void fetchStatus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [fetchStatus]);
 
   const statusColor = {
     connected: "bg-emerald-500",
-    disconnected: "bg-red-500",
-    offline: "bg-gray-500",
-    not_configured: "bg-amber-500",
+    awaiting_qr: "bg-amber-500",
+    disconnected: "bg-gray-500",
     error: "bg-red-500",
     unknown: "bg-gray-400"
   }[status];
 
   const statusLabel = {
     connected: "Conectado",
+    awaiting_qr: "Aguardando QR Code",
     disconnected: "Desconectado",
-    offline: "Gateway offline",
-    not_configured: "Não configurado",
     error: "Erro",
     unknown: "Verificando..."
   }[status];
@@ -110,7 +111,7 @@ export function AdminWhatsAppManager() {
             <span className="font-medium">Provider:</span> {provider ?? "N/A"}
           </div>
           <div>
-            <span className="font-medium">Webhook:</span> {webhookUrl ? "Configurado" : "N/A"}
+            <span className="font-medium">Envio:</span> Baileys nativo
           </div>
         </div>
       </div>

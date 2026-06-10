@@ -282,7 +282,7 @@ export function AdminInternalContentConsole({
                 <Field label="Habilitação" value={content.sidebar.qualificationLabel} onChange={(value) => updateSidebar("qualificationLabel", value)} />
                 <Field label="Minhas Licitações" value={content.sidebar.pipelineLabel} onChange={(value) => updateSidebar("pipelineLabel", value)} />
                 <Field label="Lances" value={content.sidebar.biddingLabel} onChange={(value) => updateSidebar("biddingLabel", value)} />
-                <Field label="Relatórios" value={content.sidebar.reportsLabel} onChange={(value) => updateSidebar("reportsLabel", value)} />
+                <Field label="Análises" value={content.sidebar.reportsLabel} onChange={(value) => updateSidebar("reportsLabel", value)} />
                 <Field label="Ferramentas" value={content.sidebar.toolsLabel} onChange={(value) => updateSidebar("toolsLabel", value)} />
                 <Field label="Admin" value={content.sidebar.adminLabel} onChange={(value) => updateSidebar("adminLabel", value)} />
                 <Field label="Privacidade" value={content.sidebar.privacyLabel} onChange={(value) => updateSidebar("privacyLabel", value)} />

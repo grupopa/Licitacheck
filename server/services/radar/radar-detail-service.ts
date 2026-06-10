@@ -17,10 +17,8 @@ import {
   fetchJson
 } from "@/server/providers/shared/http-client";
 import {
-  choosePrimaryPncpAttachment,
   persistPncpAttachments,
   readPncpAttachmentCollection,
-  updatePncpAttachmentDownloadState,
   type PncpAttachmentCollection,
   type PncpPersistedAttachment
 } from "@/server/services/radar/pncp-attachments-store";
@@ -32,7 +30,6 @@ import {
 } from "@/server/services/radar/radar-utils";
 import {
   radarDetailMaxItemResultsLookups,
-  radarDetailItemResultsBatchSize,
   radarDetailItemsTimeoutMs,
   radarDetailFilesTimeoutMs,
   radarDetailItemResultsTimeoutMs,
@@ -374,21 +371,56 @@ export async function getRadarOpportunityByControl(
     [] as PncpFileReference[]
   );
 
-  if (parsedControl) {
-    try {
-      detail = await fetchJson<PncpPurchaseDetail>(
+  const detailPromise = parsedControl
+    ? fetchJson<PncpPurchaseDetail>(
         `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}/${parsedControl.sequencial}`,
         {
           provider: "pncp-radar",
-          timeoutMs: 60_000
+          timeoutMs: 15_000
         }
-      );
-    } catch (error) {
-      radarLogger.warn("PNCP detail endpoint failed for radar detail page. Falling back to indexed snapshot.", {
-        numeroControlePncp: control,
-        error
-      });
+      ).catch((error) => {
+        radarLogger.warn("PNCP detail endpoint failed for radar detail page. Will try fallbacks.", {
+          numeroControlePncp: control,
+          error
+        });
+        return null as PncpPurchaseDetail | null;
+      })
+    : Promise.resolve(null);
+
+  const indexedPromise = prisma.radarOpportunityIndex.findUnique({
+    where: { numeroControlePncp: control },
+    select: {
+      numeroControlePncp: true,
+      anoCompra: true,
+      sequencialCompra: true,
+      procurementNumber: true,
+      processo: true,
+      objetoCompra: true,
+      modalidadeNome: true,
+      valorTotalEstimado: true,
+      dataPublicacaoPncp: true,
+      dataAberturaProposta: true,
+      dataEncerramentoProposta: true,
+      situacaoCompraNome: true,
+      linkSistemaOrigem: true,
+      linkProcessoEletronico: true,
+      cnpj: true,
+      agency: true,
+      uf: true,
+      city: true
     }
+  }).catch(() => null);
+
+  const [detailFromApi, indexed] = await Promise.all([detailPromise, indexedPromise]);
+  detail = detailFromApi;
+
+  if (!detail && indexed) {
+    const effectiveParsedControl = parsedControl ?? {
+      cnpj: indexed.cnpj ?? control,
+      ano: String(indexed.anoCompra ?? ""),
+      sequencial: String(indexed.sequencialCompra ?? "")
+    };
+    detail = mapIndexedOpportunityToPurchaseDetail(indexed, effectiveParsedControl);
   }
 
   if (!detail && parsedControl) {
@@ -396,7 +428,7 @@ export async function getRadarOpportunityByControl(
       const searchUrl = `https://pncp.gov.br/api/consulta/v1/orgaos/${parsedControl.cnpj}/compras/${parsedControl.ano}?sequencialCompra=${parsedControl.sequencial}&tamanhoPagina=1`;
       const searchResult = await fetchJson<{ items?: PncpPurchaseDetail[] }>(searchUrl, {
         provider: "pncp-radar-search",
-        timeoutMs: 30_000
+        timeoutMs: 10_000
       });
       if (searchResult?.items?.[0]) {
         detail = searchResult.items[0];
@@ -409,43 +441,6 @@ export async function getRadarOpportunityByControl(
         numeroControlePncp: control,
         fallbackError
       });
-    }
-  }
-
-  if (!detail) {
-    const indexed = await prisma.radarOpportunityIndex.findUnique({
-      where: {
-        numeroControlePncp: control
-      },
-      select: {
-        numeroControlePncp: true,
-        anoCompra: true,
-        sequencialCompra: true,
-        procurementNumber: true,
-        processo: true,
-        objetoCompra: true,
-        modalidadeNome: true,
-        valorTotalEstimado: true,
-        dataPublicacaoPncp: true,
-        dataAberturaProposta: true,
-        dataEncerramentoProposta: true,
-        situacaoCompraNome: true,
-        linkSistemaOrigem: true,
-        linkProcessoEletronico: true,
-        cnpj: true,
-        agency: true,
-        uf: true,
-        city: true
-      }
-    });
-
-    if (indexed) {
-      const effectiveParsedControl = parsedControl ?? {
-        cnpj: indexed.cnpj ?? control,
-        ano: String(indexed.anoCompra ?? ""),
-        sequencial: String(indexed.sequencialCompra ?? "")
-      };
-      detail = mapIndexedOpportunityToPurchaseDetail(indexed, effectiveParsedControl);
     }
   }
 
@@ -473,13 +468,13 @@ export async function getRadarOpportunityByControl(
   );
   const hasFreshAttachmentList = files.length > 0;
   const hasNewAttachmentFromPortal = files.some((file) => file.url && !existingAttachmentUrls.has(file.url));
-  const attachmentCollection =
-    hasFreshAttachmentList && (!existingAttachmentCollection || hasNewAttachmentFromPortal)
-      ? await persistPncpAttachments({
-          editalId: control,
-          files
-        })
-      : existingAttachmentCollection;
+  const needsPersist = hasFreshAttachmentList && (!existingAttachmentCollection || hasNewAttachmentFromPortal);
+  const attachmentCollection = needsPersist
+    ? await persistPncpAttachments({
+        editalId: control,
+        files
+      }).catch(() => existingAttachmentCollection)
+    : existingAttachmentCollection;
 
   if (items.length === 0) {
     warnings.push("Itens detalhados ainda indisponiveis ou lentos no PNCP. O resumo inicial foi carregado primeiro.");
@@ -503,27 +498,20 @@ export async function getRadarOpportunityByControl(
 
   const itemResultsByItemNumber = new Map<number, PncpPurchaseItemResult[]>();
 
-  if (parsedControl) {
-    for (
-      let index = 0;
-      index < itemNumbersToFetchResults.length;
-      index += radarDetailItemResultsBatchSize
-    ) {
-      const batch = itemNumbersToFetchResults.slice(index, index + radarDetailItemResultsBatchSize);
-      const batchResults = await withTimeout(
-        Promise.all(
-        batch.map(async (itemNumber) => ({
+  if (parsedControl && itemNumbersToFetchResults.length > 0) {
+    const allResults = await withTimeout(
+      Promise.all(
+        itemNumbersToFetchResults.map(async (itemNumber) => ({
           itemNumber,
           results: await fetchPncpPurchaseItemResults(parsedControl, itemNumber)
         }))
-        ),
-        radarDetailItemResultsTimeoutMs,
-        [] as Array<{ itemNumber: number; results: PncpPurchaseItemResult[] }>
-      );
+      ),
+      radarDetailItemResultsTimeoutMs,
+      [] as Array<{ itemNumber: number; results: PncpPurchaseItemResult[] }>
+    );
 
-      for (const entry of batchResults) {
-        itemResultsByItemNumber.set(entry.itemNumber, entry.results);
-      }
+    for (const entry of allResults) {
+      itemResultsByItemNumber.set(entry.itemNumber, entry.results);
     }
   }
 
@@ -594,8 +582,15 @@ export async function getRadarOpportunityByControl(
     result.portalItemSummary = buildRadarDetailSummary(result.portalItems);
   }
 
-  result.items = await inferRadarCatalogCodes(result.items);
-  result.portalItems = await inferRadarCatalogCodes(result.portalItems);
+  void inferRadarCatalogCodes(result.items).then((enrichedItems) => {
+    result.items = enrichedItems;
+    writeRadarDetailCache(control, result);
+  }).catch(() => undefined);
+
+  void inferRadarCatalogCodes(result.portalItems).then((enrichedPortalItems) => {
+    result.portalItems = enrichedPortalItems;
+    writeRadarDetailCache(control, result);
+  }).catch(() => undefined);
 
   void prisma.radarOpportunityIndex
     .update({

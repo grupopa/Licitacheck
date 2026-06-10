@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   Building2,
   CircleAlert,
   FileSearch,
@@ -12,10 +11,8 @@ import {
 } from "lucide-react";
 
 import { AnalysisDetailTabs } from "@/components/analyses/analysis-detail-tabs";
-import { GenerateAiReportButton } from "@/components/analyses/generate-ai-report-button";
 import { QualificationReadinessCard } from "@/components/analyses/qualification-readiness-card";
 import { RerunAnalysisButton } from "@/components/analyses/rerun-analysis-button";
-import { GenerateAppealButton } from "@/components/analyses/generate-appeal-button";
 import { DatabaseUnavailableState } from "@/components/shared/database-unavailable-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import {
@@ -28,7 +25,6 @@ import { Button } from "@/components/ui/button";
 import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime } from "@/lib/format";
 import { sanitizeOpportunityDisplayName } from "@/lib/opportunity-display";
-import { serverEnv } from "@/server/config/env";
 import { requireCurrentUser } from "@/server/auth/session";
 import { getAnalysisDetail } from "@/server/services/analysis-service";
 import { getQualificationReadinessByAnalysis } from "@/server/services/compliance/qualification-readiness-service";
@@ -80,19 +76,6 @@ export default async function AnalysisDetailPage({ params }: Params) {
 
   const redFlagsCount = company?.redFlags.length ?? 0;
 
-  const hasEdital = analysis.uploadedDocuments.some(
-    (d: { bucket: string; category?: string; storagePath?: string | null }) =>
-      (d.bucket === "EDITAL" ||
-        d.bucket === "TERMO_REFERENCIA" ||
-        d.category === "EDITAL" ||
-        d.category === "TERMO_REFERENCIA") &&
-      Boolean(d.storagePath)
-  );
-  const hasConcorrenteDocuments = analysis.uploadedDocuments.some(
-    (d: { bucket: string; storagePath?: string | null }) =>
-      (d.bucket === "QUALIFICACAO" || d.bucket === "PROPOSTA_CATALOGO") && Boolean(d.storagePath)
-  );
-  const aiLabEnabled = serverEnv.AI_LAB_ENABLED;
   const displayTitle = sanitizeOpportunityDisplayName({
     caseName: analysis.caseName,
     editalNumber: analysis.editalNumber,
@@ -307,36 +290,13 @@ export default async function AnalysisDetailPage({ params }: Params) {
                 {decisionSummary.nextAction}
               </p>
 
-              {aiLabEnabled ? (
-                <GenerateAiReportButton
-                  analysisId={analysis.id}
-                  idleLabel="Atualizar análise IA do edital"
-                  pendingLabel="Analisando edital..."
-                  className="w-full"
-                />
-              ) : null}
-
               <Button asChild variant="outline" className="w-full border-border">
-                <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-                  Abrir relatório executivo
-                  <ArrowRight className="h-4 w-4" />
+                <Link href={`/analyses/${analysis.id}`} className="gap-2">
+                  Abrir análise completa
                 </Link>
               </Button>
             </div>
           </SectionCard>
-
-          {aiLabEnabled && (
-            <SectionCard
-              title="Análise de recurso"
-              subtitle="Identifica irregularidades e gera minuta de recurso administrativo."
-            >
-              <GenerateAppealButton
-                analysisId={analysis.id}
-                hasDocuments={hasConcorrenteDocuments}
-                hasEdital={hasEdital}
-              />
-            </SectionCard>
-          )}
 
           <SectionCard
             title="Leitura rápida"
@@ -359,7 +319,7 @@ export default async function AnalysisDetailPage({ params }: Params) {
 
       <SectionCard
         title="Evidências, checklist e trilha de auditoria"
-        subtitle="Use as abas para documentos, requisitos, conformidade, assistente e relatório."
+        subtitle="Use as abas para documentos, requisitos e conformidade."
       >
         <AnalysisDetailTabs analysis={analysis} />
       </SectionCard>
@@ -528,6 +488,6 @@ function buildDecisionSummary(input: {
     description:
       "Não há sinais críticos relevantes nesta etapa e a leitura está mais consistente para encaminhamento.",
     nextAction:
-      "Consolide a recomendação final, registre as evidências principais e siga para o relatório executivo."
+      "Consolide a recomendação final, registre as evidências principais e finalize a análise executiva."
   };
 }

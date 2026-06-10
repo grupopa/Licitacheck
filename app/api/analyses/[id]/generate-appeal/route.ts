@@ -6,7 +6,7 @@
  * Fluxo:
  * 1. Valida que é COMPETITOR_REVIEW e que o usuário tem plano adequado
  * 2. Busca documentos do bucket EDITAL e QUALIFICACAO no storage
- * 3. Envia para o AI Lab via ai-lab-client
+ * 3. Envia para o serviço de análise
  * 4. Salva resultado em OpportunityAssessment.impugnationPoints
  * 5. Notifica o usuário
  */
@@ -18,12 +18,6 @@ import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
 import { AppError } from "@/server/errors/app-error";
-import { serverEnv } from "@/server/config/env";
-import {
-  analyzeRecursoWithAiLab,
-  getOrProvisionAiLabKey,
-  type AiLabDocumentUpload,
-} from "@/server/services/ai/ai-lab-client";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import {
@@ -33,6 +27,9 @@ import {
   resolveAiAuditStatusFromError,
 } from "@/server/services/ai/ai-access-governance-service";
 import { assertAiWriteAllowed, resolveRequestIpAddress } from "@/server/security/ai-throttle";
+import { analyzeRecurso, isEnabled as aiLabEnabled, resolveAiLabApiKey } from "@/server/integrations/ai-lab";
+import { aiLabConfig } from "@/server/integrations/ai-lab/config";
+import { logger } from "@/server/logging/logger";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -66,15 +63,6 @@ export async function POST(request: Request, { params }: Params) {
   try {
     const user = await requireCurrentUserForApi(request);
     auditUserContext = { userId: user.id, planKey: user.subscription.plan.key };
-
-    if (!serverEnv.AI_LAB_ENABLED) {
-      throw new AppError({
-        message: "Análise de recurso via AI Lab não está habilitada.",
-        code: "AI_REPORT_UNAVAILABLE",
-        statusCode: 503,
-        exposeMessage: true,
-      });
-    }
 
     await assertAiWriteAllowed({
       userId: user.id,
@@ -133,7 +121,7 @@ export async function POST(request: Request, { params }: Params) {
     const storedDocuments = analysis.uploadedDocuments.filter((document) => Boolean(document.storagePath));
 
     // Busca documentos oficiais da licitação. Para recurso administrativo, o
-    // AI Lab precisa receber edital/TR separado dos documentos do concorrente.
+    // serviço de análise precisa receber edital/TR separado dos documentos do concorrente.
     const editalDocsByRole = storedDocuments.filter(
       (document) =>
         document.bucket === "EDITAL" ||
@@ -169,31 +157,8 @@ export async function POST(request: Request, { params }: Params) {
       });
     }
 
-    // Busca ou provisiona a API key do AI Lab para este usuário
-    const userRecord = await prisma.user.findUnique({
-      where: { id: user.id },
-      select: { aiLabApiKey: true, name: true, email: true },
-    });
-
-    const aiLabKey = await getOrProvisionAiLabKey({
-      userId: user.id,
-      userName: userRecord?.name ?? user.name,
-      userEmail: userRecord?.email ?? user.email,
-      plan: user.subscription.plan.key,
-      currentKey: userRecord?.aiLabApiKey ?? null,
-    });
-
-    if (!aiLabKey) {
-      throw new AppError({
-        message: "Não foi possível autenticar com o serviço de análise. Tente novamente em instantes.",
-        code: "AI_REPORT_UNAVAILABLE",
-        statusCode: 503,
-        exposeMessage: true,
-      });
-    }
-
     // Lê os buffers dos arquivos do storage em paralelo para evitar I/O serial.
-    const editalDocuments: AiLabDocumentUpload[] = (
+    const editalDocuments = (
       await Promise.all(
         editalSourceDocs
           .filter((doc) => Boolean(doc.storagePath))
@@ -206,12 +171,9 @@ export async function POST(request: Request, { params }: Params) {
             category: doc.category,
           }))
       )
-    ).map((entry) => ({
-      ...entry,
-      // Mantém a tipagem estrita exigida pelo AiLabDocumentUpload.
-    })) as AiLabDocumentUpload[];
+    );
 
-    // O AI Lab exige que os documentos do concorrente cheguem como ZIP.
+    // O serviço de análise exige que os documentos do concorrente cheguem como ZIP.
     // Se o usuário enviou um ZIP único, preservamos; se enviou PDFs/DOCXs
     // separados, compactamos tudo antes de chamar o serviço.
     let concorrenteBuffer: Buffer;
@@ -243,153 +205,108 @@ export async function POST(request: Request, { params }: Params) {
       select: { companyName: true, cnpj: true },
     });
 
-    // Chama o AI Lab
-    const resultado = await analyzeRecursoWithAiLab({
-      apiKey: aiLabKey,
-      editalDocuments,
-      concorrenteZipBuffer: concorrenteBuffer,
-      concorrenteZipFilename: concorrenteFilename,
-      analysisId: id,
-      dadosEmpresa: businessProfile
-        ? {
-            razaoSocial: businessProfile.companyName ?? "",
-            cnpj: businessProfile.cnpj ?? "",
-          }
-        : undefined,
-    });
-
-    if (!resultado) {
+    if (!aiLabEnabled() || !aiLabConfig.recursoEnabled()) {
       throw new AppError({
-        message: "O serviço de análise de recurso está temporariamente indisponível. Tente novamente em instantes.",
-        code: "AI_REPORT_UNAVAILABLE",
-        statusCode: 503,
+        message: "Análise de recurso não disponível. Verifique se o serviço está habilitado.",
+        code: "NOT_IMPLEMENTED",
+        statusCode: 501,
         exposeMessage: true,
       });
     }
 
-    const irregularidades = Array.isArray(resultado.irregularidades)
-      ? resultado.irregularidades.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      : [];
-    const fundamentosJuridicos = Array.isArray(resultado.fundamentosJuridicos)
-      ? resultado.fundamentosJuridicos.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      : [];
-    const recomendacoes = Array.isArray(resultado.recomendacoes)
-      ? resultado.recomendacoes.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      : [];
-
-    // Salva resultado no OpportunityAssessment
-    const impugnationPoints = irregularidades.map((irregularidade) => ({
-      title: "Irregularidade identificada",
-      description: irregularidade,
-      severity: mapAppealIrregularitySeverity(resultado.decision),
-      suggestedAction:
-        resultado.decision === "RECURSO_VIAVEL"
-          ? "Validar evidências e revisar minuta antes do protocolo."
-          : "Revisar com especialista antes de qualquer medida.",
-      legalBasis: fundamentosJuridicos[0] ?? null,
-      evidence: irregularidade,
-      eixo: "AI_LAB_RECURSO",
-    }));
-
-    const existingAssessment = await prisma.opportunityAssessment.findUnique({
-      where: { analysisId: id },
-      select: { id: true },
-    });
-
-    if (existingAssessment) {
-      await prisma.opportunityAssessment.update({
-        where: { analysisId: id },
-        data: {
-          impugnationPoints: impugnationPoints as never,
-          strategyActions: [resultado.minutaRecurso ? "MINUTA_GERADA" : "SEM_MINUTA"] as never,
-          executiveStatus: mapAppealExecutiveStatus(resultado.decision),
-        },
-      });
-    } else {
-      await prisma.opportunityAssessment.create({
-        data: {
-          analysisId: id,
-          executiveStatus: mapAppealExecutiveStatus(resultado.decision),
-          impugnationPoints: impugnationPoints as never,
-          strategyActions: [resultado.minutaRecurso ? "MINUTA_GERADA" : "SEM_MINUTA"] as never,
-        },
+    const apiKey = await resolveAiLabApiKey({ serverApiKey: aiLabConfig.apiKey() });
+    if (!apiKey) {
+      throw new AppError({
+        message: "Chave de API do AI Lab não configurada.",
+        code: "CONFIGURATION_ERROR",
+        statusCode: 500,
+        exposeMessage: false,
       });
     }
 
-    // Salva a minuta no relatório
-    const existingReport = await prisma.generatedReport.findFirst({
-      where: { analysisId: id },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, contentSnapshot: true },
+    const recursoLogger = logger.child({ route: routeId, analysisId: id });
+    recursoLogger.info("Iniciando análise de recurso via AI Lab.", {
+      editalDocCount: editalDocuments.length,
+      concorrenteDocCount: concorrenteDocs.length,
     });
 
-    const appealData = {
-      decision: resultado.decision,
-      confidence: resultado.confidence,
-      resumo: resultado.resumo,
-      minutaRecurso: resultado.minutaRecurso,
-      prazoRecurso: resultado.prazoRecurso,
-      irregularidades,
-      fundamentosJuridicos,
-      recomendacoes,
-      checklistHabilitacao: Array.isArray(resultado.checklistHabilitacao) ? resultado.checklistHabilitacao : [],
-      validadeCertidoes: Array.isArray(resultado.validadeCertidoes) ? resultado.validadeCertidoes : [],
-      conformidadeProposta: Array.isArray(resultado.conformidadeProposta) ? resultado.conformidadeProposta : [],
-      dadosEdital: resultado.dadosEdital,
+    const result = await analyzeRecurso(
+      {
+        editalDocuments,
+        concorrenteZipBuffer: concorrenteBuffer,
+        concorrenteZipFilename: concorrenteFilename,
+        analysisId: id,
+        dadosEmpresa: {
+          razaoSocial: businessProfile?.companyName ?? undefined,
+          cnpj: businessProfile?.cnpj ?? undefined,
+        },
+      },
+      apiKey,
+    );
+
+    if (!result) {
+      throw new AppError({
+        message: "Falha ao processar análise de recurso no AI Lab.",
+        code: "AI_LAB_FAILED",
+        statusCode: 502,
+        exposeMessage: true,
+      });
+    }
+
+    // Persiste o resultado no impugnationPoints da OpportunityAssessment
+    const impugnationData = {
+      decision: result.decision,
+      confidence: result.confidence,
+      resumo: result.resumo,
+      irregularidades: result.irregularidades,
+      fundamentosJuridicos: result.fundamentosJuridicos,
+      recomendacoes: result.recomendacoes,
+      minutaRecurso: result.minutaRecurso,
+      prazoRecurso: result.prazoRecurso,
+      checklistHabilitacao: result.checklistHabilitacao,
+      validadeCertidoes: result.validadeCertidoes,
+      conformidadeProposta: result.conformidadeProposta,
       generatedAt: new Date().toISOString(),
     };
 
-    if (existingReport) {
-      const currentSnapshot = (existingReport.contentSnapshot as Record<string, unknown>) ?? {};
-      await prisma.generatedReport.update({
-        where: { id: existingReport.id },
-        data: {
-          contentSnapshot: { ...currentSnapshot, appealAnalysis: appealData } as never,
-          status: "READY",
-        },
-      });
-    } else {
-      await prisma.generatedReport.create({
-        data: {
-          analysisId: id,
-          title: "Análise de Recurso Administrativo",
-          contentSnapshot: { appealAnalysis: appealData } as never,
-          status: "READY",
-          generatedAt: new Date(),
-        },
-      });
-    }
-
-    await createUserNotification({
-      userId: user.id,
-      type: "REPORT_READY",
-      title: "Análise de recurso gerada",
-      message: `${buildAppealDecisionLabel(resultado.decision)} para ${analysis.caseName}. ${irregularidades.length} irregularidade(s) encontrada(s).`,
-      linkUrl: `/analyses/${id}`,
-    });
-
-    revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}/report`);
-
-    await recordAiAccessAudit({
-      userId: user.id,
-      planKey: user.subscription.plan.key,
-      capability: "REPORT",
-      route: routeId,
-      status: "success",
-      analysisId: id,
-      details: {
-        irregularidades: irregularidades.length,
-        decision: resultado.decision,
+    await prisma.opportunityAssessment.updateMany({
+      where: { analysisId: id },
+      data: {
+        impugnationPoints: impugnationData,
+        executiveStatus: mapAppealExecutiveStatus(result.decision),
       },
     });
 
+    revalidatePath(`/analyses/${id}`);
+
+    await createUserNotification({
+      userId: user.id,
+      type: "SYSTEM",
+      title: "Análise de recurso concluída",
+      message: `Resultado: ${buildAppealDecisionLabel(result.decision)} — ${result.resumo || "Análise processada."}`,
+      metadata: { analysisId: id },
+    }).catch(() => undefined);
+
+    recursoLogger.info("Análise de recurso concluída com sucesso.", {
+      decision: result.decision,
+      confidence: result.confidence,
+    });
+
     return NextResponse.json({
-      ok: true,
-      decision: resultado.decision,
-      decisionLabel: buildAppealDecisionLabel(resultado.decision),
-      irregularidades: irregularidades.length,
-      hasMinuta: Boolean(resultado.minutaRecurso),
+      success: true,
+      analysisId: id,
+      recurso: {
+        decision: result.decision,
+        decisionLabel: buildAppealDecisionLabel(result.decision),
+        confidence: result.confidence,
+        resumo: result.resumo,
+        irregularidades: result.irregularidades,
+        fundamentosJuridicos: result.fundamentosJuridicos,
+        recomendacoes: result.recomendacoes,
+        minutaRecurso: result.minutaRecurso,
+        prazoRecurso: result.prazoRecurso,
+        checklistHabilitacao: result.checklistHabilitacao,
+      },
     });
   } catch (error) {
     if (auditUserContext) {

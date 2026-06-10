@@ -6,7 +6,6 @@ import { sendEmail } from "@/server/notifications/email/email-service";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
 import type { UnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
-import { sendWhatsappMonitoringAlert } from "@/src/modules/monitoring-v2/services/whatsapp.service";
 
 const alertLogger = logger.child({
   scope: "monitoring-v2-alert-service"
@@ -208,7 +207,7 @@ async function persistDeliveryRecord(input: {
   eventId: string;
   channel: DeliveryChannel;
   provider?: string | null;
-  status: "SENT" | "FAILED";
+  status: "QUEUED" | "SENT" | "FAILED";
   sentAt?: Date | null;
   responseJson: Prisma.InputJsonValue;
 }) {
@@ -490,76 +489,16 @@ export async function dispatchMonitoringAlerts(input: {
         stats.skippedDuplicate += 1;
         stats.byChannel.WHATSAPP.skipped += 1;
       } else {
-        try {
-          const whatsappResult = await sendWhatsappMonitoringAlert({
-            event,
-            userPhone: user?.phone,
-            userWhatsappNumber: user?.whatsappNumber
-          });
-          const sent = whatsappResult.ok;
-
-          await persistDeliveryRecord({
-            userId: input.userId,
-            eventId: event.persistedId,
-            channel: "WHATSAPP",
-            provider: whatsappResult.provider,
-            status: sent ? "SENT" : "FAILED",
-            sentAt: sent ? new Date() : null,
-            responseJson: {
-              delivered: whatsappResult.delivered,
-              failed: whatsappResult.failed,
-              skipped: whatsappResult.skipped,
-              reason: whatsappResult.reason ?? null
-            }
-          });
-
-          if (sent) {
-            markDeliverySent(event.persistedId, "WHATSAPP");
-            stats.sent += 1;
-            stats.byChannel.WHATSAPP.sent += 1;
-
-            await prisma.monitoringEvent
-              .update({
-                where: {
-                  id: event.persistedId
-                },
-                data: {
-                  whatsappSentAt: new Date()
-                }
-              })
-              .catch((error) => {
-                alertLogger.warn("Failed to update monitoring event after WhatsApp delivery.", {
-                  userId: input.userId,
-                  eventId: event.persistedId,
-                  error
-                });
-              });
-          } else {
-            stats.failed += 1;
-            stats.byChannel.WHATSAPP.failed += 1;
+        await persistDeliveryRecord({
+          userId: input.userId,
+          eventId: event.persistedId,
+          channel: "WHATSAPP",
+          provider: "baileys",
+          status: "QUEUED",
+          responseJson: {
+            reason: "QUEUED_FOR_BAILEYS_DAEMON"
           }
-        } catch (error) {
-          stats.failed += 1;
-          stats.byChannel.WHATSAPP.failed += 1;
-
-          await persistDeliveryRecord({
-            userId: input.userId,
-            eventId: event.persistedId,
-            channel: "WHATSAPP",
-            provider: serverEnv.monitoringWhatsappProvider,
-            status: "FAILED",
-            responseJson: {
-              reason: "WHATSAPP_DELIVERY_ERROR",
-              error: error instanceof Error ? error.message : "UNKNOWN_WHATSAPP_ERROR"
-            }
-          });
-
-          alertLogger.warn("Failed to dispatch WhatsApp monitoring alert.", {
-            userId: input.userId,
-            eventId: event.persistedId,
-            error
-          });
-        }
+        });
       }
     }
   }

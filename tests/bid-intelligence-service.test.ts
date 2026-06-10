@@ -126,7 +126,7 @@ describe("buildBidIntelligence", () => {
         alerts: []
       },
       report: {
-        resumo: "Relatório narrativo sugere oportunidade excelente.",
+        resumo: "Síntese narrativa sugere oportunidade excelente.",
         riscos: [],
         enrichmentStatus: "completed"
       }

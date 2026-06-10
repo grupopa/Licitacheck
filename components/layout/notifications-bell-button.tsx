@@ -30,7 +30,6 @@ const panelPageSize = 8;
 function resolveTypeLabel(type: UserNotificationItem["type"]) {
   if (type === "ANALYSIS_CREATED") return "Análise criada";
   if (type === "ANALYSIS_UPDATED") return "Análise atualizada";
-  if (type === "REPORT_READY") return "Relatório pronto";
   if (type === "RADAR_IMPORTED") return "Importação Radar";
   return "Sistema";
 }
@@ -51,7 +50,6 @@ function formatNotificationTitle(item: UserNotificationItem) {
   return replaceOpportunityWord(
     normalizeGeneratedOpportunityPrefix(item.title)
       .replace(/\bAnalise de oportunidade criada\b/i, "Analise criada")
-      .replace(/\bRelatorio de oportunidade atualizado\b/i, "Relatorio atualizado")
       .replace(/\bOportunidade importada do Radar\b/i, "Importação do Radar")
   );
 }
@@ -60,7 +58,6 @@ function formatNotificationMessage(item: UserNotificationItem) {
   return replaceOpportunityWord(
     normalizeGeneratedOpportunityPrefix(item.message)
       .replace(/\banalise de oportunidade\b/gi, "analise")
-      .replace(/\brelatorio de oportunidade\b/gi, "relatorio")
   );
 }
 

@@ -1,84 +1,39 @@
 import { NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
+import { getBaileysStatus } from "@/baileys-service";
 import { requireAdminPermissionForApi } from "@/server/admin/admin-permission-service";
-import { handleApiRouteError } from "@/server/http/api-response";
 import { serverEnv } from "@/server/config/env";
+import { prisma } from "@/server/db";
+import { handleApiRouteError } from "@/server/http/api-response";
 
 const actionSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("STATUS") }),
   z.object({ action: z.literal("TEST"), phone: z.string().min(10), message: z.string().min(1) })
 ]);
 
-async function getGatewayStatus(): Promise<{ status: string; number: string | null; uptime: number }> {
-  const webhookUrl = serverEnv.monitoringWhatsappWebhookUrl;
-  if (!webhookUrl) return { status: "not_configured", number: null, uptime: 0 };
-
-  // Derive health URL from webhook URL (replace /send/text with /health)
-  const baseUrl = webhookUrl.replace(/\/send\/text$/, "");
-  const healthUrl = `${baseUrl}/health`;
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const response = await fetch(healthUrl, { signal: controller.signal, cache: "no-store" });
-    clearTimeout(timeout);
-
-    if (!response.ok) return { status: "error", number: null, uptime: 0 };
-    return await response.json();
-  } catch {
-    return { status: "offline", number: null, uptime: 0 };
-  }
-}
-
-async function sendTestMessage(phone: string, message: string): Promise<{ ok: boolean; error?: string; messageId?: string }> {
-  const webhookUrl = serverEnv.monitoringWhatsappWebhookUrl;
-  const token = serverEnv.monitoringWhatsappWebhookToken;
-
-  if (!webhookUrl) return { ok: false, error: "MONITORING_WHATSAPP_WEBHOOK_URL não configurada." };
-
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { "x-api-key": token } : {})
-      },
-      body: JSON.stringify({ number: phone, text: message }),
-      signal: controller.signal
-    });
-
-    clearTimeout(timeout);
-
-    if (!response.ok) {
-      const data = await response.json().catch(() => ({}));
-      return { ok: false, error: data.error || `HTTP ${response.status}` };
-    }
-
-    const data = await response.json();
-    return { ok: true, messageId: data.messageId };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Erro desconhecido" };
-  }
+function hashValue(value: string) {
+  return createHash("sha256").update(value).digest("hex");
 }
 
 export async function GET(request: Request) {
   try {
     await requireAdminPermissionForApi(request, "TEAM_MANAGE");
+    const status = await getBaileysStatus();
 
-    const provider = serverEnv.monitoringWhatsappProvider;
-    const gatewayStatus = await getGatewayStatus();
-
-    return NextResponse.json({
-      ok: true,
-      provider,
-      ...gatewayStatus,
-      webhookUrl: serverEnv.monitoringWhatsappWebhookUrl || null,
-      recipients: serverEnv.monitoringWhatsappRecipients || null
-    }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json(
+      {
+        ok: true,
+        provider: "baileys",
+        status: status.connected ? "connected" : status.qrCode ? "awaiting_qr" : "disconnected",
+        connected: status.connected,
+        qrCode: status.qrCode,
+        message: status.message,
+        storageDir: serverEnv.localStorageRoot
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     return handleApiRouteError({
       error,
@@ -90,25 +45,59 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    await requireAdminPermissionForApi(request, "TEAM_MANAGE");
+    const { admin } = await requireAdminPermissionForApi(request, "TEAM_MANAGE");
+    const parsed = actionSchema.parse(await request.json());
 
-    const body = await request.json();
-    const parsed = actionSchema.parse(body);
-
-    switch (parsed.action) {
-      case "STATUS": {
-        const gatewayStatus = await getGatewayStatus();
-        return NextResponse.json({ ok: true, ...gatewayStatus });
-      }
-
-      case "TEST": {
-        const result = await sendTestMessage(parsed.phone, parsed.message);
-        if (!result.ok) {
-          return NextResponse.json({ ok: false, error: result.error }, { status: 502 });
-        }
-        return NextResponse.json({ ok: true, message: "Mensagem enviada!", messageId: result.messageId });
-      }
+    if (parsed.action === "STATUS") {
+      const status = await getBaileysStatus();
+      return NextResponse.json({ ok: true, provider: "baileys", ...status });
     }
+
+    const recipientPhone = parsed.phone.replace(/\D/g, "");
+    const now = new Date();
+    const normalizedMessage = parsed.message.trim();
+    const event = await prisma.monitoringEvent.create({
+      data: {
+        userId: admin.id,
+        source: "API",
+        portal: "ADMIN_WHATSAPP_TEST",
+        eventType: "NOTIFICATION",
+        title: "Teste WhatsApp Baileys",
+        description: `Mensagem de teste enviada para ${recipientPhone}.`,
+        message: normalizedMessage,
+        normalizedMessage,
+        messageHash: hashValue(`${recipientPhone}:${normalizedMessage}`),
+        dedupHash: hashValue(`admin-whatsapp-test:${admin.id}:${recipientPhone}:${now.toISOString()}`),
+        detectedCompany: false,
+        detectedBy: "UNKNOWN",
+        severity: "LOW",
+        eventTimestamp: now,
+        rawData: {
+          source: "admin-whatsapp-test",
+          recipientPhone
+        }
+      }
+    });
+
+    const delivery = await prisma.monitoringAlertDelivery.create({
+      data: {
+        userId: admin.id,
+        monitoringEventId: event.id,
+        channel: "WHATSAPP",
+        status: "QUEUED",
+        provider: "baileys",
+        responseJson: {
+          reason: "ADMIN_TEST_QUEUED_FOR_BAILEYS_DAEMON",
+          recipientPhone
+        }
+      }
+    });
+
+    return NextResponse.json({
+      ok: true,
+      deliveryId: delivery.id,
+      message: "Mensagem de teste adicionada à fila do Baileys."
+    });
   } catch (error) {
     return handleApiRouteError({
       error,

@@ -23,7 +23,7 @@ const highlights = [
   {
     icon: Sparkles,
     label: "AI Lab conectado",
-    text: "Relatórios e inteligência operacional preservados no fluxo."
+    text: "Análises e inteligência operacional preservadas no fluxo."
   }
 ];
 

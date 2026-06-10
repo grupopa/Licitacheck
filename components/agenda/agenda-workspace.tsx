@@ -137,8 +137,8 @@ export function AgendaWorkspace() {
   const [movingToOpportunities, setMovingToOpportunities] = useState<Record<string, true>>({});
   const [markingWon, setMarkingWon] = useState<Record<string, true>>({});
   const [isPending, startTransition] = useTransition();
-  const addControl = searchParams.get("add")?.trim();
-  const addManyParam = searchParams.get("addMany") ?? "";
+  const addControl = searchParams?.get("add")?.trim();
+  const addManyParam = searchParams?.get("addMany") ?? "";
   const addManyControls = useMemo(
     () => addManyParam.split(",").map((item) => item.trim()).filter(Boolean),
     [addManyParam]

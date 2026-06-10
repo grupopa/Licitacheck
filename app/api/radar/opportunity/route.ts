@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
-import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { prisma } from "@/server/db";
 import { handleApiRouteError } from "@/server/http/api-response";
@@ -63,11 +62,13 @@ export async function GET(request: Request) {
       });
     }
 
-    const result = await getRadarOpportunityByControl(payload.numeroControlePncp);
-    const analysisStates = await resolveRadarAnalysisStatesForControls({
-      userId: user.id,
-      numeroControlePncp: [payload.numeroControlePncp]
-    });
+    const [result, analysisStates] = await Promise.all([
+      getRadarOpportunityByControl(payload.numeroControlePncp),
+      resolveRadarAnalysisStatesForControls({
+        userId: user.id,
+        numeroControlePncp: [payload.numeroControlePncp]
+      })
+    ]);
     const analysisState = analysisStates[payload.numeroControlePncp];
     const analysisDocumentBundle = analysisState?.analysisId
       ? await readAnalysisDocumentBundle(analysisState.analysisId)
@@ -113,7 +114,7 @@ async function readAnalysisDocumentBundle(analysisId: string) {
       id: analysisId
     },
     select: {
-      generatedReports: {
+      analysisSnapshots: {
         orderBy: {
           updatedAt: "desc"
         },
@@ -126,15 +127,20 @@ async function readAnalysisDocumentBundle(analysisId: string) {
   });
 
   const latestSnapshot = analysis
-    ? analysis.generatedReports.find((report) => {
-        const aiInsight = readAiInsightFromSnapshot(report.contentSnapshot);
-        const rawResponse = aiInsight?.aiLabRawResponse;
-
+    ? analysis.analysisSnapshots.find((report) => {
+        const content = report.contentSnapshot as Record<string, unknown> | null;
+        if (!content) return false;
+        const aiInsight = content.aiInsight as Record<string, unknown> | undefined;
+        const rawResponse = aiInsight?.rawResponse;
         return isRecord(rawResponse) && isRecord(rawResponse.analysisDocumentBundle);
-      })?.contentSnapshot ?? analysis.generatedReports[0]?.contentSnapshot
+      })?.contentSnapshot ?? analysis.analysisSnapshots[0]?.contentSnapshot
     : null;
-  const aiInsight = latestSnapshot ? readAiInsightFromSnapshot(latestSnapshot) : null;
-  const rawResponse = aiInsight?.aiLabRawResponse;
+
+  if (!latestSnapshot || typeof latestSnapshot !== "object") return null;
+
+  const content = latestSnapshot as Record<string, unknown>;
+  const aiInsight = content.aiInsight as Record<string, unknown> | undefined;
+  const rawResponse = aiInsight?.rawResponse;
 
   if (!isRecord(rawResponse) || !isRecord(rawResponse.analysisDocumentBundle)) {
     return null;

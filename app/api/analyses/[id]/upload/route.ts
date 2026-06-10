@@ -36,11 +36,11 @@ export async function POST(request: Request, { params }: Params) {
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
     revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}/report`);
+    revalidatePath(`/analyses/${id}`);
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
     revalidatePath("/opportunities");
 
     return NextResponse.json({

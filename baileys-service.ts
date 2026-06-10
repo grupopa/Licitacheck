@@ -1,10 +1,10 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { makeWASocket, useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys';
 import pino from 'pino';
+import type { WASocket } from '@whiskeysockets/baileys';
 
 // Mantenha a instância do socket em memória para o worker
-export let waSocket: ReturnType<typeof makeWASocket> | null = null;
+export let waSocket: WASocket | null = null;
 export let currentQrCode: string | null = null;
 export let isWaConnected = false;
 
@@ -12,18 +12,29 @@ export let isWaConnected = false;
 const baseStorageDir = process.env.LOCAL_STORAGE_DIR?.trim() || path.resolve(process.cwd(), './storage/uploads');
 const qrCodeFile = path.join(baseStorageDir, 'baileys_qr.json');
 
+async function loadBaileys() {
+  const baileys = await import('@whiskeysockets/baileys');
+  return {
+    makeWASocket: baileys.makeWASocket,
+    createMultiFileAuthState: baileys.useMultiFileAuthState,
+    DisconnectReason: baileys.DisconnectReason
+  };
+}
+
 export async function connectToWhatsApp() {
   // Define o diretório de estado de autenticação de forma dinâmica.
   // No GCP (ex: Cloud Run), você pode montar um Cloud Storage bucket e
   // apontar a variável LOCAL_STORAGE_DIR para o caminho do volume.
   const authFolder = path.join(baseStorageDir, 'baileys_auth');
+  await fs.mkdir(authFolder, { recursive: true });
 
-  const { state, saveCreds } = await useMultiFileAuthState(authFolder);
+  const { makeWASocket, createMultiFileAuthState, DisconnectReason } = await loadBaileys();
+  const { state, saveCreds } = await createMultiFileAuthState(authFolder);
 
   const sock = makeWASocket({
     auth: state,
     printQRInTerminal: true, // Útil para gerar o QR code no painel/log da nuvem
-    logger: pino({ level: 'silent' }) as any // Reduz a verbosidade dos logs do Baileys
+    logger: pino({ level: 'silent' }) // Reduz a verbosidade dos logs do Baileys
   });
 
   sock.ev.on('connection.update', async (update) => {
@@ -60,6 +71,19 @@ export async function connectToWhatsApp() {
   sock.ev.on('creds.update', saveCreds);
 
   return sock;
+}
+
+export async function getBaileysStatus() {
+  try {
+    const data = await fs.readFile(qrCodeFile, 'utf-8');
+    return JSON.parse(data) as { connected: boolean; qrCode: string | null; message?: string };
+  } catch {
+    return {
+      connected: isWaConnected,
+      qrCode: currentQrCode,
+      message: isWaConnected ? 'WhatsApp conectado.' : 'Aguardando inicialização do serviço.'
+    };
+  }
 }
 
 export async function sendMonitoringAlert(phoneNumber: string, message: string) {

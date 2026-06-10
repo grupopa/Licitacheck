@@ -17,7 +17,7 @@ function isAnalysisReadyPopup(item: UserNotificationItem) {
   if (item.readAt) return false;
   if (!item.linkUrl) return false;
   if (item.metadata?.popup === "analysis-ready") return true;
-  return item.type === "ANALYSIS_UPDATED" || item.type === "REPORT_READY";
+  return item.type === "ANALYSIS_UPDATED";
 }
 
 export function NotificationPopupHost() {
@@ -157,7 +157,7 @@ export function NotificationPopupHost() {
               Análise concluída
             </p>
             <p className="mt-0.5 text-sm font-semibold text-foreground">
-              Relatório AI Lab pronto
+              Analise pronta
             </p>
             <p className="mt-1 text-xs leading-5 text-muted-foreground">
               A análise completa do edital está disponível para consulta.
@@ -179,7 +179,7 @@ export function NotificationPopupHost() {
           </Button>
           <Button type="button" size="sm" className="flex-1" onClick={() => void handleOpen(activePopup)} disabled={isOpening}>
             {isOpening ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-            Ver relatório
+            Ver analise
           </Button>
         </div>
       </div>

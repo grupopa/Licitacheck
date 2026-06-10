@@ -82,7 +82,7 @@ export const DEFAULT_INTERNAL_CONTENT: InternalContentPayload = {
     qualificationLabel: "Habilitação",
     pipelineLabel: "Minhas Licitações",
     biddingLabel: "Lances",
-    reportsLabel: "Relatorios",
+    reportsLabel: "Analises",
     toolsLabel: "Ferramentas",
     adminLabel: "Admin",
     privacyLabel: "Privacidade",

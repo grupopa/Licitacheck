@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 
 import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
-import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { readAiInsightFromAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import {
   formatPublicBiddingDisplay,
   resolvePublicBiddingIdentityFromAnalysis
@@ -99,7 +99,7 @@ const opportunityIntelligenceSelect = {
       dealBreakerFlags: true
     }
   },
-  generatedReports: {
+  analysisSnapshots: {
     orderBy: {
       createdAt: "desc" as const
     },
@@ -280,9 +280,9 @@ function buildJsonResponse(payload: IntelligenceResponse, cacheStatus: "HIT" | "
 function buildIntelligenceResponse(
   analysis: OpportunityIntelligenceRecord
 ): IntelligenceResponse {
-  const latestReport = analysis.generatedReports[0] ?? null;
+  const latestReport = analysis.analysisSnapshots[0] ?? null;
   const aiInsight = latestReport?.contentSnapshot
-    ? readAiInsightFromSnapshot(latestReport.contentSnapshot)
+    ? readAiInsightFromAnalysisSnapshot(latestReport.contentSnapshot)
     : null;
   const status = resolveIntelligenceStatus({
     hasAssessment: Boolean(analysis.opportunityAssessment),
@@ -393,7 +393,7 @@ function buildIntelligenceResponse(
             }
           : null
       })),
-      generatedReports: latestReport
+      analysisSnapshots: latestReport
         ? [
             {
               id: latestReport.id,

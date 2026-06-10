@@ -2,6 +2,7 @@ import * as restate from "@restatedev/restate-sdk";
 
 import { prisma } from "@/server/db";
 import { logger } from "@/server/logging/logger";
+import { isCapabilityEnabled } from "@/server/integrations/ai-lab";
 
 const syncLogger = logger.child({ scope: "restate-radar-sync" });
 
@@ -394,6 +395,88 @@ export const radarSyncService = restate.service({
         success: true,
         upsertedCount,
         totalPages: totalPaginas,
+        duration: Date.now() - startedAt.getTime(),
+      };
+    },
+
+    /**
+     * AI Lab-based radar sync.
+     * Consumes the centralized AI LAB API instead of calling PNCP directly.
+     * Used when AI_LAB_RADAR_ENABLED=true.
+     */
+    runAiLabSync: async (ctx: restate.Context, options: SyncOptions) => {
+      const reason = options.reason ?? "restate-scheduled-ai-lab";
+
+      syncLogger.info("Starting AI Lab radar sync", { reason });
+
+      if (!isCapabilityEnabled("radar")) {
+        syncLogger.info("AI Lab radar sync skipped: capability disabled");
+        return { success: false, reason: "radar-capability-disabled" };
+      }
+
+      const startedAt = new Date();
+
+      // Update sync state
+      await ctx.run("updateSyncState", async () => {
+        await prisma.radarSyncState.upsert({
+          where: { key: SYNC_STATE_KEY },
+          create: {
+            key: SYNC_STATE_KEY,
+            status: "RUNNING",
+            lastAttemptAt: new Date(),
+            message: `AI Lab sync started: ${reason}`,
+          },
+          update: {
+            status: "RUNNING",
+            lastAttemptAt: new Date(),
+            message: `AI Lab sync started: ${reason}`,
+          },
+        });
+      }, { maxRetryAttempts: 3 });
+
+      // Run the full sync
+      const syncResult = await ctx.run("fullAiLabSync", async () => {
+        const { fullRadarSyncFromAiLab } = await import(
+          "@/server/services/radar/radar-ai-lab-sync"
+        );
+        return fullRadarSyncFromAiLab();
+      }, {
+        maxRetryAttempts: 3,
+        initialRetryInterval: 5000,
+        maxRetryInterval: 60_000,
+        retryIntervalFactor: 2,
+      });
+
+      // Final state update
+      await ctx.run("finalizeSyncState", async () => {
+        const totalSaved = syncResult.opportunitiesSaved + syncResult.contractsSaved + syncResult.pcaItemsSaved;
+
+        await prisma.radarSyncState.upsert({
+          where: { key: SYNC_STATE_KEY },
+          create: {
+            key: SYNC_STATE_KEY,
+            status: totalSaved > 0 ? "READY" : "PARTIAL",
+            lastSuccessAt: new Date(),
+            lastAttemptAt: new Date(),
+            message: `AI Lab sync: ${totalSaved} items (opps: ${syncResult.opportunitiesSaved}, contracts: ${syncResult.contractsSaved}, pca: ${syncResult.pcaItemsSaved})`,
+          },
+          update: {
+            status: totalSaved > 0 ? "READY" : "PARTIAL",
+            lastSuccessAt: new Date(),
+            lastAttemptAt: new Date(),
+            message: `AI Lab sync: ${totalSaved} items (opps: ${syncResult.opportunitiesSaved}, contracts: ${syncResult.contractsSaved}, pca: ${syncResult.pcaItemsSaved})`,
+          },
+        });
+      }, { maxRetryAttempts: 3 });
+
+      syncLogger.info("AI Lab radar sync completed", {
+        ...syncResult,
+        duration: Date.now() - startedAt.getTime(),
+      });
+
+      return {
+        success: syncResult.errors.length === 0,
+        ...syncResult,
         duration: Date.now() - startedAt.getTime(),
       };
     },

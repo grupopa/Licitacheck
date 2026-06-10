@@ -20,6 +20,9 @@ const failOnUserEmailIdentityEnforceError =
 const runBackgroundJobsInWeb =
   process.env.RUN_BACKGROUND_JOBS_IN_WEB === "true";
 const shouldRunBackgroundJobs = appRole === "worker" || (appRole === "web" && runBackgroundJobsInWeb);
+const shouldRunWhatsAppDaemon =
+  process.env.MONITORING_WHATSAPP_ENABLED === "true" &&
+  (appRole === "worker" || (appRole === "web" && runBackgroundJobsInWeb));
 const shouldRadarPrewarmOnStart = process.env.RADAR_PREWARM_ON_START === "true";
 const radarPrewarmIntervalMinutesRaw = Number(process.env.RADAR_PREWARM_INTERVAL_MINUTES ?? "720");
 const radarPrewarmIntervalMinutes =
@@ -218,6 +221,7 @@ let bidAutomationInFlight = false;
 let monitoringSweepInFlight = false;
 let documentIngestionQueueInFlight = false;
 let pricingWorkerInFlight = false;
+let whatsappDaemonInFlight = false;
 
 if (!hasPrismaProxyProtocol && configuredPrismaClientEngineType !== "library") {
   process.env.PRISMA_CLIENT_ENGINE_TYPE = "library";
@@ -330,6 +334,39 @@ async function ensureRuntimeDirectories() {
   }
 }
 
+function setupWhatsAppDaemon() {
+  if (!shouldRunWhatsAppDaemon) {
+    console.log("[cloud-run-start] WhatsApp Baileys daemon skipped.");
+    return;
+  }
+
+  if (whatsappDaemonInFlight) {
+    return;
+  }
+
+  whatsappDaemonInFlight = true;
+  console.log("[cloud-run-start] Starting WhatsApp Baileys daemon.");
+
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/whatsapp-daemon.ts"], {
+    stdio: "inherit",
+    env: {
+      ...process.env,
+      MONITORING_WHATSAPP_PROVIDER: "baileys"
+    }
+  });
+
+  child.on("exit", (code) => {
+    console.error(`[cloud-run-start] WhatsApp daemon exited with code ${code}. Restarting in 10s.`);
+    whatsappDaemonInFlight = false;
+    setTimeout(setupWhatsAppDaemon, 10000);
+  });
+
+  child.on("error", (error) => {
+    console.error("[cloud-run-start] Failed to start WhatsApp daemon.", error);
+    whatsappDaemonInFlight = false;
+  });
+}
+
 async function main() {
   await ensureRuntimeDirectories();
   await generatePrismaClientForRuntime();
@@ -361,6 +398,7 @@ async function main() {
   }
 
   await bootstrapAdminIfConfigured();
+  setupWhatsAppDaemon();
 
   await run(npxCommand, ["next", "start", "-H", "0.0.0.0", "-p", port]);
 }

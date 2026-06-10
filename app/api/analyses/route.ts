@@ -17,19 +17,19 @@ export async function POST(request: Request) {
       userId: user.id,
       type: "ANALYSIS_CREATED",
       title: "Analise de concorrente criada",
-      message: `O caso ${payload.caseName} foi criado e ja possui relatorio inicial.`,
+      message: `O caso ${payload.caseName} foi criado e ja possui analise inicial.`,
       linkUrl: `/analyses/${analysis.id}`
     });
     await createUserNotification({
       userId: user.id,
-      type: "REPORT_READY",
-      title: "Relatorio inicial pronto",
+      type: "ANALYSIS_UPDATED",
+      title: "Analise inicial pronta",
       message: "A leitura inicial desta analise ja pode ser revisada pela equipe.",
-      linkUrl: `/analyses/${analysis.id}/report`
+      linkUrl: `/analyses/${analysis.id}`
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
 
     return NextResponse.json({ analysisId: analysis.id }, { status: 201 });
   } catch (error) {

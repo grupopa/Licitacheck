@@ -55,7 +55,7 @@ export default async function PricingPage() {
     {
       title: "Profissional",
       profile: "Quem já participa de mais editais por mês",
-      outcome: "1 CNPJ por conta com maior volume e relatórios completos."
+      outcome: "1 CNPJ por conta com maior volume e análises completas."
     },
     {
       title: "Empresa",

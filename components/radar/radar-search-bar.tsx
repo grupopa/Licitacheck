@@ -92,6 +92,7 @@ export function RadarSearchBar({
         <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
         <Input
           aria-label="Buscar oportunidades"
+          data-radar-search-input
           className="h-14 rounded-2xl border border-white/10 bg-white/[0.07] pl-12 pr-14 text-base text-foreground placeholder:text-muted-foreground focus:border-blue-500/60 focus:bg-white/[0.10]"
           placeholder={placeholder}
           ref={inputRef}

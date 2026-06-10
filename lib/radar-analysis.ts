@@ -2,7 +2,7 @@ export type RadarAnalysisPipelineStatus = "NOT_ANALYZED" | "PROCESSING" | "ANALY
 
 export type RadarAnalysisLifecycleStatus = "processing" | "completed" | "completed_preliminary" | "failed";
 
-export type RadarAnalysisReportSource = "none" | "local_preliminary" | "ai_lab";
+export type RadarAnalysisReportSource = "none" | "local_preliminary";
 
 export function parsePncpAnalysisPayload(numeroControlePNCP: string, sequencialArquivo?: number) {
   const control = numeroControlePNCP.trim();
@@ -54,11 +54,7 @@ export function resolveRadarAnalysisLifecycleStatus(payload: {
   pipelineStatus?: unknown;
   reportSource?: unknown;
   reportReady?: unknown;
-  hasGeneratedReport?: unknown;
-  pdfAvailable?: unknown;
-  analysisRunId?: unknown;
-  professionalReport?: unknown;
-  analysisDocumentBundle?: unknown;
+  hasAnalysisSnapshot?: unknown;
 }): RadarAnalysisLifecycleStatus {
   if (payload.status === "failed") {
     return "failed";
@@ -69,9 +65,6 @@ export function resolveRadarAnalysisLifecycleStatus(payload: {
   }
 
   const reportSource = resolveRadarAnalysisReportSource(payload);
-  if (reportSource === "ai_lab") {
-    return "completed";
-  }
 
   if (reportSource === "local_preliminary") {
     return "completed_preliminary";
@@ -90,25 +83,10 @@ export function hasNonEmptyRecord(value: unknown): value is Record<string, unkno
 }
 
 export function extractRadarAnalysisRunId(payload: {
-  aiLabAnalysisRunId?: unknown;
-  aiLabRawResponse?: unknown;
+  analysisRunId?: unknown;
 } | null | undefined) {
-  if (hasNonEmptyString(payload?.aiLabAnalysisRunId)) {
-    return payload?.aiLabAnalysisRunId as string;
-  }
-
-  const rawResponse = payload?.aiLabRawResponse;
-  if (!hasNonEmptyRecord(rawResponse)) {
-    return null;
-  }
-
-  if (hasNonEmptyString(rawResponse.analysisRunId)) {
-    return rawResponse.analysisRunId as string;
-  }
-
-  const nestedResult = rawResponse.result;
-  if (hasNonEmptyRecord(nestedResult) && hasNonEmptyString(nestedResult.analysisRunId)) {
-    return nestedResult.analysisRunId as string;
+  if (hasNonEmptyString(payload?.analysisRunId)) {
+    return payload?.analysisRunId as string;
   }
 
   return null;
@@ -153,53 +131,18 @@ export function extractRadarAnalysisDocumentBundle(payload: {
   return null;
 }
 
-export function hasCompleteRadarAiLabReport(payload: {
-  status?: unknown;
-  pipelineStatus?: unknown;
-  pdfAvailable?: unknown;
-  analysisRunId?: unknown;
-  professionalReport?: unknown;
-  analysisDocumentBundle?: unknown;
-}) {
-  if (payload.pdfAvailable === true) {
-    return true;
-  }
-
-  if (hasNonEmptyString(payload.analysisRunId)) {
-    return true;
-  }
-
-  if (hasNonEmptyRecord(payload.professionalReport)) {
-    return true;
-  }
-
-  if (hasNonEmptyRecord(payload.analysisDocumentBundle)) {
-    return true;
-  }
-
-  return false;
-}
-
 export function resolveRadarAnalysisReportSource(payload: {
   status?: unknown;
   pipelineStatus?: unknown;
   reportSource?: unknown;
   reportReady?: unknown;
-  hasGeneratedReport?: unknown;
-  pdfAvailable?: unknown;
-  analysisRunId?: unknown;
-  professionalReport?: unknown;
-  analysisDocumentBundle?: unknown;
+  hasAnalysisSnapshot?: unknown;
 }): RadarAnalysisReportSource {
-  if (payload.reportSource === "ai_lab" || payload.reportSource === "local_preliminary" || payload.reportSource === "none") {
+  if (payload.reportSource === "local_preliminary" || payload.reportSource === "none") {
     return payload.reportSource;
   }
 
-  if (hasCompleteRadarAiLabReport(payload)) {
-    return "ai_lab";
-  }
-
-  if (payload.reportReady === true || payload.hasGeneratedReport === true) {
+  if (payload.reportReady === true || payload.hasAnalysisSnapshot === true) {
     return "local_preliminary";
   }
 
@@ -210,11 +153,8 @@ export function shouldTreatRadarAnalysisAsCompleted(payload: {
   status?: unknown;
   pipelineStatus?: unknown;
   reportReady?: unknown;
-  hasGeneratedReport?: unknown;
-  pdfAvailable?: unknown;
-  analysisRunId?: unknown;
-  professionalReport?: unknown;
-  analysisDocumentBundle?: unknown;
+  hasAnalysisSnapshot?: unknown;
 }) {
-  return hasCompleteRadarAiLabReport(payload);
+  const reportSource = resolveRadarAnalysisReportSource(payload);
+  return reportSource === "local_preliminary" || payload.hasAnalysisSnapshot === true;
 }

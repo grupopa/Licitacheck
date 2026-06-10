@@ -10,7 +10,6 @@ import { serializeAnalysisDetail } from "@/lib/analysis-view";
 import { buildOpportunityHeaderTitle } from "@/lib/opportunity-display";
 import { resolveOpportunityDisplaySessionDate } from "@/lib/opportunity-date-display";
 import { requireCurrentUser } from "@/server/auth/session";
-import { serverEnv } from "@/server/config/env";
 import {
   getAnalysisDetail,
   getAnalysisDocumentDiagnostic
@@ -21,9 +20,6 @@ export const dynamic = "force-dynamic";
 type Params = {
   params: Promise<{
     id: string;
-  }>;
-  searchParams: Promise<{
-    scrollToReport?: string;
   }>;
 };
 
@@ -43,9 +39,8 @@ function formatAnalysisStatusDescription(status?: string | null) {
   return "Análise preliminar concluída. Não foi possível identificar com segurança o edital principal entre os documentos disponíveis automaticamente. Para analisar habilitação, prazos de entrega, exigências especiais e termo de referência completo, envie o edital correto.";
 }
 
-export default async function OpportunityDetailPage({ params, searchParams }: Params) {
+export default async function OpportunityDetailPage({ params }: Params) {
   const { id } = await params;
-  const { scrollToReport } = await searchParams;
   const user = await requireCurrentUser();
   const detail = await getAnalysisDetail(user.id, id).catch(() => undefined);
 
@@ -108,8 +103,6 @@ export default async function OpportunityDetailPage({ params, searchParams }: Pa
         analysis={analysis}
         documentUnavailableMessage={documentUnavailableMessage}
         documentPreparationState={documentPreparationState}
-        aiLabEnabled={serverEnv.AI_LAB_ENABLED}
-        scrollToReport={scrollToReport === "true"}
       />
     </WorkspacePage>
   );

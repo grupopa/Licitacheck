@@ -1,4 +1,5 @@
 import { logger } from "@/server/logging/logger";
+import { isCapabilityEnabled } from "@/server/integrations/ai-lab";
 
 const schedulerLogger = logger.child({ scope: "restate-scheduler" });
 
@@ -36,11 +37,19 @@ export interface ScheduleEntry {
  */
 export const schedules: ScheduleEntry[] = [
   {
+    id: "radar-sync-ai-lab",
+    cron: "0 9,21 * * *",
+    service: "RadarSyncWorkflow",
+    handler: "runAiLabSync",
+    description: "AI Lab radar sync (2x/day at 06:00/18:00 BRT)",
+    payload: { reason: "scheduled-ai-lab-sync" },
+  },
+  {
     id: "radar-sync",
     cron: "0 9,21 * * *",
     service: "RadarSyncWorkflow",
     handler: "runSync",
-    description: "Full PNCP radar sync (2x/day at 06:00/18:00 BRT)",
+    description: "Full PNCP radar sync (2x/day at 06:00/18:00 BRT) — fallback",
     payload: { reason: "scheduled-full-sync" },
   },
   {

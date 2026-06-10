@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { FileText } from "lucide-react";
 
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
@@ -192,9 +191,8 @@ export function OpportunityDetailTabs({ analysis }: { analysis: AnalysisDetailVi
                   "Revise requisitos críticos, confirme habilitação e valide estratégia de preço."}
               </p>
               <Button asChild variant="outline" className="mt-3 w-full border-border">
-                <Link href={`/opportunities/${analysis.id}#relatorio-completo`} className="gap-2">
-                  Abrir relatório da licitação
-                  <FileText className="h-4 w-4" />
+                <Link href={`/opportunities/${analysis.id}`} className="gap-2">
+                  Abrir análise da licitação
                 </Link>
               </Button>
             </section>

@@ -26,10 +26,10 @@ export async function PATCH(request: Request, { params }: Params) {
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
     revalidatePath("/opportunities");
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
 
     return NextResponse.json({ ok: true });
   } catch (error) {

@@ -102,7 +102,7 @@ export class AnalysisOrchestrator {
         }
       });
 
-      // 6. Gerar relatório consolidado
+      // 6. Gerar síntese consolidada
       const executionSummary = this.generateExecutionSummary(agentResults, startTime);
 
       logger.info("Multi-agent analysis workflow completed", {

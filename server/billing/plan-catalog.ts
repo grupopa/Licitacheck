@@ -82,7 +82,7 @@ export const PLAN_CATALOG: ReadonlyArray<{
   {
     key: "PRO",
     name: "Profissional",
-    description: "Mais volume operacional, relatórios e fluxos completos com 1 CNPJ por conta.",
+    description: "Mais volume operacional, análises avançadas e fluxos completos com 1 CNPJ por conta.",
     priceMonthlyCents: 12990,
     analysesPerMonth: 100,
     aiEnabled: true,

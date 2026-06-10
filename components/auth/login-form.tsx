@@ -61,8 +61,8 @@ export function LoginForm({
     }
   });
 
-  const oauthError = searchParams.get("oauthError");
-  const registered = searchParams.get("registered") === "1";
+  const oauthError = searchParams?.get("oauthError");
+  const registered = searchParams?.get("registered") === "1";
   const queryError = oauthError ? oauthErrorMessages[oauthError] ?? oauthErrorMessages.callback : null;
   const watchedEmail = useWatch({
     control: form.control,

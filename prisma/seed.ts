@@ -88,7 +88,7 @@ async function main() {
   await prisma.radarPreference.deleteMany();
   await prisma.radarSearchCache.deleteMany();
   await prisma.requirementMatch.deleteMany();
-  await prisma.generatedReport.deleteMany();
+  await prisma.analysisSnapshot.deleteMany();
   await prisma.extractedRequirement.deleteMany();
   await prisma.uploadedDocument.deleteMany();
   await prisma.publicSourceCheck.deleteMany();
@@ -255,13 +255,13 @@ async function main() {
       });
     }
 
-    await prisma.generatedReport.create({
+    await prisma.analysisSnapshot.create({
       data: {
         analysisId: analysis.id,
-        title: `Relatório - ${analysisSeed.caseName}`,
+        title: `Análise - ${analysisSeed.caseName}`,
         status: "READY",
         summary: analysisSeed.reportSummary,
-        storagePath: `/analyses/${analysis.id}/report`,
+        storagePath: `/analyses/${analysis.id}`,
         contentSnapshot: toPrismaJsonValue({
           generatedFromSeed: true,
           overallRisk: analysisSeed.overallRisk,

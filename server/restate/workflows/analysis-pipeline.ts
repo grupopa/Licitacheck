@@ -278,7 +278,7 @@ export const analysisPipelineService = restate.service({
           : combinedText;
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/ai-lab/analyze`,
+          `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/analysis/status/${analysisId}`,
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -322,7 +322,7 @@ export const analysisPipelineService = restate.service({
 
           await createUserNotification({
             userId,
-            type: "REPORT_READY",
+            type: "ANALYSIS_UPDATED",
             title: "Análise concluída",
             message: `A análise da licitação ${numeroControlePncp} foi concluída.`,
             metadata: { analysisId, numeroControlePncp },

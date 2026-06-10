@@ -21,46 +21,10 @@ function getMonitoringWhatsappStatus(): IntegrationHealthStatus {
     };
   }
 
-  if (serverEnv.monitoringWhatsappProvider === "twilio") {
-    const configured =
-      hasValue(serverEnv.monitoringWhatsappTwilioAccountSid) &&
-      hasValue(serverEnv.monitoringWhatsappTwilioAuthToken) &&
-      hasValue(serverEnv.monitoringWhatsappTwilioFrom);
-
-    return {
-      enabled: true,
-      configured,
-      mode: "twilio",
-      reason: configured
-        ? undefined
-        : "Configure MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID, MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN e MONITORING_WHATSAPP_TWILIO_FROM."
-    };
-  }
-
-  if (serverEnv.monitoringWhatsappProvider === "evolution") {
-    const configured =
-      hasValue(serverEnv.monitoringWhatsappEvolutionBaseUrl) &&
-      hasValue(serverEnv.monitoringWhatsappEvolutionApiKey) &&
-      hasValue(serverEnv.monitoringWhatsappEvolutionInstance);
-
-    return {
-      enabled: true,
-      configured,
-      mode: "evolution",
-      reason: configured
-        ? undefined
-        : "Configure MONITORING_WHATSAPP_EVOLUTION_BASE_URL, MONITORING_WHATSAPP_EVOLUTION_APIKEY e MONITORING_WHATSAPP_EVOLUTION_INSTANCE."
-    };
-  }
-
-  const configured = hasValue(serverEnv.monitoringWhatsappWebhookUrl);
   return {
     enabled: true,
-    configured,
-    mode: "webhook",
-    reason: configured
-      ? undefined
-      : "Configure MONITORING_WHATSAPP_WEBHOOK_URL when MONITORING_WHATSAPP_PROVIDER=webhook."
+    configured: true,
+    mode: "baileys"
   };
 }
 

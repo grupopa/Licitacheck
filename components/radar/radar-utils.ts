@@ -73,11 +73,6 @@ export function normalizeStoredRadarSearchState(value: unknown): PersistedRadarS
     city: readStoredString(data.city).trim(),
     modality: readStoredString(data.modality).trim(),
     daysBack: readStoredString(data.daysBack).trim() || String(RADAR_DEFAULT_DAYS_BACK),
-    codigoModoDisputa: readStoredString(data.codigoModoDisputa).trim(),
-    cnpj: readStoredString(data.cnpj).trim(),
-    codigoUnidadeAdministrativa: readStoredString(data.codigoUnidadeAdministrativa).trim(),
-    idUsuario: readStoredString(data.idUsuario).trim(),
-    somenteAbertas: typeof data.somenteAbertas === "boolean" ? data.somenteAbertas : false,
     ufs: readStoredStringArray(data.ufs).map((item) => item.trim().toUpperCase()).filter(Boolean),
     modalities: readStoredStringArray(data.modalities).map((item) => item.trim()).filter(Boolean),
   };
@@ -89,7 +84,7 @@ export function createRadarSearchCacheKey(
   selectedPage: number
 ) {
   return JSON.stringify({
-    version: "catalog-strict-v2",
+    version: "catalog-strict-v3",
     mode,
     page: selectedPage,
     pageSize: mode === "top50" ? 50 : RADAR_SEARCH_PAGE_SIZE,
@@ -98,11 +93,6 @@ export function createRadarSearchCacheKey(
     city: snapshot.city,
     modality: snapshot.modality,
     daysBack: snapshot.daysBack,
-    codigoModoDisputa: snapshot.codigoModoDisputa,
-    cnpj: snapshot.cnpj,
-    codigoUnidadeAdministrativa: snapshot.codigoUnidadeAdministrativa,
-    idUsuario: snapshot.idUsuario,
-    somenteAbertas: snapshot.somenteAbertas,
     ufs: snapshot.ufs,
     modalities: snapshot.modalities,
     selectedCatalog: snapshot.selectedCatalog

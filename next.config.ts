@@ -116,6 +116,7 @@ const nextConfig: NextConfig = {
     ];
   },
   serverExternalPackages: [
+    "@whiskeysockets/baileys",
     "@napi-rs/canvas",
     "tesseract.js",
     "7zip-bin",

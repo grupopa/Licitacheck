@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildCanonicalFinalDecisionFromAssessment } from "@/lib/final-decision";
-import { buildReportSnapshot } from "@/server/services/report-service";
+import { buildAnalysisSnapshot } from "@/server/services/analysis-snapshot-service";
 import type { AnalysisDetail } from "@/types/domain";
 
 function baseOpportunityAnalysis(overrides: Partial<AnalysisDetail> = {}) {
@@ -50,7 +50,7 @@ function baseOpportunityAnalysis(overrides: Partial<AnalysisDetail> = {}) {
     uploadedDocuments: [],
     editalFiles: [],
     extractedRequirements: [],
-    generatedReports: [],
+    analysisSnapshots: [],
     editalRawExtractions: [],
     editalParsedDocuments: [],
     editalAnalysisRuns: [],
@@ -87,7 +87,7 @@ describe("canonical final decision", () => {
   });
 
   it("keeps the OpportunityAssessment decision in report snapshots during partial document enrichment", () => {
-    const snapshot = buildReportSnapshot(baseOpportunityAnalysis());
+    const snapshot = buildAnalysisSnapshot(baseOpportunityAnalysis());
 
     expect(snapshot.opportunity?.finalDecision?.decision).toBe("PARTICIPAR");
     expect(snapshot.opportunity?.finalDecision?.attentionPoints).toContain(
@@ -96,7 +96,7 @@ describe("canonical final decision", () => {
   });
 
   it("derives a conservative deterministic fallback when report snapshot has no OpportunityAssessment", () => {
-    const snapshot = buildReportSnapshot(
+    const snapshot = buildAnalysisSnapshot(
       baseOpportunityAnalysis({
         opportunityAssessment: null
       })

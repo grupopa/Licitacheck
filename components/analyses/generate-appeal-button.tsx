@@ -121,7 +121,7 @@ export function GenerateAppealButton({
                   {result.hasMinuta ? " Minuta de recurso gerada." : ""}
                 </p>
                 <p className="mt-1 text-xs opacity-80">
-                  Veja os detalhes na aba Relatório.
+                  Veja os detalhes na análise.
                 </p>
               </div>
             </div>

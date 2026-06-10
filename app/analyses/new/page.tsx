@@ -40,7 +40,7 @@ export default async function NewAnalysisPage() {
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <p className="text-sm text-muted-foreground">
                 Análise de concorrente indisponível no seu plano. Faça upgrade para liberar
-                auditoria por CNPJ, trilha documental e relatórios de risco.
+                auditoria por CNPJ, trilha documental e sinais de risco.
               </p>
               <Button asChild size="sm">
                 <Link href="/pricing">Ir para planos</Link>

@@ -15,7 +15,7 @@ function PostHogPageView() {
   useEffect(() => {
     if (pathname && ph) {
       let url = window.origin + pathname;
-      const search = searchParams.toString();
+      const search = searchParams?.toString() ?? "";
       if (search) {
         url += `?${search}`;
       }

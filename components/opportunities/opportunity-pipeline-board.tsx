@@ -1048,7 +1048,7 @@ function BottomDashboardWidgets({
           <QuickAction href="/radar" icon={Download} label="Importar edital" />
           <QuickAction href="/ferramentas/precificacao" icon={SearchCheck} label="Pesquisar preços" />
           <QuickAction href="/analyses" icon={Users} label="Análise de concorrentes" />
-          <QuickAction href="/reports" icon={FileText} label="Relatório personalizado" />
+          <QuickAction href="/analyses" icon={FileText} label="Análises" />
         </div>
       </section>
 
@@ -1112,10 +1112,10 @@ function BottomDashboardWidgets({
               </div>
             ))}
             <Link
-              href={"/reports" as Route}
+              href={"/analyses" as Route}
               className="inline-flex items-center text-xs font-semibold text-blue-300 hover:text-blue-200"
             >
-              Ver relatório completo
+              Ver análises
               <ArrowRight className="ml-1 h-3.5 w-3.5" />
             </Link>
           </div>
@@ -1280,7 +1280,7 @@ function IntelligencePanel({
 
   const decision = resolveDecisionSnapshot(selectedItem);
   const timeline = resolveTimeline(detail, selectedItem);
-  const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis ?? null;
+  const structured = detail?.analysisSnapshots[0]?.aiInsight?.structuredAnalysis ?? null;
   const unusualRequirements = resolveUnusualRequirements(detail);
   const attachments = resolveAttachments(detail);
   const value = selectedItem.opportunityAssessment?.estimatedTotalValueCents ?? null;
@@ -2529,7 +2529,7 @@ function resolveTimeline(
   detail: AnalysisDetailView | null,
   selectedItem: OpportunityPipelineCardState
 ) {
-  const structured = detail?.generatedReports[0]?.aiInsight?.structuredAnalysis;
+  const structured = detail?.analysisSnapshots[0]?.aiInsight?.structuredAnalysis;
   const proposalEnd = structured?.prazos.data_fim_propostas ?? null;
   const session = structured?.prazos.data_sessao ?? proposalEnd ?? selectedItem.displaySessionDate;
 

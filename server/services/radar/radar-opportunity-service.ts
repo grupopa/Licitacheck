@@ -932,6 +932,16 @@ async function searchRadarOpportunitiesFromIndex(
     ]
   });
 
+  // Always exclude opportunities whose deadline has passed.
+  // Records without a closing date are still shown.
+  whereClauses.push({
+    NOT: {
+      dataEncerramentoProposta: {
+        lt: now
+      }
+    }
+  });
+
   if (onlyOpen) {
     for (const token of terminalRadarOpportunityStatusTokens) {
       whereClauses.push({

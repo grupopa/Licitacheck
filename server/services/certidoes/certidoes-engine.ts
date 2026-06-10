@@ -22,7 +22,7 @@ import { logger } from "@/server/logging/logger";
 import { sendEmail } from "@/server/notifications/email/email-service";
 import { createUserNotification } from "@/server/services/notifications/user-notification-service";
 import { extractTextFromPDF } from "@/server/services/pdf/extract-text";
-import { requestSicafCrc, SICAF_CRC_URL } from "@/server/services/compliance/sicaf-crc-service";
+import { fetchSicafCrcByCnpj, SICAF_CRC_URL } from "@/server/integrations/sicaf";
 import { fileStorage } from "@/server/services/storage/file-storage";
 import { buildUnifiedEvent } from "@/src/modules/monitoring-v2/models/unified-event.model";
 import { sendWhatsappMonitoringAlert } from "@/src/modules/monitoring-v2/services/whatsapp.service";
@@ -434,7 +434,7 @@ async function resolveStoredOrUploadedCertidao(cnpj: string, tipo: CertidaoTipo)
 
 export async function fallbackSicafCheck(cnpj: string, tipo: CertidaoTipo) {
   try {
-    const sicaf = await requestSicafCrc(cnpj);
+    const sicaf = await fetchSicafCrcByCnpj(cnpj);
     return {
       fonte: "SICAF",
       summary: sicaf.summary,
