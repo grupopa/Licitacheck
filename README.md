@@ -168,18 +168,8 @@ Create `.env` from `.env.example`.
 | `CERTIDOES_EXPIRATION_RUN_ON_START` | No | `false` | Runs one certificate expiration scan at worker startup |
 | `CERTIDOES_EXPIRATION_INTERVAL_MINUTES` | No | `720` | Interval between certificate expiration checks in worker mode |
 | `MONITORING_WHATSAPP_ENABLED` | No | `false` | Enables WhatsApp alert delivery |
-| `MONITORING_WHATSAPP_PROVIDER` | No | `webhook` | WhatsApp provider: `webhook`, `twilio`, or `evolution` |
-| `MONITORING_WHATSAPP_TIMEOUT_MS` | No | `15000` | Timeout for WhatsApp delivery requests |
+| `MONITORING_WHATSAPP_PROVIDER` | No | `baileys` | WhatsApp provider. Only `baileys` is supported. |
 | `MONITORING_WHATSAPP_RECIPIENTS` | No | empty | Comma-separated fallback recipients (E.164) |
-| `MONITORING_WHATSAPP_WEBHOOK_URL` | No | empty | Outbound webhook URL when provider is `webhook` |
-| `MONITORING_WHATSAPP_WEBHOOK_TOKEN` | No | empty | Optional bearer token for webhook provider |
-| `MONITORING_WHATSAPP_TWILIO_ACCOUNT_SID` | No | empty | Twilio Account SID when provider is `twilio` |
-| `MONITORING_WHATSAPP_TWILIO_AUTH_TOKEN` | No | empty | Twilio Auth Token when provider is `twilio` |
-| `MONITORING_WHATSAPP_TWILIO_FROM` | No | empty | Twilio approved sender (`whatsapp:+55...`) |
-| `MONITORING_WHATSAPP_TWILIO_STATUS_CALLBACK_URL` | No | empty | Optional Twilio status callback URL |
-| `MONITORING_WHATSAPP_EVOLUTION_BASE_URL` | No | empty | Evolution API base URL when provider is `evolution` |
-| `MONITORING_WHATSAPP_EVOLUTION_APIKEY` | No | empty | Evolution API key header value |
-| `MONITORING_WHATSAPP_EVOLUTION_INSTANCE` | No | empty | Evolution instance name |
 
 ## Local setup
 

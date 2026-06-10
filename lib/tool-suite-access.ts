@@ -73,7 +73,7 @@ export const WORKSPACE_MODULE_CATALOG = [
   },
   {
     key: "REPORTS",
-    label: "Relatorios executivos",
+    label: "Analises executivas",
     requiredPlanKey: "STARTER"
   },
   {

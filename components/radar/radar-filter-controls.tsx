@@ -18,6 +18,7 @@ export function FilterSelect({
     <label className="min-w-36 flex-1 text-xs font-medium text-muted-foreground">
       {label}
       <select
+        aria-label={label}
         className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -46,6 +47,8 @@ export function RadarPaginationControls({
   isPending,
   onPageChange,
   showPageNumbers = false,
+  totalItems,
+  pageSize,
   className,
 }: {
   currentPage: number;
@@ -53,9 +56,13 @@ export function RadarPaginationControls({
   isPending: boolean;
   onPageChange: (page: number) => void;
   showPageNumbers?: boolean;
+  totalItems?: number;
+  pageSize?: number;
   className?: string;
 }) {
   const pageNumbers = showPageNumbers ? getVisiblePaginationPages(totalPages, currentPage) : [];
+  const startItem = totalItems && pageSize ? (currentPage - 1) * pageSize + 1 : null;
+  const endItem = totalItems && pageSize ? Math.min(currentPage * pageSize, totalItems) : null;
 
   return (
     <div className={cn("flex flex-wrap items-center justify-center gap-2", className)}>
@@ -68,8 +75,10 @@ export function RadarPaginationControls({
         >
           Anterior
         </Button>
-        <span className="px-2 text-xs font-semibold text-muted-foreground">
-          Página {currentPage} de {totalPages}
+        <span className="px-2 text-xs font-semibold text-muted-foreground" aria-current="page">
+          {startItem && endItem && totalItems
+            ? `Mostrando ${startItem}-${endItem} de ${totalItems}`
+            : `Página ${currentPage} de ${totalPages}`}
         </span>
         <Button
           type="button" variant="ghost" size="sm"
@@ -87,6 +96,7 @@ export function RadarPaginationControls({
               key={pageNumber} type="button"
               variant={currentPage === pageNumber ? "default" : "ghost"}
               size="sm"
+              aria-current={currentPage === pageNumber ? "page" : undefined}
               className={cn(
                 "h-8 min-w-8 rounded-xl px-2 text-xs",
                 currentPage === pageNumber

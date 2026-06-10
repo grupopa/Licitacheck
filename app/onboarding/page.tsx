@@ -82,7 +82,7 @@ export default async function OnboardingPage() {
           userId: user.id
         }
       }),
-      prisma.generatedReport.count({
+      prisma.analysisSnapshot.count({
         where: {
           analysis: {
             is: {
@@ -128,9 +128,9 @@ export default async function OnboardingPage() {
     },
     {
       id: "first-report",
-      title: "Gerar primeiro relatório",
+      title: "Concluir primeira análise",
       description:
-        "Consolide checklist, riscos e recomendação final em um relatório executivo reutilizável.",
+        "Consolide checklist, riscos e recomendação final em uma análise executiva reutilizável.",
       done: reportsCount > 0,
       href: "/inicio",
       cta: "Abrir Início"

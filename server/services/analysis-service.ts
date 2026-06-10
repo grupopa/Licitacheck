@@ -11,9 +11,9 @@ import { createHash } from "crypto";
 
 import { toPrismaJsonValue } from "@/lib/prisma-json";
 import {
-  readAiInsightFromSnapshot,
-  type AiReportInsight
-} from "@/lib/report-snapshot";
+  readAiInsightFromAnalysisSnapshot,
+  type AiAnalysisInsight
+} from "@/lib/analysis-snapshot";
 import { normalizeCnpj } from "@/lib/cnpj";
 import { normalizeSearchText } from "@/lib/text";
 import { canAccessWorkspaceModule } from "@/lib/tool-suite-access";
@@ -48,15 +48,7 @@ import {
   runWithAiInFlightDedup,
   writeAiResponseCache
 } from "@/server/services/ai/ai-response-cache";
-import { generateAiReportInsight } from "@/server/services/ai/report-ai-service";
-import {
-  analyzeEditalWithAiLab,
-  analyzePncpDirectly,
-  adaptAiLabToReportInsight,
-  getOrProvisionAiLabKey,
-  type AiLabDocumentUpload,
-  type AiLabEditalAnalysisResponse,
-} from "@/server/services/ai/ai-lab-client";
+import { generateAiAnalysisInsight } from "@/server/services/ai/analysis-ai-service";
 import { classifyDocument } from "@/server/services/classification/document-classifier";
 import { evaluateCompliance } from "@/server/services/compliance/compliance-engine";
 import { syncCertidaoEmpresaFromUploadedDocument } from "@/server/services/certidoes/certidoes-engine";
@@ -89,7 +81,7 @@ import { upsertDocumentChunks } from "@/server/services/chat/document-chunk-serv
 import {
   deriveOpportunityIntakeMetadata
 } from "@/server/services/opportunity/opportunity-intake-metadata";
-import { buildReportSnapshot } from "@/server/services/report-service";
+import { buildAnalysisSnapshot } from "@/server/services/analysis-snapshot-service";
 import {
   choosePrimaryPncpAttachment,
   persistPncpAttachments,
@@ -145,7 +137,7 @@ const detailInclude = {
       createdAt: "asc" as const
     }
   },
-  generatedReports: {
+  analysisSnapshots: {
     orderBy: {
       createdAt: "desc" as const
     }
@@ -585,7 +577,7 @@ export async function getDashboardSnapshot(userId: string): Promise<DashboardSna
           status: "PENDING_REVIEW"
         }
       }),
-      prisma.generatedReport.count({
+      prisma.analysisSnapshot.count({
         where: {
           analysis: {
             is: {
@@ -770,7 +762,7 @@ export async function createAnalysis(
     await refreshCompanyCheck(userId, analysis.id);
   }
   if (!input.skipInitialReport) {
-    await refreshReport(userId, analysis.id);
+    await refreshAnalysisSnapshot(userId, analysis.id);
   }
 
   return analysis;
@@ -819,7 +811,7 @@ export async function createOpportunityAnalysis(
     }
   });
 
-  await refreshReport(userId, analysis.id);
+  await refreshAnalysisSnapshot(userId, analysis.id);
 
   return analysis;
 }
@@ -991,43 +983,6 @@ export async function createOpportunityQuickIntakeAnalysis(input: {
   }
 }
 
-export async function getReportsIndex(
-  userId: string,
-  options: { page?: number; pageSize?: number } = {}
-) {
-  const page = Math.max(1, options.page ?? 1);
-  const pageSize = Math.min(100, Math.max(1, options.pageSize ?? 50));
-  const skip = (page - 1) * pageSize;
-
-  const where = { analysis: { is: { userId } } } as const;
-
-  const [items, total, highRiskCount, opportunityCount] = await prisma.$transaction([
-    prisma.generatedReport.findMany({
-      where,
-      orderBy: { generatedAt: "desc" },
-      skip,
-      take: pageSize,
-      include: {
-        analysis: {
-          include: {
-            companyCheck: true,
-            opportunityAssessment: true
-          }
-        }
-      }
-    }),
-    prisma.generatedReport.count({ where }),
-    prisma.generatedReport.count({
-      where: { ...where, analysis: { is: { userId, overallRisk: "HIGH" } } }
-    }),
-    prisma.generatedReport.count({
-      where: { ...where, analysis: { is: { userId, kind: "OPPORTUNITY_SCOUT" } } }
-    })
-  ]);
-
-  return { items, total, highRiskCount, opportunityCount, page, pageSize, totalPages: Math.ceil(total / pageSize) };
-}
-
 export async function listOpportunityAnalyses(userId: string) {
   await cleanupExpiredRejectedOpportunities({
     userId
@@ -1088,7 +1043,7 @@ export async function listOpportunityAnalyses(userId: string) {
           pricingInsights: true
         }
       },
-      generatedReports: {
+      analysisSnapshots: {
         orderBy: {
           createdAt: "desc"
         },
@@ -1134,7 +1089,7 @@ export async function listCompetitorAnalyses(
             updatedAt: true
           }
         },
-        generatedReports: {
+        analysisSnapshots: {
           orderBy: { createdAt: "desc" },
           take: 1
         }
@@ -2393,230 +2348,6 @@ function resolveOriginalEditalDocument(input: {
   return null;
 }
 
-type AiLabStoredDocument = AnalysisDetail["uploadedDocuments"][number];
-
-function isLikelyEditalSideDocument(document: AiLabStoredDocument) {
-  return (
-    document.bucket === "EDITAL" ||
-    document.bucket === "TERMO_REFERENCIA" ||
-    document.category === "EDITAL" ||
-    document.category === "TERMO_REFERENCIA"
-  );
-}
-
-function scoreAiLabDocumentOrder(document: AiLabStoredDocument) {
-  const fileName = normalizeSearchText(document.originalName);
-  let score = 0;
-
-  if (document.bucket === "EDITAL" || document.category === "EDITAL") score += 100;
-  if (document.bucket === "TERMO_REFERENCIA" || document.category === "TERMO_REFERENCIA") score += 90;
-  if (fileName.includes("edital")) score += 80;
-  if (fileName.includes("termo de referencia") || fileName.includes("termo referencia")) score += 70;
-  if (fileName.includes("tr ") || fileName.endsWith(" tr")) score += 40;
-  if (fileName.includes("anexo")) score += 20;
-  if (fileName.includes("aviso")) score += 10;
-
-  return score;
-}
-
-function sortAiLabDocumentsForUpload(documents: AiLabStoredDocument[]) {
-  return documents
-    .slice()
-    .sort((left, right) => {
-      const priorityDelta = scoreAiLabDocumentOrder(right) - scoreAiLabDocumentOrder(left);
-
-      if (priorityDelta !== 0) {
-        return priorityDelta;
-      }
-
-      return left.uploadedAt.getTime() - right.uploadedAt.getTime();
-    });
-}
-
-function selectAiLabReportDocuments(detail: AnalysisDetail) {
-  const storedDocuments = detail.uploadedDocuments.filter((document) => Boolean(document.storagePath));
-
-  if (detail.kind === "OPPORTUNITY_SCOUT") {
-    return sortAiLabDocumentsForUpload(storedDocuments);
-  }
-
-  return sortAiLabDocumentsForUpload(storedDocuments.filter(isLikelyEditalSideDocument));
-}
-
-async function readAiLabDocumentUploads(input: {
-  analysisId: string;
-  documents: AiLabStoredDocument[];
-}) {
-  const uploadResults = await mapWithConcurrency<AiLabStoredDocument, AiLabDocumentUpload | null>(
-    input.documents,
-    3,
-    async (document) => {
-      if (!document.storagePath) {
-        return null;
-      }
-
-      try {
-        const buffer = await fileStorage.read(document.storagePath);
-
-        const upload: AiLabDocumentUpload = {
-          buffer,
-          filename: document.originalName,
-          mimeType: document.mimeType,
-          documentId: document.id,
-          bucket: document.bucket,
-          category: document.category,
-        };
-
-        return upload;
-      } catch (err) {
-        analysisLogger.warn("Falha ao ler documento oficial para envio ao AI Lab.", {
-          analysisId: input.analysisId,
-          documentId: document.id,
-          originalName: document.originalName,
-          storagePath: document.storagePath,
-          err,
-        });
-        return null;
-      }
-    }
-  );
-
-  return uploadResults.filter((upload): upload is AiLabDocumentUpload => Boolean(upload));
-}
-
-// Downloads PNCP attachments directly from their public URLs when local files
-// are gone (Railway ephemeral storage). The attachment collection (with URLs)
-// is persisted in PostgreSQL and survives deploys.
-async function refreshPncpAttachmentCollection(input: {
-  pncpControlNumber: string;
-  analysisId: string;
-}) {
-  const parsed = input.pncpControlNumber
-    .trim()
-    .match(/^(\d{14})-\d+-(\d+)\/(\d{4})$/);
-
-  if (!parsed) {
-    return readPncpAttachmentCollection(input.pncpControlNumber);
-  }
-
-  const [, cnpj, sequencial, ano] = parsed;
-
-  try {
-    const response = await fetch(
-      `https://pncp.gov.br/api/pncp/v1/orgaos/${cnpj}/compras/${ano}/${sequencial}/arquivos`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(15_000)
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error(`PNCP arquivos HTTP ${response.status}`);
-    }
-
-    const payload = (await response.json().catch(() => null)) as
-      | Array<{
-          url?: unknown;
-          titulo?: unknown;
-          tipoDocumentoNome?: unknown;
-          tipoDocumentoId?: unknown;
-          sequencialDocumento?: unknown;
-          sequencialArquivo?: unknown;
-        }>
-      | null;
-    const files = Array.isArray(payload)
-      ? payload
-          .map((file, index) => ({
-            url: typeof file.url === "string" ? file.url : "",
-            titulo: typeof file.titulo === "string" ? file.titulo : null,
-            tipoDocumentoNome:
-              typeof file.tipoDocumentoNome === "string" ? file.tipoDocumentoNome : null,
-            tipoDocumentoId:
-              typeof file.tipoDocumentoId === "number" ? file.tipoDocumentoId : null,
-            sequencialDocumento:
-              typeof file.sequencialDocumento === "number"
-                ? file.sequencialDocumento
-                : typeof file.sequencialArquivo === "number"
-                  ? file.sequencialArquivo
-                  : index + 1
-          }))
-          .filter((file) => file.url)
-      : [];
-
-    if (files.length === 0) {
-      return readPncpAttachmentCollection(input.pncpControlNumber);
-    }
-
-    analysisLogger.info("PNCP attachment list refreshed before AI Lab upload.", {
-      analysisId: input.analysisId,
-      pncpControlNumber: input.pncpControlNumber,
-      attachmentCount: files.length,
-      attachments: files.map((file) => file.titulo ?? file.url).slice(0, 30)
-    });
-
-    return persistPncpAttachments({
-      editalId: input.pncpControlNumber,
-      files
-    });
-  } catch (err) {
-    analysisLogger.warn("Falha ao atualizar lista de anexos PNCP antes do AI Lab.", {
-      analysisId: input.analysisId,
-      pncpControlNumber: input.pncpControlNumber,
-      err
-    });
-    return readPncpAttachmentCollection(input.pncpControlNumber);
-  }
-}
-
-async function downloadPncpAttachmentsForAiLab(input: {
-  pncpControlNumber: string;
-  analysisId: string;
-}): Promise<AiLabDocumentUpload[]> {
-  const collection = await refreshPncpAttachmentCollection(input);
-
-  if (!collection?.attachments?.length) {
-    return [];
-  }
-
-  const candidates = [...collection.attachments]
-    .filter((a) => Boolean(a.downloadUrl))
-    .sort((a, b) => {
-      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
-      return b.priority - a.priority;
-    });
-
-  const results = await mapWithConcurrency<PncpPersistedAttachment, AiLabDocumentUpload | null>(
-    candidates,
-    3,
-    async (attachment) => {
-      try {
-        const response = await fetch(attachment.downloadUrl, {
-          signal: AbortSignal.timeout(15_000)
-        });
-        if (!response.ok) return null;
-        const buffer = Buffer.from(await response.arrayBuffer());
-        if (buffer.length === 0 || buffer.length > 12 * 1024 * 1024) return null;
-        return {
-          buffer,
-          filename: attachment.sanitizedName,
-          mimeType: attachment.mimeType ?? null,
-          documentId: null,
-          bucket: attachment.isPrimary ? "EDITAL" : null,
-          category: null
-        };
-      } catch {
-        analysisLogger.warn("Falha ao baixar attachment PNCP para AI Lab.", {
-          analysisId: input.analysisId,
-          url: attachment.downloadUrl
-        });
-        return null;
-      }
-    }
-  );
-
-  return results.filter((r): r is AiLabDocumentUpload => r !== null);
-}
-
 function buildOriginalEditalDocument(
   document: UploadedDocument,
   storagePath: string | null,
@@ -3658,7 +3389,7 @@ export async function rerunAnalysis(
           status: "OPEN"
         }
       });
-      await refreshReport(userId, analysisId);
+      await refreshAnalysisSnapshot(userId, analysisId);
 
       analysisLogger.warn("Preserved metadata-first opportunity analysis after document enrichment failed.", {
         userId,
@@ -3987,7 +3718,7 @@ export async function rerunAnalysis(
     }
   });
 
-  await refreshReport(userId, analysisId);
+  await refreshAnalysisSnapshot(userId, analysisId);
 
   return {
     manualRequirements,
@@ -4080,14 +3811,11 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
       document.bucket === "EDITAL" ||
       document.bucket === "TERMO_REFERENCIA" ||
       document.category === "EDITAL" ||
-      document.category === "TERMO_REFERENCIA" ||
-      (serverEnv.AI_LAB_ENABLED && analysis.kind === "OPPORTUNITY_SCOUT" && Boolean(document.storagePath))
+      document.category === "TERMO_REFERENCIA"
   );
   const hasReadableSource = sourceDocuments.some((document) =>
     hasMeaningfulExtractedText(document.extractedText ?? "")
   );
-  const hasStoredAiLabSource =
-    serverEnv.AI_LAB_ENABLED && sourceDocuments.some((document) => Boolean(document.storagePath));
   const hasStructuredOpportunityContext = Boolean(
     analysis.opportunityAssessment &&
       ((analysis.opportunityAssessment.procurementObject ?? "").trim().length > 0 ||
@@ -4101,7 +3829,7 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
         (analysis.opportunityAssessment.competitionSummary ?? "").trim().length > 0)
   );
 
-  if (!hasReadableSource && !hasStructuredOpportunityContext && !hasStoredAiLabSource) {
+  if (!hasReadableSource && !hasStructuredOpportunityContext) {
     throw new AppError({
       message:
         "Nao ha base suficiente para IA. Envie edital/termo com texto legivel ou importe licitacao com dados estruturados do PNCP (itens/valores).",
@@ -4115,7 +3843,7 @@ export async function generateAiOnlyReport(userId: string, analysisId: string) {
     await refreshStoredDocumentExtractions(analysis.uploadedDocuments);
   }
 
-  return refreshReport(userId, analysisId, {
+  return refreshAnalysisSnapshot(userId, analysisId, {
     aiMode: hasReadableSource ? "AI_ONLY" : "DEFAULT",
     requireAiInsight: true
   });
@@ -4219,15 +3947,12 @@ function resolveOpportunityOutcome(input: {
   };
 }
 
-export async function refreshReport(
+export async function refreshAnalysisSnapshot(
   userId: string,
   analysisId: string,
   input?: {
     aiMode?: "DEFAULT" | "AI_ONLY";
     requireAiInsight?: boolean;
-    skipAiLab?: boolean;
-    precomputedAiLabResult?: AiLabEditalAnalysisResponse | null;
-    aiLabResponseSource?: string;
   }
 ) {
   const detail = await getAnalysisDetail(userId, analysisId);
@@ -4236,20 +3961,20 @@ export async function refreshReport(
     return null;
   }
 
-  const reportTitle =
+  const snapshotTitle =
     detail.kind === "OPPORTUNITY_SCOUT"
-      ? `Relatório de licitacao - ${detail.caseName}`
-      : `Relatório - ${detail.caseName}`;
+      ? `Análise de licitacao - ${detail.caseName}`
+      : `Análise - ${detail.caseName}`;
   const reportPath =
     detail.kind === "OPPORTUNITY_SCOUT"
       ? `/opportunities/${analysisId}`
-      : `/analyses/${analysisId}/report`;
+      : `/analyses/${analysisId}`;
 
-  const existingReport = await prisma.generatedReport.findUnique({
+  const existingReport = await prisma.analysisSnapshot.findUnique({
     where: {
       analysisId_title: {
         analysisId,
-        title: reportTitle
+            title: snapshotTitle
       }
     },
     select: {
@@ -4274,7 +3999,7 @@ export async function refreshReport(
     }
   });
 
-  const snapshot = buildReportSnapshot(detail);
+  const snapshot = buildAnalysisSnapshot(detail);
   const aiMode = input?.aiMode ?? "DEFAULT";
   const businessProfileContext = businessProfile
     ? {
@@ -4295,41 +4020,45 @@ export async function refreshReport(
     analysisId,
     mode: aiMode,
     snapshot,
-    businessProfile: businessProfileContext,
-    aiLabDocumentUploadMode: serverEnv.AI_LAB_ENABLED ? "document-bundle-v1" : "internal-report-v1",
-    reportAdapterVersion: serverEnv.AI_LAB_ENABLED ? "ai-lab-consultive-report-v2" : "internal-report-v1"
+    businessProfile: businessProfileContext
   });
   const reportCacheKey = `report:${analysisId}:${aiMode}:${aiInputHash}`;
   const persistedAiInsight = existingReport?.contentSnapshot
-    ? readAiInsightFromSnapshot(existingReport.contentSnapshot)
+    ? readAiInsightFromAnalysisSnapshot(existingReport.contentSnapshot)
     : null;
   const cachedAiInsight = persistedAiInsight;
-  const memoryCachedAiInsight = readAiResponseCache<AiReportInsight>(reportCacheKey);
+  const memoryCachedAiInsight = readAiResponseCache<AiAnalysisInsight>(reportCacheKey);
 
-  let aiInsight: AiReportInsight | null = null;
+  let aiInsight: AiAnalysisInsight | null = null;
 
-  function logAiLabResponseSummary(result: AiLabEditalAnalysisResponse, source: string) {
-    const professionalReport = result.professionalReport;
-    const analysisDocumentBundle =
-      professionalReport && typeof professionalReport === "object" && !Array.isArray(professionalReport)
-        ? (professionalReport as Record<string, unknown>).analysisDocumentBundle
-        : null;
-
-    analysisLogger.info("AI Lab response captured for report generation.", {
+  // AI Lab fast path: quando habilitado, usa o serviço externo antes do provider legado
+  if (!aiInsight && serverEnv.AI_ANALYSIS_ENABLED) {
+    const aiLabInsight = await generateAiLabInsight({
       analysisId,
-      source,
-      status: typeof result.status === "string" ? result.status : null,
-      jobId: typeof result.jobId === "string" ? result.jobId : null,
-      analysisRunId: typeof result.analysisRunId === "string" ? result.analysisRunId : null,
-      pdfAvailable: result.pdfAvailable ?? false,
-      hasProfessionalReport: Boolean(professionalReport),
-      hasAnalysisDocumentBundle:
-        typeof analysisDocumentBundle === "object" && analysisDocumentBundle !== null && !Array.isArray(analysisDocumentBundle),
-      rawKeys: Object.keys(result).slice(0, 16)
+      detail,
+      snapshot,
+      businessProfile: businessProfileContext,
+      mode: aiMode,
+    }).catch((error) => {
+      analysisLogger.warn("AI Lab analysis failed, falling back to legacy providers.", {
+        analysisId,
+        error: String(error),
+      });
+      return null;
     });
+
+    if (aiLabInsight) {
+      aiInsight = aiLabInsight;
+      recordAiOrchestrationEvent({ scope: "report", event: "generated" });
+      analysisLogger.info("AI Lab analysis completed successfully.", {
+        analysisId,
+        provider: aiLabInsight.provider,
+        model: aiLabInsight.model,
+      });
+    }
   }
 
-  if (!input?.skipAiLab && (serverEnv.AI_ANALYSIS_ENABLED || serverEnv.AI_LAB_ENABLED)) {
+  if (serverEnv.AI_ANALYSIS_ENABLED) {
     if (cachedAiInsight?.inputHash === aiInputHash) {
       aiInsight = cachedAiInsight;
       recordAiOrchestrationEvent({
@@ -4358,282 +4087,21 @@ export async function refreshReport(
       });
 
       const result = await runWithAiInFlightDedup(reportCacheKey, async () => {
-        if (!serverEnv.AI_LAB_ENABLED) {
-          const providerInsight = await generateAiReportInsight({
-            analysis: detail,
-            snapshot,
-            businessProfile: businessProfileContext,
-            mode: aiMode,
-            throwOnFailure: input?.requireAiInsight
-          });
-
-          if (!providerInsight) {
-            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-            return null;
-          }
-
-          const generated: AiReportInsight = {
-            ...providerInsight,
-            inputHash: aiInputHash
-          };
-
-          writeAiResponseCache({
-            key: reportCacheKey,
-            value: generated,
-            ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
-            maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
-          });
-          recordAiOrchestrationEvent({ scope: "report", event: "generated" });
-
-          return generated;
-        }
-
-        if (input?.precomputedAiLabResult) {
-          logAiLabResponseSummary(input.precomputedAiLabResult, input.aiLabResponseSource ?? "precomputed-result");
-
-          const generated: AiReportInsight = {
-            ...adaptAiLabToReportInsight(input.precomputedAiLabResult, analysisId),
-            inputHash: aiInputHash
-          };
-
-          writeAiResponseCache({
-            key: reportCacheKey,
-            value: generated,
-            ttlSeconds: serverEnv.REPORT_AI_CACHE_TTL_SECONDS,
-            maxEntries: serverEnv.AI_ORCHESTRATION_CACHE_MAX_ENTRIES
-          });
-          recordAiOrchestrationEvent({ scope: "report", event: "generated" });
-
-          return generated;
-        }
-
-        // Busca ou provisiona a API key do AI Lab para este usuário
-        const userRecord = await prisma.user.findUnique({
-          where: { id: userId },
-          select: { aiLabApiKey: true, name: true, email: true }
+        const providerInsight = await generateAiAnalysisInsight({
+          analysis: detail,
+          snapshot,
+          businessProfile: businessProfileContext,
+          mode: aiMode,
+          throwOnFailure: input?.requireAiInsight
         });
 
-        const aiLabKey = await getOrProvisionAiLabKey({
-          userId,
-          userName: userRecord?.name ?? "",
-          userEmail: userRecord?.email ?? "",
-          plan: (await ensureUserSubscription(userId)).plan.key,
-          currentKey: userRecord?.aiLabApiKey ?? null
-        });
-
-        if (!aiLabKey) {
-          analysisLogger.warn("AI Lab key não disponível para geração de relatório.", { analysisId });
+        if (!providerInsight) {
           recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-          if (input?.requireAiInsight) {
-            throw new AppError({
-              message: "Serviço de análise indisponível. Tente novamente em instantes.",
-              code: "AI_REPORT_UNAVAILABLE",
-              statusCode: 503,
-              exposeMessage: true
-            });
-          }
           return null;
         }
 
-        // Em imports do PNCP, alguns portais nomeiam edital/TR como "Anexo".
-        // Enviamos todos os documentos oficiais armazenados para o AI Lab e ele
-        // classifica o pacote do lado dele.
-        const aiLabSourceDocuments = selectAiLabReportDocuments(detail);
-
-        // Fallback: se não há documentos locais (filesystem efêmero do Railway)
-        // mas a análise tem número PNCP, tenta analisar direto pelo AI Lab.
-        const pncpControlNumber =
-          detail.kind === "OPPORTUNITY_SCOUT" ? (detail as { pncpControlNumber?: string | null }).pncpControlNumber ?? null : null;
-
-        let aiLabResult: AiLabEditalAnalysisResponse | null = null;
-
-        if (aiLabSourceDocuments.length === 0 && pncpControlNumber) {
-          analysisLogger.info("Documentos locais ausentes — enviando número PNCP direto ao AI Lab.", {
-            analysisId,
-            pncpControlNumber,
-          });
-
-          // Primary path: AI Lab fetches the files from PNCP itself (intended architecture).
-          try {
-            const pncpResult = await analyzePncpDirectly({
-              apiKey: aiLabKey,
-              numeroControlePNCP: pncpControlNumber,
-              analysisId,
-              maxPollWaitMs: 180_000
-            });
-            aiLabResult = pncpResult?.result
-              ? {
-                  ...pncpResult.result,
-                  jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
-                  status: pncpResult.status
-                }
-              : null;
-          } catch (pncpErr) {
-            analysisLogger.warn("Análise direta via PNCP falhou.", { analysisId, pncpControlNumber, error: pncpErr });
-          }
-
-          // Fallback: download PNCP files locally and upload to AI Lab.
-          if (!aiLabResult) {
-            try {
-              const freshDocs = await downloadPncpAttachmentsForAiLab({ pncpControlNumber, analysisId });
-              if (freshDocs.length > 0) {
-                analysisLogger.info("Fallback: enviando documentos PNCP baixados diretamente para AI Lab.", {
-                  analysisId,
-                  documentCount: freshDocs.length
-                });
-                aiLabResult = await analyzeEditalWithAiLab({
-                  apiKey: aiLabKey,
-                  documents: freshDocs,
-                  analysisId,
-                  maxPollWaitMs: 180_000
-                });
-              }
-            } catch (fallbackErr) {
-              analysisLogger.warn("Fallback de download PNCP também falhou.", { analysisId, error: fallbackErr });
-            }
-          }
-
-          if (!aiLabResult) {
-            analysisLogger.warn("Nenhum documento oficial — análise PNCP e fallback de download falharam.", { analysisId });
-            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-            if (input?.requireAiInsight) {
-              throw new AppError({
-                message: "Nenhum documento oficial foi encontrado. Faça upload ou reimporte os arquivos da licitação.",
-                code: "AI_REPORT_SOURCE_REQUIRED",
-                statusCode: 422,
-                exposeMessage: true
-              });
-            }
-            return null;
-          }
-        } else if (aiLabSourceDocuments.length === 0) {
-          analysisLogger.warn("Nenhum documento oficial encontrado para análise AI Lab.", { analysisId });
-          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-          if (input?.requireAiInsight) {
-            throw new AppError({
-              message: "Nenhum documento oficial foi encontrado. Faça upload ou reimporte os arquivos da licitação.",
-              code: "AI_REPORT_SOURCE_REQUIRED",
-              statusCode: 422,
-              exposeMessage: true
-            });
-          }
-          return null;
-        } else {
-          const aiLabDocuments = await readAiLabDocumentUploads({
-            analysisId,
-            documents: aiLabSourceDocuments,
-          });
-
-          if (aiLabDocuments.length === 0 && pncpControlNumber) {
-            analysisLogger.info("Arquivos locais inacessíveis — enviando número PNCP direto ao AI Lab.", {
-              analysisId,
-              pncpControlNumber,
-              requestedDocumentCount: aiLabSourceDocuments.length,
-            });
-
-            // Primary path: AI Lab fetches files from PNCP itself.
-            try {
-              const pncpResult = await analyzePncpDirectly({
-                apiKey: aiLabKey,
-                numeroControlePNCP: pncpControlNumber,
-                analysisId,
-                maxPollWaitMs: 180_000
-              });
-              aiLabResult = pncpResult?.result
-                ? {
-                    ...pncpResult.result,
-                    jobId: pncpResult.jobId ?? pncpResult.result.jobId ?? null,
-                    status: pncpResult.status
-                  }
-                : null;
-            } catch (pncpErr) {
-              analysisLogger.warn("Análise direta via PNCP falhou (storage ausente).", { analysisId, error: pncpErr });
-            }
-
-            // Fallback: download PNCP files locally and upload to AI Lab.
-            if (!aiLabResult) {
-              try {
-                const freshDocs = await downloadPncpAttachmentsForAiLab({ pncpControlNumber, analysisId });
-                if (freshDocs.length > 0) {
-                  analysisLogger.info("Fallback: enviando documentos PNCP baixados para AI Lab (storage ausente).", {
-                    analysisId,
-                    documentCount: freshDocs.length
-                  });
-                  aiLabResult = await analyzeEditalWithAiLab({
-                    apiKey: aiLabKey,
-                    documents: freshDocs,
-                    analysisId,
-                    maxPollWaitMs: 180_000
-                  });
-                }
-              } catch (fallbackErr) {
-                analysisLogger.warn("Fallback de download PNCP também falhou (storage ausente).", { analysisId, error: fallbackErr });
-              }
-            }
-          }
-
-          if (!aiLabResult && aiLabDocuments.length === 0) {
-            analysisLogger.error("Falha ao ler documentos oficiais do storage para AI Lab.", {
-              analysisId,
-              requestedDocumentCount: aiLabSourceDocuments.length,
-            });
-            recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-            if (input?.requireAiInsight) {
-              throw new AppError({
-                message: "Falha ao acessar os documentos oficiais. Tente novamente.",
-                code: "AI_REPORT_UNAVAILABLE",
-                statusCode: 503,
-                exposeMessage: true
-              });
-            }
-            return null;
-          }
-
-          if (!aiLabResult) {
-            analysisLogger.info("Enviando pacote de documentos oficiais para o AI Lab.", {
-              analysisId,
-              documentCount: aiLabDocuments.length,
-              documentNames: aiLabDocuments.map((document) => document.filename).slice(0, 12),
-              bundled: aiLabDocuments.length > 1,
-            });
-
-            aiLabResult = await analyzeEditalWithAiLab({
-              apiKey: aiLabKey,
-              documents: aiLabDocuments,
-              analysisId,
-              maxPollWaitMs: 180_000, // stay within Railway HTTP timeout
-            });
-          }
-        }
-
-        if (!aiLabResult) {
-          analysisLogger.warn("AI Lab não retornou resultado para análise de edital.", { analysisId });
-          recordAiOrchestrationEvent({ scope: "report", event: "failure" });
-          if (input?.requireAiInsight) {
-            throw new AppError({
-              message: "O serviço de análise está temporariamente indisponível. Tente novamente em instantes.",
-              code: "AI_REPORT_UNAVAILABLE",
-              statusCode: 503,
-              exposeMessage: true
-            });
-          }
-          return null;
-        }
-
-        analysisLogger.info("AI Lab retornou payload de análise para relatório.", {
-          analysisId,
-          analysisRunId:
-            typeof aiLabResult.analysisRunId === "string" ? aiLabResult.analysisRunId : null,
-          jobId: typeof aiLabResult.jobId === "string" ? aiLabResult.jobId : null,
-          pdfAvailable: aiLabResult.pdfAvailable ?? false,
-          hasProfessionalReport: Boolean(aiLabResult.professionalReport),
-          documentSelectionStatus:
-            aiLabResult.documentSelection?.status ?? null
-        });
-        logAiLabResponseSummary(aiLabResult, input?.aiLabResponseSource ?? "refresh-report");
-
-        const generated: AiReportInsight = {
-          ...adaptAiLabToReportInsight(aiLabResult, analysisId),
+        const generated: AiAnalysisInsight = {
+          ...providerInsight,
           inputHash: aiInputHash
         };
 
@@ -4677,11 +4145,7 @@ export async function refreshReport(
   if (preservedPersistedAiInsight && persistedAiInsight) {
     analysisLogger.info("Preserving previously persisted AI report insight.", {
       analysisId,
-      mode: aiMode,
-      source: input?.aiLabResponseSource ?? "refresh-report",
-      analysisRunId: persistedAiInsight.aiLabAnalysisRunId ?? null,
-      pdfAvailable: persistedAiInsight.aiLabPdfAvailable ?? false,
-      hasProfessionalReport: Boolean(persistedAiInsight.aiLabProfessionalReport)
+      mode: aiMode
     });
   }
 
@@ -4694,7 +4158,7 @@ export async function refreshReport(
       }
     : snapshot;
   const snapshotQualityGate =
-    snapshot.reportKind === "OPPORTUNITY_SCOUT" ? snapshot.opportunity?.reportQuality : null;
+    snapshot.snapshotKind === "OPPORTUNITY_SCOUT" ? snapshot.opportunity?.analysisQuality : null;
   const reportStatus = snapshotQualityGate?.publishReady === false ? "DRAFT" : "READY";
   const qualityPrefix =
     reportStatus === "DRAFT"
@@ -4704,16 +4168,16 @@ export async function refreshReport(
     .filter(Boolean)
     .join(" ");
 
-  const report = await prisma.generatedReport.upsert({
+  const report = await prisma.analysisSnapshot.upsert({
     where: {
       analysisId_title: {
         analysisId,
-        title: reportTitle
+        title: snapshotTitle
       }
     },
     create: {
       analysisId,
-      title: reportTitle,
+      title: snapshotTitle,
       status: reportStatus,
       summary: reportSummary,
       contentSnapshot: toPrismaJsonValue(contentSnapshot),
@@ -4729,32 +4193,44 @@ export async function refreshReport(
     }
   });
 
-  const aiLabPipelineStage = resolveAiLabPipelineStage(aiInsight?.finalDecision?.decision);
+  if (aiInsight?.finalDecision?.decision) {
+    const decision = aiInsight.finalDecision.decision;
 
-  if (aiLabPipelineStage) {
-    await prisma.analysis.update({
-      where: {
-        id: analysisId
-      },
-      data: {
-        opportunityPipelineStage: aiLabPipelineStage
-      }
-    });
-  }
+    let pipelineStage: "NOVA_OPORTUNIDADE" | "EM_TRIAGEM" | "EM_ANALISE" | "APROVADA" | "DESCARTADA" | "ACOMPANHAMENTO" | "GANHA" | null = null;
+    if (decision === "PARTICIPAR" || decision === "PARTICIPAR_COM_ATENCAO") {
+      pipelineStage = "APROVADA";
+    } else if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
+      pipelineStage = "DESCARTADA";
+    } else if (decision === "ANALISAR_MANUALMENTE") {
+      pipelineStage = "EM_ANALISE";
+    }
 
-  const aiLabExecutiveStatus = resolveAiLabExecutiveStatus(aiInsight?.finalDecision?.decision);
+    if (pipelineStage) {
+      await prisma.analysis.update({
+        where: { id: analysisId },
+        data: { opportunityPipelineStage: pipelineStage }
+      });
+    }
 
-  if (aiLabExecutiveStatus) {
-    await prisma.opportunityAssessment.updateMany({
-      where: {
-        analysisId
-      },
-      data: {
-        executiveStatus: aiLabExecutiveStatus,
-        commercialRecommendation:
-          aiInsight?.finalDecision?.summary ?? aiInsight?.executiveSummary ?? undefined
-      }
-    });
+    let executiveStatus: "PRIORIZAR" | "ENTRAR_COM_CAUTELA" | "NAO_PRIORIZAR" | null = null;
+    if (decision === "PARTICIPAR") {
+      executiveStatus = "PRIORIZAR";
+    } else if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR_MANUALMENTE") {
+      executiveStatus = "ENTRAR_COM_CAUTELA";
+    } else if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
+      executiveStatus = "NAO_PRIORIZAR";
+    }
+
+    if (executiveStatus) {
+      await prisma.opportunityAssessment.updateMany({
+        where: { analysisId },
+        data: {
+          executiveStatus,
+          commercialRecommendation:
+            aiInsight.finalDecision.summary ?? aiInsight.executiveSummary ?? undefined
+        }
+      });
+    }
   }
 
   analysisLogger.info("Report snapshot persisted.", {
@@ -4763,69 +4239,20 @@ export async function refreshReport(
     reportStatus,
     qualityGateReady: snapshotQualityGate?.publishReady ?? null,
     qualityGateBlockedReasons: snapshotQualityGate?.blockedReasons.length ?? 0,
-    source: input?.aiLabResponseSource ?? "refresh-report",
-    analysisRunId: aiInsight?.aiLabAnalysisRunId ?? null,
-    pdfAvailable: aiInsight?.aiLabPdfAvailable ?? false,
-    hasProfessionalReport: Boolean(aiInsight?.aiLabProfessionalReport),
     preservedPersistedAiInsight
   });
 
   return report;
 }
 
-function resolveAiLabPipelineStage(decision: string | null | undefined) {
-  if (decision === "PARTICIPAR" || decision === "PARTICIPAR_COM_ATENCAO") {
-    return "APROVADA" as const;
-  }
-
-  if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
-    return "DESCARTADA" as const;
-  }
-
-  if (decision === "ANALISAR_MANUALMENTE") {
-    return "EM_ANALISE" as const;
-  }
-
-  return null;
-}
-
-function resolveAiLabExecutiveStatus(decision: string | null | undefined) {
-  if (decision === "PARTICIPAR") {
-    return "PRIORIZAR" as const;
-  }
-
-  if (decision === "PARTICIPAR_COM_ATENCAO" || decision === "ANALISAR_MANUALMENTE") {
-    return "ENTRAR_COM_CAUTELA" as const;
-  }
-
-  if (decision === "NAO_PRIORIZAR" || decision === "NAO_PARTICIPAR") {
-    return "NAO_PRIORIZAR" as const;
-  }
-
-  return null;
-}
-
 function enforceCanonicalReportDecision(
-  aiInsight: AiReportInsight | null,
-  snapshot: ReturnType<typeof buildReportSnapshot>
+  aiInsight: AiAnalysisInsight | null,
+  snapshot: ReturnType<typeof buildAnalysisSnapshot>
 ) {
   const canonicalFinalDecision = snapshot.opportunity?.finalDecision;
 
   if (!aiInsight || !canonicalFinalDecision) {
     return aiInsight;
-  }
-
-  if (aiInsight.model === "ai-lab") {
-    return {
-      ...aiInsight,
-      finalDecision: aiInsight.finalDecision ?? canonicalFinalDecision,
-      structuredAnalysis: aiInsight.structuredAnalysis
-        ? {
-            ...aiInsight.structuredAnalysis,
-            decisao: aiInsight.structuredAnalysis.decisao ?? canonicalFinalDecision
-          }
-        : aiInsight.structuredAnalysis
-    } satisfies AiReportInsight;
   }
 
   return {
@@ -4837,7 +4264,7 @@ function enforceCanonicalReportDecision(
           decisao: canonicalFinalDecision
         }
       : aiInsight.structuredAnalysis
-  } satisfies AiReportInsight;
+  } satisfies AiAnalysisInsight;
 }
 
 function resolveAllowedUploadMimeTypeFromBuffer(
@@ -5154,4 +4581,108 @@ export async function recordTenderFeedback(input: {
       }
     });
   }
+}
+
+// ---------------------------------------------------------------------------
+// AI Lab Integration
+// ---------------------------------------------------------------------------
+
+async function generateAiLabInsight(input: {
+  analysisId: string;
+  detail: AnalysisDetail;
+  snapshot: ReturnType<typeof buildAnalysisSnapshot>;
+  businessProfile: {
+    cnpj: string;
+    companyName: string | null;
+    tradeName: string | null;
+    primaryCnaeCode: string | null;
+    primaryCnaeDescription: string | null;
+    secondaryCnaeCodes: string[];
+    secondaryCnaeDescriptions: string[];
+    keywordHints: string[];
+    lastCnpjSyncAt: string | null;
+  } | null;
+  mode: string;
+}): Promise<AiAnalysisInsight | null> {
+  const { isEnabled, resolveAiLabApiKey, analyzeEdital } = await import("@/server/integrations/ai-lab");
+  const { aiLabConfig } = await import("@/server/integrations/ai-lab/config");
+
+  if (!isEnabled() || !aiLabConfig.analysisEnabled()) {
+    return null;
+  }
+
+  const apiKey = await resolveAiLabApiKey({ serverApiKey: aiLabConfig.apiKey() });
+  if (!apiKey) {
+    return null;
+  }
+
+  // Coleta documentos do edital para envio
+  const editalDocs = input.detail.uploadedDocuments.filter(
+    (doc) =>
+      doc.bucket === "EDITAL" ||
+      doc.bucket === "TERMO_REFERENCIA" ||
+      doc.category === "EDITAL" ||
+      doc.category === "TERMO_REFERENCIA"
+  );
+
+  if (editalDocs.length === 0) {
+    analysisLogger.info("AI Lab skipped: no edital documents found.", {
+      analysisId: input.analysisId,
+    });
+    return null;
+  }
+
+  const { fileStorage } = await import("@/server/services/storage/file-storage");
+
+  const documents = await Promise.all(
+    editalDocs
+      .filter((doc) => Boolean(doc.storagePath))
+      .map(async (doc) => ({
+        buffer: await fileStorage.read(doc.storagePath!),
+        filename: doc.originalName,
+        mimeType: doc.mimeType,
+        documentId: doc.id,
+        bucket: doc.bucket,
+        category: doc.category,
+      }))
+  );
+
+  const result = await analyzeEdital(
+    {
+      analysisId: input.analysisId,
+      documents,
+      metadata: {
+        objeto: input.detail.pncpVisibleTitle ?? input.detail.caseName ?? undefined,
+        orgao: input.detail.agency ?? undefined,
+        modalidade: input.detail.publicBiddingModality ?? undefined,
+        valorEstimado: input.detail.pncpEstimatedValue
+          ? Number(input.detail.pncpEstimatedValue)
+          : undefined,
+        numeroControlePNCP: input.detail.pncpControlNumber ?? undefined,
+      },
+      userPlan: undefined,
+    },
+    apiKey,
+  );
+
+  if (!result || result.status === "failed") {
+    return null;
+  }
+
+  // Mapeia a resposta do AI Lab para o formato AiAnalysisInsight
+  const insight: AiAnalysisInsight = {
+    provider: "deepseek" as const,
+    model: "ai-lab-analysis",
+    generatedAt: new Date().toISOString(),
+    executiveSummary: result.summary,
+    criticalFindings: result.risks,
+    manualReviewFocus: result.requirements,
+    appealSupportPoints: [],
+    nextSteps: [],
+    professionalReport: result.professionalReport ?? undefined,
+    cautionNote: "Análise gerada via AI Lab. Valide os pontos críticos no edital oficial.",
+    sectionAnalyses: [],
+  };
+
+  return insight;
 }

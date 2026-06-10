@@ -8,7 +8,7 @@ import {
 } from "@/server/services/ai/ai-provider-config";
 import { getSiteSettings } from "@/server/billing/plan-service";
 import { unstable_cache } from "next/cache";
-import { parseReportSnapshot } from "@/lib/report-snapshot";
+import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
 
 // Admin list queries are expensive (400–600 rows with joins) and change infrequently.
 // Cache for 60 seconds to avoid hammering the database on every admin panel refresh.
@@ -176,7 +176,7 @@ export async function getAdminEditaisOperationalSnapshot() {
 
 export async function listAdminAiAnalyses() {
   const [recentReports, assistantMessages, chatMessages] = await Promise.all([
-    prisma.generatedReport.findMany({
+    prisma.analysisSnapshot.findMany({
       orderBy: {
         updatedAt: "desc"
       },
@@ -203,11 +203,11 @@ export async function listAdminAiAnalyses() {
     prisma.chatMessage.count()
   ]);
 
-  const reportQualityMetrics = recentReports.reduce(
+  const analysisQualityMetrics = recentReports.reduce(
     (accumulator, report) => {
-      const parsedSnapshot = parseReportSnapshot(report.contentSnapshot);
-      const quality = parsedSnapshot?.reportKind === "OPPORTUNITY_SCOUT"
-        ? parsedSnapshot.opportunity?.reportQuality
+      const parsedSnapshot = parseAnalysisSnapshot(report.contentSnapshot);
+      const quality = parsedSnapshot?.snapshotKind === "OPPORTUNITY_SCOUT"
+        ? parsedSnapshot.opportunity?.analysisQuality
         : null;
 
       if (!quality) {
@@ -233,10 +233,10 @@ export async function listAdminAiAnalyses() {
   );
 
   const blockedRatePercent =
-    reportQualityMetrics.totalWithQuality > 0
+    analysisQualityMetrics.totalWithQuality > 0
       ? Number(
           (
-            (reportQualityMetrics.blockedReports / reportQualityMetrics.totalWithQuality) *
+            (analysisQualityMetrics.blockedReports / analysisQualityMetrics.totalWithQuality) *
             100
           ).toFixed(1)
         )
@@ -247,7 +247,7 @@ export async function listAdminAiAnalyses() {
     assistantMessages,
     chatMessages,
     qualityOverview: {
-      ...reportQualityMetrics,
+      ...analysisQualityMetrics,
       blockedRatePercent
     },
     orchestration: getAiOrchestrationMetrics()

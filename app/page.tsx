@@ -183,7 +183,7 @@ const modules = [
   },
   {
     icon: "📊",
-    label: "Relatórios",
+    label: "Análises",
     description: "Análise de desempenho e insights para melhoria contínua.",
   },
 ];

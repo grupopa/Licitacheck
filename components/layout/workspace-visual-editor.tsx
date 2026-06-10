@@ -166,7 +166,7 @@ export function WorkspaceVisualEditor({ enabled }: { enabled: boolean }) {
       return;
     }
 
-    const response = await fetch(`/api/admin/visual-edits?path=${encodeURIComponent(pathname)}`, {
+    const response = await fetch(`/api/admin/visual-edits?path=${encodeURIComponent(pathname ?? "")}`, {
       cache: "no-store"
     });
     const payload = (await response.json().catch(() => null)) as

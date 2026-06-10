@@ -125,9 +125,11 @@ enum ComplianceStatus {
   MANUAL_REVIEW
 }
 
-enum ReportStatus {
+enum AnalysisSnapshotStatus {
   DRAFT
   READY
+
+  @@map("ReportStatus")
 }
 
 enum PlanKey {
@@ -485,7 +487,6 @@ model User {
   closedDataSubjectRequests     DataSubjectRequest[]           @relation("DataSubjectRequestClosedBy")
   createdPrivacyIncidents       PrivacyIncident[]              @relation("PrivacyIncidentCreatedBy")
   closedPrivacyIncidents        PrivacyIncident[]              @relation("PrivacyIncidentClosedBy")
-  aiLabApiKey                   String? // API key do AI Lab (gerada no cadastro, usada internamente)
   agentPairingTokens            AgentPairingToken[]
   agentDevices                  AgentDevice[]
   monitoredMessages             MonitoredMessage[]
@@ -1203,7 +1204,7 @@ model Analysis {
   documentIngestionJobs           DocumentIngestionJob[]
   extractedRequirements           ExtractedRequirement[]
   requirementMatches              RequirementMatch[]
-  generatedReports                GeneratedReport[]
+  analysisSnapshots                AnalysisSnapshot[]
   assistantMessages               AnalysisAssistantMessage[]
   chatSessions                    ChatSession[]
   chatMessages                    ChatMessage[]
@@ -1227,6 +1228,7 @@ model Analysis {
   @@index([userId, kind, createdAt])
   @@index([userId, kind, opportunityPipelineStage, createdAt])
   @@index([userId, kind, opportunityPipelineStage, opportunityRejectedAt])
+  @@index([userId, kind, pncpControlNumber])
 }
 
 model ProposalProfile {
@@ -1799,11 +1801,11 @@ model RequirementMatch {
   @@index([analysisId, status])
 }
 
-model GeneratedReport {
+model AnalysisSnapshot {
   id              String       @id @default(cuid())
   analysisId      String
   title           String
-  status          ReportStatus @default(DRAFT)
+  status          AnalysisSnapshotStatus @default(DRAFT)
   summary         String?
   storagePath     String?
   contentSnapshot Json?
@@ -1814,6 +1816,7 @@ model GeneratedReport {
 
   @@unique([analysisId, title])
   @@index([analysisId, createdAt])
+  @@map("GeneratedReport")
 }
 
 model SiteSetting {

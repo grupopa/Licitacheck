@@ -45,6 +45,13 @@ type OpportunityPreviewItem = {
   city: string | null;
   openingAt: string | null;
   estimatedValue: number | null;
+  objectSummary?: string | null;
+  modality?: string | null;
+  profileFitScore?: number | null;
+  profileFitTier?: "HIGH" | "MEDIUM" | "LOW" | null;
+  profileFitReasons?: string[] | null;
+  decisionReasons?: string[] | null;
+  aiRelevanceJustification?: string | null;
   distanceFromReferenceKm?: number | null;
   decisionConfidence?: number | null;
   decisionAction?: "PRIORIZAR" | "ANALISAR" | "MONITORAR" | null;
@@ -71,6 +78,13 @@ type RadarOpportunitiesResponse = {
   error?: string;
   items?: OpportunityPreviewItem[];
   total?: number;
+};
+
+type AlertCreateResponse = {
+  error?: string;
+  alert?: {
+    id: string;
+  };
 };
 
 const defaultModalities = ["Pregao Eletronico", "Dispensa", "Concorrencia"];
@@ -150,6 +164,59 @@ function decisionTone(action: OpportunityPreviewItem["decisionAction"]) {
   return "border-slate-300 bg-slate-50 text-muted-foreground";
 }
 
+function fitTierLabel(tier: OpportunityPreviewItem["profileFitTier"], score: number | null | undefined) {
+  if (tier === "HIGH") {
+    return "Aderência alta";
+  }
+
+  if (tier === "MEDIUM") {
+    return "Aderência média";
+  }
+
+  if (tier === "LOW") {
+    return "Aderência baixa";
+  }
+
+  if (typeof score === "number" && Number.isFinite(score)) {
+    return `${Math.round(score)}% de aderência`;
+  }
+
+  return "Aderência em análise";
+}
+
+function buildOpportunityReasons(item: OpportunityPreviewItem) {
+  const directReasons = [
+    ...(item.decisionReasons ?? []),
+    ...(item.profileFitReasons ?? [])
+  ]
+    .map((reason) => reason.trim())
+    .filter(Boolean);
+  const uniqueReasons = Array.from(new Set(directReasons)).slice(0, 3);
+
+  if (uniqueReasons.length > 0) {
+    return uniqueReasons;
+  }
+
+  const fallbackReasons: string[] = [];
+  if (item.decisionAction === "PRIORIZAR") {
+    fallbackReasons.push("A oportunidade entrou no grupo prioritário pelo cruzamento de perfil e prazo.");
+  } else if (item.decisionAction === "ANALISAR") {
+    fallbackReasons.push("Há sinais positivos, mas vale revisar exigências antes de avançar.");
+  } else if (item.decisionAction === "MONITORAR") {
+    fallbackReasons.push("Pode ser útil acompanhar, mas ainda não virou prioridade operacional.");
+  }
+
+  if (item.modality) {
+    fallbackReasons.push(`Modalidade ${item.modality} compatível com os filtros salvos.`);
+  }
+
+  if (typeof item.distanceFromReferenceKm === "number" && Number.isFinite(item.distanceFromReferenceKm)) {
+    fallbackReasons.push(`Distância operacional estimada em ${formatDistanceKm(item.distanceFromReferenceKm)}.`);
+  }
+
+  return fallbackReasons.slice(0, 3);
+}
+
 export function RadarTimeToValueWizard({
   states,
   initialBusinessProfile,
@@ -176,6 +243,8 @@ export function RadarTimeToValueWizard({
   const [previewItems, setPreviewItems] = useState<OpportunityPreviewItem[]>([]);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isCreatingAlert, setIsCreatingAlert] = useState(false);
+  const [alertCreated, setAlertCreated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -382,14 +451,61 @@ export function RadarTimeToValueWizard({
 
       setPreviewTotal(typeof opportunitiesPayload?.total === "number" ? opportunitiesPayload.total : allItems.length);
       setPreviewWithinRadius(radiusFiltered.length);
-      setPreviewItems(prioritized.slice(0, 8));
+      setPreviewItems(prioritized.slice(0, 3));
       setStepIndex(3);
-      setFeedback("Onboarding concluído. Licitações do seu perfil foram priorizadas.");
+      setFeedback("Primeiro valor entregue: perfil salvo, Radar personalizado e oportunidades iniciais priorizadas.");
       router.refresh();
     } catch {
       setError("Falha de comunicação ao salvar onboarding e buscar licitações.");
     } finally {
       setIsSearching(false);
+    }
+  }
+
+  async function handleCreateRecurringAlert() {
+    const requestPreferences = normalizePreferences(preferences);
+    if (!requestPreferences.keywords.trim() && requestPreferences.ufs.length === 0 && !requestPreferences.city.trim()) {
+      setError("Defina pelo menos palavras-chave, UF ou cidade antes de ativar o alerta.");
+      return;
+    }
+
+    setIsCreatingAlert(true);
+    setError(null);
+    setFeedback(null);
+
+    try {
+      const response = await fetch("/api/alerts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          name: "Radar inicial personalizado",
+          filters: {
+            q: requestPreferences.keywords.trim() || undefined,
+            ufs: requestPreferences.ufs,
+            city: requestPreferences.city.trim() || undefined,
+            modalities: requestPreferences.modalities,
+            daysBack: String(requestPreferences.daysBack),
+            filterMode: "perfil"
+          },
+          frequency: "WEEKLY",
+          channel: "EMAIL"
+        })
+      });
+      const payload = (await response.json().catch(() => null)) as AlertCreateResponse | null;
+
+      if (!response.ok) {
+        setError(payload?.error ?? "Falha ao criar alerta recorrente.");
+        return;
+      }
+
+      setAlertCreated(true);
+      setFeedback("Alerta semanal ativado. O Radar vai reaproveitar estes filtros para novas oportunidades.");
+    } catch {
+      setError("Falha de comunicação ao criar alerta recorrente.");
+    } finally {
+      setIsCreatingAlert(false);
     }
   }
 
@@ -582,7 +698,7 @@ export function RadarTimeToValueWizard({
 
           <div className="space-y-4 rounded-xl border border-border bg-background p-4">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Preview primeiro acesso
+              Primeiras recomendações
             </p>
 
             {businessProfile ? (
@@ -617,26 +733,52 @@ export function RadarTimeToValueWizard({
             </div>
 
             {previewItems.length > 0 ? (
-              <div className="space-y-2">
-                {previewItems.map((item) => {
+              <div className="space-y-3">
+                <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+                  Estas são as 3 melhores oportunidades para começar agora. O restante fica salvo no Radar personalizado.
+                </div>
+                {previewItems.map((item, index) => {
                   const detailHref = `/radar/detalhe?controle=${encodeURIComponent(item.numeroControlePncp)}` as Route;
                   const confidence =
                     typeof item.decisionConfidence === "number" && Number.isFinite(item.decisionConfidence)
                       ? `${Math.round(item.decisionConfidence * 100)}%`
                       : "N/A";
+                  const fitScore =
+                    typeof item.profileFitScore === "number" && Number.isFinite(item.profileFitScore)
+                      ? item.profileFitScore
+                      : null;
+                  const reasons = buildOpportunityReasons(item);
 
                   return (
-                    <div key={item.numeroControlePncp} className="rounded-xl border border-[#D7DEEA] bg-white p-3 dark:border-[#334155] dark:bg-[#0B1220]">
-                      <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.caseName}</p>
+                    <div
+                      key={item.numeroControlePncp}
+                      className="rounded-xl border border-[#D7DEEA] bg-white p-3 dark:border-[#334155] dark:bg-[#0B1220]"
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-300 bg-emerald-50 text-xs font-bold text-emerald-700">
+                          {index + 1}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-sm font-semibold text-foreground">{item.caseName}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {item.agency} · {item.city || "Cidade não informada"} / {item.uf || "UF"}
+                          </p>
+                        </div>
+                      </div>
+
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {item.agency} · {item.city || "Cidade não informada"} / {item.uf || "UF"}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Abertura: {formatOpeningDate(item.openingAt)} · Valor:{" "}
+                        Abertura: {formatOpeningDate(item.openingAt)} ·{" "}
+                        {item.modality ? `${item.modality} · ` : ""}
+                        Valor:{" "}
                         {typeof item.estimatedValue === "number"
                           ? formatCurrencyBRL(item.estimatedValue)
                           : "Não informado"}
                       </p>
+                      {item.objectSummary ? (
+                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
+                          {item.objectSummary}
+                        </p>
+                      ) : null}
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <span
                           className={cn(
@@ -650,10 +792,28 @@ export function RadarTimeToValueWizard({
                           Confiança: {confidence}
                         </span>
                         <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300">
+                          {fitTierLabel(item.profileFitTier, fitScore)}
+                        </span>
+                        <span className="rounded-full border border-[#CBD5E1] bg-background px-2 py-0.5 text-[11px] text-muted-foreground dark:border-[#334155] dark:bg-[#0F172A] dark:text-slate-300">
                           {formatDistanceKm(item.distanceFromReferenceKm)}
                         </span>
-                        <Button asChild variant="outline" size="sm" className="ml-auto h-7 text-[11px]">
-                          <Link href={detailHref}>Detalhes</Link>
+                      </div>
+                      {reasons.length > 0 ? (
+                        <ul className="mt-3 space-y-1">
+                          {reasons.map((reason) => (
+                            <li key={reason} className="flex gap-2 text-xs text-muted-foreground">
+                              <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                              <span>{reason}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button asChild size="sm" className="h-8 text-xs">
+                          <Link href={detailHref}>Analisar agora</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                          <Link href={"/radar" as Route}>Ver similares</Link>
                         </Button>
                       </div>
                     </div>
@@ -665,6 +825,25 @@ export function RadarTimeToValueWizard({
                 Salve o onboarding para carregar licitações priorizadas no primeiro acesso.
               </div>
             )}
+
+            {previewItems.length > 0 ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+                O Radar ficou configurado para reutilizar estes filtros em buscas futuras e digests de oportunidade.
+              </div>
+            ) : null}
+
+            {previewItems.length > 0 ? (
+              <Button
+                type="button"
+                variant={alertCreated ? "outline" : "default"}
+                className="w-full"
+                disabled={isCreatingAlert || alertCreated}
+                onClick={handleCreateRecurringAlert}
+              >
+                {isCreatingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {alertCreated ? "Alerta semanal ativado" : "Ativar alerta semanal"}
+              </Button>
+            ) : null}
 
             <Button asChild className="w-full">
               <Link href={"/radar" as Route} className="gap-2">

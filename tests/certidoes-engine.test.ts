@@ -25,7 +25,7 @@ vi.mock("@/server/db", () => ({
   prisma: prismaMock
 }));
 
-vi.mock("@/server/services/compliance/sicaf-crc-service", () => ({
+vi.mock("@/server/integrations/sicaf", () => ({
   SICAF_CRC_URL: "https://www3.comprasnet.gov.br/sicaf-web/public/pages/consultas/consultarCRC.jsf",
   requestSicafCrc: requestSicafCrcMock
 }));

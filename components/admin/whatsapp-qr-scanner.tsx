@@ -26,7 +26,7 @@ export function WhatsAppQrScanner() {
       }
     };
 
-    fetchStatus();
+    void fetchStatus();
     
     // Faz uma checagem a cada 3 segundos para atualizar o QR Code ou sumir com ele quando conectar
     const interval = setInterval(fetchStatus, 3000);

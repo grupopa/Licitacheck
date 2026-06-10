@@ -6,7 +6,7 @@ import type {
   DocumentCategory,
   ExtractedRequirement,
   EditalParsedDocument,
-  GeneratedReport,
+  AnalysisSnapshot,
   OpportunityAssessment,
   PublicSourceCheck,
   RequirementMatch,
@@ -48,7 +48,7 @@ export type AnalysisDetail = Omit<Analysis, AnalysisPublicBiddingFields> &
   publicSourceChecks: PublicSourceCheck[];
   uploadedDocuments: UploadedDocumentWithoutText[];
   extractedRequirements: RequirementWithMatch[];
-  generatedReports: GeneratedReport[];
+  analysisSnapshots: AnalysisSnapshot[];
   editalParsedDocuments?: EditalParsedDocument[];
 };
 

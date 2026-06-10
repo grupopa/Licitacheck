@@ -170,7 +170,7 @@ export function AdminAiOperationsConsole({
   return (
     <div className="admin-page">
       <div className="grid gap-4 md:grid-cols-5 xl:grid-cols-10">
-        <AdminMetricCard label="Relatórios recentes" value={String(reports.length)} />
+        <AdminMetricCard label="Análises recentes" value={String(reports.length)} />
         <AdminMetricCard label="Geração IA" value={String(orchestration.reportGenerated)} />
         <AdminMetricCard label="Falhas IA" value={String(orchestration.reportFailures)} />
         <AdminMetricCard label="Cache hit IA" value={String(orchestration.reportCacheHits)} />
@@ -259,7 +259,7 @@ export function AdminAiOperationsConsole({
               {filteredReports.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-6 text-center text-sm text-muted-foreground">
-                    Nenhum relatório encontrado.
+                    Nenhuma análise encontrada.
                   </td>
                 </tr>
               ) : (

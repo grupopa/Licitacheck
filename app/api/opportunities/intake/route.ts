@@ -67,17 +67,17 @@ export async function POST(request: Request) {
     });
     await createUserNotification({
       userId: user.id,
-      type: "REPORT_READY",
-      title: "Relatorio atualizado",
-      message: "Ja existem evidencias suficientes para revisar o relatorio inicial.",
+      type: "ANALYSIS_UPDATED",
+      title: "Analise atualizada",
+      message: "Ja existem evidencias suficientes para revisar a analise inicial.",
       linkUrl: `/opportunities/${analysis.id}`
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
     revalidatePath("/opportunities");
     revalidatePath(`/opportunities/${analysis.id}`);
-    revalidatePath(`/opportunities/${analysis.id}/report`);
+    revalidatePath(`/opportunities/${analysis.id}`);
 
     return NextResponse.json({ analysisId: analysis.id }, { status: 201 });
   } catch (error) {

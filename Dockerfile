@@ -1,6 +1,8 @@
 FROM node:20-bookworm-slim AS base
 WORKDIR /app
+ARG NEXT_BUILD_IGNORE_TYPE_ERRORS=false
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_BUILD_IGNORE_TYPE_ERRORS=${NEXT_BUILD_IGNORE_TYPE_ERRORS}
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 RUN apt-get update \
@@ -39,6 +41,7 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/next.config.ts ./next.config.ts
 COPY --from=builder /app/server ./server
+COPY --from=builder /app/baileys-service.ts ./baileys-service.ts
 COPY --from=builder /app/lib ./lib
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/types ./types

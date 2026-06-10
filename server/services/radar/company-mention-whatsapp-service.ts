@@ -14,6 +14,7 @@
 import { prisma } from "@/server/db";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { sendMonitoringAlert } from "@/baileys-service";
 
 const mentionLogger = logger.child({
   scope: "company-mention-whatsapp"
@@ -131,30 +132,12 @@ function buildMentionMessage(mentions: CompanyMentionAlert[]): string {
   return lines.join("\n");
 }
 
-async function sendViaWebhook(number: string, text: string): Promise<boolean> {
-  const webhookUrl = serverEnv.monitoringWhatsappWebhookUrl;
-  const token = serverEnv.monitoringWhatsappWebhookToken;
-
-  if (!webhookUrl) return false;
-
+async function sendViaBaileys(number: string, text: string): Promise<boolean> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { "x-api-key": token } : {})
-      },
-      body: JSON.stringify({ number, text }),
-      signal: controller.signal
-    });
-
-    clearTimeout(timeout);
-    return response.ok;
+    await sendMonitoringAlert(number, text);
+    return true;
   } catch (error) {
-    mentionLogger.warn("WhatsApp mention alert delivery failed.", { error });
+    mentionLogger.warn("WhatsApp mention alert delivery failed via Baileys.", { error });
     return false;
   }
 }
@@ -198,7 +181,7 @@ export async function sendCompanyMentionWhatsAppAlert(
   }
 
   const message = buildMentionMessage(input.mentions);
-  const success = await sendViaWebhook(cleanNumber, message);
+  const success = await sendViaBaileys(cleanNumber, message);
 
   if (success) {
     mentionLogger.info("Company mention WhatsApp alert sent.", {

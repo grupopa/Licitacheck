@@ -22,14 +22,14 @@ export async function POST(request: Request) {
     });
     await createUserNotification({
       userId: user.id,
-      type: "REPORT_READY",
-      title: "Relatorio inicial pronto",
+      type: "ANALYSIS_UPDATED",
+      title: "Analise inicial pronta",
       message: "A leitura inicial ja esta disponivel para revisao.",
       linkUrl: `/opportunities/${analysis.id}`
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
     revalidatePath("/opportunities");
 
     return NextResponse.json({ analysisId: analysis.id }, { status: 201 });

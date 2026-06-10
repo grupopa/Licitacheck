@@ -1,42 +1,81 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 
 import { requireCurrentUserForApi } from "@/server/auth/session";
 import { handleApiRouteError } from "@/server/http/api-response";
+import { logger } from "@/server/logging/logger";
 import {
-  getOrProvisionAiLabKey,
-  searchAiLabKnowledge
-} from "@/server/services/ai/ai-lab-client";
+  search,
+  isCapabilityEnabled,
+  isEnabled,
+  resolveAiLabApiKey,
+  type SearchInput,
+} from "@/server/integrations/ai-lab";
 
-const searchSchema = z.object({
-  query: z.string().trim().min(3).max(400),
-  limit: z.number().int().min(1).max(10).optional(),
+const routeLogger = logger.child({
+  scope: "api",
+  route: "POST /api/ai-lab/search",
 });
 
 export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
-    const body = searchSchema.parse(await request.json());
 
-    const apiKey = await getOrProvisionAiLabKey({
-      userId: user.id,
-      userName: user.name,
-      userEmail: user.email,
-      plan: user.subscription.plan.key,
-      currentKey: user.aiLabApiKey ?? null,
-    });
-
-    if (!apiKey) {
-      return NextResponse.json({ results: [], warning: "Chave server-to-server do AI LAB não configurada." });
+    if (!isEnabled()) {
+      return NextResponse.json(
+        { error: "AI Lab esta desabilitado.", code: "AI_LAB_DISABLED" },
+        { status: 503 }
+      );
     }
 
-    const results = await searchAiLabKnowledge({ apiKey, query: body.query, limit: body.limit });
-    return NextResponse.json({ results });
+    if (!isCapabilityEnabled("search")) {
+      return NextResponse.json(
+        { error: "Capacidade de busca nao esta habilitada.", code: "SEARCH_DISABLED" },
+        { status: 503 }
+      );
+    }
+
+    const body = (await request.json()) as Partial<SearchInput>;
+
+    if (!body.query) {
+      return NextResponse.json(
+        {
+          error: "Campo obrigatorio: query.",
+          code: "VALIDATION_ERROR",
+        },
+        { status: 400 }
+      );
+    }
+
+    const input: SearchInput = {
+      query: body.query,
+      filters: body.filters,
+    };
+
+    routeLogger.info("Knowledge search request received.", {
+      userId: user.id,
+      queryLength: input.query.length,
+      filters: input.filters,
+    });
+
+    const apiKey = await resolveAiLabApiKey({});
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: "Chave de API do AI Lab nao configurada.", code: "AI_LAB_NO_API_KEY" },
+        { status: 503 }
+      );
+    }
+
+    const result = await search(input, apiKey);
+
+    return NextResponse.json({
+      success: true,
+      data: result,
+    });
   } catch (error) {
     return handleApiRouteError({
       error,
       route: "POST /api/ai-lab/search",
-      fallbackMessage: "Falha ao buscar na base jurídica.",
+      fallbackMessage: "Falha ao buscar na base de conhecimento.",
     });
   }
 }

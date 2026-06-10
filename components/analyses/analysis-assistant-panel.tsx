@@ -460,7 +460,7 @@ export function AnalysisAssistantPanel({
           <p className="text-sm leading-7 text-muted-foreground">
             {mode === "proposal"
               ? 'Exemplo: "Monte uma proposta executiva para este edital com riscos, premissas e checklist de envio."'
-              : 'Exemplo: "Faça uma análise desse edital e me retorne o relatório de documentos necessários para enviar e principais pendências."'}
+              : 'Exemplo: "Faça uma análise desse edital e me retorne os documentos necessários para enviar e as principais pendências."'}
           </p>
 
           <div className="flex flex-wrap gap-2">

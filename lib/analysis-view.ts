@@ -1,4 +1,4 @@
-import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { readAiInsightFromAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import {
   buildCanonicalFinalDecisionFromAssessment,
   type FinalDecisionV2
@@ -417,7 +417,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
           }
         : null
     })),
-    generatedReports: detail.generatedReports.map((report) => ({
+    analysisSnapshots: detail.analysisSnapshots.map((report) => ({
       id: report.id,
       title: report.title,
       status: report.status,
@@ -425,7 +425,7 @@ export function serializeAnalysisDetail(detail: AnalysisDetail): AnalysisDetailV
       generatedAt: report.generatedAt?.toISOString() ?? null,
       storagePath: report.storagePath,
       aiInsight: report.contentSnapshot
-        ? readAiInsightFromSnapshot(report.contentSnapshot)
+        ? readAiInsightFromAnalysisSnapshot(report.contentSnapshot)
         : null
     })),
     parsedDocument: detail.editalParsedDocuments?.[0]?.parsedDocumentJson ?? null

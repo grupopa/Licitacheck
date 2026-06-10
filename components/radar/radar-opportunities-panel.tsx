@@ -35,7 +35,6 @@ import { Label } from "@/components/ui/label";
 import type { BrazilState } from "@/lib/brazil-geo";
 import { formatCnpj, isValidCnpj, normalizeCnpj } from "@/lib/cnpj";
 import { cn } from "@/lib/utils";
-import { useRegisterAiLabContext } from "@/contexts/ai-lab-context";
 import type {
   OpportunityScoreUserProfile
 } from "@/src/lib/opportunities/scoring";
@@ -167,11 +166,6 @@ export function RadarOpportunitiesPanel() {
   const [uf, setUf] = useState("");
   const [city, setCity] = useState("");
   const [modality, setModality] = useState("");
-  const codigoModoDisputa = "";
-  const cnpj = "";
-  const codigoUnidadeAdministrativa = "";
-  const idUsuario = "";
-  const somenteAbertas = false;
   const [daysBack, setDaysBack] = useState(String(RADAR_DEFAULT_DAYS_BACK));
   const [minValue, setMinValue] = useState("");
   const [maxValue, setMaxValue] = useState("");
@@ -286,7 +280,34 @@ export function RadarOpportunitiesPanel() {
       canHandleRecurringContracts: true
     });
   }, [businessProfile, preferences]);
-  setScoreProfile(quickScoreProfile);
+
+  useEffect(() => {
+    setScoreProfile(quickScoreProfile);
+  }, [quickScoreProfile, setScoreProfile]);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      const isInput = target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable;
+
+      if ((e.key === "/" || (e.metaKey && e.key === "k")) && !isInput) {
+        e.preventDefault();
+        const searchInput = document.querySelector<HTMLInputElement>("[data-radar-search-input]");
+        searchInput?.focus();
+      }
+      if (e.key === "Escape") {
+        setShowAdvancedControls(false);
+        setShowAlertModal(false);
+        setShowProfileSave(false);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key === "F" && !isInput) {
+        e.preventDefault();
+        setShowAdvancedControls((prev) => !prev);
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, []);
   const parsedMinValue = minValue.replace(/\D/g, "") ? Number(minValue.replace(/\D/g, "")) : null;
   const parsedMaxValue = maxValue.replace(/\D/g, "") ? Number(maxValue.replace(/\D/g, "")) : null;
   const sevenDaysFromNow = useMemo(() => Date.now() + 7 * 24 * 60 * 60 * 1000, []);
@@ -361,29 +382,6 @@ export function RadarOpportunitiesPanel() {
   const renderedCount = renderItems.length;
   const hasImportInFlight = Object.keys(importingControls).length > 0;
 
-  useRegisterAiLabContext(
-    useMemo(
-      () => ({
-        pageType: "radar" as const,
-        radarSummary: {
-          totalVisible: renderedCount,
-          activeQuery: query || undefined,
-          topItems: renderItems.slice(0, 6).map((item) => ({
-            object: item.objectSummary,
-            agency: item.agency,
-            uf: item.uf ?? undefined,
-            estimatedValue: item.estimatedValue != null
-              ? formatCurrency(item.estimatedValue)
-              : undefined,
-            disputeDate: item.closingAt ?? item.openingAt ?? undefined,
-            modality: item.modality ?? undefined,
-          })),
-        },
-      }),
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      [renderedCount, query, renderItems]
-    )
-  );
   const quickPresetCounts = useMemo(() => {
     const counts = {
       all: categoryFilteredItems.length,
@@ -458,16 +456,16 @@ export function RadarOpportunitiesPanel() {
 
   // Initialize state from URL params on mount
   useEffect(() => {
-    const q = searchParams.get("q");
-    const ufParam = searchParams.get("uf");
-    const cityParam = searchParams.get("city");
-    const modParam = searchParams.get("mod");
-    const periodoParam = searchParams.get("periodo");
-    const minParam = searchParams.get("min");
-    const maxParam = searchParams.get("max");
-    const sortParam = searchParams.get("sort") as RadarSortOption | null;
-    const viewParam = searchParams.get("view") as RadarViewMode | null;
-    const modoParam = searchParams.get("modo") as FilterMode | null;
+    const q = searchParams?.get("q");
+    const ufParam = searchParams?.get("uf");
+    const cityParam = searchParams?.get("city");
+    const modParam = searchParams?.get("mod");
+    const periodoParam = searchParams?.get("periodo");
+    const minParam = searchParams?.get("min");
+    const maxParam = searchParams?.get("max");
+    const sortParam = searchParams?.get("sort") as RadarSortOption | null;
+    const viewParam = searchParams?.get("view") as RadarViewMode | null;
+    const modoParam = searchParams?.get("modo") as FilterMode | null;
     if (q) setQuery(q);
     if (ufParam) { setUf(ufParam); setFilterMode("estado"); }
     if (cityParam) { setCity(cityParam); setFilterMode("cidade"); }
@@ -958,11 +956,6 @@ export function RadarOpportunitiesPanel() {
       city: city.trim(),
       modality: modality.trim(),
       daysBack: daysBack,
-      codigoModoDisputa: codigoModoDisputa.trim(),
-      cnpj: cnpj.trim(),
-      codigoUnidadeAdministrativa: codigoUnidadeAdministrativa.trim(),
-      idUsuario: idUsuario.trim(),
-      somenteAbertas,
       ufs: [],
       modalities: [],
       selectedCatalog,
@@ -1111,22 +1104,6 @@ export function RadarOpportunitiesPanel() {
       }
     }
 
-    if (snapshot.codigoModoDisputa) {
-      params.set("codigoModoDisputa", snapshot.codigoModoDisputa);
-    }
-
-    if (snapshot.cnpj) {
-      params.set("cnpj", snapshot.cnpj);
-    }
-
-    if (snapshot.codigoUnidadeAdministrativa) {
-      params.set("codigoUnidadeAdministrativa", snapshot.codigoUnidadeAdministrativa);
-    }
-
-    if (snapshot.idUsuario) {
-      params.set("idUsuario", snapshot.idUsuario);
-    }
-
     if (snapshot.selectedCatalog) {
       params.set("catalogType", snapshot.selectedCatalog.type);
       params.set("catalogCode", String(snapshot.selectedCatalog.code));
@@ -1137,7 +1114,6 @@ export function RadarOpportunitiesPanel() {
       params.set("deterministicRerank", "1");
     }
 
-    params.set("somenteAbertas", snapshot.somenteAbertas ? "1" : "0");
     params.set("daysBack", snapshot.daysBack);
     params.set("page", String(selectedPage));
     params.set("pageSize", mode === "top50" ? "50" : String(RADAR_SEARCH_PAGE_SIZE));
@@ -1692,16 +1668,16 @@ export function RadarOpportunitiesPanel() {
       <div className="min-h-screen rounded-none bg-background p-4 text-foreground shadow-[0_24px_80px_-48px_rgba(2,6,23,0.9)] sm:rounded-[28px] sm:p-6">
         <header className="flex flex-col gap-4 border-b border-white/10 pb-5">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#2563EB] text-lg font-black text-foreground">
+            <div className="flex items-center gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-lg font-black text-white shadow-[0_8px_25px_-5px_rgba(37,99,235,0.5)]">
                 L
               </div>
               <div className="min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                <h1 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                   Radar de Oportunidades
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                  Encontre licitacoes proximas, compativeis com seu segmento, produto ou servico.
+                  Encontre licitações compatíveis com seu segmento, produto ou serviço.
                 </p>
               </div>
             </div>
@@ -1709,13 +1685,13 @@ export function RadarOpportunitiesPanel() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-9 rounded-2xl border-white/15 bg-white/8 text-foreground hover:bg-white/14"
+                className="h-9 rounded-xl border-white/15 bg-white/[0.05] text-foreground hover:bg-white/[0.1]"
                 onClick={() => setShowAdvancedControls((current) => !current)}
               >
                 <SlidersHorizontal className="mr-2 h-4 w-4" />
                 Filtros
               </Button>
-              <Button asChild size="sm" className="h-9 rounded-2xl bg-[#2563EB] px-4 text-foreground hover:bg-[#1D4ED8]">
+              <Button asChild size="sm" className="h-9 rounded-xl bg-[#2563EB] px-4 text-white hover:bg-[#1D4ED8] shadow-[0_4px_12px_-2px_rgba(37,99,235,0.5)]">
                 <Link href={"/opportunities/new" as Route}>Analisar novo edital</Link>
               </Button>
             </div>
@@ -1864,6 +1840,8 @@ export function RadarOpportunitiesPanel() {
               quickPreset={quickPreset}
               onSortByChange={setSortBy}
               onQuickPresetChange={setQuickPreset}
+              closingSoonFilter={closingSoonFilter}
+              onClosingSoonFilterChange={setClosingSoonFilter}
             />
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1959,28 +1937,38 @@ export function RadarOpportunitiesPanel() {
           <div className="min-w-0">
             <div
               id="radar-results-start"
-              className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-white/[0.04] p-3 lg:flex-row lg:items-center lg:justify-between"
+              className="mb-4 flex flex-col gap-3 rounded-3xl border border-white/10 bg-gradient-to-r from-white/[0.04] to-white/[0.02] p-3 lg:flex-row lg:items-center lg:justify-between"
             >
               <div className="min-w-0">
                 <p className="px-1 text-sm font-semibold text-foreground">
                   {renderedCount.toLocaleString("pt-BR")} de {visibleTotal.toLocaleString("pt-BR")} oportunidades
-                  {potentialCount > 0 ? <span className="font-normal text-muted-foreground"> · {potentialCount} com potencial</span> : null}
+                  {potentialCount > 0 ? <span className="font-normal text-muted-foreground"> · <span className="text-emerald-400 font-semibold">{potentialCount}</span> com potencial</span> : null}
                   {query.trim() ? <span className="font-normal text-muted-foreground"> · <span className="text-blue-300">&quot;{query.trim()}&quot;</span></span> : null}
                   {uf ? <span className="font-normal text-muted-foreground"> · {uf}</span> : null}
                   {daysBack !== String(RADAR_DEFAULT_DAYS_BACK) ? <span className="font-normal text-muted-foreground"> · {daysBack} dias</span> : null}
                 </p>
-                <div className="mt-2 flex gap-2 overflow-x-auto">
+                <div className="mt-2 flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Filtrar por status">
                 {dashboardTabs.map((tab) => (
                   <button
                     key={tab.label}
                     type="button"
+                    role="tab"
+                    aria-selected={tab.active}
                     onClick={tab.onClick}
                     className={cn(
-                      "whitespace-nowrap rounded-2xl px-4 py-2 text-sm font-medium transition",
-                      tab.active ? "bg-[#2563EB] text-foreground shadow-[0_10px_30px_-18px_rgba(37,99,235,0.9)]" : "text-muted-foreground hover:bg-white/10 hover:text-foreground"
+                      "whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-semibold transition-all",
+                      tab.active
+                        ? "bg-[#2563EB] text-white shadow-[0_4px_15px_-4px_rgba(37,99,235,0.6)]"
+                        : "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
                     )}
                   >
-                    {tab.label} <span className={cn("ml-1", tab.active ? "text-blue-100" : "text-muted-foreground")}>({tab.countLabel})</span>
+                    {tab.label}
+                    <span className={cn(
+                      "ml-1.5 inline-flex min-w-[18px] items-center justify-center rounded-full px-1 py-0.5 text-[10px] font-bold",
+                      tab.active ? "bg-white/20 text-white" : "bg-white/[0.06] text-muted-foreground"
+                    )}>
+                      {tab.countLabel}
+                    </span>
                   </button>
                 ))}
                 </div>
@@ -2045,81 +2033,114 @@ export function RadarOpportunitiesPanel() {
                     onPageChange={handleChangeResultsPage}
                   />
                 ) : null}
-                <button
-                  type="button"
-                  aria-label="Ver em grade"
-                  className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
-                  onClick={() => { handleChangeViewMode("grid"); syncToUrl({ viewMode: "grid" }); }}
-                >
-                  <LayoutGrid className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Ver em lista"
-                  className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
-                  onClick={() => { handleChangeViewMode("list"); syncToUrl({ viewMode: "list" }); }}
-                >
-                  <Rows3 className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Ver em linha do tempo"
-                  className={cn("rounded-xl p-2 transition", viewMode === "timeline" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
-                  onClick={() => { handleChangeViewMode("timeline"); syncToUrl({ viewMode: "timeline" }); }}
-                >
-                  <CalendarDays className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.06] p-1" role="radiogroup" aria-label="Modo de exibição">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={viewMode === "grid"}
+                    aria-label="Ver em grade"
+                    className={cn("rounded-xl p-2 transition", viewMode === "grid" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    onClick={() => { handleChangeViewMode("grid"); syncToUrl({ viewMode: "grid" }); }}
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={viewMode === "list"}
+                    aria-label="Ver em lista"
+                    className={cn("rounded-xl p-2 transition", viewMode === "list" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    onClick={() => { handleChangeViewMode("list"); syncToUrl({ viewMode: "list" }); }}
+                  >
+                    <Rows3 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={viewMode === "timeline"}
+                    aria-label="Ver em linha do tempo"
+                    className={cn("rounded-xl p-2 transition", viewMode === "timeline" ? "bg-white text-foreground" : "text-muted-foreground hover:bg-white/10")}
+                    onClick={() => { handleChangeViewMode("timeline"); syncToUrl({ viewMode: "timeline" }); }}
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
 
             {isPending ? (
               <div className={cn("gap-4", viewMode === "grid" ? "grid sm:grid-cols-2 xl:grid-cols-3 min-[1800px]:grid-cols-4" : "flex flex-col")}>
                 {Array.from({ length: 12 }).map((_, index) => (
-                  <div key={index} className="h-64 animate-pulse rounded-3xl border border-white/10 bg-white/[0.06]" />
+                  <div key={index} className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04]">
+                    <div className="h-3 animate-pulse bg-gradient-to-r from-transparent via-white/[0.06] to-transparent" />
+                    <div className="p-5 space-y-4">
+                      <div className="flex gap-2">
+                        <div className="h-5 w-16 animate-pulse rounded-full bg-white/[0.06]" />
+                        <div className="h-5 w-20 animate-pulse rounded-full bg-white/[0.06]" />
+                      </div>
+                      <div className="h-4 w-32 animate-pulse rounded bg-white/[0.06]" />
+                      <div className="space-y-2">
+                        <div className="h-4 w-full animate-pulse rounded bg-white/[0.06]" />
+                        <div className="h-4 w-3/4 animate-pulse rounded bg-white/[0.06]" />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
+                        <div className="h-16 animate-pulse rounded-xl bg-white/[0.04]" />
+                      </div>
+                      <div className="h-20 animate-pulse rounded-xl bg-white/[0.04]" />
+                      <div className="grid grid-cols-3 gap-2">
+                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
+                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
+                        <div className="h-12 animate-pulse rounded-lg bg-white/[0.04]" />
+                      </div>
+                    </div>
+                  </div>
                 ))}
               </div>
             ) : renderItems.length === 0 ? (
-              <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-10 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-                  <Search className="h-5 w-5 text-muted-foreground" />
+              <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-white/[0.04] to-white/[0.02] p-12 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500/20 to-violet-500/10">
+                  <Search className="h-7 w-7 text-blue-400" />
                 </div>
-                <h2 className="mt-4 text-xl font-semibold text-foreground">
+                <h2 className="mt-5 text-xl font-bold text-foreground">
                   {refineQuery.trim()
                     ? `Nenhum resultado para "${refineQuery.trim()}"`
                     : query.trim()
                       ? selectedCatalog
-                        ? `Nenhuma oportunidade encontrada com ${selectedCatalog.type} ${selectedCatalog.code}`
+                        ? `Nenhuma oportunidade com ${selectedCatalog.type} ${selectedCatalog.code}`
                         : `Nenhum resultado para "${query.trim()}"`
                       : "Nenhuma oportunidade encontrada"}
                 </h2>
-                <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+                <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-muted-foreground">
                   {refineQuery.trim()
                     ? `Nenhum dos ${allFetchedItems.length} resultados carregados contém este termo.`
                     : selectedCatalog
-                      ? `O código ${selectedCatalog.type} ${selectedCatalog.code} ("${selectedCatalog.description.slice(0, 80)}") não foi encontrado em nenhuma licitação ativa no período. Tente ampliar o período ou verificar se o código está correto.`
+                      ? `O código ${selectedCatalog.type} ${selectedCatalog.code} ("${selectedCatalog.description.slice(0, 80)}") não foi encontrado. Tente ampliar o período.`
                       : query.trim()
-                        ? "Tente palavras mais curtas, remova filtros de localização ou amplie o período de busca."
+                        ? "Tente palavras mais curtas, remova filtros ou amplie o período de busca."
                         : uf || modality
-                          ? "Tente remover o filtro de localização ou modalidade para ver mais resultados."
+                          ? "Tente remover os filtros de localização ou modalidade."
                           : "Amplie o período ou tente outra palavra-chave."}
                 </p>
-                {refineQuery.trim() ? (
-                  <button
-                    type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
-                    onClick={() => setRefineQuery("")}
-                  >
-                    Limpar refinamento
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="mt-4 rounded-2xl border border-white/15 px-4 py-2 text-sm font-medium text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
-                    onClick={clearRadarFilters}
-                  >
-                    Limpar todos os filtros
-                  </button>
-                )}
+                <div className="mt-6 flex items-center justify-center gap-3">
+                  {refineQuery.trim() ? (
+                    <button
+                      type="button"
+                      className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+                      onClick={() => setRefineQuery("")}
+                    >
+                      Limpar refinamento
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rounded-xl bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1D4ED8]"
+                      onClick={clearRadarFilters}
+                    >
+                      Limpar todos os filtros
+                    </button>
+                  )}
+                </div>
               </div>
             ) : viewMode === "timeline" ? (
               <RadarTimelineView items={renderItems} searchQuery={query} />

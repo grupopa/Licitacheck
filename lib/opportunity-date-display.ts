@@ -1,5 +1,5 @@
 import { formatOfficialSessionDateTime } from "@/lib/format";
-import { readAiInsightFromSnapshot } from "@/lib/report-snapshot";
+import { readAiInsightFromAnalysisSnapshot } from "@/lib/analysis-snapshot";
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -42,13 +42,13 @@ function readOfficialDateFromSourceReferences(value: unknown) {
   return null;
 }
 
-function readStructuredDateFromGeneratedReports(value: unknown) {
+function readStructuredDateFromAnalysisSnapshots(value: unknown) {
   if (!Array.isArray(value)) {
     return null;
   }
 
   const firstReport = asRecord(value[0]);
-  const snapshotStructured = readAiInsightFromSnapshot(firstReport?.contentSnapshot)?.structuredAnalysis;
+  const snapshotStructured = readAiInsightFromAnalysisSnapshot(firstReport?.contentSnapshot)?.structuredAnalysis;
   if (snapshotStructured?.prazos.data_sessao || snapshotStructured?.prazos.data_fim_propostas) {
     return snapshotStructured.prazos.data_sessao ?? snapshotStructured.prazos.data_fim_propostas ?? null;
   }
@@ -63,10 +63,10 @@ function readStructuredDateFromGeneratedReports(value: unknown) {
 export function resolveOpportunityDisplaySessionDate(input: {
   sessionDate: Date | string;
   sourceReferences?: unknown;
-  generatedReports?: unknown;
+  analysisSnapshots?: unknown;
 }) {
   return (
-    readStructuredDateFromGeneratedReports(input.generatedReports) ??
+    readStructuredDateFromAnalysisSnapshots(input.analysisSnapshots) ??
     readOfficialDateFromSourceReferences(input.sourceReferences) ??
     formatOfficialSessionDateTime(input.sessionDate)
   );

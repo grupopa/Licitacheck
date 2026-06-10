@@ -38,7 +38,7 @@ export default async function AdminAiAnalysesPage() {
         <p className="panel-label">IA operacional</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">Análises IA</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Auditoria de relatórios gerados e volume de interações IA.
+          Auditoria de análises geradas e volume de interações IA.
         </p>
       </div>
       <AdminAiOperationsConsole

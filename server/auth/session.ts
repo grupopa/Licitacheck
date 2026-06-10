@@ -74,6 +74,91 @@ function getCookieValue(cookieHeader: string | null, key: string) {
   return null;
 }
 
+function isLocalHostname(hostname: string) {
+  const normalized = hostname.toLowerCase().trim();
+  return normalized === "localhost" || normalized === "127.0.0.1" || normalized === "0.0.0.0";
+}
+
+function resolveCookieDomainFromHostname(hostname: string) {
+  const normalized = hostname.toLowerCase().trim().replace(/\.+$/, "");
+
+  if (!normalized || isLocalHostname(normalized) || isIP(normalized) !== 0) {
+    return undefined;
+  }
+
+  const labels = normalized.split(".").filter(Boolean);
+  if (labels.length < 2) {
+    return undefined;
+  }
+
+  // Heurística para domínios como com.br/net.br/org.br.
+  const useThreeLabels = labels.length >= 3 && labels.at(-1)!.length === 2 && labels.at(-2)!.length <= 3;
+  const registrableDomain = (useThreeLabels ? labels.slice(-3) : labels.slice(-2)).join(".");
+
+  return `.${registrableDomain}`;
+}
+
+function normalizeDomainValue(domain: string) {
+  const normalized = domain.trim().replace(/\.+$/, "").toLowerCase();
+  return normalized.startsWith(".") ? normalized.slice(1) : normalized;
+}
+
+function doesHostnameMatchDomain(hostname: string, domain: string) {
+  const normalizedHostname = hostname.toLowerCase().trim();
+  const normalizedDomain = normalizeDomainValue(domain);
+
+  return (
+    normalizedHostname === normalizedDomain ||
+    normalizedHostname.endsWith(`.${normalizedDomain}`)
+  );
+}
+
+async function resolveRequestHostname() {
+  const headerStore = await headers();
+  const forwardedHost = headerStore.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostHeader = headerStore.get("host")?.trim();
+  const host = forwardedHost || hostHeader;
+
+  if (!host) {
+    return null;
+  }
+
+  const withoutPort = host.split(":")[0]?.trim();
+  return withoutPort ? withoutPort.toLowerCase() : null;
+}
+
+async function resolveAuthCookieDomain() {
+  const requestHostname = await resolveRequestHostname();
+  if (requestHostname && (isLocalHostname(requestHostname) || isIP(requestHostname) !== 0)) {
+    return undefined;
+  }
+
+  const explicitDomain = serverEnv.authCookieDomain?.trim();
+  if (explicitDomain) {
+    const normalizedExplicit = normalizeDomainValue(explicitDomain);
+
+    if (!normalizedExplicit || isLocalHostname(normalizedExplicit) || isIP(normalizedExplicit) !== 0) {
+      return undefined;
+    }
+
+    if (requestHostname && !doesHostnameMatchDomain(requestHostname, normalizedExplicit)) {
+      return undefined;
+    }
+
+    return explicitDomain;
+  }
+
+  if (serverEnv.NODE_ENV !== "production") {
+    return undefined;
+  }
+
+  try {
+    return resolveCookieDomainFromHostname(new URL(serverEnv.appAuthBaseUrl).hostname);
+  } catch {
+    return undefined;
+  }
+}
+
 async function pruneUserSessions(userId: string) {
   await prisma.$transaction(async (tx) => {
     // Remove expired sessions first.
@@ -498,6 +583,7 @@ export async function createUserSession(input: {
 
 export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
   const cookieStore = await cookies();
+  const cookieDomain = await resolveAuthCookieDomain();
 
   if (AUTH_COOKIE_NAME !== PRODUCTION_AUTH_COOKIE_NAME) {
     cookieStore.delete(PRODUCTION_AUTH_COOKIE_NAME);
@@ -509,7 +595,7 @@ export async function setCurrentSessionCookie(token: string, expiresAt: Date) {
     secure: serverEnv.NODE_ENV === "production",
     expires: expiresAt,
     path: "/",
-    domain: serverEnv.authCookieDomain,
+    domain: cookieDomain,
     priority: "high"
   });
 }

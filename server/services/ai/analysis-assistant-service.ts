@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
-import { parseReportSnapshot } from "@/lib/report-snapshot";
+import { parseAnalysisSnapshot } from "@/lib/analysis-snapshot";
 import type {
   AnalysisAssistantHistoryItem,
   AnalysisAssistantMode,
@@ -138,7 +138,7 @@ function hasAssistantAiSignal(analysis: AnalysisDetail) {
       (readJsonStringArray(analysis.opportunityAssessment.requiredDocumentHighlights).length > 0 ||
         readJsonStringArray(analysis.opportunityAssessment.strategyActions).length > 0)
   );
-  const hasReportInsightSignal = Boolean(parseReportSnapshot(analysis.generatedReports[0]?.contentSnapshot ?? null));
+  const hasReportInsightSignal = Boolean(parseAnalysisSnapshot(analysis.analysisSnapshots[0]?.contentSnapshot ?? null));
 
   return hasRequirementSignal || hasOpportunitySignal || hasReportInsightSignal;
 }
@@ -230,8 +230,8 @@ function buildAssistantContext(
   question: string,
   mode: AnalysisAssistantMode
 ) {
-  const latestReport = analysis.generatedReports[0];
-  const latestSnapshot = parseReportSnapshot(latestReport?.contentSnapshot ?? null);
+  const latestReport = analysis.analysisSnapshots[0];
+  const latestSnapshot = parseAnalysisSnapshot(latestReport?.contentSnapshot ?? null);
   const opportunity = analysis.opportunityAssessment;
   const extractedDocumentExcerpts = analysis.uploadedDocuments
     .filter((document) => Boolean(document.extractedText))
@@ -1181,7 +1181,7 @@ function buildAssistantCacheKey(input: {
   question: string;
   providerOrder: RuntimeAiProvider[];
 }) {
-  const latestReport = input.analysis.generatedReports[0];
+  const latestReport = input.analysis.analysisSnapshots[0];
 
   return `assistant:${buildAiInputHash({
     analysisId: input.analysis.id,

@@ -193,7 +193,7 @@ export class MultiAgentAnalysisService {
   }
 
   /**
-   * Gerar relatório consolidado dos resultados dos agentes
+  * Gerar síntese consolidada dos resultados dos agentes
    */
   async generateConsolidatedReport(analysisId: string): Promise<{
     summary: string;
@@ -213,7 +213,7 @@ export class MultiAgentAnalysisService {
       where: { id: analysisId },
       include: {
         opportunityAssessment: true,
-        generatedReports: {
+        analysisSnapshots: {
           orderBy: { createdAt: 'desc' },
           take: 1
         }
@@ -236,7 +236,7 @@ export class MultiAgentAnalysisService {
       };
     }
 
-    // Caso contrário, gerar relatório baseado nos dados disponíveis
+    // Caso contrário, gerar síntese baseada nos dados disponíveis
     return {
       summary: "Análise em andamento. Aguardando resultados dos agentes.",
       decision: "ANALISE_EM_ANDAMENTO",

@@ -11,8 +11,10 @@ const createAlertSchema = z.object({
   filters: z.object({
     q: z.string().optional(),
     uf: z.string().optional(),
+    ufs: z.array(z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/)).max(27).optional(),
     city: z.string().optional(),
     modality: z.string().optional(),
+    modalities: z.array(z.string().trim().min(2).max(120)).max(20).optional(),
     daysBack: z.string().optional(),
     minValue: z.string().optional(),
     maxValue: z.string().optional(),
@@ -43,15 +45,45 @@ export async function POST(request: Request) {
   try {
     const user = await requireCurrentUserForApi(request);
     const body = createAlertSchema.parse(await request.json());
-    const alert = await prisma.radarSearchAlert.create({
-      data: {
-        userId: user.id,
-        name: body.name || null,
-        filtersJson: body.filters as unknown as Prisma.InputJsonValue,
-        frequency: body.frequency,
-        channel: body.channel,
-      },
-    });
+    const alertData = {
+      userId: user.id,
+      name: body.name || null,
+      filtersJson: body.filters as unknown as Prisma.InputJsonValue,
+      frequency: body.frequency,
+      channel: body.channel,
+    };
+    const existingAlert = body.name
+      ? await prisma.radarSearchAlert.findFirst({
+          where: {
+            userId: user.id,
+            name: body.name,
+            active: true
+          },
+          select: {
+            id: true
+          }
+        })
+      : null;
+    const alert = existingAlert
+      ? await prisma.radarSearchAlert.update({
+          where: {
+            id: existingAlert.id
+          },
+          data: {
+            filtersJson: alertData.filtersJson,
+            frequency: alertData.frequency,
+            channel: alertData.channel
+          }
+        })
+      : await prisma.radarSearchAlert.create({
+          data: {
+            userId: alertData.userId,
+            name: alertData.name,
+            filtersJson: alertData.filtersJson,
+            frequency: alertData.frequency,
+            channel: alertData.channel,
+          },
+        });
     return NextResponse.json({ alert }, { status: 201 });
   } catch (error) {
     return handleApiRouteError({

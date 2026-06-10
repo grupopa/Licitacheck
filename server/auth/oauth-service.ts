@@ -13,7 +13,6 @@ import { serverEnv } from "@/server/config/env";
 import { prisma } from "@/server/db";
 import { AppError } from "@/server/errors/app-error";
 import { logger } from "@/server/logging/logger";
-import { provisionAiLabKey } from "@/server/services/ai/ai-lab-client";
 import { isUserBlocked } from "@/server/admin/admin-access-service";
 import { ensureRegistrationConsents } from "@/server/services/privacy/privacy-service";
 
@@ -353,43 +352,6 @@ function buildFallbackName(profile: OAuthProfile) {
   return profile.name?.trim() || profile.email?.split("@")[0] || "Cliente LicitaCheck";
 }
 
-async function provisionAiLabKeyForOAuthUser(input: {
-  userId: string;
-  userName: string;
-  userEmail: string;
-}) {
-  if (!serverEnv.AI_LAB_ENABLED) {
-    return;
-  }
-
-  provisionAiLabKey({
-    userId: input.userId,
-    userName: input.userName,
-    userEmail: input.userEmail,
-    plan: "FREE"
-  })
-    .then((aiLabApiKey) => {
-      if (!aiLabApiKey) {
-        return null;
-      }
-
-      return prisma.user.update({
-        where: {
-          id: input.userId
-        },
-        data: {
-          aiLabApiKey
-        }
-      });
-    })
-    .catch((error: unknown) => {
-      oauthLogger.warn("Falha ao provisionar AI Lab key no cadastro OAuth.", {
-        userId: input.userId,
-        error
-      });
-    });
-}
-
 export async function authenticateOAuthProfile(input: {
   profile: OAuthProfile;
   intent: OAuthIntent;
@@ -540,12 +502,6 @@ export async function authenticateOAuthProfile(input: {
         source: `oauth:${profile.provider}`,
         ipAddress: input.ipAddress,
         userAgent: input.userAgent
-      });
-
-      await provisionAiLabKeyForOAuthUser({
-        userId: result.user.id,
-        userName: result.user.name,
-        userEmail: result.user.email
       });
     }
 

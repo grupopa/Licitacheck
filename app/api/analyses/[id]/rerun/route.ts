@@ -56,7 +56,6 @@ export async function POST(request: Request, { params }: Params) {
     await rerunAnalysis(user.id, id);
     const analysisPathPrefix =
       analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "/opportunities" : "/analyses";
-    const reportSuffix = analysisSummary?.kind === "OPPORTUNITY_SCOUT" ? "" : "/report";
 
     await createUserNotification({
       userId: user.id,
@@ -69,18 +68,18 @@ export async function POST(request: Request, { params }: Params) {
     });
     await createUserNotification({
       userId: user.id,
-      type: "REPORT_READY",
-      title: "Relatorio atualizado",
-      message: "A nova versao do relatorio ja esta pronta para revisao.",
-      linkUrl: `${analysisPathPrefix}/${id}${reportSuffix}`
+      type: "ANALYSIS_UPDATED",
+      title: "Analise atualizada",
+      message: "A nova versao da analise ja esta pronta para revisao.",
+      linkUrl: `${analysisPathPrefix}/${id}`
     });
 
     revalidatePath("/dashboard");
-    revalidatePath("/reports");
+    revalidatePath("/analyses");
     revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}/report`);
+    revalidatePath(`/analyses/${id}`);
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
     revalidatePath("/opportunities");
 
     return NextResponse.json({ ok: true });

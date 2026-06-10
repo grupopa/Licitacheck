@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { SkipToContent } from "@/components/shared/skip-to-content";
-import { AiLabContextProvider } from "@/contexts/ai-lab-context";
 import type { AdminPermissionKey } from "@/lib/admin-permissions";
 import type { InternalContentPayload } from "@/server/admin/internal-content-service";
 
@@ -25,10 +24,6 @@ const WorkspaceVisualEditor = dynamic(
 );
 const CommandPalette = dynamic(
   () => import("@/components/layout/command-palette").then((mod) => mod.CommandPalette),
-  { ssr: false }
-);
-const GlobalAiLabHost = dynamic(
-  () => import("@/components/ai-lab/global-ai-lab-host").then((mod) => mod.GlobalAiLabHost),
   { ssr: false }
 );
 
@@ -66,29 +61,28 @@ function resolvePageHeader(pathname: string): PageHeaderMeta {
   if (pathname === "/radar") {
     return { title: "Oportunidades", description: "Buscar e descobrir novas licitações" };
   }
-  if (pathname.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
+  if (pathname!.startsWith("/radar/detalhe")) return { title: "Detalhe da licitação" };
   if (pathname === "/mapa") return { title: "Mapa de licitações" };
   if (pathname === "/monitoring") return { title: "Monitoramento", description: "Acompanhar disputas e portais" };
   if (pathname === "/analyses") return { title: "Análises", description: "Inteligência e análises de editais" };
   if (pathname === "/analyses/new") return { title: "Nova análise" };
-  if (pathname.startsWith("/analyses/")) return { title: "Análise do edital" };
+  if (pathname!.startsWith("/analyses/")) return { title: "Análise do edital" };
   if (pathname === "/opportunities/new") return { title: "Analisar edital" };
-  if (pathname === "/opportunities/bidding" || pathname.startsWith("/opportunities/bidding/")) {
+  if (pathname === "/opportunities/bidding" || pathname!.startsWith("/opportunities/bidding/")) {
     return { title: "Lances automáticos" };
   }
   if (pathname === "/opportunities") return { title: "Minhas Licitações", description: "Pipeline e kanban de licitações" };
-  if (pathname.startsWith("/opportunities/")) return { title: "Detalhes da licitação" };
-  if (pathname === "/ferramentas/propostas" || pathname.startsWith("/ferramentas/propostas/")) {
+  if (pathname!.startsWith("/opportunities/")) return { title: "Detalhes da licitação" };
+  if (pathname === "/ferramentas/propostas" || pathname!.startsWith("/ferramentas/propostas/")) {
     return { title: "Propostas", description: "Criar e gerenciar propostas comerciais" };
   }
-  if (pathname === "/ferramentas" || pathname.startsWith("/ferramentas/")) {
+  if (pathname === "/ferramentas" || pathname!.startsWith("/ferramentas/")) {
     return { title: "Ferramentas", description: "Módulos operacionais para licitações" };
   }
-  if (pathname === "/reports") return { title: "Relatórios" };
   if (pathname === "/notifications") return { title: "Notificações" };
   if (pathname === "/account") return { title: "Configurações", description: "Gerir conta e preferências" };
   if (pathname === "/admin") return { title: "Admin" };
-  if (pathname.startsWith("/admin/")) return { title: "Admin" };
+  if (pathname!.startsWith("/admin/")) return { title: "Admin" };
   return { title: "Workspace" };
 }
 
@@ -113,13 +107,13 @@ export function AppShellClient({
   appClientUrl: string;
 }) {
   const pathname = usePathname();
-  const pageHeader = resolvePageHeader(pathname);
+  const pageHeader = resolvePageHeader(pathname ?? "/");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [isMobileViewport, setIsMobileViewport] = useState(false);
   const [isCompactDesktopViewport, setIsCompactDesktopViewport] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const isPublic = !user || isPublicPath(pathname);
-  const isAdminRoute = pathname === "/admin" || pathname.startsWith("/admin/");
+  const isPublic = !user || isPublicPath(pathname!);
+  const isAdminRoute = pathname === "/admin" || pathname!.startsWith("/admin/");
 
   useEffect(() => {
     if (isPublic) {
@@ -218,7 +212,7 @@ export function AppShellClient({
     !isMobileViewport && (sidebarCollapsed || isCompactDesktopViewport);
 
   return (
-    <AiLabContextProvider>
+    <>
     <SkipToContent />
     <div data-app-workspace className="min-h-screen bg-background text-foreground">
       <div className="flex min-h-screen">
@@ -256,12 +250,11 @@ export function AppShellClient({
             </div>
           </main>
           <NotificationPopupHost />
-          <GlobalAiLabHost />
           <WorkspaceVisualEditor enabled={user.isAdmin && !isAdminRoute} />
           <CommandPalette isAdmin={user.isAdmin} />
         </div>
       </div>
     </div>
-    </AiLabContextProvider>
+    </>
   );
 }

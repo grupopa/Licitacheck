@@ -1178,7 +1178,42 @@ export function FactualAnalysisScreen({
     );
   }
 
-  // While AI Lab is still processing, show loading instead of legacy layout
+  // If AI Lab snapshot exists but no professionalReport yet, show loading
+  if (aiInsight && !aiInsight.professionalReport) {
+    return (
+      <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+        <div className="text-center max-w-md">
+          <Loader2 className="w-10 h-10 animate-spin text-indigo-400 mx-auto mb-6" />
+          <h2 className="text-lg font-bold text-white mb-2">Análise em processamento</h2>
+          <p className="text-gray-400 text-sm">O AI Lab está gerando o relatório completo. Isso pode levar alguns minutos.</p>
+          <div className="mt-6 space-y-2 text-left max-w-xs mx-auto">
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <CheckCircle2 className="h-3 w-3 text-emerald-500" />
+              <span>Documento baixado</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <Loader2 className="h-3 w-3 text-indigo-400 animate-spin" />
+              <span>Lendo edital completo...</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Extraindo exigências</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Calculando riscos</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-gray-600">
+              <span className="h-3 w-3" />
+              <span>Gerando recomendação</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // While AI Lab is still processing and no snapshot yet, show loading
   if (isPolling) {
     return (
       <div className="min-h-screen bg-[#030712] flex items-center justify-center">
@@ -1239,526 +1274,38 @@ export function FactualAnalysisScreen({
     );
   }
 
-  const finalDecision = opportunity?.finalDecision ?? aiInsight?.finalDecision;
-  const decision = finalDecision?.decision ?? "NAO_PARTICIPAR";
-  const tone = decisionTone(decision);
-  const Icon = tone.icon;
-  const hasParsedDocument = Boolean(analysis.parsedDocument);
-  const hasFailedEnrichment = hasStageMarker(analysis, "analysis_stage:failed_enrichment");
-  const validationStatusLabel = formatAnalysisStatusLabel({
-    hasFailedEnrichment,
-    hasParsedDocument
-  });
-  const validationCopy = formatAnalysisStatusDescription({
-    hasFailedEnrichment,
-    hasParsedDocument
-  });
-  const validationSource = formatSourceBadgeLabel({
-    hasFailedEnrichment,
-    hasParsedDocument
-  });
-  const reasons = compactReasons(analysis);
-  const alerts = compactAlerts(analysis, fields);
-  const blockers = compactBlockers(analysis);
-  const strategyActions = compactStrategyActions(analysis);
-  const pncp = pncpMetadata(analysis);
-  const accessLinks = sourceAccessLinks(analysis);
-  const estimatedValueResolution = resolveEstimatedValue({
-    pncpEstimatedValue: pncp.estimatedValue,
-    parsedEstimatedField: fields.estimated_total_value,
-    decisionEstimatedValue: finalDecision?.basicInfo.valorEstimado,
-    opportunityEstimatedTotalValueCents: opportunity?.estimatedTotalValueCents
-  });
-  const estimatedValue = estimatedValueResolution.value;
-  const decisionDisplay = formatDecisionDisplay({
-    decision,
-    summary: finalDecision?.summary,
-    hasParsedDocument
-  });
-  const displayAlerts = filterDisplayAlerts({
-    alerts,
-    estimatedValue,
-    hasParsedDocument
-  });
-  const sessionDisplay = resolveSessionDisplay({
-    sessionField: fields.session_datetime,
-    proposalDeadlineField: fields.proposal_deadline,
-    pncpSession: pncp.session,
-    pncpProposalDeadline: pncp.proposalDeadline,
-    analysisSessionDate: analysis.sessionDate
-  });
-  const proposalStartValue = pncpFirstFieldValue(fields.proposal_start, pncp.proposalStart);
-  const proposalDeadlineValue = pncpFirstFieldValue(fields.proposal_deadline, pncp.proposalDeadline);
-  const timeline = buildTimeline({
-    proposalStart: proposalStartValue,
-    proposalDeadline: proposalDeadlineValue,
-    sessionDisplay,
-    pncp,
-    fields
-  });
-  const consistencyRows = buildConsistencyRows({
-    fields,
-    pncp,
-    sessionDisplay,
-    estimatedValue
-  });
-  const primaryReasons = displayItems(
-    unique([
-      ...(aiInsight?.finalDecision?.favorPoints ?? []),
-      ...(aiInsight?.evidenceHighlights ?? []),
-      ...reasons
-    ]),
-    3
-  );
-  const primaryAlerts = displayItems(
-    unique([
-      aiInsight?.riskOutlook,
-      ...(aiInsight?.finalDecision?.attentionPoints ?? []),
-      ...(aiInsight?.criticalFindings ?? []),
-      ...displayAlerts
-    ]),
-    4
-  );
-  const primaryNextSteps = displayItems(
-    unique([
-      ...(aiInsight?.nextSteps ?? []),
-      ...strategyActions,
-      decisionActionCopy(decision)
-    ]),
-    4
-  );
-  const priorityBlockers = displayItems(
-    unique([
-      ...(aiInsight?.manualReviewFocus ?? []),
-      ...blockers
-    ]),
-    3
-  );
-  const decisionSummaryText =
-    aiInsight?.executiveSummary ??
-    finalDecision?.summary ??
-    decisionDisplay.summary;
-  const riskSummary =
-    aiInsight?.riskOutlook ??
-    priorityBlockers[0] ??
-    (displayAlerts[0] ? limitText(displayAlerts[0], 180) : "Sem risco impeditivo claro nesta leitura.");
-  const fullReport = aiInsight?.fullReport?.trim() ?? "";
-  const gateBlockedReasons = parseQualityGateReasons(latestReport?.summary ?? null);
-  const sectionGateItems = aiInsight?.sectionAnalyses
-    ? buildFactualGateSectionItems(aiInsight.sectionAnalyses)
-    : [];
-
+  // Fallback: AI Lab didn't produce a report. Show error screen.
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-2 py-4 sm:px-0">
-      <section className={`overflow-hidden rounded-3xl border p-5 shadow-[0_30px_100px_-60px_rgba(15,23,42,0.95)] sm:p-7 ${tone.wrap}`}>
-        <div className="grid gap-6 lg:grid-cols-[1fr_290px] lg:items-stretch">
-          <div className="flex min-h-[260px] flex-col justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`inline-flex h-10 w-10 items-center justify-center rounded-full ${tone.pill}`}>
-                  <Icon className="h-5 w-5" />
-                </span>
-                <span className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
-                  {aiInsight ? "Parecer AI Lab" : validationStatusLabel}
-                </span>
-                <span className="rounded-full border border-slate-300 bg-slate-100 px-3 py-1 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
-                  {validationSource}
-                </span>
-              </div>
-
-              <p className={`mt-6 text-4xl font-bold tracking-tight sm:text-5xl ${tone.text}`}>
-                {decisionDisplay.label}
-              </p>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-muted-foreground dark:text-muted-foreground sm:text-lg">
-                {limitText(decisionSummaryText, 560)}
-              </p>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
-                {validationCopy.description}
-              </p>
-            </div>
-
-            <div className="mt-6 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
-              >
-                <Printer className="h-4 w-4" />
-                Imprimir / PDF
-              </button>
-              <a
-                href={`/api/analyses/${analysis.id}/edital-download`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
-              >
-                <Download className="h-4 w-4" />
-                Baixar edital
-              </a>
-              {accessLinks.pncpUrl ? (
-                <a
-                  href={accessLinks.pncpUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Página oficial
-                </a>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="grid gap-3">
-            <ExecutiveMetric
-              icon={<GaugeCircle className="h-5 w-5" />}
-              label="Risco"
-              value={riskLabel(aiInsight?.difficultyLevel ?? analysis.overallRisk)}
-              detail={limitText(riskSummary, 150)}
-            />
-            <ExecutiveMetric
-              icon={<CircleDollarSign className="h-5 w-5" />}
-              label="Valor estimado"
-              value={estimatedValue}
-              detail={estimatedValueResolution.detail}
-            />
-            <ExecutiveMetric
-              icon={<CalendarClock className="h-5 w-5" />}
-              label="Sessão"
-              value={sessionDisplay.value}
-              detail={sessionDisplay.note ?? "Data operacional para organizar proposta e documentos."}
-            />
-          </div>
+    <div className="min-h-screen bg-[#030712] flex items-center justify-center">
+      <div className="text-center max-w-md">
+        <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-red-500/10">
+          <AlertTriangle className="h-8 w-8 text-red-400" />
         </div>
-      </section>
-
-      <section className="grid gap-4 lg:grid-cols-3">
-        <DecisionInsightPanel
-          icon={<CheckCircle2 className="h-5 w-5 text-emerald-300" />}
-          title="O que joga a favor"
-          empty="Ainda não apareceu um motivo claro para priorizar."
-          items={primaryReasons}
-        />
-        <DecisionInsightPanel
-          icon={<Info className="h-5 w-5 text-amber-300" />}
-          title="O que olhar com calma"
-          empty="Nenhum ponto importante apareceu nesta rodada."
-          items={primaryAlerts}
-        />
-        <DecisionInsightPanel
-          icon={<FileText className="h-5 w-5 text-sky-300" />}
-          title="Próximos passos"
-          empty="Nenhum próximo passo definido nesta etapa."
-          items={primaryNextSteps}
-          ordered
-        />
-      </section>
-
-      {priorityBlockers.length > 0 ? (
-        <section className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-5 shadow-sm">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div className="flex gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rose-600 text-foreground">
-                <ShieldAlert className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-lg font-bold text-rose-800 dark:text-rose-100">Ponto que pode travar a participação</h2>
-                <p className="mt-1 text-sm text-rose-700/90 dark:text-rose-200/80">
-                  Esses itens merecem conferência antes de comprometer proposta, preço ou equipe.
-                </p>
-              </div>
-            </div>
-          </div>
-          <ul className="mt-4 grid gap-3 lg:grid-cols-3">
-            {priorityBlockers.map((item) => (
-              <li key={item} className="rounded-xl border border-rose-300/40 bg-rose-50 p-4 text-sm leading-6 text-rose-900 dark:border-rose-400/25 dark:bg-[#111C31] dark:text-rose-100">
-                {item}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {opportunity?.goNoGoScore ? (
-        <GoNoGoScorePanel score={opportunity.goNoGoScore} />
-      ) : null}
-
-      <section className="grid gap-4 lg:grid-cols-2">
-        <ConsistencyPanel rows={consistencyRows} />
-        <OperationalTimeline items={timeline} />
-      </section>
-
-      {opportunity?.dealBreakerFlags && opportunity.dealBreakerFlags.length > 0 ? (
-        <DealBreakersPanel flags={opportunity.dealBreakerFlags} />
-      ) : null}
-
-      <section className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
-                Dados essenciais
-              </p>
-              <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">O necessário para decidir agora</h2>
-            </div>
-            {latestReport?.generatedAt ? (
-              <span className="rounded-full border border-[#CBD5E1] bg-background px-3 py-1 text-xs font-semibold text-muted-foreground dark:border-white/10 dark:bg-white/5 dark:text-muted-foreground">
-                Atualizado em {formatOfficialSessionDateTime(latestReport.generatedAt)}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <BasicInfo
-              className="sm:col-span-2"
-              label="Objeto"
-              value={pncpFirstFieldValue(
-                fields.main_object,
-                pncp.object,
-                finalDecision?.basicInfo.objeto ?? opportunity?.procurementObject ?? "Não encontrado"
-              )}
-            />
-            <BasicInfo label="Órgão" value={pncp.agency ?? fieldValue(fields.organ, finalDecision?.basicInfo.orgao ?? analysis.agency)} />
-            <BasicInfo label="Modalidade" value={pncpFirstFieldValue(fields.modality, pncp.modality)} />
-            <BasicInfo label="Critério" value={pncpFirstFieldValue(fields.judgment_criteria, pncp.judgmentCriteria)} />
-            <BasicInfo label="Plataforma" value={pncpFirstFieldValue(fields.platform, pncp.platform)} />
-          </div>
+        <h2 className="text-xl font-bold text-white mb-2">Análise indisponível</h2>
+        <p className="text-gray-400 text-sm leading-6 mb-6">
+          O AI Lab não conseguiu gerar o relatório completo para este edital. Isso pode ocorrer por timeout, erro temporário ou indisponibilidade do serviço.
+        </p>
+        <p className="text-gray-500 text-xs mb-6">
+          Tente novamente em alguns minutos ou entre em contato com o suporte se o problema persistir.
+        </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Loader2 className="h-4 w-4" />
+            Tentar novamente
+          </button>
+          <a
+            href="/opportunities"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-white/10"
+          >
+            Voltar
+          </a>
         </div>
-
-        <div className="rounded-2xl border border-border bg-white p-5 shadow-sm dark:border-border dark:bg-[#0F172A]">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
-            Fontes oficiais
-          </p>
-          <h2 className="mt-2 text-lg font-bold text-foreground dark:text-muted-foreground">Documentos e página da licitação</h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
-            {validationCopy.title} {validationCopy.description}
-          </p>
-          <div className="mt-4 flex flex-col gap-2">
-            <a
-              href={`/api/analyses/${analysis.id}/edital-download`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-400 px-4 text-sm font-semibold text-foreground transition hover:bg-emerald-300"
-            >
-              <Download className="h-4 w-4" />
-              Baixar edital
-            </a>
-            {accessLinks.processUrl ? (
-              <a
-                href={accessLinks.processUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] px-4 text-sm font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:text-muted-foreground dark:hover:bg-white/10"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Processo
-              </a>
-            ) : null}
-            {accessLinks.additionalDocuments.length > 0 ? (
-              <div className="flex flex-wrap gap-2 pt-2">
-                {accessLinks.additionalDocuments.map((document, index) => (
-                  <a
-                    key={document.url}
-                    href={document.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-background px-3 py-1.5 text-xs font-semibold text-muted-foreground transition hover:bg-slate-100 dark:border-white/10 dark:bg-[#111C31] dark:text-muted-foreground dark:hover:bg-white/10"
-                    title={document.fileName}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Anexo {index + 1}
-                  </a>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      <div className="flex flex-wrap justify-center gap-2 pt-1">
-        <RerunAnalysisButton analysisId={analysis.id} size="sm" variant="outline" />
-        <ReextractDocumentButton analysisId={analysis.id} size="sm" variant="outline" />
       </div>
-
-      <section id="relatorio-completo" className="scroll-mt-24 space-y-6 pt-4">
-        <div className="border-b border-border pb-4 dark:border-border">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">
-            Relatório consultivo completo
-          </p>
-          <h2 className="mt-2 text-2xl font-bold text-foreground dark:text-muted-foreground">
-            Análise estruturada da licitação
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground">
-            Leitura estruturada da licitação com base nos documentos oficiais analisados.
-          </p>
-        </div>
-
-        {fullReport ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <div className="prose prose-sm dark:prose-invert max-w-none">
-              {fullReport.split("\n").map((paragraph, i) => (
-                paragraph.trim() ? <p key={i} className="mb-3 text-sm leading-7 text-muted-foreground dark:text-muted-foreground">{paragraph}</p> : null
-              ))}
-            </div>
-          </div>
-        ) : aiInsight?.executiveSummary ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <p className="text-sm leading-7 text-muted-foreground dark:text-muted-foreground">{aiInsight.executiveSummary}</p>
-          </div>
-        ) : null}
-
-        {(latestReport?.status || sectionGateItems.length > 0) ? (
-          <FactualQualityGatePanel
-            reportStatus={latestReport?.status ?? "READY"}
-            blockedReasons={gateBlockedReasons}
-            sections={sectionGateItems}
-          />
-        ) : null}
-
-        {aiInsight?.sectionAnalyses && aiInsight.sectionAnalyses.length > 0 && (
-          <TenSectionAnalysis sections={aiInsight.sectionAnalyses} />
-        )}
-
-        {analysis.extractedRequirements && analysis.extractedRequirements.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Exigências de habilitação</h3>
-            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-              Requisitos extraídos dos documentos oficiais da licitação.
-            </p>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              {(["HABILITACAO_JURIDICA", "REGULARIDADE_FISCAL_TRABALHISTA", "QUALIFICACAO_ECONOMICO_FINANCEIRA", "QUALIFICACAO_TECNICA", "DECLARACOES", "OUTROS"] as const).map((category) => {
-                const categoryRequirements = analysis.extractedRequirements.filter(
-                  (req) => req.category === category
-                );
-                if (categoryRequirements.length === 0) return null;
-                return (
-                  <div key={category} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-                      {REQUIREMENT_CATEGORY_LABELS[category] ?? category}
-                    </p>
-                    <ul className="mt-2 space-y-2">
-                      {categoryRequirements.map((req) => (
-                        <li key={req.id} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
-                          <span>{req.title}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        ) : null}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-          <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Riscos identificados</h3>
-          <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-            Principais riscos documentais, técnicos, comerciais e operacionais da licitação.
-          </p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            {opportunity?.impugnationPoints && opportunity.impugnationPoints.length > 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-                <p className="text-xs font-semibold uppercase tracking-wide text-rose-400 print:text-rose-600">
-                  Pontos críticos
-                </p>
-                <ul className="mt-2 space-y-2">
-                  {opportunity.impugnationPoints.map((point) => (
-                    <li key={point.title} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
-                      <span className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${point.severity === "critical" ? "bg-rose-400" : "bg-amber-400"}`} />
-                      <div>
-                        <span className="font-semibold">{point.title}</span>
-                        {point.description ? (
-                          <p className="mt-0.5 text-xs text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">{point.description}</p>
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-                <p className="text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-                  Nenhum risco estrutural identificado nos documentos analisados.
-                </p>
-              </div>
-            )}
-            {priorityBlockers.length > 0 ? (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-400 print:text-amber-600">
-                  Pontos de atenção
-                </p>
-                <ul className="mt-2 space-y-2">
-                  {priorityBlockers.map((item) => (
-                    <li key={item} className="flex gap-2 text-sm leading-6 text-muted-foreground dark:text-muted-foreground print:text-[#1E293B]">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </div>
-        </section>
-
-        {opportunity?.clarificationPoints && opportunity.clarificationPoints.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-            <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Dúvidas para o pregoeiro</h3>
-            <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-              Pontos que merecem esclarecimento antes da participação.
-            </p>
-            <div className="mt-4 space-y-3">
-              {opportunity.clarificationPoints.map((point) => (
-                <div key={point.title} className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-border dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-                  <p className="text-sm font-semibold text-card-foreground dark:text-muted-foreground print:text-foreground">{point.title}</p>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">{point.description}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-border dark:bg-[#0F172A] print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-          <h3 className="text-lg font-bold text-foreground dark:text-muted-foreground print:text-foreground">Checklist de ação</h3>
-          <p className="mt-1 text-sm text-muted-foreground dark:text-muted-foreground print:text-muted-foreground">
-            Conferência recomendada antes de preparar a proposta.
-          </p>
-          <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            {ACTION_CHECKLIST.map((item) => (
-              <div key={item} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-muted-foreground dark:border-border dark:bg-[#111C31] dark:text-muted-foreground print:border-[#E2E8F0] print:bg-white print:text-[#1E293B]">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                <span>{item}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-emerald-400/25 bg-emerald-400/10 p-6 shadow-sm print:border print:border-[#CBD5E1] print:bg-white print:shadow-none">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-foreground">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-emerald-900 dark:text-muted-foreground print:text-foreground">Recomendação final</h3>
-              <p className="mt-1 text-sm text-emerald-900/90 dark:text-muted-foreground print:text-[#1E293B]">
-                {decisionDisplay.label === "PARTICIPAR"
-                  ? "O edital está alinhado com sua atuação. Siga para cotação e conferência documental."
-                  : decisionDisplay.label === "DESCARTAR" || decisionDisplay.label === "NÃO PRIORIZAR"
-                    ? "Os sinais atuais pesam contra a participação. Só avance se os pontos críticos forem resolvidos."
-                    : "A licitação pede uma análise cuidadosa antes do compromisso. Confira os pontos de atenção e prepare-se com cautela."}
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 rounded-xl border border-emerald-300/50 bg-emerald-50 p-4 dark:border-white/10 dark:bg-[#111C31] print:border-[#E2E8F0] print:bg-white">
-            <p className="text-sm font-semibold text-emerald-900 dark:text-muted-foreground print:text-foreground">
-              Decisão: {decisionDisplay.label}
-            </p>
-            <p className="mt-2 text-sm leading-6 text-emerald-800 dark:text-muted-foreground print:text-muted-foreground">
-              {decisionSummaryText}
-            </p>
-          </div>
-        </section>
-      </section>
-    </main>
+    </div>
   );
 }
 

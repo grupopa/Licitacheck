@@ -63,7 +63,7 @@ export function DocumentsPanel({ analysis }: { analysis: AnalysisDetailView }) {
         <CardContent className="p-5">
           <p className="panel-label text-amber-800 dark:text-amber-100">Evidências oficiais</p>
           <p className="mt-2 text-sm leading-6 text-amber-800 dark:text-amber-100/85">
-            Anexe PDF, print ou relatório quando precisar guardar uma conferência manual.
+            Anexe PDF, print ou evidência complementar quando precisar guardar uma conferência manual.
           </p>
         </CardContent>
       </Card>

@@ -30,6 +30,11 @@ import {
   formatCurrency,
 } from "./radar-utils";
 
+export type OpportunityCardSelection = {
+  selected: boolean;
+  onToggleSelect: () => void;
+};
+
 const opportunityCardRenderStyle = {
   contentVisibility: "auto",
   containIntrinsicSize: "280px",
@@ -227,9 +232,11 @@ export type OpportunityCardProps = {
   userProfile?: OpportunityScoreUserProfile | null;
   viewMode?: "grid" | "list";
   searchQuery?: string;
+  selection?: OpportunityCardSelection;
   onToggleFavorite: () => void;
   onToggleRejected: () => void;
   onStartAnalysis: () => void;
+  onAddToPipeline?: () => void;
 };
 
 export function OpportunityCard({
@@ -241,9 +248,11 @@ export function OpportunityCard({
   userProfile,
   viewMode = "grid",
   searchQuery = "",
+  selection,
   onToggleFavorite,
   onToggleRejected,
   onStartAnalysis,
+  onAddToPipeline,
 }: OpportunityCardProps) {
   const safePncpUrl = normalizeSafeExternalUrl(item.pncpUrl);
   const safeProcessUrl = normalizeSafeExternalUrl(item.processUrl);
@@ -403,12 +412,30 @@ export function OpportunityCard({
 
   return (
     <article
-      className="group flex min-h-[470px] flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+      className={cn(
+        "group flex flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]",
+        selection?.selected && "ring-2 ring-blue-500/50 border-blue-500/30"
+      )}
       style={opportunityCardRenderStyle}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
           <div className="flex flex-wrap gap-1.5">
+            {selection && (
+              <button
+                type="button"
+                onClick={selection.onToggleSelect}
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition",
+                  selection.selected
+                    ? "border-blue-500 bg-blue-500/20 text-blue-300"
+                    : "border-white/20 bg-white/5 text-muted-foreground hover:bg-white/10"
+                )}
+                aria-label={selection.selected ? "Desmarcar para comparar" : "Marcar para comparar"}
+              >
+                {selection.selected ? "✓" : ""}
+              </button>
+            )}
             {card.metadataBadges.map((badge) => (
               <span key={badge} className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                 {badge}
@@ -587,11 +614,23 @@ export function OpportunityCard({
             {card.primaryActionLabel}
           </Button>
         )}
-        <Button asChild variant="outline" className="h-10 w-full rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10">
-          <Link href={detailHref} onClick={handleOpenDetail}>
-            {card.secondaryActionLabel}
-          </Link>
-        </Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild variant="outline" className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10">
+            <Link href={detailHref} onClick={handleOpenDetail}>
+              Ver detalhes
+            </Link>
+          </Button>
+          {onAddToPipeline && (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10"
+              onClick={onAddToPipeline}
+            >
+              Adicionar ao Pipeline
+            </Button>
+          )}
+        </div>
       </div>
     </article>
   );

@@ -84,8 +84,8 @@ function getPlanFeatures(plan: PricingPlan) {
   const baseFeatures = [
     `${plan.analysesPerMonth} análises por mês`,
     `${linkedCnpjLimit} CNPJ(s) vinculado(s) por conta`,
-    plan.aiEnabled ? "Relatórios executivos e recursos avançados" : "Triagem objetiva e checklist operacional",
-    plan.exportEnabled ? "Exportação e relatório imprimível" : "Sem exportação",
+    plan.aiEnabled ? "Análises executivas e recursos avançados" : "Triagem objetiva e checklist operacional",
+    plan.exportEnabled ? "Exportação e material imprimível" : "Sem exportação",
     plan.prioritySupport ? "Suporte prioritário" : "Suporte padrão"
   ];
   const unlockedToolLabels = unlockedTools.map((feature) => feature.shortLabel);

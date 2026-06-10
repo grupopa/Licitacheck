@@ -25,9 +25,9 @@ export async function POST(request: Request, { params }: Params) {
     revalidatePath("/admin/analises-ia");
     revalidatePath("/dashboard");
     revalidatePath(`/analyses/${id}`);
-    revalidatePath(`/analyses/${id}/report`);
+    revalidatePath(`/analyses/${id}`);
     revalidatePath(`/opportunities/${id}`);
-    revalidatePath(`/opportunities/${id}/report`);
+    revalidatePath(`/opportunities/${id}`);
 
     await recordAdminAuditLog({
       adminUserId: admin.id,

@@ -5,7 +5,6 @@ import { Prisma } from "@prisma/client";
 import { ensureBasePlansAndSettings, ensureUserSubscription } from "@/server/billing/plan-service";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import { createUserSession } from "@/server/auth/session";
-import { provisionAiLabKey } from "@/server/services/ai/ai-lab-client";
 import { serverEnv } from "@/server/config/env";
 import {
   findUsersByInsensitiveEmail,
@@ -403,25 +402,6 @@ export async function registerUser(input: {
       ipAddress: input.ipAddress
     });
 
-    // Provisiona API key no AI Lab em background (não bloqueia o cadastro)
-    if (serverEnv.AI_LAB_ENABLED) {
-      provisionAiLabKey({
-        userId: user.id,
-        userName: user.name,
-        userEmail: user.email,
-        plan: "FREE",
-      }).then((aiLabApiKey) => {
-        if (aiLabApiKey) {
-          return prisma.user.update({
-            where: { id: user.id },
-            data: { aiLabApiKey },
-          });
-        }
-      }).catch((err: unknown) => {
-        authLogger.warn("Falha ao provisionar AI Lab key no cadastro.", { userId: user.id, err });
-      });
-    }
-
     authLogger.info("Registered user account.", {
       userId: user.id,
       email
@@ -462,8 +442,17 @@ export async function authenticateUser(input: {
     take: 2
   }).catch((error) => {
     authLogger.error("STEP_FAIL: user lookup failed.", { email, error });
+    const isDbUnavailable =
+      typeof error === "object" &&
+      error !== null &&
+      "name" in error &&
+      (error as { name?: string }).name === "PrismaClientInitializationError";
+
     throw new AppError({
-      message: "Serviço temporariamente indisponível. Tente novamente em instantes.",
+      message:
+        isDbUnavailable && serverEnv.NODE_ENV !== "production"
+          ? "Banco local indisponivel. Inicie o PostgreSQL e tente novamente."
+          : "Serviço temporariamente indisponível. Tente novamente em instantes.",
       code: "SERVICE_UNAVAILABLE",
       statusCode: 503,
       exposeMessage: true

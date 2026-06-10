@@ -2,14 +2,12 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 
 import { CompliancePanel } from "@/components/analyses/compliance-panel";
-import { DownloadAiLabReportButton } from "@/components/analyses/download-ai-lab-report-button";
 import { DocumentsPanel } from "@/components/analyses/documents-panel";
 import { EditalDossierPanel } from "@/components/analyses/edital-dossier-panel";
 import { RequirementsPanel } from "@/components/analyses/requirements-panel";
-import { ConfidenceIndicator } from "@/components/shared/confidence-indicator";
 import { SourceModeBadge } from "@/components/shared/source-mode-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -18,19 +16,8 @@ import { formatCompanyIdentifier, formatDateTime, formatOfficialSessionDateTime 
 import { getPublicSourceConfig } from "@/lib/public-source";
 import type { AnalysisDetailView } from "@/types/view-models";
 
-const AnalysisChatPanel = dynamic(
-  () => import("@/components/analyses/analysis-chat-panel").then((mod) => mod.AnalysisChatPanel),
-  { loading: () => <div className="h-72 animate-pulse rounded-lg border border-border bg-white" /> }
-);
-
 export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView }) {
   const isOpportunity = analysis.kind === "OPPORTUNITY_SCOUT";
-  const latestReport = analysis.generatedReports[0];
-  const latestAiInsight = latestReport?.aiInsight;
-  const canDownloadAiLabPdf =
-    Boolean(latestAiInsight?.aiLabPdfAvailable) ||
-    Boolean(latestAiInsight?.aiLabAnalysisRunId) ||
-    Boolean(latestAiInsight?.aiLabProfessionalReport);
   const parsedFields =
     analysis.parsedDocument && typeof analysis.parsedDocument === "object" && "fields" in analysis.parsedDocument
       ? ((analysis.parsedDocument as { fields?: Record<string, { displayValue?: string; status?: string }> }).fields ?? {})
@@ -87,7 +74,6 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         <TabsTrigger value="summary">Resumo</TabsTrigger>
         <TabsTrigger value="dossier">Dossiê</TabsTrigger>
         <TabsTrigger value="checklist">Checklist</TabsTrigger>
-        <TabsTrigger value="report">Relatório</TabsTrigger>
       </TabsList>
 
       <TabsContent value="summary" className="space-y-4">
@@ -156,24 +142,10 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
             </section>
 
             <section className="rounded-lg border border-border bg-white p-4">
-              <h3 className="text-base font-semibold text-foreground">Ultimo relatorio</h3>
+              <h3 className="text-base font-semibold text-foreground">Resumo da análise</h3>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                {latestReport?.summary ?? "Ainda sem consolidação de relatório para este caso."}
+                Consolide documentos, requisitos e conformidade para fechar a decisão operacional.
               </p>
-              {latestAiInsight ? (
-                <div className="mt-3 rounded-md border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
-                    Assistente
-                  </p>
-                  <p className="mt-1 text-sm text-blue-600 dark:text-blue-400">{latestAiInsight.executiveSummary}</p>
-                </div>
-              ) : null}
-              <Button asChild variant="outline" className="mt-3 w-full border-border">
-                <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-                  Abrir relatorio
-                  <FileText className="h-4 w-4" />
-                </Link>
-              </Button>
             </section>
           </div>
         </div>
@@ -371,85 +343,6 @@ export function AnalysisDetailTabs({ analysis }: { analysis: AnalysisDetailView 
         </section>
       </TabsContent>
 
-      <TabsContent value="report" className="space-y-4">
-        <TabHeader
-          title="Relatório executivo"
-          description="Síntese final do caso com prioridades de revisão e apoio do assistente."
-        />
-
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <section className="rounded-lg border border-border bg-white p-4">
-            <h3 className="text-base font-semibold text-foreground">Leitura do relatorio</h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {latestReport?.summary ?? "Relatório ainda não consolidado para este caso."}
-            </p>
-            {latestAiInsight ? (
-              <div className="mt-3 rounded-md border border-[#DBEAFE] bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#2563EB]">
-                  Assistente local
-                </p>
-                <p className="mt-1 text-sm text-blue-600 dark:text-blue-400">{latestAiInsight.executiveSummary}</p>
-                <p className="mt-1 text-xs text-[#2563EB]">Modelo {latestAiInsight.model}</p>
-              </div>
-            ) : null}
-          </section>
-
-          <section className="rounded-lg border border-border bg-white p-4">
-            <h3 className="text-base font-semibold text-foreground">Prioridades de revisão</h3>
-            {priorityRequirements.length > 0 ? (
-              <div className="mt-3 space-y-2">
-                {priorityRequirements.map((requirement) => (
-                  <article
-                    key={requirement.id}
-                    className="rounded-md border border-border bg-background p-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <p className="text-sm font-semibold text-foreground">{requirement.title}</p>
-                      <StatusBadge status={requirement.requirementMatch?.status ?? "MANUAL_REVIEW"} />
-                    </div>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {requirement.requirementMatch?.explanation ??
-                        "Aguardando nova comparação documental."}
-                    </p>
-                    <div className="mt-2">
-                      <ConfidenceIndicator
-                        value={requirement.requirementMatch?.confidenceScore ?? 0.35}
-                      />
-                    </div>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <EmptyPanel text="Nenhuma prioridade critica destacada nesta rodada." />
-            )}
-          </section>
-        </div>
-
-        <section className="space-y-4 rounded-lg border border-border bg-white p-4">
-          <div>
-            <h3 className="text-base font-semibold text-foreground">Assistente</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Chat com contexto dos documentos enviados e resposta orientada para decisao.
-            </p>
-          </div>
-          <AnalysisChatPanel analysisId={analysis.id} />
-        </section>
-
-        <Button asChild variant="outline" className="border-border">
-          <Link href={`/analyses/${analysis.id}/report`} className="gap-2">
-            Abrir versão imprimível
-            <FileText className="h-4 w-4" />
-          </Link>
-        </Button>
-
-        {canDownloadAiLabPdf ? (
-          <DownloadAiLabReportButton
-            analysisId={analysis.id}
-            variant="outline"
-            className="border-border"
-          />
-        ) : null}
-      </TabsContent>
     </Tabs>
   );
 }

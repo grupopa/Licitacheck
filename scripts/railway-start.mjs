@@ -7,7 +7,6 @@ const npxCommand = isWindows ? "npx.cmd" : "npx";
 
 // [Forçado via Código] - Substitui a configuração do GCP
 process.env.RUN_BACKGROUND_JOBS_IN_WEB = "true";
-process.env.MONITORING_WHATSAPP_PROVIDER = "baileys";
 
 const port = process.env.PORT || "3000";
 const appRole = process.env.APP_ROLE?.trim().toLowerCase() || "web";
@@ -1028,7 +1027,7 @@ function setupWhatsAppDaemon() {
 
   console.log("[railway-start] Iniciando WhatsApp Daemon em background...");
   
-  const child = spawn(npxCommand, ["tsx", "scripts/whatsapp-daemon.ts"], {
+  const child = spawn(process.execPath, ["--import", "tsx", "scripts/whatsapp-daemon.ts"], {
     stdio: "inherit",
     env: process.env
   });

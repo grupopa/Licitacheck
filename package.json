@@ -32,7 +32,6 @@
     "opportunity-email:process": "tsx scripts/process-opportunity-email-deliveries.ts",
     "email:test": "tsx scripts/send-test-email.ts",
     "ai:check": "tsx scripts/check-ai-providers.ts",
-    "ai-lab:provision-keys": "tsx scripts/provision-ai-lab-keys.ts",
     "bidding:automation": "tsx scripts/run-bid-automation-cycle.ts",
     "document-validity:alerts": "tsx scripts/send-document-validity-alerts.ts",
     "certidoes:expirations": "tsx scripts/check-certificate-expirations.ts",

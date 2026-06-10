@@ -176,7 +176,6 @@ export function NewAnalysisWizard() {
         analysisId = payload.analysisId;
         await uploadAnalysisFiles(analysisId, "EDITAL", editalFiles);
         await uploadAnalysisFiles(analysisId, "QUALIFICACAO", competitorFiles);
-        await generateAiReport(analysisId);
 
         const appealResponse = await fetch(`/api/analyses/${analysisId}/generate-appeal`, {
           method: "POST"
@@ -197,7 +196,7 @@ export function NewAnalysisWizard() {
         }
 
         setCreatedAnalysisId(null);
-        router.push(`/analyses/${analysisId}/report`);
+        router.push(`/analyses/${analysisId}`);
         router.refresh();
       } catch (error) {
         if (analysisId) {
@@ -489,18 +488,6 @@ async function uploadAnalysisFiles(
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
     const message = payload?.error ?? "Falha no upload dos documentos.";
     throw new Error(`${getBucketLabel(bucket)}: ${message}`);
-  }
-}
-
-async function generateAiReport(analysisId: string) {
-  const response = await fetch(`/api/analyses/${analysisId}/generate-ai-report`, {
-    method: "POST"
-  });
-
-  if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-    const message = payload?.error ?? "Falha ao gerar a análise IA do edital.";
-    throw new Error(`Análise do edital: ${message}`);
   }
 }
 

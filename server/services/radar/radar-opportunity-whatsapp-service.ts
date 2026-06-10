@@ -2,12 +2,13 @@
  * Radar Opportunity WhatsApp Service
  *
  * Envia notificações de oportunidades via WhatsApp para usuários com opt-in.
- * Integra com o gateway local via webhook.
+ * Integra com a sessao nativa Baileys.
  */
 
 import { prisma } from "@/server/db";
 import { serverEnv } from "@/server/config/env";
 import { logger } from "@/server/logging/logger";
+import { sendMonitoringAlert } from "@/baileys-service";
 
 const whatsappOpportunityLogger = logger.child({
   scope: "radar-opportunity-whatsapp"
@@ -96,30 +97,12 @@ function buildOpportunityMessage(items: OpportunityAlertItem[], mode: string): s
   return lines.join("\n");
 }
 
-async function sendViaWebhook(number: string, text: string): Promise<boolean> {
-  const webhookUrl = serverEnv.monitoringWhatsappWebhookUrl;
-  const token = serverEnv.monitoringWhatsappWebhookToken;
-
-  if (!webhookUrl) return false;
-
+async function sendViaBaileys(number: string, text: string): Promise<boolean> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000);
-
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { "x-api-key": token } : {})
-      },
-      body: JSON.stringify({ number, text }),
-      signal: controller.signal
-    });
-
-    clearTimeout(timeout);
-    return response.ok;
+    await sendMonitoringAlert(number, text);
+    return true;
   } catch (error) {
-    whatsappOpportunityLogger.warn("WhatsApp webhook delivery failed.", { error, number });
+    whatsappOpportunityLogger.warn("WhatsApp Baileys delivery failed.", { error, number });
     return false;
   }
 }
@@ -166,7 +149,7 @@ export async function sendOpportunityWhatsAppAlert(
   // Build and send message
   const message = buildOpportunityMessage(input.opportunities, input.mode);
 
-  const success = await sendViaWebhook(cleanNumber, message);
+  const success = await sendViaBaileys(cleanNumber, message);
 
   if (success) {
     whatsappOpportunityLogger.info("Opportunity WhatsApp alert sent.", {

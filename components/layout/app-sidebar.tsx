@@ -240,7 +240,7 @@ export const AppSidebar = memo(function AppSidebar({
             <SidebarLink
               key={item.href + item.label}
               item={item}
-              pathname={pathname}
+              pathname={pathname ?? ""}
               collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
@@ -259,7 +259,7 @@ export const AppSidebar = memo(function AppSidebar({
             <SidebarLink
               key={item.href + item.label}
               item={item}
-              pathname={pathname}
+              pathname={pathname ?? ""}
               collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />
@@ -274,7 +274,7 @@ export const AppSidebar = memo(function AppSidebar({
             <SidebarLink
               key={item.href + item.label}
               item={item}
-              pathname={pathname}
+              pathname={pathname ?? ""}
               collapsed={desktopCollapsed}
               onClick={onCloseMobile}
             />

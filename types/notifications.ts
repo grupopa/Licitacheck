@@ -1,7 +1,6 @@
 export type UserNotificationType =
   | "ANALYSIS_CREATED"
   | "ANALYSIS_UPDATED"
-  | "REPORT_READY"
   | "RADAR_IMPORTED"
   | "SYSTEM";
 

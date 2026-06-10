@@ -245,11 +245,6 @@ export type RadarSearchSnapshot = {
   city: string;
   modality: string;
   daysBack: string;
-  codigoModoDisputa: string;
-  cnpj: string;
-  codigoUnidadeAdministrativa: string;
-  idUsuario: string;
-  somenteAbertas: boolean;
   ufs: string[];
   modalities: string[];
   selectedCatalog?: CatalogSuggestion | null;

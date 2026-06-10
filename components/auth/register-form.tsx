@@ -55,7 +55,7 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
   const watchedPassword = useWatch({ control: form.control, name: "password" });
   const watchedEmail = useWatch({ control: form.control, name: "email" });
   const watchedName = useWatch({ control: form.control, name: "name" });
-  const oauthError = searchParams.get("oauthError");
+  const oauthError = searchParams?.get("oauthError");
   const queryError = oauthError ? oauthErrorMessages[oauthError] ?? oauthErrorMessages.callback : null;
   const hasSocialAuth = enabledOAuthProviders.length > 0;
 
@@ -156,6 +156,28 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
             />
           </Field>
 
+          <Field label="CNPJ da empresa (opcional)" error={form.formState.errors.businessCnpj?.message}>
+            <Input
+              placeholder="00.000.000/0000-00"
+              autoComplete="off"
+              disabled={isPending}
+              className="rounded-lg"
+              {...form.register("businessCnpj", {
+                onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+                  if (event.target.value.trim().length > 0) {
+                    form.setValue("radarPersonalizationConsent", true, {
+                      shouldDirty: true,
+                      shouldValidate: true
+                    });
+                  }
+                }
+              })}
+            />
+            <p className="text-xs leading-5 text-muted-foreground">
+              Usamos o CNPJ para montar seu perfil inicial e acelerar as primeiras recomendações.
+            </p>
+          </Field>
+
           <Field label="E-mail profissional" error={form.formState.errors.email?.message}>
             <Input
               type="email"
@@ -241,6 +263,29 @@ export function RegisterForm({ enabledOAuthProviders = [] }: RegisterFormProps =
                 {form.formState.errors.acceptPrivacyPolicy.message}
               </p>
             ) : null}
+
+            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                disabled={isPending}
+                {...form.register("radarPersonalizationConsent")}
+              />
+              <span>
+                Autorizar personalização do Radar com dados públicos do CNPJ para recomendar
+                oportunidades compatíveis.
+              </span>
+            </label>
+
+            <label className="flex items-start gap-3 text-sm leading-6 text-muted-foreground">
+              <input
+                type="checkbox"
+                className="mt-1 h-4 w-4 rounded border border-slate-300"
+                disabled={isPending}
+                {...form.register("marketingEmailConsent")}
+              />
+              <span>Receber novidades, conteúdos e convites comerciais por e-mail.</span>
+            </label>
           </div>
 
           {queryError ? <AlertMessage message={queryError} /> : null}
