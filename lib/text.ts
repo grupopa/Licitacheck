@@ -82,3 +82,21 @@ export function extractMeaningfulTokens(
     )
   );
 }
+
+/**
+ * Extracts tokens for highlighting purposes, preserving meaningful search terms
+ * while removing stop words and short tokens. Used for consistent highlighting
+ * that matches the actual search behavior.
+ */
+export function extractHighlightTokens(value: string): string[] {
+  const STOP_WORDS = new Set([
+    "a", "ao", "aos", "as", "o", "os", "as", "um", "uma", "uns", "umas",
+    "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
+    "por", "para", "com", "sem", "sob", "sobre", "entre", "até", "ao",
+    "que", "quem", "onde", "como", "quando", "qual", "quais", "seu", "sua"
+  ]);
+
+  return splitSearchTokens(value).filter(
+    (token) => token.length >= 2 && !STOP_WORDS.has(token)
+  );
+}

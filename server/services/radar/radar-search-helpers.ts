@@ -69,26 +69,59 @@ export function tokenizePhrase(phrase: string): string[] {
 }
 
 /**
+ * Extracts bigrams from a tokenized phrase for proximity/phrase search.
+ * Bigrams preserve term adjacency which is critical for compound terms like
+ * "outorga agua", "notebook dell", "licenca ambiental".
+ */
+export function extractBigrams(tokens: string[]): string[] {
+  const bigrams: string[] = [];
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const bigram = `${tokens[i]} ${tokens[i + 1]}`;
+    bigrams.push(bigram);
+  }
+  return bigrams;
+}
+
+/**
+ * Extracts query groups with both tokens and bigrams.
+ * Each group contains:
+ * - Individual tokens (for broad match)
+ * - Bigrams (for phrase/proximity match, higher priority in scoring)
+ */
+export interface QueryGroup {
+  tokens: string[];
+  bigrams: string[];
+}
+
+export function extractRadarQueryGroupsWithBigrams(value: string | undefined): QueryGroup[] {
+  const raw = String(value ?? "").trim();
+  if (!raw) return [];
+
+  const segments = raw.split(/,/).map((segment) => normalizeLooseText(segment));
+  const groups: QueryGroup[] = [];
+
+  for (const seg of segments) {
+    const tokens = [...new Set(tokenizePhrase(seg))];
+    if (tokens.length > 0) {
+      groups.push({
+        tokens,
+        bigrams: extractBigrams(tokens)
+      });
+    }
+  }
+
+  return groups.slice(0, 20);
+}
+
+/**
  * Splits a query into groups (OR) each containing phrase tokens (AND).
  * Comma-separated segments become independent groups so that
  * "engenharia, projetos tecnicos" matches documents that have
  * "engenharia" OR ("projetos" AND "tecnicos").
  */
 export function extractRadarQueryGroups(value: string | undefined): string[][] {
-  const raw = String(value ?? "").trim();
-  if (!raw) return [];
-
-  const segments = raw.split(/,/).map((segment) => normalizeLooseText(segment));
-  const groups: string[][] = [];
-
-  for (const seg of segments) {
-    const tokens = [...new Set(tokenizePhrase(seg))];
-    if (tokens.length > 0) {
-      groups.push(tokens);
-    }
-  }
-
-  return groups.slice(0, 20);
+  const groupsWithBigrams = extractRadarQueryGroupsWithBigrams(value);
+  return groupsWithBigrams.map((g) => g.tokens);
 }
 
 export function extractRadarQueryTokens(value: string | undefined) {
@@ -169,6 +202,9 @@ export function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput
   const selectedDispute = Number(input.codigoModoDisputa);
 
   if (queryGroups.length > 0) {
+    // Get bigrams for enhanced filtering
+    const queryGroupsWithBigrams = extractRadarQueryGroupsWithBigrams(input.query);
+
     // Expanded searchable text: include city, modality, UF, and unit name
     // so keywords matching any of these fields also return results.
     const searchableText = [
@@ -182,14 +218,17 @@ export function matchesRadarFilter(item: PncpSearchItem, input: RadarSearchInput
     ]
       .filter(Boolean)
       .join(" ");
-    const matchesAnyGroup = queryGroups.some((groupTokens) =>
-      groupTokens.every((token) => searchableText.includes(token))
-    );
+
+    // Check if any group matches: all tokens must be present (AND)
+    // Bigrams are used in scoring, not filtering
+    const matchesAnyGroup = queryGroupsWithBigrams.some((group) => {
+      return group.tokens.every((token) => searchableText.includes(token));
+    });
 
     if (!matchesAnyGroup) {
       searchLogger.info("radar_filter_keyword_rejected", {
         controlNumber: item.numeroControlePNCP?.slice(0, 30),
-        queryGroups: queryGroups.map((g) => g.join(" ")).slice(0, 5),
+        queryGroups: queryGroupsWithBigrams.map((g) => g.tokens.join(" ")).slice(0, 5),
         reason: "no_keyword_match_in_searchable_fields"
       });
       return false;

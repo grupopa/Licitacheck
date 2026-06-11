@@ -16,6 +16,7 @@ import {
   type HttpProviderError
 } from "@/server/providers/shared/http-client";
 import { logger } from "@/server/logging/logger";
+import { normalizeSearchText } from "@/lib/text";
 
 const pncpLogger = logger.child({ scope: "radar-pncp-client" });
 
@@ -105,9 +106,12 @@ export function buildRadarPncpIntegratedSearchUrl(input: {
   params.set("pagina", String(input.page));
   params.set("tam_pagina", String(input.pageSize));
 
-  const trimmedQuery = (input.query ?? "").trim();
-  if (trimmedQuery) {
-    params.set("q", trimmedQuery);
+  // Normalize query for PNCP: remove accents and lowercase for consistency
+  const rawQuery = (input.query ?? "").trim();
+  if (rawQuery) {
+    // Use normalizeSearchText for consistent accent handling with local search
+    const normalizedQuery = normalizeSearchText(rawQuery);
+    params.set("q", normalizedQuery);
   }
 
   if (input.somenteAbertas) {

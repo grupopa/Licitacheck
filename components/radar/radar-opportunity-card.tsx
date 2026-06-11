@@ -20,6 +20,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { extractHighlightTokens } from "@/lib/text";
 import { normalizeSafeExternalUrl } from "@/lib/security/url";
 import { writeRadarDetailSnapshot } from "@/lib/radar-detail-cache";
 import type { OpportunityScoreUserProfile } from "@/src/lib/opportunities/scoring";
@@ -37,21 +38,25 @@ export type OpportunityCardSelection = {
 
 const opportunityCardRenderStyle = {
   contentVisibility: "auto",
-  containIntrinsicSize: "280px",
+  containIntrinsicSize: "auto 380px",
 } as CSSProperties;
 
 // ── Utilities ──
 
 function HighlightText({ text, query }: { text: string; query: string }) {
   if (!query.trim() || !text) return <>{text}</>;
-  const words = query.trim().split(/\s+/).filter((w) => w.length >= 2).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (words.length === 0) return <>{text}</>;
-  const pattern = new RegExp(`(${words.join("|")})`, "gi");
+
+  // Use tokens consistent with search behavior (stop words removed, min length 2)
+  const tokens = extractHighlightTokens(query);
+  if (tokens.length === 0) return <>{text}</>;
+
+  const pattern = new RegExp(`(${tokens.join("|")})`, "gi");
   const parts = text.split(pattern);
+
   return (
     <>
       {parts.map((part, i) =>
-        words.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
+        tokens.some((w) => new RegExp(`^${w}$`, "i").test(part)) ? (
           <mark
             key={i}
             className="rounded px-0.5 not-italic font-semibold bg-blue-100 text-blue-900 dark:bg-blue-500/25 dark:text-blue-200"
@@ -118,16 +123,13 @@ function buildCountdownLabel(dateValue: string | null): string | null {
 }
 
 function getCatalogMatchBadge(item: RadarOpportunity) {
+  // Only show badge for catalog matches (CATMAT/CATSER), not keyword matches
   if (item.catalogMatchSource === "CATMAT") {
     return "Encontrado por CATMAT";
   }
 
   if (item.catalogMatchSource === "CATSER") {
     return "Encontrado por CATSER";
-  }
-
-  if (item.catalogMatchSource === "KEYWORD") {
-    return "Encontrado por palavra-chave";
   }
 
   return null;
@@ -341,7 +343,7 @@ export function OpportunityCard({
   if (viewMode === "list") {
     return (
       <article
-        className="group rounded-2xl border border-white/10 bg-[#0B1728] p-3.5 transition hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
+        className="group flex h-full flex-col rounded-2xl border border-white/10 bg-[#0B1728] p-3.5 transition hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]"
         style={opportunityCardRenderStyle}
       >
         {/* Row 1: score chip + badges + actions */}
@@ -452,7 +454,7 @@ export function OpportunityCard({
   return (
     <article
       className={cn(
-        "group flex flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]",
+        "group flex h-full flex-col rounded-3xl border border-white/10 bg-[#0B1728] p-5 shadow-[0_20px_50px_-34px_rgba(0,0,0,0.9)] transition hover:-translate-y-1 hover:border-[#3B82F6]/35 hover:bg-[#0E1C31]",
         selection?.selected && "ring-2 ring-blue-500/50 border-blue-500/30"
       )}
       style={opportunityCardRenderStyle}
@@ -583,7 +585,7 @@ export function OpportunityCard({
         ))}
       </div>
 
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-auto flex items-center gap-2 pt-4">
         {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
           <Button type="button" disabled className="h-9 flex-1 gap-2 rounded-xl bg-blue-600 text-foreground opacity-80 hover:bg-blue-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
