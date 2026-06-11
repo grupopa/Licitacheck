@@ -796,31 +796,60 @@ function lexicalScore(item: RadarOpportunityForRerank, query: string) {
     return 0;
   }
 
-  const searchableObject = normalizeLooseText(
-    [item.caseName, item.objectSummary, item.agency, item.city, item.uf, item.modality]
-      .filter(Boolean)
-      .join(" ")
-  );
+  const normalizedObject = normalizeLooseText(item.objectSummary ?? "");
+  const normalizedCaseName = normalizeLooseText(item.caseName ?? "");
+  const normalizedAgency = normalizeLooseText(item.agency ?? "");
+  const normalizedCity = normalizeLooseText(item.city ?? "");
+  const normalizedUf = normalizeLooseText(item.uf ?? "");
+  const normalizedModality = normalizeLooseText(item.modality ?? "");
+
+  // Build bigrams from query terms for proximity scoring
+  const bigrams: string[] = [];
+  for (let i = 0; i < terms.length - 1; i++) {
+    bigrams.push(`${terms[i]} ${terms[i + 1]}`);
+  }
+
   let score = 0;
 
   for (const term of terms) {
-    if (normalizeLooseText(item.objectSummary).includes(term)) {
+    // HIGH PRIORITY: Match in object (most relevant)
+    if (normalizedObject.includes(term)) {
       score += 2.2;
       continue;
     }
 
-    if (normalizeLooseText(item.caseName).includes(term)) {
+    // MEDIUM-HIGH PRIORITY: Match in case name
+    if (normalizedCaseName.includes(term)) {
       score += 1.8;
       continue;
     }
 
-    if (normalizeLooseText(item.modality).includes(term)) {
+    // MEDIUM PRIORITY: Match in modality
+    if (normalizedModality.includes(term)) {
       score += 1.4;
       continue;
     }
 
-    if (searchableObject.includes(term)) {
-      score += 1.0;
+    // LOWER PRIORITY: Match in agency, city, or UF (generic fields)
+    // Penalize if term only appears in these fields and not in object
+    const inAgency = normalizedAgency.includes(term);
+    const inCity = normalizedCity.includes(term);
+    const inUf = normalizedUf.includes(term);
+
+    if (inAgency || inCity || inUf) {
+      // Partial match penalty: still give some score but much less
+      score += 0.5;
+    }
+  }
+
+  // Bigram bonus: extra points for exact phrase matches
+  for (const bigram of bigrams) {
+    if (normalizedObject.includes(bigram)) {
+      score += 1.5; // Big bonus for phrase in object
+    } else if (normalizedCaseName.includes(bigram)) {
+      score += 1.0; // Medium bonus for phrase in case name
+    } else if (normalizedAgency.includes(bigram)) {
+      score += 0.3; // Small bonus for phrase in agency
     }
   }
 

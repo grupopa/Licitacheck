@@ -84,8 +84,6 @@ function getDeadlineLabel(
 function getMatchReasonLabel(item: RadarOpportunity): string | null {
   if (item.catalogMatchSource === "CATMAT") return "Encontrado por CATMAT";
   if (item.catalogMatchSource === "CATSER") return "Encontrado por CATSER";
-  if (item.catalogMatchSource === "KEYWORD")
-    return "Encontrado por palavra-chave";
   if (
     typeof item.profileFitScore === "number" &&
     item.profileFitScore >= 0.5

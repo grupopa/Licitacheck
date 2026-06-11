@@ -103,6 +103,7 @@ import {
   parseNumeroControlePncp,
   buildPncpOpportunityUrl,
   extractRadarQueryGroups,
+  extractRadarQueryGroupsWithBigrams,
   extractRadarQueryTokens,
   dedupeByControlNumber,
   isActiveRadarOpportunity,
@@ -831,12 +832,28 @@ async function searchRadarOpportunitiesFromIndex(
   const whereClauses: Prisma.RadarOpportunityIndexWhereInput[] = [];
 
   if (queryGroups.length > 0) {
+    // Get bigrams for enhanced search
+    const queryGroupsWithBigrams = extractRadarQueryGroupsWithBigrams(input.query);
+
     // OR between comma-separated keyword groups; AND within each phrase.
+    // Include bigrams for phrase/proximity matching.
     whereClauses.push({
-      OR: queryGroups.map((groupTokens) => ({
-        AND: groupTokens.map((token) => ({
-          queryTextNormalized: { contains: token }
-        }))
+      OR: queryGroupsWithBigrams.map((group) => ({
+        AND: [
+          // All individual tokens must match (AND logic)
+          ...group.tokens.map((token) => ({
+            queryTextNormalized: { contains: token }
+          })),
+          // Bigrams provide bonus match (if any bigram matches, score boost later)
+          // We use OR here to give flexibility - at least one bigram match helps
+          ...(group.bigrams.length > 0
+            ? [{
+                OR: group.bigrams.map((bigram) => ({
+                  queryTextNormalized: { contains: bigram }
+                }))
+              }]
+            : [])
+        ]
       }))
     });
   }

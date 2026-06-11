@@ -1,9 +1,18 @@
 import { describe, it, expect } from "vitest";
 
 import { removeAccents, normalizeSearchText, normalizeModalityName } from "@/server/services/radar/opportunity-normalization";
-import { extractRadarQueryGroups, extractRadarQueryTokens, normalizeLooseText, tokenizePhrase } from "@/server/services/radar/radar-search-helpers";
+import {
+  extractRadarQueryGroups,
+  extractRadarQueryGroupsWithBigrams,
+  extractRadarQueryTokens,
+  normalizeLooseText,
+  tokenizePhrase,
+  extractBigrams
+} from "@/server/services/radar/radar-search-helpers";
 import { normalizePncpItemToRadarItem } from "@/server/services/radar/opportunity-item-normalization";
+import { extractHighlightTokens } from "@/lib/text";
 import type { PncpPurchaseItem } from "@/server/services/radar/radar-server-types";
+import { buildRadarPncpIntegratedSearchUrl } from "@/server/services/radar/radar-pncp-client";
 
 // ── Normalization hardening ────────────────────────────────────────────
 
@@ -215,6 +224,155 @@ describe("Filter correctness", () => {
     expect(tokens).toContain("25205");
     expect(tokens).toContain("notebook");
     expect(tokens).toContain("dell");
+  });
+});
+
+// ── Bigram extraction ─────────────────────────────────────────────────
+
+describe("Bigram extraction", () => {
+  it("extracts bigram from 'outorga agua'", () => {
+    const tokens = tokenizePhrase("outorga de agua");
+    expect(tokens).toEqual(["outorga", "agua"]);
+    const bigrams = extractBigrams(tokens);
+    expect(bigrams).toEqual(["outorga agua"]);
+  });
+
+  it("extracts multiple bigrams from longer query", () => {
+    const tokens = tokenizePhrase("servico de engenharia civil");
+    expect(tokens).toEqual(["servico", "engenharia", "civil"]);
+    const bigrams = extractBigrams(tokens);
+    expect(bigrams).toEqual(["servico engenharia", "engenharia civil"]);
+  });
+
+  it("returns empty for single token", () => {
+    const tokens = tokenizePhrase("notebook");
+    expect(tokens).toEqual(["notebook"]);
+    const bigrams = extractBigrams(tokens);
+    expect(bigrams).toEqual([]);
+  });
+
+  it("bigrams preserve compound terms", () => {
+    const tokens = tokenizePhrase("notebook dell latitude");
+    expect(tokens).toEqual(["notebook", "dell", "latitude"]);
+    const bigrams = extractBigrams(tokens);
+    expect(bigrams).toContain("notebook dell");
+    expect(bigrams).toContain("dell latitude");
+  });
+});
+
+// ── Query groups with bigrams ─────────────────────────────────────────
+
+describe("Query groups with bigrams", () => {
+  it("extracts groups with bigrams from compound query", () => {
+    const groups = extractRadarQueryGroupsWithBigrams("outorga de agua");
+    expect(groups.length).toBe(1);
+    expect(groups[0].tokens).toEqual(["outorga", "agua"]);
+    expect(groups[0].bigrams).toEqual(["outorga agua"]);
+  });
+
+  it("handles multiple groups", () => {
+    const groups = extractRadarQueryGroupsWithBigrams("notebook dell, licenca ambiental");
+    expect(groups.length).toBe(2);
+    expect(groups[0].tokens).toEqual(["notebook", "dell"]);
+    expect(groups[0].bigrams).toEqual(["notebook dell"]);
+    expect(groups[1].tokens).toEqual(["licenca", "ambiental"]);
+    expect(groups[1].bigrams).toEqual(["licenca ambiental"]);
+  });
+
+  it("empty query returns empty groups", () => {
+    const groups = extractRadarQueryGroupsWithBigrams("");
+    expect(groups).toEqual([]);
+  });
+
+  it("stop words removed but bigrams computed from remaining tokens", () => {
+    const groups = extractRadarQueryGroupsWithBigrams("servico de engenharia");
+    expect(groups[0].tokens).toEqual(["servico", "engenharia"]);
+    expect(groups[0].bigrams).toEqual(["servico engenharia"]);
+  });
+});
+
+// ── Highlight token extraction ─────────────────────────────────────
+
+describe("Highlight token extraction", () => {
+  it("removes stop words from highlight tokens", () => {
+    const tokens = extractHighlightTokens("servico de engenharia");
+    expect(tokens).toContain("servico");
+    expect(tokens).toContain("engenharia");
+    expect(tokens).not.toContain("de");
+  });
+
+  it("extracts meaningful tokens with min length 2", () => {
+    const tokens = extractHighlightTokens("notebook dell");
+    expect(tokens).toContain("notebook");
+    expect(tokens).toContain("dell");
+  });
+
+  it("handles single word", () => {
+    const tokens = extractHighlightTokens("agua");
+    expect(tokens).toEqual(["agua"]);
+  });
+
+  it("returns empty for stop words only", () => {
+    const tokens = extractHighlightTokens("de da do");
+    expect(tokens).toEqual([]);
+  });
+
+  it("handles accents", () => {
+    const tokens = extractHighlightTokens("licença ambiental");
+    expect(tokens).toContain("licenca");
+    expect(tokens).toContain("ambiental");
+  });
+});
+
+// ── PNCP query normalization ──────────────────────────────────────────
+
+describe("PNCP query normalization", () => {
+  it("normalizes query for PNCP API", () => {
+    const url = buildRadarPncpIntegratedSearchUrl({
+      query: "licença ambiental",
+      somenteAbertas: true,
+      selectedUfs: [],
+      selectedModalityIds: [],
+      page: 1,
+      pageSize: 20
+    });
+    expect(url).toContain("q=licenca+ambiental");
+  });
+
+  it("preserves spaces in normalized query", () => {
+    const url = buildRadarPncpIntegratedSearchUrl({
+      query: "notebook dell latitude",
+      somenteAbertas: false,
+      selectedUfs: [],
+      selectedModalityIds: [],
+      page: 1,
+      pageSize: 20
+    });
+    expect(url).toContain("q=notebook+dell+latitude");
+  });
+
+  it("handles empty query", () => {
+    const url = buildRadarPncpIntegratedSearchUrl({
+      query: "",
+      somenteAbertas: false,
+      selectedUfs: [],
+      selectedModalityIds: [],
+      page: 1,
+      pageSize: 20
+    });
+    expect(url).not.toContain("q=");
+  });
+
+  it("handles undefined query", () => {
+    const url = buildRadarPncpIntegratedSearchUrl({
+      query: undefined,
+      somenteAbertas: false,
+      selectedUfs: [],
+      selectedModalityIds: [],
+      page: 1,
+      pageSize: 20
+    });
+    expect(url).not.toContain("q=");
   });
 });
 
