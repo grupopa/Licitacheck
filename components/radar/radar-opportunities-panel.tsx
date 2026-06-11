@@ -2063,7 +2063,7 @@ export function RadarOpportunitiesPanel() {
               </button>
               {savedProfiles.length > 0 && (
                 <select
-                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus-visible:border-blue-500/60 dark:[color-scheme:dark]"
                   value=""
                   onChange={(e) => {
                     const p = savedProfiles.find((x) => x.name === e.target.value);
@@ -2088,9 +2088,9 @@ export function RadarOpportunitiesPanel() {
                     if (e.key === "Escape") { setShowProfileSave(false); setProfileName(""); }
                   }}
                   placeholder="Nome do perfil (ex: Papel SP 30 dias)"
-                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                   
                   autoFocus
-                  className="h-8 min-w-[200px] flex-1 rounded-2xl border border-white/20 bg-[#0B1220] px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-[#3B82F6]/60"
+                  className="h-8 min-w-[200px] flex-1 rounded-2xl border border-white/20 bg-[#0B1220] px-3 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-blue-500/60"
                 />
                 <button
                   type="button"
@@ -2156,7 +2156,7 @@ export function RadarOpportunitiesPanel() {
                 {/* Sort — always visible */}
                 <select
                   aria-label="Ordenar resultados"
-                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="h-8 rounded-2xl border border-white/10 bg-slate-950/60 px-3 text-xs text-foreground outline-none transition focus-visible:border-blue-500/60 dark:[color-scheme:dark]"
                   value={sortBy}
                   onChange={(e) => { setSortBy(e.target.value as RadarSortOption); syncToUrl({ sortBy: e.target.value as RadarSortOption }); }}
                 >
@@ -2465,7 +2465,7 @@ export function RadarOpportunitiesPanel() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Frequência</label>
                 <select
-                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus-visible:border-blue-500/60 dark:[color-scheme:dark]"
                   value={alertFrequency}
                   onChange={(e) => setAlertFrequency(e.target.value as "IMMEDIATE" | "DAILY" | "WEEKLY")}
                 >
@@ -2477,7 +2477,7 @@ export function RadarOpportunitiesPanel() {
               <div>
                 <label className="text-xs font-medium text-muted-foreground">Canal de notificação</label>
                 <select
-                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus:border-[#3B82F6]/60 dark:[color-scheme:dark]"
+                  className="mt-1 h-10 w-full rounded-2xl border border-white/10 bg-slate-950/40 px-3 text-sm text-foreground outline-none focus-visible:border-blue-500/60 dark:[color-scheme:dark]"
                   value={alertChannel}
                   onChange={(e) => setAlertChannel(e.target.value as "EMAIL" | "WHATSAPP")}
                 >

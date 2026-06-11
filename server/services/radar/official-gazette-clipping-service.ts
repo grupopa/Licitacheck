@@ -400,7 +400,7 @@ export async function runManualSearch(input: ManualSearchInput) {
 
   let saved = 0;
   let skipped = 0;
-  let alertsCreated = 0;
+  const alertsCreated = 0;
 
   if (input.save && result.publications.length > 0) {
     const saveResult = await savePublications(

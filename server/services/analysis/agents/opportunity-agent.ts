@@ -138,7 +138,7 @@ export class OpportunityAgent implements AnalysisAgent {
     ];
 
     let competitionLevel: 'low' | 'medium' | 'high' = 'medium';
-    let evidence: string[] = [];
+    const evidence: string[] = [];
 
     // Verificar texto do edital
     const text = editalText.toLowerCase();

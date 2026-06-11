@@ -226,7 +226,7 @@ export class TechnicalAgent implements AnalysisAgent {
 
   private assessTechnicalCapacity(companyInfo?: AnalysisAgentInput['companyInfo'], technicalSpecs?: string[]) {
     let capacityLevel: 'high' | 'medium' | 'low' = 'medium';
-    let capacityFactors: string[] = [];
+    const capacityFactors: string[] = [];
 
     // Análise baseada na empresa
     if (!companyInfo) {

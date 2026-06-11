@@ -82,7 +82,7 @@ function savePreferences(prefs: Omit<CookiePreferences, "decidedAt" | "essential
 
 // ─── Store hook ───────────────────────────────────────────────────────────────
 
-let _serverSnapshot: CookiePreferences | null = null;
+const _serverSnapshot: CookiePreferences | null = null;
 
 function subscribe(cb: () => void) {
   if (typeof window === "undefined") return () => undefined;

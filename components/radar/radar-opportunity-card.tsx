@@ -4,23 +4,16 @@ import type { CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { format, formatDistanceToNow, differenceInHours } from "date-fns";
+import { formatDistanceToNow, differenceInHours } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
-  AlertTriangle,
-  Calendar,
-  CheckCircle2,
   Copy,
   ExternalLink,
-  FileText,
-  Layers,
   Loader2,
-  MapPin,
   MessageCircle,
   MoreHorizontal,
   Sparkles,
   Star,
-  TrendingUp,
   X,
   Zap,
 } from "lucide-react";
@@ -138,25 +131,6 @@ function getCatalogMatchBadge(item: RadarOpportunity) {
   }
 
   return null;
-}
-
-function formatDate(dateStr: string | null): string | null {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return null;
-  return format(d, "dd/MM/yyyy", { locale: ptBR });
-}
-
-function getModalityShort(modality: string | null): string | null {
-  if (!modality) return null;
-  const m = modality.toLowerCase();
-  if (m.includes("pregao")) return "Pregão";
-  if (m.includes("dispensa")) return "Dispensa";
-  if (m.includes("concorr")) return "Concorrência";
-  if (m.includes("inexig")) return "Inexigibilidade";
-  if (m.includes("credenci")) return "Credenciamento";
-  if (m.includes("leilao") || m.includes("leilão")) return "Leilão";
-  return modality.length > 15 ? modality.slice(0, 12) + "..." : modality;
 }
 
 // ── OpportunityCardMenu ──
@@ -485,52 +459,22 @@ export function OpportunityCard({
       aria-label={`Oportunidade: ${card.displayTitle} — ${card.agencyLabel}`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0" title={`${card.sourceTooltip} • ${card.lastSyncLabel}`}>
+        <div className="min-w-0">
           <div className="flex flex-wrap gap-1.5">
-            {selection && (
-              <button
-                type="button"
-                onClick={selection.onToggleSelect}
-                className={cn(
-                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border transition",
-                  selection.selected
-                    ? "border-blue-500 bg-blue-500/20 text-blue-300"
-                    : "border-white/20 bg-white/5 text-muted-foreground hover:bg-white/10"
-                )}
-                aria-label={selection.selected ? "Desmarcar para comparar" : "Marcar para comparar"}
-              >
-                {selection.selected ? "✓" : ""}
-              </button>
-            )}
-            {card.metadataBadges.map((badge, badgeIndex) => (
+            {card.metadataBadges.slice(0, 1).map((badge, badgeIndex) => (
               <span
                 key={badge}
                 className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground"
                 title={
-                  badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` :
-                  badgeIndex === 1 ? `Tipo: ${card.opportunityTypeLabel}` :
-                  `Controle: ${card.controlLabel}`
+                  badgeIndex === 0 ? `Fonte: ${card.sourceTooltip}` : `Controle: ${card.controlLabel}`
                 }
               >
                 {badge}
               </span>
             ))}
-            {catalogMatchBadge ? (
-              <span
-                className="rounded-full border border-blue-300 bg-blue-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-900 dark:border-blue-400/30 dark:bg-blue-400/10 dark:text-blue-200"
-                title={item.catalogMatchReason ?? undefined}
-              >
-                {catalogMatchBadge}
-              </span>
-            ) : null}
-            {isNewItem && (
-              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-300">
-                Novo
-              </span>
-            )}
-            {isUpdatedItem && (
-              <span className="rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-amber-300">
-                Atualizado
+            {(isNewItem || catalogMatchBadge) && (
+              <span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.12em] text-blue-300">
+                {catalogMatchBadge ?? "Novo"}
               </span>
             )}
             {deadlineUrgency === "critical" && (
@@ -539,11 +483,11 @@ export function OpportunityCard({
               </span>
             )}
           </div>
-          {card.lastSyncLabel !== "Atualização não informada" ? (
-            <p className="mt-1 text-[11px] font-medium text-muted-foreground">{card.lastSyncLabel}</p>
-          ) : null}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <span className={cn("shrink-0 rounded-lg border px-1.5 py-0.5 text-xs font-black leading-none", scoreCircleColor)}>
+            {card.licitaScore}
+          </span>
           <button
             type="button"
             aria-label={isFavorite ? "Remover interesse" : "Marcar como interessante"}
@@ -576,7 +520,7 @@ export function OpportunityCard({
       </p>
       <Link
         href={detailHref}
-        className="mt-1 block min-h-[76px] text-foreground transition hover:text-[#BFDBFE]"
+        className="mt-1 block min-h-[76px] text-foreground transition-colors hover:text-blue-300"
         onClick={handleOpenDetail}
         title={item.objectSummary || item.caseName || card.displayTitle}
       >
@@ -590,145 +534,76 @@ export function OpportunityCard({
         ) : null}
       </Link>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 min-[390px]:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+      <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3.5 py-3">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Valor estimado</p>
-          <p className="mt-1 truncate text-[17px] font-bold leading-none tracking-tight text-blue-400 dark:text-blue-300 tabular-nums min-[390px]:text-[18px]">
+          <p className="mt-1 truncate text-[18px] font-bold leading-none tracking-tight text-blue-400 dark:text-blue-300 tabular-nums">
             {formatCurrency(card.estimatedValue)}
           </p>
-          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{card.locationLabel}</p>
-          {item.modality && (
-            <p className="mt-1 line-clamp-1 text-[11px] text-muted-foreground">
-              <span className="font-medium">{getModalityShort(item.modality)}</span>
-              {item.normalizedItemCount > 0 && <span> · {item.normalizedItemCount} {item.normalizedItemCount === 1 ? "item" : "itens"}</span>}
-            </p>
-          )}
-          {item.publishedAt && (
-            <p className="mt-0.5 text-[10px] text-muted-foreground/60">
-              Publicado em {formatDate(item.publishedAt)}
-            </p>
-          )}
         </div>
-        <div className="min-w-0">
+        <div className="min-w-0 text-right">
           <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{card.deadlineTypeLabel}</p>
-          <p className="mt-1 text-[13px] font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
-          <p className={cn("mt-1 flex min-w-0 items-center gap-1 text-xs font-medium leading-tight", deadlineColorClass)}>
+          <p className="mt-1 text-[14px] font-semibold leading-tight text-foreground">{card.deadlineExactLabel}</p>
+          <p className={cn("mt-0.5 text-xs font-medium", deadlineColorClass)}>
             {deadlineUrgency === "critical" && (
-              <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-rose-400 animate-pulse" />
+              <span className="mr-0.5 inline-block h-1.5 w-1.5 rounded-full bg-rose-400 animate-pulse" />
             )}
-            <span className="min-w-0 truncate">{countdownLabel ?? card.deadlineLabel}</span>
+            {countdownLabel ?? card.deadlineLabel}
           </p>
         </div>
       </div>
 
-      <div className={cn("mt-4 rounded-2xl border px-3 py-3", decisionTone)} title={card.decisionTooltip}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-[12px] font-black tracking-[0.08em]">{card.decisionLabel}</p>
-            <p className="mt-1 line-clamp-2 text-sm font-medium">{card.decisionReason}</p>
-          </div>
-          <div className="shrink-0 text-right" title={card.scoreBreakdownTooltip}>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.12em] opacity-75">LicitaScore</p>
-            <p className="text-2xl font-black leading-none">{card.licitaScore}</p>
-            <div className="mt-1.5 w-16">
-              <div className="h-1 overflow-hidden rounded-full bg-white/10">
-                <div
-                  className={cn(
-                    "h-full rounded-full transition-all duration-500",
-                    card.licitaScore >= 70 ? "bg-emerald-400" : card.licitaScore >= 40 ? "bg-amber-400" : "bg-slate-400"
-                  )}
-                  style={{ width: `${Math.min(100, card.licitaScore)}%` }}
-                />
-              </div>
-            </div>
-          </div>
+      <div className={cn("mt-4 flex items-center justify-between rounded-2xl border px-3 py-2.5", decisionTone)}>
+        <div className="min-w-0">
+          <p className="text-xs font-black tracking-[0.08em] uppercase">{card.decisionLabel}</p>
+          <p className="mt-0.5 line-clamp-1 text-sm font-medium text-foreground/80">{card.decisionReason}</p>
         </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className={cn("font-semibold", confidenceTone)} title={card.confidenceReason}>
-            {card.confidenceLabel}
+        <div className="shrink-0 flex items-center gap-2">
+          <span className="text-[11px] font-medium opacity-60">{card.editalStatusLabel}</span>
+          <span className="text-xl font-black leading-none">{card.licitaScore}</span>
+        </div>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {card.riskFlags.slice(0, 2).map((flag) => (
+          <span
+            key={`${flag.type}-${flag.label}`}
+            title={`${flag.sourceLabel ?? "Fonte não localizada"}${flag.sourceReference ? ` — ${flag.sourceReference}` : ""}`}
+            className={cn(
+              "rounded-full border px-2 py-0.5 text-xs font-medium",
+              flag.severity === "high"
+                ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
+                : flag.severity === "medium"
+                  ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
+                  : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
+            )}
+          >
+            {flag.label}
           </span>
-          <span className="text-foreground/30">•</span>
-          <span title={card.editalAnalysisNotice}>{card.editalStatusLabel}</span>
-        </div>
-      </div>
-
-      <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.035] p-3">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-          Pontos de atenção
-        </div>
-        {card.riskFlags.length > 0 ? (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {card.riskFlags.map((flag) => (
-              <span
-                key={`${flag.type}-${flag.label}`}
-                title={`${flag.sourceLabel ?? "Fonte não localizada"}${flag.sourceReference ? ` — ${flag.sourceReference}` : ""}`}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-medium",
-                  flag.severity === "high"
-                    ? "border-rose-300/25 bg-rose-400/10 text-rose-100"
-                    : flag.severity === "medium"
-                      ? "border-amber-300/25 bg-amber-400/10 text-amber-100"
-                      : "border-slate-300/15 bg-white/[0.05] text-muted-foreground"
-                )}
-              >
-                {flag.label}
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">Sem restrição crítica detectada nos metadados.</p>
-        )}
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" title={card.editalAnalysisNotice}>
-          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-          {card.editalAnalysisNotice}
-        </p>
-      </div>
-
-      <div className="mt-3 grid grid-cols-3 gap-2" title={card.scoreBreakdownTooltip}>
-        {card.scoreBreakdownItems.slice(0, 3).map((item) => (
-          <div key={item.label} className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-2">
-            <p className="line-clamp-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{item.label}</p>
-            <p className="mt-1 text-sm font-bold text-muted-foreground">
-              {item.status === "pending" ? "Pendente" : item.value}
-            </p>
-          </div>
         ))}
       </div>
 
-      <div className="mt-auto grid gap-2 pt-5">
+      <div className="mt-4 flex items-center gap-2">
         {isStartingAnalysis || pipelineState.status === "PROCESSING" ? (
-          <Button type="button" disabled className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-foreground opacity-80">
+          <Button type="button" disabled className="h-9 flex-1 gap-2 rounded-xl bg-blue-600 text-foreground opacity-80 hover:bg-blue-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            Em análise...
+            Analisando...
           </Button>
         ) : primaryHref ? (
-          <Button asChild className="h-10 w-full rounded-2xl bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]">
+          <Button asChild className="h-9 flex-1 rounded-xl bg-blue-600 text-foreground hover:bg-blue-700">
             <Link href={primaryHref}>{card.primaryActionLabel}</Link>
           </Button>
         ) : (
-          <Button type="button" className="h-10 w-full gap-2 rounded-2xl bg-[#2563EB] text-foreground hover:bg-[#1D4ED8]" onClick={primaryCardAction}>
+          <Button type="button" className="h-9 flex-1 gap-2 rounded-xl bg-blue-600 text-foreground hover:bg-blue-700" onClick={primaryCardAction}>
             {card.primaryActionLabel === "Monitorar" ? <Star className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
             {card.primaryActionLabel}
           </Button>
         )}
-        <div className="grid grid-cols-2 gap-2">
-          <Button asChild variant="outline" className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10">
-            <Link href={detailHref} onClick={handleOpenDetail}>
-              Ver detalhes
-            </Link>
-          </Button>
-          {onAddToPipeline && (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 rounded-2xl border-white/15 bg-white/[0.03] text-muted-foreground hover:bg-white/10"
-              onClick={onAddToPipeline}
-            >
-              Adicionar ao Pipeline
-            </Button>
-          )}
-        </div>
+        <Button asChild variant="ghost" className="h-9 rounded-xl px-3 text-muted-foreground hover:bg-white/10 hover:text-foreground">
+          <Link href={detailHref} onClick={handleOpenDetail}>
+            Detalhes
+          </Link>
+        </Button>
       </div>
     </article>
   );

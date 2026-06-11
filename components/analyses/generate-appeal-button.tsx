@@ -73,7 +73,7 @@ export function GenerateAppealButton({
       <Button
         onClick={handleClick}
         disabled={loading || disabled}
-        className="w-full gap-2 bg-[#1D4ED8] text-foreground hover:bg-[#1E40AF]"
+        className="w-full gap-2 bg-blue-700 dark:bg-blue-600 text-foreground hover:bg-[bg-blue-800 dark:bg-blue-900]"
       >
         {loading ? (
           <>
@@ -100,8 +100,8 @@ export function GenerateAppealButton({
         <div
           className={`rounded-xl border px-4 py-3 text-sm ${
             result.ok
-              ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
-              : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+              ? "border-[bg-green-200 dark:bg-green-400/10] bg-[bg-green-50 dark:bg-green-400/10] text-[text-green-700 dark:text-green-300]"
+              : "border-[border-red-200 dark:border-red-400/25] bg-[bg-red-50 dark:bg-red-400/10] text-[text-red-800 dark:text-red-200]"
           }`}
         >
           {result.ok ? (
